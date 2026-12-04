@@ -313,7 +313,7 @@ enum WhisperChunks {
     /// line: a lesson's 28.9 s of talk came back as one "Thank you.", a memo's as a two-word reply. Where a piece closed
     /// that early, before audio that holds voice, the rest of the piece is a piece of its own; a closing pause short of
     /// `SkippedOpeningRescue.minimumOpening` is the chunk's own. After a short line that isn't a sign-off, the voice has to
-    /// be someone talking, not a room's noise.
+    /// be someone talking, not a room's noise; so does it after a greedy sign-off alone in its window (`closesAlone`).
     static func rest(
         of piece: Piece,
         after segments: [TranscriptionSegment],
@@ -322,14 +322,37 @@ enum WhisperChunks {
         sampleRate: Int = WhisperKit.sampleRate
     ) -> Piece? {
         let cut = Float(piece.end - piece.start) / Float(sampleRate)
-        guard let last = segments.last(where: { $0.start < cut }), let spoken = spokenEnd(of: last, options: options)
-        else { return nil }
+        guard let last = segments.last(where: { $0.start < cut }) else { return nil }
+        let alone = closesAlone(last, among: segments, options: options)
+        guard let spoken = alone ? last.end : spokenEnd(of: last, options: options) else { return nil }
         let start = piece.start + max(0, Int(spoken * Float(sampleRate)))
         guard piece.end - start >= Int(SkippedOpeningRescue.minimumOpening * Float(sampleRate)),
               BlankFallbackRescue.hasSpeech(samples, in: start..<piece.end, floor: nil, sampleRate: sampleRate)
         else { return nil }
-        guard isSignOff(last) || PitchedVoice.holdsVoice(samples[start..<piece.end], sampleRate: Double(sampleRate)) else { return nil }
+        guard (isSignOff(last) && !alone) || PitchedVoice.holdsVoice(samples[start..<piece.end], sampleRate: Double(sampleRate))
+        else { return nil }
         return Piece(start: start, end: piece.end, heardTo: piece.heardTo)
+    }
+
+    /// A greedy sign-off written alone in its window leaves WhisperKit no pair of timestamps to seek to, so it moves on a
+    /// whole window and never decodes the rest of it. Under a memo's far voice the window opened on "Grazie." and the 14 s
+    /// of talk after it were lost.
+    static func closesAlone(_ line: TranscriptionSegment, among segments: [TranscriptionSegment], options: DecodingOptions) -> Bool {
+        line.temperature <= options.temperature && isSignOff(line) && !isStretched(line)
+            && !segments.contains { $0.seek == line.seek && $0 != line }
+    }
+
+    /// Sign-offs a rest after `closesAlone` isn't let open with: decoded alone, such a rest came back as "Grazie." in every
+    /// case, the far voice taken for silence again; held back, the same greedy decode wrote the talk.
+    static let heldBackSignOffs = [" Grazie", " grazie", " Thank", " thank", " Gracias", " gracias"]
+
+    /// The first token of each of `heldBackSignOffs`.
+    static func signOffOpenings(_ tokenizer: (any WhisperTokenizer)?) -> [Int] {
+        guard let tokenizer else { return [] }
+        let words = heldBackSignOffs.compactMap { text in
+            tokenizer.encode(text: text).first { $0 < tokenizer.specialTokens.specialTokenBegin }
+        }
+        return Array(Set(words)).sorted()
     }
 
     static func isSignOff(_ segment: TranscriptionSegment) -> Bool {
@@ -443,7 +466,9 @@ enum WhisperChunks {
                 results[index] = result
             }
         }
-        let rests = await decodedRests(of: pieces, results: results, in: samples, options: options, kit: kit)
+        let rests = await decodedRests(
+            of: pieces, results: results, in: samples, options: options, kit: kit, heldBack: signOffOpenings(kit.tokenizer)
+        )
         givingWayToTheirTalk(Array(zip(pieces, results)) + rests.values, in: samples, options: options)
         if !options.wordTimestamps {
             await placeSignOffs(of: pieces, results: results, in: samples, options: options, kit: kit, progress: signOffs)
@@ -463,24 +488,46 @@ enum WhisperChunks {
         return outcomes
     }
 
-    /// The rest of each piece closed early on a sign-off, decoded, by the piece's index.
+    /// The rest of each piece closed early on a sign-off, decoded, by the piece's index. A rest after a sign-off alone in
+    /// its window is decoded greedily with `heldBack`, the tokens sign-offs open with, suppressed, and keeps only lines
+    /// Whisper is sure of that aren't sign-offs, with any repeats folded.
     static func decodedRests(
         of pieces: [Piece],
         results: [Result<[TranscriptionResult], any Error>],
         in samples: [Float],
         options: DecodingOptions,
-        kit: WhisperKit
+        kit: WhisperKit,
+        heldBack: [Int] = []
     ) async -> [Int: (Piece, Result<[TranscriptionResult], any Error>)] {
-        let rests = zip(pieces, results).enumerated().compactMap { index, pair -> (Int, Piece)? in
-            guard case .success(let decoded) = pair.1,
-                  let rest = rest(of: pair.0, after: decoded.flatMap(\.segments), in: samples, options: options)
-            else { return nil }
-            return (index, rest)
+        let rests = zip(pieces, results).enumerated().compactMap { index, pair -> (index: Int, piece: Piece, alone: Bool)? in
+            guard case .success(let decoded) = pair.1 else { return nil }
+            let lines = decoded.flatMap(\.segments)
+            guard let rest = rest(of: pair.0, after: lines, in: samples, options: options) else { return nil }
+            let cut = Float(pair.0.end - pair.0.start) / Float(WhisperKit.sampleRate)
+            let alone = lines.last { $0.start < cut }.map { closesAlone($0, among: lines, options: options) } ?? false
+            return (index, rest, alone)
         }
         guard !rests.isEmpty, !Task.isCancelled else { return [:] }
         ParolaLog.info(.engineWhisperKit, "decoded the rest of chunks closed early", [.count: .int(rests.count)])
-        let decoded = await decode(rests.map(\.1), of: samples, options: options, kit: kit)
-        return Dictionary(uniqueKeysWithValues: zip(rests, decoded).map { ($0.0, ($0.1, $1)) })
+        let plain = rests.filter { !$0.alone }, alone = rests.filter(\.alone)
+        var held = options
+        held.temperatureFallbackCount = 0
+        held.suppressTokens += heldBack
+        let decoded = zip(plain, await decode(plain.map(\.piece), of: samples, options: options, kit: kit)).map { ($0, $1) }
+            + zip(alone, await decode(alone.map(\.piece), of: samples, options: held, kit: kit)).map { rest, result in
+                (rest, result.map { sureTalk($0, options: options) })
+            }
+        return Dictionary(uniqueKeysWithValues: decoded.map { ($0.index, ($0.piece, $1)) })
+    }
+
+    /// The lines of a held-back decode Whisper is sure of, neither unsure nor looping, that say something other than a sign-off.
+    static func sureTalk(_ decoded: [TranscriptionResult], options: DecodingOptions) -> [TranscriptionResult] {
+        for outcome in heardAsSilence(decoded, options: options) {
+            outcome.segments = RepetitionLoop.collapsed(outcome.segments.filter {
+                !SpokenText.normalized($0.text).isEmpty && !isSignOff($0)
+            })
+        }
+        return decoded
     }
 
     /// Seconds: a line Whisper timed by its own timestamps this long, with fewer words than seconds, runs over a pause.

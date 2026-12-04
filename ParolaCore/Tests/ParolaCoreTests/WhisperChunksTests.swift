@@ -269,16 +269,34 @@ struct WhisperChunksTests {
         let options = DecodingOptions(temperature: 0)
         let talk = SyntheticRoom.mixed(SyntheticRoom.talk(seconds: 20), SyntheticRoom.room(seconds: 20))
         let room = SyntheticRoom.room(seconds: 20)
-        let thanks = [TranscriptionSegment(start: 0, end: 2.5, text: " grazie", temperature: 0)]
         let reply = [TranscriptionSegment(start: 0, end: 20, text: " - Sure.", temperature: 0)]
         #expect(WhisperChunks.rest(of: piece, after: reply, in: talk, options: options)
             == WhisperChunks.Piece(start: Self.at(3), end: Self.at(20), heardTo: Self.at(20)))
         #expect(WhisperChunks.rest(of: piece, after: reply, in: room, options: options) == nil)
         let said = [TranscriptionSegment(start: 0, end: 2.5, text: " Va bene, ci sentiamo domani allora.", temperature: 0)]
         #expect(WhisperChunks.rest(of: piece, after: said, in: talk, options: options) == nil)
-        #expect(WhisperChunks.rest(of: piece, after: thanks, in: talk, options: options) == nil, "a greedy sign-off says where it ends")
         let dots = [TranscriptionSegment(start: 0, end: 20, text: " ...", temperature: 0)]
         #expect(WhisperChunks.rest(of: piece, after: dots, in: talk, options: options) == nil)
+    }
+
+    /// A memo's near "grazie", or a far "Grazie.", alone in its window, then 12 to 14 s of a far voice.
+    @Test("a greedy sign-off alone in its window, before 8 s or more of talk, leaves the rest a piece of its own; before a room's noise, after another line of its window, or close to the cut, it doesn't")
+    func greedySignOffsAloneBeforeTalk() {
+        let piece = WhisperChunks.Piece(start: 0, end: Self.at(20), heardTo: Self.at(20))
+        let options = DecodingOptions(temperature: 0)
+        let talk = SyntheticRoom.mixed(SyntheticRoom.talk(seconds: 20), SyntheticRoom.room(seconds: 20))
+        let thanks = TranscriptionSegment(seek: 0, start: 0, end: 2.5, text: " grazie", temperature: 0)
+        #expect(WhisperChunks.rest(of: piece, after: [thanks], in: talk, options: options)
+            == WhisperChunks.Piece(start: Self.at(2.5), end: Self.at(20), heardTo: Self.at(20)))
+        #expect(WhisperChunks.rest(of: piece, after: [thanks], in: SyntheticRoom.room(seconds: 20), options: options) == nil)
+        let said = TranscriptionSegment(seek: 0, start: 0, end: 1.5, text: " Ci sentiamo domani.", temperature: 0)
+        var closing = thanks
+        closing.start = 1.5
+        #expect(WhisperChunks.rest(of: piece, after: [said, closing], in: talk, options: options) == nil)
+        var late = thanks
+        late.start = 10
+        late.end = 12.5
+        #expect(WhisperChunks.rest(of: piece, after: [late], in: talk, options: options) == nil)
     }
 
     /// Lesson 10:44: a greedy decode wrote " Thank you." over the whole of a 28.9 s chunk of talk, and nothing else.
@@ -460,6 +478,7 @@ struct WhisperChunksTests {
     private final class ScriptedKit: WhisperKit {
         let script = OSAllocatedUnfairLock<[String: [TranscriptionSegment]]>(initialState: [:])
         let asked = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let held = OSAllocatedUnfairLock<[String: (suppressed: [Int], retries: Int)]>(initialState: [:])
 
         static func key(_ count: Int, words: Bool) -> String { "\(count)\(words ? "w" : "")" }
 
@@ -471,6 +490,7 @@ struct WhisperChunksTests {
         ) async throws -> [TranscriptionResult] {
             let key = Self.key(audioArray.count, words: decodeOptions?.wordTimestamps ?? false)
             asked.withLock { $0.append(key) }
+            held.withLock { $0[key] = (decodeOptions?.suppressTokens ?? [], decodeOptions?.temperatureFallbackCount ?? 0) }
             let segments = script.withLock { $0[key] } ?? []
             return [TranscriptionResult(text: "", segments: segments, language: "it", timings: TranscriptionTimings())]
         }
@@ -478,6 +498,46 @@ struct WhisperChunksTests {
 
     private static func scriptedKit() async throws -> ScriptedKit {
         try await ScriptedKit(WhisperKitConfig(model: "tiny", verbose: false, logLevel: .none, prewarm: false, load: false, download: false))
+    }
+
+    /// Decoded alone, the rest after a memo's near "grazie" came back as "Grazie." again; with the sign-offs held back it
+    /// wrote the far voice's talk.
+    @Test("the rest after a greedy sign-off alone in its window is decoded greedily with the sign-offs held back, and only its sure talk is kept")
+    func restsAfterALoneSignOffHoldTheSignOffsBack() async throws {
+        let kit = try await Self.scriptedKit()
+        let piece = WhisperChunks.Piece(start: 0, end: Self.at(20), heardTo: Self.at(20))
+        let samples = SyntheticRoom.mixed(SyntheticRoom.talk(seconds: 20), SyntheticRoom.room(seconds: 20))
+        let restKey = ScriptedKit.key(Self.at(20) - Self.at(2.5), words: false)
+        let talk = TranscriptionSegment(
+            start: 0, end: 6, text: " Poi passiamo alla seconda parte del lavoro.", temperature: 0, avgLogprob: -0.6, compressionRatio: 1.1
+        )
+        kit.script.withLock {
+            $0[ScriptedKit.key(piece.heardTo, words: false)] = [
+                TranscriptionSegment(seek: 0, start: 0, end: 2.5, text: " grazie", temperature: 0, avgLogprob: -0.3, compressionRatio: 0.8),
+            ]
+            $0[restKey] = [
+                talk,
+                TranscriptionSegment(start: 6, end: 7, text: " Grazie.", temperature: 0, avgLogprob: -0.4, compressionRatio: 0.9),
+                TranscriptionSegment(
+                    seek: Self.at(8), start: 8, end: 12, text: " No, no, no, no, no, no, no, no, no, no, no, no.", temperature: 0,
+                    avgLogprob: -0.2, compressionRatio: 9
+                ),
+                TranscriptionSegment(seek: Self.at(12), start: 12, end: 15, text: " e poi questo", temperature: 0, avgLogprob: -1.4, compressionRatio: 1),
+            ]
+        }
+        let options = DecodingOptions(temperature: 0, temperatureFallbackCount: 5, chunkingStrategy: .vad)
+        let signOffs = [8985, 10602]
+        let results = await WhisperChunks.decode([piece], of: samples, options: options, kit: kit)
+        let rests = await WhisperChunks.decodedRests(of: [piece], results: results, in: samples, options: options, kit: kit, heldBack: signOffs)
+
+        let rest = try #require(rests[0])
+        #expect(rest.0 == WhisperChunks.Piece(start: Self.at(2.5), end: Self.at(20), heardTo: Self.at(20)))
+        #expect(try rest.1.get().flatMap(\.segments).map(\.text) == [talk.text])
+        let recorded = kit.held.withLock { $0[restKey] }
+        let asked = try #require(recorded)
+        let heldBack = Set(signOffs).isSubset(of: asked.suppressed)
+        #expect(heldBack)
+        #expect(asked.retries == 0)
     }
 
     @Test("only the rest of a piece a retry closed on a sign-off is decoded, as a piece of its own")
