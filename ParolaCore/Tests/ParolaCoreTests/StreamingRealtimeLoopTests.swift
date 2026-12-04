@@ -694,9 +694,9 @@ struct StreamingRealtimeLoopTests {
         #expect(installedWait)
 
         capture.pushBuffers(count: 30, secondsEach: 0.1, value: 0)
-        try await Task.sleep(nanoseconds: 100_000_000)
+        let waiting = await eventually { recorder.partials.contains("Waiting for speech...") }
         #expect(await script.callCount == 0)
-        #expect(recorder.partials.contains("Waiting for speech..."))
+        #expect(waiting)
 
         capture.pushBuffers(count: 20, secondsEach: 0.1, value: 0.5)
         let scriptCalledAtLeastOnce = await eventually { await script.callCount >= 1 }

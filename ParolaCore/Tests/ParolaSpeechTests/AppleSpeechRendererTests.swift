@@ -334,21 +334,16 @@ struct AppleSpeechRendererTests {
         #expect(received == [0.1, 0.2])
     }
 
-    @Test("a frame after didFinish waits the drain delay, not the quiet time")
+    @Test("a frame after didFinish waits the drain delay, not the quiet time", .timeLimit(.minutes(1)))
     @MainActor
     func lateFrameUsesDrain() async throws {
-        let timing = AppleSpeechRenderer.Timing(drain: .milliseconds(40), quiet: .seconds(30))
-        let clock = ContinuousClock()
-        var received: [Float] = []
-        let elapsed = try await clock.measure {
-            received = try await collect(timing: timing) { fake in
-                fake.writes[0].deliver([0.1], 22050)
-                fake.writes[0].completed()
-                fake.writes[0].deliver([0.2], 22050)
-            }
+        let timing = AppleSpeechRenderer.Timing(drain: .milliseconds(40), quiet: .seconds(3600))
+        let received = try await collect(timing: timing) { fake in
+            fake.writes[0].deliver([0.1], 22050)
+            fake.writes[0].completed()
+            fake.writes[0].deliver([0.2], 22050)
         }
         #expect(received == [0.1, 0.2])
-        #expect(elapsed < .seconds(5))
     }
 
     @Test("an older utterance's completion arriving late does not end the render that replaced it")

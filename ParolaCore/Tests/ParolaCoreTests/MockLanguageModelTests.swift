@@ -87,8 +87,7 @@ struct MockLanguageModelTests {
                 await log.record("first out")
             }
         }
-        // Give the first lessee time to take the lease before the second asks for it.
-        try await Task.sleep(for: .milliseconds(20))
+        await pollUntil("the first lessee to take the lease") { await log.entries.contains("first in") }
         let second = Task {
             await store.withLease {
                 await log.record("second in")

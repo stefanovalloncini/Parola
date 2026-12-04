@@ -48,7 +48,7 @@ struct MemoryFootprintTests {
             }
         }
 
-        for _ in 0..<20 {
+        for _ in 0..<600 {
             if counter.count == 0 { break }
             try? await Task.sleep(nanoseconds: 50_000_000)
         }

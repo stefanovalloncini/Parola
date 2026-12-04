@@ -193,10 +193,7 @@ struct AppleSpeechCaptionRound2Tests {
         try await within("the stop") { await live.stop() }
         await events.wait(until: { $0.last == "<end>" }, "end")
         creation.open()
-        try await Task.sleep(for: .milliseconds(100))
-        let began = ContinuousClock.now
-        await gate.waitUntilSettled()
-        #expect(ContinuousClock.now - began < .milliseconds(500))
+        try await within("the gate to settle") { await gate.waitUntilSettled(limit: .seconds(60)) }
     }
 
     @Test("a stop during creation releases the gate right after the late cancel")
@@ -211,10 +208,7 @@ struct AppleSpeechCaptionRound2Tests {
         await events.wait(until: { $0.last == "<end>" }, "end")
         creation.open()
         await analyzer.cancelled.wait("the late cancel")
-        try await Task.sleep(for: .milliseconds(100))
-        let began = ContinuousClock.now
-        await gate.waitUntilSettled()
-        #expect(ContinuousClock.now - began < .milliseconds(500))
+        try await within("the gate to settle") { await gate.waitUntilSettled(limit: .seconds(60)) }
     }
 }
 

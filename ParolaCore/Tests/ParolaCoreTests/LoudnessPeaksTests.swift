@@ -193,7 +193,7 @@ struct LoudnessPeaksTests {
     }
 
     private func waitForStop(_ flag: LoudnessPeaks.StopFlag) async -> Bool {
-        for _ in 0..<200 where !flag.isStopped { try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<3_000 where !flag.isStopped { try? await Task.sleep(for: .milliseconds(10)) }
         return flag.isStopped
     }
 

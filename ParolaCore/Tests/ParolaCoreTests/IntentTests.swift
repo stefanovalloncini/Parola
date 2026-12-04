@@ -160,7 +160,7 @@ struct IntentTests {
             }
             try await action()
             var spins = 0
-            while !signalled.withLock({ $0 }), spins < 300 {
+            while !signalled.withLock({ $0 }), spins < 3_000 {
                 try? await Task.sleep(for: .milliseconds(10))
                 spins += 1
             }

@@ -29,7 +29,7 @@ struct InterruptTests {
         await #expect(throws: Interrupted.self) {
             _ = try await untilInterrupted(abandoning: { value in abandoned.withLock { $0.append(value) } }) {
                 kill(getpid(), SIGINT)
-                usleep(300_000)
+                for _ in 0..<30_000 where !Task.isCancelled { usleep(1_000) }
                 return 7
             }
         }

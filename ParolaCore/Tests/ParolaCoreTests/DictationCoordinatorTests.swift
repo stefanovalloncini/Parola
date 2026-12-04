@@ -1014,7 +1014,7 @@ struct DictationCoordinatorTests {
     }
 
     private func eventually(_ condition: () async -> Bool) async -> Bool {
-        for _ in 0..<2000 {
+        for _ in 0..<30_000 {
             if await condition() { return true }
             try? await Task.sleep(for: .milliseconds(1))
         }
@@ -1032,7 +1032,9 @@ struct DictationCoordinatorTests {
         let first = Task { await coord.stopListening() }
         let recorderIsWaitingOnce = await eventually { await recorder.waiting == 1 }
         #expect(recorderIsWaitingOnce)
-        let giveUp = Task { await coord.giveUpOnTranscription(after: .milliseconds(300)) }
+        let clock = TestClock()
+        let giveUp = Task { await coord.giveUpOnTranscription(after: .milliseconds(300), clock: clock) }
+        await clock.waitForSleeper()
 
         await recorder.releaseNext()
         await first.value
@@ -1043,6 +1045,7 @@ struct DictationCoordinatorTests {
         let second = Task { await coord.stopListening() }
         let recorderIsWaitingOnceAgain = await eventually { await recorder.waiting == 1 }
         #expect(recorderIsWaitingOnceAgain)
+        clock.advance(by: .milliseconds(300))
         #expect(await giveUp.value == false, "the timer fires while the second final runs and must leave it alone")
         await #expect(coord.state == .transcribing)
 

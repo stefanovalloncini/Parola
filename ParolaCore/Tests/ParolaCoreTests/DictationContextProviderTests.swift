@@ -135,7 +135,7 @@ struct DictationContextProviderTests {
     @Test("gather with timeout returns whatever finishes first")
     func gatherWithTimeout() async {
         let source = MockSource(selection: "sel", clipboard: nil, screen: nil)
-        let provider = DictationContextProvider(source: source)
+        let provider = DictationContextProvider(source: source, clock: TestClock())
         let context = await provider.gather(
             DictationContextConfig(selectionEnabled: true, clipboardEnabled: false, screenEnabled: false),
             timeout: .seconds(1.5)
