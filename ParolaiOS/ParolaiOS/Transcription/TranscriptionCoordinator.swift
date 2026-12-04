@@ -1,0 +1,1003 @@
+import Foundation
+import SwiftUI
+import AVFoundation
+import ParolaCore
+
+@MainActor
+@Observable
+final class TranscriptionCoordinator {
+    enum Phase: Equatable {
+        case idle
+        case downloadingModel(name: String, progress: Double)
+        case loadingModel(name: String)
+        case transcribing(file: URL)
+        case recording
+        case finishing
+        case failed(message: String)
+    }
+
+    private(set) var phase: Phase = .idle
+    private(set) var liveSegments: [TranscriptSegment] = []
+    private(set) var livePartialText: String = ""
+    private(set) var isPaused = false
+    private(set) var takeMarkers: [TimeInterval] = []
+    private(set) var captureIsUp = false
+    private(set) var savedTakes = 0
+    @ObservationIgnored private var pausedTotal: Duration = .zero
+    @ObservationIgnored private var pausedSince: ContinuousClock.Instant?
+    private(set) var interruptionNote: String?
+    private(set) var transcribingEntryID: LibraryEntry.ID?
+    private(set) var entryTranscriptionFailure: String?
+    @ObservationIgnored private var captureNeedsRestart = false
+    @ObservationIgnored private var pausedByInterruption = false
+    @ObservationIgnored private var captureRestart: Task<Void, Never>?
+    @ObservationIgnored private var captureRestartToken = UUID()
+    @ObservationIgnored private var captureRestartAgain = false
+    @ObservationIgnored private var pauseEpoch = 0
+    @ObservationIgnored private var checkpointTask: Task<Void, Never>?
+    @ObservationIgnored private var activityTake: Int?
+    @ObservationIgnored private var activityStage = RecordingActivityPlan.Stage.starting
+    @ObservationIgnored private var lastActivityElapsed = 0.0
+    @ObservationIgnored private var textWaiters: [(take: Int, continuation: CheckedContinuation<String, Never>)] = []
+    @ObservationIgnored var activityChanged: (@MainActor (RecordingActivityEvent) -> Void)?
+    @ObservationIgnored var endLiveCaptions: (@MainActor () async -> Void)?
+    @ObservationIgnored private var routeObservers: [any NSObjectProtocol] = []
+    @ObservationIgnored private var liveLineTidier = LiveLineTidier(language: nil)
+
+    @ObservationIgnored var onComplete: (@MainActor (LibraryEntry) -> Void)?
+    @ObservationIgnored weak var runObserver: (any FileRunObserving)?
+    @ObservationIgnored private var activeRun: ActiveRun?
+    private(set) var runName: String?
+
+    @TaskLocal nonisolated static var runToken = -1
+
+    private struct ActiveRun {
+        let token: Int
+        /// The decode stops short of the top for a run that can check for other languages after it.
+        let mayCheckLanguages: Bool
+        var duration: Double?
+        var stop: FileRunStop?
+        var checking: TranscribeStage?
+    }
+    /// Read when a result lands, so rules edited mid-run still apply; the pass itself runs off the main actor.
+    @ObservationIgnored var postProcessor: (@MainActor () -> TranscriptPostProcessor)?
+
+    @ObservationIgnored private let library: LibraryStore
+    @ObservationIgnored private let settings: UserSettings
+    @ObservationIgnored var makeStreamingSession: () -> any StreamingTranscriber = {
+        StreamingTranscriptionSession(persistAudio: true)
+    }
+    @ObservationIgnored var requestMicrophonePermission: () async -> Bool = {
+        await AVAudioApplication.requestRecordPermission()
+    }
+    @ObservationIgnored var downloadGate: CellularDownloadGate?
+    @ObservationIgnored var onSalvage: (@MainActor () -> Void)?
+    @ObservationIgnored var audioSession: any RecordingAudioSessioning = RecordingAudioSession()
+    @ObservationIgnored var isPlaybackRunning: @MainActor () -> Bool = { false }
+    @ObservationIgnored var notificationCenter: NotificationCenter = .default
+    @ObservationIgnored var transcribeFile: (URL, TranscriptionOptions, @escaping @Sendable (Double) -> Void) async throws -> Transcript = { _, _, _ in
+        throw CancellationError()
+    }
+    @ObservationIgnored private let session = TranscriptionSession(idleTimeout: ModelResidencyPolicy.idleTimeoutSeconds)
+    @ObservationIgnored var modelResidency = ModelResidencyCoordinator(streaming: LiveStreamingModelResidency())
+    @ObservationIgnored private var streamingSession: (any StreamingTranscriber)?
+    @ObservationIgnored private var finishingSession: (any StreamingTranscriber)?
+    @ObservationIgnored private(set) var streamingTask: Task<Void, Never>?
+    @ObservationIgnored private var transcribeTask: Task<Void, Never>?
+    @ObservationIgnored private var transcribeGeneration = 0
+    @ObservationIgnored private var recordingGeneration: Int = 0
+    @ObservationIgnored private var cancelledGeneration: Int = -1
+
+    init(library: LibraryStore, settings: UserSettings) {
+        self.library = library
+        self.settings = settings
+        modelResidency.attach(fileSession: session, dictationSession: { nil })
+        transcribeFile = { [session, weak self] audio, options, progress in
+            let token = TranscriptionCoordinator.runToken
+            return try await session.transcribe(
+                source: FileAudioSource(url: audio),
+                options: options,
+                downloadProgress: progress,
+                progressHandler: { position in Task { @MainActor in self?.runPositionReported(position, token: token) } },
+                stageHandler: { stage in Task { @MainActor in self?.runStageReported(stage, token: token) } }
+            )
+        }
+        Task { await StreamingTranscriberFactory.setIdleTimeout(ModelResidencyPolicy.idleTimeout) }
+    }
+
+    func releaseModelsInBackground() async {
+        guard ModelResidencyPolicy.releasesOnBackground(phase: phase) else { return }
+        await session.unloadModel()
+        await StreamingTranscriberFactory.releaseIdleModels()
+    }
+
+    func reset() {
+        checkpointTask?.cancel()
+        checkpointTask = nil
+        phase = .idle
+        liveSegments = []
+        livePartialText = ""
+        resetPause()
+    }
+
+    var levelMeter: LevelMeter? { (streamingSession ?? finishingSession)?.levelMeter }
+
+    func setPaused(_ paused: Bool) {
+        guard paused != isPaused, let session = streamingSession else { return }
+        pauseEpoch &+= 1
+        applyPause(paused)
+        guard !paused else {
+            publishActivity()
+            Task { await session.setPaused(true) }
+            return
+        }
+        pausedByInterruption = false
+        interruptionNote = nil
+        let restarts = captureNeedsRestart
+        let generation = recordingGeneration
+        let epoch = pauseEpoch
+        Task {
+            if restarts {
+                let reopened = await reopenCapture(of: session)
+                guard epoch == pauseEpoch, generation == recordingGeneration, streamingSession != nil else { return }
+                guard reopened else {
+                    applyPause(true)
+                    interruptionNote = String(localized: "Couldn’t turn the microphone back on. Tap play to try again.")
+                    publishActivity()
+                    return
+                }
+                captureNeedsRestart = false
+            }
+            await session.setPaused(false)
+            guard generation == recordingGeneration else { return }
+            publishActivity()
+        }
+    }
+
+    private func applyPause(_ paused: Bool) {
+        isPaused = paused
+        let now = ContinuousClock.now
+        if paused {
+            pausedSince = now
+        } else if let since = pausedSince {
+            pausedTotal += now - since
+            pausedSince = nil
+        }
+    }
+
+    private func reopenCapture(of session: any StreamingTranscriber) async -> Bool {
+        do {
+            try audioSession.activate()
+            try await session.restartCapture()
+            return true
+        } catch {
+            ParolaLog.error(.audioCapture, "could not reopen the microphone", [.error: .error(error)])
+            return false
+        }
+    }
+
+    /// Seconds of a take that were not paused, from the first sound the meter heard; nil before capture is up.
+    func elapsedSeconds(at now: ContinuousClock.Instant = .now) -> Double? {
+        guard let first = levelMeter?.firstReadingAt else { return nil }
+        var paused = pausedTotal
+        if let since = pausedSince { paused += now - since }
+        let elapsed = now - first - paused
+        return max(0, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
+    }
+
+    private static let markerDedupeWindow: TimeInterval = 1
+
+    /// Marks the take's current time, which leaves out its paused stretches. False before capture is up, outside a take, or a second after the last mark.
+    @discardableResult
+    func markMoment(at now: ContinuousClock.Instant = .now) -> Bool {
+        guard streamingSession != nil, let mark = elapsedSeconds(at: now) else { return false }
+        if let last = takeMarkers.last, abs(mark - last) < Self.markerDedupeWindow { return false }
+        takeMarkers.append(mark)
+        scheduleCheckpoint(generation: recordingGeneration)
+        return true
+    }
+
+    private func resetPause() {
+        pausedByInterruption = false
+        captureNeedsRestart = false
+        interruptionNote = nil
+        isPaused = false
+        pausedTotal = .zero
+        pausedSince = nil
+    }
+
+    func startFileTranscription(at sourceURL: URL) {
+        Task {
+            let scoped = sourceURL.startAccessingSecurityScopedResource()
+            defer { if scoped { sourceURL.stopAccessingSecurityScopedResource() } }
+            let copy = Self.importCopyURL(for: sourceURL)
+            do {
+                try await FileCopier.copy(from: sourceURL, to: copy)
+            } catch {
+                Self.removeImportCopy(copy)
+                phase = .failed(message: FailureText.message(for: error))
+                return
+            }
+            runTranscription(audio: copy)
+        }
+    }
+
+    /// `copy` comes from `importCopyURL(for:)`; the run removes it once the entry holds its own.
+    func startFileTranscriptionFromTrustedCopy(at copy: URL) {
+        runTranscription(audio: copy)
+    }
+
+    private static let importFolderPrefix = "parola-import-"
+
+    /// A folder of its own per import, so the copy keeps the file's name: the entry is titled with it.
+    static func importCopyURL(for source: URL) -> URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(importFolderPrefix)\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent(source.lastPathComponent)
+    }
+
+    static func removeImportCopy(_ copy: URL) {
+        let folder = copy.deletingLastPathComponent()
+        guard folder.lastPathComponent.hasPrefix(importFolderPrefix) else { return }
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func reportFileImportFailure(_ error: Error) {
+        phase = .failed(message: FailureText.message(for: error))
+    }
+
+    private func runTranscription(audio: URL) {
+        transcribeTask?.cancel()
+        transcribeGeneration += 1
+        let generation = transcribeGeneration
+        transcribeTask = Task { _ = await performFileRun(audio: audio, digest: nil, generation: generation) }
+    }
+
+    /// Runs one file to the end. The caller waits for a free model first (`waitUntilIdle`); `audio` is left in place unless it is an import copy.
+    func transcribeImportedFile(at audio: URL, digest: String? = nil) async -> FileRunResult {
+        transcribeTask?.cancel()
+        transcribeGeneration += 1
+        let generation = transcribeGeneration
+        let task = Task { await performFileRun(audio: audio, digest: digest, generation: generation) }
+        transcribeTask = Task { await withTaskCancellationHandler { _ = await task.value } onCancel: { task.cancel() } }
+        return await task.value
+    }
+
+    func waitUntilIdle() async {
+        while isOccupied {
+            await withCheckedContinuation { continuation in
+                withObservationTracking { _ = phase } onChange: { continuation.resume() }
+            }
+        }
+    }
+
+    /// An entry with the audio and no words, which the Transcribe action can fill later.
+    func landUntranscribed(audio: URL, digest: String? = nil) async -> LibraryEntry? {
+        let entry = await Task {
+            try? await library.add(
+                transcript: Transcript(segments: [], language: "auto", modelName: ""),
+                audioSource: audio, sourceDigest: digest, source: .file
+            )
+        }.value
+        if entry != nil { onSalvage?() }
+        return entry
+    }
+
+    private func performFileRun(audio: URL, digest: String?, generation: Int) async -> FileRunResult {
+        var keepCopy = false
+        defer {
+            if !keepCopy { Self.removeImportCopy(audio) }
+            if generation == transcribeGeneration { transcribeTask = nil }
+        }
+        phase = .loadingModel(name: settings.modelName)
+        await beginRun(token: generation, name: Self.runName(for: audio), audio: audio)
+        do {
+            if let downloadGate, !(await downloadGate.allowsDownload(of: settings.modelName)) {
+                if generation == transcribeGeneration { phase = .idle }
+                finishRun(token: generation, .cancelled)
+                return .blocked
+            }
+            try Task.checkCancellation()
+            runObserver?.fileRunReady(runID: generation, duration: activeRun?.token == generation ? activeRun?.duration : nil)
+            if !ModelStore.shared.isInstalled(settings.modelName) {
+                phase = .downloadingModel(name: settings.modelName, progress: 0)
+            }
+            phase = .transcribing(file: audio)
+            modelResidency.sessionRunBegan()
+            defer { modelResidency.sessionRunEnded() }
+            let result = try await Self.$runToken.withValue(generation) {
+                try await transcribeFile(audio, currentOptions, fileDownloadHandler(token: generation, audio: audio))
+            }
+            try Task.checkCancellation()
+            let entry = try await saveFileResult(result, audio: audio, digest: digest)
+            endFileRun()
+            finishRun(token: generation, .saved(entryID: entry.id))
+            onComplete?(entry)
+            return .saved(entry)
+        } catch is CancellationError {
+            if generation == transcribeGeneration { phase = .idle }
+            guard let stop = stopReason(token: generation) else {
+                finishRun(token: generation, .cancelled)
+                return .cancelled
+            }
+            if let entry = await landUntranscribed(audio: audio, digest: digest) {
+                finishRun(token: generation, .landed(entryID: entry.id, stop))
+                return .landed(entry)
+            }
+            keepCopy = true
+            finishRun(token: generation, .stopped(stop))
+            return .stopped
+        } catch {
+            if generation == transcribeGeneration { phase = .failed(message: FailureText.message(for: error)) }
+            finishRun(token: generation, .failed)
+            return .failed(transient: Self.isTransient(error))
+        }
+    }
+
+    /// A download or a full disk says nothing about the file, so it doesn't count against it.
+    static func isTransient(_ error: Error) -> Bool {
+        if error is URLError { return true }
+        if let parola = error as? ParolaError {
+            switch parola {
+            case .modelDownloadFailed, .notEnoughDiskSpace: return true
+            default: return false
+            }
+        }
+        let nsError = error as NSError
+        return nsError.domain == NSCocoaErrorDomain && nsError.code == NSFileWriteOutOfSpaceError
+    }
+
+    private static func runName(for audio: URL) -> String {
+        if RecordingScratch.isTake(audio) { return InflightRecovery.takeName(for: audio) }
+        return audio.deletingPathExtension().lastPathComponent
+    }
+
+    private func beginRun(token: Int, name: String, audio: URL) async {
+        runName = name
+        activeRun = ActiveRun(token: token, mayCheckLanguages: currentOptions.mayCheckLanguages(model: settings.modelName))
+        runObserver?.fileRunBegan(runID: token, name: name) { [weak self] reason in self?.stopFileRun(reason, token: token) }
+        let duration = await Self.mediaDuration(of: audio)
+        if activeRun?.token == token { activeRun?.duration = duration }
+    }
+
+    private func stopReason(token: Int) -> FileRunStop? {
+        activeRun?.token == token ? activeRun?.stop : nil
+    }
+
+    private func finishRun(token: Int, _ end: FileRunEnd) {
+        if activeRun?.token == token { activeRun = nil }
+        runObserver?.fileRunEnded(runID: token, end: end)
+    }
+
+    private func stopFileRun(_ reason: FileRunStop, token: Int) {
+        guard activeRun?.token == token else { return }
+        activeRun?.stop = reason
+        transcribeTask?.cancel()
+    }
+
+    private func reportProgress(_ fraction: Double, token: Int) {
+        guard activeRun?.token == token else { return }
+        runObserver?.fileRunProgress(runID: token, fraction: fraction)
+    }
+
+    private func runPositionReported(_ seconds: Double, token: Int) {
+        guard let run = activeRun, run.token == token else { return }
+        let read = run.duration.map { $0 > 0 ? seconds / $0 : 0 } ?? 1 - 1 / (1 + seconds / 300)
+        let checkStart = run.mayCheckLanguages ? Self.checkStart : 0.99
+        let signOffStart = checkStart - Self.signOffShare
+        let band = switch run.checking {
+        case .checkingLanguages: Self.checkStart...0.99
+        case .checkingSignOffs: signOffStart...checkStart
+        default: Self.decodeStart...signOffStart
+        }
+        reportProgress(band.lowerBound + (band.upperBound - band.lowerBound) * min(max(read, 0), 1), token: token)
+    }
+
+    private func runStageReported(_ stage: TranscribeStage, token: Int) {
+        switch stage {
+        case .preparingAudio: reportProgress(Self.loadedStep, token: token)
+        case .transcribing: reportProgress(Self.decodeStart, token: token)
+        case .checkingSignOffs:
+            guard let run = activeRun, run.token == token else { return }
+            activeRun?.checking = .checkingSignOffs
+            reportProgress((run.mayCheckLanguages ? Self.checkStart : 0.99) - Self.signOffShare, token: token)
+        case .checkingLanguages:
+            if activeRun?.token == token { activeRun?.checking = .checkingLanguages }
+            reportProgress(Self.checkStart, token: token)
+        case .detectingSpeakers, .mixingTracks: break
+        }
+    }
+
+    private static let downloadShare = 0.15
+    private static let loadedStep = 0.2
+    private static let decodeStart = 0.25
+    /// The language check reads the file again after the decode.
+    private static let checkStart = 0.9
+    /// The slice before the check that goes to decoding closing lines once more.
+    private static let signOffShare = 0.05
+
+    /// The model download takes the first slice of the bar, so a first run never looks stuck.
+    private func fileDownloadHandler(token: Int, audio: URL) -> @Sendable (Double) -> Void {
+        let base = makeDownloadProgressHandler(resumingTo: { .transcribing(file: audio) })
+        return { [weak self] fraction in
+            base(fraction)
+            Task { @MainActor in self?.reportProgress(Self.downloadShare * fraction, token: token) }
+        }
+    }
+
+    private static func mediaDuration(of url: URL) async -> Double? {
+        guard let time = try? await AVURLAsset(url: url).load(.duration), time.isNumeric else { return nil }
+        let seconds = time.seconds
+        return seconds > 0 ? seconds : nil
+    }
+
+    func saveFileResult(_ result: Transcript, audio: URL, digest: String? = nil) async throws -> LibraryEntry {
+        let processed = await postProcessed(result)
+        // The rules pass runs off the main actor, so a Cancel can land in it; past here the entry is written.
+        try Task.checkCancellation()
+        return try await library.add(transcript: processed, audioSource: audio, sourceDigest: digest, source: .file)
+    }
+
+    func postProcessed(_ transcript: Transcript) async -> Transcript {
+        guard let postProcessor else { return transcript }
+        return await postProcessor().applyOffActor(transcript)
+    }
+
+    /// Any run that holds the model or the microphone; a finished failure doesn't count.
+    var isOccupied: Bool {
+        switch phase {
+        case .idle, .failed: false
+        default: true
+        }
+    }
+
+    /// Back to idle once a file run ends, unless a take has started meanwhile and owns the phase.
+    private func endFileRun() {
+        guard streamingSession == nil, finishingSession == nil else { return }
+        phase = .idle
+    }
+
+    /// Writes a transcript into an entry, keeping its title, date and audio. False when it was cancelled, refused or failed; a failure is left in `entryTranscriptionFailure`.
+    func transcribeEntry(_ id: LibraryEntry.ID, audio: URL, replacing expected: EntryEdits) async -> Bool {
+        guard transcribeTask == nil, !isOccupied else { return false }
+        if case .failed = phase { phase = .idle }
+        entryTranscriptionFailure = nil
+        transcribingEntryID = id
+        transcribeGeneration += 1
+        let generation = transcribeGeneration
+        let task = Task { () -> Bool in
+            defer { if generation == transcribeGeneration { transcribingEntryID = nil } }
+            phase = .loadingModel(name: settings.modelName)
+            let title = (try? await library.load(id).entry.title) ?? Self.runName(for: audio)
+            await beginRun(token: generation, name: title, audio: audio)
+            do {
+                phase = .loadingModel(name: settings.modelName)
+                runObserver?.fileRunReady(runID: generation, duration: activeRun?.token == generation ? activeRun?.duration : nil)
+                if !ModelStore.shared.isInstalled(settings.modelName) {
+                    phase = .downloadingModel(name: settings.modelName, progress: 0)
+                }
+                phase = .transcribing(file: audio)
+                modelResidency.sessionRunBegan()
+                defer { modelResidency.sessionRunEnded() }
+                let result = try await Self.$runToken.withValue(generation) {
+                    try await transcribeFile(audio, currentOptions, fileDownloadHandler(token: generation, audio: audio))
+                }
+                try Task.checkCancellation()
+                let processed = await postProcessed(result)
+                try Task.checkCancellation()
+                let replaced = try await library.replaceTranscript(of: id, with: processed, ifStill: expected)
+                if replaced {
+                    try await library.setTranscriptionDetails(modelName: processed.modelName, language: processed.language, for: id)
+                    try await library.replaceFavoritesWithTakeMarkers(in: processed.segments, for: id)
+                    if let entry = try? await library.load(id).entry { onComplete?(entry) }
+                }
+                endFileRun()
+                finishRun(token: generation, replaced ? .saved(entryID: id) : .cancelled)
+                return replaced
+            } catch is CancellationError {
+                if generation == transcribeGeneration { endFileRun() }
+                finishRun(token: generation, stopReason(token: generation).map { .landed(entryID: id, $0) } ?? .cancelled)
+                return false
+            } catch LibraryStore.LibraryError.notFound(_) {
+                if generation == transcribeGeneration { endFileRun() }
+                finishRun(token: generation, .cancelled)
+                return false
+            } catch {
+                if generation == transcribeGeneration {
+                    entryTranscriptionFailure = FailureText.message(for: error)
+                    endFileRun()
+                }
+                finishRun(token: generation, .failed)
+                return false
+            }
+        }
+        transcribeTask = Task { await withTaskCancellationHandler { _ = await task.value } onCancel: { task.cancel() } }
+        let replaced = await task.value
+        if generation == transcribeGeneration { transcribeTask = nil }
+        return replaced
+    }
+
+    func isWritingTake(_ url: URL) async -> Bool {
+        guard let session = streamingSession ?? finishingSession else { return false }
+        return await session.recordingAudioURL()?.standardizedFileURL == url.standardizedFileURL
+    }
+
+    func cancelFileTranscription() {
+        transcribeTask?.cancel()
+        transcribeTask = nil
+    }
+
+    func startRecording() {
+        guard streamingSession == nil, finishingSession == nil else { return }
+        resetPause()
+        takeMarkers = []
+        captureIsUp = false
+        liveSegments = []
+        liveLineTidier = makeLiveLineTidier()
+        livePartialText = ""
+        recordingGeneration &+= 1
+        let generation = recordingGeneration
+        wakeTextWaiters(otherThan: generation)
+        let session = makeStreamingSession()
+        streamingSession = session
+        phase = .recording
+        observeAudioSession()
+        activityTake = generation
+        activityStage = .starting
+        lastActivityElapsed = 0
+        publishActivity()
+
+        streamingTask = Task {
+            await endLiveCaptions?()
+            guard takeIsStillStarting(generation) else { return }
+            guard await requestMicrophonePermission() else {
+                streamingSession = nil
+                stopObservingAudioSession()
+                phase = .failed(message: "Microphone access is off. Turn it on in Settings to record.")
+                endTake(generation, outcome: .discarded)
+                return
+            }
+            guard takeIsStillStarting(generation) else { return }
+            do {
+                if let downloadGate {
+                    let allowed = await downloadGate.allowsDownload(of: settings.modelName)
+                    guard takeIsLive(generation), !Task.isCancelled else { return }
+                    if !allowed {
+                        cancelRecording()
+                        phase = .idle
+                        return
+                    }
+                }
+                try audioSession.activate()
+                Task {
+                    await session.levelMeter.waitForAudio(seconds: 0, noAudioLimit: .seconds(5))
+                    guard generation == recordingGeneration, streamingSession != nil else { return }
+                    captureIsUp = true
+                }
+                let events = try await session.start(
+                    options: currentOptions,
+                    speakerLabeler: nil,
+                    downloadProgress: makeDownloadProgressHandler(resumingTo: {
+                        self.finishingSession == nil ? .recording : .finishing
+                    })
+                )
+                if generation == recordingGeneration, streamingSession != nil {
+                    activityStage = .recording
+                    publishActivity()
+                }
+                for await event in events {
+                    handleStreamingEvent(event, generation: generation)
+                }
+                if generation == recordingGeneration {
+                    finishingSession = nil
+                    deactivateAudioSessionIfIdle()
+                }
+            } catch {
+                guard generation == recordingGeneration else { return }
+                let elapsed = elapsedSeconds()
+                streamingSession = nil
+                finishingSession = nil
+                if generation == cancelledGeneration {
+                    if let audio = await session.recordingAudioURL() { InflightRecovery.discard(audio) }
+                    deactivateAudioSessionIfIdle()
+                    return
+                }
+                activityStage = .saving
+                publishActivity(elapsed: elapsed)
+                let reason = FailureText.message(for: error)
+                let message = await landInterruptedTake(from: session, reason: reason, markers: takeMarkers)
+                endTake(generation, outcome: message != reason ? .saved : .stopped)
+                guard generation == recordingGeneration else { return }
+                deactivateAudioSessionIfIdle()
+                phase = .failed(message: message)
+            }
+        }
+    }
+
+    /// False once the take was cancelled, replaced, or stopped before its capture came up; a stop in that window ends it here, since nothing will.
+    private func takeIsStillStarting(_ generation: Int) -> Bool {
+        guard generation == recordingGeneration, generation != cancelledGeneration, !Task.isCancelled else { return false }
+        guard streamingSession == nil else { return true }
+        finishingSession = nil
+        stopObservingAudioSession()
+        phase = .idle
+        endTake(generation, outcome: .discarded)
+        return false
+    }
+
+    private func publishActivity(elapsed: Double? = nil) {
+        guard let take = activityTake else { return }
+        let shown = elapsed ?? elapsedSeconds() ?? lastActivityElapsed
+        lastActivityElapsed = shown
+        let state = RecordingActivityPlan.state(
+            stage: activityStage, isPaused: isPaused, elapsed: shown, note: interruptionNote, now: .now
+        )
+        activityChanged?(.state(take: take, state))
+    }
+
+    /// Ends a take's Lock Screen card and wakes whoever waits for its text. A take that isn't the latest one leaves the card alone.
+    private func endTake(_ take: Int, outcome: RecordingActivityPlan.Outcome, elapsed: Double? = nil, text: String = "") {
+        let waiting = textWaiters.filter { $0.take == take }
+        textWaiters.removeAll { $0.take == take }
+        for waiter in waiting { waiter.continuation.resume(returning: text) }
+        guard activityTake == take else { return }
+        activityTake = nil
+        let final = RecordingActivityPlan.final(outcome: outcome, elapsed: elapsed ?? lastActivityElapsed, now: .now)
+        activityChanged?(.end(take: take, final.state, immediately: final.immediately))
+    }
+
+    /// A new take only starts once the last one is gone, so anyone still waiting on an older take would wait forever.
+    private func wakeTextWaiters(otherThan take: Int) {
+        let stale = textWaiters.filter { $0.take != take }
+        textWaiters.removeAll { $0.take != take }
+        for waiter in stale { waiter.continuation.resume(returning: "") }
+    }
+
+    var hasTake: Bool { streamingSession != nil || finishingSession != nil }
+
+    /// Stops the take the way the sheet's Stop does and waits for it to land; empty when nothing was heard.
+    func stopAndWaitForText() async -> String {
+        guard hasTake else { return "" }
+        let take = recordingGeneration
+        stopRecording()
+        return await withCheckedContinuation { textWaiters.append((take, $0)) }
+    }
+
+    private func scheduleCheckpoint(generation: Int) {
+        guard checkpointTask == nil, let session = streamingSession else { return }
+        let language = settings.language
+        let modelName = settings.modelName
+        checkpointTask = Task {
+            try? await Task.sleep(for: .seconds(3))
+            checkpointTask = nil
+            guard !Task.isCancelled, generation == recordingGeneration || generation == 0 else { return }
+            let checkpoint = InflightRecovery.Checkpoint(
+                segments: liveSegments, language: language, modelName: modelName,
+                takeMarkers: takeMarkers.isEmpty ? nil : takeMarkers
+            )
+            guard let take = await session.recordingAudioURL() else { return }
+            await Task.detached(priority: .utility) { InflightRecovery.writeCheckpoint(checkpoint, for: take) }.value
+        }
+    }
+
+    private func takeIsLive(_ generation: Int) -> Bool {
+        generation == recordingGeneration && generation != cancelledGeneration && streamingSession != nil
+    }
+
+    // MARK: - Audio session events
+
+    private func observeAudioSession() {
+        stopObservingAudioSession()
+        let center = notificationCenter
+        func observe(
+            _ name: Notification.Name, _ keys: [String] = [],
+            handle: @escaping @MainActor ([UInt]) -> Void
+        ) -> any NSObjectProtocol {
+            center.addObserver(forName: name, object: nil, queue: .main) { note in
+                let values = keys.map { note.userInfo?[$0] as? UInt ?? 0 }
+                MainActor.assumeIsolated { handle(values) }
+            }
+        }
+        routeObservers = [
+            observe(
+                AVAudioSession.interruptionNotification,
+                [AVAudioSessionInterruptionTypeKey, AVAudioSessionInterruptionOptionKey]
+            ) { [weak self] in self?.audioSessionInterrupted(type: $0[0], options: $0[1]) },
+            observe(
+                AVAudioSession.routeChangeNotification, [AVAudioSessionRouteChangeReasonKey]
+            ) { [weak self] in self?.audioRouteChanged(reason: $0[0]) },
+            observe(.AVAudioEngineConfigurationChange) { [weak self] _ in self?.restartCaptureOnNewRoute() },
+            observe(AVAudioSession.mediaServicesWereResetNotification) { [weak self] _ in self?.audioServicesWereReset() }
+        ]
+    }
+
+    private func stopObservingAudioSession() {
+        for observer in routeObservers { notificationCenter.removeObserver(observer) }
+        routeObservers = []
+    }
+
+    private func audioSessionInterrupted(type raw: UInt, options rawOptions: UInt) {
+        guard streamingSession != nil, let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        switch type {
+        case .began:
+            ParolaLog.notice(.audioCapture, "audio session interrupted")
+            captureNeedsRestart = true
+            guard !isPaused else { return }
+            pausedByInterruption = true
+            interruptionNote = String(localized: "Paused by a call or another app. Tap play to go on.")
+            setPaused(true)
+        case .ended:
+            let options = AVAudioSession.InterruptionOptions(rawValue: rawOptions)
+            ParolaLog.notice(.audioCapture, "audio session interruption ended")
+            guard pausedByInterruption else { return }
+            if options.contains(.shouldResume) { setPaused(false) }
+        @unknown default:
+            break
+        }
+    }
+
+    private func audioRouteChanged(reason raw: UInt) {
+        guard let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
+        switch reason {
+        case .newDeviceAvailable, .oldDeviceUnavailable:
+            ParolaLog.notice(.audioCapture, "audio route changed")
+            restartCaptureOnNewRoute()
+        default:
+            break
+        }
+    }
+
+    private func restartCaptureOnNewRoute() {
+        guard streamingSession != nil, !captureNeedsRestart else { return }
+        guard captureRestart == nil else {
+            captureRestartAgain = true
+            return
+        }
+        runCaptureRestart { session in try await session.restartCapture() }
+    }
+
+    private func audioServicesWereReset() {
+        guard streamingSession != nil, !captureNeedsRestart else { return }
+        ParolaLog.notice(.audioCapture, "audio services were reset")
+        captureRestart?.cancel()
+        captureRestart = nil
+        runCaptureRestart { [audioSession] session in
+            try audioSession.activate()
+            try await session.restartCapture()
+        }
+    }
+
+    /// One restart at a time; a change that lands mid-restart runs another when it ends. A failure ends the take, with its audio, unless an interruption or a newer restart has taken over.
+    private func runCaptureRestart(_ restart: @escaping (any StreamingTranscriber) async throws -> Void) {
+        let token = UUID()
+        captureRestartToken = token
+        captureRestartAgain = false
+        let generation = recordingGeneration
+        captureRestart = Task {
+            repeat {
+                captureRestartAgain = false
+                guard let session = streamingSession, generation == recordingGeneration else { break }
+                do {
+                    try await restart(session)
+                } catch {
+                    guard !Task.isCancelled, !captureNeedsRestart, token == captureRestartToken,
+                          generation == recordingGeneration else { break }
+                    ParolaLog.error(.audioCapture, "capture did not come back", [.error: .error(error)])
+                    stopRecording()
+                    break
+                }
+            } while captureRestartAgain && !Task.isCancelled && token == captureRestartToken
+            if token == captureRestartToken { captureRestart = nil }
+        }
+    }
+
+    var isRecordingSessionActive: Bool { streamingSession != nil }
+
+    func stopRecording() {
+        guard let session = streamingSession else { return }
+        checkpointTask?.cancel()
+        checkpointTask = nil
+        streamingSession = nil
+        finishingSession = session
+        let wasPaused = isPaused
+        let elapsed = elapsedSeconds()
+        resetPause()
+        phase = .finishing
+        activityStage = .saving
+        publishActivity(elapsed: elapsed)
+        Task {
+            if wasPaused { await session.setPaused(false) }
+            await session.stop()
+        }
+    }
+
+    func cancelRecording() {
+        endTake(recordingGeneration, outcome: .discarded)
+        cancelledGeneration = recordingGeneration
+        checkpointTask?.cancel()
+        checkpointTask = nil
+        resetPause()
+        takeMarkers = []
+        guard let session = streamingSession ?? finishingSession else { return }
+        streamingSession = nil
+        finishingSession = nil
+        streamingTask?.cancel()
+        streamingTask = nil
+        let generation = recordingGeneration
+        Task {
+            let take = await session.recordingAudioURL()
+            await session.cancel()
+            if let take { InflightRecovery.discard(take) }
+            if generation == recordingGeneration { deactivateAudioSessionIfIdle() }
+        }
+    }
+
+    /// Cancels whatever is in flight — recording or file transcription. Safe to call when idle.
+    func cancel() {
+        cancelRecording()
+        cancelFileTranscription()
+    }
+
+    var isFileRunActive: Bool { activeRun != nil }
+
+    /// The live view drops lines by the ignore rules as they stand when a take starts. Find and Replace waits for the finished take.
+    private func makeLiveLineTidier() -> LiveLineTidier {
+        let rules = postProcessor?().ignoredRules ?? []
+        return LiveLineTidier(language: settings.language, postProcessor: TranscriptPostProcessor(ignoredRules: rules))
+    }
+
+    func handleStreamingEvent(_ event: StreamingEvent, generation: Int = 0) {
+        switch event {
+        case .partial(let text):
+            restoreRecordingPhaseIfDownloadStuck()
+            let shown = liveLineTidier.dropsWholeLine(text) ? "" : text
+            if livePartialText != shown { livePartialText = shown }
+        case .confirmed(let segment):
+            restoreRecordingPhaseIfDownloadStuck()
+            // The tidier only decides which lines show; the live view keeps the engine's words.
+            if liveLineTidier.tidy(segment) != nil {
+                liveSegments.append(segment)
+                scheduleCheckpoint(generation: generation)
+            }
+            if !livePartialText.isEmpty { livePartialText = "" }
+        case .voiceActivity:
+            restoreRecordingPhaseIfDownloadStuck()
+        case .warning:
+            break
+        case .failed(let msg):
+            if generation != 0, generation != recordingGeneration { return }
+            let take = generation == 0 ? recordingGeneration : generation
+            let elapsed = elapsedSeconds()
+            // The session tore itself down before .failed; keeping it would leave the Record button dead.
+            let failed = streamingSession ?? finishingSession
+            checkpointTask?.cancel()
+            checkpointTask = nil
+            streamingSession = nil
+            finishingSession = nil
+            streamingTask = nil
+            deactivateAudioSessionIfIdle()
+            phase = .failed(message: msg)
+            if let failed {
+                activityStage = .saving
+                publishActivity(elapsed: elapsed)
+                salvageFailedTake(from: failed, reason: msg, take: take)
+            } else {
+                endTake(take, outcome: .stopped, elapsed: elapsed)
+            }
+        case .finished(let final):
+            livePartialText = ""
+            let markers = takeMarkers
+            let take = generation == 0 ? recordingGeneration : generation
+            if generation == cancelledGeneration {
+                if let audio = final.sourceURL { InflightRecovery.discard(audio) }
+                if generation == recordingGeneration { phase = .idle }
+                endTake(take, outcome: .discarded)
+                return
+            }
+            Task { [generation] in
+                let processed = await postProcessed(final)
+                // A take stopped before capture came up (say, during the first model download) has nothing to keep.
+                guard !processed.segments.isEmpty || final.sourceURL != nil else {
+                    if generation == recordingGeneration { phase = .idle }
+                    endTake(take, outcome: .discarded)
+                    return
+                }
+                do {
+                    let entry = try await library.add(
+                        transcript: processed, audioSource: final.sourceURL, source: .microphone,
+                        takeMarkers: markers.isEmpty ? nil : markers
+                    )
+                    if let audio = final.sourceURL { InflightRecovery.discard(audio) }
+                    guard generation != cancelledGeneration else {
+                        if generation == recordingGeneration { phase = .idle }
+                        endTake(take, outcome: .discarded)
+                        return
+                    }
+                    if generation == recordingGeneration { phase = .idle }
+                    endTake(take, outcome: .saved, text: processed.text)
+                    savedTakes += 1
+                    onComplete?(entry)
+                } catch {
+                    endTake(take, outcome: .stopped)
+                    if generation == recordingGeneration { phase = .failed(message: FailureText.message(for: error)) }
+                }
+            }
+        }
+    }
+
+    private func salvageFailedTake(from session: any StreamingTranscriber, reason: String, take: Int) {
+        let generation = recordingGeneration
+        let markers = takeMarkers
+        Task {
+            let message = await landInterruptedTake(from: session, reason: reason, markers: markers)
+            endTake(take, outcome: message != reason ? .saved : .stopped)
+            guard message != reason, generation == recordingGeneration, phase == .failed(message: reason) else { return }
+            phase = .failed(message: message)
+        }
+    }
+
+    /// What a take that captured audio before its model failed to load keeps: an entry with the audio and no words.
+    private func landInterruptedTake(from session: any StreamingTranscriber, reason: String, markers: [TimeInterval]) async -> String {
+        guard let audio = await session.recordingAudioURL() else { return reason }
+        let bytes = (try? audio.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard bytes > RecordingScratch.emptyTakeBytes else {
+            InflightRecovery.discard(audio)
+            return reason
+        }
+        let transcript = await StreamingTranscriptionSession.finishedTake(
+            segments: [], options: currentOptions, modelName: "", audioURL: audio
+        )
+        do {
+            _ = try await library.add(
+                transcript: transcript, audioSource: audio, source: .microphone, takeMarkers: markers.isEmpty ? nil : markers
+            )
+        } catch {
+            return reason
+        }
+        InflightRecovery.discard(audio)
+        onSalvage?()
+        return reason + " The recording was saved to your library."
+    }
+
+    /// A take started since owns the audio session; only an idle coordinator lets it go.
+    private func deactivateAudioSessionIfIdle() {
+        guard streamingSession == nil, finishingSession == nil else { return }
+        deactivateAudioSession()
+    }
+
+    private func deactivateAudioSession() {
+        stopObservingAudioSession()
+        audioSession.deactivate(keepingPlayback: isPlaybackRunning())
+    }
+
+    private var currentOptions: TranscriptionOptions {
+        TranscriptionOptions(
+            model: settings.modelName,
+            language: settings.language,
+            task: settings.translate ? .translate : .transcribe,
+            wordTimestamps: settings.wordTimestamps,
+            initialPrompt: settings.initialPrompt.isEmpty ? nil : settings.initialPrompt
+        )
+    }
+
+    // A live streaming event means the mic is up even if the download never reported 1.0.
+    private func restoreRecordingPhaseIfDownloadStuck() {
+        if case .downloadingModel = phase { phase = finishingSession == nil ? .recording : .finishing }
+    }
+
+    /// `ModelStore.download` calls the handler once per whole percent, never going backwards.
+    func makeDownloadProgressHandler(resumingTo resume: @escaping @MainActor () -> Phase) -> @Sendable (Double) -> Void {
+        let modelName = settings.modelName
+        return { [weak self] fraction in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if fraction >= 1 {
+                    if case .downloadingModel = self.phase { self.phase = resume() }
+                    return
+                }
+                guard self.finishingSession == nil else { return }
+                self.phase = .downloadingModel(name: modelName, progress: fraction)
+            }
+        }
+    }
+}

@@ -1,0 +1,155 @@
+import SwiftUI
+import ParolaCore
+
+struct AutoExportSettings: View {
+    @Environment(AppModel.self) private var model
+    @State private var query = ""
+    @State private var filter: RuleFilter = .all
+
+    private var showsControls: Bool { model.autoExportRules.count >= RuleList.controlsThreshold }
+
+    var body: some View {
+        @Bindable var model = model
+        return List {
+            Section {
+                if filteredRuleIDs.isEmpty, !model.autoExportRules.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                        .listRowBackground(Color.clear)
+                } else {
+                    ForEach($model.autoExportRules) { $rule in
+                        if filteredRuleIDs.contains(rule.id) {
+                            NavigationLink {
+                                AutoExportRuleEditor(rule: $rule) {
+                                    model.autoExportRules.removeAll { $0.id == rule.id }
+                                }
+                            } label: {
+                                HStack(spacing: DS.Spacing.regular) {
+                                    Text(Self.summary(for: rule))
+                                        .font(.body)
+                                        .foregroundStyle(rule.enabled ? Color.primary : Color.secondary)
+                                    Spacer(minLength: 0)
+                                    Toggle("Use this rule", isOn: $rule.enabled).labelsHidden()
+                                }
+                            }
+                        }
+                    }
+                    .onDelete { offsets in
+                        let ids = offsets.map { model.autoExportRules[$0].id }
+                        model.autoExportRules.removeAll { ids.contains($0.id) }
+                    }
+                }
+                Button {
+                    model.autoExportRules.append(
+                        AutoExportRule(
+                            sourceExtensions: ["mp4"],
+                            presetIDs: [ExportPreset.builtIn(for: .srt)?.id].compactMap { $0 }
+                        )
+                    )
+                } label: {
+                    Label("Add Rule", systemImage: "plus.circle.fill")
+                        .foregroundStyle(DS.Color.accentInk)
+                }
+            } header: {
+                Text("Rules")
+            } footer: {
+                Text("Auto-export writes extra files to Parola’s Exports folder in the Files app when a transcription finishes.")
+            }
+        }
+        .tint(DS.Color.accentFill)
+        .searchable(when: showsControls, text: $query, prompt: "Search extensions or formats")
+        .toolbar {
+            if showsControls {
+                ToolbarItem(placement: .topBarTrailing) { RuleFilterMenu(filter: $filter) }
+            }
+        }
+    }
+
+    static func summary(for rule: AutoExportRule) -> String {
+        let exts = rule.sourceExtensions.sorted().joined(separator: ", ")
+        let names = presetNames(for: rule)
+        let left = exts.isEmpty ? String(localized: "any") : exts
+        let right = names.isEmpty ? String(localized: "nothing") : names.joined(separator: ", ")
+        return "\(left) → \(right)"
+    }
+
+    static func presetNames(for rule: AutoExportRule) -> [String] {
+        rule.presetIDs.compactMap { id in ExportPreset.formatPreset(id: id)?.name }
+    }
+
+    private var filteredRuleIDs: Set<AutoExportRule.ID> {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return Set(
+            model.autoExportRules
+                .filter { filter.matches(enabled: $0.enabled) }
+                .filter { rule in
+                    guard !trimmed.isEmpty else { return true }
+                    if rule.sourceExtensions.contains(where: { $0.lowercased().contains(trimmed) }) {
+                        return true
+                    }
+                    return AutoExportSettings.presetNames(for: rule).contains { name in
+                        name.lowercased().contains(trimmed)
+                    }
+                }
+                .map(\.id)
+        )
+    }
+}
+
+private struct AutoExportRuleEditor: View {
+    @Binding var rule: AutoExportRule
+    let onDelete: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var extensionsText: String = ""
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Use this rule", isOn: $rule.enabled)
+            }
+            Section {
+                TextField("mp4, mov", text: $extensionsText)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .onChange(of: extensionsText) { _, new in
+                        rule.sourceExtensions = Set(
+                            new.split(separator: ",")
+                                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+                                .filter { !$0.isEmpty }
+                        )
+                    }
+            } header: {
+                Text("When source is")
+            }
+            Section {
+                FlowLayout(spacing: DS.Spacing.small) {
+                    ForEach(ExportPreset.formatPresets) { preset in
+                        let isOn = rule.presetIDs.contains(preset.id)
+                        FilterChip(title: preset.name, isSelected: isOn) {
+                            if isOn {
+                                rule.presetIDs.removeAll { $0 == preset.id }
+                            } else {
+                                rule.presetIDs.append(preset.id)
+                            }
+                        }
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            } header: {
+                Text("Also write")
+            }
+            Section {
+                Button("Delete Rule", role: .destructive) {
+                    onDelete()
+                    dismiss()
+                }
+            }
+        }
+        .tint(DS.Color.accentFill)
+        .navigationTitle("Auto-Export")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            extensionsText = rule.sourceExtensions.sorted().joined(separator: ", ")
+        }
+    }
+}

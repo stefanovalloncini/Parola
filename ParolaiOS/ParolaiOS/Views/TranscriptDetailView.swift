@@ -1,0 +1,748 @@
+import SwiftUI
+import ParolaCore
+
+struct TranscriptDetailView: View {
+    let entryID: LibraryEntry.ID
+    var onClosed: () -> Void = {}
+    @Environment(AppModel.self) private var model
+    @Environment(PlaybackController.self) private var playback
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var hSize
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var loaded: LoadedEntry?
+    /// Kept apart from `loaded`: after a rename the reloaded entry compares equal to the old one (LibraryEntry compares by id).
+    @State private var title = ""
+    @State private var loadError: String?
+    @State private var showingChat: Bool = false
+    @State private var showingSpeakers: Bool = false
+    @State private var isFinding = false
+    @State private var query: String = ""
+    @State private var find = TranscriptFindState()
+    @State private var selectedSpeaker: String?
+    @State private var speakers: [String] = []
+    @State private var filtered: [TranscriptSegment] = []
+    @State private var transcriptIsEmpty = false
+    @State private var shareText = ""
+    @State private var shareTextTask: Task<Void, Never>?
+    @State private var favorites: Set<Int> = []
+    @State private var titleVisible = false
+    @State private var renaming = false
+    @State private var renameText = ""
+    @State private var confirmingDelete = false
+
+    var body: some View {
+        @Bindable var model = model
+        return Group {
+            if let loaded {
+                content(loaded)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { toolbarContent(loaded) }
+                    .task(id: query) {
+                        await find.queryChanged(query, in: filtered)
+                    }
+                    .onChange(of: selectedSpeaker) { _, _ in
+                        recomputeFiltered(resetsPosition: true)
+                    }
+                    .sheet(isPresented: $showingChat) {
+                        ChatSheet(entry: loaded.entry, transcript: loaded.document.transcript) { updated in
+                            install(LoadedEntry(entry: loaded.entry, document: ParolaDocument(transcript: updated, audioURL: loaded.document.audioURL, manifest: loaded.document.manifest)))
+                        }
+                        .environment(model)
+                        .presentationDetents([.large])
+                    }
+                    .sheet(item: $model.promptOutput) { output in
+                        PromptOutputSheet(output: output)
+                            .presentationDetents([.medium, .large])
+                    }
+                    .sheet(isPresented: $showingSpeakers) {
+                        SpeakersSheet(
+                            entryID: loaded.entry.id,
+                            transcript: loaded.document.transcript
+                        ) { updated in
+                            install(LoadedEntry(entry: loaded.entry, document: ParolaDocument(transcript: updated, audioURL: loaded.document.audioURL, manifest: loaded.document.manifest)))
+                            recomputeFiltered()
+                        }
+                        .environment(model)
+                        .presentationDetents([.medium, .large])
+                    }
+                    .alert("Rename", isPresented: $renaming) {
+                        TextField("Title", text: $renameText)
+                        Button("Rename") { rename(to: renameText) }
+                        Button("Cancel", role: .cancel) {}
+                    }
+                    .confirmationDialog("Delete this transcript?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) {
+                            model.deleteEntry(entryID)
+                            onClosed()
+                            dismiss()
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    }
+            } else if let loadError {
+                ContentUnavailableView(
+                    "Couldn’t Open Transcript",
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(loadError)
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: entryID) {
+            do {
+                let result = try await model.library.load(entryID)
+                favorites = Set(result.entry.manifest.favoriteSegments)
+                install(result)
+                recomputeFiltered()
+                playback.load(
+                    audioURL: result.document.audioURL,
+                    transcript: result.document.transcript
+                )
+            } catch {
+                loadError = FailureText.message(for: error)
+            }
+        }
+        .onDisappear {
+            playback.pause()
+            playback.cancelIndexing()
+        }
+    }
+
+    private func content(_ loaded: LoadedEntry) -> some View {
+        let showSpeaker = Self.showsSpeakerLabels(speakerCount: speakers.count)
+        return TranscriptScrollView(
+            header: TranscriptHeader(
+                entry: loaded.entry,
+                title: title,
+                transcript: loaded.document.transcript,
+                speakerCount: speakers.count,
+                speakers: speakers,
+                showsSpeakerChips: showSpeaker,
+                selectedSpeaker: $selectedSpeaker
+            ),
+            segments: filtered,
+            isEmpty: transcriptIsEmpty,
+            offersTranscribe: Self.isUntranscribed(loaded.document),
+            isBusy: model.coordinator.isOccupied,
+            isTranscribing: model.coordinator.transcribingEntryID == loaded.entry.id,
+            failure: model.coordinator.entryTranscriptionFailure,
+            onTranscribe: { transcribe(loaded) },
+            onCancelTranscribe: { model.coordinator.cancelFileTranscription() },
+            showSpeaker: showSpeaker,
+            query: find.appliedQuery,
+            matchingSet: find.matchSet,
+            targetMatchID: find.targetMatchID,
+            favorites: favorites,
+            measure: hSize == .regular ? DS.Layout.readingMeasure(typeSize) : nil,
+            titleVisible: $titleVisible,
+            onToggleFavorite: toggleFavorite,
+            onRenameSpeaker: { showingSpeakers = true }
+        )
+        .environment(\.speakerSlots, DS.speakerSlots(labels: speakers))
+        .safeAreaInset(edge: .top) {
+            if model.coordinator.transcribingEntryID == loaded.entry.id, !Self.isUntranscribed(loaded.document) {
+                HStack(spacing: DS.Spacing.regular) {
+                    ProgressView().controlSize(.small)
+                    Text("Transcribing…").font(.subheadline)
+                    Button("Cancel") { model.coordinator.cancelFileTranscription() }
+                        .font(.subheadline.weight(.medium))
+                }
+                .padding(.horizontal, DS.Spacing.medium)
+                .padding(.vertical, DS.Spacing.regular)
+                .glassEffect(.regular, in: .capsule)
+            }
+        }
+        .safeAreaBar(edge: .bottom) {
+            if isFinding {
+                FindBar(query: $query, find: find, isPresented: $isFinding)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if playback.hasAudio {
+                PlayerBar()
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: isFinding)
+    }
+
+    @ToolbarContentBuilder
+    private func toolbarContent(_ loaded: LoadedEntry) -> some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Text(title)
+                .font(.headline)
+                .lineLimit(1)
+                .opacity(titleVisible ? 1 : 0)
+                .animation(.easeOut(duration: 0.2), value: titleVisible)
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Menu {
+                ForEach(Prompt.builtIns) { prompt in
+                    Button(prompt.name) {
+                        model.runPrompt(prompt, on: loaded.document.transcript)
+                    }
+                }
+                Divider()
+                Button("YouTube Chapters") {
+                    model.generateYouTubeChapters(for: loaded.document.transcript)
+                }
+            } label: {
+                if model.isRunningPrompt {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "sparkles")
+                }
+            }
+            .disabled(model.isRunningPrompt || transcriptIsEmpty)
+            .accessibilityLabel(Text("Prompts"))
+            Button { showingChat = true } label: {
+                Image(systemName: "bubble.left.and.text.bubble.right")
+            }
+            .disabled(transcriptIsEmpty)
+            .accessibilityLabel(Text("Chat"))
+            ShareLink(item: shareText)
+                .disabled(shareText.isEmpty)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            moreMenu(loaded)
+        }
+    }
+
+    private func moreMenu(_ loaded: LoadedEntry) -> some View {
+        Menu {
+            Button { isFinding = true } label: { Label("Find in Transcript", systemImage: "magnifyingglass") }
+                .disabled(transcriptIsEmpty)
+            Button { showingSpeakers = true } label: { Label("Speakers…", systemImage: "person.2") }
+            if InflightRecovery.isRecoveredTitle(loaded.entry.title), loaded.document.audioURL != nil, !Self.isUntranscribed(loaded.document) {
+                Button { transcribe(loaded) } label: { Label("Transcribe Again", systemImage: "waveform") }
+                    .disabled(model.coordinator.isOccupied)
+            }
+            if playback.hasAudio {
+                Menu {
+                    Picker("Playback Speed", selection: Binding(get: { playback.rate }, set: { playback.setRate($0) })) {
+                        ForEach(Self.playbackRates, id: \.self) { rate in
+                            Text(Self.rateLabel(rate)).tag(rate)
+                        }
+                    }
+                } label: {
+                    Label("Playback Speed", systemImage: "gauge.with.dots.needle.33percent")
+                }
+            }
+            Button { UIPasteboard.general.string = shareText } label: {
+                Label("Copy Transcript", systemImage: "doc.on.doc")
+            }
+            .disabled(shareText.isEmpty)
+            Button {
+                renameText = loaded.entry.title
+                renaming = true
+            } label: { Label("Rename…", systemImage: "pencil") }
+            Divider()
+            Button(role: .destructive) { confirmingDelete = true } label: { Label("Delete", systemImage: "trash") }
+        } label: {
+            Image(systemName: "ellipsis")
+        }
+        .accessibilityLabel(Text("More"))
+    }
+
+    static let playbackRates: [Float] = [0.75, 1, 1.25, 1.5, 2]
+
+    static func rateLabel(_ rate: Float) -> String {
+        "\(rate.formatted(.number.precision(.fractionLength(0...2))))×"
+    }
+
+    static func isUntranscribed(_ document: ParolaDocument) -> Bool {
+        let transcript = document.transcript
+        return transcript.segments.isEmpty && transcript.modelName.isEmpty && document.audioURL != nil
+    }
+
+    private func transcribe(_ loaded: LoadedEntry) {
+        guard let audio = loaded.document.audioURL else { return }
+        Task {
+            let replaced = await model.coordinator.transcribeEntry(
+                loaded.entry.id, audio: audio, replacing: EntryEdits(loaded.document)
+            )
+            guard replaced, self.loaded?.entry.id == loaded.entry.id,
+                  let reloaded = try? await model.library.load(loaded.entry.id) else { return }
+            install(reloaded)
+            recomputeFiltered()
+            playback.load(audioURL: reloaded.document.audioURL, transcript: reloaded.document.transcript)
+        }
+    }
+
+    private func rename(to name: String) {
+        Task {
+            await model.renameEntry(entryID, to: name)
+            guard let reloaded = try? await model.library.load(entryID), reloaded.entry.id == loaded?.entry.id else { return }
+            install(reloaded)
+        }
+    }
+
+    private func toggleFavorite(_ segmentID: Int) {
+        let makeFavorite = !favorites.contains(segmentID)
+        if makeFavorite { favorites.insert(segmentID) } else { favorites.remove(segmentID) }
+        Task {
+            do {
+                try await model.library.setSegmentFavorite(makeFavorite, segmentID: segmentID, for: entryID)
+            } catch {
+                if makeFavorite { favorites.remove(segmentID) } else { favorites.insert(segmentID) }
+                model.lastError = FailureText.message(for: error)
+            }
+        }
+    }
+
+    private func install(_ entry: LoadedEntry) {
+        loaded = entry
+        title = LibraryEntryDisplay.listTitle(for: entry.entry, showsAITitle: true)
+        let transcript = entry.document.transcript
+        shareTextTask?.cancel()
+        shareTextTask = Task {
+            let text = await Task.detached(priority: .userInitiated) { TranscriptParagraphRule.plainText(of: transcript) }.value
+            guard !Task.isCancelled else { return }
+            shareText = text
+        }
+    }
+
+    private func recomputeFiltered(resetsPosition: Bool = false) {
+        guard let transcript = loaded?.document.transcript else {
+            speakers = []
+            filtered = []
+            transcriptIsEmpty = false
+            find.segmentsChanged([], resetsPosition: resetsPosition)
+            return
+        }
+        speakers = transcript.uniqueSpeakers
+        transcriptIsEmpty = !transcript.segments.contains { !Self.displayText($0.text).isEmpty }
+        filtered = Self.visibleSegments(transcript.segments, speaker: selectedSpeaker)
+        find.segmentsChanged(filtered, resetsPosition: resetsPosition)
+    }
+
+    static func visibleSegments(_ segments: [TranscriptSegment], speaker: String?) -> [TranscriptSegment] {
+        segments.filter { segment in
+            guard !segment.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+            guard let speaker else { return true }
+            return segment.speaker == speaker
+        }
+    }
+
+    static func showsSpeakerLabels(speakerCount: Int) -> Bool { speakerCount >= 2 }
+
+    static func displayText(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func segmentTimecode(_ start: Double) -> String {
+        ClockTime.string(start)
+    }
+
+    static func speakerLabel(for speaker: String?) -> String? {
+        TranscriptParagraphRule.speakerLabel(for: speaker)
+    }
+}
+
+private struct TranscriptHeader: View {
+    let entry: LibraryEntry
+    let title: String
+    let transcript: Transcript
+    let speakerCount: Int
+    let speakers: [String]
+    let showsSpeakerChips: Bool
+    @Binding var selectedSpeaker: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            Text(title)
+                .font(.title2.weight(.bold))
+                .tracking(-0.3)
+                .lineLimit(3)
+                .accessibilityAddTraits(.isHeader)
+            if let meta {
+                Text(meta)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if showsSpeakerChips {
+                SpeakerChipRow(speakers: speakers, selection: $selectedSpeaker)
+                    .padding(.top, DS.Spacing.small)
+                    .padding(.horizontal, -(DS.Layout.screenMargin + DS.Spacing.small))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, DS.Spacing.small)
+    }
+
+    private var meta: String? {
+        var parts = [AppFormat.longDateAndTime(entry.createdAt)]
+        if let duration = LibraryRowFormat.duration(entry.durationSeconds) { parts.append(duration) }
+        if speakerCount >= 2 { parts.append(String(localized: "\(speakerCount) speakers")) }
+        if let language = LanguageDisplay.name(for: entry.language) { parts.append(language) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+private extension EnvironmentValues {
+    @Entry var speakerSlots: [String: Int] = [:]
+}
+
+private struct SpeakerChipRow: View {
+    let speakers: [String]
+    @Binding var selection: String?
+    @Environment(\.speakerSlots) private var slots
+
+    var body: some View {
+        FilterChipRow(
+            items: speakers.map { .init(value: $0, title: $0, tint: DS.speakerColor(for: $0, slots: slots)) },
+            allTitle: String(localized: "All"),
+            menuTitle: "Speaker",
+            margin: DS.Layout.screenMargin + DS.Spacing.small,
+            selection: $selection
+        )
+    }
+}
+
+private struct FindBar: View {
+    @Binding var query: String
+    let find: TranscriptFindState
+    @Binding var isPresented: Bool
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.small) {
+            HStack(spacing: DS.Spacing.small) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 17))
+                    .foregroundStyle(.secondary)
+                TextField("Find in transcript", text: $query)
+                    .focused($focused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .onSubmit { find.advance() }
+            }
+            .padding(.horizontal, DS.Spacing.regular)
+            .frame(height: 40)
+            .background(Capsule(style: .continuous).fill(Color(.secondarySystemFill)))
+
+            if !query.isEmpty {
+                Text(counter)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            Button { find.retreat() } label: {
+                Image(systemName: "chevron.up").frame(width: 44, height: 44)
+            }
+            .disabled(find.matchIDs.isEmpty)
+            .accessibilityLabel(Text("Previous match"))
+            Button { find.advance() } label: {
+                Image(systemName: "chevron.down").frame(width: 44, height: 44)
+            }
+            .disabled(find.matchIDs.isEmpty)
+            .accessibilityLabel(Text("Next match"))
+            Button("Done") {
+                query = ""
+                isPresented = false
+            }
+        }
+        .padding(.horizontal, DS.Layout.screenMargin)
+        .padding(.vertical, DS.Spacing.snug)
+        .onAppear { focused = true }
+    }
+
+    private var counter: String {
+        find.matchIDs.isEmpty ? String(localized: "No matches") : String(localized: "\(find.currentMatchIndex + 1) of \(find.matchIDs.count)")
+    }
+}
+
+private struct TranscriptScrollView<Header: View>: View {
+    let header: Header
+    let segments: [TranscriptSegment]
+    let isEmpty: Bool
+    let offersTranscribe: Bool
+    let isBusy: Bool
+    let isTranscribing: Bool
+    let failure: String?
+    let onTranscribe: () -> Void
+    let onCancelTranscribe: () -> Void
+    let showSpeaker: Bool
+    let query: String
+    let matchingSet: Set<TranscriptSegment.ID>
+    let targetMatchID: TranscriptSegment.ID?
+    let favorites: Set<Int>
+    let measure: CGFloat?
+    @Binding var titleVisible: Bool
+    let onToggleFavorite: (Int) -> Void
+    let onRenameSpeaker: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                        .padding(.bottom, DS.Spacing.large)
+                    if isEmpty, offersTranscribe {
+                        ContentUnavailableView {
+                            Label("Not transcribed", systemImage: "waveform")
+                        } description: {
+                            if isTranscribing {
+                                Text("Transcribing…")
+                            } else if let failure {
+                                Text(failure)
+                            } else {
+                                Text("This recording hasn’t been transcribed yet.")
+                            }
+                        } actions: {
+                            if isTranscribing {
+                                ProgressView()
+                                Button("Cancel", role: .cancel, action: onCancelTranscribe)
+                                    .buttonStyle(.bordered)
+                            } else {
+                                Button("Transcribe", action: onTranscribe)
+                                    .buttonStyle(.borderedProminent)
+                                    .disabled(isBusy)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 280)
+                    } else if isEmpty {
+                        ContentUnavailableView(
+                            "No Speech Detected",
+                            systemImage: "waveform.slash",
+                            description: Text("Parola didn’t find any speech in this audio.")
+                        )
+                        .frame(maxWidth: .infinity, minHeight: 280)
+                    } else {
+                        LazyVStack(alignment: .leading, spacing: showSpeaker ? DS.Spacing.large : DS.Spacing.medium) {
+                            ForEach(segments) { segment in
+                                SegmentView(
+                                    segment: segment,
+                                    showSpeaker: showSpeaker,
+                                    query: query,
+                                    isDimmed: !query.isEmpty && !matchingSet.contains(segment.id),
+                                    isCurrentMatch: !query.isEmpty && segment.id == targetMatchID,
+                                    isFavorite: favorites.contains(segment.id),
+                                    onToggleFavorite: { onToggleFavorite(segment.id) },
+                                    onRenameSpeaker: onRenameSpeaker
+                                )
+                                .id(segment.id)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, DS.Layout.screenMargin + DS.Spacing.small)
+                .padding(.bottom, DS.Spacing.large)
+                .frame(maxWidth: measure ?? .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            }
+            .background { PlaybackScrollFollower(proxy: proxy) }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > 56
+            } action: { _, visible in
+                titleVisible = visible
+            }
+            .onChange(of: targetMatchID) { _, id in
+                guard let id else { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+                    proxy.scrollTo(id, anchor: .center)
+                }
+            }
+        }
+    }
+}
+
+private struct PlaybackScrollFollower: View {
+    let proxy: ScrollViewProxy
+    @Environment(PlaybackController.self) private var playback
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Color.clear
+            .onChange(of: playback.currentSegmentID) { _, id in
+                guard let id else { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+                    proxy.scrollTo(id, anchor: .center)
+                }
+            }
+    }
+}
+
+private struct SegmentView: View {
+    let segment: TranscriptSegment
+    let showSpeaker: Bool
+    let query: String
+    let isDimmed: Bool
+    let isCurrentMatch: Bool
+    let isFavorite: Bool
+    let onToggleFavorite: () -> Void
+    let onRenameSpeaker: () -> Void
+    @Environment(PlaybackController.self) private var playback
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.speakerSlots) private var slots
+
+    var body: some View {
+        let isActive = playback.isActive(segment: segment.id)
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            if showSpeaker { header(isActive: isActive) }
+            text
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: DS.Radius.control, style: .continuous)
+                .fill(isActive ? DS.Color.selectionWash : .clear)
+                .padding(.horizontal, -DS.Spacing.small)
+                .padding(.vertical, -DS.Spacing.tight)
+                .animation(reduceMotion ? nil : DS.Motion.rowState, value: isActive)
+        }
+        .opacity(isDimmed ? 0.55 : 1)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if playback.hasAudio {
+                Button { playback.seek(to: segment.start) } label: { Label("Play from Here", systemImage: "play") }
+            }
+            Button { UIPasteboard.general.string = TranscriptDetailView.displayText(segment.text) } label: {
+                Label("Copy", systemImage: "doc.on.doc")
+            }
+            Button(action: onToggleFavorite) {
+                isFavorite ? Label("Unfavorite", systemImage: "star.slash") : Label("Favorite", systemImage: "star")
+            }
+            if showSpeaker {
+                Button(action: onRenameSpeaker) { Label("Rename Speaker…", systemImage: "person.crop.circle") }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(spokenLabel))
+        .accessibilityAction(named: Text("Play from Here")) { playback.seek(to: segment.start) }
+        .accessibilityAction(named: Text("Copy")) { UIPasteboard.general.string = TranscriptDetailView.displayText(segment.text) }
+    }
+
+    private var spokenLabel: String {
+        let body = TranscriptDetailView.displayText(segment.text)
+        guard showSpeaker, let speaker = TranscriptDetailView.speakerLabel(for: segment.speaker) else { return body }
+        return "\(speaker), \(TranscriptDetailView.segmentTimecode(segment.start)). \(body)"
+    }
+
+    @ViewBuilder
+    private func header(isActive: Bool) -> some View {
+        HStack(spacing: DS.Spacing.small) {
+            if let speaker = TranscriptDetailView.speakerLabel(for: segment.speaker) {
+                Text(speaker)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(DS.speakerColor(for: speaker, slots: slots))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Button {
+                playback.seek(to: segment.start)
+            } label: {
+                Text(TranscriptDetailView.segmentTimecode(segment.start))
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(isActive ? DS.Color.accentInk : Color.secondary)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!playback.hasAudio)
+        }
+        .padding(.vertical, -14)
+    }
+
+    @ViewBuilder
+    private var text: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.snug) {
+            if isFavorite {
+                Image(systemName: "star.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(DS.Color.accentInk)
+            }
+            if let words = segment.words, !words.isEmpty {
+                ActiveWordsView(segmentID: segment.id, words: words, query: query)
+            } else {
+                SegmentTextView(segment: segment, query: query, isCurrentMatch: isCurrentMatch)
+            }
+        }
+    }
+}
+
+private struct ActiveWordsView: View {
+    let segmentID: TranscriptSegment.ID
+    let words: [WordTiming]
+    let query: String
+    @Environment(PlaybackController.self) private var playback
+
+    var body: some View {
+        Text(KaraokeText.attributed(
+            words: words,
+            activeWordID: playback.activeWordID(inSegment: segmentID),
+            query: query
+        ))
+        .font(.body)
+        .lineSpacing(DS.Spacing.transcriptLeading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == KaraokeText.seekScheme, let host = url.host(), let seconds = Double(host) else { return .discarded }
+            playback.seek(to: seconds)
+            return .handled
+        })
+    }
+}
+
+private struct SegmentTextView: View {
+    let segment: TranscriptSegment
+    let query: String
+    let isCurrentMatch: Bool
+    @Environment(PlaybackController.self) private var playback
+
+    var body: some View {
+        let label = Text(FindHighlight.attributed(TranscriptDetailView.displayText(segment.text), query: query, current: isCurrentMatch))
+            .font(.body)
+            .lineSpacing(DS.Spacing.transcriptLeading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        if playback.hasAudio {
+            label.onTapGesture { playback.seek(to: segment.start) }
+        } else {
+            label
+        }
+    }
+}
+
+enum KaraokeText {
+    static let seekScheme = "parola-seek-time"
+
+    struct MergedWord: Identifiable, Equatable {
+        let id: WordTiming.ID
+        let text: String
+        let start: Double
+        let wordIDs: Set<WordTiming.ID>
+    }
+
+    static func attributed(words: [WordTiming], activeWordID: WordTiming.ID?, query: String) -> AttributedString {
+        var result = AttributedString()
+        for (index, word) in mergeElidedWords(words).enumerated() {
+            if index > 0 { result.append(AttributedString(" ")) }
+            var piece = AttributedString(word.text)
+            piece.link = URL(string: "\(seekScheme)://\(word.start)")
+            piece.underlineStyle = nil
+            piece.foregroundColor = Color.primary
+            if let activeWordID, word.wordIDs.contains(activeWordID) {
+                piece.backgroundColor = DS.Color.nowWordWash
+            } else if TranscriptFind.contains(word.text, query: query) {
+                piece.backgroundColor = DS.Color.findMatch
+            }
+            result.append(piece)
+        }
+        return result
+    }
+
+    /// WhisperKit word timings split an elision into an apostrophe-leading tail ("l'altro" → ["l", "'altro"]); fold that tail back so the text reads as one word.
+    nonisolated static func mergeElidedWords(_ words: [WordTiming]) -> [MergedWord] {
+        var merged: [MergedWord] = []
+        for word in words {
+            if let last = merged.last, word.word.first == "'" || word.word.first == "\u{2019}" {
+                merged[merged.count - 1] = MergedWord(
+                    id: last.id,
+                    text: last.text + word.word,
+                    start: last.start,
+                    wordIDs: last.wordIDs.union([word.id])
+                )
+            } else {
+                merged.append(MergedWord(id: word.id, text: word.word, start: word.start, wordIDs: [word.id]))
+            }
+        }
+        return merged
+    }
+}

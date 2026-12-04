@@ -1,0 +1,235 @@
+name: ParolaiOS
+options:
+  bundleIdPrefix: app.parola
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: ""
+    PRODUCT_NAME: Parola
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_STRICT_CONCURRENCY: complete
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+packages:
+  ParolaCore:
+    path: ../ParolaCore
+targets:
+  ParolaiOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: ../Shared
+      - path: SharediOS
+      - path: ParolaiOS
+    info:
+      path: ParolaiOS/Info.plist
+      properties:
+        CFBundleName: Parola
+        CFBundleDisplayName: Parola
+        CFBundleIdentifier: app.parola.ParolaiOS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: YES
+        UILaunchScreen:
+          UIColorName: AccentColor
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSMicrophoneUsageDescription: Parola records audio from the microphone to transcribe it on-device.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Audio
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.audio
+          - CFBundleTypeName: Movie
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.movie
+          - CFBundleTypeName: Parola Document
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - app.parola.document
+            LSTypeIsPackage: YES
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: app.parola.document
+            UTTypeDescription: Parola Document
+            UTTypeConformsTo:
+              - com.apple.package
+              - public.composite-content
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - parola
+        LSSupportsOpeningDocumentsInPlace: YES
+        UIFileSharingEnabled: YES
+        NSSupportsLiveActivities: YES
+        UIBackgroundModes:
+          - audio
+        BGTaskSchedulerPermittedIdentifiers:
+          - app.parola.ParolaiOS.transcribe.*
+        CFBundleURLTypes:
+          - CFBundleURLName: app.parola.ParolaiOS
+            CFBundleURLSchemes:
+              - parola
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: ParolaiOS/ParolaiOS.entitlements
+    dependencies:
+      - package: ParolaCore
+        product: ParolaCore
+      - package: ParolaCore
+        product: ParolaDictation
+      - target: ParolaiOSWidgets
+        embed: true
+      - target: ParolaiOSKeyboard
+        embed: true
+      - target: ParolaiOSShare
+        embed: true
+
+  ParolaiOSKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ParolaiOSKeyboard
+      - path: SharediOS
+        includes:
+          - DictationHandshake.swift
+    info:
+      path: ParolaiOSKeyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Parola
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: mul
+            RequestsOpenAccess: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaiOS.Keyboard
+        PRODUCT_NAME: ParolaKeyboard
+        PRODUCT_MODULE_NAME: ParolaKeyboard
+        CODE_SIGN_ENTITLEMENTS: ParolaiOSKeyboard/ParolaiOSKeyboard.entitlements
+        INFOPLIST_KEY_CFBundleDisplayName: Parola
+
+  ParolaiOSWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ParolaiOSWidgets
+      - path: SharediOS
+    info:
+      path: ParolaiOSWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Parola
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaiOS.Widgets
+        PRODUCT_NAME: ParolaWidgets
+        PRODUCT_MODULE_NAME: ParolaWidgets
+        CODE_SIGN_ENTITLEMENTS: ParolaiOSWidgets/ParolaiOSWidgets.entitlements
+        INFOPLIST_KEY_CFBundleDisplayName: Parola
+    dependencies:
+      - package: ParolaCore
+        product: ParolaCore
+
+  ParolaiOSShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ParolaiOSShare
+      - path: SharediOS/ShareInbox.swift
+    info:
+      path: ParolaiOSShare/Info.plist
+      properties:
+        CFBundleDisplayName: Parola
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $attachment, ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.audio" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.movie").@count >= 1).@count >= 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaiOS.Share
+        PRODUCT_NAME: ParolaShare
+        PRODUCT_MODULE_NAME: ParolaShare
+        CODE_SIGN_ENTITLEMENTS: ParolaiOSShare/ParolaiOSShare.entitlements
+        INFOPLIST_KEY_CFBundleDisplayName: Parola
+
+  ParolaiOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ParolaiOSTests
+    resources:
+      - path: ParolaiOSTests/Resources
+    dependencies:
+      - target: ParolaiOS
+      - package: ParolaCore
+    settings:
+      base:
+        PRODUCT_NAME: ParolaiOSTests
+        SWIFT_STRICT_CONCURRENCY: complete
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Parola.app/Parola"
+
+  ParolaiOSUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ParolaiOSUITests
+    dependencies:
+      - target: ParolaiOS
+    settings:
+      base:
+        PRODUCT_NAME: ParolaiOSUITests
+        SWIFT_STRICT_CONCURRENCY: complete
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ParolaiOS
+
+schemes:
+  ParolaiOS:
+    build:
+      targets:
+        ParolaiOS: all
+        ParolaiOSKeyboard: all
+        ParolaiOSShare: all
+        ParolaiOSTests: [test]
+    test:
+      targets:
+        - ParolaiOSTests
+  ParolaiOSUITests:
+    build:
+      targets:
+        ParolaiOS: all
+        ParolaiOSUITests: [test]
+    test:
+      targets:
+        - ParolaiOSUITests

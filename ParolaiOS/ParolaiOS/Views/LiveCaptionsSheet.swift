@@ -1,0 +1,272 @@
+import AVFoundation
+import SwiftUI
+import UIKit
+import ParolaCore
+
+struct LiveCaptionsSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var state = LiveCaptionsState()
+    @State private var tidier = LiveLineTidier(language: nil)
+    @State private var session: StreamingTranscriptionSession?
+    @State private var consumer: Task<Void, Never>?
+    @State private var translate: Bool = false
+
+    @ScaledMetric(relativeTo: .title2) private var captionSize: CGFloat = 24
+
+    private var captionLines: [String] {
+        var lines = state.confirmedLines
+        let partial = state.partial.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !partial.isEmpty { lines.append(partial) }
+        return lines
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let error = state.error {
+                    LiveCaptionsErrorCard(rawMessage: error) {
+                        state.error = nil
+                        Task { await start() }
+                    }
+                } else if captionLines.isEmpty {
+                    VStack(spacing: DS.Spacing.regular) {
+                        Image(systemName: state.isLoading ? "arrow.down.circle" : "waveform")
+                            .font(.system(size: 48))
+                            .foregroundStyle(DS.Color.brand)
+                            .symbolEffect(.variableColor.iterative, options: .repeating)
+                            .accessibilityHidden(true)
+                        Text(state.isLoading ? "Loading model…" : "Listening…")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    captions
+                }
+            }
+            .overlay(alignment: .topTrailing) { sourceChip }
+            .navigationTitle("Live Captions")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Toggle(isOn: $translate) {
+                        Label("Translate to English", systemImage: "translate")
+                    }
+                    .toggleStyle(.button)
+                    .onChange(of: translate) { _, _ in restartIfNeeded() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(role: .close) { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .cellularDownloadPrompt(model.downloadGate)
+        .task {
+            model.liveCaptionsTeardown = { await endForTake() }
+            await start()
+        }
+        .onDisappear {
+            model.liveCaptionsTeardown = nil
+            stop()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                stop()
+            } else if phase == .active, session == nil, state.error == nil {
+                Task { await start() }
+            }
+        }
+    }
+
+    private var sourceChip: some View {
+        Label("Microphone", systemImage: "mic")
+            .font(.footnote.weight(.semibold))
+            .padding(.horizontal, DS.Spacing.regular)
+            .padding(.vertical, DS.Spacing.snug)
+            .background(Capsule(style: .continuous).fill(Color(.secondarySystemFill)))
+            .padding(DS.Layout.screenMargin)
+    }
+
+    private var captions: some View {
+        let lines = captionLines
+        return VStack(spacing: DS.Spacing.regular) {
+            Spacer(minLength: 0)
+            ForEach(Array(lines.suffix(3).enumerated()), id: \.offset) { index, line in
+                let isNewest = index == min(lines.count, 3) - 1
+                Text(line)
+                    .font(isNewest ? .system(size: captionSize, weight: .semibold) : .title3)
+                    .foregroundStyle(isNewest ? Color.primary : Color.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.horizontal, DS.Spacing.large)
+        .padding(.bottom, DS.Spacing.large)
+        .mask(alignment: .top) {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 24)
+                Rectangle()
+            }
+        }
+        .animation(DS.Motion.crossfade, value: lines.count)
+    }
+
+    private func restartIfNeeded() {
+        guard state.isActive else { return }
+        stop()
+        Task { await start() }
+    }
+
+    private func start() async {
+        guard session == nil else { return }
+        guard !model.coordinator.hasTake else {
+            model.lastError = String(localized: "Live captions can't run while you're recording.")
+            dismiss()
+            return
+        }
+        guard !model.dictation.blocksCaptions else {
+            model.lastError = String(localized: "Live captions can't run while you're dictating.")
+            dismiss()
+            return
+        }
+        await model.dictation.endAndWait()
+        let allowed = await AVAudioApplication.requestRecordPermission()
+        guard !Task.isCancelled, !model.coordinator.hasTake else { return }
+        guard allowed else {
+            state.error = "Microphone access is off. Turn it on in Settings to use live captions."
+            state.isActive = false
+            state.isLoading = false
+            return
+        }
+        state.reset()
+        state.isActive = true
+        state.isLoading = true
+
+        let s = StreamingTranscriptionSession()
+        session = s
+        let options = TranscriptionOptions(
+            model: model.settings.modelName,
+            language: model.settings.language,
+            task: translate ? .translate : .transcribe
+        )
+        tidier = LiveLineTidier(language: options.language, postProcessor: model.coordinator.postProcessor?() ?? .orthographyOnly)
+        consumer = Task { [weak session = s] in
+            do {
+                guard let session else { return }
+                guard await model.downloadGate.allowsDownload(of: options.model ?? "") else {
+                    await MainActor.run {
+                        state.isActive = false
+                        state.isLoading = false
+                    }
+                    return
+                }
+                guard !Task.isCancelled else { return }
+                try RecordingAudioSession().activate()
+                let events = try await session.start(options: options, downloadProgress: { _ in })
+                await MainActor.run { state.isLoading = false }
+                for await event in events {
+                    await MainActor.run {
+                        switch event {
+                        case .partial(let text) where tidier.dropsWholeLine(text):
+                            state.apply(.partial(text: ""))
+                        case .confirmed(let segment):
+                            state.confirm(segment, printing: tidier.tidy(segment))
+                        default:
+                            state.apply(event)
+                        }
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    state.error = FailureText.message(for: error)
+                    state.isActive = false
+                    state.isLoading = false
+                }
+            }
+        }
+    }
+
+    private func stop() {
+        guard let ending = detach() else { return }
+        Task { await finish(ending, releasingAudio: !model.coordinator.hasTake, discarding: false) }
+    }
+
+    private func endForTake() async {
+        guard let ending = detach() else { return }
+        await finish(ending, releasingAudio: true, discarding: true)
+    }
+
+    private func detach() -> StreamingTranscriptionSession? {
+        consumer?.cancel()
+        consumer = nil
+        let ending = session
+        session = nil
+        state.isActive = false
+        state.isLoading = false
+        return ending
+    }
+
+    private func finish(_ ending: StreamingTranscriptionSession, releasingAudio: Bool, discarding: Bool) async {
+        if discarding { await ending.cancel() } else { await ending.stop() }
+        if session == nil, releasingAudio {
+            RecordingAudioSession().deactivate(keepingPlayback: model.playback.isOutputActive)
+        }
+    }
+}
+
+private struct LiveCaptionsErrorCard: View {
+    let rawMessage: String
+    let onRetry: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Image(systemName: humanError.symbol)
+                .font(.system(size: 40))
+                .foregroundStyle(.orange)
+            Text(humanError.title)
+        } description: {
+            Text(humanError.subtitle)
+        } actions: {
+            if humanError.symbol == "mic.slash" {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            Button("Try Again", action: onRetry)
+                .buttonStyle(.bordered)
+        }
+    }
+
+    private var humanError: (title: LocalizedStringResource, subtitle: LocalizedStringResource, symbol: String) {
+        let lower = rawMessage.lowercased()
+        if lower.contains("compile") || lower.contains("mlmodelc") || lower.contains("unable to load model") {
+            return ("Speech model not ready",
+                    "The model is still downloading or hasn’t finished compiling. Try again in a moment, or pick a smaller model in Settings.",
+                    "arrow.down.circle")
+        }
+        if lower.contains("permission") || lower.contains("denied") || lower.contains("microphone") {
+            return ("Microphone access needed",
+                    "Live captions need microphone access. Open Settings and turn it on for Parola.",
+                    "mic.slash")
+        }
+        if lower.contains("cancel") {
+            return ("Captions stopped",
+                    "The session ended before any audio was processed.",
+                    "stop.circle")
+        }
+        if lower.contains("network") || lower.contains("offline") {
+            return ("No connection",
+                    "Some translation paths need a network connection. Try again once you’re back online.",
+                    "wifi.slash")
+        }
+        return ("Captions unavailable",
+                "Something went wrong starting live captions. Try again in a moment.",
+                "exclamationmark.triangle")
+    }
+}

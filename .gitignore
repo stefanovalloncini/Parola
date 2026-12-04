@@ -8,6 +8,7 @@ xcuserdata/
 
 # xcodegen output — regenerate with `xcodegen generate`
 ParolaApp/ParolaApp.xcodeproj/
+ParolaiOS/ParolaiOS.xcodeproj/
 
 # SwiftPM
 Package.resolved.lock
