@@ -3,6 +3,10 @@
 Parola uses semantic versioning. One version string covers the app, the CLI, and
 the MCP server — they ship together, so they never diverge.
 
+The iPhone and iPad app carries the same version. `bump.sh` writes it into
+`ParolaiOS/project.yml` beside the Mac's, and the release workflow rejects a tag
+that any `project.yml` disagrees with.
+
 ## Where the numbers live
 
 | Number | Source | Looks like |

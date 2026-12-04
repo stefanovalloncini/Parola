@@ -226,13 +226,15 @@ for yml in "${PROJECTS[@]}"; do
     "$yml"
 done
 
-NEW_IN_FILE=$(grep -E 'MARKETING_VERSION:' ParolaApp/project.yml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-if [ "$NEW_IN_FILE" != "$NEW" ]; then
-  echo "✘ sed did not update MARKETING_VERSION (file still shows $NEW_IN_FILE)."
-  echo "  Reverting changes."
-  git checkout -- ParolaCore/Sources/ParolaCore/Parola.swift "${PROJECTS[@]}"
-  exit 1
-fi
+for yml in "${PROJECTS[@]}"; do
+  NEW_IN_FILE=$(grep -E 'MARKETING_VERSION:' "$yml" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+  if [ "$NEW_IN_FILE" != "$NEW" ]; then
+    echo "✘ sed did not update MARKETING_VERSION in $yml (it still shows $NEW_IN_FILE)."
+    echo "  Reverting changes."
+    git checkout -- ParolaCore/Sources/ParolaCore/Parola.swift "${PROJECTS[@]}"
+    exit 1
+  fi
+done
 
 [ -f CHANGELOG.md ] || printf '# Changelog\n' > CHANGELOG.md
 OLD_SECTIONS=$(tail -n +2 CHANGELOG.md | sed -e '/./,$!d')
