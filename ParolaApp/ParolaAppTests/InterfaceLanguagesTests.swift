@@ -36,21 +36,27 @@ struct InterfaceLanguagesTests {
         }
     }
 
-    @Test("every String(localized:) in the app has an Italian entry, so no language falls back to English for it")
+    @Test("every String(localized:) the Mac app compiles, Shared included, has an Italian entry, so no language falls back to English for it")
     func everyLiteralHasAnEntry() throws {
         let keys = keys("Localizable", "it")
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("ParolaApp")
-        let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)
-        let files = (enumerator?.allObjects ?? []).compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let app = try swiftFiles(in: project.appendingPathComponent("ParolaApp"))
+        let shared = try swiftFiles(in: project.deletingLastPathComponent().appendingPathComponent("Shared"))
         var missing: [String] = []
-        for file in files {
-            let source = try String(contentsOf: file, encoding: .utf8)
+        for file in app + shared {
+            let source = LocalizedLiteral.compiledOnMac(try String(contentsOf: file, encoding: .utf8))
             for literal in LocalizedLiteral.all(in: source) where !literal.hasEntry(in: keys) {
                 missing.append("\(file.lastPathComponent): \(literal.parts.joined(separator: "…"))")
             }
         }
-        #expect(files.count > 100)
+        #expect(app.count > 100)
+        #expect(shared.count > 5)
         #expect(missing.isEmpty, "\(missing)")
+    }
+
+    private func swiftFiles(in folder: URL) throws -> [URL] {
+        let enumerator = try #require(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil))
+        return enumerator.allObjects.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
     }
 
     @Test("a translation keeps the English format specifiers, in every language")
@@ -107,6 +113,26 @@ struct InterfaceLanguagesTests {
 /// A `String(localized: "…")` literal as the source spells it: the fixed text between its interpolations.
 private struct LocalizedLiteral {
     let parts: [String]
+
+    /// The source without the lines macOS leaves out: `#if os(iOS)` blocks and the `#else` of `#if os(macOS)`.
+    static func compiledOnMac(_ source: String) -> String {
+        var onMac: [Bool?] = []
+        var kept: [Substring] = []
+        for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
+            let directive = line.trimmingCharacters(in: .whitespaces)
+            if directive.hasPrefix("#if ") {
+                onMac.append(directive.contains("os(macOS)") ? !directive.contains("!os(macOS)")
+                    : directive.contains("os(iOS)") ? directive.contains("!os(iOS)") : nil)
+            } else if directive.hasPrefix("#else"), let last = onMac.last, let branch = last {
+                onMac[onMac.count - 1] = !branch
+            } else if directive.hasPrefix("#endif") {
+                _ = onMac.popLast()
+            } else if !onMac.contains(false) {
+                kept.append(line)
+            }
+        }
+        return kept.joined(separator: "\n")
+    }
 
     static func all(in source: String) -> [LocalizedLiteral] {
         let marker = Array("String(localized: \"")
