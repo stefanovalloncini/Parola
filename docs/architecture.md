@@ -88,7 +88,7 @@ Both the package and the app use Swift Testing (`import Testing`).
 
 | Suite | Where | How to run | Notes |
 |---|---|---|---|
-| Core | `ParolaCore/Tests/`: `ParolaCoreTests` (which also covers `ParolaDictation` and keeps its golden files under `Resources/`), `ParolaCLITests`, `ParolaSpeechTests`, `ParolaMCPTests` | `swift test` in `ParolaCore/` | about 4,000 tests in under half a minute once built |
+| Core | `ParolaCore/Tests/`: `ParolaCoreTests` (which also covers `ParolaDictation` and keeps its golden files under `Resources/`), `ParolaCLITests`, `ParolaSpeechTests`, `ParolaMCPTests` | `swift test` in `ParolaCore/` | about 4,500 tests in under half a minute once built |
 | App | `ParolaApp/ParolaAppTests/` | `xcodebuild … test` or ⌘U in Xcode | about 13 min |
 | Scenarios | `ParolaCore/Tests/ScenarioTests/` | `scripts/scenarios.sh` | skipped by a plain `swift test` |
 | CLI smoke test | `scripts/smoke.sh` | `scripts/smoke.sh` | downloads `openai_whisper-tiny` on its first run |
@@ -96,7 +96,7 @@ Both the package and the app use Swift Testing (`import Testing`).
 
 The app's test host gets a defaults suite of its own, and a library and models folder under the temporary directory (`TestHostSandbox.swift`), so the suite never touches your library or settings. The scenario tests run only when `PAROLA_RUN_SCENARIOS=1` is set: `scripts/scenarios.sh` sets it after it builds the app and launches it in test mode against a throwaway library, defaults domain and home folder under `/tmp`.
 
-[CONTRIBUTING.md](../CONTRIBUTING.md#run-the-tests) has the exact commands.
+`scripts/check.sh` runs the core, app and scenario suites and the bench's Python tests in one go, and fails when a suite runs fewer tests than `scripts/test-baseline.txt` records. [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-tests) has the exact commands.
 
 ## The test bridge
 

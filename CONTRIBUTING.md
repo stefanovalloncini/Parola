@@ -46,18 +46,21 @@ The repository has an optional pre-commit hook. Turn it on with:
 git config core.hooksPath .githooks
 ```
 
-When a commit stages Swift files, the hook builds the core tests and runs `swift test` in `ParolaCore/`, leaving out the memory footprint suite. `git commit --no-verify` skips it once.
+When a commit stages Swift files, the hook runs `scripts/check.sh --quick`, which builds `ParolaCore` and runs its tests, leaving out the slow memory footprint suite. `git commit --no-verify` skips it once.
 
 ## Run the tests
 
-The core suite runs about 4,000 tests in under half a minute once the package is built:
+`scripts/check.sh` runs what a pull request has to pass. It regenerates the Xcode project, builds `ParolaCore` and runs its tests, then builds the app and runs the app suite, and ends with the mock scenarios and the bench's Python tests. It stops at the first step that fails and says where the full log is. A full run takes 20 to 25 minutes, most of it the app suite. `--quick` runs only the core and takes about a minute once the package is built.
 
 ```sh
-cd ParolaCore
-swift test
+scripts/check.sh
+scripts/check.sh --quick
+scripts/check.sh --only core,app --suites "InterfaceLanguagesTests"
 ```
 
-`swift test --filter LibrarySearchIndexTests` runs a single suite. The app suite takes about 13 minutes. Run it from Xcode with ⌘U, or:
+A step also fails on a compiler warning in Parola's sources, and when it runs fewer tests than `scripts/test-baseline.txt` records. The second catches tests that stop running without failing, such as a suite switched off by mistake. If you removed tests on purpose, run `scripts/check.sh --update-baseline` and commit the file with your change. `scripts/check.sh --help` lists the steps and options.
+
+To run one suite on its own, the plain commands work too. In `ParolaCore/`, `swift test` runs the core suite (about 4,500 tests in under half a minute once built) and `swift test --filter LibrarySearchIndexTests` runs a single suite. The app suite runs from Xcode with ⌘U, or:
 
 ```sh
 cd ParolaApp
@@ -65,11 +68,17 @@ xcodegen generate
 xcodebuild -project ParolaApp.xcodeproj -scheme ParolaApp -configuration Debug -destination 'platform=macOS' test
 ```
 
-Two scripts drive the real binaries. `scripts/scenarios.sh` builds the app, launches it in test mode against a throwaway library under `/tmp`, and runs the bridge-driven `ScenarioTests` against it. `scripts/smoke.sh` speaks a sentence with `say`, transcribes it with the CLI and checks the words; its first run downloads `openai_whisper-tiny` (about 75 MB).
+Add `-only-testing:ParolaAppTests/<SuiteName>` to that command for a single app suite.
+
+Two scripts drive the real binaries. `scripts/scenarios.sh` builds the app, launches it in test mode against a throwaway library under `/tmp`, and runs the bridge-driven `ScenarioTests` against it; `check.sh` runs it with `--mock`. `scripts/smoke.sh` speaks a sentence with `say`, transcribes it with the CLI and checks the words; its first run downloads `openai_whisper-tiny` (about 75 MB), so `check.sh` leaves it out.
 
 For the website you need Node 22.12 or later and pnpm. In `site/`, run `pnpm install`, then `pnpm gate`, which runs the type check, lint, formatting, the build and the Playwright tests.
 
-Pull requests that touch `site/` run the website checks on GitHub. The Swift suites don't run on pull requests yet, because GitHub's hosted runners don't have Xcode 27, so run them on your Mac before you open one.
+Pull requests that touch `site/` run the website checks on GitHub. The Swift suites don't run on pull requests yet, because GitHub's hosted runners don't have Xcode 27, so run `scripts/check.sh` on your Mac before you open one.
+
+## What the tests don't check
+
+The suites run against fakes: scripted audio input and canned transcripts. Nothing automatic records from a real microphone or captures another app's sound, and nothing notices when Bluetooth headphones change the input in the middle of a take. A test run never meets a macOS permission prompt, and no test downloads a speech model or transcribes with a real one. Debug builds are signed ad hoc, so the Share extension and updates through Sparkle are only checked once a signed Release build exists. No test looks at the app either: a view can pass every suite and still be clipped. Before each release the maintainer goes through [the checklist in RELEASING.md](RELEASING.md#before-a-release) with a signed build; if your change touches one of these areas, say in the pull request what you tried by hand.
 
 ## House style
 
@@ -78,7 +87,7 @@ Pull requests that touch `site/` run the website checks on GitHub. The Swift sui
 - The `ParolaCore` target never imports SwiftUI or AppKit.
 - Strict concurrency is on. An `@unchecked Sendable` needs a one-line comment saying why it is safe. Keep `@preconcurrency import` for the third-party engine modules.
 - In the core, use structs and enums by default, and actors for state that lives across `await`s.
-- Text shown in the app goes through the string catalog. The app ships in English and Italian; if you can't write the Italian, say so in the pull request.
+- Text shown in the app goes through the string catalog. The app ships in English, Italian, Spanish, French and German, and a test fails when a string lacks one of them; if you can't write a translation, say so in the pull request.
 
 ## Commits
 
@@ -92,7 +101,7 @@ Before you open one, check that:
 
 - it makes one change, and the description says what and why;
 - a bug fix comes with a test that fails without the fix, and a feature with tests for what it does;
-- `swift test` passes in `ParolaCore/`, and the app suite passes if you touched `ParolaApp/` or `Shared/`;
+- `scripts/check.sh` passes on your Mac;
 - the `ParolaCore` target still has no `import SwiftUI` or `import AppKit`;
 - new text in the app is in the string catalog.
 
