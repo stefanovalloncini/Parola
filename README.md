@@ -46,6 +46,10 @@ The first launch opens a short introduction where you pick the speech engine (Ap
 
 The interface is in English and Italian.
 
+## iPhone and iPad
+
+`ParolaiOS/` holds an iPhone and iPad app built on the same package. It records with the screen locked, transcribes files shared to it, dictates into other apps through its keyboard, and has widgets, controls and a Live Activity. It is not released yet: there is no App Store or TestFlight build, so to try it, [run it in the Simulator](#iphone-and-ipad-app).
+
 ## Privacy
 
 Everything runs locally. Audio leaves your Mac only if you pick an online service to transcribe files with, and a transcript only goes to a cloud AI provider you connect yourself.
@@ -142,6 +146,18 @@ swift build
 swift test
 ```
 
+### iPhone and iPad app
+
+The iOS project is generated the same way, from `ParolaiOS/project.yml`:
+
+```sh
+cd ParolaiOS
+xcodegen generate
+open ParolaiOS.xcodeproj
+```
+
+Pick an iPhone or iPad Simulator and run the `ParolaiOS` scheme. If Xcode lists no iOS Simulator, download the iOS platform under Xcode → Settings → Components. The Simulator needs no developer account; running on your own device does, and [CONTRIBUTING.md](CONTRIBUTING.md#iphone-and-ipad) lists what to change.
+
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the app's test suite, the scenario tests and the website.
 
 ## Repository layout
@@ -150,7 +166,8 @@ swift test
 |---|---|
 | `ParolaCore/` | The Swift package: engines, library, export, AI, dictation, Read Aloud, the MCP server and the `parola` CLI. No UI code. |
 | `ParolaApp/` | The macOS app (SwiftUI and AppKit), its Quick Look extension, its tests, and `project.yml`. |
-| `Shared/` | App-side wording and display helpers, compiled into the app target. |
+| `ParolaiOS/` | The iPhone and iPad app (not released yet), its keyboard, share and widget extensions, its tests, and `project.yml`. |
+| `Shared/` | App-side wording and display helpers, compiled into both apps. |
 | `site/` | The website, built with Astro. |
 | `docs/` | Developer and integration docs. |
 | `scripts/` | Build, release, test and asset scripts. |

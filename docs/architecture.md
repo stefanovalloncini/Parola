@@ -1,6 +1,6 @@
 # Architecture
 
-Parola is one Swift package, `ParolaCore/`, and one macOS app, `ParolaApp/`, that depends on it. The `parola` CLI and the MCP server are executables inside the package, so they run the same engines and read the same library as the app without linking SwiftUI.
+Parola is one Swift package, `ParolaCore/`, and two apps that depend on it: the macOS app in `ParolaApp/` and an iPhone and iPad app in `ParolaiOS/`, which is not released yet. The `parola` CLI and the MCP server are executables inside the package, so they run the same engines and read the same library as the app without linking SwiftUI.
 
 ## The package
 
@@ -35,7 +35,7 @@ Each registration carries an `EngineCapabilities` value (languages, translation,
 
 ### Platforms
 
-The package declares macOS 14 and iOS 17 as its minimums and puts newer APIs behind `#available`. A few files have `#if os(iOS)` branches. No iOS app lives in this repository, but keep those branches compiling when you change the code around them.
+The package declares macOS 14 and iOS 17 as its minimums and puts newer APIs behind `#available`. A few files have `#if os(iOS)` branches, which the iPhone and iPad app builds; keep them compiling when you change the code around them. `scripts/check.sh --ios` builds the package and the app for iOS.
 
 ## The app
 
@@ -66,6 +66,24 @@ Inside `ParolaApp/ParolaApp/`:
 | `Windows/`, `Notifications/`, `AutoUpdate/` | Window management, system notifications, Sparkle |
 | `Resources/` | The asset catalog, the string catalogs (English and Italian), `Acknowledgements.txt`, the introduction's demo clips |
 
+## The iPhone and iPad app
+
+[`ParolaiOS/project.yml`](../ParolaiOS/project.yml) generates `ParolaiOS.xcodeproj`, which is not tracked either. Every target is for iOS 26, iPhone and iPad, with `SWIFT_STRICT_CONCURRENCY: complete`:
+
+- `ParolaiOS`, the app (product name Parola). Its sources are `../Shared`, `SharediOS/` and `ParolaiOS/`.
+- `ParolaiOSKeyboard`, a keyboard extension that dictates through the app.
+- `ParolaiOSShare`, a share extension for audio and video files.
+- `ParolaiOSWidgets`, the widgets, the Control Center controls and the recording Live Activity.
+- `ParolaiOSTests`, unit tests hosted inside the app, and `ParolaiOSUITests`, UI tests in a scheme of their own that run against a made-up library.
+
+`ParolaiOS/ParolaiOS/` follows the Mac app's layout on a smaller scale: `AppModel.swift` and its `AppModel+*.swift` extensions, `Views/`, `Settings/`, `Transcription/` (recording, file runs, background continuation, crash-safe takes), `Playback/` and `Onboarding/`.
+
+`SharediOS/` holds the code the app shares with its extensions. They pass data through the App Group `group.app.parola.shared`:
+
+- The keyboard and the app exchange a request and its text as JSON files in the group, and signal each other with Darwin notifications (`DictationHandshake.swift`).
+- The share extension copies each file into an inbox folder in the group (`ShareInbox.swift`); the app imports it the next time it is open.
+- The app writes a library snapshot for the widgets (`WidgetSnapshot` in the core) and the recording state the widgets and controls read (`RecordingActivityAttributes.swift`). The controls' intents run in the app's process.
+
 ## Core or app
 
 Code that works without a window goes in the package: engines, storage, formats, pipelines, and anything the CLI or the MCP server also needs. Windows, views, menus and the AppKit glue (global hotkeys, text insertion, the status item, Sparkle) stay in the app.
@@ -80,23 +98,24 @@ Code that works without a window goes in the package: engines, storage, formats,
 
 `Shared/` holds app-side code that sits between the core and the views, such as the app's wording for core failures (`FailureText.swift`), library row and date formatting, language names, the brand palette, the waveform history and the model residency coordinator.
 
-It is not a package target. `project.yml` lists `../Shared` among the `ParolaApp` target's sources, so its types are internal to the app module and its `String(localized:)` strings go into the app's string catalog with the rest of the app's text. That keeps UI wording and SwiftUI out of the core. No file in it imports AppKit; platform differences sit behind `#if os(macOS)`.
+It is not a package target. Both `project.yml` files list `../Shared` among the app target's sources, so its types are internal to each app module and its `String(localized:)` strings go into that app's string catalog with the rest of its text. That keeps UI wording and SwiftUI out of the core. No file in it imports AppKit; platform differences sit behind `#if os(macOS)`.
 
 ## Tests
 
-Both the package and the app use Swift Testing (`import Testing`).
+The package and both apps use Swift Testing (`import Testing`); only the iPhone and iPad UI tests use XCTest.
 
 | Suite | Where | How to run | Notes |
 |---|---|---|---|
 | Core | `ParolaCore/Tests/`: `ParolaCoreTests` (which also covers `ParolaDictation` and keeps its golden files under `Resources/`), `ParolaCLITests`, `ParolaSpeechTests`, `ParolaMCPTests` | `swift test` in `ParolaCore/` | about 4,500 tests in under half a minute once built |
 | App | `ParolaApp/ParolaAppTests/` | `xcodebuild … test` or ⌘U in Xcode | about 13 min |
 | Scenarios | `ParolaCore/Tests/ScenarioTests/` | `scripts/scenarios.sh` | skipped by a plain `swift test` |
+| iPhone and iPad | `ParolaiOS/ParolaiOSTests/` | ⌘U in Xcode on a Simulator | `check.sh --ios` builds them without running them |
 | CLI smoke test | `scripts/smoke.sh` | `scripts/smoke.sh` | downloads `openai_whisper-tiny` on its first run |
 | Website | `site/tests/` | `pnpm gate` in `site/` | Playwright, after the type check, lint and build |
 
 The app's test host gets a defaults suite of its own, and a library and models folder under the temporary directory (`TestHostSandbox.swift`), so the suite never touches your library or settings. The scenario tests run only when `PAROLA_RUN_SCENARIOS=1` is set: `scripts/scenarios.sh` sets it after it builds the app and launches it in test mode against a throwaway library, defaults domain and home folder under `/tmp`.
 
-`scripts/check.sh` runs the core, app and scenario suites and the bench's Python tests in one go, and fails when a suite runs fewer tests than `scripts/test-baseline.txt` records. [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-tests) has the exact commands.
+`scripts/check.sh` runs the core, app and scenario suites and the bench's Python tests in one go, and fails when a suite runs fewer tests than `scripts/test-baseline.txt` records. With `--ios` it also builds the iPhone and iPad app and its tests for the Simulator. [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-tests) has the exact commands.
 
 ## The test bridge
 

@@ -23,6 +23,7 @@ Read [docs/architecture.md](docs/architecture.md) for how the package and the ap
 | A setting | `ParolaApp/ParolaApp/SettingKey.swift` |
 | A bridge command | `ParolaApp/ParolaApp/Bridge/Commands/` ([docs/test-bridge.md](docs/test-bridge.md)) |
 | The app's wording for a core error | `Shared/FailureText.swift` |
+| The iPhone and iPad app | `ParolaiOS/` ([docs/architecture.md](docs/architecture.md#the-iphone-and-ipad-app)) |
 | The website | `site/` ([site/README.md](site/README.md)) |
 
 ## Setup
@@ -48,9 +49,31 @@ git config core.hooksPath .githooks
 
 When a commit stages Swift files, the hook runs `scripts/check.sh --quick`, which builds `ParolaCore` and runs its tests, leaving out the slow memory footprint suite. `git commit --no-verify` skips it once.
 
+### iPhone and iPad
+
+The iOS app has its own generated project. To build the app and its tests for the Simulator from a terminal:
+
+```sh
+cd ParolaiOS
+xcodegen generate
+xcodebuild -project ParolaiOS.xcodeproj -scheme ParolaiOS -destination 'generic/platform=iOS Simulator' build-for-testing
+```
+
+In Xcode, pick a Simulator and run the `ParolaiOS` scheme; ⌘U runs the unit tests. The `ParolaiOSUITests` scheme holds a few UI tests that drive the app against a made-up library.
+
+The Simulator needs no developer account. To run on your own iPhone or iPad you need your own team, bundle ids and App Group, and as with the Mac's team ID in [RELEASING.md](RELEASING.md), keep them in a local copy and out of your commits:
+
+- set `DEVELOPMENT_TEAM` in `ParolaiOS/project.yml` to your team ID;
+- change the `app.parola.ParolaiOS` bundle ids of the app and its three extensions to a prefix you own;
+- register an App Group and put its id wherever the tree has `group.app.parola.shared`: the four `.entitlements` files under `ParolaiOS/`, three files in `ParolaiOS/SharediOS/` and `WidgetSnapshot.swift` in the core.
+
+Then run `xcodegen generate` again.
+
 ## Run the tests
 
 `scripts/check.sh` runs what a pull request has to pass. It regenerates the Xcode project, builds `ParolaCore` and runs its tests, then builds the app and runs the app suite, and ends with the mock scenarios and the bench's Python tests. It stops at the first step that fails and says where the full log is. A full run takes 20 to 25 minutes, most of it the app suite. `--quick` runs only the core and takes about a minute once the package is built.
+
+`--ios` adds a step that builds the core for iOS, then generates the iPhone and iPad project and builds the app and its tests for the Simulator. It doesn't run the iOS tests: the first Simulator test launch on a Mac can stop at a password prompt for developer tools access. Run them from Xcode when you change `ParolaiOS/`.
 
 ```sh
 scripts/check.sh
@@ -80,6 +103,8 @@ Pull requests that touch `site/` run the website checks on GitHub. The Swift sui
 
 The suites run against fakes: scripted audio input and canned transcripts. Nothing automatic records from a real microphone or captures another app's sound, and nothing notices when Bluetooth headphones change the input in the middle of a take. A test run never meets a macOS permission prompt, and no test downloads a speech model or transcribes with a real one. Debug builds are signed ad hoc, so the Share extension and updates through Sparkle are only checked once a signed Release build exists. No test looks at the app either: a view can pass every suite and still be clipped. Before each release the maintainer goes through [the checklist in RELEASING.md](RELEASING.md#before-a-release) with a signed build; if your change touches one of these areas, say in the pull request what you tried by hand.
 
+The iPhone and iPad app has even less: nothing runs its unit tests unless you start them, and its keyboard, share extension, widgets and Live Activity are only checked by hand on a device.
+
 ## House style
 
 - No comments by default. A good name is the documentation. Write a comment only when the code is correct but surprising, or works around a bug outside Parola (link or quote it), and keep it to one line. Don't narrate what the code does, and don't explain why the change was made: that belongs in the pull request.
@@ -87,7 +112,7 @@ The suites run against fakes: scripted audio input and canned transcripts. Nothi
 - The `ParolaCore` target never imports SwiftUI or AppKit.
 - Strict concurrency is on. An `@unchecked Sendable` needs a one-line comment saying why it is safe. Keep `@preconcurrency import` for the third-party engine modules.
 - In the core, use structs and enums by default, and actors for state that lives across `await`s.
-- Text shown in the app goes through the string catalog. The app ships in English, Italian, Spanish, French and German, and a test fails when a string lacks one of them; if you can't write a translation, say so in the pull request.
+- Text shown in the app goes through the string catalog. The app ships in English, Italian, Spanish, French and German, and a test fails when a string lacks one of them; if you can't write a translation, say so in the pull request. The iPhone and iPad app is in English and Italian for now, with a catalog in each target.
 
 ## Commits
 
@@ -101,7 +126,7 @@ Before you open one, check that:
 
 - it makes one change, and the description says what and why;
 - a bug fix comes with a test that fails without the fix, and a feature with tests for what it does;
-- `scripts/check.sh` passes on your Mac;
+- `scripts/check.sh` passes on your Mac, with `--ios` if you changed `ParolaiOS/`, `Shared/` or the package;
 - the `ParolaCore` target still has no `import SwiftUI` or `import AppKit`;
 - new text in the app is in the string catalog.
 
