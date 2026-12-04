@@ -15,6 +15,10 @@ private let looping = [
     line(4, 8.5, " So the rule is, if the value is set, if the value is set,"),
     line(8.5, 12, " if the value is set, if the value is set and it is required."),
 ]
+private let thrice = [
+    line(4, 8.5, " So the rule is, if the value is set, if the value is set,"),
+    line(8.5, 12, " if the value is set and it is required."),
+]
 private let closing = line(12, 14, " Then we close the ticket.")
 private let said = " So the rule is, if the value is set we store it in the main table, and when it is missing we keep the old one, which is required."
 
@@ -58,9 +62,9 @@ struct PhraseLoopsTests {
     @Test("the lines stay when the second decode writes the phrase as often, none of it, is unsure, or writes too little")
     func loopStaysWithoutEvidence() async throws {
         let samples = [Float](repeating: 0, count: 30 * rate)
-        let lines = [opening] + looping + [closing]
+        let lines = [opening] + thrice + [closing]
         let again: [[TranscriptionSegment]] = [
-            looping.map { var shifted = $0; shifted.start -= 4; shifted.end -= 4; return shifted },
+            thrice.map { var shifted = $0; shifted.start -= 4; shifted.end -= 4; return shifted },
             [TranscriptionSegment(start: 0, end: 8, text: said, avgLogprob: -1.6)],
             [TranscriptionSegment(start: 0, end: 8, text: " The weather was nice and we walked along the river for hours today.", avgLogprob: -0.4)],
             [TranscriptionSegment(start: 0, end: 8, text: " So the rule is.", avgLogprob: -0.3)],
@@ -71,6 +75,24 @@ struct PhraseLoopsTests {
         for decoded in again {
             let out = try await PhraseLoops.redecoded(lines, in: samples, options: options) { _, _ in decoded }
             #expect(out.map(\.text) == lines.map(\.text))
+        }
+    }
+
+    @Test("a phrase written as often as a runaway loop, broken over a window's lines, is cut to one copy when the second decode can't stand in")
+    func runawayLoopOverLinesIsCut() async throws {
+        let samples = [Float](repeating: 0, count: 30 * rate)
+        let lines = [opening] + looping + [closing]
+        let again: [[TranscriptionSegment]] = [
+            looping.map { var shifted = $0; shifted.start -= 4; shifted.end -= 4; return shifted },
+            [TranscriptionSegment(start: 0, end: 8, text: said, avgLogprob: -1.6)],
+            [TranscriptionSegment(start: 0, end: 8, text: " So the rule is, if the value is set, if the value is set and", avgLogprob: -0.3)],
+            [],
+        ]
+        for decoded in again {
+            let out = try await PhraseLoops.redecoded(lines, in: samples, options: options) { _, _ in decoded }
+            let texts = out.map { $0.text.trimmingCharacters(in: .whitespaces) }
+            #expect(texts == ["Here is the plan for the new form.", "So the rule is, if the value is set", "and it is required.", "Then we close the ticket."])
+            #expect(out.map(\.start) == [0, 4, 8.5, 12])
         }
     }
 

@@ -50,11 +50,18 @@ enum RepetitionLoop {
     /// The segment with each runaway loop cut to one copy, or nil when it holds none. A copy the decode broke off
     /// part way ("stati stati stat") goes with the loop.
     static func cuttingRunaway(_ segment: TranscriptionSegment) -> TranscriptionSegment? {
-        let timed = !(segment.words ?? []).isEmpty
-        let tokens: [Token] = if timed, let words = segment.words {
-            words.enumerated().map { Token(segment: 0, text: $1.word, word: $0) }
-        } else {
-            segment.text.split(whereSeparator: \.isWhitespace).map { Token(segment: 0, text: String($0)) }
+        cuttingRunaway([segment])?.first
+    }
+
+    /// The segments with each runaway loop cut to one copy, or nil when they hold none. A loop's copies can run on from one
+    /// segment into the next; a segment left without words goes.
+    static func cuttingRunaway(_ segments: [TranscriptionSegment]) -> [TranscriptionSegment]? {
+        let timed = !segments.isEmpty && segments.allSatisfy { !($0.words ?? []).isEmpty }
+        let tokens = segments.enumerated().flatMap { index, segment -> [Token] in
+            if timed, let words = segment.words {
+                return words.enumerated().map { Token(segment: index, text: $1.word, word: $0) }
+            }
+            return segment.text.split(whereSeparator: \.isWhitespace).map { Token(segment: index, text: String($0)) }
         }
         var out: [Token] = []
         var start = 0
@@ -70,7 +77,11 @@ enum RepetitionLoop {
             start += copies * length
             start += brokenCopyLength(of: phrase.map(\.key), at: start, in: tokens)
         }
-        return out.count < tokens.count ? rebuilt(segment, from: out, timed: timed) : nil
+        guard out.count < tokens.count else { return nil }
+        return segments.indices.compactMap { index in
+            let kept = out.filter { $0.segment == index }
+            return kept.isEmpty ? nil : rebuilt(segments[index], from: kept, timed: timed)
+        }
     }
 
     private static func runawayRun(at start: Int, in tokens: [Token]) -> (length: Int, copies: Int)? {

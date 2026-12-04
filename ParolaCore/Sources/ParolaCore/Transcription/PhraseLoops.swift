@@ -7,7 +7,8 @@ import Foundation
 /// their own, on to the next line when the loop closed its window. The second decode stands in for them when it doesn't
 /// loop, writes the phrase (`writes`), at least what the lines hold less the extra copies, and other words for at least
 /// half of what the extra copies hold: the talk the loop stood in for. A phrase said that many times comes back as itself,
-/// maybe fewer times, and a decode that writes none of it heard something else; either way the lines stay.
+/// maybe fewer times, and a decode that writes none of it heard something else; either way the lines stay, unless the
+/// phrase was written as often as `RepetitionLoop` calls a runaway: it is cut to one copy, as it is within one line.
 enum PhraseLoops {
     typealias Decode = BlankFallbackRescue.Decode
 
@@ -78,19 +79,22 @@ enum PhraseLoops {
                 let held = Array(window[loop.lines])
                 let closesWindow = loop.lines.upperBound == window.count - 1
                 let recordingEnd = Float(samples.count) / Float(sampleRate)
-                guard let span = span(
+                if let span = span(
                     of: held, reaching: closesWindow ? nextStart(after: held, among: lines.map(\.start) + following) ?? recordingEnd : nil,
                     sampleCount: samples.count, sampleRate: sampleRate
                 ),
-                      let again = try await decoded(samples, span, held: held, loop: loop, options: options, decode: decode)
-                else { continue }
-                ParolaLog.info(
-                    .engineWhisperKit, "decoded a phrase loop again",
-                    [.offset: .seconds(Double(held[0].start)), .count: .int(again.count)]
-                )
-                window.replaceSubrange(loop.lines, with: again.map {
-                    BlankFallbackRescue.shifted($0, bySamples: span.lowerBound, sampleRate: sampleRate)
-                })
+                   let again = try await decoded(samples, span, held: held, loop: loop, options: options, decode: decode) {
+                    ParolaLog.info(
+                        .engineWhisperKit, "decoded a phrase loop again",
+                        [.offset: .seconds(Double(held[0].start)), .count: .int(again.count)]
+                    )
+                    window.replaceSubrange(loop.lines, with: again.map {
+                        BlankFallbackRescue.shifted($0, bySamples: span.lowerBound, sampleRate: sampleRate)
+                    })
+                } else if let cut = RepetitionLoop.cuttingRunaway(held) {
+                    ParolaLog.info(.engineWhisperKit, "cut a phrase loop to one copy", [.offset: .seconds(Double(held[0].start))])
+                    window.replaceSubrange(loop.lines, with: cut)
+                }
             }
             out += window
             first = end
