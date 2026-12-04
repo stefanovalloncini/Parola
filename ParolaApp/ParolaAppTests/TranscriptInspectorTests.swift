@@ -614,6 +614,24 @@ struct TranslationStripTests {
         }
     }
 
+    @Test("Transcript ▸ Translate To is greyed with no transcript to translate, and a submenu with one")
+    func translateToGreysWithNothingToTranslate() async throws {
+        try await withIsolatedDefaults { defaults in
+            let empty = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("translate-to-empty"))
+            empty.libraryLoaded = true
+            let greyedItem = translateMenu(empty).first { $0.title == "Translate To" }
+            let greyed = try #require(greyedItem)
+            #expect(!greyed.isEnabled)
+            #expect(greyed.submenu == nil)
+
+            let model = try await openItalian(defaults)
+            let offeredItem = translateMenu(model).first { $0.title == "Translate To" }
+            let offered = try #require(offeredItem)
+            #expect(offered.isEnabled)
+            #expect(offered.submenu != nil)
+        }
+    }
+
     @Test("Transcript ▸ Show Translation lists the languages kept, with the shown one checked")
     func showTranslationListsTheKeptLanguages() async throws {
         try await withIsolatedDefaults { defaults in

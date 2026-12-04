@@ -8,14 +8,19 @@ struct TranslateMenu: View {
     var body: some View {
         let targets = TranslationTargets.offered(by: model)
         let kept = TranslationTargets.named(from: model.transcript?.translations.map(\.targetLanguage) ?? [], excluding: nil)
-        Menu("Translate To") {
-            ForEach(targets, id: \.code) { target in
-                Button(target.name) { Task { await model.translateTranscript(to: target.code) } }
+        // SwiftUI greys a disabled menu's or picker's choices but not its own item, so one that can't be used is a plain item.
+        if model.mainTranscriptCommandsEnabled && model.canTranslateTranscript {
+            Menu("Translate To") {
+                ForEach(targets, id: \.code) { target in
+                    Button(target.name) { Task { await model.translateTranscript(to: target.code) } }
+                }
             }
+            .axLeaf("Menu.Transcript.TranslateTo")
+        } else {
+            Button("Translate To") {}
+                .disabled(true)
+                .axLeaf("Menu.Transcript.TranslateTo")
         }
-        .disabled(!model.mainTranscriptCommandsEnabled || !model.canTranslateTranscript)
-        .axLeaf("Menu.Transcript.TranslateTo")
-        // SwiftUI greys a disabled picker's choices but not its own item, so one that can't be used is a plain item.
         if model.mainTranscriptCommandsEnabled && kept.count >= 2 {
             Picker("Show Translation", selection: shownLanguage) {
                 ForEach(kept, id: \.code) { language in
