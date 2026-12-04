@@ -37,6 +37,65 @@ Sparkle is wired up. The hooks live in `ParolaApp/project.yml` (`SUFeedURL`, `SU
 
 After steps 1–4: `(cd ParolaApp && xcodegen generate)` and commit the updated `project.yml` (without the team ID if this is a public repo — use an overlay locally).
 
+## Before a release
+
+`scripts/check.sh` runs against fakes, so part of the app is only checked by hand. Build a signed copy with `./scripts/release.sh` (without `--ship`), install it from the DMG on a Mac with real audio hardware, and go through this list. Anything that fails here either gets fixed or ships switched off.
+
+**Recording**
+
+- [ ] Record Microphone with the built-in microphone, stop, play the take back: audio and words line up.
+- [ ] Record with a USB microphone, then switch to AirPods mid-take: the take goes on and keeps its audio.
+- [ ] Unplug the microphone a take is using: nothing hangs, and the take keeps what it recorded.
+- [ ] Record System Audio while a video plays: the file has the sound.
+- [ ] Record Meeting during a real call with the microphone on: both sides are in the transcript, split by speaker.
+- [ ] Live Captions on the microphone and on system audio keep up with speech for ten minutes.
+- [ ] With the Library Folder on an external drive, eject it mid-take: the take stops with the disk message and keeps what was written.
+
+**Dictation**
+
+- [ ] Start Dictation into TextEdit, Safari, Chrome and a chat app: the text lands at the caret.
+- [ ] Hold-to-talk with a function key and with a lone modifier: the take stops when the key comes up.
+- [ ] Right-click the dictation indicator during a take: the menu opens and the app in front keeps its caret.
+- [ ] Indicator style Hidden: nothing shows while talking, and a failure still shows.
+
+**Permissions**
+
+- [ ] On a fresh user account, each prompt appears the first time its feature needs it, and a denied one leaves a note that names it.
+- [ ] The permission rows in Settings match System Settings after a grant and after a denial.
+
+**Models and transcription**
+
+- [ ] Download a model in Settings › Local Models, then transcribe a file with it: the progress fills and the transcript reads right.
+- [ ] Cut the network during a model download: the error reads well and a retry finishes.
+- [ ] Transcribe an hour-long real recording with the default model: no stall, and the text is no worse than the last release's.
+- [ ] Transcribe an Italian file with the language on Auto-detect: the language is found.
+- [ ] Detect Speakers on a real meeting recording: the speakers come out separate.
+- [ ] If online transcription is on, transcribe a short file and one over ten minutes with a real key for each service; a wrong key gives a readable error.
+
+**Library and files**
+
+- [ ] Delete Audio… on an entry while it plays: playback stops and the transcript stays.
+- [ ] Double-click a `.parola` file in the Finder: it opens with its audio.
+- [ ] Open a video with several audio tracks: the track can be picked and a rerun uses it.
+- [ ] Export SRT and DOCX from a real transcript and open them in other apps.
+- [ ] Drop a file into a watched folder: it is transcribed and auto-export writes where the rule says.
+
+**The rest of the Mac**
+
+- [ ] Share a video from the Finder's Share menu: Parola is listed and the file lands in the queue.
+- [ ] Press Space on a `.parola` file in the Finder: Quick Look shows the transcript.
+- [ ] Run Transcribe File from the Shortcuts app on a real file.
+- [ ] Run `parola transcribe` on a real file in Terminal with a downloaded model.
+- [ ] VoiceOver reads the library and the recording controls.
+
+**Install and update**
+
+- [ ] `codesign --verify --deep --strict` passes on the app, and its extensions carry the same team.
+- [ ] With the previous release installed, Check for Updates… installs this one and keeps the library and settings.
+- [ ] First launch on a fresh account: the introduction plays, and a copy run from Downloads offers to move itself to Applications.
+- [ ] Switch Parola to Italian, Spanish, French and German: Settings labels fit and the menus read right.
+- [ ] In light and dark mode, with the main window at its smallest size: nothing is clipped or overlapping.
+
 ## Cutting a release
 
 ```sh
