@@ -617,10 +617,11 @@ extension TranscriberMockSuites {
             model.renameTake("Board meeting")
             let mark = try #require(model.addTakeMarker())
             let file = try #require(model.activeRecoveryFileURL)
-            await waitUntil(timeoutMs: 30_000) {
+            let checkpointWritten = await waitUntil(timeoutMs: 30_000) {
                 let written = try? JSONDecoder().decode(RecoveryCheckpoint.self, from: Data(contentsOf: file))
                 return written?.typedTitle == "Board meeting" && written?.markers == [mark]
             }
+            #expect(checkpointWritten)
             await model.pendingRecoveryWrite?.value
 
             model.recoveryOwner = nil
