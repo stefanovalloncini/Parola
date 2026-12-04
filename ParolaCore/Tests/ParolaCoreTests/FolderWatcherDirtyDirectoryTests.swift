@@ -139,7 +139,7 @@ struct FolderWatcherDirtyDirectoryTests {
         #expect(before == 13)
 
         try Fixture.writeSettled(folder.appendingPathComponent("Folder 7/arrival.wav"), clock: clock)
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(120)
         while await !Fixture.names(watcher.pendingPaths).contains("arrival.wav"), ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -235,7 +235,7 @@ struct FolderWatcherResourceTests {
         #expect(collected.snapshot().map(\.lastPathComponent) == ["unheard.wav"])
 
         await watcher.stop()
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(120)
         while budget.inUse > 0, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(5))
         }

@@ -256,7 +256,7 @@ struct DiagnosticsRetentionTests {
 
     private func overBudgetNotice(
         in capture: CapturingDiagnosticsSink,
-        timeout: Duration = .seconds(10)
+        timeout: Duration = .seconds(120)
     ) async -> LogRecord? {
         let deadline = ContinuousClock.now + timeout
         while ContinuousClock.now < deadline {

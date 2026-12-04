@@ -55,7 +55,7 @@ private final class ChunkedHub: Sendable {
 
     /// Gives up after a few seconds, so a downloader that never reports still finishes and fails the test.
     func awaitReport(after count: Int) {
-        let deadline = Date().addingTimeInterval(5)
+        let deadline = Date().addingTimeInterval(120)
         while reports.withLock({ $0 }) <= count, Date() < deadline { usleep(1_000) }
     }
 

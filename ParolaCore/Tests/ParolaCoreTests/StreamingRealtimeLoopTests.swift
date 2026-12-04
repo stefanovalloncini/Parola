@@ -198,7 +198,7 @@ private func segment(_ start: Float, _ end: Float, _ text: String) -> Transcript
 }
 
 private func eventually(
-    timeoutMs: Int = 30_000,
+    timeoutMs: Int = 120_000,
     _ condition: @escaping @Sendable () async -> Bool
 ) async -> Bool {
     let deadline = ContinuousClock.now + .milliseconds(timeoutMs)

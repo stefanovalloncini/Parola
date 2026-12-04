@@ -297,7 +297,7 @@ struct YtDlpProcessTests {
 
     @Test("a download that overruns its timeout fails as a link download with its site")
     func timeoutIsALinkFailure() async throws {
-        let fake = try script(#"[ "$1" = "--version" ] && exit 1; exec sleep 5"#)
+        let fake = try script(#"[ "$1" = "--version" ] && exit 1; exec sleep 3600"#)
         defer { try? FileManager.default.removeItem(at: fake) }
 
         do {

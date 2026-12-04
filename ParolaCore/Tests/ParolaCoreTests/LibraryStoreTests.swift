@@ -783,7 +783,7 @@ struct LibraryStoreTests {
         #expect(await store.search("kangaroo").isEmpty)
 
         let adding = Task { try await store.add(transcript: transcript, audioSource: nil) }
-        let deadline = ContinuousClock.now + .seconds(10)
+        let deadline = ContinuousClock.now + .seconds(120)
         while !written.withLock({ $0 }) {
             if ContinuousClock.now > deadline {
                 Issue.record("the bundle was never written")

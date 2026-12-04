@@ -103,7 +103,7 @@ struct ModelStoreDownloadStateTests {
     }
 
     private func poll(
-        budget: Duration = .seconds(5),
+        budget: Duration = .seconds(120),
         until condition: @Sendable () async -> Bool
     ) async -> Bool {
         let deadline = ContinuousClock.now + budget

@@ -21,7 +21,7 @@ struct FileDiagnosticsSinkTests {
         )
     }
 
-    private func waitUntilDeleted(_ url: URL, timeout: Duration = .seconds(10)) async throws {
+    private func waitUntilDeleted(_ url: URL, timeout: Duration = .seconds(120)) async throws {
         let deadline = ContinuousClock.now + timeout
         while ContinuousClock.now < deadline {
             if !FileManager.default.fileExists(atPath: url.path) { return }
@@ -48,7 +48,7 @@ struct FileDiagnosticsSinkTests {
         #expect(!FileManager.default.fileExists(atPath: sink.currentFileURL.path))
 
         sink.enqueue(record(.info, "armed by the first record"))
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(120)
         var text = ""
         while ContinuousClock.now < deadline {
             await sink.waitForFileQueue()

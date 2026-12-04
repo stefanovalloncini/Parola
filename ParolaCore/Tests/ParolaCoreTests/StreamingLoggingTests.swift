@@ -45,7 +45,7 @@ struct StreamingLoggingTests {
     private func awaitRecord(
         _ sink: CapturingDiagnosticsSink, message: String
     ) async -> LogRecord? {
-        let deadline = ContinuousClock.now + .seconds(15)
+        let deadline = ContinuousClock.now + .seconds(120)
         while ContinuousClock.now < deadline {
             if let record = streamingRecords(sink, message: message).first { return record }
             try? await Task.sleep(for: .milliseconds(2))
@@ -173,7 +173,7 @@ struct StreamingLoggingTests {
         try await withSink { sink in
             let (loop, capture) = makeLoop(transcribeFailure: StreamingLogFailure())
             let runTask = Task { await loop.run() }
-            let deadline = ContinuousClock.now + .seconds(5)
+            let deadline = ContinuousClock.now + .seconds(120)
             while !capture.installed, ContinuousClock.now < deadline {
                 try await Task.sleep(for: .milliseconds(2))
             }

@@ -61,12 +61,12 @@ struct YouTubeAndAILoggingTests {
         }
     }
 
-    @Test("a yt-dlp run that overruns its timeout is logged with the timeout, not the URL")
+    @Test("a yt-dlp run that overruns its timeout is logged with the timeout, not the URL", .timeLimit(.minutes(1)))
     func timeoutLogged() async throws {
         try await withSink { sink in
             do {
                 _ = try await YtDlpRunner.run(
-                    ytDlpPath: "/bin/sleep", arguments: ["5"], run: .download, watch: .wallClock(seconds: 0)
+                    ytDlpPath: "/bin/sleep", arguments: ["3600"], run: .download, watch: .wallClock(seconds: 0)
                 )
                 Issue.record("expected ParolaError to be thrown")
             } catch is ParolaError {

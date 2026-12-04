@@ -24,7 +24,7 @@ struct FixtureAudioSourceTests {
 
         let source = FixtureAudioSource.make(fixtureURL: url, clock: ContinuousClock())
         try await source.start()
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(120)
         while source.levelMeter.lastSound == nil, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(5))
         }

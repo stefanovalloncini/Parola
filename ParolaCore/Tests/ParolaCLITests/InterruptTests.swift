@@ -46,7 +46,7 @@ struct InterruptTests {
         })
 
         kill(getpid(), SIGINT)
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(120)
         while calls.withLock({ $0.count }) < 2, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }

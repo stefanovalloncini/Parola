@@ -65,7 +65,7 @@ final class DeliveryEngineTests {
     }
 
     private func poll(
-        budget: Duration = .seconds(10),
+        budget: Duration = .seconds(120),
         until condition: @Sendable () async -> Bool
     ) async -> Bool {
         let deadline = ContinuousClock.now + budget

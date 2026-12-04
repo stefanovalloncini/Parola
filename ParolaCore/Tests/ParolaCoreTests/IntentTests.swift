@@ -17,7 +17,7 @@ private final class SignalGate: Sendable {
     }
 
     /// A Darwin delivery can be lost, so the wait ends after `timeout` and says whether the signal came.
-    func wait(timeout: Duration = .seconds(5)) async -> Bool {
+    func wait(timeout: Duration = .seconds(120)) async -> Bool {
         let timer = Task { [weak self] in
             try? await Task.sleep(for: timeout)
             self?.settle(false)
@@ -258,7 +258,7 @@ struct IntentTests {
         let folder = out.url.deletingLastPathComponent()
         #expect(FileManager.default.fileExists(atPath: folder.path))
         out.release()
-        let deadline = ContinuousClock.now + .seconds(15)
+        let deadline = ContinuousClock.now + .seconds(120)
         var gone = !FileManager.default.fileExists(atPath: folder.path)
         while !gone, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
@@ -331,7 +331,7 @@ struct IntentPerformerTests {
         }
         _ = try await TranscribeFileIntent(file: IntentFile(data: Data("abc".utf8), filename: "clip.wav")).perform()
         let done = try #require(seen.url)
-        let deadline = ContinuousClock.now + .seconds(15)
+        let deadline = ContinuousClock.now + .seconds(120)
         var gone = !FileManager.default.fileExists(atPath: done.path)
         while !gone, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))

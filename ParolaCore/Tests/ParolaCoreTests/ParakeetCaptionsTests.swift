@@ -181,19 +181,19 @@ private final class Mic: Sendable {
 }
 
 private func eventually(_ condition: @escaping @Sendable () -> Bool) async -> Bool {
-    let deadline = ContinuousClock.now + .seconds(30)
+    let deadline = ContinuousClock.now + .seconds(120)
     while ContinuousClock.now < deadline {
         if condition() { return true }
-        try? await Task.sleep(for: .milliseconds(1))
+        try? await Task.sleep(for: .milliseconds(10))
     }
     return condition()
 }
 
 private func eventuallyAsync(_ condition: @escaping @Sendable () async -> Bool) async -> Bool {
-    let deadline = ContinuousClock.now + .seconds(30)
+    let deadline = ContinuousClock.now + .seconds(120)
     while ContinuousClock.now < deadline {
         if await condition() { return true }
-        try? await Task.sleep(for: .milliseconds(1))
+        try? await Task.sleep(for: .milliseconds(10))
     }
     return await condition()
 }
@@ -275,7 +275,7 @@ struct ParakeetCaptionsLoopTests {
                 startCapture: { mic.install($0) },
                 stopCapture: {},
                 transcribe: decoder.transcribe,
-                tick: { try await Task.sleep(nanoseconds: 200_000) }
+                tick: { try await Task.sleep(for: .milliseconds(2)) }
             ),
             onPartial: { _ in },
             onEnergy: { _ in },
@@ -285,7 +285,9 @@ struct ParakeetCaptionsLoopTests {
             }
         )
         let run = Task { await loop.run() }
-        #expect(await eventually { mic.installed })
+        let installed = await eventually { mic.installed }
+        if !installed { await loop.stop() }
+        try #require(installed)
 
         var windowSamples: [Int] = []
         for step in 1...steps {

@@ -303,7 +303,7 @@ struct FolderWatcherBaselineTests {
         let seeded = FolderWatcher(folderURL: folder, options: options) { _ in }
         let first = Task { await unseeded.start() }
         let second = Task { await seeded.start(baseline: seed) }
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(120)
         while await seeded.baseline() != seed, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(5))
         }

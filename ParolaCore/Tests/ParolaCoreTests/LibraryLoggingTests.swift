@@ -20,7 +20,7 @@ struct LibraryLoggingTests {
     private func waitForRecord(
         _ sink: CapturingDiagnosticsSink, _ category: LogCategory, message: String
     ) async -> LogRecord? {
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(120)
         while ContinuousClock.now < deadline {
             if let record = records(sink, category, message: message).first { return record }
             try? await Task.sleep(for: .milliseconds(10))

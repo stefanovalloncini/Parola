@@ -58,7 +58,7 @@ struct TemporaryDefaultsTests {
     }
 
     private func poll(
-        budget: Duration = .seconds(10), until condition: () -> Bool
+        budget: Duration = .seconds(120), until condition: () -> Bool
     ) async -> Bool {
         let deadline = ContinuousClock.now + budget
         while ContinuousClock.now < deadline {

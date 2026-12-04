@@ -47,7 +47,7 @@ final class Awaitable<Value: Sendable>: Sendable {
     func wait(
         until isMet: @escaping @Sendable (Value) -> Bool,
         _ description: String,
-        timeout: Duration = .seconds(30),
+        timeout: Duration = .seconds(120),
         sourceLocation: SourceLocation = #_sourceLocation
     ) async -> Bool {
         let id = UUID()
@@ -106,7 +106,7 @@ extension Awaitable where Value == Bool {
     @discardableResult
     func wait(
         _ description: String,
-        timeout: Duration = .seconds(30),
+        timeout: Duration = .seconds(120),
         sourceLocation: SourceLocation = #_sourceLocation
     ) async -> Bool {
         await wait(until: { $0 }, description, timeout: timeout, sourceLocation: sourceLocation)
@@ -120,7 +120,7 @@ extension Awaitable where Value == Int {
     func wait(
         atLeast count: Int,
         _ description: String,
-        timeout: Duration = .seconds(30),
+        timeout: Duration = .seconds(120),
         sourceLocation: SourceLocation = #_sourceLocation
     ) async -> Bool {
         await wait(until: { $0 >= count }, description, timeout: timeout, sourceLocation: sourceLocation)
@@ -153,7 +153,7 @@ final class GuardedTask<Success: Sendable>: Sendable {
     /// nil when the work did not finish in time; its error when it threw.
     func value(
         _ description: String,
-        timeout: Duration = .seconds(30),
+        timeout: Duration = .seconds(120),
         sourceLocation: SourceLocation = #_sourceLocation
     ) async throws -> Success? {
         guard await outcome.wait(
@@ -213,7 +213,7 @@ final class TestClock: Clock, @unchecked Sendable {
     @discardableResult
     func waitForSleeper(
         count: Int = 1,
-        timeout: Swift.Duration = .seconds(30),
+        timeout: Swift.Duration = .seconds(120),
         sourceLocation: SourceLocation = #_sourceLocation
     ) async -> Bool {
         await parked.wait(

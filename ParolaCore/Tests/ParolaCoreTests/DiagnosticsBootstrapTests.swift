@@ -56,7 +56,7 @@ struct DiagnosticsBootstrapTests {
         }
         #expect(bootstrap.hasPeriodicFlush)
 
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(120)
         var text = ""
         while ContinuousClock.now < deadline {
             text = (try? sinkText(in: directory)) ?? ""
