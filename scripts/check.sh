@@ -21,7 +21,8 @@ Steps:
   app        build the Mac app and run its whole test suite (15 to 20 minutes)
   scenarios  run scripts/scenarios.sh --mock against a test-mode build of the app
   bench      run the accuracy bench's Python tests
-  ios        build ParolaCore and ParolaDictation for iOS (only with --ios)
+  ios        build ParolaCore and ParolaDictation for iOS, then the iPhone and
+             iPad app and its tests for the Simulator (only with --ios)
 
 Options:
   --quick             build ParolaCore and run its tests without the slow suites;
@@ -255,8 +256,11 @@ step_bench() {
 }
 
 step_ios() {
-  local derived=() extra=() log
-  [ -n "$DERIVED_DATA" ] && derived=(-derivedDataPath "$DERIVED_DATA-iOS")
+  local derived=() app_derived=() extra=() log
+  if [ -n "$DERIVED_DATA" ]; then
+    derived=(-derivedDataPath "$DERIVED_DATA-iOS")
+    app_derived=(-derivedDataPath "$DERIVED_DATA-iOSApp")
+  fi
   read -r -a extra <<<"${XCODEBUILD_FLAGS:-}"
   for scheme in ParolaCore ParolaDictation; do
     log="$LOGS/ios-$scheme.log"
@@ -264,6 +268,16 @@ step_ios() {
       ${derived[@]+"${derived[@]}"} ${extra[@]+"${extra[@]}"} build) >"$log" 2>&1 || { show_problems "$log"; return 1; }
     say "$scheme builds for iOS"
   done
+  log="$LOGS/ios-project.log"
+  (cd "$ROOT/ParolaiOS" && xcodegen generate) >"$log" 2>&1 || { show_problems "$log"; return 1; }
+  log="$LOGS/ios-app.log"
+  # No tests run here: a local Simulator test launch can wait on a system password dialog.
+  xcodebuild -project "$ROOT/ParolaiOS/ParolaiOS.xcodeproj" -scheme ParolaiOS -configuration Debug \
+    -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+    ${app_derived[@]+"${app_derived[@]}"} ${extra[@]+"${extra[@]}"} build-for-testing >"$log" 2>&1 ||
+    { show_problems "$log"; return 1; }
+  fails_on_warnings "$log" && return 1
+  say "the iPhone and iPad app and its tests build for the Simulator"
 }
 
 # MARK: - Main

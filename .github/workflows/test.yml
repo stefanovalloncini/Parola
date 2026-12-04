@@ -73,7 +73,7 @@ jobs:
         run: scripts/check.sh --only project,app
 
   parola-core-ios:
-    name: ParolaCore (iOS build)
+    name: iOS builds (check.sh)
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -87,6 +87,9 @@ jobs:
           sw_vers
           xcodebuild -version
           swift --version
+
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
 
       - name: scripts/check.sh, iOS builds
         env:

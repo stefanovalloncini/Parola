@@ -24,7 +24,7 @@ Usage: cleanup-builds.sh [--keep-latest] [--yes] [--quiet]
 Targets (full wipe):
   - /Applications/Parola.app and ~/Applications/Parola.app
   - All Parola.app instances under ~/Library/Developer/Xcode/DerivedData
-  - ParolaApp-* DerivedData folders themselves
+  - ParolaApp-*, ParolaCore-* and ParolaiOS-* DerivedData folders themselves
   - ParolaApp/build, ParolaCore/.build inside the repo
   - Repo-local dist/ artifacts
 
@@ -54,7 +54,7 @@ add_if_exists() {
 stale() { ls -dt "$@" 2>/dev/null | tail -n +2; }
 
 if [ "$KEEP_LATEST" -eq 1 ]; then
-  for prefix in ParolaApp ParolaCore; do
+  for prefix in ParolaApp ParolaCore ParolaiOS; do
     while IFS= read -r dir; do targets+=("$dir"); done < <(stale "$DERIVED/$prefix"-*)
   done
   while IFS= read -r archive; do targets+=("$archive"); done < <(stale "$ARCHIVES"/*/Parola*.xcarchive)
@@ -65,7 +65,7 @@ else
   if [ -d "$DERIVED" ]; then
     while IFS= read -r -d '' dir; do
       targets+=("$dir")
-    done < <(find "$DERIVED" -maxdepth 1 -type d \( -name "ParolaApp-*" -o -name "ParolaCore-*" \) -print0)
+    done < <(find "$DERIVED" -maxdepth 1 -type d \( -name "ParolaApp-*" -o -name "ParolaCore-*" -o -name "ParolaiOS-*" \) -print0)
   fi
 
   if [ -d "$ARCHIVES" ]; then
