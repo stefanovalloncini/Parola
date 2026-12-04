@@ -7,6 +7,8 @@
 #                     through the real WhisperKit pipeline, fed real mic audio looped
 #                     back through the BlackHole virtual device. Never a CI gate.
 #   --keep            Leave the run's sandbox directories behind and print where they are.
+#   --derived-data DIR  Build in DIR instead of /tmp/parola-scenario-dd. check.sh passes the folder
+#                     its app step built in, so this build has little left to do.
 #
 # Every run, --real included, gets its own library, defaults domain and home directory under /tmp —
 # the scenarios wipe the library they are pointed at. It never touches your library or your
@@ -21,15 +23,17 @@ cd "$(dirname "$0")/.."
 
 MODE="--mock"
 KEEP=""
-for argument in "$@"; do
-  case "$argument" in
-    --mock|--real) MODE="$argument" ;;
+DD="/tmp/parola-scenario-dd"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --mock|--real) MODE="$1" ;;
     --keep) KEEP=1 ;;
-    *) echo "usage: scripts/scenarios.sh [--mock|--real] [--keep]"; exit 2 ;;
+    --derived-data) DD="${2:?--derived-data needs a folder}"; shift ;;
+    *) echo "usage: scripts/scenarios.sh [--mock|--real] [--keep] [--derived-data DIR]"; exit 2 ;;
   esac
+  shift
 done
 
-DD="/tmp/parola-scenario-dd"
 TAG="scenario-$$"
 SANDBOX="/tmp/parola-$TAG"
 REAL_HOME="$HOME"  # captured before anything is handed the fake one

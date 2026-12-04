@@ -1,0 +1,101 @@
+#!/bin/bash
+# Tests the counting and baseline functions of scripts/check.sh against output captured from real runs.
+set -uo pipefail
+source "$(dirname "$0")/check.sh"
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/parola-check-test.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+FAILED=0
+CASES=0
+
+expect() {
+  CASES=$((CASES + 1))
+  if [ "$2" != "$3" ]; then
+    echo "FAIL: $1: expected '$3', got '$2'"
+    FAILED=$((FAILED + 1))
+  fi
+}
+
+cat >"$WORK/swift-test.log" <<'EOF'
+◇ Test run started.
+↳ Testing Library Version: 2403
+✔ Test run with 220 tests in 18 suites passed after 1.115 seconds.
+✔ Test run with 0 tests passed after 0.001 seconds.
+✔ Test run with 1 test in 1 suite passed after 0.2 seconds.
+✘ Test run with 4110 tests in 469 suites failed after 23.705 seconds with 2 issues.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+EOF
+expect "Swift Testing runs add up, singular and failed ones included" "$(swift_testing_counts "$WORK/swift-test.log")" "4331 488"
+
+printf 'Build complete!\n' >"$WORK/no-run.log"
+expect "a log with no finished run counts nothing" "$(swift_testing_counts "$WORK/no-run.log")" ""
+
+cat >"$WORK/unittest-39.log" <<'EOF'
+test_case_punctuation (tests.test_normalise.EnglishTests) ... ok
+test_fillers_are_dropped (tests.test_normalise.EnglishTests) ... ok
+test_identical_text (tests.test_scoring.WordErrorTests) ... FAIL
+test_pooled (tests.test_scoring.PooledTests) ... skipped 'no corpus'
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.289s
+EOF
+expect "unittest counts each TestCase class once (Python 3.9 lines)" "$(unittest_counts "$WORK/unittest-39.log")" "4 3"
+
+cat >"$WORK/unittest-312.log" <<'EOF'
+test_case_punctuation (tests.test_normalise.EnglishTests.test_case_punctuation) ... ok
+test_dashes (tests.test_normalise.EnglishTests.test_dashes) ... ok
+test_italian (tests.test_normalise.ItalianTests.test_italian) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.010s
+EOF
+expect "unittest counts each TestCase class once (Python 3.11 and later)" "$(unittest_counts "$WORK/unittest-312.log")" "3 2"
+
+cat >"$WORK/app-tests.json" <<'EOF'
+                  "nodeIdentifier" : "InterfaceLanguagesTests/shipsFiveLanguages()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/ParolaApp/ParolaAppTests/InterfaceLanguagesTests/shipsFiveLanguages()",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/ParolaApp/ParolaAppTests/InterfaceLanguagesTests/everyStringTranslated(table:)?args=c74c",
+                  "nodeIdentifier" : "InterfaceLanguagesTests/everyStringTranslated(table:)",
+                  "nodeIdentifier" : "TranscriberMockSuites/WatchedFolderOptionsLaneTests/exportOnly()",
+                  "nodeIdentifier" : "InterfaceLanguagesTestsExtra/other()",
+EOF
+expect "a named suite counts its own test cases" "$(suite_case_count "$WORK/app-tests.json" InterfaceLanguagesTests)" "2"
+expect "a nested suite is named Parent/Child" "$(suite_case_count "$WORK/app-tests.json" TranscriberMockSuites/WatchedFolderOptionsLaneTests)" "1"
+expect "a nested suite named without its parent counts nothing" "$(suite_case_count "$WORK/app-tests.json" WatchedFolderOptionsLaneTests)" "0"
+
+E="$(printf '\033')"
+cat >"$WORK/build.log" <<EOF
+$ROOT/ParolaCore/Sources/ParolaCore/Export/BurnCues.swift:45:13: ${E}[1;33mwarning: ${E}[1;39mvariable 'x' was never used${E}[0;0m [#${E}]8;;https://docs.swift.org/x${E}\\NoUsage${E}]8;;${E}\\]
+   ${E}[0;36m|${E}[0;0m             \`- ${E}[1;33mwarning: ${E}[1;39mvariable 'x' was never used${E}[0;0m
+$ROOT/ParolaCore/.build/checkouts/Dependency/Sources/A.swift:1:1: warning: from a dependency
+$ROOT/ParolaApp/ParolaApp/AppModel.swift:10:5: warning: deprecated call
+$ROOT/ParolaApp/ParolaApp/AppModel.swift:10:5: warning: deprecated call
+ld: warning: not from a source file
+EOF
+expect "warnings in Parola's sources are found once each, colours stripped, dependencies left out" "$(own_warnings "$WORK/build.log" | sed "s#$ROOT/##" | tr '\n' '|')" "ParolaApp/ParolaApp/AppModel.swift:10:5: warning: deprecated call|ParolaCore/Sources/ParolaCore/Export/BurnCues.swift:45:13: warning: variable 'x' was never used|"
+
+below_baseline 99 10 100 10 && result=below || result=kept
+expect "one test fewer is a drop" "$result" "below"
+below_baseline 100 9 100 10 && result=below || result=kept
+expect "one suite fewer is a drop" "$result" "below"
+below_baseline 100 10 100 10 && result=below || result=kept
+expect "the same counts pass" "$result" "kept"
+below_baseline 120 12 100 10 && result=below || result=kept
+expect "more tests pass" "$result" "kept"
+
+cat >"$WORK/baseline.txt" <<'EOF'
+# a comment that stays
+core 100 10
+app 200 20
+EOF
+printf 'app 210 21\nbench 38 6\n' >"$WORK/counts"
+write_baseline "$WORK/baseline.txt" "$WORK/counts"
+expect "an update replaces measured lines, keeps the rest and adds new keys" "$(tr '\n' '|' <"$WORK/baseline.txt")" "# a comment that stays|core 100 10|app 210 21|bench 38 6|"
+expect "a baseline line is read by key" "$(baseline_counts "$WORK/baseline.txt" app)" "210 21"
+expect "a key with no line reads nothing" "$(baseline_counts "$WORK/baseline.txt" scenarios)" ""
+
+if [ "$FAILED" -gt 0 ]; then
+  echo "$FAILED of $CASES cases failed"
+  exit 1
+fi
+echo "$CASES cases passed"
