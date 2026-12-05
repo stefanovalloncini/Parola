@@ -222,7 +222,7 @@ struct AIServicesPane: View {
     private var useForSection: some View {
         SettingsSection("Use for") {
             ForEach(Array(LanguageModelTask.allCases.enumerated()), id: \.element) { position, task in
-                SettingRow(AIServicesPane.taskTitle(task)) {
+                SettingRow(AIServicesPane.taskTitle(task), description: AIServicesPane.taskDescription(task)) {
                     Picker("", selection: binding(for: task)) {
                         Text("Apple Intelligence").tag(LanguageModelProviderChoice.onDevice)
                         ForEach(model.visibleAIServices) { service in
@@ -246,7 +246,12 @@ struct AIServicesPane: View {
         case .prompts: return "Transcript menu prompts"
         case .dictationCleanup: return "Dictation cleanup"
         case .translation: return "Translation"
+        case .libraryQuestions: return "Library questions"
         }
+    }
+
+    static func taskDescription(_ task: LanguageModelTask) -> LocalizedStringKey? {
+        task == .libraryQuestions ? "Questions across your recordings. Another service gets the passages each question finds." : nil
     }
 
     private func binding(for task: LanguageModelTask) -> Binding<LanguageModelProviderChoice> {

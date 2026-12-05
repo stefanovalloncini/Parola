@@ -232,6 +232,18 @@ struct ParolaApp: App {
         .commandsRemoved()
         .handlesExternalEvents(matching: [])
 
+        Window("Ask Library", id: AskLibraryWindowScene.id) {
+            AskLibraryWindow()
+                .tint(DS.Color.accent)
+                .environment(model)
+                .preferredColorScheme(model.preferredColorScheme)
+                .bindsMainWindowOpening(to: model)
+        }
+        .defaultSize(width: 640, height: 620)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+        .handlesExternalEvents(matching: [])
+
         Window("Mini Player", id: "mini-player") {
             MiniPlayerWindow()
                 .environment(model)

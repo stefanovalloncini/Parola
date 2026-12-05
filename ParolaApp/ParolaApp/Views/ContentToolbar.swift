@@ -37,6 +37,17 @@ struct ContentToolbar: ToolbarContent {
             }
             .keepsOutOfOverflow()
         }
+        if model.features.isEnabled(.ai), model.isBrowsingLibrary {
+            ToolbarItem(placement: .primaryAction) {
+                Button { model.openAskLibrary() } label: {
+                    Label("Ask Library", systemImage: "bubble.left.and.text.bubble.right")
+                }
+                .help("Ask a question across your recordings")
+                .axLeaf("Toolbar.Button.AskLibrary")
+            }
+            .foldsFirst()
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
         let hasRecord = RecordControl.primarySource(features: model.features) != nil
         if hasRecord {
             // Its own item with no shared glass behind it: Record and the capsule each wear their own.

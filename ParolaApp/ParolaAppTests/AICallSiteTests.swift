@@ -425,6 +425,24 @@ struct AICallSiteTests {
         }
     }
 
+    @Test("library questions stay on this Mac until a service is picked for them, whatever chat uses")
+    func libraryQuestionsNeedTheirOwnPick() async throws {
+        try await withInstalledMocks {
+            let model = makeModel()
+            let service = pick(openAI(), for: .chat, on: model)
+            #expect(model.resolvedLanguageModelChoice(for: .libraryQuestions) == .onDevice)
+            #expect(model.libraryQuestionsOfferedService?.id == service.id)
+            let before = try await model.libraryQuestionModelMaker()("passages").respond(to: "question")
+            #expect(before == "from apple")
+
+            model.setLanguageModel(service.choice, for: .libraryQuestions)
+            #expect(model.resolvedLanguageModelChoice(for: .libraryQuestions) == service.choice)
+            #expect(model.libraryQuestionsOfferedService == nil)
+            let after = try await model.libraryQuestionModelMaker()("passages").respond(to: "question")
+            #expect(after == "from openai")
+        }
+    }
+
     @Test("with nothing picked every task stays on the on-device model")
     func defaultsStayOnDevice() async throws {
         try await withInstalledMocks {

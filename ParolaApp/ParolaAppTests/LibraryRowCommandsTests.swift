@@ -136,7 +136,7 @@ struct LibraryRowCommandsTests {
         #expect(opened)
     }
 
-    @Test("right-click builds one menu from the clicked rows, grouped: open, organise, send out, run again, delete")
+    @Test("right-click builds one menu from the clicked rows, grouped: open, organise, send out, run again, ask, delete")
     func rowMenuIsGroupedForTheSelection() throws {
         let list = try Self.source("Views/LibraryRowList").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         #expect(list.contains("contextMenu(forSelectionType: LibraryEntry.ID.self) { ids in LibraryRowMenu("))
@@ -148,11 +148,12 @@ struct LibraryRowCommandsTests {
         let one = LibraryRowItem.groups(for: [entry("a")], model: model)
         #expect(one == [
             [.open, .openInNewWindow, .reveal], [.rename, .pin, .labels, .moveToFolder, .category],
-            [.export, .exportAudio, .share], [.transcribeAgain, .generateCards], [.deleteAudio, .delete],
+            [.export, .exportAudio, .share], [.transcribeAgain, .generateCards], [.askAbout, .runPrompt], [.deleteAudio, .delete],
         ])
         let two = LibraryRowItem.groups(for: [entry("a"), entry("b")], model: model)
         #expect(two == [
-            [.reveal], [.pin, .labels, .moveToFolder, .category], [.exportFormats, .share], [.transcribeAgain, .generateCards], [.delete],
+            [.reveal], [.pin, .labels, .moveToFolder, .category], [.exportFormats, .share], [.transcribeAgain, .generateCards],
+            [.askAbout, .runPrompt], [.delete],
         ])
     }
 

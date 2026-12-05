@@ -8,6 +8,7 @@ enum LibraryRowItem: Hashable {
     case rename, pin, labels, moveToFolder, category
     case export, exportFormats, exportAudio, share, sendTo
     case transcribeAgain, generateCards
+    case askAbout, runPrompt
     case deleteAudio, delete
 
     /// The menu's groups for these entries, with a divider between two.
@@ -21,14 +22,19 @@ enum LibraryRowItem: Hashable {
         if model.destinationsEnabled { send.append(.sendTo) }
         let linked = one && AppModel.sourceLink(of: entries[0]) != nil
         let open: [LibraryRowItem] = one ? [.open, .openInNewWindow, .reveal] + (linked ? [.copySourceLink] : []) : [.reveal]
-        return [open, organise, send, redoItems(model: model), one ? [.deleteAudio, .delete] : [.delete]]
+        return [open, organise, send, redoItems(model: model), askItems(model: model), one ? [.deleteAudio, .delete] : [.delete]]
             .filter { !$0.isEmpty }
     }
 
     /// What a page header's More offers for a selection.
     @MainActor
     static func selectionGroups(model: AppModel) -> [[LibraryRowItem]] {
-        [[.labels] + (model.destinationsEnabled ? [.sendTo] : []), redoItems(model: model)].filter { !$0.isEmpty }
+        [[.labels] + (model.destinationsEnabled ? [.sendTo] : []), redoItems(model: model), askItems(model: model)].filter { !$0.isEmpty }
+    }
+
+    @MainActor
+    private static func askItems(model: AppModel) -> [LibraryRowItem] {
+        model.features.isEnabled(.ai) ? [.askAbout, .runPrompt] : []
     }
 
     @MainActor
@@ -38,7 +44,7 @@ enum LibraryRowItem: Hashable {
 
     var opensSubmenu: Bool {
         switch self {
-        case .labels, .moveToFolder, .category, .exportFormats, .share, .sendTo: true
+        case .labels, .moveToFolder, .category, .exportFormats, .share, .sendTo, .runPrompt: true
         default: false
         }
     }
@@ -63,6 +69,8 @@ enum LibraryRowItem: Hashable {
         case .transcribeAgain: String(localized: "Transcribe Again")
         case .generateCards:
             entries.count == 1 ? String(localized: "Generate AI Title and Summary") : String(localized: "Generate AI Titles and Summaries")
+        case .askAbout: entries.count == 1 ? String(localized: "Ask About This…") : String(localized: "Ask About These…")
+        case .runPrompt: String(localized: "Run Prompt")
         case .deleteAudio: String(localized: "Delete Audio…")
         case .delete: entries.count == 1 ? String(localized: "Delete") : RecentlyDeletedCopy.deleteSelection(entries.count)
         }
@@ -86,6 +94,8 @@ enum LibraryRowItem: Hashable {
         case .sendTo: "paperplane"
         case .transcribeAgain: "arrow.clockwise"
         case .generateCards: "sparkles"
+        case .askAbout: "bubble.left.and.text.bubble.right"
+        case .runPrompt: "text.bubble"
         case .deleteAudio: "speaker.slash"
         case .delete: "trash"
         }
@@ -124,10 +134,11 @@ struct LibraryRowActions {
         case .exportAudio: if let id = ids.first { model.exportAudio(of: id) }
         case .transcribeAgain: model.askToTranscribeEntriesAgain(ids)
         case .generateCards: model.generateCardMetadata(for: ids)
+        case .askAbout: model.askAboutEntries(ids)
         case .deleteAudio: if let id = ids.first { model.askToDeleteAudio(of: id) }
         case .delete: delete(Set(ids))
         case .share: shareFromAccessibility()
-        case .labels, .moveToFolder, .category, .exportFormats, .sendTo:
+        case .labels, .moveToFolder, .category, .exportFormats, .sendTo, .runPrompt:
             let submenu = LibraryRowSubmenu(item: item, model: model, entries: entries).menuIcons().environment(model)
             AccessibilityMenu.popUp(NSHostingMenu(rootView: submenu))
         }
@@ -156,7 +167,7 @@ struct LibraryRowItemView: View {
         switch item {
         case .share:
             ShareLink(items: shareFiles, preview: { SharePreview($0.title) })
-        case .labels, .moveToFolder, .category, .exportFormats, .sendTo:
+        case .labels, .moveToFolder, .category, .exportFormats, .sendTo, .runPrompt:
             Menu {
                 LibraryRowSubmenu(item: item, model: actions.model, entries: entries)
             } label: {
@@ -195,6 +206,10 @@ struct LibraryRowSubmenu: View {
         case .moveToFolder: EntryFolderMenuItems(model: model, entries: entries)
         case .category: LibraryCategoryItems(model: model, entries: entries)
         case .sendTo: SendToItems(model: model, entryIDs: ids)
+        case .runPrompt:
+            ForEach(model.promptsOverEntries) { prompt in
+                Button(prompt.displayName()) { model.runPrompt(prompt, overEntries: ids) }
+            }
         case .exportFormats:
             ForEach(ExportFormat.allCases) { format in
                 Button(format.menuTitle()) {

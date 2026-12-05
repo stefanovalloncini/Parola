@@ -2380,6 +2380,7 @@ final class AppModel {
     }
     /// Bumped by Edit › Search Library; the toolbar field watches the count rather than a flag the menu would have to clear.
     var librarySearchFocusRequests: Int = 0
+    @ObservationIgnored private(set) lazy var askLibrary = AskLibraryModel(app: self)
     @ObservationIgnored private(set) lazy var quickSearch = PaletteModel(
         backend: self, recents: RecentSearchStore(defaults: defaults), clock: clock
     )

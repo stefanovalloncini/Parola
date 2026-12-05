@@ -358,6 +358,12 @@ struct EditCommands: View {
             .keyboardShortcut("f", modifiers: [.command, .option])
             .disabled(model.introduction.isPresented || searchTitle == nil)
             .axLeaf("Menu.Edit.SearchLibrary")
+        if model.features.isEnabled(.ai) {
+            Button("Ask Library…") { model.openAskLibrary() }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
+                .disabled(model.introduction.isPresented)
+                .axLeaf("Menu.Edit.AskLibrary")
+        }
         FocusChatComposerCommand()
     }
 }
