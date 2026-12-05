@@ -12,6 +12,9 @@ struct RecordingActivityAttributes: ActivityAttributes {
         var timerStart: Date
         var elapsed: Double
         var note: String?
+        var line: String?
+        /// The last few seconds of loudness, oldest first, each a bar's height out of 255.
+        var levels: [UInt8]?
     }
 }
 

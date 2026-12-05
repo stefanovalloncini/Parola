@@ -38,6 +38,8 @@ final class TranscriptionCoordinator {
     @ObservationIgnored private var activityTake: Int?
     @ObservationIgnored private var activityStage = RecordingActivityPlan.Stage.starting
     @ObservationIgnored private var lastActivityElapsed = 0.0
+    @ObservationIgnored private var activityLevels: [Float] = []
+    @ObservationIgnored private var activityLevelTask: Task<Void, Never>?
     @ObservationIgnored private var textWaiters: [(take: Int, continuation: CheckedContinuation<String, Never>)] = []
     @ObservationIgnored var activityChanged: (@MainActor (RecordingActivityEvent) -> Void)?
     @ObservationIgnored var endLiveCaptions: (@MainActor () async -> Void)?
@@ -584,6 +586,7 @@ final class TranscriptionCoordinator {
                 if generation == recordingGeneration, streamingSession != nil {
                     activityStage = .recording
                     publishActivity()
+                    sampleActivityLevels(generation: generation, meter: session.levelMeter)
                 }
                 for await event in events {
                     handleStreamingEvent(event, generation: generation)
@@ -629,10 +632,31 @@ final class TranscriptionCoordinator {
         guard let take = activityTake else { return }
         let shown = elapsed ?? elapsedSeconds() ?? lastActivityElapsed
         lastActivityElapsed = shown
-        let state = RecordingActivityPlan.state(
+        var state = RecordingActivityPlan.state(
             stage: activityStage, isPaused: isPaused, elapsed: shown, note: interruptionNote, now: .now
         )
+        state.line = RecordingActivityPayload.line(liveSegments.last?.text)
+        if activityStage == .recording { state.levels = RecordingActivityPayload.levels(activityLevels) }
         activityChanged?(.state(take: take, state))
+    }
+
+    /// ActivityKit throttles frequent updates, so the levels go out every two seconds, carried by whatever update comes first.
+    private func sampleActivityLevels(generation: Int, meter: LevelMeter) {
+        activityLevelTask?.cancel()
+        activityLevels = []
+        let perPublish = 8
+        activityLevelTask = Task { [weak self] in
+            var tick = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1 / RecordingActivityPayload.samplesPerSecond))
+                guard let self, !Task.isCancelled, self.activityTake == generation, self.activityStage == .recording else { return }
+                guard !self.isPaused else { continue }
+                self.activityLevels.append(meter.level)
+                if self.activityLevels.count > RecordingActivityPayload.levelCount { self.activityLevels.removeFirst() }
+                tick += 1
+                if tick % perPublish == 0 { self.publishActivity() }
+            }
+        }
     }
 
     /// Ends a take's Lock Screen card and wakes whoever waits for its text. A take that isn't the latest one leaves the card alone.
@@ -642,6 +666,8 @@ final class TranscriptionCoordinator {
         for waiter in waiting { waiter.continuation.resume(returning: text) }
         guard activityTake == take else { return }
         activityTake = nil
+        activityLevelTask?.cancel()
+        activityLevelTask = nil
         let final = RecordingActivityPlan.final(outcome: outcome, elapsed: elapsed ?? lastActivityElapsed, now: .now)
         activityChanged?(.end(take: take, final.state, immediately: final.immediately))
     }
@@ -858,6 +884,7 @@ final class TranscriptionCoordinator {
             if liveLineTidier.tidy(segment) != nil {
                 liveSegments.append(segment)
                 scheduleCheckpoint(generation: generation)
+                publishActivity()
             }
             if !livePartialText.isEmpty { livePartialText = "" }
         case .voiceActivity:

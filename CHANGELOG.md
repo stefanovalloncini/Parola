@@ -24,6 +24,7 @@
 - Ignore This Phrase… on a transcript line adds it to Ignored Segments, and Ignored Segments takes a pasted list, one phrase per line.
 - Find & Replace becomes Words, as on the Mac: each entry applies to dictation, to transcripts or to both, and starred or used ones go to the speech model when you dictate. Existing rules move over and apply to both.
 - The library sorts by length, by when an entry was last opened and by when it was last edited.
+- While you record, the Lock Screen and the Dynamic Island show the last line heard and the sound level of the last ten seconds.
 
 ## 1.0.0 — 2026-12-05
 

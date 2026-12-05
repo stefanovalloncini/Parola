@@ -37,6 +37,45 @@ enum RecordingActivityPlan {
     }
 }
 
+/// What the Lock Screen card shows of a take beside its clock: the last finished line and a strip of recent levels.
+enum RecordingActivityPayload {
+    static let lineCharacters = 90
+    static let levelCount = 40
+    static let samplesPerSecond = 4.0
+
+    static func line(_ text: String?) -> String? {
+        let words = (text ?? "").split(whereSeparator: \.isWhitespace)
+        guard let last = words.last else { return nil }
+        let whole = words.joined(separator: " ")
+        if whole.count <= lineCharacters { return whole }
+        let budget = lineCharacters - 1
+        var kept: [Substring] = []
+        var length = 0
+        for word in words.reversed() {
+            let added = kept.isEmpty ? word.count : word.count + 1
+            if length + added > budget { break }
+            kept.append(word)
+            length += added
+        }
+        if kept.isEmpty { return "…" + last.suffix(budget) }
+        return "…" + kept.reversed().joined(separator: " ")
+    }
+
+    static func levels(_ samples: [Float]) -> [UInt8] {
+        let buckets: [Float]
+        if samples.count > levelCount {
+            buckets = (0..<levelCount).map { index in
+                let start = index * samples.count / levelCount
+                let end = (index + 1) * samples.count / levelCount
+                return samples[start..<end].max() ?? 0
+            }
+        } else {
+            buckets = Array(repeating: 0, count: levelCount - samples.count) + samples
+        }
+        return buckets.map { UInt8((LevelBars.fraction(for: $0) * 255).rounded()) }
+    }
+}
+
 @MainActor
 protocol RecordingActivityHandle: AnyObject {
     var id: String { get }

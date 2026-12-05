@@ -17,9 +17,16 @@ struct RecordingLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     RecordingClock(state: context.state).font(.title3.weight(.medium))
                 }
+                DynamicIslandExpandedRegion(.center) {
+                    RecordingLevelStrip(levels: context.state.levels, height: 16)
+                }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
-                        RecordingStatusLine(state: context.state)
+                        if let line = context.state.line {
+                            RecordingLastLine(line: line)
+                        } else {
+                            RecordingStatusLine(state: context.state)
+                        }
                         RecordingButtons(state: context.state)
                     }
                 }
@@ -47,7 +54,44 @@ private struct RecordingLockScreenView: View {
                 Spacer()
                 RecordingClock(state: state).font(.title2.weight(.medium))
             }
+            RecordingLevelStrip(levels: state.levels, height: 20)
+            if let line = state.line {
+                RecordingLastLine(line: line)
+            }
             RecordingButtons(state: state)
+        }
+    }
+}
+
+private struct RecordingLastLine: View {
+    let line: String
+
+    var body: some View {
+        Text(verbatim: line)
+            .font(.subheadline)
+            .lineLimit(2)
+            .truncationMode(.head)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .privacySensitive()
+    }
+}
+
+private struct RecordingLevelStrip: View {
+    let levels: [UInt8]?
+    let height: CGFloat
+
+    var body: some View {
+        if let levels, !levels.isEmpty {
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(levels.indices, id: \.self) { index in
+                    Capsule()
+                        .fill(Color.red)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 2 + (height - 2) * CGFloat(levels[index]) / 255)
+                }
+            }
+            .frame(height: height)
+            .accessibilityHidden(true)
         }
     }
 }
