@@ -1,0 +1,473 @@
+import Foundation
+
+/// Which recordings a library question reads.
+public enum LibraryQuestionScope: Sendable, Hashable {
+    case all
+    /// The folder and every folder below it.
+    case folder(UUID)
+    /// The recordings where one of the speakers stands for this person.
+    case person(UUID)
+    case dates(DateInterval)
+    /// These recordings, in this order.
+    case entries([String])
+
+    /// The entries the scope holds, newest first, or in the given order for `.entries`.
+    public func entries(in all: [LibraryEntry], folders: LibraryFolderTree) -> [LibraryEntry] {
+        switch self {
+        case .all:
+            return all.sorted { $0.createdAt > $1.createdAt }
+        case .folder(let id):
+            let subtree = folders.subtree(of: id)
+            return all.filter { folders.folderID(of: $0).map(subtree.contains) ?? false }.sorted { $0.createdAt > $1.createdAt }
+        case .person(let id):
+            return all.filter { $0.assigns(personID: id) }.sorted { $0.createdAt > $1.createdAt }
+        case .dates(let interval):
+            return all.filter { interval.contains($0.createdAt) }.sorted { $0.createdAt > $1.createdAt }
+        case .entries(let ids):
+            let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            var seen = Set<String>()
+            return ids.compactMap { id in seen.insert(id).inserted ? byID[id] : nil }
+        }
+    }
+}
+
+/// One recording a question can read: what a passage names it by, and its lines.
+public struct LibraryQuestionDocument: Sendable {
+    public let id: String
+    public let title: String
+    public let createdAt: Date
+    public let segments: [TranscriptSegment]
+
+    public init(id: String, title: String, createdAt: Date, segments: [TranscriptSegment]) {
+        self.id = id
+        self.title = title
+        self.createdAt = createdAt
+        self.segments = segments
+    }
+}
+
+/// Where a library question finds its recordings. The library store is one; a test hands its own.
+public protocol LibraryQuestionSource: Sendable {
+    /// The scope's entry ids, newest first, or nil when the scope is the whole library.
+    func entryIDs(in scope: LibraryQuestionScope) async -> [String]?
+    /// Entries holding the query's words, best first, limited to `allowed` when it is set.
+    func search(_ query: String, among allowed: Set<String>?) async -> [String]
+    func document(_ id: String) async -> LibraryQuestionDocument?
+}
+
+/// A stretch of one recording handed to the model under its number.
+public struct LibraryPassage: Sendable, Hashable, Identifiable {
+    public let number: Int
+    public let entryID: String
+    public let title: String
+    public let createdAt: Date
+    public let segmentID: Int
+    public let start: Double
+    public let text: String
+
+    public var id: Int { number }
+}
+
+/// A [n] in an answer, mapped back to the recording and the moment it came from.
+public struct LibraryCitation: Sendable, Hashable, Identifiable {
+    public let number: Int
+    public let entryID: String
+    public let title: String
+    public let segmentID: Int
+    public let start: Double
+
+    public var id: Int { number }
+}
+
+public struct LibraryAnswer: Sendable, Hashable {
+    public let question: String
+    public let text: String
+    /// Every [n] the answer uses, in the order it first uses them.
+    public let citations: [LibraryCitation]
+    public let passages: [LibraryPassage]
+
+    /// Nothing in scope held the question's words, so no model ran.
+    public var foundNothing: Bool { passages.isEmpty }
+}
+
+/// Answers questions about many recordings at once: each question searches the library for passages,
+/// packs as many as the model's window allows, and asks for an answer that cites them as [n].
+/// Follow-ups keep the conversation and search again.
+public actor LibraryQuestionSession {
+    public let scope: LibraryQuestionScope
+    private let source: any LibraryQuestionSource
+    private let budget: TokenBudget
+    private let makeModel: @Sendable (String) async throws -> any LanguageModel
+    public private(set) var answers: [LibraryAnswer] = []
+    private var lastTerms: [String] = []
+
+    static let maxEntries = 12
+    static let maxPassages = 40
+
+    public init(
+        scope: LibraryQuestionScope,
+        source: any LibraryQuestionSource,
+        budget: TokenBudget,
+        makeModel: @escaping @Sendable (String) async throws -> any LanguageModel
+    ) {
+        self.scope = scope
+        self.source = source
+        self.budget = budget
+        self.makeModel = makeModel
+    }
+
+    public func ask(_ question: String) async throws -> LibraryAnswer {
+        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        var terms = LibraryPassages.terms(of: trimmed)
+        if terms.isEmpty { terms = lastTerms }
+        let documents = await retrieve(terms: terms)
+        lastTerms = terms
+        return try await answer(trimmed, documents: documents, terms: terms)
+    }
+
+    /// Runs a saved prompt over the scope: each recording gives its share of passages, whatever words the prompt holds.
+    public func run(_ prompt: Prompt) async throws -> LibraryAnswer {
+        let documents = await scopedDocuments()
+        return try await answer(prompt.instructions, documents: documents, terms: [])
+    }
+
+    public func clear() {
+        answers = []
+        lastTerms = []
+    }
+
+    private func answer(_ question: String, documents: [LibraryQuestionDocument], terms: [String]) async throws -> LibraryAnswer {
+        let turns = LibraryPassages.replayedTurns(answers, room: budget.tokens / 6, budget: budget)
+        let used = budget.estimate(LibraryPassages.header) + budget.estimate(question)
+            + turns.reduce(0) { $0 + budget.estimate($1.text) + 4 } + 16
+        var passages = LibraryPassages.pack(
+            documents: documents, terms: terms, room: budget.tokens - used, budget: budget, limit: Self.maxPassages
+        )
+        guard !passages.isEmpty else {
+            return LibraryAnswer(question: question, text: "", citations: [], passages: [])
+        }
+        let history = turns + [ChatTurn(role: .user, text: question)]
+        var raw: String
+        do {
+            raw = try await makeModel(LibraryPassages.instructions(for: passages)).respond(history: history)
+        } catch where passages.count > 1 && LanguageModelFactory.isContextOverflow(error) {
+            passages = Array(passages.prefix(passages.count / 2))
+            raw = try await makeModel(LibraryPassages.instructions(for: passages)).respond(history: [ChatTurn(role: .user, text: question)])
+        }
+        try Task.checkCancellation()
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let answer = LibraryAnswer(
+            question: question, text: text, citations: LibraryPassages.citations(in: text, passages: passages), passages: passages
+        )
+        answers.append(answer)
+        return answer
+    }
+
+    /// The scope's recordings holding the terms, best first: the whole query's matches, then each word's on its own.
+    private func retrieve(terms: [String]) async -> [LibraryQuestionDocument] {
+        let scoped = await source.entryIDs(in: scope)
+        if let scoped, scoped.isEmpty { return [] }
+        let allowed = scoped.map(Set.init)
+        var ranked: [String] = []
+        var seen = Set<String>()
+        if !terms.isEmpty {
+            var lists = [await source.search(terms.joined(separator: " "), among: allowed)]
+            if terms.count > 1 {
+                for term in terms.prefix(6) { lists.append(await source.search(term, among: allowed)) }
+            }
+            for id in LibraryPassages.merged(lists) where seen.insert(id).inserted { ranked.append(id) }
+        }
+        if ranked.isEmpty, let scoped, scope != .all {
+            ranked = scoped
+        }
+        var documents: [LibraryQuestionDocument] = []
+        for id in ranked.prefix(Self.maxEntries) {
+            if let document = await source.document(id) { documents.append(document) }
+        }
+        return documents
+    }
+
+    private func scopedDocuments() async -> [LibraryQuestionDocument] {
+        guard let scoped = await source.entryIDs(in: scope) else { return [] }
+        var documents: [LibraryQuestionDocument] = []
+        for id in scoped.prefix(Self.maxEntries) {
+            if let document = await source.document(id) { documents.append(document) }
+        }
+        return documents
+    }
+}
+
+/// The pieces of a library question that need no model: words, passages, packing, citations.
+enum LibraryPassages {
+    static let header = """
+        You answer questions about the user's recordings using only the numbered passages below. Each passage names its recording, the day it was made and the time in the recording where the passage starts. After each sentence that uses a passage, cite it as [n], or [1][3] for several. If the passages don't hold the answer, say so in one sentence. Never add facts the passages don't state. Answer in the language of the question, in a few sentences unless asked for more.
+
+        PASSAGES:
+
+        """
+
+    static func instructions(for passages: [LibraryPassage]) -> String {
+        header + passages.map(render).joined(separator: "\n")
+    }
+
+    static func render(_ passage: LibraryPassage) -> String {
+        "[\(passage.number)] \(passage.title) — \(day(passage.createdAt)), \(Timecode.format(passage.start))\n\(passage.text)\n"
+    }
+
+    private static func day(_ date: Date) -> String {
+        date.formatted(.iso8601.year().month().day())
+    }
+
+    /// The question's own words: three letters or more and not one of the little words every question holds.
+    static func terms(of question: String) -> [String] {
+        var seen = Set<String>()
+        return question.lowercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map(String.init)
+            .filter { $0.count >= 3 && !stopWords.contains($0) && seen.insert($0).inserted }
+    }
+
+    /// Each list's best first, taken in turn, so a word only a few recordings hold still gets its place.
+    static func merged(_ lists: [[String]]) -> [String] {
+        var out: [String] = []
+        var seen = Set<String>()
+        let longest = lists.map(\.count).max() ?? 0
+        for rank in 0..<longest {
+            for list in lists where rank < list.count {
+                if seen.insert(list[rank]).inserted { out.append(list[rank]) }
+            }
+        }
+        return out
+    }
+
+    /// The passages that fit `room` tokens: the lines that hold the most terms with one line either side,
+    /// or with no terms, each recording's opening stretches in turn. Numbered by recording, then by time.
+    static func pack(
+        documents: [LibraryQuestionDocument], terms: [String], room: Int, budget: TokenBudget, limit: Int
+    ) -> [LibraryPassage] {
+        let candidates = terms.isEmpty ? coverage(documents) : hits(documents, terms: terms)
+        var left = room
+        var picked: [Candidate] = []
+        for candidate in candidates {
+            guard picked.count < limit else { break }
+            let cost = budget.estimate(candidate.text) + budget.estimate(candidate.title) + 16
+            guard cost <= left else { continue }
+            left -= cost
+            picked.append(candidate)
+        }
+        picked.sort { ($0.rank, $0.start) < ($1.rank, $1.start) }
+        return picked.enumerated().map { index, candidate in
+            let document = documents[candidate.rank]
+            return LibraryPassage(
+                number: index + 1, entryID: document.id, title: document.title, createdAt: document.createdAt,
+                segmentID: candidate.segmentID, start: candidate.start, text: candidate.text
+            )
+        }
+    }
+
+    struct Candidate {
+        let rank: Int
+        let score: Int
+        let segmentID: Int
+        let start: Double
+        let title: String
+        let text: String
+    }
+
+    private static func hits(_ documents: [LibraryQuestionDocument], terms: [String]) -> [Candidate] {
+        var out: [Candidate] = []
+        for (rank, document) in documents.enumerated() {
+            let segments = document.segments
+            let scores = segments.map { score($0.text, terms: terms) }
+            var windows: [(range: ClosedRange<Int>, score: Int)] = []
+            for index in segments.indices where scores[index] > 0 {
+                let range = max(0, index - 1)...min(segments.count - 1, index + 1)
+                if let last = windows.last, last.range.upperBound >= range.lowerBound {
+                    windows[windows.count - 1] = (last.range.lowerBound...range.upperBound, max(last.score, scores[index]))
+                } else {
+                    windows.append((range, scores[index]))
+                }
+            }
+            for window in windows {
+                let lines = Array(segments[window.range])
+                guard let first = lines.first else { continue }
+                out.append(Candidate(
+                    rank: rank, score: window.score, segmentID: first.id, start: first.start, title: document.title, text: text(of: lines)
+                ))
+            }
+        }
+        return out.sorted { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
+            return lhs.start < rhs.start
+        }
+    }
+
+    static let coverageLines = 6
+
+    private static func coverage(_ documents: [LibraryQuestionDocument]) -> [Candidate] {
+        let chunks = documents.enumerated().map { rank, document in
+            stride(from: 0, to: document.segments.count, by: coverageLines).map { start in
+                let lines = Array(document.segments[start..<min(document.segments.count, start + coverageLines)])
+                return Candidate(
+                    rank: rank, score: 0, segmentID: lines[0].id, start: lines[0].start, title: document.title, text: text(of: lines)
+                )
+            }
+        }
+        return merged(chunks)
+    }
+
+    private static func merged(_ lists: [[Candidate]]) -> [Candidate] {
+        var out: [Candidate] = []
+        let longest = lists.map(\.count).max() ?? 0
+        for index in 0..<longest {
+            for list in lists where index < list.count { out.append(list[index]) }
+        }
+        return out
+    }
+
+    /// How many of the terms start a word of `text`, as the library's search matches them.
+    static func score(_ text: String, terms: [String]) -> Int {
+        let words = text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+        return terms.count { term in words.contains { $0.hasPrefix(term) } }
+    }
+
+    private static func text(of lines: [TranscriptSegment]) -> String {
+        var out: [String] = []
+        var speaker: String?
+        for line in lines {
+            let body = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !body.isEmpty else { continue }
+            let name = line.speaker?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let name, !name.isEmpty, name != speaker {
+                out.append("\(name): \(body)")
+                speaker = name
+            } else {
+                out.append(body)
+            }
+        }
+        return out.joined(separator: "\n")
+    }
+
+    /// The numbers an answer cites that name a passage, each once, in the order they first appear.
+    static func citations(in text: String, passages: [LibraryPassage]) -> [LibraryCitation] {
+        let byNumber = Dictionary(passages.map { ($0.number, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<Int>()
+        var out: [LibraryCitation] = []
+        for number in citedNumbers(in: text) where seen.insert(number).inserted {
+            guard let passage = byNumber[number] else { continue }
+            out.append(LibraryCitation(
+                number: number, entryID: passage.entryID, title: passage.title, segmentID: passage.segmentID, start: passage.start
+            ))
+        }
+        return out
+    }
+
+    /// Every number inside square brackets, as [2] or [2, 5] write them.
+    static func citedNumbers(in text: String) -> [Int] {
+        text.matches(of: /\[(\d+(?:\s*[,;]\s*\d+)*)\]/).flatMap { match in
+            match.output.1.split(whereSeparator: { $0 == "," || $0 == ";" }).compactMap {
+                Int($0.trimmingCharacters(in: .whitespaces))
+            }
+        }
+    }
+
+    /// The newest questions and answers that fit `room`, starting on a question, their [n] taken out: the numbers named other passages.
+    static func replayedTurns(_ answers: [LibraryAnswer], room: Int, budget: TokenBudget) -> [ChatTurn] {
+        var left = room
+        var kept: [[ChatTurn]] = []
+        for answer in answers.reversed() {
+            let reply = withoutCitations(answer.text)
+            let cost = budget.estimate(answer.question) + budget.estimate(reply) + 8
+            guard cost <= left else { break }
+            left -= cost
+            kept.append([ChatTurn(role: .user, text: answer.question), ChatTurn(role: .assistant, text: reply)])
+        }
+        return kept.reversed().flatMap { $0 }
+    }
+
+    static func withoutCitations(_ text: String) -> String {
+        text.replacing(/\s*\[\d+(?:\s*[,;]\s*\d+)*\]/, with: "")
+    }
+
+    static let stopWords: Set<String> = [
+        "the", "and", "for", "are", "was", "were", "what", "when", "where", "which", "who", "whom", "why", "how", "did",
+        "does", "has", "have", "had", "about", "with", "from", "that", "this", "these", "those", "there", "their", "they",
+        "them", "you", "your", "our", "can", "could", "would", "should", "will", "any", "all", "say", "said", "tell",
+        "into", "than", "then", "also", "just", "some", "been", "being", "its", "not", "but", "out", "over", "between",
+        "che", "chi", "cosa", "come", "quando", "dove", "perché", "quale", "quali", "della", "delle", "dello", "degli",
+        "del", "nel", "nella", "nelle", "sul", "sulla", "per", "con", "una", "uno", "gli", "sono", "stato", "stata",
+        "hanno", "abbiamo", "detto", "anche", "questo", "questa", "quello", "quella", "tra", "fra",
+        "qué", "quién", "cómo", "cuándo", "dónde", "por", "para", "los", "las", "sobre", "que",
+        "quoi", "qui", "comment", "quand", "pourquoi", "les", "des", "une", "dans", "sur", "pour", "avec", "est",
+        "wer", "wie", "wann", "warum", "welche", "der", "die", "das", "den", "dem", "und", "mit", "über", "ist",
+    ]
+}
+
+/// Reads a library question's passages straight from the library store.
+public struct LibraryStoreQuestionSource: LibraryQuestionSource {
+    private let store: LibraryStore
+    private let folders: LibraryFolderTree
+
+    public init(store: LibraryStore, folders: LibraryFolderTree) {
+        self.store = store
+        self.folders = folders
+    }
+
+    public func entryIDs(in scope: LibraryQuestionScope) async -> [String]? {
+        guard scope != .all else { return nil }
+        return scope.entries(in: await store.list(), folders: folders).map(\.id)
+    }
+
+    public func search(_ query: String, among allowed: Set<String>?) async -> [String] {
+        let ids = await store.search(query, snippetLimit: 0).map(\.entryID)
+        guard let allowed else { return ids }
+        return ids.filter(allowed.contains)
+    }
+
+    public func document(_ id: String) async -> LibraryQuestionDocument? {
+        guard let loaded = try? await store.load(id), loaded.entry.deletedAt == nil else { return nil }
+        return LibraryQuestionDocument(
+            id: id, title: loaded.entry.title, createdAt: loaded.entry.createdAt, segments: loaded.document.transcript.segments
+        )
+    }
+}
+
+/// A few bullet points on what a meeting still running has said so far.
+public enum CatchMeUp {
+    static let instructions = """
+        Someone in a meeting that is still going on looked away and wants to catch up. From the transcript below, write three to six short bullet points, each starting with "- ", on what has been said and decided so far, newest last. Name who said it when the lines show speakers. Use only what the transcript says. Write in the transcript's language.
+
+        TRANSCRIPT:
+
+        """
+
+    /// The newest lines that fit `maxTokens`, in order; a note stands in for the lines left out.
+    static func lines(_ segments: [TranscriptSegment], maxTokens: Int, budget: TokenBudget) -> String {
+        var left = maxTokens
+        var kept: [String] = []
+        for segment in segments.reversed() {
+            guard let line = TranscriptPromptContext.timestampedLine(for: segment) else { continue }
+            let cost = budget.estimate(line)
+            guard cost <= left else { break }
+            left -= cost
+            kept.append(line)
+        }
+        let dropped = segments.count(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) - kept.count
+        return (dropped > 0 ? "(The start of the meeting is left out.)\n" : "") + kept.reversed().joined()
+    }
+
+    /// The summary as the model writes it, or nil when nothing has been said yet.
+    public static func summarise(
+        _ segments: [TranscriptSegment],
+        budget: TokenBudget,
+        makeModel: @Sendable (String) async throws -> any LanguageModel
+    ) async throws -> String? {
+        let room = budget.tokens - budget.estimate(instructions) - 64
+        let transcript = lines(segments, maxTokens: room, budget: budget)
+        guard !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let model = try await makeModel(instructions + transcript)
+        let raw = try await model.respond(to: "Catch me up.")
+        return raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
