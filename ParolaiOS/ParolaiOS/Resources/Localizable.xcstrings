@@ -18266,6 +18266,181 @@
           }
         }
       }
+    },
+    "onboarding.done.try": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt ausprobieren: ein paar Worte aufnehmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try it now: record a few words"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pruébalo ahora: graba unas palabras"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essayez maintenant : enregistrez quelques mots"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prova ora: registra qualche parola"
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von überall aufnehmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record from anywhere"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graba desde cualquier sitio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrez où que vous soyez"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra da ovunque"
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktionstaste: in Einstellungen ▸ Aktionstaste „Steuerelemente“ wählen, dann „Aufnehmen“ von Parola."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action Button: in Settings ▸ Action Button, choose Controls, then Parola Record."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botón de Acción: en Ajustes ▸ Botón de Acción, elige Controles y luego Grabar de Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bouton Action : dans Réglages ▸ Bouton Action, choisissez Commandes, puis Enregistrer de Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasto Azione: in Impostazioni ▸ Tasto Azione, scegli Controlli, poi Registra di Parola."
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.control": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontrollzentrum: nach unten streichen, + tippen, „Steuerelement hinzufügen“, dann „Aufnehmen“ von Parola."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control Center: swipe down, tap +, Add a Control, then Parola Record."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centro de control: desliza hacia abajo, toca +, Añadir un control y luego Grabar de Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centre de contrôle : balayez vers le bas, touchez +, Ajouter une commande, puis Enregistrer de Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centro di Controllo: scorri giù, tocca +, Aggiungi un controllo, poi Registra di Parola."
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.lock": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperrbildschirm: lange drücken, „Anpassen“ tippen, dann ein Steuerelement unten durch „Aufnehmen“ von Parola ersetzen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock Screen: touch and hold it, tap Customize, then swap a bottom control for Parola Record."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pantalla bloqueada: mantenla pulsada, toca Personalizar y cambia un control de abajo por Grabar de Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écran verrouillé : maintenez le doigt dessus, touchez Personnaliser, puis remplacez une commande du bas par Enregistrer de Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schermata di blocco: tienila premuta, tocca Personalizza, poi sostituisci un controllo in basso con Registra di Parola."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

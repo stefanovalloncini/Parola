@@ -7,6 +7,7 @@ struct OnboardingScreen<Hero: View, Footer: View>: View {
     let primaryAction: () -> Void
     let secondaryTitle: LocalizedStringKey?
     let secondaryAction: (() -> Void)?
+    let compactHero: Bool
     @ViewBuilder let hero: () -> Hero
     @ViewBuilder let footer: () -> Footer
 
@@ -17,6 +18,7 @@ struct OnboardingScreen<Hero: View, Footer: View>: View {
         primaryAction: @escaping () -> Void,
         secondaryTitle: LocalizedStringKey? = nil,
         secondaryAction: (() -> Void)? = nil,
+        compactHero: Bool = false,
         @ViewBuilder hero: @escaping () -> Hero,
         @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }
     ) {
@@ -26,6 +28,7 @@ struct OnboardingScreen<Hero: View, Footer: View>: View {
         self.primaryAction = primaryAction
         self.secondaryTitle = secondaryTitle
         self.secondaryAction = secondaryAction
+        self.compactHero = compactHero
         self.hero = hero
         self.footer = footer
     }
@@ -33,7 +36,7 @@ struct OnboardingScreen<Hero: View, Footer: View>: View {
     var body: some View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
-                Spacer(minLength: 60)
+                Spacer(minLength: compactHero ? 44 : 60)
 
                 hero()
                     .frame(maxWidth: 480)
@@ -101,6 +104,7 @@ struct OnboardingScreen<Hero: View, Footer: View>: View {
     }
 
     private func heroHeight(for total: CGFloat) -> CGFloat {
+        if compactHero { return min(max(total * 0.2, 120), 220) }
         let target = total * 0.32
         return min(max(target, 200), 320)
     }

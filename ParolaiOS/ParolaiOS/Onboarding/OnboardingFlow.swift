@@ -35,7 +35,7 @@ struct OnboardingFlow: View {
                 )
                 .tag(OnboardingStep.microphone)
 
-                DoneScreen(isActive: step == .done, onFinish: { finish() })
+                DoneScreen(isActive: step == .done, onFinish: { finish() }, onTryIt: { tryRecording() })
                     .tag(OnboardingStep.done)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
@@ -64,6 +64,11 @@ struct OnboardingFlow: View {
         } else {
             finish()
         }
+    }
+
+    private func tryRecording() {
+        finish()
+        model.coordinator.startRecording()
     }
 
     private func finish() {
