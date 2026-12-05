@@ -229,6 +229,34 @@ struct IntentTests {
         #expect(latest.text == "fresh words")
     }
 
+    @Test("Add to Note appends to the note on the line at a time, or on the last line")
+    @available(macOS 26.0, iOS 26.0, *)
+    func addToNote() async throws {
+        let store = try makeTempStore()
+        let transcript = Transcript(
+            segments: [
+                TranscriptSegment(id: 0, start: 0, end: 4, text: "first"),
+                TranscriptSegment(id: 1, start: 4, end: 9, text: "second"),
+                TranscriptSegment(id: 2, start: 9, end: 12, text: "third")
+            ],
+            language: "en", modelName: "tiny"
+        )
+        let entry = try await store.add(transcript: transcript, audioSource: nil)
+        let source = TranscriptEntityLookup.Source(store: store, rescan: false)
+
+        let line = try await TranscriptEntityLookup.addToNote("  call Anna  ", at: 5, of: entry.id, in: source)
+        try await TranscriptEntityLookup.addToNote("and Marco", at: 6.5, of: entry.id, in: source)
+        let last = try await TranscriptEntityLookup.addToNote("wrap up", at: nil, of: entry.id, in: source)
+
+        let notes = try await store.load(entry.id).entry.segmentNotes
+        #expect(line == 1)
+        #expect(last == 2)
+        #expect(notes == ["1": "call Anna\nand Marco", "2": "wrap up"])
+        await #expect(throws: ParolaIntentError.emptyText) {
+            try await TranscriptEntityLookup.addToNote("  ", at: nil, of: entry.id, in: source)
+        }
+    }
+
     @Test("materialize passes a URL-backed IntentFile through")
     func materializeURLBacked() async throws {
         let src = FileManager.default.temporaryDirectory

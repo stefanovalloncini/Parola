@@ -6,6 +6,8 @@ enum ParolaIntentError: LocalizedError, Equatable {
     case unavailable
     case transcriptNotFound
     case noSummary(title: String)
+    case emptyText
+    case noLines(title: String)
 
     var errorDescription: String? {
         switch self {
@@ -17,6 +19,10 @@ enum ParolaIntentError: LocalizedError, Equatable {
             return "That transcript isn't in your library anymore."
         case .noSummary(let title):
             return "\"\(title)\" has no summary yet. Open it in Parola and summarize it first."
+        case .emptyText:
+            return "There's no text to add."
+        case .noLines(let title):
+            return "\"\(title)\" has no lines to add a note to."
         }
     }
 }

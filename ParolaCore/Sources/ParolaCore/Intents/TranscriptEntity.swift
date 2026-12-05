@@ -143,6 +143,25 @@ public enum TranscriptEntityLookup {
         return (loaded.entry.title, loaded.document.transcript)
     }
 
+    /// Adds `text` on a new line of the note on the line spoken at `seconds`, or on the last line when nil, and returns that line's id.
+    @discardableResult
+    public static func addToNote(_ text: String, at seconds: Double?, of id: String, in source: Source) async throws -> Int {
+        let added = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !added.isEmpty else { throw ParolaIntentError.emptyText }
+        let loaded = try await loaded(id, in: source)
+        guard let line = noteLine(in: loaded.document.transcript.segments, at: seconds) else {
+            throw ParolaIntentError.noLines(title: loaded.entry.title)
+        }
+        let existing = loaded.entry.segmentNotes[String(line.id)] ?? ""
+        try await source.store.setSegmentNote(existing.isEmpty ? added : existing + "\n" + added, segmentID: line.id, for: id)
+        return line.id
+    }
+
+    static func noteLine(in segments: [TranscriptSegment], at seconds: Double?) -> TranscriptSegment? {
+        guard let seconds else { return segments.last }
+        return segments.last { $0.start <= seconds } ?? segments.first
+    }
+
     private static func loaded(_ id: String, in source: Source) async throws -> LoadedEntry {
         let store = await source.prepared()
         do {

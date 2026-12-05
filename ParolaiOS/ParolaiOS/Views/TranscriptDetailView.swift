@@ -157,6 +157,7 @@ struct TranscriptDetailView: View {
             matchingSet: find.matchSet,
             targetMatchID: find.targetMatchID,
             favorites: favorites,
+            notes: loaded.entry.segmentNotes,
             measure: hSize == .regular ? DS.Layout.readingMeasure(typeSize) : nil,
             titleVisible: $titleVisible,
             onToggleFavorite: toggleFavorite,
@@ -523,6 +524,7 @@ private struct TranscriptScrollView<Header: View>: View {
     let matchingSet: Set<TranscriptSegment.ID>
     let targetMatchID: TranscriptSegment.ID?
     let favorites: Set<Int>
+    let notes: [String: String]
     let measure: CGFloat?
     @Binding var titleVisible: Bool
     let onToggleFavorite: (Int) -> Void
@@ -576,6 +578,7 @@ private struct TranscriptScrollView<Header: View>: View {
                                     isDimmed: !query.isEmpty && !matchingSet.contains(segment.id),
                                     isCurrentMatch: !query.isEmpty && segment.id == targetMatchID,
                                     isFavorite: favorites.contains(segment.id),
+                                    note: notes[String(segment.id)],
                                     onToggleFavorite: { onToggleFavorite(segment.id) },
                                     onRenameSpeaker: onRenameSpeaker,
                                     onIgnorePhrase: { onIgnorePhrase(segment.text) }
@@ -629,6 +632,7 @@ private struct SegmentView: View {
     let isDimmed: Bool
     let isCurrentMatch: Bool
     let isFavorite: Bool
+    let note: String?
     let onToggleFavorite: () -> Void
     let onRenameSpeaker: () -> Void
     let onIgnorePhrase: () -> Void
@@ -641,6 +645,11 @@ private struct SegmentView: View {
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             if showSpeaker { header(isActive: isActive) }
             text
+            if let note, !note.isEmpty {
+                Label { Text(verbatim: note) } icon: { Image(systemName: "note.text") }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
@@ -677,8 +686,9 @@ private struct SegmentView: View {
 
     private var spokenLabel: String {
         let body = TranscriptDetailView.displayText(segment.text)
-        guard showSpeaker, let speaker = TranscriptDetailView.speakerLabel(for: segment.speaker) else { return body }
-        return "\(speaker), \(TranscriptDetailView.segmentTimecode(segment.start)). \(body)"
+        let spoken = note.map { $0.isEmpty ? body : "\(body) \(String(localized: "Note: \($0)"))" } ?? body
+        guard showSpeaker, let speaker = TranscriptDetailView.speakerLabel(for: segment.speaker) else { return spoken }
+        return "\(speaker), \(TranscriptDetailView.segmentTimecode(segment.start)). \(spoken)"
     }
 
     @ViewBuilder

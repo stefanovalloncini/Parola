@@ -80,6 +80,12 @@ struct ParolaShortcuts: AppShortcutsProvider {
             shortTitle: "Get Summary",
             systemImageName: "text.quote"
         )
+        AppShortcut(
+            intent: AddToNoteIntent(),
+            phrases: ["Add to a note in \(.applicationName)"],
+            shortTitle: "Add to Note",
+            systemImageName: "note.text.badge.plus"
+        )
     }
 }
 
