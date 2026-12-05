@@ -93687,6 +93687,35 @@
           }
         }
       }
+    },
+    "Cut short when Parola quit. Transcribe it to get the text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Beenden von Parola abgebrochen. Transkribieren, um den Text zu erhalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se cortó al cerrarse Parola. Transcríbelo para obtener el texto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coupée à la fermeture de Parola. Transcrivez-la pour obtenir le texte."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrotta alla chiusura di Parola. Trascrivila per avere il testo."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

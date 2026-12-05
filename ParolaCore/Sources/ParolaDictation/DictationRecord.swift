@@ -105,12 +105,14 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
     public var libraryEntryID: String?
     /// Set when the take's clean-up failed and its text went in as spoken; absent from records older builds wrote.
     public var cleanupFailure: DictationCleanupFailure?
+    /// A take cut off by a quit or a crash, brought back from its audio and not transcribed yet.
+    public var interrupted: Bool?
 
     public init(
         id: UUID = UUID(), date: Date, duration: TimeInterval, bundleID: String? = nil, appName: String? = nil,
         host: String? = nil, rawText: String, finalText: String, outcome: DictationOutcome, model: String? = nil,
         language: String? = nil, audioFileName: String? = nil, libraryEntryID: String? = nil,
-        cleanupFailure: DictationCleanupFailure? = nil
+        cleanupFailure: DictationCleanupFailure? = nil, interrupted: Bool? = nil
     ) {
         self.version = Self.currentVersion
         self.id = id
@@ -127,7 +129,10 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
         self.audioFileName = audioFileName
         self.libraryEntryID = libraryEntryID
         self.cleanupFailure = cleanupFailure
+        self.interrupted = interrupted
     }
+
+    public var isInterrupted: Bool { interrupted == true }
 
     /// The first line of the text, cut near 48 characters on a word boundary.
     public var headline: String { Self.headline(of: finalText.isEmpty ? rawText : finalText) }

@@ -118,15 +118,20 @@ public actor DictationHistoryStore {
         }
     }
 
-    /// Deletes every recording and keeps the text.
+    /// Deletes every recording and keeps the text. An interrupted take keeps its audio, since it has no text yet.
     public func removeAllAudio() -> [DictationRecord] {
-        audioDroppedWhileCompressing.formUnion(compressing)
         var records = readRecords()
-        for index in records.indices where records[index].audioFileName != nil {
+        let interrupted = records.filter(\.isInterrupted)
+        audioDroppedWhileCompressing.formUnion(compressing.subtracting(interrupted.map(\.id)))
+        for index in records.indices where records[index].audioFileName != nil && !records[index].isInterrupted {
             records[index].audioFileName = nil
             write(records[index])
         }
-        try? FileManager.default.removeItem(at: audioFolder)
+        let keeping = Set(interrupted.compactMap(\.audioFileName))
+        let files = (try? FileManager.default.contentsOfDirectory(at: audioFolder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where !keeping.contains(file.lastPathComponent) && !isCompressing(file) {
+            try? FileManager.default.removeItem(at: file)
+        }
         try? FileManager.default.removeItem(at: trashFolder)
         return records
     }
@@ -144,7 +149,7 @@ public actor DictationHistoryStore {
                 pastLimit += 1
                 continue
             }
-            if let name = record.audioFileName, !retention.keepsAudio(of: record.date, now: now) {
+            if let name = record.audioFileName, !record.isInterrupted, !retention.keepsAudio(of: record.date, now: now) {
                 try? FileManager.default.removeItem(at: audioFolder.appendingPathComponent(name))
                 record.audioFileName = nil
                 write(record)

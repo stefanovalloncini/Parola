@@ -62,6 +62,7 @@ struct DictationHistoryRow: View {
 
     private var lineTwo: (text: String, isNote: Bool) {
         if record.hasText { return (record.finalText, false) }
+        if record.isInterrupted { return (String(localized: "Cut short when Parola quit. Transcribe it to get the text."), true) }
         if record.outcome == .empty { return (String(localized: "Nothing heard"), true) }
         return (record.outcome.reason.map { FailureText.reason($0) } ?? String(localized: "Nothing heard"), true)
     }
@@ -106,7 +107,9 @@ struct DictationHistoryRow: View {
                 .foregroundStyle(secondaryInk)
                 .lineLimit(1)
                 .layoutPriority(1)
-            if let title = record.outcome.chipTitle, let tokens = record.outcome.chipTokens {
+            if record.isInterrupted {
+                chip(String(localized: "Interrupted"), tokens: DS.Color.warningChip)
+            } else if let title = record.outcome.chipTitle, let tokens = record.outcome.chipTokens {
                 chip(title, tokens: tokens)
                     .help(record.outcome.reason.map { FailureText.reason($0) } ?? "")
             }
@@ -173,7 +176,7 @@ struct DictationHistoryRow: View {
                     }
                     Group {
                         copyButton
-                        insertButton
+                        if record.isInterrupted && hasAudio { transcribeButton } else { insertButton }
                         RowMenuButton(isSelected: isSelected) { MenuActionGroups(groups: menuGroups(includingCopy: false)) }
                             .frame(width: RowActionSlot.width, height: RowActionSlot.height)
                     }
@@ -230,6 +233,16 @@ struct DictationHistoryRow: View {
         .axLeaf("Row.Button.InsertDictationAgain")
     }
 
+    private var transcribeButton: some View {
+        Button(action: actions.transcribeAgain) {
+            RowActionGlyph(systemImage: "text.bubble", onAccent: onAccent)
+        }
+        .buttonStyle(.plain)
+        .help("Transcribe")
+        .accessibilityLabel("Transcribe")
+        .axLeaf("Row.Button.TranscribeDictation")
+    }
+
     private var insertHelp: String {
         let name = record.appName ?? String(localized: "the app")
         return canInsert
@@ -257,7 +270,7 @@ struct DictationHistoryRow: View {
         }
         if hasAudio {
             let idle = !isTranscribing
-            let title = failedTake ? Text("Try Again") : Text("Transcribe Again")
+            let title = record.isInterrupted ? Text("Transcribe") : failedTake ? Text("Try Again") : Text("Transcribe Again")
             items.append(MenuActionItem(id: "transcribeAgain", title: title, isEnabled: { idle }, perform: actions.transcribeAgain))
             items.append(MenuActionItem(id: "exportAudio", title: Text("Export Audio…"), perform: actions.exportAudio))
         }
@@ -273,7 +286,11 @@ struct DictationHistoryRow: View {
         var parts = [appName, time, lineTwo.text]
         if let note = record.cleanupFailure?.note() { parts.append(note) }
         if let notice { parts.append(notice) }
-        if let chip = record.outcome.chipTitle { parts.append(chip) }
+        if record.isInterrupted {
+            parts.append(String(localized: "Interrupted"))
+        } else if let chip = record.outcome.chipTitle {
+            parts.append(chip)
+        }
         return parts.joined(separator: ", ")
     }
 }

@@ -890,7 +890,9 @@ extension AppModel {
         )
         let cutoff = takeImportCutoff()
         inflightSweep = Task { [weak self, library] in
-            let found = (try? await AppModel.offMainIO(qos: .utility) { AppModel.inflightFiles(in: dir) }) ?? []
+            let listed = (try? await AppModel.offMainIO(qos: .utility) { AppModel.inflightFiles(in: dir) }) ?? []
+            let picked = await self?.pickUpInterruptedDictations(in: listed) ?? []
+            let found = listed.filter { !picked.contains($0.url) }
             var recovered = 0
             var deleted = 0
             let modified = Dictionary(found.map { ($0.url, $0.modified) }, uniquingKeysWith: { first, _ in first })

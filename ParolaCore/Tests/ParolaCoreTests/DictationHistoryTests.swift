@@ -71,6 +71,27 @@ struct DictationHistoryTests {
         #expect(await store.load().count == 2)
     }
 
+    @Test("an interrupted take keeps its audio through the audio limit and Remove All Audio")
+    func interruptedKeepsAudio() async throws {
+        let folder = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = DictationHistoryStore(folder: folder, retention: .thirtyDays)
+        let now = Date()
+        var interrupted = record(now, age: 10 * Self.day)
+        interrupted.interrupted = true
+        let finished = record(now, age: 3_600)
+        for record in [interrupted, finished] { try await seed(record, in: store, folder: folder) }
+
+        let swept = await store.sweep(now: now)
+        #expect(swept.first { $0.id == interrupted.id }?.audioFileName == interrupted.audioFileName)
+
+        let records = await store.removeAllAudio()
+        #expect(records.first { $0.id == interrupted.id }?.audioFileName == interrupted.audioFileName)
+        #expect(records.first { $0.id == finished.id }?.audioFileName == nil)
+        #expect(exists(folder, "audio/\(interrupted.audioFileName!)"))
+        #expect(!exists(folder, "audio/\(finished.audioFileName!)"))
+    }
+
     @Test("a password field's take makes no record and its dictation audio is deleted; a fixture is never deleted")
     func secureTakeIsNeverKept() async throws {
         let folder = temporaryFolder()

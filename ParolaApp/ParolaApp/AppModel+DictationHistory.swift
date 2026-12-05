@@ -336,6 +336,7 @@ extension AppModel {
                 $0.finalText = processed.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 $0.cleanupFailure = processed.cleanupFailure
                 $0.model = transcript.modelName.isEmpty ? choice.model : transcript.modelName
+                $0.interrupted = nil
             }
             registerTranscribeAgainUndo(before)
             return true
@@ -378,6 +379,7 @@ extension AppModel {
                 $0.finalText = previous.finalText
                 $0.cleanupFailure = previous.cleanupFailure
                 $0.model = previous.model
+                $0.interrupted = previous.interrupted
             }
             model.registerTranscribeAgainUndo(current)
         }

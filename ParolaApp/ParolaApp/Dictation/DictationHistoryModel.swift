@@ -45,7 +45,7 @@ final class DictationHistoryModel {
     }
 
     func hasAudio(_ record: DictationRecord, now: Date = Date()) -> Bool {
-        record.audioFileName != nil && retention.keepsAudio(of: record.date, now: now)
+        record.audioFileName != nil && (record.isInterrupted || retention.keepsAudio(of: record.date, now: now))
     }
 
     func audioURL(for record: DictationRecord) async -> URL? {
@@ -98,6 +98,27 @@ final class DictationHistoryModel {
             revision += 1
         }
         return shown
+    }
+
+    /// A take cut off before it finished: shown at once, its scratch audio kept with it behind the ordered queue.
+    func adoptInterrupted(_ record: DictationRecord, audio: URL) {
+        insert(record)
+        guard let store else { return }
+        persisting.insert(record.id)
+        audioPending.insert(record.id)
+        enqueue { [self] in
+            let stored = await store.persist(record, audio: audio)
+            persisting.remove(record.id)
+            audioPending.remove(record.id)
+            guard let index = records.firstIndex(where: { $0.id == record.id }) else { return }
+            if let stored {
+                records[index].audioFileName = stored.record.audioFileName
+                if !stored.saved { unsaved.insert(record.id) }
+            } else {
+                records.remove(at: index)
+            }
+            revision += 1
+        }
     }
 
     func seed(_ added: [DictationRecord]) {
@@ -164,7 +185,7 @@ final class DictationHistoryModel {
     }
 
     func removeAllAudio() {
-        for index in records.indices { records[index].audioFileName = nil }
+        for index in records.indices where !records[index].isInterrupted { records[index].audioFileName = nil }
         revision += 1
         enqueue { [store] in _ = await store?.removeAllAudio() }
     }

@@ -9,6 +9,7 @@
 - Return can be pressed after the text goes in, always or when a take ends with a send word ("send", "invia", "enviar", "envoyer", "senden"). Off by default.
 - Spoken punctuation ("comma", "new line", "question mark" and the rest) works in Spanish, French and German too.
 - The dictation overlay says when the microphone hears nothing in the first moments of a take, and names the microphone.
+- A dictation cut short by a quit or a crash comes back in History at the next launch, ready to transcribe or delete.
 
 ## 1.0.0 — 2026-12-05
 
