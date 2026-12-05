@@ -6,6 +6,8 @@ struct HotkeyRecorder: View {
     @Binding var keyCode: Int
     @Binding var modifierRawValue: Int
     var allowsLoneModifier = false
+    /// Records any key, Escape and bare keys too, for a key that is only watched for and never registered with the system.
+    var acceptsAnyKey = false
     var otherShortcuts: [StoredShortcut] = []
     var onRecordingChanged: ((Bool) -> Void)? = nil
     @State private var recording = false
@@ -98,6 +100,17 @@ struct HotkeyRecorder: View {
             modifiers.keyDown()
             let pressedFlags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             let code = Int(event.keyCode)
+            if acceptsAnyKey {
+                let pressed = pressedFlags.intersection([.command, .control, .option, .shift])
+                if let owner = otherShortcuts.first(where: { $0.keyCode == code && $0.modifiers.intersection([.command, .control, .option, .shift]) == pressed }) {
+                    rejection = .takenBy(owner.name)
+                    return nil
+                }
+                keyCode = code
+                modifierRawValue = Int(pressed.rawValue)
+                stop()
+                return nil
+            }
             if code == kVK_Escape, pressedFlags.intersection([.command, .control, .option, .shift]).isEmpty {
                 stop()
                 return nil

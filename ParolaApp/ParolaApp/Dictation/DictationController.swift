@@ -132,6 +132,8 @@ final class DictationController {
         var hotkeyKeyCode: Int
         var hotkeyModifiers: NSEvent.ModifierFlags = []
         var mouseButton = DictationMouseButton.none
+        var cancelKeyCode = Int(kVK_Escape)
+        var cancelKeyModifiers: NSEvent.ModifierFlags = []
         /// Off unless the launch owns the dictation hotkey: a test sandbox must not hear keys pressed in other apps.
         var listensForHotkey = false
         var mode: DictationMode
@@ -462,17 +464,18 @@ final class DictationController {
         message == FailureText.reason(FixedFailureText.dictationHeldForLock, bundle: bundle)
     }
 
-    /// Only while a dictation runs, and only for a launch that owns the keyboard: Escape anywhere cancels it.
+    /// Only while a dictation runs, and only for a launch that owns the keyboard: the cancel key, Escape unless changed, cancels it anywhere.
     private func watchEscape() {
-        guard escapeMonitors.isEmpty, configuration?.listensForHotkey == true else { return }
+        guard escapeMonitors.isEmpty, let configuration, configuration.listensForHotkey else { return }
+        let keyCode = configuration.cancelKeyCode, modifiers = configuration.cancelKeyModifiers
         if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            guard Self.isPlainEscape(event) else { return }
+            guard Self.isCancelKey(event, keyCode: keyCode, modifiers: modifiers) else { return }
             MainActor.assumeIsolated { self?.cancelDictation() }
         }) {
             escapeMonitors.append(global)
         }
         if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            guard Self.isPlainEscape(event) else { return event }
+            guard Self.isCancelKey(event, keyCode: keyCode, modifiers: modifiers) else { return event }
             let consumed = MainActor.assumeIsolated { self?.cancelByLocalEscape() ?? false }
             return consumed ? nil : event
         }) {
@@ -491,9 +494,11 @@ final class DictationController {
         return !passesThrough
     }
 
-    static func isPlainEscape(_ event: NSEvent) -> Bool {
-        event.keyCode == UInt16(kVK_Escape)
-            && event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function]).isEmpty
+    /// Caps Lock, Fn and the keypad flag ride along on some keys without being pressed as part of the cancel key.
+    static func isCancelKey(_ event: NSEvent, keyCode: Int, modifiers: NSEvent.ModifierFlags) -> Bool {
+        let pressed = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function, .numericPad])
+        return Int(event.keyCode) == keyCode
+            && pressed == modifiers.intersection([.command, .option, .control, .shift])
             && !event.isARepeat
     }
 

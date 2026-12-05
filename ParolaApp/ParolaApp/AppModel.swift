@@ -1612,6 +1612,26 @@ final class AppModel {
         }
     }
 
+    var dictationCancelKeyCode: Int = SettingKey.dictationCancelKeyCode.defaultInt {
+        didSet {
+            guard oldValue != dictationCancelKeyCode else { return }
+            defaults.set(dictationCancelKeyCode, for: .dictationCancelKeyCode)
+            if !isReloadingSettings { restartDictation() }
+        }
+    }
+
+    var dictationCancelKeyModifiers: Int = SettingKey.dictationCancelKeyModifiers.defaultInt {
+        didSet {
+            guard oldValue != dictationCancelKeyModifiers else { return }
+            defaults.set(dictationCancelKeyModifiers, for: .dictationCancelKeyModifiers)
+            if !isReloadingSettings { restartDictation() }
+        }
+    }
+
+    var dictationCancelModifierFlags: NSEvent.ModifierFlags {
+        NSEvent.ModifierFlags(rawValue: UInt(dictationCancelKeyModifiers)).intersection([.command, .option, .control, .shift])
+    }
+
     var dictationModifierFlags: NSEvent.ModifierFlags {
         NSEvent.ModifierFlags(rawValue: UInt(dictationKeyModifiers))
             .intersection(.deviceIndependentFlagsMask)
@@ -1694,6 +1714,8 @@ final class AppModel {
         self.dictationKeyCode = defaults.int(.dictationKeyCode)
         self.dictationKeyModifiers = defaults.int(.dictationKeyModifiers)
         self.dictationMouseButton = defaults.int(.dictationMouseButton)
+        self.dictationCancelKeyCode = defaults.int(.dictationCancelKeyCode)
+        self.dictationCancelKeyModifiers = defaults.int(.dictationCancelKeyModifiers)
         self.dictationIndicatorStyleRaw = defaults.string(.dictationIndicatorStyleRaw)
         self.dictationCleanupPromptID = defaults.string(.dictationCleanupPromptID)
         self.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)

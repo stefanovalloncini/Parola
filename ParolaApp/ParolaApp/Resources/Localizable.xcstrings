@@ -93455,6 +93455,64 @@
           }
         }
       }
+    },
+    "Cancel dictation key": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taste zum Abbrechen des Diktats"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tecla para cancelar el dictado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touche d’annulation de la dictée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasto per annullare la dettatura"
+          }
+        }
+      }
+    },
+    "Stops a dictation and drops what it heard, in any app. Escape until you record another key.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beendet das Diktat und verwirft das Gehörte, in jeder App. Escape, bis du eine andere Taste aufnimmst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detiene el dictado y descarta lo que ha oído, en cualquier app. Es Escape hasta que grabes otra tecla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrête la dictée et oublie ce qu’elle a entendu, dans n’importe quelle app. C’est Échap tant que vous n’enregistrez pas une autre touche."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferma la dettatura e scarta quello che ha sentito, in qualsiasi app. È Esc finché non registri un altro tasto."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

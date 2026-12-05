@@ -313,6 +313,8 @@ extension AppModel {
               running?.hotkeyKeyCode == dictationKeyCode,
               running?.hotkeyModifiers == dictationModifierFlags,
               running?.mouseButton == dictationMouseButton,
+              running?.cancelKeyCode == dictationCancelKeyCode,
+              running?.cancelKeyModifiers == dictationCancelModifierFlags,
               running?.mode == dictationMode
         else {
             stopDictation()
@@ -368,6 +370,8 @@ extension AppModel {
             hotkeyKeyCode: dictationKeyCode,
             hotkeyModifiers: dictationModifierFlags,
             mouseButton: dictationMouseButton,
+            cancelKeyCode: dictationCancelKeyCode,
+            cancelKeyModifiers: dictationCancelModifierFlags,
             listensForHotkey: activeSideEffects.contains(.dictationHotkey),
             mode: dictationMode,
             mediaSession: mediaSession,

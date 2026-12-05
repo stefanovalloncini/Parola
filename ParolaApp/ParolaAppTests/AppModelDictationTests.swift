@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Foundation
 import Testing
 @testable import Parola
@@ -656,6 +657,21 @@ struct AppModelDictationTests {
 
         model.dictationKeyCode = 105
         #expect(model.dictationController.configuration?.listensForHotkey == false)
+        model.abortDictation()
+    }
+
+    @Test("dictation arms with Escape as its cancel key until another is recorded")
+    func cancelKeyReachesTheController() {
+        let model = makeModel()
+        model.dictationController.recorderFactory = { _ in IntentStubRecorder() }
+        model.dictationEnabled = true
+        #expect(model.dictationController.configuration?.cancelKeyCode == kVK_Escape)
+        #expect(model.dictationController.configuration?.cancelKeyModifiers == [])
+
+        model.dictationCancelKeyCode = kVK_ANSI_Q
+        model.dictationCancelKeyModifiers = Int(NSEvent.ModifierFlags.option.rawValue)
+        #expect(model.dictationController.configuration?.cancelKeyCode == kVK_ANSI_Q)
+        #expect(model.dictationController.configuration?.cancelKeyModifiers == .option)
         model.abortDictation()
     }
 

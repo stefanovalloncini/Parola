@@ -287,11 +287,26 @@ struct DictationControllerLifecycleTests {
         let withCapsLock = try #require(Self.keyEvent(keyCode: escape, modifierFlags: .capsLock, isARepeat: false))
         let withFunction = try #require(Self.keyEvent(keyCode: escape, modifierFlags: .function, isARepeat: false))
 
-        #expect(DictationController.isPlainEscape(plain))
-        #expect(DictationController.isPlainEscape(withCapsLock), "Caps Lock stays on; Escape must still cancel")
-        #expect(DictationController.isPlainEscape(withFunction))
-        #expect(!DictationController.isPlainEscape(withCommand))
-        #expect(!DictationController.isPlainEscape(repeated))
+        let isEscape = { DictationController.isCancelKey($0, keyCode: kVK_Escape, modifiers: []) }
+        #expect(isEscape(plain))
+        #expect(isEscape(withCapsLock), "Caps Lock stays on; Escape must still cancel")
+        #expect(isEscape(withFunction))
+        #expect(!isEscape(withCommand))
+        #expect(!isEscape(repeated))
+    }
+
+    @Test("a recorded cancel key cancels, with its modifiers only, and Escape no longer does")
+    func recordedCancelKey() throws {
+        let f13 = try #require(Self.keyEvent(keyCode: UInt16(kVK_F13), modifierFlags: .function, isARepeat: false))
+        let optionQ = try #require(Self.keyEvent(keyCode: UInt16(kVK_ANSI_Q), modifierFlags: .option, isARepeat: false))
+        let plainQ = try #require(Self.keyEvent(keyCode: UInt16(kVK_ANSI_Q), modifierFlags: [], isARepeat: false))
+        let escape = try #require(Self.keyEvent(keyCode: UInt16(kVK_Escape), modifierFlags: [], isARepeat: false))
+
+        #expect(DictationController.isCancelKey(f13, keyCode: kVK_F13, modifiers: []))
+        #expect(!DictationController.isCancelKey(escape, keyCode: kVK_F13, modifiers: []))
+        #expect(DictationController.isCancelKey(optionQ, keyCode: kVK_ANSI_Q, modifiers: .option))
+        #expect(!DictationController.isCancelKey(plainQ, keyCode: kVK_ANSI_Q, modifiers: .option))
+        #expect(!DictationController.isCancelKey(escape, keyCode: kVK_ANSI_Q, modifiers: .option))
     }
 
     private static func keyEvent(keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, isARepeat: Bool) -> NSEvent? {

@@ -44,6 +44,19 @@ struct ShortcutsPane: View {
                             onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                         )
                     }
+                    SettingRow("Cancel dictation key",
+                               description: "Stops a dictation and drops what it heard, in any app. Escape until you record another key.") {
+                        HotkeyRecorder(
+                            keyCode: $model.dictationCancelKeyCode,
+                            modifierRawValue: $model.dictationCancelKeyModifiers,
+                            acceptsAnyKey: true,
+                            otherShortcuts: [StoredShortcut(
+                                name: String(localized: "Dictation shortcut"),
+                                keyCode: model.dictationKeyCode, modifiers: model.dictationModifierFlags
+                            )],
+                            onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
+                        )
+                    }
                 }
                 if model.features.isEnabled(.micRecording) {
                     SettingRow("Recording shortcut",
