@@ -19,15 +19,24 @@ extension AppModel {
             return TranscriptionOptions(
                 model: model,
                 language: settings.language,
-                initialPrompt: settings.initialPrompt.isEmpty ? nil : settings.initialPrompt
+                initialPrompt: self?.dictationInitialPrompt(model: model)
             )
         }
         dictation.processText = { [weak self] in
             let language = self?.settings.language
-            let rules = self?.findReplaceRules ?? []
+            let rules = self?.dictationWordRules ?? []
+            let hits = self?.wordRuleHits
             let snippets = self?.snippets ?? []
-            return { await DictationText.process($0, language: language, findReplace: rules, snippets: snippets) }
+            return { await DictationText.process($0, language: language, words: rules, hits: hits, snippets: snippets) }
         }
         dictation.resetStaleState()
+    }
+
+    /// The custom vocabulary, then the word list's starred and used replacements, when the dictation model takes a prompt.
+    func dictationInitialPrompt(model: String?) -> String? {
+        let vocabulary = settings.initialPrompt
+        let takesPrompt = model.flatMap { ModelCatalog.staticCapabilities(forID: $0)?.supportsInitialPrompt } == true
+        guard takesPrompt else { return vocabulary.isEmpty ? nil : vocabulary }
+        return FindReplaceRule.vocabularyPrompt(vocabulary: vocabulary, rules: dictationWordRules)
     }
 }

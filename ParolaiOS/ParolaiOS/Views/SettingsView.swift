@@ -181,16 +181,16 @@ struct SettingsSheet: View {
                 }
             }
             NavigationLink {
-                FindReplaceSettings()
+                WordsSettings()
                     .environment(model)
-                    .navigationTitle("Find & Replace")
+                    .navigationTitle("Words")
                     .navigationBarTitleDisplayMode(.inline)
             } label: {
                 LabeledContent {
-                    rulesValue(model.findReplaceRules.filter(\.enabled).count)
+                    rulesValue(model.wordRules.filter(\.enabled).count)
                 } label: {
                     SettingsRowLabel(
-                        title: "Find & Replace", symbol: "arrow.triangle.2.circlepath",
+                        title: "Words", symbol: "character.book.closed",
                         tint: DS.KindTile.foot(of: .audio)
                     )
                 }

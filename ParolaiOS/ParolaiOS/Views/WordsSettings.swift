@@ -1,17 +1,17 @@
 import SwiftUI
 import ParolaCore
 
-struct FindReplaceSettings: View {
+struct WordsSettings: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var filter: RuleFilter = .all
 
-    private var showsControls: Bool { model.findReplaceRules.count >= RuleList.controlsThreshold }
+    private var showsControls: Bool { model.wordRules.count >= RuleList.controlsThreshold }
 
     private var visibleRuleIDs: Set<FindReplaceRule.ID> {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return Set(
-            model.findReplaceRules
+            model.wordRules
                 .filter { matches($0, query: trimmed) }
                 .map(\.id)
         )
@@ -29,44 +29,56 @@ struct FindReplaceSettings: View {
         let visible = visibleRuleIDs
         return List {
             Section {
-                if visible.isEmpty && !model.findReplaceRules.isEmpty {
+                if visible.isEmpty && !model.wordRules.isEmpty {
                     ContentUnavailableView.search(text: query)
                         .listRowBackground(Color.clear)
                 } else {
-                    ForEach($model.findReplaceRules) { $rule in
+                    ForEach($model.wordRules) { $rule in
                         if visible.contains(rule.id) {
                             NavigationLink {
-                                FindReplaceRuleEditor(rule: $rule) {
-                                    model.findReplaceRules.removeAll { $0.id == rule.id }
+                                WordEditor(rule: $rule) {
+                                    model.wordRules.removeAll { $0.id == rule.id }
                                 }
                             } label: {
-                                FindReplaceRuleSummary(rule: $rule)
+                                WordSummary(rule: $rule)
                             }
                         }
                     }
                     .onDelete { offsets in
-                        let ids = offsets.map { model.findReplaceRules[$0].id }
-                        model.findReplaceRules.removeAll { ids.contains($0.id) }
+                        let ids = offsets.map { model.wordRules[$0].id }
+                        model.wordRules.removeAll { ids.contains($0.id) }
+                    }
+                    .onMove { source, destination in
+                        model.wordRules.move(fromOffsets: source, toOffset: destination)
                     }
                 }
                 Button {
-                    model.findReplaceRules.append(FindReplaceRule(find: "", replace: ""))
+                    model.wordRules.append(FindReplaceRule(find: "", replace: "", wholeWord: true))
                 } label: {
-                    Label("Add Rule", systemImage: "plus.circle.fill")
+                    Label("Add Word", systemImage: "plus.circle.fill")
                         .foregroundStyle(DS.Color.accentInk)
                 }
-            } header: {
-                Text("Substitutions")
             } footer: {
-                Text("Applied to every new transcript before it’s saved.")
+                Text("Entries run top to bottom, on dictated text, on transcripts or on both. Dictation entries and starred ones also go to the speech model as vocabulary, so it hears those words right more often. Used counts how many times an entry changed text.")
             }
         }
         .tint(DS.Color.accentFill)
-        .searchable(when: showsControls, text: $query, prompt: "Search rules")
+        .searchable(when: showsControls, text: $query, prompt: "Search words…")
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { EditButton() }
             if showsControls {
                 ToolbarItem(placement: .topBarTrailing) { RuleFilterMenu(filter: $filter, includesRegex: true) }
             }
+        }
+    }
+}
+
+extension FindReplaceRule.AppliesTo {
+    var label: LocalizedStringResource {
+        switch self {
+        case .dictation: "Dictation"
+        case .transcripts: "Transcripts"
+        case .both: "Both"
         }
     }
 }
@@ -87,7 +99,7 @@ private extension FindReplaceRule {
     var canEnable: Bool { !find.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
-private struct FindReplaceRuleSummary: View {
+private struct WordSummary: View {
     @Binding var rule: FindReplaceRule
     @State private var regexError: String?
 
@@ -102,17 +114,25 @@ private struct FindReplaceRuleSummary: View {
 
     var body: some View {
         HStack(spacing: DS.Spacing.regular) {
-            Text(rule.canEnable ? "\(rule.find) → \(rule.replace)" : String(localized: "New rule"))
-                .font(.body)
-                .foregroundStyle(enabledBinding.wrappedValue ? Color.primary : Color.secondary)
-                .lineLimit(1)
-            if rule.regex {
-                Text("regex")
-                    .font(.footnote.weight(.medium))
+            Button {
+                rule.starred.toggle()
+            } label: {
+                Image(systemName: rule.starred ? "star.fill" : "star")
+                    .foregroundStyle(rule.starred ? DS.Color.accentInk : Color.secondary)
+                    .frame(minWidth: 28, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Starred"))
+            .accessibilityAddTraits(rule.starred ? .isSelected : [])
+            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                Text(rule.canEnable ? "\(rule.find) → \(rule.replace)" : String(localized: "New word"))
+                    .font(.body)
+                    .foregroundStyle(enabledBinding.wrappedValue ? Color.primary : Color.secondary)
+                    .lineLimit(1)
+                Text(rule.appliesTo.label)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, DS.Spacing.snug)
-                    .padding(.vertical, DS.Spacing.hair)
-                    .background(Capsule(style: .continuous).fill(Color(.tertiarySystemFill)))
             }
             Spacer(minLength: 0)
             Toggle("Use this rule", isOn: enabledBinding)
@@ -123,7 +143,7 @@ private struct FindReplaceRuleSummary: View {
     }
 }
 
-private struct FindReplaceRuleEditor: View {
+private struct WordEditor: View {
     @Binding var rule: FindReplaceRule
     let onDelete: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -134,10 +154,10 @@ private struct FindReplaceRuleEditor: View {
     var body: some View {
         Form {
             Section {
-                TextField("find", text: $rule.find)
+                TextField("find", text: $rule.find, prompt: Text("heard"))
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                TextField("replace", text: $rule.replace)
+                TextField("replace", text: $rule.replace, prompt: Text("written"))
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                 if let shownError {
@@ -148,20 +168,43 @@ private struct FindReplaceRuleEditor: View {
                 }
             }
             Section {
+                Picker("Applies To", selection: $rule.appliesTo) {
+                    ForEach(FindReplaceRule.AppliesTo.allCases, id: \.self) { place in
+                        Text(place.label).tag(place)
+                    }
+                }
+                Toggle("Starred", isOn: $rule.starred)
+            } footer: {
+                Text("Starred words go to the speech model first.")
+            }
+            Section {
                 Toggle("Case-sensitive", isOn: $rule.caseSensitive)
                 Toggle("Whole words", isOn: Binding(get: { rule.wholeWord }, set: { rule.setWholeWord($0) }))
                 Toggle("Regex", isOn: Binding(get: { rule.regex }, set: { rule.setRegex($0) }))
             }
             Section {
-                Button("Delete Rule", role: .destructive) {
+                LabeledContent("Used") { Text(rule.hitCount, format: .number) }
+                Text(lastUsed)
+                    .foregroundStyle(.secondary)
+                if rule.source == .learned {
+                    Text("Learned").foregroundStyle(.secondary)
+                }
+            }
+            Section {
+                Button("Remove Word", role: .destructive) {
                     onDelete()
                     dismiss()
                 }
             }
         }
         .tint(DS.Color.accentFill)
-        .navigationTitle("Find & Replace")
+        .navigationTitle("Words")
         .navigationBarTitleDisplayMode(.inline)
         .modifier(RegexCheck(rule: rule, error: $regexError))
+    }
+
+    private var lastUsed: String {
+        guard let lastHit = rule.lastHit else { return String(localized: "Not used yet") }
+        return String(localized: "Last used \(lastHit.formatted(date: .abbreviated, time: .shortened))")
     }
 }

@@ -47,27 +47,74 @@ struct AppModelRulesTests {
         #expect(reader.autoExportRules == rules)
     }
 
-    @Test("a stored rule list from before whole words still loads")
-    func oldFindReplaceBlobLoads() throws {
+    @Test("a stored Find & Replace list from before whole words moves to the word list, applying to both")
+    func oldFindReplaceBlobMovesToWords() throws {
         let defaults = freshDefaults()
         let id = UUID()
         let blob = #"[{"id":"\#(id.uuidString)","find":"cat","replace":"dog","caseSensitive":false,"regex":false,"enabled":true}]"#
         defaults.set(Data(blob.utf8), forKey: "findReplaceRules")
 
         let reader = makeReader(defaults: defaults)
-        #expect(reader.findReplaceRules.map(\.find) == ["cat"])
-        #expect(reader.findReplaceRules.first?.wholeWord == false)
+        #expect(reader.wordRules.map(\.find) == ["cat"])
+        #expect(reader.wordRules.first?.id == id)
+        #expect(reader.wordRules.first?.wholeWord == false)
+        #expect(reader.wordRules.first?.appliesTo == .both)
+        #expect(defaults.data(forKey: "findReplaceRules") == Data(blob.utf8))
+    }
+
+    @Test("the move to the word list runs once: a later launch keeps the user's edits and adds nothing back")
+    func wordListMoveRunsOnce() throws {
+        let defaults = freshDefaults()
+        let old = [FindReplaceRule(find: "teh", replace: "the"), FindReplaceRule(find: "cat", replace: "dog")]
+        defaults.set(try JSONEncoder().encode(old), forKey: "findReplaceRules")
+
+        let first = makeReader(defaults: defaults)
+        #expect(first.wordRules.map(\.id) == old.map(\.id))
+        first.wordRules.removeAll { $0.find == "cat" }
+        first.wordRules[0].appliesTo = .dictation
+
+        let second = makeReader(defaults: defaults)
+        #expect(second.wordRules.map(\.find) == ["teh"])
+        #expect(second.wordRules.first?.appliesTo == .dictation)
+    }
+
+    @Test("dictation runs only the entries for dictation, transcripts only theirs")
+    func wordRulesSplitByPlace() async throws {
+        let model = try makeModel(defaults: freshDefaults())
+        model.wordRules = [
+            FindReplaceRule(find: "kuber", replace: "Kubernetes", wholeWord: true, appliesTo: .dictation),
+            FindReplaceRule(find: "teh", replace: "the", wholeWord: true, appliesTo: .both),
+            FindReplaceRule(find: "uhm", replace: "", wholeWord: true, appliesTo: .transcripts),
+        ]
+        #expect(model.dictationWordRules.map(\.find) == ["kuber", "teh"])
+        #expect(model.transcriptWordRules.map(\.find) == ["teh", "uhm"])
+
+        let dictated = await FindReplacePostProcessor(rules: model.dictationWordRules).process("kuber and teh uhm")
+        #expect(dictated == "Kubernetes and the uhm")
+    }
+
+    @Test("the dictation prompt carries starred and dictation words, never transcript-only ones")
+    func dictationPromptCarriesWords() throws {
+        let model = try makeModel(defaults: freshDefaults())
+        model.wordRules = [
+            FindReplaceRule(find: "kuber", replace: "Kubernetes", appliesTo: .dictation),
+            FindReplaceRule(find: "parolla", replace: "Parola", appliesTo: .both, starred: true),
+            FindReplaceRule(find: "acme", replace: "ACME", appliesTo: .transcripts, starred: true),
+            FindReplaceRule(find: "teh", replace: "the", appliesTo: .both),
+        ]
+        let prompt = model.dictationInitialPrompt(model: "openai_whisper-base")
+        #expect(prompt == "Parola, Kubernetes")
     }
 
     @Test("a whole-word rule survives a save and reload")
     func wholeWordRoundTrip() throws {
         let defaults = freshDefaults()
         let writer = try makeModel(defaults: defaults)
-        writer.findReplaceRules = [FindReplaceRule(find: "cat", replace: "dog", wholeWord: true)]
+        writer.wordRules = [FindReplaceRule(find: "cat", replace: "dog", wholeWord: true)]
 
         let reader = makeReader(defaults: defaults)
-        #expect(reader.findReplaceRules == writer.findReplaceRules)
-        #expect(reader.findReplaceRules.first?.wholeWord == true)
+        #expect(reader.wordRules == writer.wordRules)
+        #expect(reader.wordRules.first?.wholeWord == true)
     }
 
     @Test("ignored-segment rules survive a save and reload")
@@ -84,7 +131,7 @@ struct AppModelRulesTests {
         #expect(reader.ignoredSegmentRules == rules)
     }
 
-    @Test("find-replace rules survive a save and reload")
+    @Test("word-list entries survive a save and reload")
     func findReplaceRoundTrip() throws {
         let defaults = freshDefaults()
         let writer = try makeModel(defaults: defaults)
@@ -92,10 +139,10 @@ struct AppModelRulesTests {
             FindReplaceRule(find: "teh", replace: "the"),
             FindReplaceRule(find: "\\bok\\b", replace: "OK", caseSensitive: true, regex: true, enabled: false),
         ]
-        writer.findReplaceRules = rules
+        writer.wordRules = rules
 
         let reader = makeReader(defaults: defaults)
-        #expect(reader.findReplaceRules == rules)
+        #expect(reader.wordRules == rules)
     }
 
     @Test("a fresh model with no stored rules starts with the suggested ignore phrases")
@@ -106,7 +153,7 @@ struct AppModelRulesTests {
         #expect(reader.ignoredSegmentRules == model.ignoredSegmentRules)
         #expect(model.autoExportRules.isEmpty)
         #expect(model.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
-        #expect(model.findReplaceRules.isEmpty)
+        #expect(model.wordRules.isEmpty)
     }
 
     @Test("an empty saved ignore list stays empty on iOS")
@@ -130,7 +177,7 @@ struct AppModelRulesTests {
     func coordinatorAppliesRulesThenOrthography() async throws {
         let model = try makeModel(defaults: freshDefaults())
         model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "ehm")]
-        model.findReplaceRules = [FindReplaceRule(find: "perchè", replace: "per quale motivo")]
+        model.wordRules = [FindReplaceRule(find: "perchè", replace: "per quale motivo")]
         let input = Transcript(
             segments: ["ehm", "perchè no", "un pò"].enumerated().map {
                 TranscriptSegment(id: $0, start: Double($0), end: Double($0) + 1, text: $1)
@@ -369,7 +416,7 @@ struct DictationSnippetTests {
             Snippet(trigger: "my email", replacement: "a@b.c"),
             Snippet(trigger: "my phone", replacement: "123", enabled: false),
         ]
-        let out = await DictationText.process("send it to my email or my phone", language: "en", findReplace: [], snippets: snippets)
+        let out = await DictationText.process("send it to my email or my phone", language: "en", words: [], snippets: snippets)
         #expect(out.contains("a@b.c"))
         #expect(out.contains("my phone"))
     }

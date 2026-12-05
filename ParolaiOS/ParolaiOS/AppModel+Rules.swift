@@ -47,16 +47,56 @@ extension AppModel {
         }
     }
 
-    func loadFindReplaceRules() {
-        guard let data = defaults.data(forKey: "findReplaceRules"),
+    static let wordRulesKey = "wordRules"
+    static let wordRulesMigratedKey = "didMoveToWordList"
+
+    var transcriptWordRules: [FindReplaceRule] { wordRules.filter(\.appliesTo.includesTranscripts) }
+
+    var dictationWordRules: [FindReplaceRule] { wordRules.filter(\.appliesTo.includesDictation) }
+
+    func loadWordRules() {
+        moveToWordListIfNeeded()
+        guard let data = defaults.data(forKey: Self.wordRulesKey),
               let rules = try? JSONDecoder().decode([FindReplaceRule].self, from: data) else { return }
-        findReplaceRules = rules
+        wordRules = rules
     }
 
-    func saveFindReplaceRules() {
-        if let data = try? JSONEncoder().encode(findReplaceRules) {
-            defaults.set(data, forKey: "findReplaceRules")
+    func saveWordRules() {
+        if let data = try? JSONEncoder().encode(wordRules) {
+            defaults.set(data, forKey: Self.wordRulesKey)
         }
+    }
+
+    /// Once: the Find & Replace rules join the word list and apply to both. The old list stays where it was.
+    func moveToWordListIfNeeded() {
+        guard !defaults.bool(forKey: Self.wordRulesMigratedKey) else { return }
+        let moved = WordListMigration.merged(
+            wordRules: defaults.data(forKey: Self.wordRulesKey),
+            corrections: nil,
+            findReplace: defaults.data(forKey: "findReplaceRules"),
+            correctionsEnabled: true
+        )
+        if let data = try? JSONEncoder().encode(moved.rules) {
+            defaults.set(data, forKey: Self.wordRulesKey)
+        }
+        defaults.set(true, forKey: Self.wordRulesMigratedKey)
+    }
+
+    /// A few seconds after the first hit of a batch, so a run of dictations writes the counts once.
+    func scheduleWordRuleHitsSave() {
+        guard wordRuleHitsSave == nil else { return }
+        wordRuleHitsSave = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            self?.saveWordRuleHits()
+        }
+    }
+
+    func saveWordRuleHits() {
+        wordRuleHitsSave?.cancel()
+        wordRuleHitsSave = nil
+        let tallies = wordRuleHits.drain()
+        guard !tallies.isEmpty else { return }
+        wordRules = wordRules.addingHits(tallies)
     }
 
     func loadSnippets() {

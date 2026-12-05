@@ -51,9 +51,14 @@ final class AppModel {
     var ignoredSegmentRules: [IgnoredSegmentRule] = [] {
         didSet { saveIgnoredSegmentRules() }
     }
-    var findReplaceRules: [FindReplaceRule] = [] {
-        didSet { saveFindReplaceRules() }
+    /// The word list: corrections for dictation and find and replace rules for transcripts, in the order they run.
+    var wordRules: [FindReplaceRule] = [] {
+        didSet { saveWordRules() }
     }
+    @ObservationIgnored lazy var wordRuleHits = WordRuleHits { [weak self] in
+        Task { @MainActor in self?.scheduleWordRuleHitsSave() }
+    }
+    @ObservationIgnored var wordRuleHitsSave: Task<Void, Never>?
     var snippets: [Snippet] = [] {
         didSet { saveSnippets() }
     }
@@ -131,12 +136,13 @@ final class AppModel {
         configureDictation()
         loadAutoExportRules()
         loadIgnoredSegmentRules()
-        loadFindReplaceRules()
+        loadWordRules()
         loadSnippets()
         coordinator.postProcessor = { [weak self] in
             TranscriptPostProcessor(
                 ignoredRules: self?.ignoredSegmentRules ?? [],
-                findReplaceRules: self?.findReplaceRules ?? []
+                findReplaceRules: self?.transcriptWordRules ?? [],
+                hits: self?.wordRuleHits
             )
         }
         refreshModelList()
