@@ -33,6 +33,8 @@ final class AppModel {
     @ObservationIgnored var modelDownloadTasks: [String: Task<Void, Never>] = [:]
     var libraryEntries: [LibraryEntry] = []
     var deletedEntries: [LibraryEntry] = []
+    /// Entries compare by id, so a rename, a save or an open shows only here.
+    var libraryRevision = 0
     /// Entries compare by id, so a list refresh alone doesn't tell a view that an entry lost its audio.
     var audioDeletions: [LibraryEntry.ID: Date] = [:]
     var searchScores: [LibraryEntry.ID: Int]?

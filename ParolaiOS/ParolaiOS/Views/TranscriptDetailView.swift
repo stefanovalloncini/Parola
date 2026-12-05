@@ -114,6 +114,7 @@ struct TranscriptDetailView: View {
         .task(id: entryID) {
             do {
                 let result = try await model.library.load(entryID)
+                model.markOpened(entryID)
                 favorites = Set(result.entry.manifest.favoriteSegments)
                 install(result)
                 recomputeFiltered()

@@ -75,6 +75,7 @@ extension AppModel {
             guard !Task.isCancelled else { return }
             self.libraryEntries = active
             self.deletedEntries = deleted
+            self.libraryRevision &+= 1
             self.widgets.libraryLoaded()
         }
     }
@@ -97,6 +98,13 @@ extension AppModel {
             } catch {
                 lastError = FailureText.message(for: error)
             }
+            refreshLibrary()
+        }
+    }
+
+    func markOpened(_ id: LibraryEntry.ID) {
+        Task {
+            guard (try? await library.markOpened(id: id)) != nil else { return }
             refreshLibrary()
         }
     }

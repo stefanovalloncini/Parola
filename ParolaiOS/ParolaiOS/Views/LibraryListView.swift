@@ -6,6 +6,10 @@ enum LibrarySort: String, CaseIterable, Identifiable {
     case oldestFirst
     case titleAscending
     case titleDescending
+    case longestFirst
+    case shortestFirst
+    case lastOpened
+    case lastEdited
 
     var id: String { rawValue }
 
@@ -15,6 +19,10 @@ enum LibrarySort: String, CaseIterable, Identifiable {
         case .oldestFirst: "Oldest first"
         case .titleAscending: "Title A→Z"
         case .titleDescending: "Title Z→A"
+        case .longestFirst: "Longest first"
+        case .shortestFirst: "Shortest first"
+        case .lastOpened: "Last opened"
+        case .lastEdited: "Last edited"
         }
     }
 
@@ -24,7 +32,40 @@ enum LibrarySort: String, CaseIterable, Identifiable {
         case .oldestFirst: .oldest
         case .titleAscending: .titleAZ
         case .titleDescending: .titleZA
+        case .longestFirst: .longest
+        case .shortestFirst: .shortest
+        case .lastOpened: .lastOpened
+        case .lastEdited: .lastEdited
         }
+    }
+
+    /// An entry never opened goes after every opened one; edited is the later of the last save and the creation.
+    func sorted(_ entries: [LibraryEntry]) -> [LibraryEntry] {
+        switch self {
+        case .newestFirst: entries.sorted { $0.createdAt > $1.createdAt }
+        case .oldestFirst: entries.sorted { $0.createdAt < $1.createdAt }
+        case .titleAscending:
+            entries.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .titleDescending:
+            entries.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedDescending }
+        case .longestFirst: entries.sorted { ($0.durationSeconds ?? 0) > ($1.durationSeconds ?? 0) }
+        case .shortestFirst: entries.sorted { ($0.durationSeconds ?? 0) < ($1.durationSeconds ?? 0) }
+        case .lastOpened:
+            entries.sorted { lhs, rhs in
+                switch (lhs.lastOpenedAt, rhs.lastOpenedAt) {
+                case let (l?, r?): l > r
+                case (_?, nil): true
+                case (nil, _?): false
+                case (nil, nil): lhs.createdAt > rhs.createdAt
+                }
+            }
+        case .lastEdited:
+            entries.sorted { Self.edited($0) > Self.edited($1) }
+        }
+    }
+
+    private static func edited(_ entry: LibraryEntry) -> Date {
+        max(entry.updatedAt ?? entry.createdAt, entry.createdAt)
     }
 }
 
@@ -61,7 +102,7 @@ struct LibraryListView: View {
             content
         }
         .onAppear { recompute() }
-        .onChange(of: model.libraryEntries) { _, _ in recompute() }
+        .onChange(of: model.libraryRevision) { _, _ in recompute() }
         .onChange(of: model.searchResults) { _, _ in recompute() }
         .onChange(of: model.searchSnippets) { _, _ in recompute() }
         .onChange(of: category) { _, _ in recompute() }
@@ -97,7 +138,7 @@ struct LibraryListView: View {
         let searching = model.searchResults != nil
         let base = model.searchResults ?? model.libraryEntries
         let filtered = category.map { c in base.filter { $0.category == c } } ?? base
-        let ordered = searching ? filtered : sorted(filtered)
+        let ordered = searching ? filtered : sort.sorted(filtered)
         cache.prune(keeping: ordered.map(\.id))
         let headers = LibraryDateGroups.Headers(sortOrder: sort.shared, groupsByDate: !searching)
         let rows = ordered.map { entry in
@@ -110,17 +151,6 @@ struct LibraryListView: View {
         }
         resultCount = rows.count
         groups = searching ? LibraryDateGroups.ungrouped(rows) : headers.groups(for: rows)
-    }
-
-    private func sorted(_ entries: [LibraryEntry]) -> [LibraryEntry] {
-        switch sort {
-        case .newestFirst: entries.sorted { $0.createdAt > $1.createdAt }
-        case .oldestFirst: entries.sorted { $0.createdAt < $1.createdAt }
-        case .titleAscending:
-            entries.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        case .titleDescending:
-            entries.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedDescending }
-        }
     }
 
     @ViewBuilder
