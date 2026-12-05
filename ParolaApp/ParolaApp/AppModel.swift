@@ -783,6 +783,7 @@ final class AppModel {
     /// The field a take went into, watched for a hand fix; nil leaves fixes unwatched, as in tests and the sandbox.
     @ObservationIgnored var fixWatchField: (@Sendable (Int32) -> any FixWatchField)?
     @ObservationIgnored var fixWatch: Task<Void, Never>?
+    @ObservationIgnored var spellingKnows: @MainActor (String, String?) -> Bool = { SpellingCheck.knows($0, language: $1) }
     @ObservationIgnored lazy var canAnnounceLearnedWord: @MainActor () -> Bool = { [weak self] in self?.dictationController.canShowLearned ?? false }
     /// Reads what the app with this process has selected, for an edit by voice.
     @ObservationIgnored var editSelectionReader: @Sendable (Int32?) async -> EditSelection = { await EditSelectionReader(targetProcessID: $0).read() }

@@ -5,10 +5,22 @@ import ParolaCore
 public struct LearnedPair: Sendable, Hashable {
     public let heard: String
     public let written: String
+    /// The written form reads as a name or a term: capitalised mid-sentence, with inner capitals, or with digits.
+    public let writtenLooksLikeName: Bool
 
-    public init(heard: String, written: String) {
+    public init(heard: String, written: String, writtenLooksLikeName: Bool = false) {
         self.heard = heard
         self.written = written
+        self.writtenLooksLikeName = writtenLooksLikeName
+    }
+
+    public static func == (lhs: LearnedPair, rhs: LearnedPair) -> Bool {
+        lhs.heard == rhs.heard && lhs.written == rhs.written
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(heard)
+        hasher.combine(written)
     }
 
     /// The same for any case, so a pair turned down once stays turned down.
@@ -70,7 +82,8 @@ public struct FixAnchor: Sendable, Equatable {
 public enum FixLearning {
     /// One word, or a two-word name, replaced by one or two words of a similar shape, with the rest left as it was.
     /// A deletion, a change of case, a rewrite or several changes teach nothing. With nothing after the insertion, words typed on at its end are allowed.
-    public static func learnedPair(inserted: String, edited: String, typingOnAllowed: Bool) -> LearnedPair? {
+    /// `textBefore` is what the field holds before the dictation, which tells whether the change starts a sentence.
+    public static func learnedPair(inserted: String, edited: String, typingOnAllowed: Bool, textBefore: String = "") -> LearnedPair? {
         let old = words(inserted), new = words(edited)
         guard !old.isEmpty, old.count <= 400, new.count <= 400 else { return nil }
         var hunks = changes(from: old, to: new)
@@ -84,10 +97,34 @@ public enum FixLearning {
         for length in lengths {
             let written = trimmed(new[hunk.new.lowerBound..<(hunk.new.lowerBound + length)].joined(separator: " "))
             if !heard.isEmpty, !written.isEmpty, heard.lowercased() != written.lowercased(), isSimilarShape(heard, written) {
-                return LearnedPair(heard: heard, written: written)
+                let previous = hunk.new.lowerBound > 0 ? new[hunk.new.lowerBound - 1] : textBefore
+                return LearnedPair(heard: heard, written: written, writtenLooksLikeName: looksLikeName(written, startsSentence: startsSentence(after: previous)))
             }
         }
         return nil
+    }
+
+    /// An entry rewrites every later occurrence, so a swap between two real words ("their → there") must never become one.
+    /// Worth learning when a heard word is misspelled in the dictation's language, or when the written form is a name or a term.
+    public static func isWorthLearning(_ pair: LearnedPair, isKnownWord: (String) -> Bool) -> Bool {
+        if pair.writtenLooksLikeName { return true }
+        return words(pair.heard).map(trimmed).contains { !$0.isEmpty && !isKnownWord($0) }
+    }
+
+    static func looksLikeName(_ written: String, startsSentence: Bool) -> Bool {
+        words(written).enumerated().contains { index, word in
+            let letters = Array(word.drop { !$0.isLetter && !$0.isNumber })
+            guard let first = letters.first else { return false }
+            if letters.contains(where: \.isNumber) { return true }
+            if letters.dropFirst().contains(where: \.isUppercase) { return true }
+            return first.isUppercase && (index > 0 || !startsSentence)
+        }
+    }
+
+    private static func startsSentence(after previous: String) -> Bool {
+        let tail = previous.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let last = tail.last else { return true }
+        return ".!?…:".contains(last) || previous.last?.isNewline == true
     }
 
     /// Close enough in spelling or in sound to be the same word misheard, not a different word.
@@ -230,7 +267,9 @@ public struct FixWatch<C: Clock>: Sendable where C.Duration == Duration {
                     guard let region = anchor.region(in: value) else { return candidate }
                     last = value
                     changedAt = clock.now
-                    candidate = FixLearning.learnedPair(inserted: inserted, edited: region, typingOnAllowed: anchor.after.isEmpty)
+                    candidate = FixLearning.learnedPair(
+                        inserted: inserted, edited: region, typingOnAllowed: anchor.after.isEmpty, textBefore: anchor.before
+                    )
                 } else if candidate != nil, changedAt.duration(to: clock.now) >= settle {
                     return candidate
                 }

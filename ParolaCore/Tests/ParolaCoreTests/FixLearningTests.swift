@@ -47,6 +47,24 @@ struct FixLearningTests {
         #expect(!FixLearning.isSimilarShape("two", "2"))
     }
 
+    @Test("a swap between real words teaches nothing; a misspelling or a name does")
+    func onlyMisspellingsOrNames() throws {
+        let dictionary: Set<String> = ["their", "there", "kate", "cate", "ask", "now", "meet", "jon"]
+        let knows: (String) -> Bool = { dictionary.contains($0.lowercased()) }
+        let swap = try #require(learned("put it over their now", "put it over there now"))
+        #expect(!FixLearning.isWorthLearning(swap, isKnownWord: knows))
+        let misspelled = try #require(learned("ask cubernetes now", "ask kubernetes now"))
+        #expect(FixLearning.isWorthLearning(misspelled, isKnownWord: knows))
+        let name = try #require(learned("meet cate now", "meet Kate now"))
+        #expect(name.writtenLooksLikeName)
+        #expect(FixLearning.isWorthLearning(name, isKnownWord: knows))
+        let twoWordName = try #require(FixLearning.learnedPair(inserted: "jon smyth", edited: "John Smith", typingOnAllowed: false, textBefore: "Hi. "))
+        #expect(FixLearning.isWorthLearning(twoWordName, isKnownWord: knows))
+        let sentenceStart = try #require(FixLearning.learnedPair(inserted: "cate came", edited: "Kate came", typingOnAllowed: false, textBefore: "Done. "))
+        #expect(!sentenceStart.writtenLooksLikeName)
+        #expect(!FixLearning.isWorthLearning(sentenceStart, isKnownWord: knows))
+    }
+
     @Test("a pair turned down, or a word the list already has, is never added again")
     func rejectedAndDuplicates() throws {
         let pair = LearnedPair(heard: "cubernetes", written: "Kubernetes")

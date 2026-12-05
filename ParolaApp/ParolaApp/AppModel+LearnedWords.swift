@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import ParolaCore
 import ParolaDictation
@@ -11,17 +12,26 @@ extension AppModel {
         stopFixWatch()
         let field = makeField(target.processID)
         let inserted = report.finalText
+        let language = report.details.language ?? selectedLanguage
         fixWatch = Task { [weak self] in
             let pair = await FixWatch(clock: ContinuousClock()).run(inserted: inserted, field: field)
             guard let self, !Task.isCancelled else { return }
             fixWatch = nil
-            if let pair { learnFix(pair) }
+            if let pair { considerFix(pair, language: language) }
         }
     }
 
     func stopFixWatch() {
         fixWatch?.cancel()
         fixWatch = nil
+    }
+
+    /// Checked on the main actor, where the spell checker lives, once for the single pair the watch settled on.
+    @discardableResult
+    func considerFix(_ pair: LearnedPair, language: String?) -> FindReplaceRule? {
+        let knows = spellingKnows
+        guard FixLearning.isWorthLearning(pair, isKnownWord: { knows($0, language) }) else { return nil }
+        return learnFix(pair)
     }
 
     /// Only when the notice can show, so every learned word is announced with its Undo.
@@ -44,5 +54,16 @@ extension AppModel {
 
     var rejectedLearnedWords: Set<String> {
         Set(defaults.stringArray(forKey: SettingKey.learnedWordsRejected.rawValue) ?? [])
+    }
+}
+
+enum SpellingCheck {
+    /// True when the system spell checker accepts `word` in `language`, or in the user's languages when nil.
+    @MainActor
+    static func knows(_ word: String, language: String?) -> Bool {
+        let checker = NSSpellChecker.shared
+        let usable = language.flatMap { code in checker.availableLanguages.first { $0 == code || $0.hasPrefix(code + "_") } }
+        let miss = checker.checkSpelling(of: word, startingAt: 0, language: usable, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil)
+        return miss.location == NSNotFound
     }
 }
