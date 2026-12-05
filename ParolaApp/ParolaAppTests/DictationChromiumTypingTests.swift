@@ -56,4 +56,24 @@ struct DictationChromiumTypingTests {
         #expect(model.dictationOverrideInsertion(for: chrome) == .keystroke)
         #expect(typesInto(model, chrome) == true)
     }
+
+    @Test("terminals default to Keystrokes with line breaks typed as spaces, and a pick of Paste for one still wins")
+    func terminalsTypeUnlessPicked() throws {
+        let model = makeModel()
+        for bundleID in ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable",
+                         "com.github.wez.wezterm", "net.kovidgoyal.kitty", "org.alacritty"] {
+            #expect(AppModel.defaultDictationInsertion(forBundleID: bundleID) == .keystroke, "\(bundleID)")
+        }
+        let terminal = "com.apple.Terminal"
+        let binding = model.dictationPipelineConfiguration().bind?(DictationTarget(processID: 42, bundleID: terminal))
+        let keystrokes = try #require((binding?.inserter as? TargetedTextInserter)?.base as? KeystrokeTextInserter)
+        #expect(keystrokes.flattensLineBreaks)
+
+        let browser = model.dictationPipelineConfiguration().bind?(DictationTarget(processID: 42, bundleID: chrome))
+        let browserKeystrokes = try #require((browser?.inserter as? TargetedTextInserter)?.base as? KeystrokeTextInserter)
+        #expect(!browserKeystrokes.flattensLineBreaks)
+
+        model.setDictationOverrideInsertion(.paste, for: terminal)
+        #expect(typesInto(model, terminal) == false)
+    }
 }

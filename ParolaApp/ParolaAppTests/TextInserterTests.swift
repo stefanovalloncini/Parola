@@ -105,4 +105,12 @@ struct TextInserterTests {
         let message = try #require(TextInsertionError.noTextField(inHistory: true).errorDescription)
         #expect(TextInsertionError.leavesTextOnClipboard(message))
     }
+
+    @Test("typed into a terminal, line breaks become one space each, so a take never runs a line")
+    func terminalLineBreaks() {
+        let text = "First line.\nSecond line.\r\n\n  Third  \u{2028}end"
+        #expect(KeystrokeTextInserter.typedText(text, flattensLineBreaks: true) == "First line. Second line. Third end")
+        #expect(KeystrokeTextInserter.typedText(text, flattensLineBreaks: false) == text)
+        #expect(KeystrokeTextInserter.typedText("one line", flattensLineBreaks: true) == "one line")
+    }
 }

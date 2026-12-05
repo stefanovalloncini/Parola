@@ -8,6 +8,8 @@ import ParolaDictation
 struct KeystrokeTextInserter: TextInserter {
     var trustCheck: @Sendable () -> Bool = { AXIsProcessTrusted() }
     var pasteboardName: NSPasteboard.Name = .general
+    /// A typed line break is Return, and in a terminal Return runs the line.
+    var flattensLineBreaks = false
 
     private static let paceBatchSize = 8
 
@@ -30,6 +32,14 @@ struct KeystrokeTextInserter: TextInserter {
         return batches
     }
 
+    nonisolated static func typedText(_ text: String, flattensLineBreaks: Bool) -> String {
+        guard flattensLineBreaks else { return text }
+        return text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
     func insert(_ text: String) async throws {
         guard trustCheck() else {
             ParolaLog.notice(.appPermissions, "keystroke insertion blocked: accessibility not granted")
@@ -40,7 +50,7 @@ struct KeystrokeTextInserter: TextInserter {
             }
             throw TextInsertionError.accessibilityDenied
         }
-        let batches = Self.utf16Batches(of: text, maxUnits: Self.paceBatchSize)
+        let batches = Self.utf16Batches(of: Self.typedText(text, flattensLineBreaks: flattensLineBreaks), maxUnits: Self.paceBatchSize)
         for (index, batch) in batches.enumerated() {
             await MainActor.run { postKeystrokes(batch) }
             if index < batches.count - 1 {

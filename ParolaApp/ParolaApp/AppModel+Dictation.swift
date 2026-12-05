@@ -92,8 +92,17 @@ extension AppModel {
         "company.thebrowser.Browser", "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "com.operasoftware.OperaGX",
     ]
 
+    nonisolated static let terminals: Set<String> = [
+        "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "dev.warp.Warp-Preview",
+        "com.github.wez.wezterm", "net.kovidgoyal.kitty", "org.alacritty",
+    ]
+
+    nonisolated static func isTerminal(_ bundleID: String?) -> Bool {
+        bundleID.map(terminals.contains) == true
+    }
+
     nonisolated static func defaultDictationInsertion(forBundleID bundleID: String?) -> DictationInsertionMode {
-        bundleID.map(typedByDefault.contains) == true ? .keystroke : .paste
+        bundleID.map(typedByDefault.contains) == true || isTerminal(bundleID) ? .keystroke : .paste
     }
 
     func dictationOverrideInsertion(for bundleID: String) -> DictationInsertionMode {
@@ -534,7 +543,7 @@ extension AppModel {
                 let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: target?.bundleID, url: target?.url)
                 let typed = (resolved.insertion ?? Self.defaultDictationInsertion(forBundleID: target?.bundleID)) == .keystroke
                 let base: any TextInserter = typed
-                    ? KeystrokeTextInserter()
+                    ? KeystrokeTextInserter(flattensLineBreaks: Self.isTerminal(target?.bundleID))
                     : ClipboardPasteInserter(restoreDelay: ClipboardPasteInserter.restoreDelay(forBundleID: target?.bundleID))
                 return DictationTakeBinding(
                     postProcessor: Self.dictationProcessor(for: target, pieces: pieces),
