@@ -21,6 +21,7 @@
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
 - Delete an entry's audio and keep its transcript, from the library or the transcript's menu.
+- Ignore This Phrase… on a transcript line adds it to Ignored Segments, and Ignored Segments takes a pasted list, one phrase per line.
 
 ## 1.0.0 — 2026-12-05
 

@@ -32,6 +32,15 @@ extension AppModel {
         return missing.count
     }
 
+    /// One phrase per line, each added once; returns how many were new.
+    @discardableResult
+    func addIgnoredPhrases(fromList text: String) -> Int {
+        let phrases = IgnoredSegments.phrases(fromList: text, existing: ignoredSegmentRules)
+        guard !phrases.isEmpty else { return 0 }
+        ignoredSegmentRules.append(contentsOf: phrases.map { IgnoredSegmentRule(pattern: $0) })
+        return phrases.count
+    }
+
     func saveIgnoredSegmentRules() {
         if let data = try? JSONEncoder().encode(ignoredSegmentRules) {
             defaults.set(data, forKey: "ignoredSegmentRules")

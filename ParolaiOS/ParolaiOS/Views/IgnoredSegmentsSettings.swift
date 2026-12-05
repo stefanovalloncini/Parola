@@ -6,6 +6,7 @@ struct IgnoredSegmentsSettings: View {
     @State private var query = ""
     @State private var filter: RuleFilter = .all
     @State private var added: (count: Int, total: Int)?
+    @State private var pastingList = false
 
     private var showsControls: Bool { model.ignoredSegmentRules.count >= RuleList.controlsThreshold }
 
@@ -48,6 +49,12 @@ struct IgnoredSegmentsSettings: View {
                         .foregroundStyle(DS.Color.accentInk)
                 }
                 .disabled(SuggestedIgnoredPhrases.missing(from: model.ignoredSegmentRules).isEmpty)
+                Button {
+                    pastingList = true
+                } label: {
+                    Label("Paste a List…", systemImage: "list.clipboard")
+                        .foregroundStyle(DS.Color.accentInk)
+                }
             } header: {
                 Text("Patterns")
             } footer: {
@@ -55,6 +62,12 @@ struct IgnoredSegmentsSettings: View {
             }
         }
         .tint(DS.Color.accentFill)
+        .sheet(isPresented: $pastingList) {
+            PhraseListSheet { text in
+                let count = model.addIgnoredPhrases(fromList: text)
+                added = (count, model.ignoredSegmentRules.count)
+            }
+        }
         .searchable(when: showsControls, text: $query, prompt: "Search patterns")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { EditButton() }
@@ -81,5 +94,50 @@ struct IgnoredSegmentsSettings: View {
                 }
                 .map(\.id)
         )
+    }
+}
+
+/// Paste a List…: one phrase per line, checked over before it's added.
+private struct PhraseListSheet: View {
+    let add: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextEditor(text: $text)
+                        .frame(minHeight: 180)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                } footer: {
+                    Text("One phrase per line. Blank lines and phrases already in the list are skipped.")
+                }
+            }
+            .navigationTitle("Paste a List")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add Phrases") {
+                        add(text)
+                        dismiss()
+                    }
+                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    PasteButton(payloadType: String.self) { strings in
+                        let pasted = strings.joined(separator: "\n")
+                        Task { @MainActor in text = text.isEmpty ? pasted : text + "\n" + pasted }
+                    }
+                    .labelStyle(.titleAndIcon)
+                }
+            }
+        }
+        .tint(DS.Color.accentFill)
+        .presentationDetents([.medium, .large])
     }
 }

@@ -30,6 +30,7 @@ struct TranscriptDetailView: View {
     @State private var renameText = ""
     @State private var confirmingDelete = false
     @State private var confirmingAudioDelete = false
+    @State private var ignoringPhrase: String?
 
     var body: some View {
         @Bindable var model = model
@@ -84,6 +85,16 @@ struct TranscriptDetailView: View {
                         Button("Cancel", role: .cancel) {}
                     } message: {
                         Text(AudioDeletionCopy.message)
+                    }
+                    .alert("Ignore this phrase?", isPresented: Binding(get: { ignoringPhrase != nil }, set: { if !$0 { ignoringPhrase = nil } })) {
+                        TextField("Phrase", text: Binding(get: { ignoringPhrase ?? "" }, set: { ignoringPhrase = $0 }))
+                        Button("Cancel", role: .cancel) { ignoringPhrase = nil }
+                        Button("Ignore Phrase") {
+                            if let phrase = ignoringPhrase { model.addIgnoredPhrases(fromList: phrase) }
+                            ignoringPhrase = nil
+                        }
+                    } message: {
+                        Text("New transcripts will leave out any line that says only this. This transcript stays as it is.")
                     }
                     .onChange(of: listedAudioDeletedAt) { _, deleted in
                         guard deleted != nil, loaded.entry.audioDeletedAt == nil else { return }
@@ -148,7 +159,8 @@ struct TranscriptDetailView: View {
             measure: hSize == .regular ? DS.Layout.readingMeasure(typeSize) : nil,
             titleVisible: $titleVisible,
             onToggleFavorite: toggleFavorite,
-            onRenameSpeaker: { showingSpeakers = true }
+            onRenameSpeaker: { showingSpeakers = true },
+            onIgnorePhrase: { ignoringPhrase = $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         )
         .environment(\.speakerSlots, DS.speakerSlots(labels: speakers))
         .safeAreaInset(edge: .top) {
@@ -511,6 +523,7 @@ private struct TranscriptScrollView<Header: View>: View {
     @Binding var titleVisible: Bool
     let onToggleFavorite: (Int) -> Void
     let onRenameSpeaker: () -> Void
+    let onIgnorePhrase: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -560,7 +573,8 @@ private struct TranscriptScrollView<Header: View>: View {
                                     isCurrentMatch: !query.isEmpty && segment.id == targetMatchID,
                                     isFavorite: favorites.contains(segment.id),
                                     onToggleFavorite: { onToggleFavorite(segment.id) },
-                                    onRenameSpeaker: onRenameSpeaker
+                                    onRenameSpeaker: onRenameSpeaker,
+                                    onIgnorePhrase: { onIgnorePhrase(segment.text) }
                                 )
                                 .id(segment.id)
                             }
@@ -613,6 +627,7 @@ private struct SegmentView: View {
     let isFavorite: Bool
     let onToggleFavorite: () -> Void
     let onRenameSpeaker: () -> Void
+    let onIgnorePhrase: () -> Void
     @Environment(PlaybackController.self) private var playback
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.speakerSlots) private var slots
@@ -645,6 +660,9 @@ private struct SegmentView: View {
             }
             if showSpeaker {
                 Button(action: onRenameSpeaker) { Label("Rename Speaker…", systemImage: "person.crop.circle") }
+            }
+            if IgnoredSegments.offersAsPhrase(segment.text) {
+                Button(action: onIgnorePhrase) { Label("Ignore This Phrase…", systemImage: "eye.slash") }
             }
         }
         .accessibilityElement(children: .ignore)
