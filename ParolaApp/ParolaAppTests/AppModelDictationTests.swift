@@ -19,6 +19,8 @@ struct AppModelDictationTests {
     private func makeModel() -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: makeIsolatedDefaults(), libraryURL: makeTempLibraryURL("dictation"))
         model.dictationPerAppOverridesJSON = "{}"
+        model.secureInputIsOn = { false }
+        model.dictationController.targetReader = { await DictationController.readTarget(workflows: $0, isSecure: { false }) }
         return model
     }
 
