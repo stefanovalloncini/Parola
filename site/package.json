@@ -35,7 +35,7 @@
     "@lobehub/icons-static-svg": "^1.106.0",
     "@phosphor-icons/core": "^2.1.1",
     "@playwright/test": "^1.65.1",
-    "@types/node": "^24.13.6",
+    "@types/node": "^26.6.11",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-astro": "^3.2.1",
