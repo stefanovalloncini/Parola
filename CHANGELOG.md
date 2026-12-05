@@ -26,6 +26,7 @@
 - The library sorts by length, by when an entry was last opened and by when it was last edited.
 - While you record, the Lock Screen and the Dynamic Island show the last line heard and the sound level of the last ten seconds.
 - The last onboarding screen can start a first recording, and shows how to put Record on the Action Button, in Control Center or on the Lock Screen.
+- The player draws the recording's loudness as bars, the played part in the accent color, with a mark at each favorite line.
 
 ## 1.0.0 — 2026-12-05
 

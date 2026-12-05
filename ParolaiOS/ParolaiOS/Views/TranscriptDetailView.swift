@@ -182,7 +182,10 @@ struct TranscriptDetailView: View {
                 FindBar(query: $query, find: find, isPresented: $isFinding)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if playback.hasAudio {
-                PlayerBar()
+                PlayerBar(
+                    audioURL: loaded.document.audioURL,
+                    favoriteTimes: loaded.document.transcript.segments.filter { favorites.contains($0.id) }.map(\.start)
+                )
             }
         }
         .animation(.easeInOut(duration: 0.25), value: isFinding)
