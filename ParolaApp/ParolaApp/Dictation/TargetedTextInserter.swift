@@ -15,26 +15,34 @@ struct TargetedTextInserter: TextInserter {
     var focusRefusesText: @Sendable (DictationTarget) async -> Bool = {
         await FocusedFieldLocator.focusedElementRefusesText(bundleID: $0.bundleID)
     }
+    var send = DictationSend()
+    var pressReturn: @Sendable () async -> Void = { await MainActor.run { KeystrokeTextInserter.pressReturn() } }
 
     func insert(_ text: String) async throws {
+        let (body, sends) = send.split(text)
         if pasteDelayMs > 0 { await sleep(.milliseconds(pasteDelayMs)) }
-        guard var paste = base as? ClipboardPasteInserter else {
-            try await verifyTarget(copying: text)
-            try await base.insert(text)
-            return
+        if body.isEmpty {
+            try await verifyTarget(copying: nil)
+        } else if var paste = base as? ClipboardPasteInserter {
+            paste.beforePaste = { try await verifyTarget(copying: body) }
+            try await paste.insert(body)
+        } else {
+            try await verifyTarget(copying: body)
+            try await base.insert(body)
         }
-        paste.beforePaste = { try await verifyTarget(copying: text) }
-        try await paste.insert(text)
+        guard sends else { return }
+        await sleep(.milliseconds(80))
+        await pressReturn()
     }
 
-    private func verifyTarget(copying text: String) async throws {
+    private func verifyTarget(copying text: String?) async throws {
         guard let target else { return }
         if let current = await frontmostProcessID(), current != target.processID {
-            await copy(text)
+            if let text { await copy(text) }
             throw TextInsertionError.targetChanged
         }
         if await focusRefusesText(target) {
-            await copy(text)
+            if let text { await copy(text) }
             throw TextInsertionError.noTextField(inHistory: historyKeepsText)
         }
     }

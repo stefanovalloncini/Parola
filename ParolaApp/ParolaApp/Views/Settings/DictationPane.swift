@@ -134,6 +134,16 @@ struct DictationPane: View {
                         .frame(width: 56, alignment: .trailing)
                 }
             }
+            SettingRow("Press Return after inserting",
+                       description: "Presses Return once the text is in, to send a message or run a command.") {
+                Toggle("", isOn: $model.dictationPressesReturn).labelsHidden()
+                    .axLeaf("Dictation.Toggle.PressesReturn")
+            }
+            SettingRow("End word sends",
+                       description: "End a dictation with “send” to press Return after the text. The word is left out. It also works with “invia”, “enviar”, “envoyer” and “senden”.") {
+                Toggle("", isOn: $model.dictationEndWordSends).labelsHidden()
+                    .axLeaf("Dictation.Toggle.EndWordSends")
+            }
         }
         SettingsSection("Context (optional)") {
             SettingRow("Include selected text",

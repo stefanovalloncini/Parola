@@ -536,6 +536,7 @@ extension AppModel {
         let workflows = dictationWorkflows()
         let pasteDelay = max(0, min(2000, dictationPasteDelayMs))
         let keepsHistory = dictationHistoryIsOn
+        let send = DictationSend(pressesReturn: dictationPressesReturn, endWordSends: dictationEndWordSends)
         return DictationPipelineConfiguration(
             modelName: dictationPickedModel,
             language: selectedLanguage,
@@ -551,13 +552,12 @@ extension AppModel {
                 let base: any TextInserter = typed
                     ? KeystrokeTextInserter(flattensLineBreaks: Self.isTerminal(target?.bundleID))
                     : ClipboardPasteInserter(restoreDelay: ClipboardPasteInserter.restoreDelay(forBundleID: target?.bundleID))
-                return DictationTakeBinding(
-                    postProcessor: Self.dictationProcessor(for: target, pieces: pieces),
-                    inserter: TargetedTextInserter(
-                        base: base, target: target, pasteDelayMs: typed ? 0 : pasteDelay,
-                        historyKeepsText: keepsHistory && target?.isSecure != true
-                    )
+                var inserter = TargetedTextInserter(
+                    base: base, target: target, pasteDelayMs: typed ? 0 : pasteDelay,
+                    historyKeepsText: keepsHistory && target?.isSecure != true
                 )
+                inserter.send = send
+                return DictationTakeBinding(postProcessor: Self.dictationProcessor(for: target, pieces: pieces), inserter: inserter)
             }
         )
     }

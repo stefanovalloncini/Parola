@@ -67,6 +67,17 @@ struct KeystrokeTextInserter: TextInserter {
         up?.post(tap: .cghidEventTap)
     }
 
+    @MainActor
+    static func pressReturn() {
+        let source = CGEventSource(stateID: .combinedSessionState)
+        for keyDown in [true, false] {
+            let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Return), keyDown: keyDown)
+            event?.flags = []
+            SyntheticKeyEvent.mark(event)
+            event?.post(tap: .cghidEventTap)
+        }
+    }
+
     nonisolated static func events(for units: [UInt16]) -> (down: CGEvent?, up: CGEvent?) {
         let source = CGEventSource(stateID: .combinedSessionState)
         var buffer = units

@@ -751,6 +751,16 @@ final class AppModel {
             defaults.set(dictationSounds, for: .dictationSounds)
         }
     }
+    var dictationPressesReturn: Bool = SettingKey.dictationPressesReturn.defaultBool {
+        didSet {
+            defaults.set(dictationPressesReturn, for: .dictationPressesReturn)
+        }
+    }
+    var dictationEndWordSends: Bool = SettingKey.dictationEndWordSends.defaultBool {
+        didSet {
+            defaults.set(dictationEndWordSends, for: .dictationEndWordSends)
+        }
+    }
     /// Plays one of the dictation sounds and says how long it lasts. Test mode clears it; a test stubs it to count the plays.
     @ObservationIgnored var dictationSoundPlayer: (@MainActor (DictationSound) -> TimeInterval)? = { sound in
         guard let played = NSSound(named: sound.systemName) else { return 0 }
@@ -1808,6 +1818,8 @@ final class AppModel {
         self.dictationPasteDelayMs = defaults.int(.dictationPasteDelayMs)
         self.dictationMatchesKeyboardLanguage = defaults.bool(.dictationMatchesKeyboardLanguage)
         self.dictationSounds = defaults.bool(.dictationSounds)
+        self.dictationPressesReturn = defaults.bool(.dictationPressesReturn)
+        self.dictationEndWordSends = defaults.bool(.dictationEndWordSends)
         self.dictationContextSelection = defaults.bool(.dictationContextSelection)
         self.dictationContextClipboard = defaults.bool(.dictationContextClipboard)
         self.dictationContextScreen = defaults.bool(.dictationContextScreen)

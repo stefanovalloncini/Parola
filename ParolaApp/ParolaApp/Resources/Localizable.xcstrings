@@ -93513,6 +93513,122 @@
           }
         }
       }
+    },
+    "Press Return after inserting": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Einfügen Zeilenschalter drücken"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsar Retorno tras insertar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuyer sur Retour après l’insertion"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premi A capo dopo l’inserimento"
+          }
+        }
+      }
+    },
+    "Presses Return once the text is in, to send a message or run a command.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drückt den Zeilenschalter, sobald der Text eingefügt ist, um eine Nachricht zu senden oder einen Befehl auszuführen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa Retorno cuando el texto ya está insertado, para enviar un mensaje o ejecutar un comando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuie sur Retour une fois le texte inséré, pour envoyer un message ou lancer une commande."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preme A capo quando il testo è inserito, per inviare un messaggio o eseguire un comando."
+          }
+        }
+      }
+    },
+    "End word sends": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlusswort sendet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palabra final para enviar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mot final pour envoyer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola finale per inviare"
+          }
+        }
+      }
+    },
+    "End a dictation with “send” to press Return after the text. The word is left out. It also works with “invia”, “enviar”, “envoyer” and “senden”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beende das Diktat mit „senden“, um nach dem Text den Zeilenschalter zu drücken. Das Wort wird nicht eingefügt. Es geht auch mit „send“, „invia“, „enviar“ und „envoyer“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina el dictado con «enviar» para pulsar Retorno tras el texto. La palabra no se inserta. También funciona con «send», «invia», «envoyer» y «senden»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminez la dictée par « envoyer » pour appuyer sur Retour après le texte. Le mot n’est pas inséré. Fonctionne aussi avec « send », « invia », « enviar » et « senden »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina la dettatura con “invia” per premere A capo dopo il testo. La parola non viene inserita. Funziona anche con “send”, “enviar”, “envoyer” e “senden”."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

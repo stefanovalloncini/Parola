@@ -194,6 +194,67 @@ struct DictationTargetTests {
         #expect(TextInsertionError.targetChanged.errorDescription == "Copied: you switched apps")
     }
 
+    private func sendingInserter(_ landed: Landed, send: DictationSend, presses: Landed, frontmost: Int32 = 41) -> TargetedTextInserter {
+        var inserter = TargetedTextInserter(base: Recording(landed: landed), target: DictationTarget(processID: 41))
+        inserter.frontmostProcessID = { frontmost }
+        inserter.focusRefusesText = { _ in false }
+        inserter.pasteboardName = freshPasteboard().name
+        inserter.sleep = { _ in }
+        inserter.send = send
+        inserter.pressReturn = { presses.add("return") }
+        return inserter
+    }
+
+    @Test("a take ending in a send word lands without it and presses Return once; without the switch the word stays")
+    func endWordSends() async throws {
+        let landed = Landed(), presses = Landed()
+        try await sendingInserter(landed, send: DictationSend(endWordSends: true), presses: presses).insert("See you at eight. Send.")
+        #expect(landed.texts == ["See you at eight."])
+        #expect(presses.texts == ["return"])
+
+        let plain = Landed(), none = Landed()
+        try await sendingInserter(plain, send: DictationSend(), presses: none).insert("See you at eight. Send.")
+        #expect(plain.texts == ["See you at eight. Send."])
+        #expect(none.texts.isEmpty)
+    }
+
+    @Test("Press Return after inserting presses it after every take, and a send word alone presses it with nothing typed")
+    func pressesReturnAfterEveryTake() async throws {
+        let landed = Landed(), presses = Landed()
+        try await sendingInserter(landed, send: DictationSend(pressesReturn: true), presses: presses).insert("ls -la")
+        #expect(landed.texts == ["ls -la"])
+        #expect(presses.texts == ["return"])
+
+        let alone = Landed(), alonePresses = Landed()
+        try await sendingInserter(alone, send: DictationSend(endWordSends: true), presses: alonePresses).insert("Invia!")
+        #expect(alone.texts.isEmpty)
+        #expect(alonePresses.texts == ["return"])
+    }
+
+    @Test("a take whose app changed presses no Return")
+    func switchedAppPressesNoReturn() async {
+        let landed = Landed(), presses = Landed()
+        let inserter = sendingInserter(landed, send: DictationSend(pressesReturn: true, endWordSends: true), presses: presses, frontmost: 99)
+        await #expect(throws: TextInsertionError.self) { try await inserter.insert("hello send") }
+        #expect(presses.texts.isEmpty)
+    }
+
+    @Test("the send word is found at the very end only, whole, in any case and before any punctuation")
+    func endWordStrip() {
+        #expect(DictationSend.strippingEndWord("Hello there, send") == "Hello there")
+        #expect(DictationSend.strippingEndWord("Hello there SEND!") == "Hello there")
+        #expect(DictationSend.strippingEndWord("Ci vediamo alle otto. Invia.") == "Ci vediamo alle otto.")
+        #expect(DictationSend.strippingEndWord("Nos vemos, enviar…") == "Nos vemos")
+        #expect(DictationSend.strippingEndWord("À ce soir envoyer") == "À ce soir")
+        #expect(DictationSend.strippingEndWord("Bis später senden.") == "Bis später")
+        #expect(DictationSend.strippingEndWord("send") == "")
+        #expect(DictationSend.strippingEndWord("Send it to Anna") == nil)
+        #expect(DictationSend.strippingEndWord("Please resend") == nil)
+        #expect(DictationSend.strippingEndWord("Lo l'invia") == nil)
+        #expect(DictationSend.strippingEndWord("Sent") == nil)
+        #expect(DictationSend.strippingEndWord("") == nil)
+    }
+
     @Test("the cleanup prompt follows the take's own app, not the one in front")
     func promptFollowsTheTarget() async {
         let mail = Prompt(name: "Mail", instructions: "mail")
