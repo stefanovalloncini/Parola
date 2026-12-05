@@ -105,9 +105,10 @@ enum SettingKey: String, CaseIterable, Sendable {
     case liveCaptionsSource
     case liveTextModel
 
-    // MARK: - Snippets, Corrections, Translation
+    // MARK: - Snippets, Words, Translation
     case snippets
     case dictationCorrectionsEnabled
+    case wordRules
     case correctionRules
     case translate
     case translationSideBySide
@@ -144,7 +145,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case whisperSamplingCandidates
     case cloudTranscriptionService
 
-    // MARK: - Ignored Segments and Find & Replace
+    // MARK: - Ignored Segments
     case ignoredSegmentRules
     case findReplaceRules
 
@@ -390,8 +391,9 @@ extension SettingKey {
         case .liveTextModel: .string("", .pane(.liveCaptions, also: .recordMeetings)) { $0.liveTextModelRaw = try $1.settingString() }
 
         case .snippets: .owner(.pane(.snippets), survives: true)
-        case .dictationCorrectionsEnabled: .bool(true, .pane(.corrections)) { $0.dictationCorrectionsEnabled = try $1.settingBool() }
-        case .correctionRules: .owner(.pane(.corrections), survives: true)
+        case .dictationCorrectionsEnabled: .bool(true, .pane(.words)) { $0.dictationCorrectionsEnabled = try $1.settingBool() }
+        case .wordRules: .owner(.pane(.words), survives: true)
+        case .correctionRules: .owner(.pane(.words), survives: true)
         case .translate: .bool(false, .pane(.translation)) { $0.translate = try $1.settingBool() }
         case .translationSideBySide: .bool(true, .pane(.translation)) { $0.translationSideBySide = try $1.settingBool() }
         case .autoTranslate: .bool(false, .pane(.translation)) { $0.autoTranslate = try $1.settingBool() }
@@ -453,7 +455,7 @@ extension SettingKey {
         case .cloudTranscriptionService: .string("", .pane(.transcriptionDefaults))
 
         case .ignoredSegmentRules: .owner(.pane(.ignoredSegments))
-        case .findReplaceRules: .owner(.pane(.findReplace), survives: true)
+        case .findReplaceRules: .owner(.pane(.words), survives: true)
 
         case .exportPresets: .owner(.pane(.exportFormats), survives: true)
         case .subtitleCaptionLength: .string(CaptionLength.none.rawValue, .pane(.exportFormats))

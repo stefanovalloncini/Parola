@@ -7,15 +7,19 @@ public struct TranscriptPostProcessor: Sendable, Hashable {
     public var ignoredRules: [IgnoredSegmentRule]
     public var findReplaceRules: [FindReplaceRule]
     public var removesHesitations: Bool
+    /// Counts each find and replace rule that changes a segment.
+    public var hits: WordRuleHits?
 
     public init(
         ignoredRules: [IgnoredSegmentRule] = [],
         findReplaceRules: [FindReplaceRule] = [],
-        removesHesitations: Bool = false
+        removesHesitations: Bool = false,
+        hits: WordRuleHits? = nil
     ) {
         self.ignoredRules = ignoredRules
         self.findReplaceRules = findReplaceRules
         self.removesHesitations = removesHesitations
+        self.hits = hits
     }
 
     /// What a surface with no user rules of its own applies: the CLI and the MCP server.
@@ -24,7 +28,7 @@ public struct TranscriptPostProcessor: Sendable, Hashable {
     public func apply(_ transcript: Transcript) -> Transcript {
         var out = transcript
         out.segments = IgnoredSegments.apply(rules: ignoredRules, to: out.segments)
-        out.segments = GlobalFindReplace.apply(rules: findReplaceRules, to: out.segments)
+        out.segments = GlobalFindReplace.apply(rules: findReplaceRules, to: out.segments, hits: hits)
         if removesHesitations {
             out.segments = HesitationFilter.apply(to: out.segments, language: out.language)
         }

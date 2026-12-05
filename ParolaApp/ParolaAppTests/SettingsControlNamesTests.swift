@@ -33,13 +33,12 @@ struct SettingsControlNamesTests {
         case .liveCaptions: LiveCaptionsPane()
         case .dictation: DictationPane()
         case .snippets: SnippetsPane()
-        case .corrections: CorrectionsPane()
+        case .words: WordsPane()
         case .transcriptionDefaults: TranscriptionDefaultsPane()
         case .translation: TranslationPane()
         case .readAloud: ReadAloudPane()
         case .people: PeoplePane()
         case .ignoredSegments: IgnoredSegmentsPane()
-        case .findReplace: FindReplacePane()
         case .exportFormats: ExportFormatsPane()
         case .batchExport: BatchExportSettingsPane()
         case .autoExport: AutoExportPane()
@@ -59,8 +58,7 @@ struct SettingsControlNamesTests {
             sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock()
         ))
         model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "uh")]
-        model.findReplaceRules = [FindReplaceRule(find: "magazzino", replace: "deposito")]
-        model.correctionRules = [CorrectionRule(from: "github", to: "GitHub")]
+        model.wordRules = [FindReplaceRule(find: "magazzino", replace: "deposito")]
         model.snippets = [Snippet(trigger: "brb", replacement: "be right back")]
         model.setDestinations([.obsidianFolder(ObsidianVaultFolderDestination(
             name: "Vault", autoSend: false, vaultBookmark: Data([0x01]), vaultPath: "/tmp/parola-settings-names/Vault"

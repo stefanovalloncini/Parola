@@ -53,12 +53,12 @@ extension ParolaAutomationServer {
                 handler: { args, ctx in
                     var paneVisible = true
                     if let pane = try args.optionalString("pane"), !pane.isEmpty {
-                        guard let route = SettingsRoute(rawValue: pane) else {
+                        guard let route = SettingsRoute(resolving: pane) else {
                             throw AutomationError.invalidArgs(field: "pane", reason: "unknown settings pane: \(pane)")
                         }
                         paneVisible = route.isVisible(features: ctx.model.features)
                         if paneVisible {
-                            ctx.model.settingsPane = pane
+                            ctx.model.settingsPane = route.rawValue
                         }
                     }
                     NSApp.activate(ignoringOtherApps: true)
@@ -160,13 +160,13 @@ extension ParolaAutomationServer {
                             throw AutomationError.invalidArgs(field: "route", reason: "unknown route: settings")
                         }
                         if !pane.isEmpty {
-                            guard let settingsRoute = SettingsRoute(rawValue: pane) else {
+                            guard let settingsRoute = SettingsRoute(resolving: pane) else {
                                 throw AutomationError.invalidArgs(field: "pane", reason: "unknown settings pane: \(pane)")
                             }
                             guard settingsRoute.isVisible(features: ctx.model.features) else {
                                 throw AutomationError.invalidArgs(field: "pane", reason: "settings pane hidden in this deployment: \(pane)")
                             }
-                            ctx.model.settingsPane = pane
+                            ctx.model.settingsPane = settingsRoute.rawValue
                         }
                         ctx.model.settingsRoutePreview = true
                         return .object(["route": .string("settings"), "pane": .string(ctx.model.settingsPane)])

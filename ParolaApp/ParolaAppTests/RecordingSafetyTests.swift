@@ -171,7 +171,7 @@ extension TranscriberMockSuites {
         @Test("an interrupted take is saved finished and post-processed, like a stopped one")
         func interruptedTakeIsFinished() async throws {
             let model = makeModel()
-            model.findReplaceRules = [FindReplaceRule(find: "magazzino", replace: "deposito")]
+            model.wordRules = [FindReplaceRule(find: "magazzino", replace: "deposito")]
             model.liveSegments = [
                 TranscriptSegment(id: 0, start: 0, end: 2, text: "Non so perchè il magazzino"),
                 TranscriptSegment(id: 1, start: 2.2, end: 4, text: "è rimasto vuoto."),

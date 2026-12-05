@@ -289,18 +289,6 @@ struct ReloadSettingsTests {
         #expect(model.snippets.isEmpty)
     }
 
-    @Test("reloading clears in-memory correction rules once the defaults key is gone")
-    func correctionRulesResetWhenKeyAbsent() {
-        let defaults = temporaryDefaults()
-        let model = makeModel(defaults)
-        model.correctionRules = [CorrectionRule(from: "teh", to: "the")]
-
-        defaults.removeObject(forKey: AppModel.correctionRulesDefaultsKey)
-        model.loadCorrectionRules()
-
-        #expect(model.correctionRules.isEmpty)
-    }
-
     @Test("reloading clears in-memory auto-export rules once the defaults key is gone")
     func autoExportRulesResetWhenKeyAbsent() {
         let defaults = temporaryDefaults()

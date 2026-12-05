@@ -55,16 +55,8 @@ extension AppModel {
         writeJSON(ignoredSegmentRules, for: .ignoredSegmentRules)
     }
 
-    func loadFindReplaceRules() {
-        findReplaceRules = TranscriptRules.findReplaceRules(from: defaults)
-    }
-
-    func saveFindReplaceRules() {
-        writeJSON(findReplaceRules, for: .findReplaceRules)
-    }
-
     var transcriptPostProcessor: TranscriptPostProcessor {
-        TranscriptPostProcessor(ignoredRules: ignoredSegmentRules, findReplaceRules: findReplaceRules)
+        TranscriptPostProcessor(ignoredRules: ignoredSegmentRules, findReplaceRules: transcriptWordRules, hits: wordRuleHits)
     }
 
     func postProcess(_ transcript: Transcript) -> Transcript {

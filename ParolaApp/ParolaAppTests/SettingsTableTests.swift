@@ -44,7 +44,7 @@ struct SettingsTableTests {
         "inputDeviceUID", "inputDeviceOrder", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
         "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         "liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel",
-        "snippets", "dictationCorrectionsEnabled", "correctionRules",
+        "snippets", "dictationCorrectionsEnabled", "wordRules", "correctionRules",
         "translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules",
         "readAloudVoices", "readAloudRate",
         "showMostUsedPeople", "voiceRecognitionEnabled",
@@ -77,7 +77,7 @@ struct SettingsTableTests {
     ]
 
     private static let keptOutsideTheTable = [
-        "didMigrateSlateAccentToSage", "didKeepF5DictationKey", "showMenuBarExtra", "hasSeenWelcome",
+        "didMigrateSlateAccentToSage", "didKeepF5DictationKey", "didMoveToWordList", "showMenuBarExtra", "hasSeenWelcome",
         "parola.modelsStoragePath", "readAloudVoiceSpeeds", "readAloudSupertonicAcknowledged",
         "inspectorVisible", "inspectorForcedAtNarrowWidth", "sidebarFoldedByTake", "batch.exportPaneVisible", "chat.searchExpanded",
     ]
@@ -116,7 +116,7 @@ struct SettingsTableTests {
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
         ],
         .snippets: ["snippets"],
-        .corrections: ["dictationCorrectionsEnabled", "correctionRules"],
+        .words: ["dictationCorrectionsEnabled", "wordRules", "correctionRules", "findReplaceRules"],
         .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules"],
         .readAloud: ["readAloudVoices", "readAloudRate"],
         .people: ["showMostUsedPeople", "voiceRecognitionEnabled"],
@@ -126,7 +126,6 @@ struct SettingsTableTests {
             "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates", "cloudTranscriptionService",
         ],
         .ignoredSegments: ["ignoredSegmentRules"],
-        .findReplace: ["findReplaceRules"],
         .exportFormats: ["exportPresets", "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme"],
         .batchExport: [
             "batchExportPresets", "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps",
@@ -151,8 +150,7 @@ struct SettingsTableTests {
             "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationPressesReturn", "dictationEndWordSends", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen", "dictationContextField", "dictationContextFieldOnline", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "dictationHUDSpots",
         ],
         .snippets: [],
-        .corrections: ["dictationCorrectionsEnabled"],
-        .findReplace: [],
+        .words: ["dictationCorrectionsEnabled"],
         .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine"],
         .exportFormats: ["subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme"],
         .autoExport: ["autoExportRecording", "autoExportSummary", "autoExportDocument"],
@@ -213,8 +211,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 178)
-        #expect(expected.count == 167)
+        #expect(Self.tableKeys.count == 179)
+        #expect(expected.count == 168)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -370,13 +368,13 @@ struct SettingsTableTests {
     }()
 
     private static let launchStoresOwnerKeys = [
-        "snippets", "correctionRules", "ignoredSegmentRules", "findReplaceRules", "exportPresets",
+        "snippets", "wordRules", "ignoredSegmentRules", "exportPresets",
         "batchExportPresets", "autoExportRules", "destinations", "aiServices", "languageModelSelection", "summaryOptions",
         "inputDeviceOrder",
     ]
 
     private static let launchLeavesUnstored = [
-        "watchedFolders", "meetingDetectorEnabled", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers",
+        "correctionRules", "findReplaceRules", "watchedFolders", "meetingDetectorEnabled", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers",
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps", "readAloudVoices",
         "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps", "batchExportFormatOptions",
         "autoExportFolder", "remoteAIAcknowledged", "playbackRate",

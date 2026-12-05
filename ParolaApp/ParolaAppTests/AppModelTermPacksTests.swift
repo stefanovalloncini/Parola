@@ -24,7 +24,7 @@ struct AppModelTermPacksTests {
     @Test("importing a term pack appends its rules to find/replace")
     func importMergesRules() async throws {
         let model = makeModel()
-        model.findReplaceRules = []
+        model.wordRules = []
         let url = try writePack(TermPack(
             name: "Test",
             locale: "en",
@@ -37,8 +37,8 @@ struct AppModelTermPacksTests {
 
         await model.importTermPack(from: url)
 
-        let allEnabled = model.findReplaceRules.allSatisfy { $0.enabled }
-        #expect(model.findReplaceRules.map(\.find) == ["kubernetes", "postgres"])
+        let allEnabled = model.wordRules.allSatisfy { $0.enabled }
+        #expect(model.wordRules.map(\.find) == ["kubernetes", "postgres"])
         #expect(allEnabled)
         #expect(model.phase != .failed(message: ""))
     }
@@ -46,7 +46,7 @@ struct AppModelTermPacksTests {
     @Test("importing a term pack skips rules already present")
     func importDeduplicates() async throws {
         let model = makeModel()
-        model.findReplaceRules = [FindReplaceRule(find: "swift", replace: "Swift")]
+        model.wordRules = [FindReplaceRule(find: "swift", replace: "Swift")]
         let url = try writePack(TermPack(
             name: "Test",
             locale: "en",
@@ -59,13 +59,13 @@ struct AppModelTermPacksTests {
 
         await model.importTermPack(from: url)
 
-        #expect(model.findReplaceRules.map(\.find) == ["swift", "xcode"])
+        #expect(model.wordRules.map(\.find) == ["swift", "xcode"])
     }
 
     @Test("importing a pack with empty finds drops those rules")
     func importDropsEmptyFinds() async throws {
         let model = makeModel()
-        model.findReplaceRules = []
+        model.wordRules = []
         let url = try writePack(TermPack(
             name: "Test",
             locale: "en",
@@ -78,7 +78,7 @@ struct AppModelTermPacksTests {
 
         await model.importTermPack(from: url)
 
-        #expect(model.findReplaceRules.map(\.find) == ["redis"])
+        #expect(model.wordRules.map(\.find) == ["redis"])
     }
 
     @Test("importing from a missing file reports a failure")
@@ -133,10 +133,10 @@ struct AppModelTermPacksTests {
         try #require(BundledTermPacks.load(identifier) != nil, "bundled term pack resource unavailable in this host")
 
         let model = makeModel()
-        model.findReplaceRules = []
+        model.wordRules = []
         model.importBundledTermPack(named: identifier)
 
-        #expect(model.findReplaceRules.isEmpty == false)
+        #expect(model.wordRules.isEmpty == false)
         guard case .failed = model.phase else { return }
         Issue.record("import of a present bundled pack should not fail")
     }
@@ -160,13 +160,13 @@ struct AppModelRuleListImportTests {
     @Test("a list file previews first and changes nothing")
     func previews() async throws {
         let model = makeModel()
-        model.findReplaceRules = []
+        model.wordRules = []
         let url = try write("cat,dog\nfoo,bar\n# c\n", named: "list.csv")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
         await model.importRulesFile(from: url)
 
-        #expect(model.findReplaceRules.isEmpty)
+        #expect(model.wordRules.isEmpty)
         #expect(model.pendingRuleImport?.newRuleCount == 2)
         #expect(model.pendingRuleImport?.skippedLines == 1)
         #expect(model.pendingRuleImport?.fileName == "list.csv")
@@ -175,7 +175,7 @@ struct AppModelRuleListImportTests {
     @Test("the preview count leaves out rules already present")
     func previewExcludesDuplicates() async throws {
         let model = makeModel()
-        model.findReplaceRules = [FindReplaceRule(find: "cat", replace: "dog", wholeWord: true)]
+        model.wordRules = [FindReplaceRule(find: "cat", replace: "dog", wholeWord: true)]
         let url = try write("cat -> dog\nfoo -> bar", named: "list.txt")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
@@ -187,7 +187,7 @@ struct AppModelRuleListImportTests {
     @Test("a list that adds nothing says so")
     func nothingToImport() async throws {
         let model = makeModel()
-        model.findReplaceRules = [FindReplaceRule(find: "cat", replace: "dog", wholeWord: true)]
+        model.wordRules = [FindReplaceRule(find: "cat", replace: "dog", wholeWord: true)]
         let url = try write("cat,dog", named: "list.csv")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
@@ -200,7 +200,7 @@ struct AppModelRuleListImportTests {
     @Test("the zero case still reports skipped lines")
     func nothingToImportShowsSkipped() async throws {
         let model = makeModel()
-        model.findReplaceRules = [FindReplaceRule(find: "cat", replace: "dog", wholeWord: true)]
+        model.wordRules = [FindReplaceRule(find: "cat", replace: "dog", wholeWord: true)]
         let url = try write("cat,dog\nbroken\n", named: "list.csv")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
@@ -212,7 +212,7 @@ struct AppModelRuleListImportTests {
     @Test("confirming merges whole-word rules")
     func confirm() async throws {
         let model = makeModel()
-        model.findReplaceRules = []
+        model.wordRules = []
         let url = try write("cat,dog", named: "list.csv")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
@@ -220,14 +220,14 @@ struct AppModelRuleListImportTests {
         model.confirmRuleImport()
 
         #expect(model.pendingRuleImport == nil)
-        #expect(model.findReplaceRules.map(\.find) == ["cat"])
-        #expect(model.findReplaceRules.first?.wholeWord == true)
+        #expect(model.wordRules.map(\.find) == ["cat"])
+        #expect(model.wordRules.first?.wholeWord == true)
     }
 
     @Test("cancelling leaves the rules unchanged")
     func cancel() async throws {
         let model = makeModel()
-        model.findReplaceRules = []
+        model.wordRules = []
         let url = try write("cat,dog", named: "list.csv")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
@@ -235,13 +235,13 @@ struct AppModelRuleListImportTests {
         model.cancelRuleImport()
 
         #expect(model.pendingRuleImport == nil)
-        #expect(model.findReplaceRules.isEmpty)
+        #expect(model.wordRules.isEmpty)
     }
 
     @Test("a JSON pack merges straight away, without a preview")
     func jsonUnchanged() async throws {
         let model = makeModel()
-        model.findReplaceRules = []
+        model.wordRules = []
         let pack = TermPack(name: "T", locale: "en", rules: [TermPackRule(find: "redis", replace: "Redis")])
         let url = try write(String(decoding: try TermPackIO.encode(pack), as: UTF8.self), named: "pack.json")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -249,7 +249,7 @@ struct AppModelRuleListImportTests {
         await model.importRulesFile(from: url)
 
         #expect(model.pendingRuleImport == nil)
-        #expect(model.findReplaceRules.map(\.find) == ["redis"])
+        #expect(model.wordRules.map(\.find) == ["redis"])
     }
 
     @Test("a file that isn't UTF-8 fails the import")

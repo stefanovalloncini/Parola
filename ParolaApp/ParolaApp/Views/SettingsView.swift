@@ -9,7 +9,7 @@ struct SettingsView: View {
     private var route: Binding<SettingsRoute> {
         Binding(
             get: {
-                let stored = SettingsRoute(rawValue: model.settingsPane) ?? .general
+                let stored = SettingsRoute(resolving: model.settingsPane) ?? .general
                 return stored.isVisible(features: model.features) ? stored : .general
             },
             set: {
@@ -45,8 +45,8 @@ struct SettingsView: View {
 
 enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     case general, customization, watchedFolders, recordMeetings, shortcuts
-    case microphone, liveCaptions, dictation, snippets, corrections
-    case localModels, transcriptionDefaults, translation, readAloud, people, ignoredSegments, findReplace
+    case microphone, liveCaptions, dictation, snippets, words
+    case localModels, transcriptionDefaults, translation, readAloud, people, ignoredSegments
     case exportFormats, batchExport, autoExport, sendTo, integrations
     case aiServices, prompts
     case automation
@@ -54,6 +54,14 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     case advanced
 
     var id: String { rawValue }
+
+    /// A pane by its stored or linked name; the two lists the word list replaced open it.
+    init?(resolving name: String) {
+        switch name {
+        case "corrections", "findReplace": self = .words
+        default: self.init(rawValue: name)
+        }
+    }
 
     private var meta: SettingsRouteMeta { SettingsRouteMeta.table[self]! }
 
@@ -66,7 +74,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
 
     func isVisible(features: FeatureSet) -> Bool {
         switch self {
-        case .dictation, .snippets, .corrections:
+        case .dictation, .snippets:
             return features.isEnabled(.dictation)
         case .recordMeetings: return features.isEnabled(.meetings)
         case .liveCaptions: return features.isEnabled(.liveCaptions)
@@ -118,14 +126,13 @@ private struct SettingsRouteMeta {
         .liveCaptions: SettingsRouteMeta(titleKey: "Live Captions", summaryKey: "Captions of what you say or what your Mac plays, in a floating window.", symbol: "captions.bubble", scope: .liveCaptions),
         .dictation: SettingsRouteMeta(titleKey: "Dictation", summaryKey: "The hotkey that turns speech into text in any app.", symbol: DS.categorySymbol(for: .dictation), scope: .dictation),
         .snippets: SettingsRouteMeta(titleKey: "Snippets", summaryKey: "Short triggers that expand into longer text while you dictate.", symbol: "text.append", scope: .snippets),
-        .corrections: SettingsRouteMeta(titleKey: "Corrections", summaryKey: "Word replacements applied to dictated text after each take.", symbol: "text.badge.checkmark", scope: .corrections),
+        .words: SettingsRouteMeta(titleKey: "Words", summaryKey: "Words Parola replaces as you dictate, in transcripts, or both, and the ones the speech model hears first.", symbol: "text.badge.checkmark", scope: .words),
         .localModels: SettingsRouteMeta(titleKey: "Local Models", summaryKey: "Speech models on this Mac, and the space they take up.", symbol: DS.Symbol.speechModel, scope: nil),
         .transcriptionDefaults: SettingsRouteMeta(titleKey: "Transcription Defaults", summaryKey: "The model and language new transcriptions start with.", symbol: DS.categorySymbol(for: .transcription), scope: .transcriptionDefaults),
         .translation: SettingsRouteMeta(titleKey: "Translation", summaryKey: "How Parola translates a transcript, and how it shows the result.", symbol: DS.Symbol.translation, scope: .translation),
         .readAloud: SettingsRouteMeta(titleKey: "Settings.Route.ReadAloud", summaryKey: "The voice Parola reads with, one for each language.", symbol: DS.Symbol.readAloud, scope: .readAloud),
         .people: SettingsRouteMeta(titleKey: "People", summaryKey: "The speakers you name, the colour each one wears, and where they show up.", symbol: DS.Symbol.people, scope: .people),
         .ignoredSegments: SettingsRouteMeta(titleKey: "Ignored Segments", summaryKey: "Segments dropped from a transcript when the text matches a pattern.", symbol: "line.3.horizontal.decrease", scope: .ignoredSegments),
-        .findReplace: SettingsRouteMeta(titleKey: "Find & Replace", summaryKey: "Substitutions applied to every transcript before it's saved.", symbol: "text.magnifyingglass", scope: .findReplace),
         .exportFormats: SettingsRouteMeta(titleKey: "Export Presets", summaryKey: "The named exports Parola can write, and what each one puts in the file.", symbol: DS.Symbol.export, scope: .exportFormats),
         .batchExport: SettingsRouteMeta(titleKey: "Batch Export", summaryKey: "What happens to files exported from a batch run.", symbol: DS.Symbol.queue, scope: .batchExport),
         .autoExport: SettingsRouteMeta(titleKey: "Auto-Export", summaryKey: "Rules that write a transcript to disk as soon as it's ready.", symbol: "doc.badge.gearshape", scope: .autoExport),
@@ -152,9 +159,9 @@ enum SettingsSidebarCatalog {
         [
             SidebarGroup(id: "start", titleKey: "Settings.Group.App", routes: [.general, .customization, .shortcuts, .updates]),
             SidebarGroup(id: "capture", titleKey: "Settings.Group.Capture", routes: [.microphone, .recordMeetings, .liveCaptions]),
-            SidebarGroup(id: "dictation", titleKey: "Settings.Group.Dictation", routes: [.dictation, .snippets, .corrections]),
+            SidebarGroup(id: "dictation", titleKey: "Settings.Group.Dictation", routes: [.dictation, .snippets, .words]),
             SidebarGroup(id: "sources", titleKey: "Settings.Group.Sources", routes: [.watchedFolders, .integrations]),
-            SidebarGroup(id: "transcription", titleKey: "Settings.Group.Transcription", routes: [.localModels, .transcriptionDefaults, .translation, .readAloud, .people, .ignoredSegments, .findReplace]),
+            SidebarGroup(id: "transcription", titleKey: "Settings.Group.Transcription", routes: [.localModels, .transcriptionDefaults, .translation, .readAloud, .people, .ignoredSegments]),
             SidebarGroup(id: "export", titleKey: "Settings.Group.Export", routes: [.exportFormats, .batchExport, .autoExport, .sendTo]),
             SidebarGroup(id: "ai", titleKey: "Settings.Group.AI", routes: [.aiServices, .prompts]),
             SidebarGroup(id: "automation", titleKey: "Settings.Group.Automation", routes: [.automation]),
@@ -281,14 +288,13 @@ extension SettingsRoute {
         case .liveCaptions: LiveCaptionsPane()
         case .dictation: DictationPane()
         case .snippets: SnippetsPane()
-        case .corrections: CorrectionsPane()
+        case .words: WordsPane()
         case .localModels: ModelsSettingsPane()
         case .transcriptionDefaults: TranscriptionDefaultsPane()
         case .translation: TranslationPane()
         case .readAloud: ReadAloudPane()
         case .people: PeoplePane()
         case .ignoredSegments: IgnoredSegmentsPane()
-        case .findReplace: FindReplacePane()
         case .exportFormats: ExportFormatsPane()
         case .batchExport: BatchExportSettingsPane()
         case .autoExport: AutoExportPane()

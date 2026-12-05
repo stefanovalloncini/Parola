@@ -17,7 +17,7 @@ struct SettingsPaneScopeTests {
     @Test("labels map to their display strings")
     func labelMapping() {
         #expect(SettingsPaneScope.general.label == "General")
-        #expect(SettingsPaneScope.findReplace.label == "Find & Replace")
+        #expect(SettingsPaneScope.words.label == "Words")
         #expect(SettingsPaneScope.automation.label == "MCP & Automation")
         #expect(SettingsPaneScope.autoExport.label == "Auto-Export")
     }
@@ -123,11 +123,11 @@ struct SettingsPaneScopeTests {
 
     @Test("a pane that holds only a list people made has no Reset to Defaults")
     func listPanesHaveNoReset() {
-        let lists: [SettingsPaneScope] = [.watchedFolders, .snippets, .findReplace, .sendTo]
+        let lists: [SettingsPaneScope] = [.watchedFolders, .snippets, .sendTo]
         for scope in lists {
             #expect(scope.resetKeys(features: .all).isEmpty, "\(scope.rawValue) still offers a reset")
         }
-        #expect(SettingsPaneScope.corrections.resetKeys(features: .all) == ["dictationCorrectionsEnabled"])
+        #expect(SettingsPaneScope.words.resetKeys(features: .all) == ["dictationCorrectionsEnabled"])
         #expect(SettingsPaneScope.ignoredSegments.resetKeys(features: .all) == ["ignoredSegmentRules"])
         #expect(SettingsPaneScope.autoExport.resetKeys(features: .all) == ["autoExportRecording", "autoExportSummary", "autoExportDocument"])
         #expect(SettingsPaneScope.aiServices.resetKeys(features: .all) == ["languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode"])
@@ -190,7 +190,7 @@ struct SettingsResetServiceTests {
     @Test("a pane's reset leaves the folders, rules, presets, destinations and services people made")
     func resetKeepsUserLists() {
         let lists = [
-            "watchedFolders", "snippets", "correctionRules", "ignoredSegmentRules", "findReplaceRules",
+            "watchedFolders", "snippets", "wordRules", "correctionRules", "ignoredSegmentRules", "findReplaceRules",
             "exportPresets", "destinations", "aiServices", "autoExportRules", "autoExportFolder", "dictationPerAppOverridesJSON",
             "autoTranslateRules",
         ]

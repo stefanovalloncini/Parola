@@ -32,7 +32,7 @@ extension AppModel {
                 return ReplacementList.parse(text, fileExtension: url.pathExtension)
             }
             let pack = TermPack(name: url.lastPathComponent, locale: "", rules: list.rules)
-            let added = TermPackIO.merge(pack: pack, into: findReplaceRules).count - findReplaceRules.count
+            let added = TermPackIO.merge(pack: pack, into: wordRules).count - wordRules.count
             pendingRuleImport = PendingRuleImport(fileName: url.lastPathComponent, pack: pack, newRuleCount: added, skippedLines: list.skippedLines)
         } catch {
             phase = .failed(message: String(localized: "Couldn't import term pack: \(FailureText.message(for: error))"))
@@ -42,7 +42,7 @@ extension AppModel {
     func confirmRuleImport() {
         guard let pending = pendingRuleImport else { return }
         pendingRuleImport = nil
-        findReplaceRules = TermPackIO.merge(pack: pending.pack, into: findReplaceRules)
+        wordRules = TermPackIO.merge(pack: pending.pack, into: wordRules)
     }
 
     func cancelRuleImport() {
@@ -55,7 +55,7 @@ extension AppModel {
                 let data = try Data(contentsOf: url)
                 return try TermPackIO.decode(data)
             }
-            findReplaceRules = TermPackIO.merge(pack: pack, into: findReplaceRules)
+            wordRules = TermPackIO.merge(pack: pack, into: wordRules)
         } catch {
             phase = .failed(message: String(localized: "Couldn't import term pack: \(FailureText.message(for: error))"))
         }
@@ -66,7 +66,7 @@ extension AppModel {
             phase = .failed(message: "Bundled pack \(identifier) not found.")
             return
         }
-        findReplaceRules = TermPackIO.merge(pack: pack, into: findReplaceRules)
+        wordRules = TermPackIO.merge(pack: pack, into: wordRules)
     }
 
     func presentTermPackExporter() {
@@ -79,7 +79,7 @@ extension AppModel {
             do {
                 let locale = Locale.current.language.languageCode?.identifier ?? "en"
                 let pack = TermPackIO.pack(
-                    from: self.findReplaceRules.filter { !$0.find.isEmpty },
+                    from: self.wordRules.filter { !$0.find.isEmpty },
                     name: "Parola Terms (\(locale))",
                     locale: locale
                 )

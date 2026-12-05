@@ -1301,21 +1301,20 @@ final class AppModel {
     }
     var ignoredPhraseDraft: IgnoredPhraseDraft?
 
-    var findReplaceRules: [FindReplaceRule] = [] {
-        didSet { saveFindReplaceRules() }
+    /// The word list: corrections for dictation and find and replace rules for transcripts, in the order they run.
+    var wordRules: [FindReplaceRule] = [] {
+        didSet { saveWordRules() }
     }
+    @ObservationIgnored lazy var wordRuleHits = WordRuleHits { [weak self] in
+        Task { @MainActor in self?.scheduleWordRuleHitsSave() }
+    }
+    @ObservationIgnored var wordRuleHitsSave: Task<Void, Never>?
 
     var pendingRuleImport: PendingRuleImport?
 
     var snippets: [Snippet] = [] {
         didSet {
             saveSnippets()
-        }
-    }
-
-    var correctionRules: [CorrectionRule] = [] {
-        didSet {
-            saveCorrectionRules()
         }
     }
 
@@ -1926,9 +1925,8 @@ final class AppModel {
         loadExportPresets()
         loadBatchExportSelection()
         loadIgnoredSegmentRules()
-        loadFindReplaceRules()
+        loadWordRules()
         loadSnippets()
-        loadCorrectionRules()
         shortcuts.reload()
         isReloadingSettings = false
         Task { await liveCaptions?.setSource(chosenCaptionSource()) }
@@ -3360,9 +3358,8 @@ final class AppModel {
         loadExportPresets()
         loadBatchExportSelection()
         loadIgnoredSegmentRules()
-        loadFindReplaceRules()
+        loadWordRules()
         loadSnippets()
-        loadCorrectionRules()
         refreshModelList()
         Task {
             await refreshPeople()
@@ -3896,7 +3893,7 @@ final class AppModel {
             phase = .failed(message: "No subtitles found in \(fileURL.lastPathComponent).")
             return
         }
-        let processed = TranscriptPostProcessor(ignoredRules: [], findReplaceRules: findReplaceRules).apply(imported)
+        let processed = TranscriptPostProcessor(ignoredRules: [], findReplaceRules: transcriptWordRules, hits: wordRuleHits).apply(imported)
         let landing = Self.landingSignposter.beginInterval("install")
         defer { Self.landingSignposter.endInterval("install", landing) }
         clearDerivedArtifacts()

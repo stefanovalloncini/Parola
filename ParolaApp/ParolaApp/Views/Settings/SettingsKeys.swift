@@ -11,13 +11,12 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
     case liveCaptions
     case dictation
     case snippets
-    case corrections
+    case words
     case translation
     case readAloud
     case people
     case transcriptionDefaults
     case ignoredSegments
-    case findReplace
     case exportFormats
     case batchExport
     case autoExport
@@ -42,13 +41,12 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .liveCaptions: return "Live Captions"
         case .dictation: return "Dictation"
         case .snippets: return "Snippets"
-        case .corrections: return "Corrections"
+        case .words: return "Words"
         case .translation: return "Translation"
         case .readAloud: return "Read Aloud"
         case .people: return "People"
         case .transcriptionDefaults: return "Transcription Defaults"
         case .ignoredSegments: return "Ignored Segments"
-        case .findReplace: return "Find & Replace"
         case .exportFormats: return "Export Presets"
         case .batchExport: return "Batch Export"
         case .autoExport: return "Auto-Export"
@@ -73,13 +71,12 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .liveCaptions: return String(localized: "Live Captions")
         case .dictation: return String(localized: "Dictation")
         case .snippets: return String(localized: "Snippets")
-        case .corrections: return String(localized: "Corrections")
+        case .words: return String(localized: "Words")
         case .translation: return String(localized: "Translation")
         case .readAloud: return String(localized: "Settings.Route.ReadAloud")
         case .people: return String(localized: "People")
         case .transcriptionDefaults: return String(localized: "Transcription Defaults")
         case .ignoredSegments: return String(localized: "Ignored Segments")
-        case .findReplace: return String(localized: "Find & Replace")
         case .exportFormats: return String(localized: "Export Presets")
         case .batchExport: return String(localized: "Batch Export")
         case .autoExport: return String(localized: "Auto-Export")
@@ -105,13 +102,12 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .liveCaptions: return ["captions", "translate", "live", "appearance", "style", "size", "opacity", "cinema", "aspetto", "stile", "dimensione", "opacità"]
         case .dictation: return ["model", "hotkey", "f5", "push to talk", "toggle", "indicator", "notch", "overlay", "cleanup", "workflows", "per-app", "hud", "opacity", "context", "clipboard", "screen", "ocr", "paste delay", "self-corrections", "url rule", "keyboard language", "language", "sound", "sounds", "chime", "history", "recent dictations", "keep for", "audio"]
         case .snippets: return ["snippet", "expand", "abbreviation", "trigger", "placeholder", "date", "time"]
-        case .corrections: return ["correction", "fix", "replace", "dictation", "vocabulary"]
+        case .words: return ["correction", "corrections", "fix", "replace", "find & replace", "find and replace", "regex", "term pack", "substitution", "rule", "dictation", "vocabulary", "learned", "starred", "correzioni", "trova e sostituisci", "parole"]
         case .translation: return ["translate", "english", "side by side", "language"]
         case .readAloud: return ["voice", "speak", "speech", "text to speech", "tts", "listen", "read aloud", "premium", "enhanced", "voce", "leggi", "lettura ad alta voce", "sintesi vocale", "voices", "voci", "supertonic", "pocket", "personal voice", "voce personale", "download"]
         case .people: return ["people", "person", "speaker", "diarize", "identify speakers", "name", "colour", "color", "merge"]
         case .transcriptionDefaults: return ["default", "model", "language", "engine", "whisper", "vocabulary", "jargon", "names", "speakers", "detect speakers", "diarize", "word timestamps", "hesitations", "um", "uh", "filler", "apple speech", "playback"]
         case .ignoredSegments: return ["filler", "uh", "um", "ignore", "skip", "music", "subscribe", "suggested", "hallucination", "thanks for watching", "applause", "musica", "iscriviti", "suggerite", "frasi", "allucinazioni", "riempitivi"]
-        case .findReplace: return ["regex", "replace", "term pack", "substitution", "rule"]
         case .exportFormats: return ["preset", "format", "export formats", "txt", "srt", "vtt", "csv", "tsv", "docx", "pdf", "markdown", "html", "json", "jsonl", "fcpxml", "final cut", "lrc", "lyrics", "dote", "avid", "timecode", "subtitles", "line length", "qc", "timestamps", "html theme"]
         case .batchExport: return ["batch", "multiple files", "drag drop", "queue", "folder", "preset"]
         case .autoExport: return ["auto export", "rule", "preset", "folder", "parola document"]

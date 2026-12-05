@@ -11,14 +11,13 @@ import ParolaTestSupport
 struct RuleListPanesTests {
     /// The panes that search, filter and sort their rules once the list is long.
     enum Pane: CaseIterable, Sendable {
-        case snippets, corrections, ignoredSegments, findReplace, autoExport
+        case snippets, words, ignoredSegments, autoExport
 
         var prefix: String {
             switch self {
             case .snippets: "Snippets"
-            case .corrections: "Corrections"
+            case .words: "Words"
             case .ignoredSegments: "IgnoredSegments"
-            case .findReplace: "FindReplace"
             case .autoExport: "AutoExport"
             }
         }
@@ -29,9 +28,8 @@ struct RuleListPanesTests {
         var firstField: String {
             switch self {
             case .snippets: "Snippets.TextField.Trigger"
-            case .corrections: "Corrections.TextField.From"
+            case .words: "Words.TextField.Find"
             case .ignoredSegments: "IgnoredSegments.TextField.Pattern"
-            case .findReplace: "FindReplace.TextField.Find"
             case .autoExport: "AutoExport.TextField.Extensions"
             }
         }
@@ -39,14 +37,13 @@ struct RuleListPanesTests {
 
     /// Every pane whose list is edited with + and −.
     enum EditableList: CaseIterable, Sendable {
-        case snippets, corrections, ignoredSegments, findReplace, autoExport, watchedFolders, sendTo, prompts
+        case snippets, words, ignoredSegments, autoExport, watchedFolders, sendTo, prompts
 
         init(rawPane: Pane) {
             switch rawPane {
             case .snippets: self = .snippets
-            case .corrections: self = .corrections
+            case .words: self = .words
             case .ignoredSegments: self = .ignoredSegments
-            case .findReplace: self = .findReplace
             case .autoExport: self = .autoExport
             }
         }
@@ -54,9 +51,8 @@ struct RuleListPanesTests {
         var prefix: String {
             switch self {
             case .snippets: "Snippets"
-            case .corrections: "Corrections"
+            case .words: "Words"
             case .ignoredSegments: "IgnoredSegments"
-            case .findReplace: "FindReplace"
             case .autoExport: "AutoExport"
             case .watchedFolders: "WatchedFolders"
             case .sendTo: "SendTo"
@@ -67,9 +63,9 @@ struct RuleListPanesTests {
         var removeLabel: String {
             switch self {
             case .snippets: String(localized: "Remove Snippet")
-            case .corrections: String(localized: "Remove Correction")
+            case .words: String(localized: "Remove Word")
             case .ignoredSegments: String(localized: "Remove Pattern")
-            case .findReplace, .autoExport: String(localized: "Remove Rule")
+            case .autoExport: String(localized: "Remove Rule")
             case .watchedFolders: String(localized: "Remove Folder")
             case .sendTo: String(localized: "Remove Destination")
             case .prompts: String(localized: "Delete Prompt")
@@ -82,9 +78,8 @@ struct RuleListPanesTests {
         @MainActor @ViewBuilder var view: some View {
             switch self {
             case .snippets: SnippetsPane()
-            case .corrections: CorrectionsPane()
+            case .words: WordsPane()
             case .ignoredSegments: IgnoredSegmentsPane()
-            case .findReplace: FindReplacePane()
             case .autoExport: AutoExportPane()
             case .watchedFolders: WatchedFoldersPane()
             case .sendTo: SendToPane()
@@ -96,9 +91,8 @@ struct RuleListPanesTests {
         @MainActor func names(_ model: AppModel) async -> [String] {
             switch self {
             case .snippets: model.snippets.map(\.trigger)
-            case .corrections: model.correctionRules.map(\.from)
+            case .words: model.wordRules.map(\.find)
             case .ignoredSegments: model.ignoredSegmentRules.map(\.pattern)
-            case .findReplace: model.findReplaceRules.map(\.find)
             case .autoExport: model.autoExportRules.map { $0.sourceExtensions.sorted().joined() }
             case .watchedFolders: model.watchedFolders.folders.map(\.displayName)
             case .sendTo: model.destinations.map(\.name)
@@ -127,9 +121,8 @@ struct RuleListPanesTests {
     private func fill(_ list: EditableList, _ model: AppModel, words: [String]) async {
         switch list {
         case .snippets: model.snippets = words.map { Snippet(trigger: $0, replacement: $0.uppercased()) }
-        case .corrections: model.correctionRules = words.map { CorrectionRule(from: $0, to: $0.uppercased()) }
+        case .words: model.wordRules = words.map { FindReplaceRule(find: $0, replace: $0.uppercased()) }
         case .ignoredSegments: model.ignoredSegmentRules = words.map { IgnoredSegmentRule(pattern: $0) }
-        case .findReplace: model.findReplaceRules = words.map { FindReplaceRule(find: $0, replace: $0.uppercased()) }
         case .autoExport: model.autoExportRules = words.map { AutoExportRule(sourceExtensions: [$0], presetIDs: []) }
         case .sendTo:
             model.setDestinations(words.map {
@@ -442,7 +435,7 @@ struct RuleListPanesTests {
     func rowsAreNamed(_ list: EditableList) async throws {
         let hosted = try await host(list, words: ["alpha", "beta"])
         let expected: [String] = switch list {
-        case .snippets, .corrections, .findReplace: ["alpha → ALPHA", "beta → BETA"]
+        case .snippets, .words: ["alpha → ALPHA", "beta → BETA"]
         case .autoExport:
             ["alpha", "beta"].map { "\($0) → \(String(localized: "nothing"))" }
         case .ignoredSegments, .watchedFolders, .sendTo, .prompts: ["alpha", "beta"]
@@ -479,12 +472,12 @@ struct RuleListPanesTests {
         let hosted = try await host(list, words: ["alpha"])
         let ids = elements(hosted).compactMap(\.identifier)
         let more = element("\(list.prefix).Menu.More", in: hosted)
-        if [.snippets, .findReplace].contains(list) {
+        if [.snippets, .words].contains(list) {
             let menu = try #require(more, "\(list.prefix) has no ⋯ menu")
             #expect(menu.name == String(localized: "More"))
             let loose = ids.filter {
                 $0.hasSuffix("Snippets.Button.Import") || $0.hasSuffix("Snippets.Button.Export")
-                    || $0.hasSuffix("FindReplace.Button.ExportPack")
+                    || $0.hasSuffix("Words.Button.ExportPack")
             }
             #expect(loose.isEmpty, "\(loose)")
         } else {
@@ -517,23 +510,48 @@ struct RuleListPanesTests {
         await hosted.close()
     }
 
-    @Test("case-sensitivity is the same labelled checkbox in Corrections and Find & Replace")
+    @Test("case-sensitivity is a labelled checkbox on each word")
     func oneCaseSensitivityControl() async throws {
-        for list in [EditableList.corrections, .findReplace] {
-            let hosted = try await host(list, words: ["alpha"])
-            let control = try #require(element("\(list.prefix).Toggle.CaseSensitive", in: hosted))
-            #expect(control.role == NSAccessibility.Role.checkBox.rawValue)
-            #expect(control.name == String(localized: "Case-sensitive"), "\(list.prefix) names it \(control.name ?? "nothing")")
-            await hosted.close()
-        }
+        let hosted = try await host(.words, words: ["alpha"])
+        let control = try #require(element("Words.Toggle.CaseSensitive", in: hosted))
+        #expect(control.role == NSAccessibility.Role.checkBox.rawValue)
+        #expect(control.name == String(localized: "Case-sensitive"), "Words names it \(control.name ?? "nothing")")
+        await hosted.close()
     }
 
-    @Test("Find & Replace doesn't repeat its header under the list")
-    func findReplaceHelperIsNotTheHeader() async throws {
-        let hosted = try await host(.findReplace, words: ["alpha"])
-        let words = elements(hosted).flatMap(\.words)
-        #expect(!words.contains { $0.hasPrefix("Substitutions applied to every") })
-        await hosted.close()
+    @Test("the word query keeps Learned and Starred entries on their chips and sorts by use, name and date with ties in list order")
+    func wordQuery() {
+        let old = Date(timeIntervalSinceReferenceDate: 1)
+        let new = Date(timeIntervalSinceReferenceDate: 2)
+        let rules = [
+            FindReplaceRule(find: "beta", replace: "B", hitCount: 1, created: old),
+            FindReplaceRule(find: "alpha", replace: "A", starred: true, hitCount: 5, created: nil),
+            FindReplaceRule(find: "gamma", replace: "G", source: .learned, hitCount: 1, created: new),
+        ]
+        var query = WordListQuery()
+        #expect(query.arrange(rules).map(\.find) == ["beta", "alpha", "gamma"])
+        query.sort = .mostUsed
+        #expect(query.arrange(rules).map(\.find) == ["alpha", "beta", "gamma"])
+        query.sort = .name
+        #expect(query.arrange(rules).map(\.find) == ["alpha", "beta", "gamma"])
+        query.sort = .newest
+        #expect(query.arrange(rules).map(\.find) == ["gamma", "beta", "alpha"])
+        query.learnedOnly = true
+        #expect(query.arrange(rules).map(\.find) == ["gamma"])
+        query.learnedOnly = false
+        query.starredOnly = true
+        #expect(query.arrange(rules).map(\.find) == ["alpha"])
+        #expect(query.narrowsTheList)
+        query.showNewRule()
+        #expect(!query.starredOnly && !query.learnedOnly)
+    }
+
+    @Test("Corrections and Find & Replace links open Words")
+    func oldPanesOpenWords() {
+        #expect(SettingsRoute(resolving: "corrections") == .words)
+        #expect(SettingsRoute(resolving: "findReplace") == .words)
+        #expect(SettingsRoute(resolving: "snippets") == .snippets)
+        #expect(SettingsRoute(resolving: "nowhere") == nil)
     }
 
     @Test("Snippets' placeholders are a note under the list, beside its other note, not a box of their own")
@@ -584,32 +602,32 @@ struct RuleListPanesTests {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
         let rules = ["one", "two", "three"].map { FindReplaceRule(find: $0, replace: $0.uppercased()) }
-        model.findReplaceRules = rules
+        model.wordRules = rules
         let undo = UndoManager()
         undo.groupsByEvent = false
 
-        model.removeRule(rules[1].id, from: \.findReplaceRules, undoManager: undo, actionName: "Remove Rule")
-        #expect(model.findReplaceRules.map(\.find) == ["one", "three"])
+        model.removeRule(rules[1].id, from: \.wordRules, undoManager: undo, actionName: "Remove Rule")
+        #expect(model.wordRules.map(\.find) == ["one", "three"])
         #expect(undo.undoActionName == "Remove Rule")
 
         undo.undo()
-        #expect(model.findReplaceRules == rules)
-        #expect(makeModel(defaults).findReplaceRules == rules)
+        #expect(model.wordRules == rules)
+        #expect(makeModel(defaults).wordRules == rules)
 
         undo.redo()
-        #expect(model.findReplaceRules.map(\.find) == ["one", "three"])
+        #expect(model.wordRules.map(\.find) == ["one", "three"])
     }
 
-    @Test("a dragged Find & Replace rule keeps its new place after a relaunch")
+    @Test("a dragged word keeps its new place after a relaunch")
     func movedRuleOrderIsSaved() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.findReplaceRules = ["one", "two", "three"].map { FindReplaceRule(find: $0, replace: "") }
+        model.wordRules = ["one", "two", "three"].map { FindReplaceRule(find: $0, replace: "") }
 
-        model.moveFindReplaceRules(fromOffsets: IndexSet(integer: 2), toOffset: 0)
+        model.moveWordRules(fromOffsets: IndexSet(integer: 2), toOffset: 0)
 
-        #expect(model.findReplaceRules.map(\.find) == ["three", "one", "two"])
-        #expect(makeModel(defaults).findReplaceRules.map(\.find) == ["three", "one", "two"])
+        #expect(model.wordRules.map(\.find) == ["three", "one", "two"])
+        #expect(makeModel(defaults).wordRules.map(\.find) == ["three", "one", "two"])
     }
 }
 

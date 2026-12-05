@@ -6,6 +6,7 @@ import Foundation
 public enum TranscriptRules {
     public static let ignoredSegmentRulesKey = "ignoredSegmentRules"
     public static let findReplaceRulesKey = "findReplaceRules"
+    public static let wordRulesKey = "wordRules"
     public static let removeHesitationsKey = "removeHesitations"
 
     /// The suggested phrases until the user saves a list of their own, even an empty one.
@@ -13,8 +14,12 @@ public enum TranscriptRules {
         decoded([IgnoredSegmentRule].self, from: defaults, key: ignoredSegmentRulesKey) ?? SuggestedIgnoredPhrases.rules()
     }
 
+    /// The word list's entries that apply to transcripts, or the Find & Replace list an app that has not moved to the word list yet left.
     public static func findReplaceRules(from defaults: UserDefaults) -> [FindReplaceRule] {
-        decoded([FindReplaceRule].self, from: defaults, key: findReplaceRulesKey) ?? []
+        if let words = decoded([FindReplaceRule].self, from: defaults, key: wordRulesKey) {
+            return words.filter(\.appliesTo.includesTranscripts)
+        }
+        return decoded([FindReplaceRule].self, from: defaults, key: findReplaceRulesKey) ?? []
     }
 
     public static func postProcessor(from defaults: UserDefaults) -> TranscriptPostProcessor {

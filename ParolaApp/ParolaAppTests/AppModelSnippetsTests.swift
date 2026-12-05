@@ -59,28 +59,36 @@ struct AppModelSnippetsTests {
         #expect(output == "ty")
     }
 
-    @Test("setting correction rules persists them under the corrections key")
-    func correctionRulesPersist() {
-        let model = makeModel()
-        model.correctionRules = [
-            CorrectionRule(from: "github", to: "GitHub"),
-            CorrectionRule(from: "swiftui", to: "SwiftUI"),
-        ]
+    @Test("the first launch moves corrections and Find & Replace rules into the word list once, and leaves both old lists in place")
+    func movesToWordListOnce() throws {
+        let defaults = temporaryDefaults()
+        let corrections = [CorrectionRule(from: "macos", to: "macOS", caseSensitive: true)]
+        let rules = [FindReplaceRule(find: "teh", replace: "the", wholeWord: true, created: nil)]
+        let correctionData = try JSONEncoder().encode(corrections)
+        let ruleData = try JSONEncoder().encode(rules)
+        defaults.set(correctionData, forKey: SettingKey.correctionRules.rawValue)
+        defaults.set(ruleData, forKey: SettingKey.findReplaceRules.rawValue)
 
-        let stored = model.readJSON([CorrectionRule].self, forKey: AppModel.correctionRulesDefaultsKey)
-        #expect(stored?.map(\.to) == ["GitHub", "SwiftUI"])
+        let first = makeModel(defaults)
+        #expect(first.wordRules.map(\.find) == ["macos", "teh"])
+        #expect(first.wordRules.map(\.appliesTo) == [.dictation, .both])
+        #expect(first.wordRules.first?.caseSensitive == true)
+        #expect(defaults.data(forKey: SettingKey.correctionRules.rawValue) == correctionData)
+        #expect(defaults.data(forKey: SettingKey.findReplaceRules.rawValue) == ruleData)
+
+        first.wordRules.removeFirst()
+        let second = makeModel(defaults)
+        #expect(second.wordRules.map(\.find) == ["teh"], "a removed correction came back from the old list")
     }
 
-    @Test("a fresh model reloads the correction rules a prior model saved")
-    func correctionRulesRoundTrip() {
+    @Test("a backup from before the word list brings its rules in, next to the entries already there")
+    func olderBackupJoinsTheList() throws {
         let defaults = temporaryDefaults()
-        let first = makeModel(defaults)
-        first.correctionRules = [CorrectionRule(from: "macos", to: "macOS", caseSensitive: true)]
-
-        let reloaded = makeModel(defaults)
-
-        #expect(reloaded.correctionRules.count == 1)
-        #expect(reloaded.correctionRules.first?.from == "macos")
-        #expect(reloaded.correctionRules.first?.caseSensitive == true)
+        let model = makeModel(defaults)
+        model.wordRules = [FindReplaceRule(find: "kept", replace: "Kept")]
+        let old = [CorrectionRule(from: "q three", to: "Q3")]
+        SettingsExportService.apply(["correctionRules": ["__type": "data", "value": try JSONEncoder().encode(old).base64EncodedString()]], defaults: defaults)
+        model.reloadSettings()
+        #expect(model.wordRules.map(\.find) == ["kept", "q three"])
     }
 }

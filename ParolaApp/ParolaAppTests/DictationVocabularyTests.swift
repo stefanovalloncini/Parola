@@ -6,13 +6,17 @@ import ParolaDictation
 import ParolaTestSupport
 
 @MainActor
-@Suite("Dictation vocabulary from corrections")
+@Suite("Dictation vocabulary from the word list")
 struct DictationVocabularyTests {
     private func makeModel(_ dictationModel: String) -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-vocabulary"))
         model.dictationModelRaw = dictationModel
         model.initialPrompt = "Marco"
-        model.correctionRules = [CorrectionRule(from: "q three", to: "Q3"), CorrectionRule(from: "off", to: "Gone", enabled: false)]
+        model.wordRules = [
+            FindReplaceRule(find: "q three", replace: "Q3", wholeWord: true, appliesTo: .dictation),
+            FindReplaceRule(find: "off", replace: "Gone", enabled: false, appliesTo: .dictation),
+            FindReplaceRule(find: "ios", replace: "iOS", appliesTo: .transcripts, starred: true),
+        ]
         return model
     }
 

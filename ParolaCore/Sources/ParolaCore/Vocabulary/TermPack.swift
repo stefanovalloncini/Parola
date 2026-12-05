@@ -71,7 +71,9 @@ public enum TermPackIO {
         return TermPack(name: name, locale: locale, rules: packRules)
     }
 
-    public static func merge(pack: TermPack, into existing: [FindReplaceRule]) -> [FindReplaceRule] {
+    public static func merge(
+        pack: TermPack, into existing: [FindReplaceRule], appliesTo: FindReplaceRule.AppliesTo = .both, source: FindReplaceRule.Source = .imported
+    ) -> [FindReplaceRule] {
         var out = existing
         let key: (FindReplaceRule) -> String = { "\($0.find)|\($0.caseSensitive)|\($0.regex)|\($0.wholeWord)" }
         var seen = Set(out.map(key))
@@ -82,7 +84,9 @@ public enum TermPackIO {
                 caseSensitive: rule.caseSensitive,
                 regex: rule.regex,
                 wholeWord: rule.wholeWord && !rule.regex,
-                enabled: rule.enabled
+                enabled: rule.enabled,
+                appliesTo: appliesTo,
+                source: source
             )
             // An invalid regex silently no-ops in GlobalFindReplace.apply, so import it disabled rather than looking active.
             if GlobalFindReplace.validate(candidate) != nil { candidate.enabled = false }

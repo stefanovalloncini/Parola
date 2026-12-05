@@ -124,7 +124,7 @@ struct FeatureGatesTests {
         let lean = FeatureSet(enabled: [.batch])
         #expect(!SettingsRoute.dictation.isVisible(features: lean))
         #expect(!SettingsRoute.snippets.isVisible(features: lean))
-        #expect(!SettingsRoute.corrections.isVisible(features: lean))
+        #expect(SettingsRoute.words.isVisible(features: lean))
         #expect(!SettingsRoute.recordMeetings.isVisible(features: lean))
         #expect(!SettingsRoute.liveCaptions.isVisible(features: lean))
         #expect(SettingsRoute.batchExport.isVisible(features: lean))

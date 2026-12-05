@@ -529,12 +529,9 @@ extension AppModel {
         if dictationStripSelfCorrections {
             before.append(SelfCorrectionCleaner())
         }
-        if dictationCorrectionsEnabled, correctionRules.contains(where: { $0.enabled && !$0.from.isEmpty }) {
-            before.append(CorrectionRuleSet(rules: correctionRules))
-        }
-        let findReplace = FindReplacePostProcessor(rules: findReplaceRules)
-        if !findReplace.isEmpty {
-            before.append(findReplace)
+        let words = FindReplacePostProcessor(rules: dictationWordRules, hits: wordRuleHits)
+        if !words.isEmpty {
+            before.append(words)
         }
         let expander = snippets.contains(where: { $0.enabled }) ? makeSnippetExpander() : nil
         return DictationProcessorPieces(prompt: prompt, before: before, snippets: expander)
@@ -614,7 +611,7 @@ extension AppModel {
         return configuration
     }
 
-    /// The custom vocabulary, followed by the corrections' written forms and then `fieldWords` when the model the take runs on takes a prompt.
+    /// The custom vocabulary, followed by the word list's replacements and then `fieldWords` when the model the take runs on takes a prompt.
     func dictationInitialPrompt(language: String?, fieldWords: [String] = []) -> String? {
         let residency = modelResidency
         let model = ModelCatalog.dictationModel(picked: dictationPickedModel, language: language, isInstalled: { residency.isInstalled($0) }).model
@@ -622,9 +619,7 @@ extension AppModel {
         guard takesPrompt, dictationCorrectionsEnabled || !fieldWords.isEmpty else {
             return initialPrompt.isEmpty ? nil : initialPrompt
         }
-        return CorrectionRule.vocabularyPrompt(
-            vocabulary: initialPrompt, rules: dictationCorrectionsEnabled ? correctionRules : [], words: fieldWords
-        )
+        return FindReplaceRule.vocabularyPrompt(vocabulary: initialPrompt, rules: dictationWordRules, words: fieldWords)
     }
 
     /// Where a take's language starts. A rule for the app or website replaces it later, when the take resolves its target.

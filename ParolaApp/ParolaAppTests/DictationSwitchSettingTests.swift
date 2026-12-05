@@ -25,11 +25,13 @@ struct DictationSwitchSettingTests {
         #expect(!model.spokenPunctuationIsOn(withCleanup: false))
     }
 
-    @Test("with corrections off, no correction rule runs; Find & Replace and snippets still do")
+    @Test("with the word list off for dictation, none of its entries runs on a take; snippets still do, and transcripts keep the list")
     func correctionsOff() async {
         let model = makeSwitchModel("dictation-switch-corrections")
-        model.correctionRules = [CorrectionRule(from: "teh", to: "the")]
-        model.findReplaceRules = [FindReplaceRule(find: "cat", replace: "dog", wholeWord: true)]
+        model.wordRules = [
+            FindReplaceRule(find: "teh", replace: "the", wholeWord: true, appliesTo: .dictation),
+            FindReplaceRule(find: "cat", replace: "dog", wholeWord: true),
+        ]
         model.snippets = [Snippet(trigger: "sig", replacement: "the end")]
 
         let on = await model.dictationPipelineConfiguration().postProcessor.process("teh cat sig")
@@ -37,8 +39,10 @@ struct DictationSwitchSettingTests {
         let off = await model.dictationPipelineConfiguration().postProcessor.process("teh cat sig")
 
         #expect(on == "the dog the end")
-        #expect(off == "teh dog the end")
-        #expect(model.correctionRules.first?.enabled == true)
+        #expect(off == "teh cat the end")
+        let allEnabled = model.wordRules.allSatisfy(\.enabled)
+        #expect(allEnabled)
+        #expect(model.transcriptPostProcessor.findReplaceRules.map(\.find) == ["cat"])
     }
 
     @Test("on the Voice style, new line becomes a line break only with spoken punctuation on")
@@ -57,7 +61,7 @@ struct DictationSwitchSettingTests {
 
     @Test("both switches live on their panes, so the pane's Reset covers them")
     func panes() {
-        #expect(SettingKey.keysByPane[.corrections]?.contains("dictationCorrectionsEnabled") == true)
+        #expect(SettingKey.keysByPane[.words]?.contains("dictationCorrectionsEnabled") == true)
         #expect(SettingKey.keysByPane[.dictation]?.contains("dictationSpokenPunctuation") == true)
         #expect(!SettingKey.paneResetSurvivors.contains("dictationCorrectionsEnabled"))
     }

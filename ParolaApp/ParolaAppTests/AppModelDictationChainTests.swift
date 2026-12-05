@@ -18,18 +18,21 @@ struct AppModelDictationChainTests {
     func termPackReachesDictation() async throws {
         let model = makeModel()
         let pack = try #require(BundledTermPacks.load("tech-terms-en"))
-        model.findReplaceRules = TermPackIO.merge(pack: pack, into: [])
+        model.wordRules = TermPackIO.merge(pack: pack, into: [])
 
         let out = await model.dictationPipelineConfiguration().postProcessor.process("the therapist tests the api on ios")
 
         #expect(out == "the therapist tests the API on iOS")
     }
 
-    @Test("corrections run first, then find and replace, then snippets, which find and replace never rewrites")
+    @Test("the word list runs top to bottom, then snippets, which the word list never rewrites")
     func chainOrder() async {
         let model = makeModel()
-        model.correctionRules = [CorrectionRule(from: "teh", to: "the")]
-        model.findReplaceRules = [FindReplaceRule(find: "the", replace: "THE", wholeWord: true)]
+        model.wordRules = [
+            FindReplaceRule(find: "teh", replace: "the", wholeWord: true, appliesTo: .dictation),
+            FindReplaceRule(find: "the", replace: "THE", wholeWord: true),
+            FindReplaceRule(find: "cat", replace: "dog", appliesTo: .transcripts),
+        ]
         model.snippets = [Snippet(trigger: "sig", replacement: "the end")]
 
         let out = await model.dictationPipelineConfiguration().postProcessor.process("teh cat sig")
@@ -40,7 +43,7 @@ struct AppModelDictationChainTests {
     @Test("a disabled or empty rule list leaves the text alone")
     func noRulesNoChange() async {
         let model = makeModel()
-        model.findReplaceRules = [FindReplaceRule(find: "cat", replace: "dog", enabled: false)]
+        model.wordRules = [FindReplaceRule(find: "cat", replace: "dog", enabled: false)]
 
         let out = await model.dictationPipelineConfiguration().postProcessor.process("a cat\nsleeps")
 

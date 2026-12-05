@@ -23,6 +23,7 @@ struct AppModelPostProcessTests {
     func settingKeysMatchCoreRuleKeys() {
         #expect(SettingKey.ignoredSegmentRules.rawValue == TranscriptRules.ignoredSegmentRulesKey)
         #expect(SettingKey.findReplaceRules.rawValue == TranscriptRules.findReplaceRulesKey)
+        #expect(SettingKey.wordRules.rawValue == TranscriptRules.wordRulesKey)
         #expect(SettingKey.removeHesitations.rawValue == TranscriptRules.removeHesitationsKey)
     }
 
@@ -32,18 +33,21 @@ struct AppModelPostProcessTests {
         let model = makeModel(defaults)
         model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "Thanks for watching")]
         model.saveIgnoredSegmentRules()
-        model.findReplaceRules = [FindReplaceRule(find: "parola", replace: "Parola")]
-        model.saveFindReplaceRules()
+        model.wordRules = [
+            FindReplaceRule(find: "parola", replace: "Parola"),
+            FindReplaceRule(find: "q three", replace: "Q3", appliesTo: .dictation),
+        ]
         model.removeHesitations = true
 
         let processor = TranscriptRules.postProcessor(from: defaults)
 
         #expect(processor.ignoredRules == model.ignoredSegmentRules)
-        #expect(processor.findReplaceRules == model.findReplaceRules)
+        #expect(processor.findReplaceRules == model.transcriptWordRules)
+        #expect(processor.findReplaceRules.map(\.find) == ["parola"])
         #expect(processor.removesHesitations)
         let reloaded = makeModel(defaults)
         #expect(reloaded.ignoredSegmentRules == model.ignoredSegmentRules)
-        #expect(reloaded.findReplaceRules == model.findReplaceRules)
+        #expect(reloaded.wordRules == model.wordRules)
     }
 
     @Test("postProcess drops segments that exactly match an ignored pattern")
@@ -69,7 +73,7 @@ struct AppModelPostProcessTests {
     @Test("postProcess applies find/replace to surviving segments")
     func appliesFindReplace() {
         let model = makeModel()
-        model.findReplaceRules = [FindReplaceRule(find: "color", replace: "colour")]
+        model.wordRules = [FindReplaceRule(find: "color", replace: "colour")]
 
         let out = model.postProcess(Self.transcript(["the color is bright", "no match here"]))
 
@@ -81,7 +85,7 @@ struct AppModelPostProcessTests {
     func filtersThenRewrites() {
         let model = makeModel()
         model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "noise")]
-        model.findReplaceRules = [FindReplaceRule(find: "teh", replace: "the")]
+        model.wordRules = [FindReplaceRule(find: "teh", replace: "the")]
 
         let out = model.postProcess(Self.transcript(["noise", "teh end"]))
 
@@ -92,7 +96,7 @@ struct AppModelPostProcessTests {
     func noRulesIsIdentity() {
         let model = makeModel()
         model.ignoredSegmentRules = []
-        model.findReplaceRules = []
+        model.wordRules = []
         let input = Self.transcript(["one", "two", "three"])
 
         let out = model.postProcess(input)
@@ -105,7 +109,7 @@ struct AppModelPostProcessTests {
     @Test("case-sensitive find/replace only matches the exact casing")
     func caseSensitiveFindReplace() {
         let model = makeModel()
-        model.findReplaceRules = [FindReplaceRule(find: "ios", replace: "iOS", caseSensitive: true)]
+        model.wordRules = [FindReplaceRule(find: "ios", replace: "iOS", caseSensitive: true)]
 
         let out = model.postProcess(Self.transcript(["ios and IOS"]))
 
@@ -131,15 +135,15 @@ struct AppModelPostProcessTests {
     func findReplaceRulesRoundTrip() {
         let defaults = temporaryDefaults()
         let first = makeModel(defaults)
-        first.findReplaceRules = [
+        first.wordRules = [
             FindReplaceRule(find: "gmt", replace: "GMT"),
             FindReplaceRule(find: #"\d+"#, replace: "N", regex: true),
         ]
 
         let reloaded = makeModel(defaults)
 
-        #expect(reloaded.findReplaceRules.map(\.find) == ["gmt", #"\d+"#])
-        #expect(reloaded.findReplaceRules.last?.regex == true)
+        #expect(reloaded.wordRules.map(\.find) == ["gmt", #"\d+"#])
+        #expect(reloaded.wordRules.last?.regex == true)
     }
 
     @Test("reloading restores the suggested ignore rules once the defaults key is gone")
@@ -154,23 +158,23 @@ struct AppModelPostProcessTests {
         #expect(model.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
     }
 
-    @Test("reloading clears in-memory find/replace rules once the defaults key is gone")
+    @Test("reloading clears the in-memory word list once the defaults key is gone")
     func findReplaceRulesResetWhenKeyAbsent() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.findReplaceRules = [FindReplaceRule(find: "color", replace: "colour")]
+        model.wordRules = [FindReplaceRule(find: "color", replace: "colour")]
 
-        defaults.removeObject(forKey: "findReplaceRules")
-        model.loadFindReplaceRules()
+        defaults.removeObject(forKey: "wordRules")
+        model.loadWordRules()
 
-        #expect(model.findReplaceRules.isEmpty)
+        #expect(model.wordRules.isEmpty)
     }
 
     @Test("user rules run before the Italian orthography pass")
     func rulesRunBeforeOrthography() async {
         let model = makeModel()
         model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "noise")]
-        model.findReplaceRules = [FindReplaceRule(find: "perchè", replace: "per quale motivo")]
+        model.wordRules = [FindReplaceRule(find: "perchè", replace: "per quale motivo")]
         var input = Self.transcript(["noise", "perchè no", "un pò"])
         input.language = "it"
 

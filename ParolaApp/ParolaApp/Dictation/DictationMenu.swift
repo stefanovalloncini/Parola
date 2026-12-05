@@ -204,7 +204,7 @@ enum DictationMenu {
             for prompt in content.prompts { menu.addItem(styleItem(prompt, target: target)) }
         }
         menu.addItem(.separator())
-        menu.addItem(item(String(localized: "Corrections"), #selector(DictationMenuActions.toggleCorrections(_:)), target, id: "DictationMenu.Corrections", on: content.corrections))
+        menu.addItem(item(String(localized: "Words"), #selector(DictationMenuActions.toggleCorrections(_:)), target, id: "DictationMenu.Words", on: content.corrections))
         let punctuation = item(String(localized: "Spoken Punctuation"), #selector(DictationMenuActions.toggleSpokenPunctuation(_:)), target, id: "DictationMenu.SpokenPunctuation", on: content.spokenPunctuation)
         punctuation.isEnabled = content.spokenPunctuationAvailable
         menu.addItem(punctuation)

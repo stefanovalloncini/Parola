@@ -31,6 +31,7 @@ struct PasteListSheet: View {
     let leaf: String
     let summary: (String) -> [String]
     let canAdd: (String) -> Bool
+    let accessory: AnyView?
     let add: (String) -> Void
     let cancel: () -> Void
     @State private var text: String
@@ -39,6 +40,7 @@ struct PasteListSheet: View {
         text: String, instructions: LocalizedStringKey, addTitle: LocalizedStringKey, leaf: String,
         summary: @escaping (String) -> [String] = { _ in [] },
         canAdd: @escaping (String) -> Bool = { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+        accessory: AnyView? = nil,
         add: @escaping (String) -> Void, cancel: @escaping () -> Void
     ) {
         _text = State(initialValue: text)
@@ -47,6 +49,7 @@ struct PasteListSheet: View {
         self.leaf = leaf
         self.summary = summary
         self.canAdd = canAdd
+        self.accessory = accessory
         self.add = add
         self.cancel = cancel
     }
@@ -62,6 +65,7 @@ struct PasteListSheet: View {
                     .font(DS.Font.body)
                     .frame(height: 180)
                     .axLeaf("TextEditor.\(leaf)")
+                if let accessory { accessory }
                 let lines = summary(text)
                 if !lines.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {

@@ -74,9 +74,4 @@ extension AppModel {
         undoManager.setActionName(actionName)
         if opensGroup { undoManager.endUndoGrouping() }
     }
-
-    /// Find & Replace rules run top to bottom, so their order is the user's to set.
-    func moveFindReplaceRules(fromOffsets source: IndexSet, toOffset destination: Int) {
-        findReplaceRules.move(fromOffsets: source, toOffset: destination)
-    }
 }

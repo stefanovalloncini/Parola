@@ -6,7 +6,6 @@ import ParolaDictation
 extension AppModel {
 
     static let snippetsDefaultsKey = SettingKey.snippets.rawValue
-    static let correctionRulesDefaultsKey = SettingKey.correctionRules.rawValue
 
     func loadSnippets() {
         snippets = readJSON([Snippet].self, for: .snippets) ?? []
@@ -42,22 +41,6 @@ extension AppModel {
         } catch {
             phase = .failed(message: String(localized: "Import failed: \(FailureText.message(for: error))"))
         }
-    }
-
-    func loadCorrectionRules() {
-        correctionRules = readJSON([CorrectionRule].self, for: .correctionRules) ?? []
-    }
-
-    func saveCorrectionRules() {
-        writeJSON(correctionRules, for: .correctionRules)
-    }
-
-    /// The new pairs of a pasted list go in at the end as one undo step; returns how many.
-    @discardableResult
-    func addCorrections(fromList text: String, undoManager: UndoManager?) -> Int {
-        let added = CorrectionList(text, existing: correctionRules).pairs.map { CorrectionRule(from: $0.from, to: $0.to) }
-        addRules(added, to: \.correctionRules, undoManager: undoManager, actionName: String(localized: "Add Corrections"))
-        return added.count
     }
 
     func makeSnippetExpander() -> SnippetExpander {
