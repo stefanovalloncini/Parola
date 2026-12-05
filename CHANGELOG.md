@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Dictation
+- Dictation types into terminal apps instead of pasting, and line breaks become spaces so a long dictation doesn't run as several commands.
+- A mouse button other than left and right can start dictation, as push-to-talk or toggle.
+- The key that cancels a dictation can be changed in Settings ▸ Shortcuts. Escape stays the default.
+- Return can be pressed after the text goes in, always or when a take ends with a send word ("send", "invia", "enviar", "envoyer", "senden"). Off by default.
+
 ## 1.0.0 — 2026-12-05
 
 The first release. Parola runs speech-to-text on your Mac: files, recordings, meetings and dictation.
