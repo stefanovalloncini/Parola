@@ -65,17 +65,19 @@ struct UndoTranscriptEditsTests {
         #expect(undo.canUndo)
     }
 
-    @Test("undo of an edit restores the dropped word timings")
+    @Test("undo of an edit restores the measured word timings")
     func editUndoRestoresWordTimings() throws {
         var t = try #require(model.transcript)
         t.segments[0].words = [WordTiming(id: "0-0", word: "Hello", start: 0, end: 0.5, probability: 1)]
         model.transcript = t
 
         model.editSegment(id: 0, newText: "Changed text.")
-        #expect(model.transcript?.segments[0].words == nil)
+        let estimated = model.transcript?.segments[0].words?.map(\.estimated)
+        #expect(estimated == [true, true])
 
         undo.undo()
         #expect(model.transcript?.segments[0].words?.count == 1)
+        #expect(model.transcript?.segments[0].words?.first?.estimated == nil)
     }
 
     @Test("delete segment round-trips through undo and redo")

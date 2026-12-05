@@ -38,6 +38,9 @@
 ### Recording and meetings
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
 
+### Fixed
+- Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.
+
 ## 1.0.0 — 2026-12-05
 
 The first release. Parola runs speech-to-text on your Mac: files, recordings, meetings and dictation.

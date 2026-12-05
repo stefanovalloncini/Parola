@@ -41,8 +41,7 @@ public extension Transcript {
         guard let idx = copy.segments.firstIndex(where: { $0.id == match.segmentID }) else { return self }
         let newText = Self.applying(replacement: replacement, to: match.range, in: copy.segments[idx].text)
         guard newText != copy.segments[idx].text else { return copy }
-        copy.segments[idx].text = newText
-        copy.segments[idx].words = nil
+        copy.segments[idx].retext(newText)
         return copy
     }
 
@@ -60,8 +59,7 @@ public extension Transcript {
             for range in ranges.reversed() { rewritten.replaceCharacters(in: range, with: replacement) }
             let newText = rewritten as String
             guard newText != copy.segments[i].text else { continue }
-            copy.segments[i].text = newText
-            copy.segments[i].words = nil
+            copy.segments[i].retext(newText)
         }
         return copy
     }

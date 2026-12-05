@@ -111,14 +111,15 @@ struct SearchTests {
         )
     }
 
-    @Test("replacing a match drops the edited segment's stale word timings, leaving siblings intact")
-    func applyingDropsWords() {
+    @Test("replacing a match re-times the edited segment's words, leaving siblings intact")
+    func applyingRealignsWords() {
         let t = wordTimed()
         let match = t.findMatches("Hello")[0]
         let updated = t.applying(replacement: "Hi", to: match)
         #expect(updated.segments[0].text == "Hi world.")
-        #expect(updated.segments[0].words == nil)
-        #expect(updated.segments[1].words != nil)
+        #expect(updated.segments[0].words?.map(\.word) == ["Hi", "world."])
+        #expect(updated.segments[0].words?.map(\.estimated) == [true, nil])
+        #expect(updated.segments[1].words == t.segments[1].words)
     }
 
     @Test("a no-op replacement keeps the segment's word timings")
@@ -129,14 +130,15 @@ struct SearchTests {
         #expect(updated.segments[0].words != nil)
     }
 
-    @Test("replaceAll drops word timings only on segments whose text changed")
-    func replacingAllDropsWordsWhereChanged() {
+    @Test("replaceAll re-times words only on segments whose text changed")
+    func replacingAllRealignsWordsWhereChanged() {
         let t = wordTimed()
         let updated = t.replacingAll("Goodbye", with: "Farewell")
         #expect(updated.segments[0].text == "Hello world.")
         #expect(updated.segments[0].words != nil)
         #expect(updated.segments[1].text == "Farewell world.")
-        #expect(updated.segments[1].words == nil)
+        #expect(updated.segments[1].words?.map(\.word) == ["Farewell", "world."])
+        #expect(updated.segments[0].words == t.segments[0].words)
     }
 
     /// The String-overlay loop `findMatches` used before it moved to NSString.

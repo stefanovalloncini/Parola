@@ -80,8 +80,7 @@ extension AppModel {
         guard let idx = t.segments.firstIndex(where: { $0.id == id }) else { return }
         let trimmed = newText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != t.segments[idx].text else { return }
-        t.segments[idx].text = trimmed
-        t.segments[idx].words = nil
+        t.segments[idx].retext(trimmed)
         t.updateTranslations { translation in
             var translation = translation
             translation.segments[id] = nil

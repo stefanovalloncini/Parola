@@ -53,8 +53,8 @@ struct SegmentEditingTests {
         #expect(model.transcript?.segments[1].text == "Changed.")
     }
 
-    @Test("editing a segment drops its now-stale word timings, leaving siblings intact")
-    func editDropsStaleWordTimings() throws {
+    @Test("editing a segment re-times its changed words, leaving siblings intact")
+    func editRealignsWordTimings() throws {
         let words = [
             WordTiming(id: "0-0", word: "Hello", start: 0, end: 0.5, probability: 1),
             WordTiming(id: "0-1", word: "world.", start: 0.5, end: 1, probability: 1),
@@ -68,11 +68,14 @@ struct SegmentEditingTests {
             modelName: "tiny"
         )
 
-        model.editSegment(id: 0, newText: "Howdy there.")
+        model.editSegment(id: 0, newText: "Howdy world.")
 
         let segments = try #require(model.transcript?.segments)
-        #expect(segments[0].text == "Howdy there.")
-        #expect(segments[0].words == nil)
+        #expect(segments[0].text == "Howdy world.")
+        let edited = try #require(segments[0].words)
+        #expect(edited.map(\.word) == ["Howdy", "world."])
+        #expect(edited[0].start == 0 && edited[0].end == 0.5 && edited[0].estimated == true)
+        #expect(edited[1] == words[1])
         #expect(segments[1].words == words)
     }
 

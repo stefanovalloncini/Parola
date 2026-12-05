@@ -8,6 +8,8 @@ public struct WordTiming: Codable, Hashable, Sendable, Identifiable {
     public var end: Double
     public var probability: Double
     public var speaker: String?
+    /// True when the time was shared out after an edit rather than measured from the audio; nil means measured.
+    public var estimated: Bool?
 
     public init(
         id: String,
@@ -15,7 +17,8 @@ public struct WordTiming: Codable, Hashable, Sendable, Identifiable {
         start: Double,
         end: Double,
         probability: Double,
-        speaker: String? = nil
+        speaker: String? = nil,
+        estimated: Bool? = nil
     ) {
         self.id = id
         self.word = word
@@ -23,6 +26,7 @@ public struct WordTiming: Codable, Hashable, Sendable, Identifiable {
         self.end = end
         self.probability = probability
         self.speaker = speaker
+        self.estimated = estimated
     }
 
     public var duration: Double { end - start }
