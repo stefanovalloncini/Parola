@@ -44,7 +44,7 @@ struct SettingsTableTests {
         "inputDeviceUID", "inputDeviceOrder", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
         "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         "liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel",
-        "snippets", "dictationCorrectionsEnabled", "wordRules", "correctionRules",
+        "snippets", "dictationCorrectionsEnabled", "learnsFromFixes", "wordRules", "correctionRules", "learnedWordsRejected",
         "translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules",
         "readAloudVoices", "readAloudRate",
         "showMostUsedPeople", "voiceRecognitionEnabled",
@@ -116,7 +116,7 @@ struct SettingsTableTests {
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
         ],
         .snippets: ["snippets"],
-        .words: ["dictationCorrectionsEnabled", "wordRules", "correctionRules", "findReplaceRules"],
+        .words: ["dictationCorrectionsEnabled", "learnsFromFixes", "wordRules", "correctionRules", "learnedWordsRejected", "findReplaceRules"],
         .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules"],
         .readAloud: ["readAloudVoices", "readAloudRate"],
         .people: ["showMostUsedPeople", "voiceRecognitionEnabled"],
@@ -150,7 +150,7 @@ struct SettingsTableTests {
             "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationPressesReturn", "dictationEndWordSends", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen", "dictationContextField", "dictationContextFieldOnline", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "dictationHUDSpots",
         ],
         .snippets: [],
-        .words: ["dictationCorrectionsEnabled"],
+        .words: ["dictationCorrectionsEnabled", "learnsFromFixes"],
         .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine"],
         .exportFormats: ["subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme"],
         .autoExport: ["autoExportRecording", "autoExportSummary", "autoExportDocument"],
@@ -186,7 +186,7 @@ struct SettingsTableTests {
         "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "scratchpadKeepOnTop", "readAloudRate", "readAloudVoices",
         "autoExportRecording", "autoExportSummary", "autoExportDocument", "liveCaptionsTranslateTarget",
         "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules",
-        "dictationSpokenPunctuation", "dictationCorrectionsEnabled",
+        "dictationSpokenPunctuation", "dictationCorrectionsEnabled", "learnsFromFixes",
         "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
     ]
 
@@ -211,8 +211,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 179)
-        #expect(expected.count == 168)
+        #expect(Self.tableKeys.count == 181)
+        #expect(expected.count == 170)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -301,6 +301,7 @@ struct SettingsTableTests {
             "liveTranscriptKeepOnTop": .bool(true),
             "scratchpadKeepOnTop": .bool(true),
             "dictationCorrectionsEnabled": .bool(true),
+            "learnsFromFixes": .bool(true),
             "translate": .bool(false),
             "translationSideBySide": .bool(true),
             "autoTranslate": .bool(false),
@@ -374,7 +375,7 @@ struct SettingsTableTests {
     ]
 
     private static let launchLeavesUnstored = [
-        "correctionRules", "findReplaceRules", "watchedFolders", "meetingDetectorEnabled", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers",
+        "correctionRules", "learnedWordsRejected", "findReplaceRules", "watchedFolders", "meetingDetectorEnabled", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers",
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps", "readAloudVoices",
         "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps", "batchExportFormatOptions",
         "autoExportFolder", "remoteAIAcknowledged", "playbackRate",

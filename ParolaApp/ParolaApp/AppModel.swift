@@ -736,6 +736,12 @@ final class AppModel {
             defaults.set(dictationCorrectionsEnabled, for: .dictationCorrectionsEnabled)
         }
     }
+    var learnsFromFixes: Bool = SettingKey.learnsFromFixes.defaultBool {
+        didSet {
+            defaults.set(learnsFromFixes, for: .learnsFromFixes)
+            if !learnsFromFixes { stopFixWatch() }
+        }
+    }
     var dictationPasteDelayMs: Int = SettingKey.dictationPasteDelayMs.defaultInt {
         didSet {
             defaults.set(dictationPasteDelayMs, for: .dictationPasteDelayMs)
@@ -774,6 +780,10 @@ final class AppModel {
     /// Read when a take starts. Only a launch that owns the dictation hotkey reaches the real input source; test mode reads `--test-keyboard-language`.
     @ObservationIgnored var keyboardLanguageReader: @MainActor () -> String? = { nil }
     @ObservationIgnored var fieldTextSource: any DictationContextSource = MacContextSource()
+    /// The field a take went into, watched for a hand fix; nil leaves fixes unwatched, as in tests and the sandbox.
+    @ObservationIgnored var fixWatchField: (@Sendable (Int32) -> any FixWatchField)?
+    @ObservationIgnored var fixWatch: Task<Void, Never>?
+    @ObservationIgnored lazy var canAnnounceLearnedWord: @MainActor () -> Bool = { [weak self] in self?.dictationController.canShowLearned ?? false }
     /// Reads what the app with this process has selected, for an edit by voice.
     @ObservationIgnored var editSelectionReader: @Sendable (Int32?) async -> EditSelection = { await EditSelectionReader(targetProcessID: $0).read() }
     /// What Accessibility says is selected now, asked again just before an edit's text goes in.
@@ -1852,6 +1862,7 @@ final class AppModel {
         self.dictationStripSelfCorrections = defaults.bool(.dictationStripSelfCorrections)
         self.dictationSpokenPunctuationRaw = defaults.string(.dictationSpokenPunctuation)
         self.dictationCorrectionsEnabled = defaults.bool(.dictationCorrectionsEnabled)
+        self.learnsFromFixes = defaults.bool(.learnsFromFixes)
         self.dictationPasteDelayMs = defaults.int(.dictationPasteDelayMs)
         self.dictationMatchesKeyboardLanguage = defaults.bool(.dictationMatchesKeyboardLanguage)
         self.dictationSounds = defaults.bool(.dictationSounds)
@@ -3336,6 +3347,7 @@ final class AppModel {
             self.keyboardLanguageReader = { keyboardLanguage }
         } else if bootstrap.sideEffects.contains(.dictationHotkey) {
             self.keyboardLanguageReader = { KeyboardLanguage.current() }
+            self.fixWatchField = { FocusedFixField(processID: $0) }
         }
         Self.keepF5DictationKey(in: defaults)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)

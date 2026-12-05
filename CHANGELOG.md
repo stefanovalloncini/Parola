@@ -16,6 +16,7 @@
 
 ### Transcripts and dictation
 - Corrections and Find & Replace are one list now, in Settings ▸ Words. Each entry applies to dictation, to transcripts or to both, shows how many times it changed text, and can be starred so the speech model hears it first. Existing corrections and rules move over on their own.
+- When you fix a misheard word right after dictating it, Parola adds the pair to Words as Learned and shows a notice with Undo. Turn it off in Settings ▸ Words.
 
 ## 1.0.0 — 2026-12-05
 

@@ -32,6 +32,7 @@ struct DictationView: View {
             onTryAgain: controller.canTryAgain ? { controller.tryAgain() } : nil,
             onCopy: copyHeld,
             onCopyOriginal: phase == .edited ? { controller.copyEditOriginal() } : nil,
+            onUndo: { controller.undoLearned() },
             onDownloadAgain: downloadAgain,
             onShowMenu: onShowMenu
         )
@@ -54,6 +55,7 @@ struct DictationView: View {
             switch controller.beat {
             case .inserted?: return .inserted
             case .edited?: return .edited
+            case .learned(let pair, _)?: return .learned(DictationController.learnedLine(pair))
             case .insertedUncleaned(let note, _)?: return .insertedUncleaned(note)
             case .nothingHeard?: return .nothingHeard
             case .refused(let message)?: return .failed(message)

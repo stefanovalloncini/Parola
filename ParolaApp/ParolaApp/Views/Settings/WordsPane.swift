@@ -23,6 +23,11 @@ struct WordsPane: View {
                         Toggle("", isOn: $model.dictationCorrectionsEnabled).labelsHidden()
                             .axLeaf("Words.Toggle.Dictation")
                     }
+                    SettingRow("Learn from my fixes",
+                               description: "When you change a misheard word right after dictating it, the pair joins the list as Learned. A notice offers Undo.") {
+                        Toggle("", isOn: $model.learnsFromFixes).labelsHidden()
+                            .axLeaf("Words.Toggle.LearnFromFixes")
+                    }
                 }
             }
             Section {

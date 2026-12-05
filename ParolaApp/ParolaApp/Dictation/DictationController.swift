@@ -757,6 +757,7 @@ final class DictationController {
         lastOutcome = report.outcome
         lastCleanupFailure = report.cleanupFailure
         lastRecordID = appModel?.recordDictationTake(report)
+        appModel?.watchForFix(after: report)
         if report.outcome == .notInserted(reason: FixedFailureText.dictationHeldForLock) { heldText = report.finalText }
     }
 
@@ -770,6 +771,7 @@ final class DictationController {
         case .insertedUncleaned(let note, _): speak(String(localized: "Inserted") + ". " + note, .medium)
         case .copied(let message): speak(message, .medium)
         case .edited: speak(String(localized: "Edited"), .medium)
+        case .learned(let pair, _): speak(Self.learnedLine(pair), .medium)
         case .inserted: break
         }
         beatTask?.cancel()
@@ -809,6 +811,27 @@ final class DictationController {
     func noteEditRefused(_ message: String) {
         guard case .transcribing = state else { return }
         pendingBeat = .refused(message)
+    }
+
+    /// A word the user fixed by hand joined the word list; the HUD says so with Undo. Only while idle, so a take's own HUD is never covered.
+    func noteLearned(_ pair: LearnedPair, entry: FindReplaceRule.ID) {
+        guard canShowLearned else { return }
+        showBeat(.learned(pair, entry: entry))
+    }
+
+    var canShowLearned: Bool {
+        guard isRunning, case .idle = state else { return false }
+        return editInstruction == nil
+    }
+
+    func undoLearned() {
+        guard case .learned(_, let entry)? = beat else { return }
+        appModel?.undoLearnedWord(entry)
+        endBeat()
+    }
+
+    nonisolated static func learnedLine(_ pair: LearnedPair, bundle: Bundle = .main) -> String {
+        String(localized: "Learned: \(pair.heard) → \(pair.written)", bundle: bundle)
     }
 
     /// The edit's way back, as the done state offers it: the text it replaced goes on the clipboard.
@@ -1012,7 +1035,7 @@ final class DictationController {
         if modelDownloadProgress != nil { return true }
         if case .failed = state { return true }
         switch beat {
-        case .refused?, .nothingHeard?, .insertedUncleaned?, .copied?: return true
+        case .refused?, .nothingHeard?, .insertedUncleaned?, .copied?, .learned?: return true
         case .inserted?, .edited?, nil: return false
         }
     }
@@ -1127,7 +1150,7 @@ final class DictationController {
         let failedMessageVisible: Bool
         switch (state, beat) {
         case (.failed, _): failedMessageVisible = !retrying
-        case (_, .insertedUncleaned?), (_, .copied?), (_, .edited?): failedMessageVisible = true
+        case (_, .insertedUncleaned?), (_, .copied?), (_, .edited?), (_, .learned?): failedMessageVisible = true
         default: failedMessageVisible = false
         }
         let screen = NSScreen.main
@@ -1264,6 +1287,8 @@ enum DictationBeat: Equatable {
     case copied(String)
     /// An edit replaced the selection; the HUD offers the text it replaced.
     case edited(original: String)
+    /// A word fixed by hand after a take joined the word list as `entry`; the HUD offers Undo.
+    case learned(LearnedPair, entry: UUID)
 
     init?(_ outcome: DictationOutcome?, cleanupFailure: DictationCleanupFailure? = nil, record: UUID? = nil) {
         switch outcome {
@@ -1286,6 +1311,7 @@ enum DictationBeat: Equatable {
         case .refused: .seconds(6)
         case .copied: .seconds(4)
         case .edited: .seconds(5)
+        case .learned: .seconds(6)
         }
     }
 }

@@ -65,4 +65,24 @@ struct DictationSwitchSettingTests {
         #expect(SettingKey.keysByPane[.dictation]?.contains("dictationSpokenPunctuation") == true)
         #expect(!SettingKey.paneResetSurvivors.contains("dictationCorrectionsEnabled"))
     }
+
+    @Test("a learned word joins the list for dictation; Undo removes it and the pair is never learned again, nor with the switch off")
+    func learnedWordUndo() throws {
+        let model = makeSwitchModel("dictation-switch-learned")
+        model.canAnnounceLearnedWord = { true }
+        #expect(model.learnsFromFixes)
+        let pair = LearnedPair(heard: "cubernetes", written: "Kubernetes")
+        let entry = try #require(model.learnFix(pair))
+        #expect(model.wordRules.map(\.id) == [entry.id])
+        #expect(entry.source == .learned && entry.appliesTo == .dictation)
+
+        model.undoLearnedWord(entry.id)
+        #expect(model.wordRules.isEmpty)
+        #expect(model.learnFix(pair) == nil)
+        #expect(model.learnFix(LearnedPair(heard: "Cubernetes", written: "kubernetes")) == nil)
+
+        model.learnsFromFixes = false
+        #expect(model.learnFix(LearnedPair(heard: "jon smyth", written: "John Smith")) == nil)
+        #expect(model.wordRules.isEmpty)
+    }
 }

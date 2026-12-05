@@ -19,6 +19,8 @@ enum DictationHUDPhase: Equatable {
     case editing
     /// An edit replaced the selection.
     case edited
+    /// A word the user fixed by hand joined the word list; the line names it.
+    case learned(String)
 
     /// What the capsule says, and VoiceOver once, while a press waits for its model to load.
     static func preparingLine(bundle: Bundle = .main) -> String {
@@ -50,6 +52,7 @@ struct DictationHUDFace: View {
     var onTryAgain: (() -> Void)?
     var onCopy: (() -> Void)?
     var onCopyOriginal: (() -> Void)?
+    var onUndo: (() -> Void)?
     var onDownloadAgain: (() -> Void)?
     var onShowMenu: (() -> Void)?
 
@@ -66,7 +69,7 @@ struct DictationHUDFace: View {
 
     private var isOutcome: Bool {
         switch phase {
-        case .failed, .copied, .notice, .insertedUncleaned, .edited: true
+        case .failed, .copied, .notice, .insertedUncleaned, .edited, .learned: true
         default: false
         }
     }
@@ -254,6 +257,10 @@ struct DictationHUDFace: View {
                     .foregroundStyle(.primary)
             case .insertedUncleaned, .edited:
                 checkmark(size: 13)
+            case .learned:
+                Image(systemName: "text.book.closed")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.primary)
             default:
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 15))
@@ -265,7 +272,13 @@ struct DictationHUDFace: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            if let onCopyOriginal {
+            if case .learned = phase, let onUndo {
+                Button("Undo", action: onUndo)
+                    .buttonStyle(.plain)
+                    .font(DS.Font.caption.weight(.semibold))
+                    .foregroundStyle(DS.Color.accentInk)
+                    .axLeaf("HUD.Button.UndoLearned")
+            } else if let onCopyOriginal {
                 Button("Copy Original", action: onCopyOriginal)
                     .buttonStyle(.plain)
                     .font(DS.Font.caption.weight(.semibold))
@@ -317,7 +330,7 @@ struct DictationHUDFace: View {
             DSSpinner(fraction: fraction, size: .small)
         case .inserted:
             checkmark(size: 13)
-        case .failed, .copied, .notice, .nothingHeard, .insertedUncleaned, .edited:
+        case .failed, .copied, .notice, .nothingHeard, .insertedUncleaned, .edited, .learned:
             EmptyView()
         }
     }
@@ -353,7 +366,7 @@ struct DictationHUDFace: View {
         case .downloading(let fraction): String(localized: "Downloading model \(Int((fraction * 100).rounded())) %")
         case .preparing: DictationHUDPhase.preparingLine()
         case .failed(let message), .copied(let message), .notice(let message): message.isEmpty ? String(localized: "Failed") : message
-        case .insertedUncleaned(let note): note
+        case .insertedUncleaned(let note), .learned(let note): note
         case .inserted: String(localized: "Inserted")
         case .nothingHeard: String(localized: "Nothing heard")
         case .editing: String(localized: "Editing…")
@@ -401,7 +414,7 @@ struct DictationHUDFace: View {
             if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel download", id: "HUD.Button.CancelDownload", action: onCancel) }
         case .preparing:
             if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel dictation", id: "HUD.Button.CancelPreparing", action: onCancel) }
-        case .ready, .inserted, .nothingHeard, .insertedUncleaned, .edited:
+        case .ready, .inserted, .nothingHeard, .insertedUncleaned, .edited, .learned:
             EmptyView()
         }
     }

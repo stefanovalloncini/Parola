@@ -108,8 +108,10 @@ enum SettingKey: String, CaseIterable, Sendable {
     // MARK: - Snippets, Words, Translation
     case snippets
     case dictationCorrectionsEnabled
+    case learnsFromFixes
     case wordRules
     case correctionRules
+    case learnedWordsRejected
     case translate
     case translationSideBySide
     case autoTranslate
@@ -392,8 +394,10 @@ extension SettingKey {
 
         case .snippets: .owner(.pane(.snippets), survives: true)
         case .dictationCorrectionsEnabled: .bool(true, .pane(.words)) { $0.dictationCorrectionsEnabled = try $1.settingBool() }
+        case .learnsFromFixes: .bool(true, .pane(.words)) { $0.learnsFromFixes = try $1.settingBool() }
         case .wordRules: .owner(.pane(.words), survives: true)
         case .correctionRules: .owner(.pane(.words), survives: true)
+        case .learnedWordsRejected: .owner(.pane(.words), survives: true)
         case .translate: .bool(false, .pane(.translation)) { $0.translate = try $1.settingBool() }
         case .translationSideBySide: .bool(true, .pane(.translation)) { $0.translationSideBySide = try $1.settingBool() }
         case .autoTranslate: .bool(false, .pane(.translation)) { $0.autoTranslate = try $1.settingBool() }

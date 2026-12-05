@@ -127,7 +127,7 @@ struct SettingsPaneScopeTests {
         for scope in lists {
             #expect(scope.resetKeys(features: .all).isEmpty, "\(scope.rawValue) still offers a reset")
         }
-        #expect(SettingsPaneScope.words.resetKeys(features: .all) == ["dictationCorrectionsEnabled"])
+        #expect(SettingsPaneScope.words.resetKeys(features: .all) == ["dictationCorrectionsEnabled", "learnsFromFixes"])
         #expect(SettingsPaneScope.ignoredSegments.resetKeys(features: .all) == ["ignoredSegmentRules"])
         #expect(SettingsPaneScope.autoExport.resetKeys(features: .all) == ["autoExportRecording", "autoExportSummary", "autoExportDocument"])
         #expect(SettingsPaneScope.aiServices.resetKeys(features: .all) == ["languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode"])
@@ -190,7 +190,7 @@ struct SettingsResetServiceTests {
     @Test("a pane's reset leaves the folders, rules, presets, destinations and services people made")
     func resetKeepsUserLists() {
         let lists = [
-            "watchedFolders", "snippets", "wordRules", "correctionRules", "ignoredSegmentRules", "findReplaceRules",
+            "watchedFolders", "snippets", "wordRules", "correctionRules", "learnedWordsRejected", "ignoredSegmentRules", "findReplaceRules",
             "exportPresets", "destinations", "aiServices", "autoExportRules", "autoExportFolder", "dictationPerAppOverridesJSON",
             "autoTranslateRules",
         ]
