@@ -18,6 +18,9 @@
 - Corrections and Find & Replace are one list now, in Settings ▸ Words. Each entry applies to dictation, to transcripts or to both, shows how many times it changed text, and can be starred so the speech model hears it first. Existing corrections and rules move over on their own.
 - When you fix a misheard word right after dictating it, Parola adds the pair to Words as Learned and shows a notice with Undo. Turn it off in Settings ▸ Words.
 
+### AI
+- Two new MCP tools: `parola_read_entry` reads a whole transcript with its times and speakers, and `parola_ask_library` answers a question across your recordings with the on-device model, citing the recording and moment behind each claim.
+
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
 - Delete an entry's audio and keep its transcript, from the library or the transcript's menu.

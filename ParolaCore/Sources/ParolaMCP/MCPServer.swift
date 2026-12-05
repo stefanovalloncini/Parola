@@ -14,18 +14,21 @@ public actor MCPServer {
     private let peopleURL: URL?
     private let bridge: any BridgeProtocol
     private let features: FeatureSet
+    private let questionModel: @Sendable (String) async throws -> any LanguageModel
     private(set) var shouldExit: Bool = false
 
     /// `libraryStore` carries no default on purpose: the only store a missing argument could pick
     /// is the user's real library, and a test that inherited it would rewrite their manifests.
     /// `peopleURL` is the people directory a `person:` search token reads; with none, that token matches nobody.
+    /// `questionModel` answers library questions, built for the instructions it is handed; the on-device model by default.
     public init(
         session: TranscriptionSession = TranscriptionSession(),
         modelStore: ModelStore = .shared,
         libraryStore: LibraryStore,
         peopleURL: URL? = nil,
         bridge: any BridgeProtocol = BridgeClient(),
-        features: FeatureSet = .resolveFromAppDomain()
+        features: FeatureSet = .resolveFromAppDomain(),
+        questionModel: @escaping @Sendable (String) async throws -> any LanguageModel = { try await LanguageModelFactory.makeOnDevice(instructions: $0) }
     ) {
         self.session = session
         self.modelStore = modelStore
@@ -34,6 +37,7 @@ public actor MCPServer {
         self.peopleURL = peopleURL
         self.bridge = bridge
         self.features = features
+        self.questionModel = questionModel
     }
 
     public func handle(
@@ -151,6 +155,8 @@ public actor MCPServer {
         case .searchLibrary: return await searchLibrary(args: args)
         case .listRecent:    return await listRecent(args: args)
         case .chaptersAndFlags: return try await chaptersAndFlags(args: args)
+        case .readEntry:     return try await readEntry(args: args)
+        case .askLibrary:    return try await askLibrary(args: args, progress: progress)
         case .libraryStats:  return await libraryStats()
         case .summarize:     return try await summarize(args: args)
         case .openApp:       return try await openApp(args: args)
@@ -391,6 +397,97 @@ public actor MCPServer {
             return MCPToolCallResult(text: "No transcript in the library has the id \(id).", isError: true)
         }
         return MCPToolCallResult(text: EntryMarks(document: loaded.document).json)
+    }
+
+    private func readEntry(args: [String: Any]) async throws -> MCPToolCallResult {
+        guard let id = TranscribeRequest.text(args["id"]) else {
+            throw MCPToolError("Missing required argument: id")
+        }
+        guard let loaded = try? await libraryStore.load(id), loaded.entry.deletedAt == nil else {
+            return MCPToolCallResult(text: "No transcript in the library has the id \(id).", isError: true)
+        }
+        return MCPToolCallResult(text: Self.entryText(title: loaded.entry.title, createdAt: loaded.entry.createdAt, transcript: loaded.document.transcript))
+    }
+
+    static func entryText(title: String, createdAt: Date, transcript: Transcript) -> String {
+        var lines = ["# \(title)", "Recorded \(createdAt.formatted(.iso8601.year().month().day()))", ""]
+        for segment in transcript.segments {
+            let body = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !body.isEmpty else { continue }
+            let speaker = segment.speaker.flatMap { $0.isEmpty ? nil : "\($0): " } ?? ""
+            lines.append("\(Timecode.format(segment.start))  \(speaker)\(body)")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private func askLibrary(args: [String: Any], progress: ProgressSink?) async throws -> MCPToolCallResult {
+        try features.require(.ai)
+        guard let question = TranscribeRequest.text(args["question"]) else {
+            throw MCPToolError("Missing required argument: question")
+        }
+        let scope = try await questionScope(args)
+        let reporter = progress?.reporter()
+        reporter?.report(ProgressSample(percent: 10, message: "Searching the library"))
+        let session = LibraryQuestionSession(
+            scope: scope,
+            source: LibraryStoreQuestionSource(store: libraryStore, folders: await folderStore.tree),
+            budget: .onDevice,
+            makeModel: { [questionModel, reporter] instructions in
+                reporter?.report(ProgressSample(percent: 40, message: "Answering"))
+                return try await questionModel(instructions)
+            }
+        )
+        let answer: LibraryAnswer
+        do {
+            answer = try await session.ask(question)
+            await reporter?.finish()
+        } catch {
+            await reporter?.finish()
+            throw error
+        }
+        return MCPToolCallResult(text: Self.answerText(answer))
+    }
+
+    static func answerText(_ answer: LibraryAnswer) -> String {
+        guard !answer.foundNothing else { return "No recording in that scope holds the question's words." }
+        guard !answer.citations.isEmpty else { return answer.text }
+        let sources = answer.citations.map { "[\($0.number)] `\($0.entryID)` \($0.title), at \(Timecode.format($0.start))" }
+        return answer.text + "\n\nSources:\n" + sources.joined(separator: "\n")
+    }
+
+    /// The one scope a call named, or the whole library.
+    private func questionScope(_ args: [String: Any]) async throws -> LibraryQuestionScope {
+        let ids = (args["ids"] as? [Any])?.compactMap { TranscribeRequest.text($0) } ?? []
+        let folder = try await existingFolder(args["folder"])
+        let person = TranscribeRequest.text(args["person"])
+        let after = try Self.day(args["after"], name: "after")
+        let before = try Self.day(args["before"], name: "before")
+        let named = [!ids.isEmpty, folder != nil, person != nil, after != nil || before != nil].filter { $0 }.count
+        guard named <= 1 else { throw MCPToolError("Give at most one scope: ids, folder, person, or after and before.") }
+        if !ids.isEmpty { return .entries(ids) }
+        if let folder { return .folder(folder.id) }
+        if let person {
+            let people = peopleURL.map(PeopleStore.readPeople(at:)) ?? []
+            guard let match = people.first(where: { $0.name.compare(person, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else {
+                throw MCPToolError("No person in Parola is named \(person).")
+            }
+            return .person(match.id)
+        }
+        if after != nil || before != nil {
+            let start = after ?? .distantPast
+            let end = before.map { $0.addingTimeInterval(86_400) } ?? .distantFuture
+            guard start < end else { throw MCPToolError("after must be a day before before.") }
+            return .dates(DateInterval(start: start, end: end))
+        }
+        return .all
+    }
+
+    private static func day(_ value: Any?, name: String) throws -> Date? {
+        guard let text = TranscribeRequest.text(value) else { return nil }
+        guard let date = try? Date(text, strategy: Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) else {
+            throw MCPToolError("\(name) must be a day written as YYYY-MM-DD.")
+        }
+        return date
     }
 
     private func listRecent(args: [String: Any]) async -> MCPToolCallResult {

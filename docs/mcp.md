@@ -84,6 +84,8 @@ installed. App tools talk to a running Parola.app over a local bridge.
 | `parola_search_library` | Full-text search over stored transcripts. Returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match), a snippet and the folder an entry is filed in. Every word must appear, ignoring case and accents. See [Searching](#parola_search_library) below. Args: `query`, `limit`, `folder`. |
 | `parola_list_recent` | Titles of the most recent stored transcripts, each with its folder when it is filed in one. Args: `limit`, `folder`. |
 | `parola_get_chapters_and_flags` | A stored transcript's chapters (`id`, `title`, `start` in seconds) and flags (`id`, `time` in seconds, optional `label`) as JSON, each in time order. Chapters are the ones the transcript shows, whether the AI or the user made them. Args: `id`. |
+| `parola_read_entry` | A stored transcript whole: its title, the day it was recorded, then one line per segment with its start time and speaker. Args: `id`. |
+| `parola_ask_library` | Ask a question across stored transcripts and get an answer from the on-device model, each claim cited as `[n]`, with the sources listed after it. See [Asking the library](#parola_ask_library) below. Args: `question`, and at most one scope: `ids`, `folder`, `person`, or `after` and `before`. |
 | `parola_library_stats` | What the library adds up to: transcripts, audio, words, time spent transcribing, coverage, and a per-model table with each model's speed. Entries in Recently Deleted are left out. The word total is partial on bundles written before word counts existed, so `wordsCountedFor` says how many entries it covers. No arguments. |
 | `parola_summarize` | Transcribe a file, then summarise it with the on-device LLM: a short summary followed by its chapters. Args: `path`, optional `model`, `language`. |
 | `parola_open_app` | Launch Parola.app and wait for its bridge. Args: `timeoutMs`, `bundleID`. |
@@ -249,6 +251,40 @@ The two keys are always `%.2f` with a `.` decimal separator, whatever the
 machine's locale. The block is absent when the run did not go through a file
 transcription, and `speed_factor` is absent when the media duration is unknown,
 so a parser has to treat both as optional.
+
+## parola_ask_library
+
+Parola searches the library for the question's words, takes the lines that
+hold them with one line either side, and hands as many of those passages as
+fit to Apple Intelligence on this Mac. Its window is small, so a question gets
+a few passages, not whole recordings. The answer cites a passage after each
+claim as `[n]`, and a `Sources:` list follows it:
+
+```text
+The launch moved to March [1], and the party is on Friday [2].
+
+Sources:
+[1] `3F2A…` Planning, at 12:30
+[2] `9C41…` Team sync, at 04:05
+```
+
+Each source gives the entry id, its title and the time in the recording where
+the passage starts; `parola_read_entry` reads the whole transcript.
+
+Without a scope the whole library is searched. A scope is one of:
+
+- `ids`: only these entries, in this order.
+- `folder`: a folder path such as `Clients/Acme`, its subfolders included.
+- `person`: a person's name as Parola's People list has it.
+- `after` and `before`: days written as `YYYY-MM-DD`, both included; either
+  one alone is fine.
+
+When no recording holds any word of the question, a call without a scope gets
+a short note and no model run. Inside a scope, the model reads the openings of
+the scope's newest recordings instead.
+
+With a progress token the call reports `Searching the library`, then
+`Answering`.
 
 ## Progress notifications
 

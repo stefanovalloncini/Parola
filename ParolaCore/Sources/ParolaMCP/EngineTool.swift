@@ -9,13 +9,15 @@ public enum EngineTool: String, CaseIterable, Sendable {
     case searchLibrary    = "parola_search_library"
     case listRecent       = "parola_list_recent"
     case chaptersAndFlags = "parola_get_chapters_and_flags"
+    case readEntry        = "parola_read_entry"
+    case askLibrary       = "parola_ask_library"
     case libraryStats     = "parola_library_stats"
     case summarize        = "parola_summarize"
     case openApp          = "parola_open_app"
 
     var readsLibrary: Bool {
         switch self {
-        case .transcribe, .searchLibrary, .listRecent, .chaptersAndFlags, .libraryStats: true
+        case .transcribe, .searchLibrary, .listRecent, .chaptersAndFlags, .readEntry, .askLibrary, .libraryStats: true
         case .listModels, .listEngines, .summarize, .openApp: false
         }
     }
@@ -105,6 +107,35 @@ public enum EngineTool: String, CaseIterable, Sendable {
                         "id": ["type": "string", "description": "The entry id, as parola_search_library returns it."],
                     ],
                     "required": ["id"],
+                ] as [String: Any])
+            )
+        case .readEntry:
+            return MCPTool(
+                name: rawValue,
+                description: "Read a library transcript whole: its title, the day it was recorded, then one line per segment with its start time and, where known, its speaker.",
+                inputSchema: AnyEncodable([
+                    "type": "object",
+                    "properties": [
+                        "id": ["type": "string", "description": "The entry id, as parola_search_library returns it."],
+                    ],
+                    "required": ["id"],
+                ] as [String: Any])
+            )
+        case .askLibrary:
+            return MCPTool(
+                name: rawValue,
+                description: "Ask a question across many library transcripts. Parola searches the library for the question's words, hands the best passages to the on-device model, and returns its answer with each claim cited as [n], followed by the sources: entry id, title and the time in the recording each [n] points to. Nothing leaves this Mac. Give at most one scope: ids, folder, person, or a date range with after and before; without one the whole library is searched.",
+                inputSchema: AnyEncodable([
+                    "type": "object",
+                    "properties": [
+                        "question": ["type": "string", "description": "The question, in any language the recordings are in."],
+                        "ids": ["type": "array", "items": ["type": "string"], "description": "Only these entries, as parola_search_library returns their ids."],
+                        "folder": ["type": "string", "description": "Only entries in this library folder and its subfolders, as a path such as Clients/Acme."],
+                        "person": ["type": "string", "description": "Only recordings where one of the speakers is this person, by name."],
+                        "after": ["type": "string", "description": "Only recordings made on or after this day, as YYYY-MM-DD."],
+                        "before": ["type": "string", "description": "Only recordings made on or before this day, as YYYY-MM-DD."],
+                    ],
+                    "required": ["question"],
                 ] as [String: Any])
             )
         case .libraryStats:
