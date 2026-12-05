@@ -23,6 +23,15 @@ final class DictationController {
     private(set) var inputWarning: String? {
         didSet { if oldValue != inputWarning { placeHUD(animate: true) } }
     }
+    /// Said once a take has heard nothing from the start; cleared by the first sound.
+    private(set) var silenceWarning: String? {
+        didSet { if oldValue != silenceWarning { placeHUD(animate: true) } }
+    }
+    var hudNote: String? { inputWarning ?? silenceWarning }
+    /// The microphone the press records from, as `inputName` looks it up.
+    @ObservationIgnored var takeInputUID: String?
+    @ObservationIgnored var inputName: @MainActor (String?) async -> String? = { _ in nil }
+    @ObservationIgnored private var silenceTask: Task<Void, Never>?
     private(set) var hudIsUp = false
     private(set) var lastOutcome: DictationOutcome?
     private(set) var lastRecordID: UUID?
@@ -169,6 +178,7 @@ final class DictationController {
     isolated deinit {
         levelTask?.cancel()
         partialTask?.cancel()
+        silenceTask?.cancel()
         repositionTask?.cancel()
         stopWatchingEscape()
     }
@@ -590,6 +600,7 @@ final class DictationController {
         let state = Self.worded(state)
         let previous = self.state
         if case .idle = state {} else { dismissBeat() }
+        if case .listening = state {} else { stopSilenceWatch() }
         if let line = Self.announcement(from: previous, to: state) {
             let onClipboard = failureIsOnClipboard && { if case .failed = state { true } else { false } }()
             speak(line.text, onClipboard ? .medium : line.priority)
@@ -620,6 +631,7 @@ final class DictationController {
             if previous != .listening {
                 playSound(.start)
                 noteStyleInForce()
+                startSilenceWatch()
             }
             watchEscape()
             showHUD()
@@ -763,6 +775,42 @@ final class DictationController {
         levelTask?.cancel()
         levelTask = nil
         if levelMeter != nil { levelMeter = nil }
+    }
+
+    private func startSilenceWatch() {
+        silenceTask?.cancel()
+        silenceWarning = nil
+        let uid = takeInputUID
+        silenceTask = Task { @MainActor [weak self] in
+            var watch = DictationSilenceWatch(start: .now)
+            while !Task.isCancelled {
+                try? await Task.sleep(for: DictationSilenceWatch.tick)
+                guard let self, !Task.isCancelled, case .listening = state else { return }
+                let warns = watch.warns(lastSound: levelMeter?.lastSound, now: .now)
+                if warns, silenceWarning == nil {
+                    let message = Self.silenceMessage(microphone: await inputName(uid))
+                    guard !Task.isCancelled, case .listening = state else { return }
+                    silenceWarning = message
+                    speak(message, .medium)
+                } else if !warns {
+                    silenceWarning = nil
+                }
+                if watch.heard { return }
+            }
+        }
+    }
+
+    private func stopSilenceWatch() {
+        silenceTask?.cancel()
+        silenceTask = nil
+        if silenceWarning != nil { silenceWarning = nil }
+    }
+
+    nonisolated static func silenceMessage(microphone: String?, bundle: Bundle = .main) -> String {
+        guard let microphone, !microphone.isEmpty else {
+            return String(localized: "No sound from the microphone.", bundle: bundle)
+        }
+        return String(localized: "No sound from \(microphone).", bundle: bundle)
     }
 
     private func startPartialStream() {
@@ -983,7 +1031,7 @@ final class DictationController {
         let frame = screen?.frame ?? .zero
         return DictationHUDPlacement.Context(
             style: indicatorStyle.drawn,
-            hasPartial: !partialText.isEmpty || (inputWarning != nil && state == .listening),
+            hasPartial: !partialText.isEmpty || (hudNote != nil && state == .listening),
             failedMessageVisible: failedMessageVisible,
             listeningCompact: listeningCompact,
             anchor: currentAnchor,

@@ -20,7 +20,7 @@ struct DictationView: View {
             style: model.dictationIndicatorStyle.drawn,
             phase: phase,
             words: controller.recentDictation,
-            note: controller.inputWarning,
+            note: controller.hudNote,
             modeName: controller.styleName ?? model.dictationStyleName(id: model.dictationStyleID(for: nil)),
             meter: controller.levelMeter,
             clock: .running(since: startedAt),

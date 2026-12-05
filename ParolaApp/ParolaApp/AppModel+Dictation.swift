@@ -274,6 +274,7 @@ extension AppModel {
             }
         }
         dictationController.indicatorStyle = dictationIndicatorStyle
+        dictationController.inputName = { [weak self] uid in await self?.inputDeviceName(uid) }
         dictationPermissions.onAccessibilityGranted = { [weak self] in
             guard let self, self.dictationEnabled, self.dictationController.isRunning else { return }
             self.restartDictation()
@@ -567,9 +568,17 @@ extension AppModel {
         let deviceUID = await takeInputDeviceUID()
         let underLid = lidIsClosed() ? await inputIsBuiltIn(deviceUID) : false
         dictationController.noteInputWarning(underLid ? Self.closedLidMicrophoneMessage() : nil)
+        dictationController.takeInputUID = deviceUID
         var configuration = pressedPipelineConfiguration()
         configuration.deviceUID = deviceUID
         return configuration
+    }
+
+    /// The name of the input a take on `uid` records from, or of the system default with none.
+    func inputDeviceName(_ uid: String?) async -> String? {
+        let lookup = inputDevicesLookup
+        let devices = await Self.askCoreAudio { lookup() }
+        return MicrophoneOrder.device(order: uid.map { [$0] } ?? [], connected: devices)?.name
     }
 
     func pressedPipelineConfiguration() -> DictationPipelineConfiguration {

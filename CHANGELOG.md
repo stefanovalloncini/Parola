@@ -8,6 +8,7 @@
 - The key that cancels a dictation can be changed in Settings ▸ Shortcuts. Escape stays the default.
 - Return can be pressed after the text goes in, always or when a take ends with a send word ("send", "invia", "enviar", "envoyer", "senden"). Off by default.
 - Spoken punctuation ("comma", "new line", "question mark" and the rest) works in Spanish, French and German too.
+- The dictation overlay says when the microphone hears nothing in the first moments of a take, and names the microphone.
 
 ## 1.0.0 — 2026-12-05
 
