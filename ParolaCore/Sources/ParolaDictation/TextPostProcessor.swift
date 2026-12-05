@@ -17,11 +17,14 @@ public struct ProcessedText: Sendable, Equatable {
     public var text: String
     public var cleanedUp: Bool
     public var cleanupFailure: DictationCleanupFailure?
+    /// Set when the take was an edit by voice and the text is its result.
+    public var edit: DictationEdit?
 
-    public init(text: String, cleanedUp: Bool = false, cleanupFailure: DictationCleanupFailure? = nil) {
+    public init(text: String, cleanedUp: Bool = false, cleanupFailure: DictationCleanupFailure? = nil, edit: DictationEdit? = nil) {
         self.text = text
         self.cleanedUp = cleanedUp
         self.cleanupFailure = cleanupFailure
+        self.edit = edit
     }
 }
 

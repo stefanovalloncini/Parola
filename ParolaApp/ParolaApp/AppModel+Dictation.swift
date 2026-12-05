@@ -316,6 +316,8 @@ extension AppModel {
               running?.mouseButton == dictationMouseButton,
               running?.cancelKeyCode == dictationCancelKeyCode,
               running?.cancelKeyModifiers == dictationCancelModifierFlags,
+              running?.editKeyCode == dictationEditKeyCode,
+              running?.editKeyModifiers == dictationEditModifierFlags,
               running?.mode == dictationMode
         else {
             stopDictation()
@@ -373,6 +375,8 @@ extension AppModel {
             mouseButton: dictationMouseButton,
             cancelKeyCode: dictationCancelKeyCode,
             cancelKeyModifiers: dictationCancelModifierFlags,
+            editKeyCode: dictationEditKeyCode,
+            editKeyModifiers: dictationEditModifierFlags,
             listensForHotkey: activeSideEffects.contains(.dictationHotkey),
             mode: dictationMode,
             mediaSession: mediaSession,
@@ -552,15 +556,7 @@ extension AppModel {
             postProcessor: Self.dictationProcessor(for: nil, pieces: pieces),
             pasteDelayMs: pasteDelay,
             bind: { target in
-                let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: target?.bundleID, url: target?.url)
-                let typed = (resolved.insertion ?? Self.defaultDictationInsertion(forBundleID: target?.bundleID)) == .keystroke
-                let base: any TextInserter = typed
-                    ? KeystrokeTextInserter(flattensLineBreaks: Self.isTerminal(target?.bundleID))
-                    : ClipboardPasteInserter(restoreDelay: ClipboardPasteInserter.restoreDelay(forBundleID: target?.bundleID))
-                var inserter = TargetedTextInserter(
-                    base: base, target: target, pasteDelayMs: typed ? 0 : pasteDelay,
-                    historyKeepsText: keepsHistory && target?.isSecure != true
-                )
+                var inserter = Self.dictationInserter(for: target, workflows: workflows, pasteDelay: pasteDelay, keepsHistory: keepsHistory)
                 inserter.send = send
                 return DictationTakeBinding(postProcessor: Self.dictationProcessor(for: target, pieces: pieces), inserter: inserter)
             }
@@ -603,6 +599,10 @@ extension AppModel {
         configuration.initialPrompt = dictationInitialPrompt(language: configuration.language)
         configuration.keepsAudio = dictationHistoryKeepsAudioNow && !secureInputIsOn()
         lastDictationModel = configuration.modelName
+        let edits = dictationController.pressLatch.take()
+        if edits, !scratchpadTakeArmed {
+            return editPressConfiguration(configuration)
+        }
         if scratchpadTakeArmed, let scratchpad {
             scratchpadTakeArmed = false
             configuration.readsTarget = false

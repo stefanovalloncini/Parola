@@ -30,12 +30,15 @@ enum LoneModifierKey: Int, CaseIterable, Sendable {
     }
 
     /// Reads one event for the press rule; nil for events that are none of its business. Mouse events carry no key code, so pass 0.
-    func input(type: NSEvent.EventType, keyCode: UInt16, rawFlags: UInt) -> LoneModifierPress.Input? {
+    /// With `allowsShift`, Shift held beside the key still makes a clean press, and Shift going up or down is no other input.
+    func input(type: NSEvent.EventType, keyCode: UInt16, rawFlags: UInt, allowsShift: Bool = false) -> LoneModifierPress.Input? {
         switch type {
         case .flagsChanged:
-            guard Int(keyCode) == rawValue else { return .otherInput }
+            guard Int(keyCode) == rawValue else {
+                return allowsShift && Self.shiftKeyCodes.contains(Int(keyCode)) ? nil : .otherInput
+            }
             guard isDown(rawFlags) else { return .keyUp }
-            return isAlone(rawFlags) ? .cleanKeyDown : .otherInput
+            return isAlone(rawFlags, ignoringShift: allowsShift) ? .cleanKeyDown : .otherInput
         case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown:
             return .otherInput
         default:
@@ -75,9 +78,12 @@ enum LoneModifierKey: Int, CaseIterable, Sendable {
         return !reportsDeviceBits && flags.contains(ownFlag)
     }
 
-    private func isAlone(_ rawFlags: UInt) -> Bool {
+    private static let shiftKeyCodes: Set<Int> = [56, 60]
+
+    private func isAlone(_ rawFlags: UInt, ignoringShift: Bool) -> Bool {
         var others: NSEvent.ModifierFlags = [.command, .option, .control, .shift, .function]
         others.remove(ownFlag)
+        if ignoringShift { others.remove(.shift) }
         guard NSEvent.ModifierFlags(rawValue: rawFlags).isDisjoint(with: others) else { return false }
         guard let leftTwinBit else { return true }
         return rawFlags & leftTwinBit == 0

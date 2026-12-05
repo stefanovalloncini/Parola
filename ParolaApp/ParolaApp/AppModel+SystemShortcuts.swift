@@ -6,10 +6,17 @@ extension AppModel {
     /// What the other system-wide shortcuts store, for a recorder that must not take their combination; nil is dictation's own recorder.
     func storedShortcuts(besides own: SystemShortcut?) -> [StoredShortcut] {
         var stored: [StoredShortcut] = []
+        let editTitle = String(localized: "Edit by voice")
         if own != nil {
             stored.append(StoredShortcut(
                 name: String(localized: "Dictation shortcut"), keyCode: dictationKeyCode, modifiers: dictationModifierFlags
             ))
+            if let shifted = DictationEditTrigger.shiftedCombination(keyCode: dictationKeyCode, modifiers: dictationModifierFlags) {
+                stored.append(StoredShortcut(name: editTitle, keyCode: dictationKeyCode, modifiers: shifted))
+            }
+        }
+        if dictationEditKeyCode != DictationEditTrigger.noKey {
+            stored.append(StoredShortcut(name: editTitle, keyCode: dictationEditKeyCode, modifiers: dictationEditModifierFlags))
         }
         for shortcut in SystemShortcut.allCases where shortcut != own {
             let setting = shortcut.setting(in: self)
@@ -24,7 +31,8 @@ extension AppModel {
         if dictationEnabled, features.isEnabled(.dictation) {
             entries += Self.dictationShortcutEntries(
                 keyCode: dictationKeyCode, modifiers: dictationModifierFlags, mouseButton: dictationMouseButton,
-                cancelKeyCode: dictationCancelKeyCode, cancelModifiers: dictationCancelModifierFlags, bundle: bundle
+                cancelKeyCode: dictationCancelKeyCode, cancelModifiers: dictationCancelModifierFlags,
+                editKeyCode: dictationEditKeyCode, editModifiers: dictationEditModifierFlags, bundle: bundle
             )
         }
         for shortcut in SystemShortcut.allCases where features.isEnabled(shortcut.feature) {
@@ -38,10 +46,10 @@ extension AppModel {
         return entries
     }
 
-    /// The dictation key, then the mouse button and the cancel key when the user set them.
+    /// The dictation key, then the mouse button and the cancel key when the user set them, then the ways to edit by voice.
     nonisolated static func dictationShortcutEntries(
         keyCode: Int, modifiers: NSEvent.ModifierFlags, mouseButton: Int, cancelKeyCode: Int, cancelModifiers: NSEvent.ModifierFlags,
-        bundle: Bundle = .main
+        editKeyCode: Int = DictationEditTrigger.noKey, editModifiers: NSEvent.ModifierFlags = [], bundle: Bundle = .main
     ) -> [ShortcutCatalog.Entry] {
         let start = String(localized: "Start Dictation", bundle: bundle)
         var entries = [ShortcutCatalog.Entry(label: start, keys: HotkeyDisplay.description(keyCode: keyCode, modifiers: modifiers))]
@@ -53,6 +61,13 @@ extension AppModel {
                 label: String(localized: "Cancel Dictation", bundle: bundle),
                 keys: HotkeyDisplay.description(keyCode: cancelKeyCode, modifiers: cancelModifiers)
             ))
+        }
+        let edit = String(localized: "Edit by Voice", bundle: bundle)
+        if DictationEditTrigger.shiftEdits(dictationModifiers: modifiers) {
+            entries.append(ShortcutCatalog.Entry(label: edit, keys: HotkeyDisplay.description(keyCode: keyCode, modifiers: modifiers.union(.shift))))
+        }
+        if editKeyCode != DictationEditTrigger.noKey {
+            entries.append(ShortcutCatalog.Entry(label: edit, keys: HotkeyDisplay.description(keyCode: editKeyCode, modifiers: editModifiers)))
         }
         return entries
     }

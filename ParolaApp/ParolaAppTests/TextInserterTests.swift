@@ -113,4 +113,44 @@ struct TextInserterTests {
         #expect(KeystrokeTextInserter.typedText(text, flattensLineBreaks: false) == text)
         #expect(KeystrokeTextInserter.typedText("one line", flattensLineBreaks: true) == "one line")
     }
+
+    @MainActor
+    @Test("the ⌘C fallback reads the copied selection and puts back the clipboard the user had")
+    func copyFallbackRestoresTheClipboard() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let copier = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {
+            pasteboard.clearContents()
+            pasteboard.setString("selected words", forType: .string)
+        })
+        #expect(await copier.copySelection() == "selected words")
+        #expect(pasteboard.string(forType: .string) == "earlier clip")
+
+        let nothing = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {}, wait: .milliseconds(60))
+        #expect(await nothing.copySelection() == nil)
+        #expect(pasteboard.string(forType: .string) == "earlier clip")
+    }
+
+    @MainActor
+    @Test("an edit copies with ⌘C only when Accessibility can't tell, and never reads a secure field")
+    func editSelectionReaderOrder() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let copies = OSAllocatedUnfairLock(initialState: 0)
+        let copier = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {
+            copies.withLock { $0 += 1 }
+            pasteboard.clearContents()
+            pasteboard.setString("copied", forType: .string)
+        })
+        func read(_ answer: AXSelection) async -> EditSelection {
+            await EditSelectionReader(accessibility: { answer }, copier: copier).read()
+        }
+        #expect(await read(.text("ax")) == .text("ax"))
+        #expect(await read(.none) == .none)
+        #expect(await read(.secure) == .secure)
+        #expect(copies.withLock { $0 } == 0)
+        #expect(await read(.unknown) == .text("copied"))
+        #expect(copies.withLock { $0 } == 1)
+        #expect(pasteboard.string(forType: .string) == "earlier clip")
+    }
 }

@@ -104,7 +104,7 @@ extension AppModel {
     @discardableResult
     func copyDictations(_ ids: [UUID], original: Bool = false) -> String? {
         let texts = ids.compactMap { dictationHistory.record(id: $0) }
-            .map { original && $0.textDiffers ? $0.rawText : $0.finalText }
+            .map { original ? $0.originalText ?? $0.finalText : $0.finalText }
             .filter { !$0.isEmpty }
         guard !texts.isEmpty else { return nil }
         let text = texts.joined(separator: "\n\n")

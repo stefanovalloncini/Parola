@@ -581,6 +581,57 @@ struct HotkeyMonitorTests {
         await monitor.stop()
         #expect(log.all == [.press, .release])
     }
+
+    @Test("Shift with the dictation trigger is an edit, the plain trigger a dictation, and a shortcut that holds Shift has no Shift edit")
+    func editTriggerDecoding() {
+        #expect(DictationEditTrigger.isEdit(dictationModifiers: [.control, .option], shiftHeld: true))
+        #expect(!DictationEditTrigger.isEdit(dictationModifiers: [.control, .option], shiftHeld: false))
+        #expect(!DictationEditTrigger.isEdit(dictationModifiers: [.control, .shift], shiftHeld: true))
+        #expect(DictationEditTrigger.shiftedCombination(keyCode: kVK_ANSI_D, modifiers: [.control, .option]) == [.control, .option, .shift])
+        #expect(DictationEditTrigger.shiftedCombination(keyCode: kVK_F5, modifiers: []) == .shift)
+        #expect(DictationEditTrigger.shiftedCombination(keyCode: kVK_ANSI_D, modifiers: [.command, .shift]) == nil)
+        #expect(DictationEditTrigger.shiftedCombination(keyCode: LoneModifierKey.function.rawValue, modifiers: []) == nil)
+
+        let shift = NSEvent.ModifierFlags.shift.rawValue
+        let function = LoneModifierKey.function
+        let fn = NSEvent.ModifierFlags.function.rawValue
+        #expect(function.input(type: .flagsChanged, keyCode: 63, rawFlags: fn | shift) == .otherInput)
+        #expect(function.input(type: .flagsChanged, keyCode: 63, rawFlags: fn | shift, allowsShift: true) == .cleanKeyDown)
+        #expect(function.input(type: .flagsChanged, keyCode: 56, rawFlags: fn | shift, allowsShift: true) == nil)
+        #expect(function.input(type: .flagsChanged, keyCode: 56, rawFlags: fn | shift) == .otherInput)
+        let command = NSEvent.ModifierFlags.command.rawValue
+        #expect(function.input(type: .flagsChanged, keyCode: 63, rawFlags: fn | shift | command, allowsShift: true) == .otherInput)
+    }
+
+    @Test("each press marks whether it edits, and the press's configuration takes the mark once")
+    func editMarkingMonitor() async {
+        let latch = DictationPressLatch()
+        let plain = FakeMonitor(), shifted = FakeMonitor()
+        let combined = CombinedHotkeyMonitor([
+            EditMarkingHotkeyMonitor(plain, latch: latch) { false },
+            EditMarkingHotkeyMonitor(shifted, latch: latch) { true },
+        ])
+        let log = EventLog()
+        await combined.start { log.append($0) }
+
+        shifted.send(.press)
+        #expect(latch.take())
+        #expect(!latch.take())
+        shifted.send(.release)
+        #expect(!latch.take(), "a release marks nothing")
+        shifted.send(.press)
+        plain.send(.press)
+        #expect(!latch.take(), "the latest press wins")
+        #expect(log.all == [.press, .release, .press, .press])
+    }
+}
+
+private final class FakeMonitor: HotkeyMonitor, @unchecked Sendable {
+    private let lock = NSLock()
+    private var handler: (@Sendable (HotkeyEvent) -> Void)?
+    func start(handler: @escaping @Sendable (HotkeyEvent) -> Void) async { lock.withLock { self.handler = handler } }
+    func stop() async { lock.withLock { handler = nil } }
+    func send(_ event: HotkeyEvent) { lock.withLock { handler }?(event) }
 }
 
 @MainActor

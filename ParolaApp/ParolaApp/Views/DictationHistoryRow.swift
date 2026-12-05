@@ -109,6 +109,9 @@ struct DictationHistoryRow: View {
                 .layoutPriority(1)
             if record.isInterrupted {
                 chip(String(localized: "Interrupted"), tokens: DS.Color.warningChip)
+            } else if let edit = record.edit, record.outcome == .inserted {
+                chip(String(localized: "Edited"), tokens: DS.Color.neutralChip)
+                    .help(edit.instruction)
             } else if let title = record.outcome.chipTitle, let tokens = record.outcome.chipTokens {
                 chip(title, tokens: tokens)
                     .help(record.outcome.reason.map { FailureText.reason($0) } ?? "")
@@ -149,12 +152,18 @@ struct DictationHistoryRow: View {
                     .foregroundStyle(secondaryInk)
                     .lineLimit(1)
             }
-            if isExpanded, record.textDiffers {
+            if isExpanded, let edit = record.edit {
+                Text(verbatim: edit.instruction)
+                    .font(DS.Font.caption)
+                    .foregroundStyle(secondaryInk)
+                    .padding(.top, 2)
+            }
+            if isExpanded, let original = record.originalText {
                 Text("Original")
                     .font(DS.Font.caption)
                     .foregroundStyle(secondaryInk)
                     .padding(.top, 2)
-                Text(verbatim: record.rawText)
+                Text(verbatim: original)
                     .font(DS.Font.excerpt)
                     .foregroundStyle(secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
@@ -261,7 +270,7 @@ struct DictationHistoryRow: View {
                 items.append(MenuActionItem(id: "playAudio", title: Text(verbatim: playTitle), perform: actions.playAudio))
             }
         }
-        if record.textDiffers {
+        if record.originalText != nil {
             items.append(MenuActionItem(id: "copyOriginal", title: Text("Copy Original"), perform: actions.copyOriginal))
         }
         if record.cleanupFailure != nil, !record.rawText.isEmpty {
@@ -286,6 +295,10 @@ struct DictationHistoryRow: View {
         var parts = [appName, time, lineTwo.text]
         if let note = record.cleanupFailure?.note() { parts.append(note) }
         if let notice { parts.append(notice) }
+        if let edit = record.edit {
+            parts.append(String(localized: "Edited"))
+            parts.append(edit.instruction)
+        }
         if record.isInterrupted {
             parts.append(String(localized: "Interrupted"))
         } else if let chip = record.outcome.chipTitle {

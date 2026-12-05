@@ -47,6 +47,14 @@ final class DictationController {
     @ObservationIgnored private var retryBeat: DictationBeat?
     private(set) var beat: DictationBeat?
     @ObservationIgnored private var beatTask: Task<Void, Never>?
+    /// The instruction of the edit running now; the HUD says Editing… with it.
+    private(set) var editInstruction: String? {
+        didSet { if (oldValue == nil) != (editInstruction == nil) { placeHUD(animate: true) } }
+    }
+    /// What the HUD shows once the take ends instead of its outcome: an edit's result or why it changed nothing.
+    @ObservationIgnored private var pendingBeat: DictationBeat?
+    @ObservationIgnored private var nextTakeEdits = false
+    @ObservationIgnored private var selectionEdit: Task<Void, Never>?
 
     var failureIsOnClipboard: Bool {
         if case .onClipboard? = lastOutcome { true } else { false }
@@ -109,6 +117,8 @@ final class DictationController {
     private static let firstAnchorWait: Duration = .milliseconds(120)
     @ObservationIgnored private var anchorEpoch = 0
     @ObservationIgnored var hotkeyFactory: ((Int, NSEvent.ModifierFlags) -> any HotkeyMonitor)?
+    /// Whether the press being started is an edit by voice, as its trigger marked it.
+    @ObservationIgnored let pressLatch = DictationPressLatch()
     @ObservationIgnored var recorderFactory: ((Configuration) -> any DictationRecorder)?
     @ObservationIgnored var inserterFactory: (() -> any TextInserter)?
     @ObservationIgnored var targetReader: @Sendable ([String: [DictationWorkflow]]) async -> DictationTarget? = { workflows in
@@ -143,6 +153,8 @@ final class DictationController {
         var mouseButton = DictationMouseButton.none
         var cancelKeyCode = Int(kVK_Escape)
         var cancelKeyModifiers: NSEvent.ModifierFlags = []
+        var editKeyCode = DictationEditTrigger.noKey
+        var editKeyModifiers: NSEvent.ModifierFlags = []
         /// Off unless the launch owns the dictation hotkey: a test sandbox must not hear keys pressed in other apps.
         var listensForHotkey = false
         var mode: DictationMode
@@ -192,7 +204,7 @@ final class DictationController {
         self.configuration = configuration
         let pipeline = configuration.pipeline
         let hotkey = hotkeyFactory?(configuration.hotkeyKeyCode, configuration.hotkeyModifiers)
-            ?? Self.hotkeyMonitor(for: configuration) { [weak self] in self?.pressRefused($0) }
+            ?? Self.hotkeyMonitor(for: configuration, latch: pressLatch) { [weak self] in self?.pressRefused($0) }
         let reader: @Sendable ([String: [DictationWorkflow]]) async -> DictationTarget? = { [weak self] workflows in
             guard let current = await self?.targetReader else { return nil }
             return await current(workflows)
@@ -285,18 +297,33 @@ final class DictationController {
     }
 
     /// Without the hotkey the coordinator still arms, so `simulatePress()` and `simulateRelease()` keep working.
+    /// Each trigger marks on `latch` whether its press is an edit: Shift with the key or the button, or the Edit by Voice key.
     static func hotkeyMonitor(
-        for configuration: Configuration, refused: @escaping @MainActor (DictationKeyRefusal) -> Void = { _ in }
+        for configuration: Configuration, latch: DictationPressLatch = DictationPressLatch(),
+        refused: @escaping @MainActor (DictationKeyRefusal) -> Void = { _ in }
     ) -> any HotkeyMonitor {
         guard configuration.listensForHotkey else { return SilentHotkeyMonitor() }
-        let keyMonitor: any HotkeyMonitor
-        if let key = LoneModifierKey(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers) {
-            keyMonitor = LoneModifierMonitor(key: key, mode: configuration.mode, refused: refused)
+        let code = configuration.hotkeyKeyCode, modifiers = configuration.hotkeyModifiers
+        let shiftEdits = DictationEditTrigger.shiftEdits(dictationModifiers: modifiers)
+        let heldShift: @Sendable () -> Bool = { shiftEdits && DictationEditTrigger.shiftIsDown() }
+        var monitors: [any HotkeyMonitor] = []
+        if let key = LoneModifierKey(keyCode: code, modifiers: modifiers) {
+            let lone = LoneModifierMonitor(key: key, mode: configuration.mode, allowsShift: shiftEdits, refused: refused)
+            monitors.append(EditMarkingHotkeyMonitor(lone, latch: latch, isEdit: heldShift))
         } else {
-            keyMonitor = GlobalHotkeyMonitor(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers)
+            monitors.append(EditMarkingHotkeyMonitor(GlobalHotkeyMonitor(keyCode: code, modifiers: modifiers), latch: latch) { false })
+            if let shifted = DictationEditTrigger.shiftedCombination(keyCode: code, modifiers: modifiers) {
+                monitors.append(EditMarkingHotkeyMonitor(GlobalHotkeyMonitor(keyCode: code, modifiers: shifted), latch: latch) { true })
+            }
         }
-        guard DictationMouseButton.isUsable(configuration.mouseButton) else { return keyMonitor }
-        return CombinedHotkeyMonitor([keyMonitor, MouseButtonMonitor(button: configuration.mouseButton)])
+        if DictationMouseButton.isUsable(configuration.mouseButton) {
+            monitors.append(EditMarkingHotkeyMonitor(MouseButtonMonitor(button: configuration.mouseButton), latch: latch, isEdit: heldShift))
+        }
+        if configuration.editKeyCode != DictationEditTrigger.noKey {
+            let editKey = GlobalHotkeyMonitor(keyCode: configuration.editKeyCode, modifiers: configuration.editKeyModifiers)
+            monitors.append(EditMarkingHotkeyMonitor(editKey, latch: latch) { true })
+        }
+        return CombinedHotkeyMonitor(monitors)
     }
 
     func stop() {
@@ -410,6 +437,10 @@ final class DictationController {
 
     /// The HUD's Cancel: the take being processed is dropped at once and nothing is pasted; queued takes keep running.
     func cancelTranscription() {
+        if selectionEdit != nil {
+            cancelSelectionEdit()
+            return
+        }
         if modelDownloadProgress != nil {
             cancelModelDownload()
             return
@@ -434,7 +465,9 @@ final class DictationController {
             dismissFailure()
             return
         case .idle:
-            if modelDownloadProgress != nil {
+            if selectionEdit != nil {
+                cancelSelectionEdit()
+            } else if modelDownloadProgress != nil {
                 cancelModelDownload()
             } else if preparingModel {
                 cancelPreparing()
@@ -609,17 +642,20 @@ final class DictationController {
         appModel?.dictationState = state
         modelDownloadProgress = nil
         preparingModel = false
+        if case .transcribing = state {} else { editInstruction = nil }
         switch state {
         case .idle:
             inputWarning = nil
             stopWatchingEscape()
             retrying = false
-            if previous != .idle, let next = retryBeat ?? DictationBeat(lastOutcome, cleanupFailure: lastCleanupFailure, record: lastRecordID) {
+            let outcomeBeat = retryBeat ?? pendingBeat ?? DictationBeat(lastOutcome, cleanupFailure: lastCleanupFailure, record: lastRecordID)
+            if previous != .idle, let next = outcomeBeat {
                 showBeat(next)
             } else {
                 hideHUD()
             }
             retryBeat = nil
+            pendingBeat = nil
             lastOutcome = nil
             lastRecordID = nil
             lastCleanupFailure = nil
@@ -715,6 +751,9 @@ final class DictationController {
     }
 
     func takeFinished(_ report: DictationTakeReport) {
+        if let edit = report.edit, report.outcome == .inserted, !edit.original.isEmpty {
+            pendingBeat = .edited(original: edit.original)
+        }
         lastOutcome = report.outcome
         lastCleanupFailure = report.cleanupFailure
         lastRecordID = appModel?.recordDictationTake(report)
@@ -730,6 +769,7 @@ final class DictationController {
         case .refused(let message): speak(message, .high)
         case .insertedUncleaned(let note, _): speak(String(localized: "Inserted") + ". " + note, .medium)
         case .copied(let message): speak(message, .medium)
+        case .edited: speak(String(localized: "Edited"), .medium)
         case .inserted: break
         }
         beatTask?.cancel()
@@ -749,6 +789,61 @@ final class DictationController {
         guard beat != nil else { return }
         dismissBeat()
         guard case .idle = state else { return }
+        stopWatchingEscape()
+        hideHUD()
+    }
+
+    /// The press being started is an edit; its pill says so.
+    func noteEditPress() {
+        nextTakeEdits = true
+    }
+
+    func noteEditing(_ instruction: String) {
+        editInstruction = instruction
+        speak(String(localized: "Editing…"), .medium)
+    }
+
+    /// The edit changed nothing; its take ends on this message rather than Nothing heard.
+    func noteEditRefused(_ message: String) {
+        pendingBeat = .refused(message)
+    }
+
+    /// The edit's way back, as the done state offers it: the text it replaced goes on the clipboard.
+    func copyEditOriginal() {
+        guard case .edited(let original)? = beat else { return }
+        appModel?.copyDictationText(original)
+        endBeat()
+    }
+
+    /// Runs an edit outside any take, as a saved prompt picked in the dictation menu does: Editing… while it runs, then its outcome. The cancel key stops it.
+    func runSelectionEdit(named name: String, work: @escaping @MainActor () async -> SelectionEditResult) {
+        guard selectionEdit == nil, case .idle = state, !menuPending else { return }
+        dismissBeat()
+        editInstruction = name
+        showHUD()
+        watchEscape()
+        speak(String(localized: "Editing…"), .medium)
+        selectionEdit = Task { [weak self] in
+            _ = await self?.closeMenu()
+            let result = await work()
+            guard let self, !Task.isCancelled else { return }
+            selectionEdit = nil
+            editInstruction = nil
+            switch result {
+            case .edited(let original): showBeat(.edited(original: original))
+            case .refused(let message): showBeat(.refused(message))
+            case .copied(let message): showBeat(.copied(message))
+            case .cancelled:
+                stopWatchingEscape()
+                hideHUD()
+            }
+        }
+    }
+
+    private func cancelSelectionEdit() {
+        selectionEdit?.cancel()
+        selectionEdit = nil
+        editInstruction = nil
         stopWatchingEscape()
         hideHUD()
     }
@@ -887,6 +982,11 @@ final class DictationController {
     /// Read when a take starts listening, so a pick in the menu shows on the pill from the next take.
     private func noteStyleInForce() {
         guard let model = appModel else { return }
+        if nextTakeEdits {
+            nextTakeEdits = false
+            styleName = String(localized: "Edit by Voice")
+            return
+        }
         let app = menuApp()
         styleName = model.dictationStyleName(id: model.dictationStyleID(for: app))
         guard let app, !model.urlDictationRules(for: app.bundleID).isEmpty else { return }
@@ -910,7 +1010,7 @@ final class DictationController {
         if case .failed = state { return true }
         switch beat {
         case .refused?, .nothingHeard?, .insertedUncleaned?, .copied?: return true
-        case .inserted?, nil: return false
+        case .inserted?, .edited?, nil: return false
         }
     }
 
@@ -1024,7 +1124,7 @@ final class DictationController {
         let failedMessageVisible: Bool
         switch (state, beat) {
         case (.failed, _): failedMessageVisible = !retrying
-        case (_, .insertedUncleaned?), (_, .copied?): failedMessageVisible = true
+        case (_, .insertedUncleaned?), (_, .copied?), (_, .edited?): failedMessageVisible = true
         default: failedMessageVisible = false
         }
         let screen = NSScreen.main
@@ -1159,6 +1259,8 @@ enum DictationBeat: Equatable {
     case refused(String)
     /// A take run again from its failure card whose text could only go on the clipboard, with why.
     case copied(String)
+    /// An edit replaced the selection; the HUD offers the text it replaced.
+    case edited(original: String)
 
     init?(_ outcome: DictationOutcome?, cleanupFailure: DictationCleanupFailure? = nil, record: UUID? = nil) {
         switch outcome {
@@ -1180,6 +1282,7 @@ enum DictationBeat: Equatable {
         case .nothingHeard: .milliseconds(1_200)
         case .refused: .seconds(6)
         case .copied: .seconds(4)
+        case .edited: .seconds(5)
         }
     }
 }

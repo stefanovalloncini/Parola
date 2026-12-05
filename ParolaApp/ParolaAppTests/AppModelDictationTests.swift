@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Foundation
+import os
 import Testing
 @testable import Parola
 import ParolaCore
@@ -660,6 +661,30 @@ struct AppModelDictationTests {
         model.abortDictation()
     }
 
+    @Test("a press marked as an edit binds the edit, keeps no audio, and a password field is refused before anything is read")
+    func editPressBindsTheEdit() async throws {
+        let model = makeModel()
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        model.editSelectionReader = { _ in
+            reads.withLock { $0 += 1 }
+            return .text("A long sentence.")
+        }
+        model.dictationController.pressLatch.mark(edit: true)
+        let configuration = model.pressedPipelineConfiguration()
+        #expect(!configuration.keepsAudio)
+        #expect(!model.dictationController.pressLatch.take(), "the mark is taken once")
+        let bind = try #require(configuration.bind)
+        let binding = bind(DictationTarget(processID: 1, bundleID: "com.apple.TextEdit", isSecure: true))
+        let processor = try #require(binding.postProcessor as? DictationEditProcessor)
+        let processed = await processor.processReporting("shorter")
+        #expect(processed.text.isEmpty)
+        #expect(processed.edit == nil)
+        #expect(reads.withLock { $0 } == 0)
+
+        let plain = model.pressedPipelineConfiguration().bind?(DictationTarget(processID: 1)).postProcessor
+        #expect(!(plain is DictationEditProcessor))
+    }
+
     @Test("dictation arms with Escape as its cancel key until another is recorded")
     func cancelKeyReachesTheController() {
         let model = makeModel()
@@ -684,19 +709,34 @@ struct AppModelDictationTests {
         )
         #expect(DictationController.hotkeyMonitor(for: configuration) is SilentHotkeyMonitor)
 
-        configuration.listensForHotkey = true
-        #expect(DictationController.hotkeyMonitor(for: configuration) is GlobalHotkeyMonitor)
+        func bases(_ configuration: DictationController.Configuration) -> [String] {
+            let combined = DictationController.hotkeyMonitor(for: configuration) as? CombinedHotkeyMonitor
+            return (combined?.monitors ?? []).map { monitor in
+                let base = (monitor as? EditMarkingHotkeyMonitor)?.base
+                return base.map { String(describing: type(of: $0)) } ?? "unmarked"
+            }
+        }
 
+        configuration.listensForHotkey = true
+        #expect(bases(configuration) == ["GlobalHotkeyMonitor", "GlobalHotkeyMonitor"], "the key, and the key with Shift for edits")
+
+        configuration.hotkeyModifiers = [.control, .shift]
+        #expect(bases(configuration) == ["GlobalHotkeyMonitor"], "a shortcut that holds Shift has no Shift edit")
+
+        configuration.editKeyCode = kVK_ANSI_E
+        configuration.editKeyModifiers = [.control, .option]
+        #expect(bases(configuration) == ["GlobalHotkeyMonitor", "GlobalHotkeyMonitor"], "the Edit by Voice key")
+        configuration.editKeyCode = DictationEditTrigger.noKey
+
+        configuration.hotkeyModifiers = []
         configuration.hotkeyKeyCode = 54
-        #expect(DictationController.hotkeyMonitor(for: configuration) is LoneModifierMonitor)
+        #expect(bases(configuration) == ["LoneModifierMonitor"])
 
         configuration.mouseButton = 3
-        let combined = DictationController.hotkeyMonitor(for: configuration) as? CombinedHotkeyMonitor
-        #expect(combined?.monitors.first is LoneModifierMonitor)
-        #expect(combined?.monitors.last is MouseButtonMonitor)
+        #expect(bases(configuration) == ["LoneModifierMonitor", "MouseButtonMonitor"])
 
         configuration.mouseButton = 1
-        #expect(DictationController.hotkeyMonitor(for: configuration) is LoneModifierMonitor)
+        #expect(bases(configuration) == ["LoneModifierMonitor"])
     }
 
     @Test("without their side effect, no system-wide shortcut installs a key monitor")

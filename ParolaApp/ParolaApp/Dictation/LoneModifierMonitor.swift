@@ -7,7 +7,14 @@ import ParolaDictation
 @MainActor
 protocol LoneModifierEventSource: AnyObject {
     func install(key: LoneModifierKey, handler: @escaping @MainActor (LoneModifierPress.Input) -> Void) -> [Any]
+    func install(key: LoneModifierKey, allowsShift: Bool, handler: @escaping @MainActor (LoneModifierPress.Input) -> Void) -> [Any]
     func remove(_ tokens: [Any])
+}
+
+extension LoneModifierEventSource {
+    func install(key: LoneModifierKey, allowsShift: Bool, handler: @escaping @MainActor (LoneModifierPress.Input) -> Void) -> [Any] {
+        install(key: key, handler: handler)
+    }
 }
 
 @MainActor
@@ -15,15 +22,19 @@ final class NSEventLoneModifierSource: LoneModifierEventSource {
     private static let mask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
 
     func install(key: LoneModifierKey, handler: @escaping @MainActor (LoneModifierPress.Input) -> Void) -> [Any] {
+        install(key: key, allowsShift: false, handler: handler)
+    }
+
+    func install(key: LoneModifierKey, allowsShift: Bool, handler: @escaping @MainActor (LoneModifierPress.Input) -> Void) -> [Any] {
         var tokens: [Any] = []
         if let global = NSEvent.addGlobalMonitorForEvents(matching: Self.mask, handler: { event in
-            guard let input = Self.read(event, for: key) else { return }
+            guard let input = Self.read(event, for: key, allowsShift: allowsShift) else { return }
             MainActor.assumeIsolated { handler(input) }
         }) {
             tokens.append(global)
         }
         if let local = NSEvent.addLocalMonitorForEvents(matching: Self.mask, handler: { event in
-            if let input = Self.read(event, for: key) {
+            if let input = Self.read(event, for: key, allowsShift: allowsShift) {
                 MainActor.assumeIsolated {
                     if !Self.opensDictationMenu(event) { handler(input) }
                 }
@@ -45,11 +56,11 @@ final class NSEventLoneModifierSource: LoneModifierEventSource {
         for token in tokens { NSEvent.removeMonitor(token) }
     }
 
-    private nonisolated static func read(_ event: NSEvent, for key: LoneModifierKey) -> LoneModifierPress.Input? {
+    private nonisolated static func read(_ event: NSEvent, for key: LoneModifierKey, allowsShift: Bool) -> LoneModifierPress.Input? {
         let type = event.type
         if type == .keyDown, SyntheticKeyEvent.isOwn(event.cgEvent) { return nil }
         let carriesKeyCode = type == .keyDown || type == .flagsChanged
-        return key.input(type: type, keyCode: carriesKeyCode ? event.keyCode : 0, rawFlags: event.modifierFlags.rawValue)
+        return key.input(type: type, keyCode: carriesKeyCode ? event.keyCode : 0, rawFlags: event.modifierFlags.rawValue, allowsShift: allowsShift)
     }
 }
 
@@ -87,6 +98,7 @@ enum SecureInputOwner {
 final class LoneModifierMonitor: HotkeyMonitor {
     private let key: LoneModifierKey
     private let mode: DictationMode
+    private let allowsShift: Bool
     private let registry: CarbonHotkeyRegistry
     private let source: any LoneModifierEventSource
     private let secureInputIsOn: @MainActor () -> Bool
@@ -104,6 +116,7 @@ final class LoneModifierMonitor: HotkeyMonitor {
     init(
         key: LoneModifierKey,
         mode: DictationMode,
+        allowsShift: Bool = false,
         registry: CarbonHotkeyRegistry = .shared,
         source: any LoneModifierEventSource = NSEventLoneModifierSource(),
         secureInputIsOn: @escaping @MainActor () -> Bool = { IsSecureEventInputEnabled() },
@@ -117,6 +130,7 @@ final class LoneModifierMonitor: HotkeyMonitor {
     ) {
         self.key = key
         self.mode = mode
+        self.allowsShift = allowsShift
         self.registry = registry
         self.source = source
         self.secureInputIsOn = secureInputIsOn
@@ -148,7 +162,7 @@ final class LoneModifierMonitor: HotkeyMonitor {
         uninstall()
         self.handler = handler
         press = LoneModifierPress(mode: mode)
-        tokens = source.install(key: key) { [weak self] input in
+        tokens = source.install(key: key, allowsShift: allowsShift) { [weak self] input in
             self?.receive(input, at: Date())
         }
     }

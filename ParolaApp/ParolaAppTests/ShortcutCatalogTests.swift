@@ -170,12 +170,23 @@ struct ShortcutCatalogTests {
         let plain = AppModel.dictationShortcutEntries(
             keyCode: 96, modifiers: [], mouseButton: 0, cancelKeyCode: 53, cancelModifiers: []
         )
-        #expect(plain.map(\.label) == ["Start Dictation"])
+        #expect(plain.map(\.label) == ["Start Dictation", "Edit by Voice"])
+        #expect(plain[1].keys == "⇧F5")
         let set = AppModel.dictationShortcutEntries(
             keyCode: 96, modifiers: [], mouseButton: 3, cancelKeyCode: 12, cancelModifiers: .option
         )
-        #expect(set.map(\.label) == ["Start Dictation", "Start Dictation", "Cancel Dictation"])
+        #expect(set.map(\.label) == ["Start Dictation", "Start Dictation", "Cancel Dictation", "Edit by Voice"])
         #expect(set[1].keys == "Mouse Button 4")
         #expect(set[2].keys == HotkeyDisplay.description(keyCode: 12, modifiers: .option))
+    }
+
+    @Test("a dictation shortcut that holds Shift lists no Shift edit; a recorded edit key is listed")
+    func editByVoiceEntries() {
+        let entries = AppModel.dictationShortcutEntries(
+            keyCode: 2, modifiers: [.control, .shift], mouseButton: 0, cancelKeyCode: 53, cancelModifiers: [],
+            editKeyCode: 14, editModifiers: [.control, .option]
+        )
+        #expect(entries.map(\.label) == ["Start Dictation", "Edit by Voice"])
+        #expect(entries[1].keys == HotkeyDisplay.description(keyCode: 14, modifiers: [.control, .option]))
     }
 }

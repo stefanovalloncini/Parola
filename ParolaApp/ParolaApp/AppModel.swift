@@ -774,6 +774,8 @@ final class AppModel {
     /// Read when a take starts. Only a launch that owns the dictation hotkey reaches the real input source; test mode reads `--test-keyboard-language`.
     @ObservationIgnored var keyboardLanguageReader: @MainActor () -> String? = { nil }
     @ObservationIgnored var fieldTextSource: any DictationContextSource = MacContextSource()
+    /// Reads what the app with this process has selected, for an edit by voice.
+    @ObservationIgnored var editSelectionReader: @Sendable (Int32?) async -> EditSelection = { await EditSelectionReader(targetProcessID: $0).read() }
     var dictationContextSelection: Bool = SettingKey.dictationContextSelection.defaultBool {
         didSet {
             defaults.set(dictationContextSelection, for: .dictationContextSelection)
@@ -1649,6 +1651,27 @@ final class AppModel {
         }
     }
 
+    /// The Edit by Voice key, `DictationEditTrigger.noKey` until one is recorded.
+    var dictationEditKeyCode: Int = SettingKey.dictationEditKeyCode.defaultInt {
+        didSet {
+            guard oldValue != dictationEditKeyCode else { return }
+            defaults.set(dictationEditKeyCode, for: .dictationEditKeyCode)
+            if !isReloadingSettings { restartDictation() }
+        }
+    }
+
+    var dictationEditKeyModifiers: Int = SettingKey.dictationEditKeyModifiers.defaultInt {
+        didSet {
+            guard oldValue != dictationEditKeyModifiers else { return }
+            defaults.set(dictationEditKeyModifiers, for: .dictationEditKeyModifiers)
+            if !isReloadingSettings { restartDictation() }
+        }
+    }
+
+    var dictationEditModifierFlags: NSEvent.ModifierFlags {
+        NSEvent.ModifierFlags(rawValue: UInt(dictationEditKeyModifiers)).intersection([.command, .option, .control, .shift])
+    }
+
     var dictationCancelModifierFlags: NSEvent.ModifierFlags {
         NSEvent.ModifierFlags(rawValue: UInt(dictationCancelKeyModifiers)).intersection([.command, .option, .control, .shift])
     }
@@ -1737,6 +1760,8 @@ final class AppModel {
         self.dictationMouseButton = defaults.int(.dictationMouseButton)
         self.dictationCancelKeyCode = defaults.int(.dictationCancelKeyCode)
         self.dictationCancelKeyModifiers = defaults.int(.dictationCancelKeyModifiers)
+        self.dictationEditKeyCode = defaults.int(.dictationEditKeyCode)
+        self.dictationEditKeyModifiers = defaults.int(.dictationEditKeyModifiers)
         self.dictationIndicatorStyleRaw = defaults.string(.dictationIndicatorStyleRaw)
         self.dictationCleanupPromptID = defaults.string(.dictationCleanupPromptID)
         self.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)

@@ -42,10 +42,12 @@ public struct DictationTakeReport: Sendable, Equatable {
     public var outcome: DictationOutcome
     public var details: DictationTakeDetails
     public var cleanupFailure: DictationCleanupFailure?
+    public var edit: DictationEdit?
 
     public init(
         endedAt: Date, duration: TimeInterval, target: DictationTarget?, rawText: String, finalText: String,
-        outcome: DictationOutcome, details: DictationTakeDetails, cleanupFailure: DictationCleanupFailure? = nil
+        outcome: DictationOutcome, details: DictationTakeDetails, cleanupFailure: DictationCleanupFailure? = nil,
+        edit: DictationEdit? = nil
     ) {
         self.endedAt = endedAt
         self.duration = duration
@@ -55,6 +57,7 @@ public struct DictationTakeReport: Sendable, Equatable {
         self.outcome = outcome
         self.details = details
         self.cleanupFailure = cleanupFailure
+        self.edit = edit
     }
 }
 
@@ -107,12 +110,14 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
     public var cleanupFailure: DictationCleanupFailure?
     /// A take cut off by a quit or a crash, brought back from its audio and not transcribed yet.
     public var interrupted: Bool?
+    /// Set on an edit by voice: `rawText` is the instruction as heard and `finalText` the edited text.
+    public var edit: DictationEdit?
 
     public init(
         id: UUID = UUID(), date: Date, duration: TimeInterval, bundleID: String? = nil, appName: String? = nil,
         host: String? = nil, rawText: String, finalText: String, outcome: DictationOutcome, model: String? = nil,
         language: String? = nil, audioFileName: String? = nil, libraryEntryID: String? = nil,
-        cleanupFailure: DictationCleanupFailure? = nil, interrupted: Bool? = nil
+        cleanupFailure: DictationCleanupFailure? = nil, interrupted: Bool? = nil, edit: DictationEdit? = nil
     ) {
         self.version = Self.currentVersion
         self.id = id
@@ -130,6 +135,7 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
         self.libraryEntryID = libraryEntryID
         self.cleanupFailure = cleanupFailure
         self.interrupted = interrupted
+        self.edit = edit
     }
 
     public var isInterrupted: Bool { interrupted == true }
@@ -148,6 +154,12 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
     }
 
     public var textDiffers: Bool { rawText != finalText && !rawText.isEmpty && !finalText.isEmpty }
+
+    /// What Copy Original copies: the text an edit replaced, or what was said before clean-up changed it.
+    public var originalText: String? {
+        if let edit { return edit.original.isEmpty ? nil : edit.original }
+        return textDiffers ? rawText : nil
+    }
     public var hasText: Bool { !finalText.isEmpty }
 }
 
@@ -155,9 +167,10 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
 public enum DictationHistoryPolicy {
     public static let minimumEmptyDuration: TimeInterval = 1
 
-    /// Nothing for a password field. An empty take counts only when it kept audio and lasted a second, so Transcribe Again can try it.
+    /// Nothing for a password field or an edit that changed nothing. An empty take counts only when it kept audio and lasted a second, so Transcribe Again can try it.
     public static func record(for report: DictationTakeReport, id: UUID = UUID()) -> DictationRecord? {
         if report.target?.isSecure == true { return nil }
+        if report.edit != nil, report.outcome == .empty { return nil }
         if report.outcome == .empty {
             guard report.details.audioURL != nil, report.duration >= minimumEmptyDuration else { return nil }
         }
@@ -165,7 +178,8 @@ public enum DictationHistoryPolicy {
             id: id, date: report.endedAt, duration: report.duration,
             bundleID: report.target?.bundleID, appName: report.target?.appName, host: report.target?.url?.host,
             rawText: report.rawText, finalText: report.finalText, outcome: report.outcome,
-            model: report.details.model, language: report.details.language, cleanupFailure: report.cleanupFailure
+            model: report.details.model, language: report.details.language, cleanupFailure: report.cleanupFailure,
+            edit: report.edit
         )
     }
 }

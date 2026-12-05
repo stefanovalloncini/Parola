@@ -52,6 +52,9 @@ struct HotkeyRecorder: View {
                 if recording {
                     Text("Press a key…")
                         .foregroundStyle(.secondary)
+                } else if keyCode < 0 {
+                    Text("Record Shortcut")
+                        .foregroundStyle(.secondary)
                 } else {
                     Text(HotkeyDisplay.description(keyCode: keyCode, modifiers: modifiers))
                         .font(.system(.body, design: .rounded).weight(.medium))

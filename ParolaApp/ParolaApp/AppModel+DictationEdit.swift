@@ -1,0 +1,201 @@
+import AppKit
+import Foundation
+import ParolaCore
+import ParolaDictation
+
+/// What running an edit came to: the text that replaces the selection, or why nothing changed.
+enum DictationEditOutcome: Equatable, Sendable {
+    case edited(String)
+    case refused(String)
+}
+
+enum DictationEditText {
+    static func tooLong(onMac: Bool, bundle: Bundle = .main) -> String {
+        onMac
+            ? String(localized: "Selection too long to edit on this Mac", bundle: bundle)
+            : String(localized: "Selection too long to edit", bundle: bundle)
+    }
+
+    static func secure(bundle: Bundle = .main) -> String {
+        String(localized: "Parola doesn't read or edit password fields.", bundle: bundle)
+    }
+
+    static func nothingSelected(bundle: Bundle = .main) -> String {
+        String(localized: "Select some text first.", bundle: bundle)
+    }
+
+    static func failed(_ failure: DictationCleanupFailure, bundle: Bundle = .main) -> String {
+        switch failure {
+        case .modelUnavailable, .fallbackUnavailable:
+            String(localized: "Not edited: the on-device model isn't available right now", bundle: bundle)
+        case .serviceFailed(let service?): String(localized: "Not edited: \(service) refused or didn't answer", bundle: bundle)
+        case .serviceFailed(nil): String(localized: "Not edited: the AI service refused or didn't answer", bundle: bundle)
+        case .emptyReply: String(localized: "Not edited: the reply was empty", bundle: bundle)
+        case .timedOut, .modelStopped, .unknown: String(localized: "Not edited: the model couldn't finish", bundle: bundle)
+        }
+    }
+}
+
+/// An edit by voice: the take's text is the instruction, and what it returns replaces the selection, or goes in at the cursor when nothing is selected.
+struct DictationEditProcessor: TextPostProcessor {
+    let target: DictationTarget?
+    let selection: @Sendable () async -> EditSelection
+    let run: @Sendable (DictationEditRequest) async -> DictationEditOutcome
+    let editing: @Sendable (String) async -> Void
+    let refused: @Sendable (String) async -> Void
+
+    func process(_ text: String) async -> String {
+        await processReporting(text).text
+    }
+
+    func processReporting(_ instruction: String) async -> ProcessedText {
+        await editing(instruction)
+        guard target?.isSecure != true else { return await refuse(DictationEditText.secure()) }
+        let selected: String?
+        switch await selection() {
+        case .secure: return await refuse(DictationEditText.secure())
+        case .none: selected = nil
+        case .text(let text): selected = text
+        }
+        let request = DictationEditRequest(instruction: instruction, selection: selected)
+        switch await run(request) {
+        case .refused(let message):
+            return await refuse(message)
+        case .edited(let text):
+            return ProcessedText(text: text, edit: DictationEdit(instruction: request.instruction, original: request.selection ?? ""))
+        }
+    }
+
+    private func refuse(_ message: String) async -> ProcessedText {
+        await refused(message)
+        return ProcessedText(text: "")
+    }
+}
+
+extension AppModel {
+    /// The model an edit runs on follows the clean-up's pick; an online service the user picked for clean-up stands in when the text is too long for this Mac.
+    func dictationEditRunner() -> @Sendable (DictationEditRequest) async -> DictationEditOutcome {
+        let preferred = resolvedLanguageModelChoice(for: .dictationCleanup)
+        let picked = languageModelSelection[.dictationCleanup]
+        let cloud: LanguageModelProviderChoice? = picked.isRemote && preferred == picked ? picked : nil
+        return { [weak self] request in
+            guard let choice = request.model(preferred: preferred, cloud: cloud, budget: { TokenBudget(for: $0) }) else {
+                return .refused(DictationEditText.tooLong(onMac: preferred == .onDevice))
+            }
+            guard let self else { return .refused(DictationEditText.failed(.unknown)) }
+            let model: any LanguageModel
+            do {
+                model = try await self.makeLanguageModel(choice: choice, task: .dictationCleanup, instructions: request.prompt.instructions)
+            } catch {
+                return .refused(DictationEditText.failed(await self.editFailure(choice, building: true)))
+            }
+            do {
+                let reply = try await PromptRunner.run(request.prompt, on: request.input, model: model)
+                let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+                return text.isEmpty ? .refused(DictationEditText.failed(.emptyReply)) : .edited(text)
+            } catch {
+                return .refused(DictationEditText.failed(await self.editFailure(choice, building: false)))
+            }
+        }
+    }
+
+    private func editFailure(_ choice: LanguageModelProviderChoice, building: Bool) -> DictationCleanupFailure {
+        guard choice == .onDevice else { return .serviceFailed(service: aiService(for: choice)?.name) }
+        return building ? .modelUnavailable : .modelStopped
+    }
+
+    /// The insertion a take into `target` uses: typed or pasted as the app's workflow says.
+    nonisolated static func dictationInserter(
+        for target: DictationTarget?, workflows: [String: [DictationWorkflow]], pasteDelay: Int, keepsHistory: Bool
+    ) -> TargetedTextInserter {
+        let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: target?.bundleID, url: target?.url)
+        let typed = (resolved.insertion ?? defaultDictationInsertion(forBundleID: target?.bundleID)) == .keystroke
+        let base: any TextInserter = typed
+            ? KeystrokeTextInserter(flattensLineBreaks: isTerminal(target?.bundleID))
+            : ClipboardPasteInserter(restoreDelay: ClipboardPasteInserter.restoreDelay(forBundleID: target?.bundleID))
+        return TargetedTextInserter(
+            base: base, target: target, pasteDelayMs: typed ? 0 : pasteDelay,
+            historyKeepsText: keepsHistory && target?.isSecure != true
+        )
+    }
+
+    /// A press marked as an edit: no audio kept, no Return pressed, and the edit's processor in place of the clean-up.
+    func editPressConfiguration(_ configuration: DictationPipelineConfiguration) -> DictationPipelineConfiguration {
+        var configuration = configuration
+        configuration.keepsAudio = false
+        let workflows = configuration.workflows
+        let pasteDelay = max(0, min(2000, dictationPasteDelayMs))
+        let keepsHistory = dictationHistoryIsOn
+        let run = dictationEditRunner()
+        let reader = editSelectionReader
+        let controller = dictationController
+        let editing: @Sendable (String) async -> Void = { [weak controller] in await controller?.noteEditing($0) }
+        let refused: @Sendable (String) async -> Void = { [weak controller] in await controller?.noteEditRefused($0) }
+        configuration.bind = { target in
+            let processor = DictationEditProcessor(
+                target: target, selection: { await reader(target?.processID) }, run: run, editing: editing, refused: refused
+            )
+            let inserter = Self.dictationInserter(for: target, workflows: workflows, pasteDelay: pasteDelay, keepsHistory: keepsHistory)
+            return DictationTakeBinding(postProcessor: processor, inserter: inserter)
+        }
+        dictationController.noteEditPress()
+        return configuration
+    }
+
+    /// Runs a saved prompt on the text selected in the app in front and puts the result in its place, with no speech.
+    func applyPromptToSelection(id: String) {
+        guard features.isEnabled(.dictation), let prompt = dictationPrompt(id: id) else { return }
+        let name = prompt.displayName()
+        dictationController.runSelectionEdit(named: name) { [weak self] in
+            await self?.editSelection(with: prompt, named: name) ?? .refused(DictationEditText.failed(.unknown))
+        }
+    }
+
+    private func editSelection(with prompt: Prompt, named name: String) async -> SelectionEditResult {
+        guard let target = await DictationController.readTarget(workflows: dictationWorkflows()),
+              target.processID != ProcessInfo.processInfo.processIdentifier else {
+            return .refused(DictationEditText.nothingSelected())
+        }
+        guard !target.isSecure else { return .refused(DictationEditText.secure()) }
+        let selected: String
+        switch await editSelectionReader(target.processID) {
+        case .secure: return .refused(DictationEditText.secure())
+        case .none: return .refused(DictationEditText.nothingSelected())
+        case .text(let text): selected = text
+        }
+        let request = DictationEditRequest(prompt: prompt, selection: selected)
+        let result: String
+        switch await dictationEditRunner()(request) {
+        case .refused(let message): return .refused(message)
+        case .edited(let text): result = text
+        }
+        guard !Task.isCancelled else { return .cancelled }
+        let inserter: any TextInserter = mode == .test
+            ? CapturingTextInserter()
+            : Self.dictationInserter(
+                for: target, workflows: dictationWorkflows(), pasteDelay: max(0, min(2000, dictationPasteDelayMs)),
+                keepsHistory: dictationHistoryIsOn
+            )
+        let outcome: DictationOutcome
+        do {
+            try await inserter.insert(result)
+            outcome = .inserted
+        } catch {
+            outcome = .onClipboard(reason: error.localizedDescription)
+        }
+        _ = recordDictationTake(DictationTakeReport(
+            endedAt: Date(), duration: 0, target: target, rawText: name, finalText: result, outcome: outcome,
+            details: DictationTakeDetails(), edit: DictationEdit(instruction: name, original: selected)
+        ))
+        if case .onClipboard(let reason) = outcome { return .copied(FailureText.reason(reason)) }
+        return .edited(original: selected)
+    }
+}
+
+/// How a saved prompt run on the selection from the dictation menu ended.
+enum SelectionEditResult: Equatable, Sendable {
+    case edited(original: String)
+    case refused(String)
+    case copied(String)
+    case cancelled
+}

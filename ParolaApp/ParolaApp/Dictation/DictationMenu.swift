@@ -50,6 +50,8 @@ struct DictationMenuContent: Equatable {
     var spokenPunctuation: Bool
     var spokenPunctuationAvailable: Bool
     var screenText: Bool
+    /// The saved prompts Apply Prompt to Selection offers.
+    var selectionPrompts: [Style] = []
 }
 
 extension AppModel {
@@ -155,7 +157,10 @@ extension AppModel {
             corrections: dictationCorrectionsEnabled,
             spokenPunctuation: canPunctuate && dictationSpokenPunctuationIsOn(for: app),
             spokenPunctuationAvailable: canPunctuate,
-            screenText: dictationContextScreen
+            screenText: dictationContextScreen,
+            selectionPrompts: (Prompt.builtIns + cachedDictationUserPrompts).map {
+                DictationMenuContent.Style(id: $0.id.uuidString, title: $0.displayName(bundle: bundle), checked: false)
+            }
         )
     }
 
@@ -205,7 +210,24 @@ enum DictationMenu {
         menu.addItem(punctuation)
         menu.addItem(item(String(localized: "Use On-Screen Text"), #selector(DictationMenuActions.toggleScreenText(_:)), target, id: "DictationMenu.ScreenText", on: content.screenText))
         menu.addItem(.separator())
+        menu.addItem(selectionPromptsItem(content.selectionPrompts, target: target))
+        menu.addItem(.separator())
         menu.addItem(item(String(localized: "Dictation Settings…"), #selector(DictationMenuActions.openSettings(_:)), target, id: "DictationMenu.Settings"))
+    }
+
+    private static func selectionPromptsItem(_ prompts: [DictationMenuContent.Style], target: DictationMenuActions) -> NSMenuItem {
+        let parent = NSMenuItem(title: String(localized: "Apply Prompt to Selection"), action: nil, keyEquivalent: "")
+        parent.identifier = NSUserInterfaceItemIdentifier("DictationMenu.ApplyPrompt")
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for prompt in prompts {
+            let entry = item(prompt.title, #selector(DictationMenuActions.applyPrompt(_:)), target, id: "DictationMenu.ApplyPrompt.Item")
+            entry.representedObject = prompt.id
+            submenu.addItem(entry)
+        }
+        parent.submenu = submenu
+        parent.isEnabled = !prompts.isEmpty
+        return parent
     }
 
     private static func line(_ title: String, id: String) -> NSMenuItem {
@@ -256,6 +278,11 @@ final class DictationMenuActions: NSObject {
 
     @objc func toggleScreenText(_ sender: NSMenuItem) {
         model?.dictationContextScreen.toggle()
+    }
+
+    @objc func applyPrompt(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        model?.applyPromptToSelection(id: id)
     }
 
     @objc func openSettings(_ sender: NSMenuItem) {

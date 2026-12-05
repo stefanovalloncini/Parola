@@ -7,6 +7,7 @@ struct ShortcutsPane: View {
     private var shortcutNeedsAccessibility: Bool {
         let health = CarbonHotkeyRegistry.shared.health
         let dictation = health.refusal(keyCode: model.dictationKeyCode, modifiers: model.dictationModifierFlags)
+            ?? health.refusal(keyCode: model.dictationEditKeyCode, modifiers: model.dictationEditModifierFlags)
         let system = SystemShortcut.allCases.contains { shortcut in
             let setting = shortcut.setting(in: model)
             return setting.enabled && health.refusal(keyCode: setting.keyCode, modifiers: setting.modifiers)?.needsAccessibility == true
@@ -44,6 +45,7 @@ struct ShortcutsPane: View {
                             onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                         )
                     }
+                    EditByVoiceRow()
                     SettingRow("Cancel dictation key",
                                description: "Stops a dictation and drops what it heard, in any app. Escape until you record another key.") {
                         HotkeyRecorder(
@@ -91,6 +93,48 @@ struct ShortcutsPane: View {
             ResetPaneButton(scope: .shortcuts)
         }
         .onAppear { model.dictationPermissions.refreshGlobeKey() }
+    }
+}
+
+/// Shift with the dictation shortcut edits the selected text, unless the shortcut holds Shift already; a key of its own works either way.
+private struct EditByVoiceRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        let editTitle = String(localized: "Edit by voice")
+        let shiftEdits = DictationEditTrigger.shiftEdits(dictationModifiers: model.dictationModifierFlags)
+        let others = model.storedShortcuts(besides: nil).filter { $0.name != editTitle } + [StoredShortcut(
+            name: String(localized: "Dictation shortcut"), keyCode: model.dictationKeyCode, modifiers: model.dictationModifierFlags
+        )]
+        SettingRow(
+            "Edit by voice",
+            descriptionVerbatim: shiftEdits
+                ? String(localized: "Select text, then hold Shift with the dictation shortcut or mouse button and say what to change. With nothing selected, what you ask for is written at the cursor. You can also record a shortcut of its own.")
+                : String(localized: "The dictation shortcut already uses Shift, so Shift can't start an edit. Record a shortcut for editing the selected text by voice.")
+        ) {
+            HStack(spacing: 6) {
+                HotkeyRecorder(
+                    keyCode: $model.dictationEditKeyCode,
+                    modifierRawValue: $model.dictationEditKeyModifiers,
+                    otherShortcuts: others,
+                    onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
+                )
+                if model.dictationEditKeyCode != DictationEditTrigger.noKey {
+                    Button {
+                        model.dictationEditKeyModifiers = 0
+                        model.dictationEditKeyCode = DictationEditTrigger.noKey
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                    .help("Remove the edit shortcut")
+                    .accessibilityLabel(Text("Remove the edit shortcut"))
+                    .axLeaf("Shortcuts.Button.ClearEditKey")
+                }
+            }
+        }
     }
 }
 

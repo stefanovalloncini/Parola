@@ -53,6 +53,30 @@ struct MacContextSource: DictationContextSource {
     /// A hung app would hold the abandoned AX thread for the system's 6 s default. The system-wide timeout is process-wide, so it keeps the HUD probe's value.
     private static let focusedElementTimeout: Float = 0.5
 
+    /// The selection as an edit reads it, off the main thread like the other reads.
+    func editSelection() async -> AXSelection {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: readEditSelectionViaAccessibility())
+            }
+        }
+    }
+
+    /// Unlike the context read, it tells a field that says nothing is selected from one Accessibility can't read, and never reads a secure field.
+    private func readEditSelectionViaAccessibility() -> AXSelection {
+        if IsSecureEventInputEnabled() { return .secure }
+        guard AXIsProcessTrusted(), let element = focusedElementOfTarget() else { return .unknown }
+        var subrole: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success,
+           (subrole as? String) == kAXSecureTextFieldSubrole as String {
+            return .secure
+        }
+        var selectedText: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &selectedText) == .success,
+              let value = selectedText as? String else { return .unknown }
+        return value.isEmpty ? .none : .text(value)
+    }
+
     private func readSelectionViaAccessibility() -> String? {
         guard let axElement = focusedElementOfTarget() else { return nil }
         var selectedText: CFTypeRef?

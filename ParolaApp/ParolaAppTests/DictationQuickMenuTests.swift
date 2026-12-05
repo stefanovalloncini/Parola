@@ -51,7 +51,7 @@ struct DictationMenuContentTests {
         ["Voice", "Message", "Email", "Note", "Code"].map { $0 == checked ? "✓ " + $0 : $0 }
     }
 
-    private let switchesAndSettings = ["—", "✓ Corrections", "Spoken Punctuation", "Use On-Screen Text", "—", "Dictation Settings…"]
+    private let switchesAndSettings = ["—", "✓ Corrections", "Spoken Punctuation", "Use On-Screen Text", "—", "Apply Prompt to Selection", "—", "Dictation Settings…"]
 
     @Test("a plain Voice style says no clean-up runs, and its spoken punctuation is off")
     func voiceStyle() {
@@ -66,7 +66,7 @@ struct DictationMenuContentTests {
         model.dictationContextScreen = true
         #expect(titles(model, for: mail) == [modelLine, "(Clean-up: Email, with Apple Intelligence)", "—", "# Style in Mail"]
             + styles(checking: "Email")
-            + ["—", "✓ Corrections", "✓ Spoken Punctuation", "✓ Use On-Screen Text", "—", "Dictation Settings…"])
+            + ["—", "✓ Corrections", "✓ Spoken Punctuation", "✓ Use On-Screen Text", "—", "Apply Prompt to Selection", "—", "Dictation Settings…"])
     }
 
     @Test("a clean-up style on a service names the service as the user called it")
@@ -90,7 +90,7 @@ struct DictationMenuContentTests {
 
         #expect(titles(model, for: mail) == [modelLine, "(Clean-up: Note, with Apple Intelligence)", "—", "# Style in Mail"]
             + styles(checking: "Note") + ["—", "Pirate"]
-            + ["—", "✓ Corrections", "✓ Spoken Punctuation", "Use On-Screen Text", "—", "Dictation Settings…"])
+            + ["—", "✓ Corrections", "✓ Spoken Punctuation", "Use On-Screen Text", "—", "Apply Prompt to Selection", "—", "Dictation Settings…"])
 
         model.setDictationOverridePromptID(pirate.id.uuidString, for: mail.bundleID)
         #expect(titles(model, for: mail)[1] == "(Clean-up: Pirate, with Apple Intelligence)")
@@ -104,7 +104,7 @@ struct DictationMenuContentTests {
         model.setDictationOverridePromptID(presetPromptID("Note"), for: mail.bundleID)
         #expect(titles(model, for: nil) == [modelLine, "(Clean-up: Code, with Apple Intelligence)", "—", "# Default Style"]
             + styles(checking: "Code")
-            + ["—", "✓ Corrections", "✓ Spoken Punctuation", "Use On-Screen Text", "—", "Dictation Settings…"])
+            + ["—", "✓ Corrections", "✓ Spoken Punctuation", "Use On-Screen Text", "—", "Apply Prompt to Selection", "—", "Dictation Settings…"])
     }
 
     @Test("a style set from Settings that the menu doesn't list still shows, checked")

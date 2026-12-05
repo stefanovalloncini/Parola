@@ -19,18 +19,19 @@ struct DictationView: View {
         DictationHUDFace(
             style: model.dictationIndicatorStyle.drawn,
             phase: phase,
-            words: controller.recentDictation,
+            words: phase == .editing ? controller.editInstruction ?? "" : controller.recentDictation,
             note: controller.hudNote,
             modeName: controller.styleName ?? model.dictationStyleName(id: model.dictationStyleID(for: nil)),
             meter: controller.levelMeter,
             clock: .running(since: startedAt),
             opacity: model.dictationHudOpacity,
             onStop: onStop,
-            onCancel: cancelOffered || controller.modelDownloadProgress != nil || controller.preparingModel ? onCancel : nil,
+            onCancel: cancelOffered || controller.modelDownloadProgress != nil || controller.preparingModel || phase == .editing ? onCancel : nil,
             onDismiss: onDismiss,
             onShowHistory: showInHistory,
             onTryAgain: controller.canTryAgain ? { controller.tryAgain() } : nil,
             onCopy: copyHeld,
+            onCopyOriginal: phase == .edited ? { controller.copyEditOriginal() } : nil,
             onDownloadAgain: downloadAgain,
             onShowMenu: onShowMenu
         )
@@ -47,10 +48,12 @@ struct DictationView: View {
         if let progress = controller.modelDownloadProgress { return .downloading(progress) }
         if controller.preparingModel { return .preparing }
         if controller.retrying { return .transcribing }
+        if controller.editInstruction != nil, state == .transcribing || state == .idle { return .editing }
         switch state {
         case .idle:
             switch controller.beat {
             case .inserted?: return .inserted
+            case .edited?: return .edited
             case .insertedUncleaned(let note, _)?: return .insertedUncleaned(note)
             case .nothingHeard?: return .nothingHeard
             case .refused(let message)?: return .failed(message)
