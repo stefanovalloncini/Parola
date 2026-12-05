@@ -143,6 +143,11 @@ private actor ScriptedInserter: TextInserter {
     }
 }
 
+private struct TrimmingInserter: TextInserter {
+    func insert(_ text: String) async throws {}
+    func textAsInserted(_ text: String) -> String { String(text.dropLast(5)) }
+}
+
 private actor ReportLog {
     private(set) var reports: [DictationTakeReport] = []
     func add(_ report: DictationTakeReport) { reports.append(report) }
@@ -278,6 +283,22 @@ struct DictationBackToBackTests {
         #expect(report.outcome == .inserted)
         #expect(report.cleanupFailure == .timedOut)
         #expect(DictationHistoryPolicy.record(for: report)?.cleanupFailure == .timedOut)
+    }
+
+    @Test("the report keeps the text as the inserter put it in", .timeLimit(.minutes(1)))
+    func reportKeepsInsertedText() async throws {
+        let reports = ReportLog()
+        let recorder = ScriptedRecorder([.init(text: "hello send")])
+        let coord = DictationCoordinator(
+            hotkey: QuietHotkey(), recorder: recorder, inserter: TrimmingInserter(), postProcessor: PassThroughPostProcessor(),
+            onTakeFinished: { await reports.add($0) }, features: .all
+        ) { _ in }
+        await coord.handle(.press)
+        await coord.handle(.release)
+        await coord.drain()
+        let report = try #require(await reports.reports.first)
+        #expect(report.finalText == "hello")
+        #expect(report.rawText == "hello send")
     }
 
     @Test("a press during cleanup starts capture at once", .timeLimit(.minutes(1)))

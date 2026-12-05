@@ -211,6 +211,7 @@ struct DictationTargetTests {
         try await sendingInserter(landed, send: DictationSend(endWordSends: true), presses: presses).insert("See you at eight. Send.")
         #expect(landed.texts == ["See you at eight."])
         #expect(presses.texts == ["return"])
+        #expect(sendingInserter(Landed(), send: DictationSend(endWordSends: true), presses: Landed()).textAsInserted("See you at eight. Send.") == "See you at eight.")
 
         let plain = Landed(), none = Landed()
         try await sendingInserter(plain, send: DictationSend(), presses: none).insert("See you at eight. Send.")

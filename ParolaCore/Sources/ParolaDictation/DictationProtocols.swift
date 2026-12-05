@@ -30,6 +30,12 @@ public protocol TextInserter: Sendable {
     /// cannot reach the target should leave the text on the general pasteboard,
     /// then throw an error whose description tells the user how to recover.
     func insert(_ text: String) async throws
+    /// The text `insert` puts in the app for `text`, as History keeps it: the same unless the inserter drops part of it.
+    func textAsInserted(_ text: String) -> String
+}
+
+public extension TextInserter {
+    func textAsInserted(_ text: String) -> String { text }
 }
 
 /// A take whose capture has stopped. Finalizing it may run while the next take records.

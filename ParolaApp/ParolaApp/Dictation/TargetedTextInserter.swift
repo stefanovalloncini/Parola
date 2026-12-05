@@ -35,6 +35,10 @@ struct TargetedTextInserter: TextInserter {
         await pressReturn()
     }
 
+    func textAsInserted(_ text: String) -> String {
+        send.split(text).text
+    }
+
     private func verifyTarget(copying text: String?) async throws {
         guard let target else { return }
         if let current = await frontmostProcessID(), current != target.processID {

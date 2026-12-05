@@ -770,7 +770,8 @@ public actor DictationCoordinator {
         } else if let onTakeFinished, let details {
             let report = DictationTakeReport(
                 endedAt: endedAt, duration: captured / .seconds(1),
-                target: bound.target, rawText: rawText, finalText: finalText, outcome: outcome, details: details,
+                target: bound.target, rawText: rawText, finalText: bound.inserter.textAsInserted(finalText), outcome: outcome,
+                details: details,
                 cleanupFailure: cleanupFailure
             )
             await onTakeFinished(report)
