@@ -34,6 +34,7 @@ struct ShortcutsPane: View {
                             modifierRawValue: $model.dictationKeyModifiers,
                             allowsLoneModifier: true,
                             otherShortcuts: model.storedShortcuts(besides: nil),
+                            checksShiftedCombination: true,
                             onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                         )
                     }
@@ -100,13 +101,22 @@ struct ShortcutsPane: View {
 private struct EditByVoiceRow: View {
     @Environment(AppModel.self) private var model
 
+    /// Every other shortcut, the dictation key and the dictation key with Shift added, which edits already.
+    private func others(editTitle: String) -> [StoredShortcut] {
+        var others = model.storedShortcuts(besides: nil).filter { $0.name != editTitle }
+        others.append(StoredShortcut(
+            name: String(localized: "Dictation shortcut"), keyCode: model.dictationKeyCode, modifiers: model.dictationModifierFlags
+        ))
+        if let shifted = DictationEditTrigger.shiftedCombination(keyCode: model.dictationKeyCode, modifiers: model.dictationModifierFlags) {
+            others.append(StoredShortcut(name: editTitle, keyCode: model.dictationKeyCode, modifiers: shifted))
+        }
+        return others
+    }
+
     var body: some View {
         @Bindable var model = model
         let editTitle = String(localized: "Edit by voice")
         let shiftEdits = DictationEditTrigger.shiftEdits(dictationModifiers: model.dictationModifierFlags)
-        let others = model.storedShortcuts(besides: nil).filter { $0.name != editTitle } + [StoredShortcut(
-            name: String(localized: "Dictation shortcut"), keyCode: model.dictationKeyCode, modifiers: model.dictationModifierFlags
-        )]
         SettingRow(
             "Edit by voice",
             descriptionVerbatim: shiftEdits
@@ -117,7 +127,7 @@ private struct EditByVoiceRow: View {
                 HotkeyRecorder(
                     keyCode: $model.dictationEditKeyCode,
                     modifierRawValue: $model.dictationEditKeyModifiers,
-                    otherShortcuts: others,
+                    otherShortcuts: others(editTitle: editTitle),
                     onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                 )
                 if model.dictationEditKeyCode != DictationEditTrigger.noKey {

@@ -776,6 +776,8 @@ final class AppModel {
     @ObservationIgnored var fieldTextSource: any DictationContextSource = MacContextSource()
     /// Reads what the app with this process has selected, for an edit by voice.
     @ObservationIgnored var editSelectionReader: @Sendable (Int32?) async -> EditSelection = { await EditSelectionReader(targetProcessID: $0).read() }
+    /// What Accessibility says is selected now, asked again just before an edit's text goes in.
+    @ObservationIgnored var editSelectionCheck: @Sendable (Int32?) async -> AXSelection = { await MacContextSource(targetProcessID: $0).editSelection() }
     var dictationContextSelection: Bool = SettingKey.dictationContextSelection.defaultBool {
         didSet {
             defaults.set(dictationContextSelection, for: .dictationContextSelection)

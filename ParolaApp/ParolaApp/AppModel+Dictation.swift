@@ -603,6 +603,7 @@ extension AppModel {
         if edits, !scratchpadTakeArmed {
             return editPressConfiguration(configuration)
         }
+        dictationController.noteEditPress(false)
         if scratchpadTakeArmed, let scratchpad {
             scratchpadTakeArmed = false
             configuration.readsTarget = false
@@ -656,6 +657,7 @@ extension AppModel {
         } else if !dictationController.isRunning {
             startDictation()
         }
+        dictationController.pressLatch.mark(edit: false)
         dictationController.simulatePress()
     }
 

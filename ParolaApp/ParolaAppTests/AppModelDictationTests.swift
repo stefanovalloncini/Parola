@@ -685,6 +685,26 @@ struct AppModelDictationTests {
         #expect(!(plain is DictationEditProcessor))
     }
 
+    @Test("an edit refuses while another take is still being processed, and an unreadable selection, before any model runs")
+    func editRefusesBusyAndUnreadable() async {
+        let runs = OSAllocatedUnfairLock(initialState: 0)
+        let messages = OSAllocatedUnfairLock<[String]>(initialState: [])
+        func processor(busy: Bool, selection: EditSelection) -> DictationEditProcessor {
+            DictationEditProcessor(
+                target: DictationTarget(processID: 1), busy: busy, selection: { selection },
+                run: { _ in runs.withLock { $0 += 1 }; return .edited("x") },
+                editing: { _ in }, refused: { message in messages.withLock { $0.append(message) } }
+            )
+        }
+        #expect(await processor(busy: true, selection: .text("a")).processReporting("shorter").text.isEmpty)
+        #expect(await processor(busy: false, selection: .unreadable).processReporting("shorter").text.isEmpty)
+        #expect(runs.withLock { $0 } == 0)
+        #expect(messages.withLock { $0 } == [DictationEditText.busy(), DictationEditText.nothingSelected()])
+
+        let edited = await processor(busy: false, selection: .text("  indented\n")).processReporting("shorter")
+        #expect(edited.text == "  x\n")
+    }
+
     @Test("dictation arms with Escape as its cancel key until another is recorded")
     func cancelKeyReachesTheController() {
         let model = makeModel()

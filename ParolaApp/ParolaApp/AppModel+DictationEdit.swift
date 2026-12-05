@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import ParolaCore
 import ParolaDictation
 
@@ -24,6 +25,10 @@ enum DictationEditText {
         String(localized: "Select some text first.", bundle: bundle)
     }
 
+    static func busy(bundle: Bundle = .main) -> String {
+        String(localized: "Wait for the dictation in progress to finish, then edit again.", bundle: bundle)
+    }
+
     static func failed(_ failure: DictationCleanupFailure, bundle: Bundle = .main) -> String {
         switch failure {
         case .modelUnavailable, .fallbackUnavailable:
@@ -37,8 +42,11 @@ enum DictationEditText {
 }
 
 /// An edit by voice: the take's text is the instruction, and what it returns replaces the selection, or goes in at the cursor when nothing is selected.
+/// A dropped take cancels its processing: nothing more is read, sent or said.
 struct DictationEditProcessor: TextPostProcessor {
     let target: DictationTarget?
+    var busy = false
+    var read: EditSelectionBox = EditSelectionBox()
     let selection: @Sendable () async -> EditSelection
     let run: @Sendable (DictationEditRequest) async -> DictationEditOutcome
     let editing: @Sendable (String) async -> Void
@@ -50,25 +58,73 @@ struct DictationEditProcessor: TextPostProcessor {
 
     func processReporting(_ instruction: String) async -> ProcessedText {
         await editing(instruction)
+        guard !busy else { return await refuse(DictationEditText.busy()) }
         guard target?.isSecure != true else { return await refuse(DictationEditText.secure()) }
         let selected: String?
         switch await selection() {
         case .secure: return await refuse(DictationEditText.secure())
+        case .unreadable: return await refuse(DictationEditText.nothingSelected())
         case .none: selected = nil
         case .text(let text): selected = text
         }
+        guard !Task.isCancelled else { return ProcessedText(text: "") }
+        read.set(selected)
         let request = DictationEditRequest(instruction: instruction, selection: selected)
         switch await run(request) {
         case .refused(let message):
             return await refuse(message)
         case .edited(let text):
-            return ProcessedText(text: text, edit: DictationEdit(instruction: request.instruction, original: request.selection ?? ""))
+            guard !Task.isCancelled else { return ProcessedText(text: "") }
+            let shaped = request.selection.map { DictationEdit.result(text, shapedLike: $0) } ?? text
+            return ProcessedText(text: shaped, edit: DictationEdit(instruction: request.instruction, original: request.selection ?? ""))
         }
     }
 
     private func refuse(_ message: String) async -> ProcessedText {
-        await refused(message)
+        if !Task.isCancelled { await refused(message) }
         return ProcessedText(text: "")
+    }
+}
+
+/// The selection an edit read, handed from its processor to its inserter.
+final class EditSelectionBox: Sendable {
+    private let state = OSAllocatedUnfairLock<String??>(initialState: nil)
+
+    func set(_ selection: String?) { state.withLock { $0 = .some(selection) } }
+
+    /// Nil until the processor read a selection; then the text it read, or nil inside for nothing selected.
+    var value: String?? { state.withLock { $0 } }
+}
+
+/// Before the edit's text goes in, Accessibility is asked again: a selection that changed since it was read gets the text on the clipboard instead.
+struct SelectionCheckingInserter: TextInserter {
+    let base: any TextInserter
+    let read: EditSelectionBox
+    let current: @Sendable () async -> AXSelection
+    var pasteboardName: NSPasteboard.Name = .general
+
+    func insert(_ text: String) async throws {
+        if case .some(let expected) = read.value, Self.changed(from: expected, to: await current()) {
+            let name = pasteboardName
+            await MainActor.run {
+                let pasteboard = NSPasteboard(name: name)
+                pasteboard.clearContents()
+                pasteboard.setString(text, forType: .string)
+            }
+            throw TextInsertionError.selectionChanged
+        }
+        try await base.insert(text)
+    }
+
+    func textAsInserted(_ text: String) -> String { base.textAsInserted(text) }
+
+    /// Only a clear answer counts: an app that can't say keeps the edit going in.
+    static func changed(from expected: String?, to now: AXSelection) -> Bool {
+        switch now {
+        case .text(let text): text != expected
+        case .none: expected != nil
+        case .secure, .unknown: false
+        }
     }
 }
 
@@ -128,17 +184,24 @@ extension AppModel {
         let keepsHistory = dictationHistoryIsOn
         let run = dictationEditRunner()
         let reader = editSelectionReader
+        let check = editSelectionCheck
+        let busy = dictationController.state == .transcribing
         let controller = dictationController
         let editing: @Sendable (String) async -> Void = { [weak controller] in await controller?.noteEditing($0) }
         let refused: @Sendable (String) async -> Void = { [weak controller] in await controller?.noteEditRefused($0) }
         configuration.bind = { target in
+            let box = EditSelectionBox()
             let processor = DictationEditProcessor(
-                target: target, selection: { await reader(target?.processID) }, run: run, editing: editing, refused: refused
+                target: target, busy: busy, read: box, selection: { await reader(target?.processID) }, run: run,
+                editing: editing, refused: refused
             )
-            let inserter = Self.dictationInserter(for: target, workflows: workflows, pasteDelay: pasteDelay, keepsHistory: keepsHistory)
+            let inserter = SelectionCheckingInserter(
+                base: Self.dictationInserter(for: target, workflows: workflows, pasteDelay: pasteDelay, keepsHistory: keepsHistory),
+                read: box, current: { await check(target?.processID) }
+            )
             return DictationTakeBinding(postProcessor: processor, inserter: inserter)
         }
-        dictationController.noteEditPress()
+        dictationController.noteEditPress(true)
         return configuration
     }
 
@@ -160,14 +223,14 @@ extension AppModel {
         let selected: String
         switch await editSelectionReader(target.processID) {
         case .secure: return .refused(DictationEditText.secure())
-        case .none: return .refused(DictationEditText.nothingSelected())
+        case .none, .unreadable: return .refused(DictationEditText.nothingSelected())
         case .text(let text): selected = text
         }
         let request = DictationEditRequest(prompt: prompt, selection: selected)
         let result: String
         switch await dictationEditRunner()(request) {
         case .refused(let message): return .refused(message)
-        case .edited(let text): result = text
+        case .edited(let text): result = DictationEdit.result(text, shapedLike: selected)
         }
         guard !Task.isCancelled else { return .cancelled }
         let inserter: any TextInserter = mode == .test

@@ -72,6 +72,13 @@ enum HotkeyRules {
         }
         return owner.map { .takenBy($0.name) }
     }
+
+    /// The dictation key with Shift added starts an edit, so that combination must be free as well.
+    static func shiftedClash(keyCode: Int, modifiers: NSEvent.ModifierFlags, others: [StoredShortcut]) -> HotkeyRejection? {
+        guard let shifted = DictationEditTrigger.shiftedCombination(keyCode: keyCode, modifiers: modifiers),
+              case .takenBy(let name)? = rejection(keyCode: keyCode, modifiers: shifted, others: others) else { return nil }
+        return .takenBy(name)
+    }
 }
 
 struct CarbonHotkeyKey: Hashable {

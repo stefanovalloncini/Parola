@@ -29,12 +29,30 @@ enum DictationEditTrigger {
 }
 
 /// Whether the latest press of a dictation trigger asked for an edit; the press's configuration takes it once.
+/// A mark left by a press that started nothing, as a toggle's stop press, goes stale after `freshFor`.
 final class DictationPressLatch: Sendable {
-    private let edit = OSAllocatedUnfairLock(initialState: false)
+    static let freshFor: Duration = .milliseconds(1500)
 
-    func mark(edit isEdit: Bool) { edit.withLock { $0 = isEdit } }
+    private let edit = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
+    private let now: @Sendable () -> ContinuousClock.Instant
 
-    func take() -> Bool { edit.withLock { value in defer { value = false }; return value } }
+    init(now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }) {
+        self.now = now
+    }
+
+    func mark(edit isEdit: Bool) {
+        let at = now()
+        edit.withLock { $0 = isEdit ? at : nil }
+    }
+
+    func take() -> Bool {
+        let at = now()
+        return edit.withLock { markedAt in
+            defer { markedAt = nil }
+            guard let markedAt else { return false }
+            return markedAt.duration(to: at) <= Self.freshFor
+        }
+    }
 }
 
 /// Notes on the latch whether each press of `base` is an edit, before the press goes on.

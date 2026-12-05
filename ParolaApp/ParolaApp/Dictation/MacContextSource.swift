@@ -74,7 +74,18 @@ struct MacContextSource: DictationContextSource {
         var selectedText: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &selectedText) == .success,
               let value = selectedText as? String else { return .unknown }
-        return value.isEmpty ? .none : .text(value)
+        guard value.isEmpty else { return .text(value) }
+        return Self.selectedLength(of: element) == 0 ? .none : .unknown
+    }
+
+    /// Some apps report an empty selected text for a live selection; only a zero-length range says nothing is selected.
+    private static func selectedLength(of element: AXUIElement) -> Int? {
+        var rangeValue: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeValue) == .success,
+              let rangeValue, CFGetTypeID(rangeValue) == AXValueGetTypeID() else { return nil }
+        var range = CFRange()
+        guard AXValueGetValue(rangeValue as! AXValue, .cfRange, &range) else { return nil }
+        return range.length
     }
 
     private func readSelectionViaAccessibility() -> String? {

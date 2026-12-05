@@ -437,7 +437,7 @@ final class DictationController {
 
     /// The HUD's Cancel: the take being processed is dropped at once and nothing is pasted; queued takes keep running.
     func cancelTranscription() {
-        if selectionEdit != nil {
+        if selectionEdit != nil, state != .transcribing {
             cancelSelectionEdit()
             return
         }
@@ -794,17 +794,20 @@ final class DictationController {
     }
 
     /// The press being started is an edit; its pill says so.
-    func noteEditPress() {
-        nextTakeEdits = true
+    func noteEditPress(_ edits: Bool) {
+        nextTakeEdits = edits
     }
 
+    /// Only while a take is being processed: a dropped take's late call never reaches the next one.
     func noteEditing(_ instruction: String) {
+        guard case .transcribing = state else { return }
         editInstruction = instruction
         speak(String(localized: "Editing…"), .medium)
     }
 
     /// The edit changed nothing; its take ends on this message rather than Nothing heard.
     func noteEditRefused(_ message: String) {
+        guard case .transcribing = state else { return }
         pendingBeat = .refused(message)
     }
 

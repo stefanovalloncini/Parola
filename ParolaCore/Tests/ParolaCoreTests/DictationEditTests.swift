@@ -83,4 +83,56 @@ struct DictationEditTests {
         report.details.audioURL = URL(fileURLWithPath: "/tmp/a.m4a")
         #expect(DictationHistoryPolicy.record(for: report) == nil)
     }
+
+    @Test("an edit's result keeps the whitespace that led and trailed the selection")
+    func keepsSelectionShape() {
+        #expect(DictationEdit.result(" Short.\n", shapedLike: "    A long line.\n\n") == "    Short.\n\n")
+        #expect(DictationEdit.result("Short.", shapedLike: "A long line.") == "Short.")
+        #expect(DictationEdit.result("  \n", shapedLike: "  text ") == "")
+    }
+
+    private final class QuietHotkey: HotkeyMonitor {
+        func start(handler: @escaping @Sendable (HotkeyEvent) -> Void) async {}
+        func stop() async {}
+    }
+
+    private actor OneLineRecorder: DictationRecorder {
+        func start() async throws {}
+        func stopAndTranscribe() async throws -> String { "shorter" }
+        func stopAndDiscard() async {}
+    }
+
+    private final class SlowEdit: TextPostProcessor, @unchecked Sendable {
+        private let lock = NSLock()
+        private var began = false
+        private var cancelled = false
+        var hasBegun: Bool { lock.withLock { began } }
+        var wasCancelled: Bool { lock.withLock { cancelled } }
+
+        func process(_ text: String) async -> String {
+            lock.withLock { began = true }
+            try? await Task.sleep(for: .seconds(30))
+            lock.withLock { cancelled = Task.isCancelled }
+            return "late edit"
+        }
+    }
+
+    @Test("cancelling a take being processed stops its processing, so an edit sends and says nothing more")
+    func cancelStopsProcessing() async {
+        let processor = SlowEdit()
+        let store = CapturedInsertionStore()
+        let inserter = CapturingTextInserter(store: store)
+        let coord = DictationCoordinator(hotkey: QuietHotkey(), recorder: OneLineRecorder(), inserter: inserter, postProcessor: processor, mode: .toggle)
+        await coord.startMonitoring()
+        await coord.handle(.press)
+        await coord.handle(.press)
+        var spins = 0
+        while !processor.hasBegun, spins < 200_000 { await Task.yield(); spins += 1 }
+        #expect(processor.hasBegun)
+        #expect(await coord.abandonTranscription())
+        await coord.finishedProcessing()
+        #expect(processor.wasCancelled)
+        #expect(store.all().isEmpty)
+    }
 }
+

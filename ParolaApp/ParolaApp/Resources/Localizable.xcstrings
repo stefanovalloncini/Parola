@@ -94441,6 +94441,64 @@
           }
         }
       }
+    },
+    "Wait for the dictation in progress to finish, then edit again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warte, bis das laufende Diktat fertig ist, und bearbeite dann erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espera a que termine el dictado en curso y vuelve a editar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attendez la fin de la dictée en cours, puis modifiez à nouveau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspetta che finisca la dettatura in corso, poi modifica di nuovo."
+          }
+        }
+      }
+    },
+    "Copied: the selection changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiert: Die Auswahl hat sich geändert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiado: la selección cambió"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copié : la sélection a changé"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiato: la selezione è cambiata"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

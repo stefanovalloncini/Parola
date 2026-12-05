@@ -603,6 +603,26 @@ struct HotkeyMonitorTests {
         #expect(function.input(type: .flagsChanged, keyCode: 63, rawFlags: fn | shift | command, allowsShift: true) == .otherInput)
     }
 
+    @Test("a mark left by a press that started nothing goes stale")
+    func pressMarkGoesStale() {
+        let clock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
+        let latch = DictationPressLatch(now: { clock.withLock { $0 } })
+        latch.mark(edit: true)
+        clock.withLock { $0 += .seconds(1) }
+        #expect(latch.take())
+        latch.mark(edit: true)
+        clock.withLock { $0 += .seconds(5) }
+        #expect(!latch.take(), "a toggle's stop press must not make the next menu or intent start an edit")
+    }
+
+    @Test("the dictation key's Shift combination can't take another shortcut's keys")
+    func shiftedCombinationClash() {
+        let others = [StoredShortcut(name: "Scratchpad shortcut", keyCode: kVK_ANSI_D, modifiers: [.control, .option, .shift])]
+        #expect(HotkeyRules.shiftedClash(keyCode: kVK_ANSI_D, modifiers: [.control, .option], others: others) == .takenBy("Scratchpad shortcut"))
+        #expect(HotkeyRules.shiftedClash(keyCode: kVK_ANSI_E, modifiers: [.control, .option], others: others) == nil)
+        #expect(HotkeyRules.shiftedClash(keyCode: kVK_ANSI_D, modifiers: [.control, .option, .shift], others: []) == nil)
+    }
+
     @Test("each press marks whether it edits, and the press's configuration takes the mark once")
     func editMarkingMonitor() async {
         let latch = DictationPressLatch()

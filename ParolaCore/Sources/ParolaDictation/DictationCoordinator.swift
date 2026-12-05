@@ -384,6 +384,7 @@ public actor DictationCoordinator {
             job.settle.finish()
             if cancelling {
                 job.finalizing?.cancel()
+                completions[id]?.cancel()
                 await job.take?.discard()
             }
         }
@@ -719,7 +720,8 @@ public actor DictationCoordinator {
             rawText = try raw.get().trimmingCharacters(in: .whitespacesAndNewlines)
             if !rawText.isEmpty, jobs[id] != nil {
                 let processed = await bound.postProcessor.processReporting(rawText)
-                finalText = processed.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                // An edit's text keeps the whitespace around the selection it replaces.
+                finalText = processed.edit == nil ? processed.text.trimmingCharacters(in: .whitespacesAndNewlines) : processed.text
                 cleanupFailure = processed.cleanupFailure
                 edit = processed.edit
                 if !finalText.isEmpty, holdsText {

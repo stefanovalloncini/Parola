@@ -9,6 +9,8 @@ struct HotkeyRecorder: View {
     /// Records any key, Escape and bare keys too, for a key that is only watched for and never registered with the system.
     var acceptsAnyKey = false
     var otherShortcuts: [StoredShortcut] = []
+    /// For the dictation key: the combination with Shift added, which edits, must not belong to another shortcut.
+    var checksShiftedCombination = false
     var onRecordingChanged: ((Bool) -> Void)? = nil
     @State private var recording = false
     @State private var monitor: Any?
@@ -118,7 +120,8 @@ struct HotkeyRecorder: View {
                 stop()
                 return nil
             }
-            if let reason = HotkeyRules.rejection(keyCode: code, modifiers: pressedFlags, others: otherShortcuts) {
+            if let reason = HotkeyRules.rejection(keyCode: code, modifiers: pressedFlags, others: otherShortcuts)
+                ?? (checksShiftedCombination ? HotkeyRules.shiftedClash(keyCode: code, modifiers: pressedFlags, others: otherShortcuts) : nil) {
                 rejection = reason
                 return nil
             }

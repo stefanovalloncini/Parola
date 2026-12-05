@@ -10,6 +10,16 @@ public struct DictationEdit: Codable, Sendable, Equatable {
         self.instruction = instruction
         self.original = original
     }
+
+    /// `result` trimmed, with the whitespace that led and trailed `original` put back, so an indented or newline-ended selection keeps its shape.
+    public static func result(_ result: String, shapedLike original: String) -> String {
+        let core = result.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !core.isEmpty else { return "" }
+        let leading = original.prefix { $0.isWhitespace }
+        let rest = original.dropFirst(leading.count)
+        let trailing = rest.reversed().prefix { $0.isWhitespace }
+        return String(leading) + core + String(trailing.reversed())
+    }
 }
 
 /// What an edit asks a model: an instruction applied to the selected text, or, with nothing selected, new text written from the instruction.

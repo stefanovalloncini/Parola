@@ -119,14 +119,16 @@ struct TextInserterTests {
     func copyFallbackRestoresTheClipboard() async {
         let pasteboard = makePasteboard()
         defer { pasteboard.releaseGlobally() }
-        let copier = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {
+        var copier = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {
             pasteboard.clearContents()
             pasteboard.setString("selected words", forType: .string)
         })
+        copier.modifiersDown = { false }
         #expect(await copier.copySelection() == "selected words")
         #expect(pasteboard.string(forType: .string) == "earlier clip")
 
-        let nothing = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {}, wait: .milliseconds(60))
+        var nothing = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {}, wait: .milliseconds(60))
+        nothing.modifiersDown = { false }
         #expect(await nothing.copySelection() == nil)
         #expect(pasteboard.string(forType: .string) == "earlier clip")
     }
@@ -137,11 +139,12 @@ struct TextInserterTests {
         let pasteboard = makePasteboard()
         defer { pasteboard.releaseGlobally() }
         let copies = OSAllocatedUnfairLock(initialState: 0)
-        let copier = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {
+        var copier = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {
             copies.withLock { $0 += 1 }
             pasteboard.clearContents()
             pasteboard.setString("copied", forType: .string)
         })
+        copier.modifiersDown = { false }
         func read(_ answer: AXSelection) async -> EditSelection {
             await EditSelectionReader(accessibility: { answer }, copier: copier).read()
         }
@@ -152,5 +155,82 @@ struct TextInserterTests {
         #expect(await read(.unknown) == .text("copied"))
         #expect(copies.withLock { $0 } == 1)
         #expect(pasteboard.string(forType: .string) == "earlier clip")
+    }
+
+    @MainActor
+    @Test("a copy that comes too late reads as unreadable, never as nothing selected, and the clipboard is still put back")
+    func lateCopyIsUnreadableAndRestored() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let landed = OSAllocatedUnfairLock(initialState: false)
+        var copier = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                pasteboard.clearContents()
+                pasteboard.setString("late selection", forType: .string)
+                landed.withLock { $0 = true }
+            }
+        }, wait: .milliseconds(40))
+        copier.modifiersDown = { false }
+        let reader = EditSelectionReader(accessibility: { .unknown }, copier: copier)
+        #expect(await reader.read() == .unreadable)
+        await waitUntil { landed.withLock { $0 } && pasteboard.string(forType: .string) == "earlier clip" }
+    }
+
+    @MainActor
+    @Test("⌘C waits for the trigger's keys to come up and goes only to the app the edit is for")
+    func copyWaitsForKeysAndTheTarget() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let copies = OSAllocatedUnfairLock(initialState: 0)
+        let held = OSAllocatedUnfairLock(initialState: true)
+        var copier = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {
+            copies.withLock { $0 += 1 }
+            pasteboard.clearContents()
+            pasteboard.setString("copied", forType: .string)
+        }, modifierWait: .milliseconds(60))
+        copier.modifiersDown = { held.withLock { $0 } }
+        copier.isFrontmost = { $0 == 42 }
+        #expect(await copier.copySelection(from: 42) == nil)
+        #expect(copies.withLock { $0 } == 0, "a key still held: no ⌘C")
+
+        held.withLock { $0 = false }
+        #expect(await copier.copySelection(from: 7) == nil)
+        #expect(copies.withLock { $0 } == 0, "another app in front: no ⌘C")
+
+        let release = Task.detached {
+            try? await Task.sleep(for: .milliseconds(20))
+            held.withLock { $0 = false }
+        }
+        held.withLock { $0 = true }
+        copier.modifierWait = .seconds(2)
+        #expect(await copier.copySelection(from: 42) == "copied")
+        await release.value
+        #expect(pasteboard.string(forType: .string) == "earlier clip")
+    }
+
+    @MainActor
+    @Test("an edit's text goes on the clipboard instead when the selection changed after it was read")
+    func selectionCheckedBeforeInsert() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        #expect(!SelectionCheckingInserter.changed(from: "old", to: .text("old")))
+        #expect(SelectionCheckingInserter.changed(from: "old", to: .text("other")))
+        #expect(SelectionCheckingInserter.changed(from: "old", to: .none))
+        #expect(SelectionCheckingInserter.changed(from: nil, to: .text("new pick")))
+        #expect(!SelectionCheckingInserter.changed(from: nil, to: .none))
+        #expect(!SelectionCheckingInserter.changed(from: "old", to: .unknown))
+
+        let store = CapturedInsertionStore()
+        let box = EditSelectionBox()
+        box.set("old")
+        let inserter = SelectionCheckingInserter(
+            base: CapturingTextInserter(store: store), read: box, current: { .text("moved") }, pasteboardName: pasteboard.name
+        )
+        var thrown: (any Error)?
+        do { try await inserter.insert("edited") } catch { thrown = error }
+        #expect(thrown as? TextInsertionError == .selectionChanged)
+        #expect(pasteboard.string(forType: .string) == "edited")
+        #expect(store.all().isEmpty)
     }
 }

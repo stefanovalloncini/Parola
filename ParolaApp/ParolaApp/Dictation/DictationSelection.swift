@@ -17,6 +17,8 @@ enum EditSelection: Equatable, Sendable {
     case text(String)
     case none
     case secure
+    /// Neither Accessibility nor ⌘C could say what is selected.
+    case unreadable
 }
 
 /// Copies the selection with ⌘C and puts back what the clipboard held before.
@@ -24,27 +26,64 @@ struct SelectionCopier: Sendable {
     var pasteboardName: NSPasteboard.Name = .general
     var postCopy: @MainActor @Sendable () -> Void = { SelectionCopier.postCmdC() }
     var wait: Duration = .milliseconds(400)
+    /// A copy that lands after `wait` is still undone, for this long.
+    var lateWatch: Duration = .seconds(1)
+    var modifierWait: Duration = .milliseconds(500)
+    var modifiersDown: @Sendable () -> Bool = {
+        !CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]).isEmpty
+    }
+    var isFrontmost: @MainActor @Sendable (Int32?) -> Bool = { processID in
+        processID.map { NSWorkspace.shared.frontmostApplication?.processIdentifier == $0 } ?? true
+    }
 
-    func copySelection() async -> String? {
+    /// The copied text; nil when the copy couldn't be made or read, as when a key is still held, another app is in front, or nothing came within `wait`.
+    func copySelection(from processID: Int32? = nil) async -> String? {
         let name = pasteboardName
-        let prior = await PasteboardSnapshot.capture(named: name)
+        let modifiersFree = ContinuousClock.now + modifierWait
+        while modifiersDown() {
+            guard ContinuousClock.now < modifiersFree, !Task.isCancelled else { return nil }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        guard !Task.isCancelled, await isFrontmost(processID) else { return nil }
+        let pending = await MainActor.run { PendingPasteRestores.takeReusablePrior(on: name) }
+        let prior: PasteboardSnapshot
+        if let pending {
+            prior = pending
+        } else {
+            prior = await PasteboardSnapshot.capture(named: name)
+        }
         let before = await MainActor.run { () -> Int in
             let count = NSPasteboard(name: name).changeCount
             postCopy()
             return count
         }
-        let deadline = ContinuousClock.now + wait
-        var copied = await MainActor.run { NSPasteboard(name: name).changeCount != before }
-        while !copied, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(20))
-            copied = await MainActor.run { NSPasteboard(name: name).changeCount != before }
+        if await Self.waitForChange(on: name, from: before, for: wait) {
+            return await MainActor.run {
+                let pasteboard = NSPasteboard(name: name)
+                let text = pasteboard.string(forType: .string)
+                prior.restore(to: pasteboard)
+                return text.flatMap { $0.isEmpty ? nil : $0 }
+            }
         }
-        guard copied else { return nil }
-        return await MainActor.run {
+        let baseline = await MainActor.run { () -> Int in
             let pasteboard = NSPasteboard(name: name)
-            let text = pasteboard.string(forType: .string)
-            prior.restore(to: pasteboard)
-            return text
+            if pending != nil { prior.restore(to: pasteboard) }
+            return pasteboard.changeCount
+        }
+        let late = lateWatch
+        Task {
+            guard await Self.waitForChange(on: name, from: baseline, for: late, stopsOnCancel: false) else { return }
+            await MainActor.run { prior.restore(to: NSPasteboard(name: name)) }
+        }
+        return nil
+    }
+
+    private static func waitForChange(on name: NSPasteboard.Name, from count: Int, for span: Duration, stopsOnCancel: Bool = true) async -> Bool {
+        let deadline = ContinuousClock.now + span
+        while true {
+            if await MainActor.run(body: { NSPasteboard(name: name).changeCount != count }) { return true }
+            guard ContinuousClock.now < deadline, !(stopsOnCancel && Task.isCancelled) else { return false }
+            try? await Task.sleep(for: .milliseconds(20))
         }
     }
 
@@ -62,15 +101,18 @@ struct SelectionCopier: Sendable {
 
 /// Reads the selection over Accessibility, and with ⌘C only when Accessibility can't tell.
 struct EditSelectionReader: Sendable {
+    var targetProcessID: Int32?
     var accessibility: @Sendable () async -> AXSelection
     var copier = SelectionCopier()
 
     init(targetProcessID: Int32?) {
+        self.targetProcessID = targetProcessID
         let source = MacContextSource(targetProcessID: targetProcessID)
         accessibility = { await source.editSelection() }
     }
 
-    init(accessibility: @escaping @Sendable () async -> AXSelection, copier: SelectionCopier) {
+    init(targetProcessID: Int32? = nil, accessibility: @escaping @Sendable () async -> AXSelection, copier: SelectionCopier) {
+        self.targetProcessID = targetProcessID
         self.accessibility = accessibility
         self.copier = copier
     }
@@ -81,8 +123,13 @@ struct EditSelectionReader: Sendable {
         case .none: return .none
         case .secure: return .secure
         case .unknown:
-            guard let copied = await copier.copySelection(), !copied.isEmpty else { return .none }
+            guard let copied = await copier.copySelection(from: targetProcessID) else { return .unreadable }
             return .text(copied)
         }
+    }
+
+    /// What Accessibility alone says now, for the check before an edit's text goes in.
+    func readWithoutCopying() async -> AXSelection {
+        await accessibility()
     }
 }

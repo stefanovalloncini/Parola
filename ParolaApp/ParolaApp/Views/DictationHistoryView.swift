@@ -14,7 +14,7 @@ enum DictationHistoryRows {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return true }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        return [record.finalText, record.rawText, record.appName ?? "", record.host ?? ""].contains {
+        return [record.finalText, record.rawText, record.edit?.original ?? "", record.appName ?? "", record.host ?? ""].contains {
             $0.range(of: needle, options: options) != nil
         }
     }
