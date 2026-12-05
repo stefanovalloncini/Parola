@@ -51,11 +51,14 @@ struct DictationSwitchesTests {
         #expect(seen == ["Hello\nWorld", "Hello\nWorld", "Hello new line world"])
     }
 
-    @Test("the commands exist for English and Italian only, never for auto-detect")
+    @Test("the commands exist for English, Italian, Spanish, French and German, never for auto-detect")
     func supportedLanguages() {
         #expect(VoiceCommands.supports(language: "en"))
         #expect(VoiceCommands.supports(language: "it-IT"))
-        #expect(!VoiceCommands.supports(language: "de"))
+        #expect(VoiceCommands.supports(language: "de"))
+        #expect(VoiceCommands.supports(language: "es-MX"))
+        #expect(VoiceCommands.supports(language: "fr"))
+        #expect(!VoiceCommands.supports(language: "pt"))
         #expect(!VoiceCommands.supports(language: nil))
     }
 
