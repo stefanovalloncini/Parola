@@ -499,7 +499,11 @@ extension AppModel {
         let contextConfig = DictationContextConfig(
             selectionEnabled: withContext && dictationContextSelection,
             clipboardEnabled: withContext && dictationContextClipboard,
-            screenEnabled: withContext && dictationContextScreen
+            screenEnabled: withContext && dictationContextScreen,
+            fieldEnabled: withContext && DictationContextConfig.sendsField(
+                useField: dictationContextField, toOnlineServices: dictationContextFieldOnline,
+                cleanupIsOnline: resolvedLanguageModelChoice(for: .dictationCleanup).isRemote
+            )
         )
         let contextProvider: DictationContextProvider? = contextConfig.isAllDisabled
             ? nil
@@ -565,13 +569,25 @@ extension AppModel {
 
     /// A press's configuration, recording from the first microphone in the order that is connected; the capsule says when that is the built-in one under a closed lid.
     func pressedPipelineOnChosenInput() async -> DictationPipelineConfiguration {
+        async let field = pressedFieldText()
         let deviceUID = await takeInputDeviceUID()
         let underLid = lidIsClosed() ? await inputIsBuiltIn(deviceUID) : false
         dictationController.noteInputWarning(underLid ? Self.closedLidMicrophoneMessage() : nil)
         dictationController.takeInputUID = deviceUID
         var configuration = pressedPipelineConfiguration()
         configuration.deviceUID = deviceUID
+        let fieldWords = await field?.promptWords() ?? []
+        if configuration.readsTarget, !fieldWords.isEmpty {
+            configuration.initialPrompt = dictationInitialPrompt(language: configuration.language, fieldWords: fieldWords)
+        }
         return configuration
+    }
+
+    /// The press waits on this before it records, so a slow app costs at most the timeout.
+    private func pressedFieldText() async -> DictationFieldText? {
+        guard dictationContextField, !scratchpadTakeArmed else { return nil }
+        let source = fieldTextSource
+        return await AsyncTimeout.run(.milliseconds(150)) { await source.fieldText() } ?? nil
     }
 
     /// The name of the input a take on `uid` records from, or of the system default with none.
@@ -597,14 +613,17 @@ extension AppModel {
         return configuration
     }
 
-    /// The custom vocabulary, followed by the corrections' written forms when the model the take runs on takes a prompt.
-    func dictationInitialPrompt(language: String?) -> String? {
+    /// The custom vocabulary, followed by the corrections' written forms and then `fieldWords` when the model the take runs on takes a prompt.
+    func dictationInitialPrompt(language: String?, fieldWords: [String] = []) -> String? {
         let residency = modelResidency
         let model = ModelCatalog.dictationModel(picked: dictationPickedModel, language: language, isInstalled: { residency.isInstalled($0) }).model
-        guard dictationCorrectionsEnabled, ModelCatalog.staticCapabilities(forID: model)?.supportsInitialPrompt == true else {
+        let takesPrompt = ModelCatalog.staticCapabilities(forID: model)?.supportsInitialPrompt == true
+        guard takesPrompt, dictationCorrectionsEnabled || !fieldWords.isEmpty else {
             return initialPrompt.isEmpty ? nil : initialPrompt
         }
-        return CorrectionRule.vocabularyPrompt(vocabulary: initialPrompt, rules: correctionRules)
+        return CorrectionRule.vocabularyPrompt(
+            vocabulary: initialPrompt, rules: dictationCorrectionsEnabled ? correctionRules : [], words: fieldWords
+        )
     }
 
     /// Where a take's language starts. A rule for the app or website replaces it later, when the take resolves its target.

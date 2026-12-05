@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
 import ParolaCore
@@ -26,6 +27,14 @@ struct MacContextSource: DictationContextSource {
         }
     }
 
+    func fieldText() async -> DictationFieldText? {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: readFieldViaAccessibility())
+            }
+        }
+    }
+
     func clipboardContents() async -> String? {
         await MainActor.run {
             PendingPasteRestores.userText(on: clipboardName)
@@ -45,6 +54,36 @@ struct MacContextSource: DictationContextSource {
     private static let focusedElementTimeout: Float = 0.5
 
     private func readSelectionViaAccessibility() -> String? {
+        guard let axElement = focusedElementOfTarget() else { return nil }
+        var selectedText: CFTypeRef?
+        let textResult = AXUIElementCopyAttributeValue(
+            axElement,
+            kAXSelectedTextAttribute as CFString,
+            &selectedText
+        )
+        guard textResult == .success, let value = selectedText as? String else { return nil }
+        return value.isEmpty ? nil : value
+    }
+
+    private func readFieldViaAccessibility() -> DictationFieldText? {
+        guard AXIsProcessTrusted(), !IsSecureEventInputEnabled(), let element = focusedElementOfTarget() else { return nil }
+        var subrole: CFTypeRef?
+        let isSecure = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success
+            && (subrole as? String) == kAXSecureTextFieldSubrole as String
+        guard !isSecure else { return nil }
+        var value: CFTypeRef?
+        var rangeValue: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success,
+              let text = value as? String, !text.isEmpty,
+              AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeValue) == .success,
+              let rangeValue, CFGetTypeID(rangeValue) == AXValueGetTypeID()
+        else { return nil }
+        var range = CFRange()
+        guard AXValueGetValue(rangeValue as! AXValue, .cfRange, &range) else { return nil }
+        return DictationFieldText.around(text, selection: (range.location, range.length), isSecure: false)
+    }
+
+    private func focusedElementOfTarget() -> AXUIElement? {
         let systemWide = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(systemWide, FocusedFieldLocator.messagingTimeout)
         var focused: CFTypeRef?
@@ -58,14 +97,7 @@ struct MacContextSource: DictationContextSource {
         AXUIElementSetMessagingTimeout(axElement, Self.focusedElementTimeout)
         var owner: pid_t = 0
         guard AXUIElementGetPid(axElement, &owner) == .success, Self.accepts(owner: owner, target: targetProcessID) else { return nil }
-        var selectedText: CFTypeRef?
-        let textResult = AXUIElementCopyAttributeValue(
-            axElement,
-            kAXSelectedTextAttribute as CFString,
-            &selectedText
-        )
-        guard textResult == .success, let value = selectedText as? String else { return nil }
-        return value.isEmpty ? nil : value
+        return axElement
     }
 
     private func captureFrontmostWindow() async throws -> CGImage {

@@ -773,6 +773,7 @@ final class AppModel {
     @ObservationIgnored var notifiedKeyRefusals: Set<DictationKeyRefusal.Kind> = []
     /// Read when a take starts. Only a launch that owns the dictation hotkey reaches the real input source; test mode reads `--test-keyboard-language`.
     @ObservationIgnored var keyboardLanguageReader: @MainActor () -> String? = { nil }
+    @ObservationIgnored var fieldTextSource: any DictationContextSource = MacContextSource()
     var dictationContextSelection: Bool = SettingKey.dictationContextSelection.defaultBool {
         didSet {
             defaults.set(dictationContextSelection, for: .dictationContextSelection)
@@ -786,6 +787,16 @@ final class AppModel {
     var dictationContextScreen: Bool = SettingKey.dictationContextScreen.defaultBool {
         didSet {
             defaults.set(dictationContextScreen, for: .dictationContextScreen)
+        }
+    }
+    var dictationContextField: Bool = SettingKey.dictationContextField.defaultBool {
+        didSet {
+            defaults.set(dictationContextField, for: .dictationContextField)
+        }
+    }
+    var dictationContextFieldOnline: Bool = SettingKey.dictationContextFieldOnline.defaultBool {
+        didSet {
+            defaults.set(dictationContextFieldOnline, for: .dictationContextFieldOnline)
         }
     }
     var dictationHistoryEnabled: Bool = SettingKey.dictationHistoryEnabled.defaultBool {
@@ -1823,6 +1834,8 @@ final class AppModel {
         self.dictationContextSelection = defaults.bool(.dictationContextSelection)
         self.dictationContextClipboard = defaults.bool(.dictationContextClipboard)
         self.dictationContextScreen = defaults.bool(.dictationContextScreen)
+        self.dictationContextField = defaults.bool(.dictationContextField)
+        self.dictationContextFieldOnline = defaults.bool(.dictationContextFieldOnline)
         self.dictationHistoryEnabled = defaults.bool(.dictationHistoryEnabled)
         self.dictationHistoryRetentionRaw = defaults.string(.dictationHistoryRetentionRaw)
         self.dictationHistoryKeepsAudio = defaults.bool(.dictationHistoryKeepsAudio)

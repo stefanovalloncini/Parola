@@ -10,6 +10,7 @@
 - Spoken punctuation ("comma", "new line", "question mark" and the rest) works in Spanish, French and German too.
 - The dictation overlay says when the microphone hears nothing in the first moments of a take, and names the microphone.
 - A dictation cut short by a quit or a crash comes back in History at the next launch, ready to transcribe or delete.
+- Dictation reads the text around the cursor, so the cleanup continues your sentence and the speech model spells the names already in the field. Password fields are never read, and online cleanup services get the text only if you allow it in Settings ▸ Dictation.
 
 ## 1.0.0 — 2026-12-05
 

@@ -77,6 +77,8 @@ enum SettingKey: String, CaseIterable, Sendable {
     case dictationContextSelection
     case dictationContextClipboard
     case dictationContextScreen
+    case dictationContextField
+    case dictationContextFieldOnline
     case dictationHistoryEnabled
     case dictationHistoryRetentionRaw
     case dictationHistoryKeepsAudio
@@ -355,6 +357,8 @@ extension SettingKey {
         case .dictationContextSelection: .bool(false, .pane(.dictation))
         case .dictationContextClipboard: .bool(false, .pane(.dictation))
         case .dictationContextScreen: .bool(false, .pane(.dictation))
+        case .dictationContextField: .bool(true, .pane(.dictation))
+        case .dictationContextFieldOnline: .bool(false, .pane(.dictation))
         case .dictationHistoryEnabled: .bool(true, .pane(.dictation)) { $0.dictationHistoryEnabled = try $1.settingBool() }
         case .dictationHistoryRetentionRaw:
             .string(DictationHistoryRetention.thirtyDays.rawValue, .pane(.dictation)) {

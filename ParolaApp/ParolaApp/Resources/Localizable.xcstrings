@@ -22104,31 +22104,31 @@
         }
       }
     },
-    "Context reaches the cleanup model only when a style other than Voice runs, to help spell proper nouns and technical terms. All three are off by default.": {
+    "Context reaches the cleanup model only when a style other than Voice runs, to help spell proper nouns and technical terms. Text around the cursor is on by default; the others are off.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Kontext geht nur an das Bereinigungsmodell, wenn ein anderer Stil als „Stimme“ läuft, damit Eigennamen und Fachbegriffe richtig geschrieben werden. Alle drei sind standardmäßig aus."
+            "value": "Der Kontext geht nur an das Bereinigungsmodell, wenn ein anderer Stil als „Stimme“ läuft, damit Eigennamen und Fachbegriffe richtig geschrieben werden. Text um den Cursor ist standardmäßig an, die anderen sind aus."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El contexto solo llega al modelo de limpieza cuando se usa un estilo distinto de Voz, para escribir bien nombres propios y términos técnicos. Los tres están desactivados de forma predeterminada."
+            "value": "El contexto solo llega al modelo de limpieza cuando se usa un estilo distinto de Voz, para escribir bien nombres propios y términos técnicos. El texto alrededor del cursor está activado de forma predeterminada; los demás, desactivados."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le contexte n'est transmis au modèle de nettoyage qu'avec un style autre que Voix, pour bien écrire les noms propres et les termes techniques. Les trois options sont désactivées par défaut."
+            "value": "Le contexte n'est transmis au modèle de nettoyage qu'avec un style autre que Voix, pour bien écrire les noms propres et les termes techniques. Le texte autour du curseur est activé par défaut ; les autres options sont désactivées."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il contesto arriva al modello di pulizia solo con uno stile diverso da Voice, per scrivere bene nomi propri e termini tecnici. Tutti e tre sono disattivi di default."
+            "value": "Il contesto arriva al modello di pulizia solo con uno stile diverso da Voice, per scrivere bene nomi propri e termini tecnici. Il testo intorno al cursore è attivo di default, gli altri no."
           }
         }
       }
@@ -93742,6 +93742,151 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annulla dettatura"
+          }
+        }
+      }
+    },
+    "Use text around the cursor": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text um den Cursor verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar el texto alrededor del cursor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser le texte autour du curseur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa il testo intorno al cursore"
+          }
+        }
+      }
+    },
+    "Also send to online services": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch an Onlinedienste senden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar también a servicios en línea"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer aussi aux services en ligne"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invia anche ai servizi online"
+          }
+        }
+      }
+    },
+    "Your cleanup runs on an online service. Turn this on to send it the text around the cursor too; off, only the speech model on this Mac uses it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Bereinigung läuft über einen Onlinedienst. Schalte dies ein, um ihm auch den Text um den Cursor zu senden; ist es aus, nutzt ihn nur das Sprachmodell auf diesem Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La limpieza usa un servicio en línea. Actívalo para enviarle también el texto alrededor del cursor; si está desactivado, solo lo usa el modelo de voz de este Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le nettoyage passe par un service en ligne. Activez cette option pour lui envoyer aussi le texte autour du curseur ; sinon, seul le modèle vocal de ce Mac l'utilise."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La pulizia usa un servizio online. Attivalo per inviargli anche il testo intorno al cursore; se è spento, lo usa solo il modello vocale su questo Mac."
+          }
+        }
+      }
+    },
+    "Reads the text before and after the cursor in the field you dictate into, so the dictation continues the sentence and names come out spelled as they are there. Password fields are never read, and the text is not kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liest den Text vor und nach dem Cursor im Feld, in das du diktierst, damit das Diktat den Satz fortsetzt und Namen so geschrieben werden wie dort. Passwortfelder werden nie gelesen, und der Text wird nicht gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lee el texto antes y después del cursor en el campo donde dictas, para que el dictado continúe la frase y los nombres salgan escritos como allí. Los campos de contraseña nunca se leen y el texto no se guarda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lit le texte avant et après le curseur dans le champ où vous dictez, pour que la dictée continue la phrase et que les noms s'écrivent comme dans ce champ. Les champs de mot de passe ne sont jamais lus et le texte n'est pas conservé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legge il testo prima e dopo il cursore nel campo in cui detti, così la dettatura continua la frase e i nomi sono scritti come lì. I campi password non vengono mai letti e il testo non viene conservato."
+          }
+        }
+      }
+    },
+    "Needs Accessibility permission.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benötigt die Bedienungshilfen-Berechtigung."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesita el permiso de Accesibilidad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nécessite l'autorisation Accessibilité."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richiede il permesso Accessibilità."
           }
         }
       }

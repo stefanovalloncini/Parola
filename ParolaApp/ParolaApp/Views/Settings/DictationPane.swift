@@ -161,8 +161,20 @@ struct DictationPane: View {
                 Toggle("", isOn: $model.dictationContextScreen).labelsHidden()
                     .axLeaf("Dictation.Toggle.ContextScreen")
             }
+            SettingRow("Use text around the cursor",
+                       descriptionVerbatim: fieldContextDescription) {
+                Toggle("", isOn: $model.dictationContextField).labelsHidden()
+                    .axLeaf("Dictation.Toggle.ContextField")
+            }
+            if model.dictationContextField, model.resolvedLanguageModelChoice(for: .dictationCleanup).isRemote {
+                SettingRow("Also send to online services",
+                           description: "Your cleanup runs on an online service. Turn this on to send it the text around the cursor too; off, only the speech model on this Mac uses it.") {
+                    Toggle("", isOn: $model.dictationContextFieldOnline).labelsHidden()
+                        .axLeaf("Dictation.Toggle.ContextFieldOnline")
+                }
+            }
         }
-        SettingHelper(text: "Context reaches the cleanup model only when a style other than Voice runs, to help spell proper nouns and technical terms. All three are off by default.")
+        SettingHelper(text: "Context reaches the cleanup model only when a style other than Voice runs, to help spell proper nouns and technical terms. Text around the cursor is on by default; the others are off.")
 
         SettingsSection("Per-app workflows") {
             let seeds = AppModel.dictationOverrideApps
@@ -202,6 +214,14 @@ struct DictationPane: View {
             text += " " + String(localized: "Pressed with another key, as in a shortcut, it doesn't start dictation.")
         } else if isBareFunctionKey {
             text += " " + String(localized: "Bare F-keys need Fn unless “standard function keys” is on in Keyboard settings.")
+        }
+        return text
+    }
+
+    private var fieldContextDescription: String {
+        var text = String(localized: "Reads the text before and after the cursor in the field you dictate into, so the dictation continues the sentence and names come out spelled as they are there. Password fields are never read, and the text is not kept.")
+        if !model.dictationPermissions.accessibilityGranted {
+            text += " " + String(localized: "Needs Accessibility permission.")
         }
         return text
     }
