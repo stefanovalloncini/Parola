@@ -10,17 +10,21 @@ public struct DictationWorkflow: Codable, Sendable, Hashable {
     public var language: String?
     public var insertion: DictationInsertionMode?
     public var urlPattern: String?
+    /// nil follows the global send switches, false never presses Return here, true presses it after every take.
+    public var sends: Bool?
 
     public init(
         promptID: String? = nil,
         language: String? = nil,
         insertion: DictationInsertionMode? = nil,
-        urlPattern: String? = nil
+        urlPattern: String? = nil,
+        sends: Bool? = nil
     ) {
         self.promptID = promptID
         self.language = language
         self.insertion = insertion
         self.urlPattern = urlPattern
+        self.sends = sends
     }
 
     public var isEmpty: Bool {
@@ -28,6 +32,7 @@ public struct DictationWorkflow: Codable, Sendable, Hashable {
             && (language?.isEmpty ?? true)
             && insertion == nil
             && (urlPattern?.isEmpty ?? true)
+            && sends == nil
     }
 
     public func matches(url: URL?) -> Bool {
@@ -44,6 +49,7 @@ public struct DictationWorkflow: Codable, Sendable, Hashable {
         language = try c.decodeIfPresent(String.self, forKey: .language)
         insertion = try c.decodeIfPresent(DictationInsertionMode.self, forKey: .insertion)
         urlPattern = try c.decodeIfPresent(String.self, forKey: .urlPattern)
+        sends = try c.decodeIfPresent(Bool.self, forKey: .sends)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -51,6 +57,7 @@ public struct DictationWorkflow: Codable, Sendable, Hashable {
         case language
         case insertion
         case urlPattern
+        case sends
     }
 }
 
@@ -59,11 +66,15 @@ public struct ResolvedWorkflow: Sendable, Hashable {
     public var promptID: String?
     public var language: String?
     public var insertion: DictationInsertionMode?
+    public var sends: Bool?
 
-    public init(promptID: String? = nil, language: String? = nil, insertion: DictationInsertionMode? = nil) {
+    public init(
+        promptID: String? = nil, language: String? = nil, insertion: DictationInsertionMode? = nil, sends: Bool? = nil
+    ) {
         self.promptID = promptID
         self.language = language
         self.insertion = insertion
+        self.sends = sends
     }
 }
 
@@ -111,7 +122,8 @@ public enum DictationWorkflowMap {
         return ResolvedWorkflow(
             promptID: pick { $0.promptID.flatMap { $0.isEmpty || !promptExists($0) ? nil : $0 } },
             language: pick { $0.language.flatMap { $0.isEmpty ? nil : $0 } },
-            insertion: pick(\.insertion)
+            insertion: pick(\.insertion),
+            sends: pick(\.sends)
         )
     }
 

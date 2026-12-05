@@ -84,6 +84,19 @@ extension AppModel {
         setDefaultDictationWorkflow(workflow, for: bundleID)
     }
 
+    func dictationOverrideSends(for bundleID: String) -> Bool? {
+        defaultDictationWorkflow(for: bundleID).sends
+    }
+
+    func setDictationOverrideSends(_ sends: Bool?, for bundleID: String) {
+        var workflow = defaultDictationWorkflow(for: bundleID)
+        workflow.sends = sends
+        if workflow.isEmpty, !AppModel.dictationOverrideApps.contains(where: { $0.bundleID == bundleID }) {
+            workflow.insertion = Self.defaultDictationInsertion(forBundleID: bundleID)
+        }
+        setDefaultDictationWorkflow(workflow, for: bundleID)
+    }
+
     /// Chromium-based browsers, where a paste is unreliable, so their takes are typed unless the user picked a mode for the app.
     nonisolated static let typedByDefault: Set<String> = [
         "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev", "com.google.Chrome.canary",
@@ -554,7 +567,8 @@ extension AppModel {
             pasteDelayMs: pasteDelay,
             bind: { target in
                 var inserter = Self.dictationInserter(for: target, workflows: workflows, pasteDelay: pasteDelay, keepsHistory: keepsHistory)
-                inserter.send = send
+                let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: target?.bundleID, url: target?.url)
+                inserter.send = send.overridden(by: resolved.sends)
                 return DictationTakeBinding(postProcessor: Self.dictationProcessor(for: target, pieces: pieces), inserter: inserter)
             }
         )

@@ -37,6 +37,23 @@ struct DictationWorkflowResolveTests {
         #expect(resolve([app, insertionOnly], url: gmail) == ResolvedWorkflow(promptID: "A", language: "it", insertion: .paste))
     }
 
+    @Test("sends decodes from a saved workflow that has no such field and is read from the app row or the URL rule")
+    func sendsOverride() throws {
+        let old = try JSONDecoder().decode(DictationWorkflow.self, from: Data(#"{"promptID":"P","insertion":"keystroke"}"#.utf8))
+        #expect(old.sends == nil)
+        #expect(old == DictationWorkflow(promptID: "P", insertion: .keystroke))
+        let restored = DictationWorkflowMap.decode(legacy: DictationWorkflowMap.encode(["com.google.Chrome": [DictationWorkflow(sends: false)]]))
+        #expect(restored["com.google.Chrome"]?.first?.sends == false)
+        #expect(DictationWorkflow(sends: true).isEmpty == false)
+
+        #expect(resolve([DictationWorkflow(sends: false)], url: other).sends == false)
+        let app = DictationWorkflow(sends: false)
+        let rule = DictationWorkflow(urlPattern: "gmail.com", sends: true)
+        #expect(resolve([app, rule], url: gmail).sends == true)
+        #expect(resolve([app, rule], url: other).sends == false)
+        #expect(resolve([app, DictationWorkflow(promptID: "G", urlPattern: "gmail.com")], url: gmail).sends == false)
+    }
+
     @Test("a URL rule that sets Paste wins over a Keystrokes app row")
     func pasteOverKeystrokes() {
         let app = DictationWorkflow(insertion: .keystroke)

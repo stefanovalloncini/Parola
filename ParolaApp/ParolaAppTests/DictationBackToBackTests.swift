@@ -232,6 +232,26 @@ struct DictationTargetTests {
         #expect(alonePresses.texts == ["return"])
     }
 
+    @Test("an app's send choice beats the global switches, and Never leaves the end word in the text")
+    func appSendOverride() async throws {
+        let global = DictationSend(pressesReturn: true, endWordSends: true)
+        let never = Landed(), neverPresses = Landed()
+        try await sendingInserter(never, send: global.overridden(by: false), presses: neverPresses).insert("tell her send")
+        #expect(never.texts == ["tell her send"])
+        #expect(neverPresses.texts.isEmpty)
+
+        let always = Landed(), alwaysPresses = Landed()
+        try await sendingInserter(always, send: DictationSend().overridden(by: true), presses: alwaysPresses).insert("ls -la")
+        #expect(always.texts == ["ls -la"])
+        #expect(alwaysPresses.texts == ["return"])
+
+        let follows = Landed(), followsPresses = Landed()
+        try await sendingInserter(follows, send: global.overridden(by: nil), presses: followsPresses).insert("tell her send")
+        #expect(follows.texts == ["tell her"])
+        #expect(followsPresses.texts == ["return"])
+        #expect(DictationSend().overridden(by: nil) == DictationSend())
+    }
+
     @Test("a take whose app changed presses no Return")
     func switchedAppPressesNoReturn() async {
         let landed = Landed(), presses = Landed()

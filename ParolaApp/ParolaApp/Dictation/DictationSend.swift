@@ -7,6 +7,15 @@ struct DictationSend: Sendable, Equatable {
 
     static let endWords = ["send", "invia", "enviar", "envoyer", "senden"]
 
+    /// An app's choice over the global switches: never leaves the end word in the text, always presses Return after every take.
+    func overridden(by appSends: Bool?) -> DictationSend {
+        switch appSends {
+        case nil: self
+        case false: DictationSend()
+        case true: DictationSend(pressesReturn: true, endWordSends: endWordSends)
+        }
+    }
+
     func split(_ text: String) -> (text: String, sends: Bool) {
         if endWordSends, let body = Self.strippingEndWord(text) { return (body, true) }
         return (text, pressesReturn)

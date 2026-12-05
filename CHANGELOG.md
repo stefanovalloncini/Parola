@@ -7,6 +7,7 @@
 - A mouse button other than left and right can start dictation, as push-to-talk or toggle.
 - The key that cancels a dictation can be changed in Settings ▸ Shortcuts. Escape stays the default.
 - Return can be pressed after the text goes in, always or when a take ends with a send word ("send", "invia", "enviar", "envoyer", "senden"). Off by default.
+- Each app in Settings ▸ Dictation can follow that choice, never send, or always send. With Never, a send word stays in the text.
 - Spoken punctuation ("comma", "new line", "question mark" and the rest) works in Spanish, French and German too.
 - The dictation overlay says when the microphone hears nothing in the first moments of a take, and names the microphone.
 - A dictation cut short by a quit or a crash comes back in History at the next launch, ready to transcribe or delete.

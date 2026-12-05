@@ -22,6 +22,7 @@ struct WorkflowRow: View {
                     promptPicker
                     languagePicker
                     insertionPicker
+                    sendPicker
                     if isRemovable {
                         Button(role: .destructive) {
                             model.removeDictationOverride(for: app.bundleID)
@@ -125,6 +126,45 @@ struct WorkflowRow: View {
         .pickerStyle(.menu)
         .frame(width: 120, alignment: .trailing)
         .axLeaf("Workflow.Picker.Insertion")
+    }
+
+    private var sendPicker: some View {
+        Picker("Send after inserting", selection: sendBinding) {
+            Text("Send: Default").tag(SendChoice.followGlobal)
+            Text("Send: Never").tag(SendChoice.never)
+            Text("Send: Always").tag(SendChoice.always)
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .frame(width: 120, alignment: .trailing)
+        .axLeaf("Workflow.Picker.Send")
+    }
+
+    private enum SendChoice: Hashable {
+        case followGlobal, never, always
+
+        init(_ sends: Bool?) {
+            switch sends {
+            case nil: self = .followGlobal
+            case false: self = .never
+            case true: self = .always
+            }
+        }
+
+        var sends: Bool? {
+            switch self {
+            case .followGlobal: nil
+            case .never: false
+            case .always: true
+            }
+        }
+    }
+
+    private var sendBinding: Binding<SendChoice> {
+        Binding(
+            get: { SendChoice(model.dictationOverrideSends(for: app.bundleID)) },
+            set: { model.setDictationOverrideSends($0.sends, for: app.bundleID) }
+        )
     }
 
     private var promptBinding: Binding<String> {
