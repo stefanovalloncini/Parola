@@ -20,6 +20,7 @@
 
 ### AI
 - Ask Library (⌘⇧A, or the Library toolbar) answers questions across your recordings: the whole library, a folder, a person, recent days, or the rows you pick with Ask About These…. Each answer cites its sources as [1], [2], and a click opens the recording at that line. Run Prompt runs a saved prompt over the picked rows. Answers come from Apple Intelligence on this Mac unless you pick another service for Library questions in Settings ▸ AI Services.
+- Catch Me Up, a sparkle in the live transcript panel and an item in the Stage's Live transcript menu, sums up a meeting still being recorded in a few bullet points. It answers on the same model as Ask Library.
 - Two new MCP tools: `parola_read_entry` reads a whole transcript with its times and speakers, and `parola_ask_library` answers a question across your recordings with the on-device model, citing the recording and moment behind each claim.
 
 ### iPhone and iPad

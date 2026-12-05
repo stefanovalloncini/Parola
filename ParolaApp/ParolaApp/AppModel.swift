@@ -278,6 +278,7 @@ final class AppModel {
             if let coveredTake = coveredNotice?.takeID, coveredTake == oldValue?.takeID, coveredTake != recording?.takeID { coveredNotice = nil }
             // A notice goes with its take's session; one about a take already let go stays while the next take records.
             if let noticeTake = exportNotice?.takeID, noticeTake == oldValue?.takeID, noticeTake != recording?.takeID { exportNotice = nil }
+            if oldValue?.takeID != recording?.takeID, catchUp != nil { dismissCatchUp() }
             callTakeChanged(from: oldValue)
         }
     }
@@ -2381,6 +2382,9 @@ final class AppModel {
     /// Bumped by Edit › Search Library; the toolbar field watches the count rather than a flag the menu would have to clear.
     var librarySearchFocusRequests: Int = 0
     @ObservationIgnored private(set) lazy var askLibrary = AskLibraryModel(app: self)
+    /// What Catch Me Up last said about the take running now, or that it is still working on it.
+    var catchUp: CatchUpState?
+    @ObservationIgnored var catchUpTask: Task<Void, Never>?
     @ObservationIgnored private(set) lazy var quickSearch = PaletteModel(
         backend: self, recents: RecentSearchStore(defaults: defaults), clock: clock
     )

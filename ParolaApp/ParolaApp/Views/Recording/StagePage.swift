@@ -135,6 +135,7 @@ struct StagePage: View {
             if take.isStreaming || take.hasLiveText || take.liveTextNote == .stopped {
                 StageLiveText(isOnScreen: isOnScreen)
                     .overlay(alignment: .bottom) { StageLiveNote(note: take.liveTextNote, download: take.modelDownload) }
+                    .overlay(alignment: .top) { CatchMeUpCard() }
             } else if case .unavailable(let reason) = take.liveTextNote {
                 VStack(spacing: DS.Spacing.snug) {
                     Text("No live text for this recording. The transcript comes when you stop.")
@@ -340,6 +341,10 @@ struct StageFacts: View {
                         Menu {
                             Button(model.liveTranscriptPanelShown ? "Hide the Floating Panel" : "Show in a Floating Panel") {
                                 if model.liveTranscriptPanelShown { model.closeLiveTranscript() } else { model.showLiveTranscript() }
+                            }
+                            if model.features.isEnabled(.ai) {
+                                Button("Catch Me Up") { model.catchMeUp() }
+                                    .disabled(!model.canCatchUp || model.catchUp == .working)
                             }
                         } label: {
                             Text(verbatim: modeLine)

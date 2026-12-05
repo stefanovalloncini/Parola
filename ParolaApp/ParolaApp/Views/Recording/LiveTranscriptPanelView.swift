@@ -21,6 +21,7 @@ struct LiveTranscriptPanelView: View {
                 LiveTranscriptHeader(model: model, take: take, ticks: take.state == .recording)
                 Divider()
                 transcript(take)
+                    .overlay(alignment: .top) { CatchMeUpCard().environment(model) }
             } else if isOnScreen, let notice = model.takeSavedNotice {
                 LiveTranscriptSaved(model: model, notice: notice)
             }
@@ -194,6 +195,9 @@ private struct LiveTranscriptHeader: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: DS.Spacing.small)
+            if model.features.isEnabled(.ai) {
+                CatchMeUpButton().environment(model)
+            }
             Button {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(model.liveTranscriptPlainText(), forType: .string)
