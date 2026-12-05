@@ -131,6 +131,7 @@ final class DictationController {
         var pipelineProvider: (@Sendable () async -> DictationPipelineConfiguration)? = nil
         var hotkeyKeyCode: Int
         var hotkeyModifiers: NSEvent.ModifierFlags = []
+        var mouseButton = DictationMouseButton.none
         /// Off unless the launch owns the dictation hotkey: a test sandbox must not hear keys pressed in other apps.
         var listensForHotkey = false
         var mode: DictationMode
@@ -276,10 +277,14 @@ final class DictationController {
         for configuration: Configuration, refused: @escaping @MainActor (DictationKeyRefusal) -> Void = { _ in }
     ) -> any HotkeyMonitor {
         guard configuration.listensForHotkey else { return SilentHotkeyMonitor() }
+        let keyMonitor: any HotkeyMonitor
         if let key = LoneModifierKey(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers) {
-            return LoneModifierMonitor(key: key, mode: configuration.mode, refused: refused)
+            keyMonitor = LoneModifierMonitor(key: key, mode: configuration.mode, refused: refused)
+        } else {
+            keyMonitor = GlobalHotkeyMonitor(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers)
         }
-        return GlobalHotkeyMonitor(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers)
+        guard DictationMouseButton.isUsable(configuration.mouseButton) else { return keyMonitor }
+        return CombinedHotkeyMonitor([keyMonitor, MouseButtonMonitor(button: configuration.mouseButton)])
     }
 
     func stop() {

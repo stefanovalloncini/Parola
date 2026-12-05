@@ -312,6 +312,7 @@ extension AppModel {
         guard dictationController.isRunning,
               running?.hotkeyKeyCode == dictationKeyCode,
               running?.hotkeyModifiers == dictationModifierFlags,
+              running?.mouseButton == dictationMouseButton,
               running?.mode == dictationMode
         else {
             stopDictation()
@@ -366,6 +367,7 @@ extension AppModel {
             },
             hotkeyKeyCode: dictationKeyCode,
             hotkeyModifiers: dictationModifierFlags,
+            mouseButton: dictationMouseButton,
             listensForHotkey: activeSideEffects.contains(.dictationHotkey),
             mode: dictationMode,
             mediaSession: mediaSession,

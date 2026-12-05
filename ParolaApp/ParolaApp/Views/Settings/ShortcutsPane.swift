@@ -37,6 +37,13 @@ struct ShortcutsPane: View {
                         )
                     }
                     GlobeKeyNote(axID: "Shortcuts.Button.OpenKeyboardSettings")
+                    SettingRow("Dictation mouse button",
+                               description: "Click, then press a mouse button other than the left and right ones. It starts dictation the way the shortcut does.") {
+                        MouseButtonRecorder(
+                            buttonNumber: $model.dictationMouseButton,
+                            onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
+                        )
+                    }
                 }
                 if model.features.isEnabled(.micRecording) {
                     SettingRow("Recording shortcut",

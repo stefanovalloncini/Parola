@@ -36,7 +36,7 @@ struct SettingsTableTests {
         "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
         "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
         "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
-        "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
+        "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationIndicatorStyleRaw",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationSpokenPunctuation",
         "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen",
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
@@ -101,7 +101,7 @@ struct SettingsTableTests {
             "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
             "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
         "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
-            "dictationKeyCode", "dictationKeyModifiers",
+            "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton",
             "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps",
         ],
         .microphone: [
@@ -213,8 +213,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 169)
-        #expect(expected.count == 158)
+        #expect(Self.tableKeys.count == 170)
+        #expect(expected.count == 159)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -372,7 +372,7 @@ struct SettingsTableTests {
     ]
 
     private static let launchLeavesUnstored = [
-        "watchedFolders", "meetingDetectorEnabled", "dictationKeyCode", "dictationKeyModifiers",
+        "watchedFolders", "meetingDetectorEnabled", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton",
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps", "readAloudVoices",
         "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps", "batchExportFormatOptions",
         "autoExportFolder", "remoteAIAcknowledged", "playbackRate",
@@ -385,6 +385,7 @@ struct SettingsTableTests {
         "meetingDetectorEnabled": .bool(true),
         "dictationKeyCode": .int(54),
         "dictationKeyModifiers": .int(0),
+        "dictationMouseButton": .int(0),
         "shortcutsInSidebar": .bool(true),
         "shortcutsOnLibraryPage": .string("whenSidebarHidden"),
         "hiddenRecordApps": .string(""),

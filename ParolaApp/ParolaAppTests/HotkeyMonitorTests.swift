@@ -549,6 +549,38 @@ struct HotkeyMonitorTests {
         model.dictationKeyCode = LoneModifierKey.rightCommand.rawValue
         #expect(HotkeyRules.rejection(keyCode: kVK_ANSI_L, modifiers: [.command, .option], others: model.storedShortcuts(besides: .scratchpad)) == nil)
     }
+
+    @Test("the chosen mouse button's down is a press and its up a release; other buttons, repeats and left or right send nothing")
+    func mouseButtonMapping() {
+        var press = MouseButtonPress(button: 3)
+        #expect(press.apply(type: .otherMouseDown, buttonNumber: 4) == nil)
+        #expect(press.apply(type: .otherMouseUp, buttonNumber: 3) == nil)
+        #expect(press.apply(type: .otherMouseDown, buttonNumber: 3) == .press)
+        #expect(press.apply(type: .otherMouseDown, buttonNumber: 3) == nil)
+        #expect(press.apply(type: .otherMouseUp, buttonNumber: 4) == nil)
+        #expect(press.apply(type: .otherMouseUp, buttonNumber: 3) == .release)
+        #expect(press.apply(type: .otherMouseUp, buttonNumber: 3) == nil)
+
+        var right = MouseButtonPress(button: 1)
+        #expect(right.apply(type: .otherMouseDown, buttonNumber: 1) == nil)
+        #expect(DictationMouseButton.displayName(3) == String(localized: "Mouse Button \(4)"))
+    }
+
+    @Test("a mouse button press waits while a shortcut is being recorded, and a held button still releases")
+    func mouseButtonMonitorRespectsSuspension() async {
+        let registry = CarbonHotkeyRegistry(backend: FakeBackend())
+        let monitor = MouseButtonMonitor(button: 2, registry: registry)
+        let log = EventLog()
+        await monitor.start { log.append($0) }
+        monitor.receive(type: .otherMouseDown, buttonNumber: 2)
+        registry.suspend()
+        monitor.receive(type: .otherMouseUp, buttonNumber: 2)
+        monitor.receive(type: .otherMouseDown, buttonNumber: 2)
+        registry.resume()
+        monitor.receive(type: .otherMouseUp, buttonNumber: 2)
+        await monitor.stop()
+        #expect(log.all == [.press, .release])
+    }
 }
 
 @MainActor

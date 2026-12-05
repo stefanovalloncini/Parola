@@ -673,6 +673,14 @@ struct AppModelDictationTests {
 
         configuration.hotkeyKeyCode = 54
         #expect(DictationController.hotkeyMonitor(for: configuration) is LoneModifierMonitor)
+
+        configuration.mouseButton = 3
+        let combined = DictationController.hotkeyMonitor(for: configuration) as? CombinedHotkeyMonitor
+        #expect(combined?.monitors.first is LoneModifierMonitor)
+        #expect(combined?.monitors.last is MouseButtonMonitor)
+
+        configuration.mouseButton = 1
+        #expect(DictationController.hotkeyMonitor(for: configuration) is LoneModifierMonitor)
     }
 
     @Test("without their side effect, no system-wide shortcut installs a key monitor")

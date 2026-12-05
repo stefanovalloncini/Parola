@@ -1603,6 +1603,15 @@ final class AppModel {
         }
     }
 
+    /// The other mouse button that also works as the dictation key, by `NSEvent.buttonNumber`; 0 when none is set.
+    var dictationMouseButton: Int = SettingKey.dictationMouseButton.defaultInt {
+        didSet {
+            guard oldValue != dictationMouseButton else { return }
+            defaults.set(dictationMouseButton, for: .dictationMouseButton)
+            if !isReloadingSettings { restartDictation() }
+        }
+    }
+
     var dictationModifierFlags: NSEvent.ModifierFlags {
         NSEvent.ModifierFlags(rawValue: UInt(dictationKeyModifiers))
             .intersection(.deviceIndependentFlagsMask)
@@ -1684,6 +1693,7 @@ final class AppModel {
         self.dictationModelRaw = defaults.string(.dictationModel)
         self.dictationKeyCode = defaults.int(.dictationKeyCode)
         self.dictationKeyModifiers = defaults.int(.dictationKeyModifiers)
+        self.dictationMouseButton = defaults.int(.dictationMouseButton)
         self.dictationIndicatorStyleRaw = defaults.string(.dictationIndicatorStyleRaw)
         self.dictationCleanupPromptID = defaults.string(.dictationCleanupPromptID)
         self.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)
