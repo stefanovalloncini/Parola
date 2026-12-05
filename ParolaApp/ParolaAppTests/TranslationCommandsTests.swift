@@ -132,6 +132,23 @@ struct TranslationCommandsTests {
         withExtendedLifetime(server) {}
     }
 
+    @Test("a line edited while the translation runs stays untranslated")
+    func editDuringRunDropsThatLine() async throws {
+        let (model, server, _, _) = try makeRig()
+        _ = try await loaded(model)
+        model.translationCoordinator.translatorOverride = InspectingTranslator {
+            await MainActor.run { model.editSegment(id: 0, newText: "ciao amici") }
+        }
+
+        await model.translateTranscript(to: "en")
+        withExtendedLifetime(server) {}
+
+        let translation = try #require(model.transcript?.translation)
+        #expect(model.transcript?.segments[0].text == "ciao amici")
+        #expect(translation.segments[0] == nil)
+        #expect(translation.segments[1] == "T1")
+    }
+
     @Test("getState carries a first run while it is still going")
     func stateReportsARunInFlight() async throws {
         let (model, server, _, _) = try makeRig()

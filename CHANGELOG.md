@@ -40,6 +40,7 @@
 
 ### Fixed
 - Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.
+- A line edited while its transcript is being translated no longer gets the translation of its old text.
 
 ## 1.0.0 — 2026-12-05
 

@@ -54,9 +54,11 @@ extension AppModel {
             if outcome.failed, case .failed(let message) = translationCoordinator.state { return .failed(message) }
         }
         let filled = kept.map { liveTranslation(of: entryID, into: target) ?? $0 }
+        let current = await currentTranscript(of: entryID) ?? transcript
+        let translated = Self.droppingEditedLines(outcome.segments, sent: transcript, current: current)
         let translation = TranscriptTranslation(
             targetLanguage: target,
-            segments: (filled?.segments ?? [:]).merging(outcome.segments) { _, new in new },
+            segments: (filled?.segments ?? [:]).merging(translated) { _, new in new },
             createdAt: Date(),
             provider: outcome.provider
         )
@@ -68,6 +70,18 @@ extension AppModel {
         if selectedEntryID == entryID { self.transcript?.showTranslation(translation) }
         await persistTranslation(translation, for: entryID)
         return .landed(cancelled: outcome.cancelled, translation: translation)
+    }
+
+    /// Lines edited while the run was out came back translated from their old text, so they are left untranslated.
+    static func droppingEditedLines(_ translated: [Int: String], sent: Transcript, current: Transcript) -> [Int: String] {
+        let sentText = Dictionary(sent.segments.map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
+        let currentText = Dictionary(current.segments.map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
+        return translated.filter { id, _ in sentText[id] != nil && sentText[id] == currentText[id] }
+    }
+
+    private func currentTranscript(of entryID: LibraryEntry.ID) async -> Transcript? {
+        if selectedEntryID == entryID { return transcript }
+        return try? await library.load(entryID).document.transcript
     }
 
     /// What a fill lands on: the open entry's translation as it is now, so a line edited during the run stays dropped.
