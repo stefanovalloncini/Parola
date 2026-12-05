@@ -164,4 +164,18 @@ struct ShortcutCatalogTests {
         let listsCommandE = none.contains { $0.keys == "⌘ E" }
         #expect(!listsCommandE)
     }
+
+    @Test("the dictation mouse button and a changed cancel key are listed, the default Escape is not")
+    func dictationExtras() {
+        let plain = AppModel.dictationShortcutEntries(
+            keyCode: 96, modifiers: [], mouseButton: 0, cancelKeyCode: 53, cancelModifiers: []
+        )
+        #expect(plain.map(\.label) == ["Start Dictation"])
+        let set = AppModel.dictationShortcutEntries(
+            keyCode: 96, modifiers: [], mouseButton: 3, cancelKeyCode: 12, cancelModifiers: .option
+        )
+        #expect(set.map(\.label) == ["Start Dictation", "Start Dictation", "Cancel Dictation"])
+        #expect(set[1].keys == "Mouse Button 4")
+        #expect(set[2].keys == HotkeyDisplay.description(keyCode: 12, modifiers: .option))
+    }
 }

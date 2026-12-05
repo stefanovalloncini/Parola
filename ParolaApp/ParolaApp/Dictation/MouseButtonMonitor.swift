@@ -8,8 +8,8 @@ enum DictationMouseButton {
 
     static func isUsable(_ buttonNumber: Int) -> Bool { buttonNumber >= 2 }
 
-    static func displayName(_ buttonNumber: Int) -> String {
-        String(localized: "Mouse Button \(buttonNumber + 1)")
+    static func displayName(_ buttonNumber: Int, bundle: Bundle = .main) -> String {
+        String(localized: "Mouse Button \(buttonNumber + 1)", bundle: bundle)
     }
 }
 

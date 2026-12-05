@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Foundation
 
 extension AppModel {
@@ -21,10 +22,10 @@ extension AppModel {
     func systemWideShortcutEntries(bundle: Bundle = .main) -> [ShortcutCatalog.Entry] {
         var entries: [ShortcutCatalog.Entry] = []
         if dictationEnabled, features.isEnabled(.dictation) {
-            entries.append(ShortcutCatalog.Entry(
-                label: String(localized: "Start Dictation", bundle: bundle),
-                keys: HotkeyDisplay.description(keyCode: dictationKeyCode, modifiers: dictationModifierFlags)
-            ))
+            entries += Self.dictationShortcutEntries(
+                keyCode: dictationKeyCode, modifiers: dictationModifierFlags, mouseButton: dictationMouseButton,
+                cancelKeyCode: dictationCancelKeyCode, cancelModifiers: dictationCancelModifierFlags, bundle: bundle
+            )
         }
         for shortcut in SystemShortcut.allCases where features.isEnabled(shortcut.feature) {
             let setting = shortcut.setting(in: self)
@@ -32,6 +33,25 @@ extension AppModel {
             entries.append(ShortcutCatalog.Entry(
                 label: shortcut.action(bundle: bundle),
                 keys: HotkeyDisplay.description(keyCode: setting.keyCode, modifiers: setting.modifiers)
+            ))
+        }
+        return entries
+    }
+
+    /// The dictation key, then the mouse button and the cancel key when the user set them.
+    nonisolated static func dictationShortcutEntries(
+        keyCode: Int, modifiers: NSEvent.ModifierFlags, mouseButton: Int, cancelKeyCode: Int, cancelModifiers: NSEvent.ModifierFlags,
+        bundle: Bundle = .main
+    ) -> [ShortcutCatalog.Entry] {
+        let start = String(localized: "Start Dictation", bundle: bundle)
+        var entries = [ShortcutCatalog.Entry(label: start, keys: HotkeyDisplay.description(keyCode: keyCode, modifiers: modifiers))]
+        if DictationMouseButton.isUsable(mouseButton) {
+            entries.append(ShortcutCatalog.Entry(label: start, keys: DictationMouseButton.displayName(mouseButton, bundle: bundle)))
+        }
+        if cancelKeyCode != Int(kVK_Escape) || !cancelModifiers.isEmpty {
+            entries.append(ShortcutCatalog.Entry(
+                label: String(localized: "Cancel Dictation", bundle: bundle),
+                keys: HotkeyDisplay.description(keyCode: cancelKeyCode, modifiers: cancelModifiers)
             ))
         }
         return entries
