@@ -6,13 +6,14 @@ import ParolaCore
 import ParolaTestSupport
 
 /// A calendar the test writes: its access, its answer to the request, and its events, with the lookups counted.
-private final class FakeCalendar: MeetingCalendar {
+final class FakeCalendar: MeetingCalendar {
     private struct State {
         var access: MeetingCalendarAccess
         var grants: Bool
         var events: [MeetingCalendarEvent]
         var requests = 0
         var lookups = 0
+        var attendeeLookups = 0
     }
 
     private let state: OSAllocatedUnfairLock<State>
@@ -23,6 +24,7 @@ private final class FakeCalendar: MeetingCalendar {
 
     var requests: Int { state.withLock { $0.requests } }
     var lookups: Int { state.withLock { $0.lookups } }
+    var attendeeLookups: Int { state.withLock { $0.attendeeLookups } }
 
     func access() -> MeetingCalendarAccess { state.withLock { $0.access } }
 
@@ -34,10 +36,11 @@ private final class FakeCalendar: MeetingCalendar {
         }
     }
 
-    func events(around start: Date) async -> [MeetingCalendarEvent] {
+    func events(around start: Date, withAttendees: Bool) async -> [MeetingCalendarEvent] {
         state.withLock { state in
             state.lookups += 1
-            return state.events
+            if withAttendees { state.attendeeLookups += 1 }
+            return withAttendees ? state.events : state.events.map { var event = $0; event.attendees = []; return event }
         }
     }
 }
@@ -85,7 +88,7 @@ struct CalendarMeetingTitleTests {
         #expect(MeetingCalendarTitle.title(for: upcoming, at: Self.start) == nil)
     }
 
-    private func meetingModel(_ label: String, calendar: FakeCalendar, on: Bool = true) throws -> AppModel {
+    func meetingModel(_ label: String, calendar: FakeCalendar, on: Bool = true) throws -> AppModel {
         let model = makeRecordingModel("calendar-title-\(label)")
         model.useStreaming = false
         model.meetingRecordsMicrophone = false
@@ -98,9 +101,11 @@ struct CalendarMeetingTitleTests {
         return model
     }
 
-    private static func underWay(_ title: String) -> MeetingCalendarEvent {
+    static func underWay(_ title: String, attendees: [MeetingCalendarAttendee] = []) -> MeetingCalendarEvent {
         let now = Date()
-        return MeetingCalendarEvent(title: title, start: now.addingTimeInterval(-120), end: now.addingTimeInterval(1_800))
+        return MeetingCalendarEvent(
+            title: title, start: now.addingTimeInterval(-120), end: now.addingTimeInterval(1_800), attendees: attendees
+        )
     }
 
     @Test("a meeting take takes the event's title as a given one, so it lands with the entry")
@@ -226,5 +231,79 @@ struct CalendarMeetingTitleTests {
         let model = makeRecordingModel("calendar-title-none")
         #expect(model.meetingCalendar is NoMeetingCalendar)
         #expect(!model.meetingTitlesFromCalendar)
+    }
+}
+
+@MainActor
+@Suite("Calendar speaker names")
+struct CalendarSpeakerNameTests {
+    @Test("guests are offered without you, rooms, resources, groups, those who declined, or anyone shown only by email")
+    func guestFiltering() {
+        let event = MeetingCalendarEvent(title: "Sync", start: Date(), end: Date(), attendees: [
+            MeetingCalendarAttendee(name: "Me Myself", email: "me@example.com", isCurrentUser: true),
+            MeetingCalendarAttendee(name: "Anna Ferri", email: "Anna@Example.com"),
+            MeetingCalendarAttendee(name: "Room 4", email: "room4@example.com", kind: .room),
+            MeetingCalendarAttendee(name: "Projector", kind: .resource),
+            MeetingCalendarAttendee(name: "Team list", kind: .group),
+            MeetingCalendarAttendee(name: "Luca Neri", email: "luca@example.com", declined: true),
+            MeetingCalendarAttendee(name: "sam@example.com", email: "sam@example.com"),
+            MeetingCalendarAttendee(name: nil, email: "nobody@example.com"),
+            MeetingCalendarAttendee(name: "Bo Kim", kind: .unknown),
+            MeetingCalendarAttendee(name: "Anna F.", email: "anna@example.com"),
+        ])
+        let guests = MeetingCalendarGuests.candidates(of: event)
+        #expect(guests == [SpeakerCandidate(name: "Anna Ferri", email: "anna@example.com"), SpeakerCandidate(name: "Bo Kim")])
+    }
+
+    @Test("a guest is a known person by email first, then by exactly the same name")
+    func matchingKnownPeople() {
+        let byEmail = Person(name: "Annie", emails: ["anna@example.com"])
+        let byName = Person(name: "Anna Ferri")
+        let people = [byName, byEmail]
+        #expect(AppModel.person(for: SpeakerCandidate(name: "Anna Ferri", email: "ANNA@example.com"), in: people)?.id == byEmail.id)
+        #expect(AppModel.person(for: SpeakerCandidate(name: "anna ferri ", email: "other@example.com"), in: people)?.id == byName.id)
+        #expect(AppModel.person(for: SpeakerCandidate(name: "Anna"), in: people) == nil)
+    }
+
+    @Test("the picker lists the guests first in the event's order, known ones as themselves, then everyone else once")
+    func choiceOrdering() {
+        let luca = Person(name: "Luca", usageCount: 9)
+        let anna = Person(name: "Anna Ferri", usageCount: 1, emails: ["anna@example.com"])
+        let bo = Person(name: "Bo", usageCount: 3)
+        let guests = [SpeakerCandidate(name: "Zed New", email: "zed@example.com"), SpeakerCandidate(name: "A. Ferri", email: "anna@example.com")]
+        let choices = AppModel.speakerChoices(guests: guests, people: [luca, bo, anna])
+        #expect(choices.map(\.name) == ["Zed New", "Anna Ferri", "Luca", "Bo"])
+        #expect(choices.map(\.fromCalendar) == [true, true, false, false])
+        #expect(choices[0].person == nil)
+        #expect(choices[1].person?.id == anna.id)
+
+        let typed = AppModel.speakerChoices(guests: guests, people: [luca, bo, anna], typed: "e")
+        #expect(typed.map(\.name) == ["Zed New", "Anna Ferri"])
+    }
+
+    @Test("with the switch off the guest list is never read; on, the take keeps its guests and the entry lands with them")
+    func switchGatesTheGuests() async throws {
+        let attendees = [MeetingCalendarAttendee(name: "Anna Ferri", email: "anna@example.com")]
+        let off = FakeCalendar(events: [CalendarMeetingTitleTests.underWay("Design review", attendees: attendees)])
+        let offModel = try CalendarMeetingTitleTests().meetingModel("guests-off", calendar: off)
+        offModel.startMeetingRecording()
+        await waitUntil(timeoutMs: 5_000) { offModel.recording?.title == "Design review" }
+        #expect(off.lookups == 1)
+        #expect(off.attendeeLookups == 0)
+        #expect(offModel.recording?.speakerCandidates == [])
+        await offModel.discardTake()
+        await waitUntil { !offModel.recordingActive }
+
+        let on = FakeCalendar(events: [CalendarMeetingTitleTests.underWay("Design review", attendees: attendees)])
+        let onModel = try CalendarMeetingTitleTests().meetingModel("guests-on", calendar: on, on: false)
+        onModel.meetingSpeakersFromCalendar = true
+        onModel.startMeetingRecording()
+        let kept = await waitUntil(timeoutMs: 5_000) { onModel.recording?.speakerCandidates.isEmpty == false }
+        #expect(kept)
+        #expect(on.attendeeLookups == 1)
+        #expect(onModel.recording?.titleSource == nil, "the title switch is off")
+        #expect(onModel.annotations(of: onModel.recording?.takeID).speakerCandidates == [SpeakerCandidate(name: "Anna Ferri", email: "anna@example.com")])
+        await onModel.discardTake()
+        await waitUntil { !onModel.recordingActive }
     }
 }

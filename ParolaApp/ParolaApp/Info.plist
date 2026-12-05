@@ -111,7 +111,7 @@
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Parola captures system audio so it can transcribe what's playing on your Mac.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Parola reads the calendar event under way when a meeting recording starts, to name the recording after it. Nothing leaves your Mac.</string>
+	<string>Parola reads the calendar event under way when a meeting recording starts, to name the recording after it and suggest its guests as speaker names. Nothing leaves your Mac.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>

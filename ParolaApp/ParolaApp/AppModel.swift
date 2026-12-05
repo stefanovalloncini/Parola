@@ -103,6 +103,7 @@ final class AppModel {
         var markers: [TimeInterval] = []
         var sourceAppBundleID: String?
         var folderID: UUID?
+        var speakerCandidates: [SpeakerCandidate] = []
 
         /// The name the take showed, or one stamped now for a take that never had a session to show it.
         func title(for category: EntryCategory) -> String {
@@ -1815,6 +1816,7 @@ final class AppModel {
         self.meetingRecordsMicrophone = defaults.bool(.meetingRecordsMicrophone)
         self.meetingLiveTranscript = defaults.bool(.meetingLiveTranscript)
         self.meetingTitlesFromCalendar = defaults.bool(.meetingTitlesFromCalendar)
+        self.meetingSpeakersFromCalendar = defaults.bool(.meetingSpeakersFromCalendar)
         self.liveTranscriptPanelClosed = defaults.bool(.liveTranscriptPanelClosed)
         self.liveTranscriptKeepOnTop = defaults.bool(.liveTranscriptKeepOnTop)
         self.scratchpadKeepOnTop = defaults.bool(.scratchpadKeepOnTop)
@@ -2237,6 +2239,10 @@ final class AppModel {
     /// A meeting take is named after the calendar event under way when it starts.
     var meetingTitlesFromCalendar: Bool = SettingKey.meetingTitlesFromCalendar.defaultBool {
         didSet { defaults.set(meetingTitlesFromCalendar, for: .meetingTitlesFromCalendar) }
+    }
+    /// A meeting take keeps the guests of the calendar event under way as names to offer for its speakers.
+    var meetingSpeakersFromCalendar: Bool = SettingKey.meetingSpeakersFromCalendar.defaultBool {
+        didSet { defaults.set(meetingSpeakersFromCalendar, for: .meetingSpeakersFromCalendar) }
     }
     /// Why the calendar switch went back off; shown under it until it is turned on again.
     var calendarAccessNote: String?
@@ -6802,7 +6808,8 @@ final class AppModel {
             titleSource: annotations.typedTitle == nil ? nil : .user,
             takeMarkers: annotations.markers,
             sourceAppBundleID: annotations.sourceAppBundleID,
-            folderID: annotations.folderID
+            folderID: annotations.folderID,
+            speakerCandidates: annotations.speakerCandidates
         ))
         if let recovery { recoveryHeldByTake.insert(recovery) }
         if let audio { takeFilesBeingSaved[audio, default: 0] += 1 }
@@ -7015,7 +7022,8 @@ final class AppModel {
             typedTitle: session.titleSource == .user ? session.title : nil,
             markers: session.markers,
             sourceAppBundleID: session.sourceAppBundleID,
-            folderID: session.folderID
+            folderID: session.folderID,
+            speakerCandidates: session.speakerCandidates
         )
     }
 

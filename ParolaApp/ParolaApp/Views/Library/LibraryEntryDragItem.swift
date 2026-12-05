@@ -88,6 +88,7 @@ struct LibraryEntryDragItem: Transferable, Identifiable {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let copy = dir.appendingPathComponent(fileName, isDirectory: true)
         try FileManager.default.copyItem(at: bundleURL, to: copy)
+        _ = try ParolaDocument.updateManifestIfChanged(at: copy) { $0.speakerCandidates = nil }
         return copy
     }
 }

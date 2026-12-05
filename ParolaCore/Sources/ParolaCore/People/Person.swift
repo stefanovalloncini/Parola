@@ -9,9 +9,12 @@ public struct Person: Codable, Sendable, Identifiable, Hashable {
     public var colorIndex: Int
     /// Whether this person is you. At most one person in a directory is.
     public var isMe: Bool
+    /// Addresses a calendar guest list gave this person, kept only to know them again in the next guest list.
+    public var emails: [String]
 
     public init(
-        id: UUID = UUID(), name: String, lastUsedAt: Date = Date(), usageCount: Int = 1, colorIndex: Int = 0, isMe: Bool = false
+        id: UUID = UUID(), name: String, lastUsedAt: Date = Date(), usageCount: Int = 1, colorIndex: Int = 0, isMe: Bool = false,
+        emails: [String] = []
     ) {
         self.id = id
         self.name = name
@@ -19,10 +22,11 @@ public struct Person: Codable, Sendable, Identifiable, Hashable {
         self.usageCount = usageCount
         self.colorIndex = colorIndex
         self.isMe = isMe
+        self.emails = emails
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, lastUsedAt, usageCount, colorIndex, isMe
+        case id, name, lastUsedAt, usageCount, colorIndex, isMe, emails
     }
 
     public init(from decoder: any Decoder) throws {
@@ -33,6 +37,18 @@ public struct Person: Codable, Sendable, Identifiable, Hashable {
         usageCount = try c.decode(Int.self, forKey: .usageCount)
         colorIndex = try c.decodeIfPresent(Int.self, forKey: .colorIndex) ?? 0
         isMe = try c.decodeIfPresent(Bool.self, forKey: .isMe) ?? false
+        emails = try c.decodeIfPresent([String].self, forKey: .emails) ?? []
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(lastUsedAt, forKey: .lastUsedAt)
+        try c.encode(usageCount, forKey: .usageCount)
+        try c.encode(colorIndex, forKey: .colorIndex)
+        try c.encode(isMe, forKey: .isMe)
+        if !emails.isEmpty { try c.encode(emails, forKey: .emails) }
     }
 }
 

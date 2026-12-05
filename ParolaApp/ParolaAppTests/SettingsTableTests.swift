@@ -32,7 +32,7 @@ struct SettingsTableTests {
         "videoCaptionSize", "videoCaptionSpeakerNames", "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON",
         "watchedFolders",
         "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone",
-        "meetingLiveTranscript", "meetingTitlesFromCalendar",
+        "meetingLiveTranscript", "meetingTitlesFromCalendar", "meetingSpeakersFromCalendar",
         "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
         "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
         "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
@@ -95,7 +95,7 @@ struct SettingsTableTests {
         .watchedFolders: ["watchedFolders"],
         .recordMeetings: [
             "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone",
-            "meetingLiveTranscript", "meetingTitlesFromCalendar", "liveTextModel",
+            "meetingLiveTranscript", "meetingTitlesFromCalendar", "meetingSpeakersFromCalendar", "liveTextModel",
         ],
         .shortcuts: [
             "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
@@ -203,7 +203,7 @@ struct SettingsTableTests {
         let meetingsOnly = FeatureSet(enabled: [.meetings])
         #expect(
             SettingsPaneScope.recordMeetings.defaultsKeys(features: meetingsOnly)
-                == ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone", "meetingLiveTranscript", "meetingTitlesFromCalendar", "liveTextModel", "showRecordingStatusItem", "showRecordingPill"]
+                == ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone", "meetingLiveTranscript", "meetingTitlesFromCalendar", "meetingSpeakersFromCalendar", "liveTextModel", "showRecordingStatusItem", "showRecordingPill"]
         )
         #expect(UnscopedSettingsKeys.all == Self.unscopedKeys)
         #expect(UnscopedSettingsKeys.dragSpots == Self.dragSpotKeys)
@@ -211,8 +211,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 181)
-        #expect(expected.count == 170)
+        #expect(Self.tableKeys.count == 182)
+        #expect(expected.count == 171)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -255,6 +255,7 @@ struct SettingsTableTests {
             "meetingRecordsMicrophone": .bool(true),
             "meetingLiveTranscript": .bool(true),
             "meetingTitlesFromCalendar": .bool(false),
+            "meetingSpeakersFromCalendar": .bool(false),
             "micHotkeyEnabled": .bool(false),
             "micHotkeyKeyCode": .int(15),
             "micHotkeyModifiers": .int(786721),

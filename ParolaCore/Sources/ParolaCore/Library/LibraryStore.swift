@@ -843,7 +843,8 @@ public actor LibraryStore {
         takeMarkers: [TimeInterval]? = nil,
         sourceAppBundleID: String? = nil,
         folderID: UUID? = nil,
-        conversationSpeakers: [String]? = nil
+        conversationSpeakers: [String]? = nil,
+        speakerCandidates: [SpeakerCandidate]? = nil
     ) async throws -> LibraryEntry {
         let transcript = await Self.measuringUntranscribed(transcript, audio: audioSource)
         let name = uniqueEntryName(at: Date())
@@ -872,7 +873,8 @@ public actor LibraryStore {
                     takeMarkers: takeMarkers,
                     sourceAppBundleID: sourceAppBundleID,
                     folderID: folderID,
-                    conversationSpeakers: conversationSpeakers
+                    conversationSpeakers: conversationSpeakers,
+                    speakerCandidates: speakerCandidates
                 )
                 didWriteBundle?()
             }

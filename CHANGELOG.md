@@ -34,6 +34,9 @@
 - The player draws the recording's loudness as bars, the played part in the accent color, with a mark at each favorite line.
 - Add to Note, a Shortcuts action, adds text to the note on a transcript line (on the Mac too), and the iPhone and iPad show line notes under their lines.
 
+### Recording and meetings
+- Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
+
 ## 1.0.0 — 2026-12-05
 
 The first release. Parola runs speech-to-text on your Mac: files, recordings, meetings and dictation.

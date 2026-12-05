@@ -40,6 +40,8 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     public var shortSummary: String? { manifest.shortSummary }
     public var deliveries: [DeliveryReceipt] { manifest.deliveries }
     public var speakerAssignments: [String: UUID] { manifest.speakerAssignments }
+    /// The calendar guests offered first when this recording's speakers are named.
+    public var speakerCandidates: [SpeakerCandidate] { manifest.speakerCandidates ?? [] }
     /// When the user deleted this entry's audio; nil while it has its audio or never had any.
     public var audioDeletedAt: Date? { manifest.audioDeletedAt }
     /// The moments flagged in this recording, earliest first.

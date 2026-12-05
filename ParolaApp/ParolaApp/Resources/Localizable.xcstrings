@@ -1,6 +1,93 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Suggest speaker names from the calendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprechernamen aus dem Kalender vorschlagen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proponer nombres de hablantes desde el calendario"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposer les noms des intervenants depuis le calendrier"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proponi i nomi degli speaker dal calendario"
+          }
+        }
+      }
+    },
+    "When a meeting recording starts, Parola reads who is invited to the event under way and offers their names first when you name the speakers. The names are kept with the recording as suggestions, and nothing leaves your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Start einer Meeting-Aufnahme liest Parola, wer zum laufenden Ereignis eingeladen ist, und schlägt diese Namen zuerst vor, wenn du die Sprecher benennst. Die Namen bleiben als Vorschläge bei der Aufnahme, und nichts verlässt den Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando empieza a grabarse una reunión, Parola lee quién está invitado al evento en curso y propone primero esos nombres cuando nombras a los hablantes. Los nombres se guardan con la grabación como sugerencias y nada sale de tu Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand l'enregistrement d'une réunion commence, Parola lit qui est invité à l'événement en cours et propose d'abord ces noms quand vous nommez les intervenants. Les noms sont gardés avec l'enregistrement comme suggestions, et rien ne quitte votre Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando inizia la registrazione di una riunione, Parola legge chi è invitato all'evento in corso e propone per primi quei nomi quando dai un nome agli speaker. I nomi restano con la registrazione come suggerimenti e nulla esce dal Mac."
+          }
+        }
+      }
+    },
+    "From the calendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus dem Kalender"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Del calendario"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du calendrier"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dal calendario"
+          }
+        }
+      }
+    },
     "%@ is English-only. Dictation in other languages won't work.": {
       "extractionState": "manual",
       "localizations": {

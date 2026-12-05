@@ -39,7 +39,7 @@ extension AppModel {
         let finished = await StreamingTranscriptionSession.finishedTake(
             segments: segments, options: options, modelName: live.model, audioURL: url, engine: live.engine
         )
-        let naming = await settleLiveSpeakerNames(of: live)
+        let naming = await settleLiveSpeakerNames(of: live, guests: annotations.speakerCandidates)
         let processed = await postProcessDetached(finished).renamingSpeakers(naming.renames)
         releaseLiveMeeting(live)
         discardMeetingScratch([engineInput])

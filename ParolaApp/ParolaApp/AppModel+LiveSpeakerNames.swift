@@ -27,6 +27,7 @@ struct LiveTakeNames: Sendable {
     var given: [String: UUID?]
     var me: String?
     var placeable: Bool
+    var guests: [SpeakerCandidate] = []
 
     var isEmpty: Bool { given.isEmpty }
 }
@@ -66,6 +67,15 @@ extension AppModel {
         setLiveName(LiveSpeakerName(name: person.name, personID: person.id), for: shown, inTake: takeID)
     }
 
+    /// A guest nobody in the directory matches goes by their name; the person is made, with their email, when the take lands.
+    func nameLiveSpeaker(_ shown: String, to choice: SpeakerChoice, inTake takeID: Int? = nil) {
+        if let person = choice.person {
+            nameLiveSpeaker(shown, to: person, inTake: takeID)
+        } else {
+            setLiveName(LiveSpeakerName(name: choice.name), for: shown, inTake: takeID)
+        }
+    }
+
     private func setLiveName(_ given: LiveSpeakerName, for shown: String, inTake takeID: Int?) {
         guard let live = liveMeeting, takeID.map({ $0 == live.takeID }) ?? true, Self.canNameLiveSpeaker(shown) else { return }
         live.rename(liveSpeakerLabels(showing: shown), to: given)
@@ -80,12 +90,11 @@ extension AppModel {
         liveNamingKeyHandler?(true)
     }
 
-    /// The people offered under the field: the most used, narrowed to those whose name holds what is typed.
-    var liveNamingMatches: [Person] {
+    /// The names offered under the field: the calendar's guests, then the most used people, narrowed to those that hold what is typed.
+    var liveNamingMatches: [SpeakerChoice] {
         guard let edit = liveNaming else { return [] }
-        let typed = edit.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let people = typed.isEmpty ? peopleByUse : peopleByUse.filter { $0.name.localizedCaseInsensitiveContains(typed) }
-        return Array(people.prefix(Self.liveNamingMatchLimit))
+        let choices = Self.speakerChoices(guests: liveSpeakerCandidates(inTake: edit.takeID), people: peopleByUse, typed: edit.text)
+        return Array(choices.prefix(Self.liveNamingMatchLimit))
     }
 
     func setLiveNamingText(_ text: String) {
@@ -115,9 +124,9 @@ extension AppModel {
         endLiveNaming()
     }
 
-    func pickLiveNaming(_ person: Person) {
+    func pickLiveNaming(_ choice: SpeakerChoice) {
         guard let edit = liveNaming else { return }
-        nameLiveSpeaker(edit.speaker, to: person, inTake: edit.takeID)
+        nameLiveSpeaker(edit.speaker, to: choice, inTake: edit.takeID)
         endLiveNaming()
     }
 
@@ -131,7 +140,8 @@ extension AppModel {
     // MARK: - Landing
 
     /// Every name becomes a person, made when the directory has nobody by it; one use each, however many labels share it.
-    private func settlePeople(_ given: [String: UUID?]) async -> [String: Person] {
+    /// A name picked from the calendar's guests brings the guest's email along.
+    private func settlePeople(_ given: [String: UUID?], guests: [SpeakerCandidate] = []) async -> [String: Person] {
         var settled: [String: Person] = [:]
         var counted: [String: Person] = [:]
         for (name, personID) in given.sorted(by: { $0.key < $1.key }) {
@@ -141,7 +151,7 @@ extension AppModel {
                 settled[name] = person
                 continue
             }
-            let person = await peopleStore.recordUsage(name: stored)
+            let person = await peopleStore.recordUsage(name: stored, email: Self.guestEmail(for: stored, in: guests))
             counted[key] = person
             settled[name] = person
         }
@@ -150,12 +160,12 @@ extension AppModel {
     }
 
     /// At a live landing: every name the take shows lands, linked to its person.
-    func settleLiveSpeakerNames(of live: LiveMeetingTake) async -> LiveSpeakerNaming {
+    func settleLiveSpeakerNames(of live: LiveMeetingTake, guests: [SpeakerCandidate] = []) async -> LiveSpeakerNaming {
         var naming = LiveSpeakerNaming()
         guard !live.names.isEmpty else { return naming }
         var given: [String: UUID?] = [:]
         for name in live.names.values { given[name.name] = given[name.name] ?? name.personID }
-        let settled = await settlePeople(given)
+        let settled = await settlePeople(given, guests: guests)
         for (label, name) in live.names {
             guard let person = settled[name.name] else { continue }
             naming.renames[label] = person.name
@@ -171,7 +181,8 @@ extension AppModel {
         var given: [String: UUID?] = [:]
         for name in live.names.values { given[name.name] = given[name.name] ?? name.personID }
         return LiveTakeNames(
-            segments: live.shownSegments, given: given, me: live.names[live.meLabel]?.name, placeable: !live.droppedAudio
+            segments: live.shownSegments, given: given, me: live.names[live.meLabel]?.name, placeable: !live.droppedAudio,
+            guests: liveSpeakerCandidates(inTake: live.takeID)
         )
     }
 
@@ -210,7 +221,7 @@ extension AppModel {
         let names = Set(kept.given.keys)
         guard kept.placeable else { return (result, SpeakerAssignmentEdit(), names.sorted()) }
         let moves = liveNameMoves(names, me: kept.me, from: kept.segments, onto: result)
-        let settled = await settlePeople(kept.given.filter { Set(moves.values).contains($0.key) })
+        let settled = await settlePeople(kept.given.filter { Set(moves.values).contains($0.key) }, guests: kept.guests)
         var renames: [String: String] = [:]
         var assign: [String: UUID] = [:]
         for (label, name) in moves {

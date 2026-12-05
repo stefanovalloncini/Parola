@@ -44,6 +44,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case meetingRecordsMicrophone
     case meetingLiveTranscript
     case meetingTitlesFromCalendar
+    case meetingSpeakersFromCalendar
 
     // MARK: - Shortcuts and Dictation
     case micHotkeyEnabled
@@ -319,6 +320,7 @@ extension SettingKey {
         case .meetingRecordsMicrophone: .bool(true, .pane(.recordMeetings)) { $0.meetingRecordsMicrophone = try $1.settingBool() }
         case .meetingLiveTranscript: .bool(true, .pane(.recordMeetings)) { $0.meetingLiveTranscript = try $1.settingBool() }
         case .meetingTitlesFromCalendar: .bool(false, .pane(.recordMeetings))
+        case .meetingSpeakersFromCalendar: .bool(false, .pane(.recordMeetings))
 
         case .micHotkeyEnabled: .bool(false, .pane(.shortcuts))
         case .micHotkeyKeyCode: .int(15, .pane(.shortcuts))

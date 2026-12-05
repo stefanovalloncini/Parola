@@ -46,18 +46,21 @@ public actor PeopleStore {
     }
 
     /// A name that matches someone already in the directory, in any casing, counts a use for them and keeps their stored spelling.
+    /// An `email` they don't have yet is added to them.
     @discardableResult
-    public func recordUsage(name: String, at date: Date = Date()) -> Person {
+    public func recordUsage(name: String, email: String? = nil, at date: Date = Date()) -> Person {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return Person(name: trimmed, lastUsedAt: date) }
         let normalizedKey = Self.normalize(trimmed)
+        let address = email.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.flatMap { $0.isEmpty ? nil : $0 }
         if let idx = people.firstIndex(where: { Self.normalize($0.name) == normalizedKey }) {
             people[idx].lastUsedAt = date
             people[idx].usageCount += 1
+            if let address, !people[idx].has(email: address) { people[idx].emails.append(address) }
             save()
             return people[idx]
         } else {
-            let person = Person(name: trimmed, lastUsedAt: date, colorIndex: nextColorIndex())
+            let person = Person(name: trimmed, lastUsedAt: date, colorIndex: nextColorIndex(), emails: address.map { [$0] } ?? [])
             people.append(person)
             save()
             return person
@@ -112,6 +115,7 @@ public actor PeopleStore {
             people[targetIndex].lastUsedAt = absorbed.lastUsedAt
         }
         if absorbed.isMe { people[targetIndex].isMe = true }
+        people[targetIndex].emails += absorbed.emails.filter { !people[targetIndex].has(email: $0) }
         people.remove(at: sourceIndex)
         save()
         movePhoto(from: source, to: target)
@@ -160,6 +164,7 @@ public actor PeopleStore {
                 people[existing].lastUsedAt = absorbed.lastUsedAt
             }
             if absorbed.isMe { people[existing].isMe = true }
+            people[existing].emails += absorbed.emails.filter { !people[existing].has(email: $0) }
             people[existing].name = trimmed
             people.remove(at: idx)
             save()

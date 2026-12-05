@@ -73,6 +73,8 @@ struct RecordingSession: Equatable, Sendable {
     var sourceAppBundleID: String?
     /// The library folder the take was started in; it lands there.
     var folderID: UUID?
+    /// The guests of the calendar event the take started during, offered first when its speakers are named.
+    var speakerCandidates: [SpeakerCandidate] = []
     var isStreaming: Bool
     /// The take's Stop saves its audio without a transcript, so no words show while it records.
     var savesAudioOnly = false

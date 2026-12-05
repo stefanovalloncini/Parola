@@ -75,6 +75,16 @@ struct RecordMeetingsPane: View {
                     .accessibilityLabel("Name meetings after the calendar event")
                     .axLeaf("RecordMeetings.Toggle.CalendarTitles")
                 }
+                SettingRow("Suggest speaker names from the calendar",
+                           description: "When a meeting recording starts, Parola reads who is invited to the event under way and offers their names first when you name the speakers. The names are kept with the recording as suggestions, and nothing leaves your Mac.") {
+                    Toggle("", isOn: Binding(
+                        get: { model.meetingSpeakersFromCalendar },
+                        set: { model.setMeetingSpeakersFromCalendar($0) }
+                    ))
+                    .labelsHidden()
+                    .accessibilityLabel("Suggest speaker names from the calendar")
+                    .axLeaf("RecordMeetings.Toggle.CalendarSpeakers")
+                }
                 if let note = model.calendarAccessNote {
                     SettingsWarning(note)
                 }

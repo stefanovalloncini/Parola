@@ -1,8 +1,8 @@
 import SwiftUI
 import ParolaCore
 
-/// Picks who a speaker label stands for. Every person in the directory is offered, most used
-/// first; the list narrows as a name is typed, and a name that isn't there yet can be added.
+/// Picks who a speaker label stands for. The guests of the recording's calendar event come first, then every person in
+/// the directory, most used first; the list narrows as a name is typed, and a name that isn't there yet can be added.
 struct AssignSpeakerPopover: View {
     let label: String
     let onRenameLabel: () -> Void
@@ -29,14 +29,16 @@ struct AssignSpeakerPopover: View {
 
     private var assigned: Person? { namesLiveTake ? model.livePerson(showing: label) : model.person(forSpeaker: label) }
 
-    private var people: [Person] {
-        let typed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !typed.isEmpty else { return model.peopleByUse }
-        return model.peopleByUse.filter { $0.name.localizedCaseInsensitiveContains(typed) }
+    private var guests: [SpeakerCandidate] {
+        namesLiveTake ? model.liveSpeakerCandidates(inTake: liveTakeID) : model.selectedEntrySpeakerCandidates
     }
 
-    /// A typed name nobody in the directory matches: only the field is left, to make them.
-    private var typedPastEveryone: Bool { people.isEmpty && !model.people.isEmpty }
+    private var choices: [SpeakerChoice] {
+        AppModel.speakerChoices(guests: guests, people: model.peopleByUse, typed: newName)
+    }
+
+    /// A typed name nobody offered matches: only the field is left, to make them.
+    private var typedPastEveryone: Bool { choices.isEmpty && !(model.people.isEmpty && guests.isEmpty) }
 
     private var labelColor: Color {
         namesLiveTake ? LiveTurns.colors(for: model.liveSegments, in: model)(label) : model.speakerColor(for: label)
@@ -47,7 +49,7 @@ struct AssignSpeakerPopover: View {
             header
             Divider()
             if !typedPastEveryone {
-                if people.isEmpty {
+                if choices.isEmpty {
                     Text("No people yet — type a name below.")
                         .font(DS.Font.secondary)
                         .foregroundStyle(DS.Color.secondaryText)
@@ -56,8 +58,8 @@ struct AssignSpeakerPopover: View {
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(people) { person in
-                                personRow(person)
+                            ForEach(choices) { choice in
+                                choiceRow(choice)
                             }
                         }
                         .padding(.vertical, DS.Spacing.tight)
@@ -104,31 +106,45 @@ struct AssignSpeakerPopover: View {
         .padding(.vertical, DS.Spacing.small)
     }
 
-    private func personRow(_ person: Person) -> some View {
-        let isAssigned = person.id == assigned?.id
+    private func choiceRow(_ choice: SpeakerChoice) -> some View {
+        let isAssigned = choice.person != nil && choice.person?.id == assigned?.id
         return AssignRow(isSelected: isAssigned) {
-            if namesLiveTake {
-                model.nameLiveSpeaker(label, to: person, inTake: liveTakeID)
-            } else {
-                Task { await model.assignSpeaker(label: label, to: person) }
-            }
+            pick(choice)
             dismiss()
         } content: {
-            PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 16, photo: model.personPhotos[person.id])
-            Text(verbatim: person.name)
+            PersonAvatar(
+                name: choice.name, colorIndex: choice.person?.colorIndex ?? 0, side: 16,
+                photo: choice.person.flatMap { model.personPhotos[$0.id] }
+            )
+            Text(verbatim: choice.name)
                 .font(DS.Font.body)
                 .lineLimit(1)
             Spacer(minLength: DS.Spacing.small)
             if isAssigned {
                 Image(systemName: "checkmark")
                     .font(DS.Font.caption)
-            } else {
+            } else if choice.fromCalendar {
+                Text("From the calendar")
+                    .font(DS.Font.caption)
+                    .opacity(0.7)
+                    .lineLimit(1)
+            } else if let person = choice.person {
                 Text(verbatim: "\(model.usageCount(of: person))")
                     .font(DS.Font.caption)
                     .opacity(0.7)
             }
         }
-        .axLeaf("Assign.Button.Person.\(person.name)")
+        .axLeaf("Assign.Button.Person.\(choice.name)")
+    }
+
+    private func pick(_ choice: SpeakerChoice) {
+        if namesLiveTake {
+            model.nameLiveSpeaker(label, to: choice, inTake: liveTakeID)
+        } else if let person = choice.person {
+            Task { await model.assignSpeaker(label: label, to: person, email: choice.guest?.email) }
+        } else {
+            Task { await model.assignSpeaker(label: label, toNewPersonNamed: choice.name, email: choice.guest?.email) }
+        }
     }
 
     private var addField: some View {

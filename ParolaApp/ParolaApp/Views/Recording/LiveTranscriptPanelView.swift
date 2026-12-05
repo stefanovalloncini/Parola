@@ -343,14 +343,23 @@ private struct LiveNameEditor: View {
             .onAppear { focused = true }
             .accessibilityLabel(Text("Name for \(speaker)"))
             .axLeaf("TextField.SpeakerName")
-            ForEach(Array(matches.enumerated()), id: \.element.id) { index, person in
-                Button { model.pickLiveNaming(person) } label: {
+            ForEach(Array(matches.enumerated()), id: \.element.id) { index, choice in
+                Button { model.pickLiveNaming(choice) } label: {
                     HStack(spacing: DS.Spacing.small) {
-                        PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 16, photo: model.personPhotos[person.id])
-                        Text(verbatim: person.name)
+                        PersonAvatar(
+                            name: choice.name, colorIndex: choice.person?.colorIndex ?? 0, side: 16,
+                            photo: choice.person.flatMap { model.personPhotos[$0.id] }
+                        )
+                        Text(verbatim: choice.name)
                             .font(DS.Font.body)
                             .lineLimit(1)
                         Spacer(minLength: 0)
+                        if choice.fromCalendar {
+                            Text("From the calendar")
+                                .font(DS.Font.caption)
+                                .opacity(0.7)
+                                .lineLimit(1)
+                        }
                     }
                     .padding(.horizontal, DS.Spacing.small)
                     .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
@@ -361,7 +370,7 @@ private struct LiveNameEditor: View {
                     selection: .prominent(fill: DS.Color.accentFill, foreground: DS.Color.onAccent)
                 )
                 .accessibilityAddTraits(highlighted == index ? .isSelected : [])
-                .axLeaf("Button.SpeakerName.Person.\(person.name)")
+                .axLeaf("Button.SpeakerName.Person.\(choice.name)")
             }
         }
         .frame(maxWidth: 260, alignment: .leading)

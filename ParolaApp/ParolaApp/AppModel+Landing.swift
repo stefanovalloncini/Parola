@@ -67,6 +67,7 @@ struct RunLanding {
     var sidecarsBeside: URL?
     /// A conversation's speakers, kept in the entry's manifest.
     var conversationSpeakers: [String]?
+    var speakerCandidates: [SpeakerCandidate] = []
 
     var policy: LandingPolicy { kind.policy }
 
@@ -336,7 +337,8 @@ extension AppModel {
                     takeMarkers: landing.takeMarkers,
                     sourceAppBundleID: landing.sourceAppBundleID,
                     folderID: folderID,
-                    conversationSpeakers: landing.conversationSpeakers
+                    conversationSpeakers: landing.conversationSpeakers,
+                    speakerCandidates: landing.speakerCandidates
                 )
                 self?.place(entry, landing, navigation: navigation)
                 return entry

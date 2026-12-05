@@ -190,19 +190,19 @@ extension AppModel {
 
     /// The one way a speaker label becomes a person: every segment (and word) carrying the label
     /// takes the person's name, and the open entry records whose name it now is.
-    func assignSpeaker(label: String, to person: Person) async {
+    func assignSpeaker(label: String, to person: Person, email: String? = nil) async {
         guard applyAssignment(label: label, to: person) else { return }
-        _ = await peopleStore.recordUsage(name: person.name)
+        _ = await peopleStore.recordUsage(name: person.name, email: email)
         await refreshPeople()
         await awaitSpeakerAssignmentWrites()
     }
 
     /// Creates the person (or reuses one already under that name) and assigns the label to them.
     /// Creating them is the use that gets counted, so the assignment adds none of its own.
-    func assignSpeaker(label: String, toNewPersonNamed name: String) async {
+    func assignSpeaker(label: String, toNewPersonNamed name: String, email: String? = nil) async {
         let personName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !personName.isEmpty else { return }
-        let person = await peopleStore.recordUsage(name: personName)
+        let person = await peopleStore.recordUsage(name: personName, email: email)
         await refreshPeople()
         applyAssignment(label: label, to: person)
         await awaitSpeakerAssignmentWrites()
