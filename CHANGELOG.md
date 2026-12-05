@@ -1,5 +1,33 @@
 # Changelog
 
-## 0.1.0 — 2026-05-17
+## Unreleased
 
-Development version. Never released.
+The first release. Parola runs speech-to-text on your Mac: files, recordings, meetings and dictation.
+
+### Transcription
+- Transcribe audio and video files, links to a page or a media file, or a batch queue.
+- Three engines: WhisperKit (Whisper `tiny` to `large-v3_turbo`), Parakeet TDT 0.6B v3 for 25 European languages, and Apple Speech.
+- Word-level timestamps, speaker detection and naming, translation, and search across the library.
+- One file per speaker (a podcast, an interview) comes out as one transcript with every line under its speaker.
+
+### Recording and meetings
+- Record the microphone or system audio, with a prompt when a call starts in a meeting app or a browser.
+- Live transcription with speaker labels, and on-screen live captions.
+- Flags and chapters while you listen: press M to flag a moment, start a chapter from any line.
+
+### Dictation
+- System-wide dictation with per-app rules, snippets, corrections and voice commands.
+
+### Working with transcripts
+- Export to SRT, VTT, TXT, DOCX, PDF, FCPXML, LRC and more; burn subtitles into video.
+- Full-screen video with the transcript as captions.
+- Summaries, chapters and chat through Apple Intelligence, Ollama, or a cloud provider with your own key.
+- Read a transcript or a summary aloud with the voices built into macOS or downloaded on-device voices.
+- Send finished transcripts to a webhook, an Obsidian vault or Notion.
+
+### Automation
+- Watched folders, App Intents and Shortcuts actions.
+- The `parola` command-line tool and an MCP server.
+- An MDM profile can switch whole features off.
+
+The interface is in English and Italian. Requires macOS 26 on Apple Silicon.

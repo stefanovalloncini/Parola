@@ -72,15 +72,20 @@ scripts/bump.sh 1.0.0
 1. Refuses to start on a dirty tree, a version that isn't higher, or an existing tag.
 2. Checks that `Parola.swift` and both `project.yml` files already agree.
 3. Writes the new version to all three, plus the new build number.
-4. Prepends a `CHANGELOG.md` section built from the commit subjects in the range.
+4. Turns the `## Unreleased` section of `CHANGELOG.md` into the new version's section. With no Unreleased section, it builds one from the commit subjects in the range.
 5. Regenerates both Xcode projects with `xcodegen`.
 6. Runs `swift build`, `swift test`, and an `xcodebuild` build of the macOS app.
 7. Commits as `release vX.Y.Z` and creates the annotated tag `vX.Y.Z`.
 
 It never pushes. `git push --follow-tags origin main` is yours to run.
 
-The changelog section starts as every subject in the range. Trim or reorder it,
-then `git commit --amend` before pushing — worth doing when the range is long.
+## Changelog
+
+`CHANGELOG.md` keeps a `## Unreleased` section at the top. A change a user would
+notice adds one line there in the same commit, written for the person reading the
+release notes, not as the commit subject. Bug fixes worth mentioning go under
+`### Fixed`; features under the area they belong to. Internal work gets no line.
+`bump.sh` renames the section to the version and date when it cuts a release.
 
 Pushing the tag runs `.github/workflows/release.yml`, which fails if the tag
 disagrees with the version in source or if `CHANGELOG.md` has no section for it. Signing and notarization stay on your Mac; CI has no certificates.

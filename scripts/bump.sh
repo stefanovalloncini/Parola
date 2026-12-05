@@ -9,7 +9,7 @@
 # Updates:
 #   ParolaCore/Sources/ParolaCore/Parola.swift   (version literal)
 #   */project.yml                                 (MARKETING_VERSION + CURRENT_PROJECT_VERSION)
-#   CHANGELOG.md                                  (new section from the commit subjects)
+#   CHANGELOG.md                                  (the Unreleased section becomes the new version; commit subjects if there is none)
 # Regenerates each .xcodeproj via xcodegen.
 # Runs swift build, swift test, and an xcodebuild build for the macOS app.
 # Commits the change with subject "release vX.Y.Z" and creates annotated tag vX.Y.Z.
@@ -179,8 +179,16 @@ fi
 
 BUILD=$(($(git rev-list --count HEAD) + 1))
 RELEASE_DATE=$(date +%Y-%m-%d)
-ENTRIES=$(git log --format='- %s' "$RANGE" | grep -v '^- release v' || true)
-[ -z "$ENTRIES" ] && ENTRIES="- No user-visible changes."
+UNRELEASED=""
+if [ -f CHANGELOG.md ]; then
+  UNRELEASED=$(awk '/^## Unreleased/{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed -e '/./,$!d' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+fi
+if [ -n "$UNRELEASED" ]; then
+  ENTRIES="$UNRELEASED"
+else
+  ENTRIES=$(git log --format='- %s' "$RANGE" | grep -v '^- release v' || true)
+  [ -z "$ENTRIES" ] && ENTRIES="- No user-visible changes."
+fi
 
 echo "Plan:"
 echo "  $CURRENT → $NEW"
@@ -237,7 +245,7 @@ for yml in "${PROJECTS[@]}"; do
 done
 
 [ -f CHANGELOG.md ] || printf '# Changelog\n' > CHANGELOG.md
-OLD_SECTIONS=$(tail -n +2 CHANGELOG.md | sed -e '/./,$!d')
+OLD_SECTIONS=$(tail -n +2 CHANGELOG.md | awk '/^## Unreleased/{skip=1;next} /^## /{skip=0} !skip' | sed -e '/./,$!d')
 {
   echo "# Changelog"
   echo

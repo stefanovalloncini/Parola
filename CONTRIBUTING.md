@@ -118,7 +118,7 @@ The iPhone and iPad app has even less: nothing runs its unit tests unless you st
 
 Write the subject as one line of about 50 characters, in the imperative, with no trailing period: `Redesign Recently Deleted around retention time`. A body is rarely needed.
 
-A commit that adds a feature, or removes or renames something people depend on, gets a `Release: minor` or `Release: major` trailer after a blank line. [docs/versioning.md](docs/versioning.md) explains how `scripts/bump.sh` reads it. If you're unsure which applies, say so in the pull request.
+A commit that adds a feature, or removes or renames something people depend on, gets a `Release: minor` or `Release: major` trailer after a blank line. [docs/versioning.md](docs/versioning.md) explains how `scripts/bump.sh` reads it. If you're unsure which applies, say so in the pull request. A change users would notice also adds a line to the `## Unreleased` section of `CHANGELOG.md`.
 
 ## Pull requests
 
