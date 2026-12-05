@@ -207,9 +207,9 @@ struct DictationPane: View {
     }
 
     private var spokenPunctuationDescription: String {
-        var text = String(localized: "Turns “new line”, “comma” or “question mark” into the punctuation mark, in English and Italian. Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.")
+        var text = String(localized: "Turns “new line”, “comma” or “question mark” into the punctuation mark, in English, Italian, Spanish, French and German. Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.")
         if !VoiceCommands.supports(language: model.selectedLanguage) {
-            text += " " + String(localized: "Set the dictation language to English or Italian to use it: with automatic detection the words stay as spoken.")
+            text += " " + String(localized: "Set the dictation language to one of these to use it: with automatic detection the words stay as spoken.")
         }
         return text
     }

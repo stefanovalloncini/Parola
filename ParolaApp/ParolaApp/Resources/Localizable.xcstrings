@@ -2089,60 +2089,60 @@
         }
       }
     },
-    "Turns “new line”, “comma” or “question mark” into the punctuation mark, in English and Italian. Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.": {
+    "Turns “new line”, “comma” or “question mark” into the punctuation mark, in English, Italian, Spanish, French and German. Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Macht aus „new line“, „comma“ oder „question mark“ das Satzzeichen, auf Englisch und Italienisch. Solange nichts geändert wird, ist es bei den bereinigenden Stilen aktiv und bei „Stimme“ aus; „Zurücksetzen“ stellt das wieder her."
+            "value": "Macht aus „neue Zeile“, „Komma“ oder „Fragezeichen“ das Satzzeichen, auf Englisch, Italienisch, Spanisch, Französisch und Deutsch. Solange nichts geändert wird, ist es bei den bereinigenden Stilen aktiv und bei „Stimme“ aus; „Zurücksetzen“ stellt das wieder her."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Convierte “new line”, “comma” o “question mark” en el signo de puntuación, en inglés e italiano. Mientras no lo cambies, está activado en los estilos que limpian y desactivado en Voz; Restablecer lo deja de nuevo así."
+            "value": "Convierte “nueva línea”, “coma” o “signo de interrogación” en el signo de puntuación, en inglés, italiano, español, francés y alemán. Mientras no lo cambies, está activado en los estilos que limpian y desactivado en Voz; Restablecer lo deja de nuevo así."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transforme « new line », « comma » ou « question mark » en signe de ponctuation, en anglais et en italien. Tant que vous ne le modifiez pas, ce réglage est activé pour les styles qui nettoient et désactivé pour Voix ; Réinitialiser rétablit ce comportement."
+            "value": "Transforme « à la ligne », « virgule » ou « point d'interrogation » en signe de ponctuation, en anglais, italien, espagnol, français et allemand. Tant que vous ne le modifiez pas, ce réglage est activé pour les styles qui nettoient et désactivé pour Voix ; Réinitialiser rétablit ce comportement."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trasforma “a capo”, “virgola” o “punto interrogativo” nel segno di punteggiatura, in inglese e in italiano. Finché non la cambi, è attiva per gli stili che puliscono e spenta per Voce; Ripristina la riporta così."
+            "value": "Trasforma “a capo”, “virgola” o “punto interrogativo” nel segno di punteggiatura, in inglese, italiano, spagnolo, francese e tedesco. Finché non la cambi, è attiva per gli stili che puliscono e spenta per Voce; Ripristina la riporta così."
           }
         }
       }
     },
-    "Set the dictation language to English or Italian to use it: with automatic detection the words stay as spoken.": {
+    "Set the dictation language to one of these to use it: with automatic detection the words stay as spoken.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zum Verwenden die Diktatsprache auf Englisch oder Italienisch stellen: Bei automatischer Erkennung bleiben die Wörter, wie sie gesprochen wurden."
+            "value": "Zum Verwenden die Diktatsprache auf eine dieser Sprachen stellen: Bei automatischer Erkennung bleiben die Wörter, wie sie gesprochen wurden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pon el idioma del dictado en inglés o italiano para usarlo: con la detección automática, las palabras se quedan tal como se dicen."
+            "value": "Pon el idioma del dictado en uno de estos para usarlo: con la detección automática, las palabras se quedan tal como se dicen."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Réglez la langue de dictée sur l'anglais ou l'italien pour l'utiliser : avec la détection automatique, les mots restent tels que prononcés."
+            "value": "Réglez la langue de dictée sur l'une de ces langues pour l'utiliser : avec la détection automatique, les mots restent tels que prononcés."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Imposta la lingua della dettatura su inglese o italiano per usarla: con il rilevamento automatico le parole restano come le hai dette."
+            "value": "Imposta la lingua della dettatura su una di queste per usarla: con il rilevamento automatico le parole restano come le hai dette."
           }
         }
       }
