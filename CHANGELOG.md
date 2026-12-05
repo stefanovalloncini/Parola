@@ -20,6 +20,7 @@
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
+- Delete an entry's audio and keep its transcript, from the library or the transcript's menu.
 
 ## 1.0.0 — 2026-12-05
 

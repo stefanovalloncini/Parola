@@ -29,6 +29,7 @@ struct TranscriptDetailView: View {
     @State private var renaming = false
     @State private var renameText = ""
     @State private var confirmingDelete = false
+    @State private var confirmingAudioDelete = false
 
     var body: some View {
         @Bindable var model = model
@@ -77,6 +78,16 @@ struct TranscriptDetailView: View {
                             dismiss()
                         }
                         Button("Cancel", role: .cancel) {}
+                    }
+                    .alert(AudioDeletionCopy.title(for: loaded.entry), isPresented: $confirmingAudioDelete) {
+                        Button("Delete Audio", role: .destructive) { deleteAudio() }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text(AudioDeletionCopy.message)
+                    }
+                    .onChange(of: listedAudioDeletedAt) { _, deleted in
+                        guard deleted != nil, loaded.entry.audioDeletedAt == nil else { return }
+                        Task { await reload() }
                     }
             } else if let loadError {
                 ContentUnavailableView(
@@ -235,6 +246,11 @@ struct TranscriptDetailView: View {
                 renaming = true
             } label: { Label("Rename…", systemImage: "pencil") }
             Divider()
+            if model.canDeleteAudio(of: listedEntry ?? loaded.entry) {
+                Button(role: .destructive) { confirmingAudioDelete = true } label: {
+                    Label("Delete Audio…", systemImage: "speaker.slash")
+                }
+            }
             Button(role: .destructive) { confirmingDelete = true } label: { Label("Delete", systemImage: "trash") }
         } label: {
             Image(systemName: "ellipsis")
@@ -265,6 +281,27 @@ struct TranscriptDetailView: View {
             recomputeFiltered()
             playback.load(audioURL: reloaded.document.audioURL, transcript: reloaded.document.transcript)
         }
+    }
+
+    private var listedEntry: LibraryEntry? {
+        model.libraryEntries.first { $0.id == entryID }
+    }
+
+    private var listedAudioDeletedAt: Date? { model.audioDeletions[entryID] ?? listedEntry?.audioDeletedAt }
+
+    private func deleteAudio() {
+        playback.pause()
+        Task {
+            guard await model.deleteAudio(of: entryID) != nil else { return }
+            await reload()
+        }
+    }
+
+    private func reload() async {
+        guard let reloaded = try? await model.library.load(entryID), reloaded.entry.id == loaded?.entry.id else { return }
+        install(reloaded)
+        recomputeFiltered()
+        playback.load(audioURL: reloaded.document.audioURL, transcript: reloaded.document.transcript)
     }
 
     private func rename(to name: String) {
@@ -357,6 +394,12 @@ private struct TranscriptHeader: View {
                 Text(meta)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+            }
+            if let deleted = entry.audioDeletedAt {
+                Label(AppModel.audioDeletedNote(on: deleted), systemImage: "speaker.slash")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, DS.Spacing.tight)
             }
             if showsSpeakerChips {
                 SpeakerChipRow(speakers: speakers, selection: $selectedSpeaker)

@@ -17269,6 +17269,325 @@
           }
         }
       }
+    },
+    "This transcript's audio was deleted on %@, so it can't be played or transcribed again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Audio dieses Transkripts wurde am %@ gelöscht und kann nicht mehr abgespielt oder erneut transkribiert werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El audio de esta transcripción se eliminó el %@, así que no se puede reproducir ni volver a transcribir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio de cette transcription a été supprimé le %@ ; il ne peut donc plus être lu ni transcrit à nouveau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio di questa trascrizione è stato eliminato il %@, quindi non si può più riprodurre né trascrivere di nuovo."
+          }
+        }
+      }
+    },
+    "This transcript came in without its audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Transkript kam ohne Audio."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta transcripción llegó sin su audio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette transcription est arrivée sans son audio."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa trascrizione è arrivata senza audio."
+          }
+        }
+      }
+    },
+    "This recording has no transcribed words yet, so its audio is all it holds.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Aufnahme hat noch keine transkribierten Wörter; sie besteht nur aus ihrem Audio."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta grabación aún no tiene palabras transcritas, así que su audio es lo único que contiene."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet enregistrement n'a encore aucun mot transcrit ; son audio est donc tout ce qu'il contient."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa registrazione non ha ancora parole trascritte, quindi il suo audio è tutto ciò che contiene."
+          }
+        }
+      }
+    },
+    "Parola is still working on this recording. Try again when it finishes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola arbeitet noch an dieser Aufnahme. Erneut versuchen, wenn sie fertig ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola aún está trabajando en esta grabación. Vuelve a intentarlo cuando termine."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola travaille encore sur cet enregistrement. Réessayez quand il aura terminé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola sta ancora lavorando su questa registrazione. Riprova quando ha finito."
+          }
+        }
+      }
+    },
+    "This transcript is in Recently Deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Transkript ist in „Zuletzt gelöscht“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta transcripción está en Eliminado recientemente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette transcription est dans Suppressions récentes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa trascrizione è in Eliminati di recente."
+          }
+        }
+      }
+    },
+    "Parola couldn't read this transcript, so the audio was kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte dieses Transkript nicht lesen, daher wurde das Audio behalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido leer esta transcripción, así que se ha conservado el audio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu lire cette transcription ; l'audio a donc été conservé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a leggere questa trascrizione, quindi l'audio è stato conservato."
+          }
+        }
+      }
+    },
+    "The audio wasn't deleted. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Audio wurde nicht gelöscht. %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha eliminado el audio. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio n'a pas été supprimé. %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio non è stato eliminato. %@"
+          }
+        }
+      }
+    },
+    "Delete the audio of “%@”?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio von „%@“ löschen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar el audio de “%@”?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer l'audio de « %@ » ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare l'audio di “%@”?"
+          }
+        }
+      }
+    },
+    "The audio file is deleted from your library, with its video if it has one, and can't be brought back. The transcript stays, but it can't be played or transcribed again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Audiodatei wird samt eventuellem Video aus der Mediathek gelöscht und lässt sich nicht wiederherstellen. Das Transkript bleibt, kann aber nicht mehr abgespielt oder erneut transkribiert werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo de audio se elimina de tu biblioteca, junto con su vídeo si lo tiene, y no se puede recuperar. La transcripción se queda, pero no se podrá reproducir ni volver a transcribir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier audio est supprimé de votre bibliothèque, avec sa vidéo s'il en a une, et ne peut pas être récupéré. La transcription reste, mais ne pourra plus être lue ni transcrite à nouveau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file audio viene eliminato dalla libreria, insieme al video se c'è, e non si può recuperare. La trascrizione resta, ma non si potrà più riprodurre né trascrivere di nuovo."
+          }
+        }
+      }
+    },
+    "Delete Audio…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio löschen …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar audio…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer l'audio…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina audio…"
+          }
+        }
+      }
+    },
+    "Delete Audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio löschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar audio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer l'audio"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina audio"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

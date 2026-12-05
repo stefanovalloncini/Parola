@@ -49,6 +49,7 @@ struct LibraryListView: View {
     @State private var renaming: LibraryEntry?
     @State private var renameText = ""
     @State private var sharing: SharePayload?
+    @State private var deletingAudio: LibraryEntry?
 
     private var isSearching: Bool { model.searchScores != nil }
 
@@ -75,6 +76,16 @@ struct LibraryListView: View {
                 renaming = nil
             }
             Button("Cancel", role: .cancel) { renaming = nil }
+        }
+        .alert(
+            AudioDeletionCopy.title(for: deletingAudio),
+            isPresented: Binding(get: { deletingAudio != nil }, set: { if !$0 { deletingAudio = nil } }),
+            presenting: deletingAudio
+        ) { entry in
+            Button("Delete Audio", role: .destructive) { deleteAudio(of: entry) }
+            Button("Cancel", role: .cancel) { deletingAudio = nil }
+        } message: { _ in
+            Text(AudioDeletionCopy.message)
         }
         .sheet(item: $sharing) { payload in
             ActivityView(items: [payload.activityItem])
@@ -303,9 +314,20 @@ struct LibraryListView: View {
             }
         } label: { Label("Move to", systemImage: "folder") }
         Divider()
+        if model.canDeleteAudio(of: entry) {
+            Button(role: .destructive) { deletingAudio = entry } label: {
+                Label("Delete Audio…", systemImage: "speaker.slash")
+            }
+        }
         Button(role: .destructive) { model.deleteEntry(entry.id) } label: {
             Label("Delete", systemImage: "trash")
         }
+    }
+
+    private func deleteAudio(of entry: LibraryEntry) {
+        deletingAudio = nil
+        if selection == entry.id { model.playback.pause() }
+        Task { await model.deleteAudio(of: entry.id) }
     }
 
     private func preview(for display: LibraryRowDisplay) -> some View {
