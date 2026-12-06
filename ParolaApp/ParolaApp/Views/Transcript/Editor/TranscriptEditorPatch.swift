@@ -63,4 +63,40 @@ enum TranscriptEditorPatch {
         }
         return location + shift
     }
+
+    struct Anchor: Equatable, Sendable {
+        enum After: Equatable, Sendable { case word, space, newline }
+
+        let visible: Int
+        let after: After
+    }
+
+    nonisolated static func anchor(_ caret: Int, from base: Int, in string: NSString) -> Anchor {
+        var visible = 0
+        for index in base..<min(caret, string.length) where !TranscriptEditorBurst.isSpace(string.character(at: index)) {
+            visible += 1
+        }
+        guard caret > base, caret <= string.length else { return Anchor(visible: visible, after: .newline) }
+        let before = string.character(at: caret - 1)
+        let after: Anchor.After = before == 0x0A ? .newline : TranscriptEditorBurst.isSpace(before) ? .space : .word
+        return Anchor(visible: visible, after: after)
+    }
+
+    nonisolated static func location(of anchor: Anchor, from base: Int, in string: NSString) -> Int {
+        var location = base
+        var seen = 0
+        while location < string.length, seen < anchor.visible {
+            if !TranscriptEditorBurst.isSpace(string.character(at: location)) { seen += 1 }
+            location += 1
+        }
+        switch anchor.after {
+        case .word:
+            break
+        case .space:
+            while location < string.length, string.character(at: location) == 0x20 { location += 1 }
+        case .newline:
+            while location < string.length, TranscriptEditorBurst.isSpace(string.character(at: location)) { location += 1 }
+        }
+        return location
+    }
 }

@@ -58,14 +58,17 @@ final class TranscriptEditorController: NSObject {
     private var hint: NSTextField?
     private var hintTask: Task<Void, Never>?
     private var lastUpdate: (source: TranscriptEditorSource, style: TranscriptEditorStyle, decor: TranscriptEditorDecorInputs)?
+    private var segmentsByID: [TranscriptSegment.ID: TranscriptSegment] = [:]
+    private var find = TranscriptEditorFindInputs()
+    private var paintedCurrent: NSRange?
     var detach: () -> Void = {}
     var commit: (TranscriptEditorCommit) -> TranscriptTextReconcile.Outcome? = { _ in nil }
     var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
 
     static let synchronousBuildCap = 200
 
-    override init() {
-        textView = TranscriptEditorTextView.make()
+    init(defaults: UserDefaults = .standard) {
+        textView = TranscriptEditorTextView.make(defaults: defaults)
         scrollView = NSScrollView()
         super.init()
         scrollView.hasVerticalScroller = true
@@ -89,7 +92,10 @@ final class TranscriptEditorController: NSObject {
 
     var storage: NSTextStorage? { textView.textStorage }
 
-    func update(source: TranscriptEditorSource, style: TranscriptEditorStyle, decor: TranscriptEditorDecorInputs, current: TranscriptSegment.ID?) {
+    func update(
+        source: TranscriptEditorSource, style: TranscriptEditorStyle, decor: TranscriptEditorDecorInputs, current: TranscriptSegment.ID?,
+        find: TranscriptEditorFindInputs = .init()
+    ) {
         lastUpdate = (source, style, decor)
         let styleChanged = style != self.style
         let decorChanged = decor != self.decor
@@ -115,6 +121,12 @@ final class TranscriptEditorController: NSObject {
             redrawDecor()
         }
         highlight(current)
+        if find != self.find {
+            let jumps = find.currentID != nil && find.currentID != self.find.currentID
+            self.find = find
+            paintFind()
+            if jumps { scrollToCurrentMatch() }
+        }
     }
 
     private func rebuild(_ source: TranscriptEditorSource, style: TranscriptEditorStyle) {
@@ -137,6 +149,7 @@ final class TranscriptEditorController: NSObject {
     private struct Built: @unchecked Sendable {
         // The attributed string is made once and never mutated after.
         let paragraphs: [TranscriptEditorParagraph]
+        let segments: [TranscriptSegment.ID: TranscriptSegment]
         let text: NSAttributedString?
     }
 
@@ -144,7 +157,14 @@ final class TranscriptEditorController: NSObject {
         let paragraphs = TranscriptEditorDocument.paragraphs(
             segments: source.segments, options: source.options, chapterOpenings: source.openings
         )
-        return Built(paragraphs: paragraphs, text: attributed ? TranscriptEditorDocument.attributed(paragraphs, style: style) : nil)
+        return Built(
+            paragraphs: paragraphs, segments: index(source.segments),
+            text: attributed ? TranscriptEditorDocument.attributed(paragraphs, style: style) : nil
+        )
+    }
+
+    nonisolated static func index(_ segments: [TranscriptSegment]) -> [TranscriptSegment.ID: TranscriptSegment] {
+        Dictionary(segments.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     private func land(_ built: Built, key: TranscriptEditorSource.Key, fresh: Bool, builtWith builtStyle: TranscriptEditorStyle) {
@@ -152,6 +172,7 @@ final class TranscriptEditorController: NSObject {
         pendingKey = nil
         builtKey = key
         layoutOptions = key.options
+        segmentsByID = built.segments
         clearHighlight()
         if fresh, let text = built.text {
             paragraphs = built.paragraphs
@@ -220,7 +241,48 @@ final class TranscriptEditorController: NSObject {
         starts = TranscriptEditorDocument.paragraphStarts(paragraphs)
         segmentRanges = TranscriptEditorDocument.segmentRanges(paragraphs)
         placeTop()
+        paintEstimated()
+        paintFind()
     }
+
+    private func paintEstimated() {
+        let ranges = TranscriptEditorDocument.estimatedRanges(paragraphs, segments: segmentsByID)
+        guard ranges != textView.estimatedRanges else { return }
+        textView.estimatedRanges = ranges
+        redrawDecor()
+    }
+
+    // MARK: - Find
+
+    private func paintFind() {
+        guard let layout = textView.textLayoutManager else { return }
+        layout.removeRenderingAttribute(.backgroundColor, for: layout.documentRange)
+        if let old = paintedCurrent, let range = textRange(old) {
+            layout.removeRenderingAttribute(.foregroundColor, for: range)
+            paintKaraoke()
+        }
+        paintedCurrent = nil
+        let mapped = TranscriptEditorDocument.matchRanges(find.matches, segments: segmentsByID, ranges: segmentRanges)
+        let match = TranscriptTextConversion.nsColor(DS.Color.findMatch)
+        let current = TranscriptTextConversion.nsColor(DS.Color.findCurrent)
+        for (id, range) in mapped {
+            guard let textRange = textRange(range) else { continue }
+            layout.addRenderingAttribute(.backgroundColor, value: id == find.currentID ? current : match, for: textRange)
+            if id == find.currentID { paintedCurrent = range }
+        }
+        paintCurrentInk()
+    }
+
+    private func paintCurrentInk() {
+        guard let paintedCurrent, let range = textRange(paintedCurrent) else { return }
+        textView.textLayoutManager?.addRenderingAttribute(.foregroundColor, value: TranscriptTextConversion.nsColor(DS.Color.findCurrentInk), for: range)
+    }
+
+    private func scrollToCurrentMatch() {
+        guard let paintedCurrent else { return }
+        textView.scrollRangeToVisible(paintedCurrent)
+    }
+
 
     // TextKit keeps no gap above the first paragraph, so its heading is drawn in the inset.
     private func placeTop() {
@@ -245,7 +307,7 @@ final class TranscriptEditorController: NSObject {
             deferredCommit = false
             endBurst(.leftEditing)
             guard expecting == nil, let last = lastUpdate else { return }
-            update(source: last.source, style: last.style, decor: last.decor, current: currentSegmentID)
+            update(source: last.source, style: last.style, decor: last.decor, current: currentSegmentID, find: find)
         }
     }
 
@@ -257,44 +319,74 @@ final class TranscriptEditorController: NSObject {
             guard reason != .idle else { return scheduleIdle() }
             textView.unmarkText()
         }
+        if textView.isWritingToolsActive, reason != .leftEditing { return scheduleIdle() }
         guard let taken = burst.take() else { return }
         let starts = Self.paragraphStarts(of: storage.string as NSString)
-        guard starts.count == paragraphs.count + 1 else { return resetToMirror() }
-        let low = Self.paragraph(containing: taken.range.location, starts: starts)
-        let high = Self.paragraph(containing: max(NSMaxRange(taken.range) - 1, taken.range.location), starts: starts)
+        guard let span = Self.span(of: taken.range, storageStarts: starts, mirrorCount: paragraphs.count) else { return resetToMirror() }
         let outcome = commit(TranscriptEditorCommit(
-            entryID: builtKey?.entryID, runs: runs(paragraphs: low...high, starts: starts, touched: taken.ids),
-            layout: layoutOptions, typed: taken.typed
+            entryID: builtKey?.entryID, runs: runs(span, starts: starts, touched: taken.ids),
+            layout: layoutOptions, actionName: Self.actionName(reason, typed: taken.typed)
         ))
         let next = outcome.map {
             TranscriptEditorDocument.paragraphs(segments: $0.segments, options: layoutOptions, chapterOpenings: builtKey?.openings ?? [:])
         } ?? paragraphs
         expecting = outcome?.segments
-        settle(to: next, dirty: low...high, storageStarts: starts)
+        if let outcome { segmentsByID = Self.index(outcome.segments) }
+        settle(to: next, span: span, storageStarts: starts)
         for notice in outcome?.notices ?? [] {
             if case .merged(let ids) = notice, let survivor = ids.first { showMergedHint(at: survivor) }
         }
     }
 
-    private func runs(paragraphs dirty: ClosedRange<Int>, starts: [Int], touched: Set<TranscriptSegment.ID>) -> [TranscriptTextRun] {
+    static func actionName(_ reason: TranscriptEditorBurst.End, typed: Bool) -> String {
+        switch reason {
+        case .split: String(localized: "Split Paragraph")
+        case .join: String(localized: "Join Paragraphs")
+        case .paste: String(localized: "Paste")
+        default: typed ? String(localized: "Typing") : String(localized: "Delete")
+        }
+    }
+
+    struct Span: Equatable {
+        let storage: ClosedRange<Int>
+        let mirror: ClosedRange<Int>
+
+        var shift: Int { storage.upperBound - mirror.upperBound }
+
+        func storageIndex(ofMirror index: Int) -> Int {
+            index <= mirror.lowerBound ? index : index + shift
+        }
+    }
+
+    nonisolated static func span(of range: NSRange, storageStarts starts: [Int], mirrorCount: Int) -> Span? {
+        let count = starts.count - 1
+        guard count > 0 else { return nil }
+        let low = paragraph(containing: range.location, starts: starts)
+        let high = paragraph(containing: NSMaxRange(range), starts: starts)
+        let mirrorHigh = high - (count - mirrorCount)
+        guard mirrorHigh >= low, mirrorHigh < mirrorCount, high < count else { return nil }
+        return Span(storage: low...high, mirror: low...mirrorHigh)
+    }
+
+    private func runs(_ span: Span, starts: [Int], touched: Set<TranscriptSegment.ID>) -> [TranscriptTextRun] {
         guard let storage else { return [] }
-        var runs: [TranscriptTextRun] = []
-        for index in dirty {
-            let range = NSRange(location: starts[index], length: starts[index + 1] - starts[index])
-            let read = TranscriptEditorDocument.runs(of: storage, in: range).map {
+        let pieces = paragraphs[span.mirror].flatMap { $0.pieces.map(\.id) }
+        let order = Dictionary(pieces.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        var read: [[TranscriptTextRun]] = span.storage.map { index in
+            TranscriptEditorDocument.runs(of: storage, in: NSRange(location: starts[index], length: starts[index + 1] - starts[index])).map {
                 TranscriptTextRun(segmentID: $0.segmentID, text: $0.text, paragraph: index, speaker: $0.speaker)
             }
-            let pieces = paragraphs[index].pieces.map(\.id)
-            let present = Set(read.map(\.segmentID))
-            let emptied = pieces.filter { touched.contains($0) && !present.contains($0) }.map {
-                TranscriptTextRun(segmentID: $0, text: "", paragraph: index, speaker: paragraphs[index].speaker)
-            }
-            let order = Dictionary(pieces.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
-            runs += (read + emptied).enumerated()
+        }
+        let present = Set(read.joined().map(\.segmentID))
+        let speaker = paragraphs[span.mirror.lowerBound].speaker
+        read[0] += pieces.filter { touched.contains($0) && !present.contains($0) }.map {
+            TranscriptTextRun(segmentID: $0, text: "", paragraph: span.storage.lowerBound, speaker: speaker)
+        }
+        return read.flatMap { paragraph in
+            paragraph.enumerated()
                 .sorted { (order[$0.element.segmentID] ?? .max, $0.offset) < (order[$1.element.segmentID] ?? .max, $1.offset) }
                 .map(\.element)
         }
-        return runs
     }
 
     private struct Marked: Hashable {
@@ -302,20 +394,21 @@ final class TranscriptEditorController: NSObject {
         let dirty: Bool
     }
 
-    private func settle(to next: [TranscriptEditorParagraph], dirty: ClosedRange<Int>, storageStarts: [Int]) {
+    private func settle(to next: [TranscriptEditorParagraph], span: Span, storageStarts: [Int]) {
         guard let storage, let style else { return }
-        let old = paragraphs.enumerated().map { Marked(paragraph: $1, dirty: dirty.contains($0)) }
+        let old = paragraphs.enumerated().map { Marked(paragraph: $1, dirty: span.mirror.contains($0)) }
         let hunks = TranscriptEditorPatch.hunks(from: old, to: next.map { Marked(paragraph: $0, dirty: false) })
-        let selection = textView.selectedRange()
-        var caret = selection.location
+        func location(_ mirror: Int) -> Int { storageStarts[span.storageIndex(ofMirror: mirror)] }
+        let caret = textView.selectedRange().location
+        let base = hunks.first.map { location($0.old.lowerBound) } ?? 0
+        let end = hunks.last.map { location($0.old.upperBound) } ?? 0
+        let anchor = (base...max(base, end)).contains(caret) ? TranscriptEditorPatch.anchor(caret, from: base, in: storage.string as NSString) : nil
+        let oldLength = storage.length
         var replaced = false
         withPatching {
             storage.beginEditing()
             for hunk in hunks.reversed() {
-                let range = NSRange(
-                    location: storageStarts[hunk.old.lowerBound],
-                    length: storageStarts[hunk.old.upperBound] - storageStarts[hunk.old.lowerBound]
-                )
+                let range = NSRange(location: location(hunk.old.lowerBound), length: location(hunk.old.upperBound) - location(hunk.old.lowerBound))
                 let text = TranscriptEditorDocument.attributed(next[hunk.new], style: style)
                 if (storage.string as NSString).substring(with: range) == text.string {
                     text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, run, _ in
@@ -325,16 +418,15 @@ final class TranscriptEditorController: NSObject {
                 }
                 storage.replaceCharacters(in: range, with: text)
                 replaced = true
-                if caret >= NSMaxRange(range) {
-                    caret += text.length - range.length
-                } else if caret >= range.location {
-                    caret = range.location + min(caret - range.location, max(text.length - 1, 0))
-                }
             }
             storage.endEditing()
             paragraphs = next
             reindex()
-            if replaced { textView.setSelectedRange(NSRange(location: min(caret, max(storage.length - 1, 0)), length: 0)) }
+            if replaced {
+                let moved = anchor.map { TranscriptEditorPatch.location(of: $0, from: base, in: storage.string as NSString) }
+                    ?? (caret < base ? caret : caret + storage.length - oldLength)
+                textView.setSelectedRange(NSRange(location: min(moved, max(storage.length - 1, 0)), length: 0))
+            }
         }
         updateTypingAttributes()
     }
@@ -424,9 +516,14 @@ final class TranscriptEditorController: NSObject {
         let next = id.flatMap { segmentRanges[$0] }.map(trimmedLead)
         guard next != highlighted else { return }
         clearHighlight()
-        guard let next, let range = textRange(next), let color = decor?.look.highlight else { return }
-        textView.textLayoutManager?.addRenderingAttribute(.foregroundColor, value: color, for: range)
         highlighted = next
+        paintKaraoke()
+        paintCurrentInk()
+    }
+
+    private func paintKaraoke() {
+        guard let highlighted, let range = textRange(highlighted), let color = decor?.look.highlight else { return }
+        textView.textLayoutManager?.addRenderingAttribute(.foregroundColor, value: color, for: range)
     }
 
     private func clearHighlight() {
@@ -477,6 +574,15 @@ final class TranscriptEditorController: NSObject {
         guard let decor, let paragraph = element as? NSTextParagraph else { return nil }
         let text = paragraph.attributedString
         guard text.length > 0 else { return nil }
+        var estimated: [NSRange] = []
+        if !textView.estimatedRanges.isEmpty, let layout = textView.textLayoutManager, let location = element.elementRange?.location {
+            let start = layout.offset(from: layout.documentRange.location, to: location)
+            let span = NSRange(location: start, length: text.length)
+            estimated = textView.estimatedRanges.compactMap { range in
+                let hit = NSIntersectionRange(range, span)
+                return hit.length > 0 ? NSRange(location: hit.location - start, length: hit.length) : nil
+            }
+        }
         let mark = text.attribute(.parolaHeading, at: 0, effectiveRange: nil) as? TranscriptEditorHeadingMark
         var stars: [Int] = []
         if !decor.favorites.isEmpty {
@@ -489,9 +595,10 @@ final class TranscriptEditorController: NSObject {
                 if offset < NSMaxRange(range) { stars.append(offset) }
             }
         }
-        guard mark != nil || !stars.isEmpty else { return nil }
+        guard mark != nil || !stars.isEmpty || !estimated.isEmpty else { return nil }
         var drawn = TranscriptEditorDecor(look: decor.look)
         drawn.starOffsets = stars
+        drawn.estimated = estimated
         guard let mark else { return drawn }
         let start = text.attribute(.parolaTurnStart, at: 0, effectiveRange: nil) as? Double ?? 0
         drawn.showsLine = mark.showsLine
@@ -511,11 +618,16 @@ final class TranscriptEditorController: NSObject {
     }
 }
 
+struct TranscriptEditorFindInputs: Equatable {
+    var matches: [TranscriptMatch] = []
+    var currentID: TranscriptMatch.ID?
+}
+
 struct TranscriptEditorCommit {
     let entryID: LibraryEntry.ID?
     let runs: [TranscriptTextRun]
     let layout: TranscriptParagraphBuilder.Options
-    let typed: Bool
+    let actionName: String
 }
 
 extension TranscriptEditorController: NSTextViewDelegate {
@@ -523,11 +635,16 @@ extension TranscriptEditorController: NSTextViewDelegate {
         guard !patching else { return true }
         guard let replacementString, let storage else { return true }
         let string = storage.string as NSString
-        guard NSMaxRange(range) <= string.length,
-              replacementString.rangeOfCharacter(from: .newlines) == nil,
-              string.rangeOfCharacter(from: .newlines, options: [], range: range).location == NSNotFound else { return false }
-        burst.touched(TranscriptEditorBurst.ids(in: storage, range: range))
-        if TranscriptEditorBurst.deletionCrossesBoundary(range, in: storage) { endAfterChange = .crossedBoundary }
+        guard NSMaxRange(range) <= string.length else { return false }
+        if range.length > 0, NSMaxRange(range) == string.length, !replacementString.hasSuffix("\n") { return false }
+        burst.touched(TranscriptEditorBurst.ids(in: storage, range: range), inserting: !replacementString.isEmpty)
+        guard self.textView.pendingEnd == nil else { return true }
+        if replacementString.rangeOfCharacter(from: .newlines) != nil {
+            endAfterChange = .split
+        } else if string.rangeOfCharacter(from: .newlines, options: [], range: range).location != NSNotFound
+                    || TranscriptEditorBurst.deletionCrossesBoundary(range, in: storage) {
+            endAfterChange = .crossedBoundary
+        }
         return true
     }
 
@@ -542,14 +659,19 @@ extension TranscriptEditorController: NSTextViewDelegate {
     }
 
     func textView(_ textView: NSTextView, willChangeSelectionFromCharacterRange old: NSRange, toCharacterRange new: NSRange) -> NSRange {
-        guard let length = storage?.length, length > 0, new.length == 0, new.location >= length else { return new }
-        return NSRange(location: length - 1, length: 0)
+        guard let length = storage?.length, length > 0, NSMaxRange(new) >= length else { return new }
+        let location = min(new.location, length - 1)
+        return NSRange(location: location, length: length - 1 - location)
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
-        guard !patching else { return }
-        if burst.endsOnSelection(textView.selectedRange()), endAfterChange == nil { endBurst(.caretJump) }
+        guard !patching, self.textView.pendingEnd == nil else { return }
+        if burst.endsOnSelection(self.textView.selectedRange()), endAfterChange == nil { endBurst(.caretJump) }
         updateTypingAttributes()
+    }
+
+    func textViewWritingToolsDidEnd(_ textView: NSTextView) {
+        endBurst(.paste)
     }
 }
 
@@ -580,7 +702,7 @@ extension TranscriptEditorController: NSTextLayoutManagerDelegate {
 struct TranscriptEditorActions {
     var heading: (TranscriptEditorHeadingHit) -> Void
     var seek: (TranscriptSegment.ID) -> Void
-    var menu: (TranscriptTextMenuContext, TranscriptSegment.ID?, String) -> [[MenuActionItem]]
+    var menu: (TranscriptTextMenuContext, TranscriptSegment.ID?, Set<TranscriptSegment.ID>, String) -> [[MenuActionItem]]
     var commit: (TranscriptEditorCommit) -> TranscriptTextReconcile.Outcome? = { _ in nil }
     var attach: (TranscriptEditorController) -> Void = { _ in }
 }
@@ -590,12 +712,16 @@ struct TranscriptEditorView: NSViewRepresentable {
     let style: TranscriptEditorStyle
     let decor: TranscriptEditorDecorInputs
     let currentSegmentID: TranscriptSegment.ID?
+    var find = TranscriptEditorFindInputs()
     let columnWidth: CGFloat
     let handlers: TranscriptEditorActions
     var leaf = "Editor.Text"
+    var defaults: UserDefaults = .standard
+    var checksSpelling = false
+    var spellingToggled: (Bool) -> Void = { _ in }
 
     func makeCoordinator() -> TranscriptEditorController {
-        TranscriptEditorController()
+        TranscriptEditorController(defaults: defaults)
     }
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -615,14 +741,16 @@ struct TranscriptEditorView: NSViewRepresentable {
                 }
             },
             seek: handlers.seek,
-            menu: { [weak controller] context, id in
-                handlers.menu(context, id, id.flatMap { controller?.turnText(containing: $0) } ?? "")
+            menu: { [weak controller] context, id, ids in
+                handlers.menu(context, id, ids, id.flatMap { controller?.turnText(containing: $0) } ?? "")
             }
         )
         controller.commit = handlers.commit
         handlers.attach(controller)
         controller.textView.columnWidth = columnWidth
-        controller.update(source: source, style: style, decor: decor, current: currentSegmentID)
+        controller.textView.spellingToggled = spellingToggled
+        if controller.textView.isContinuousSpellCheckingEnabled != checksSpelling { controller.textView.checksSpelling(checksSpelling) }
+        controller.update(source: source, style: style, decor: decor, current: currentSegmentID, find: find)
         let identifier = (context.environment.accessibilityIdentifierPath + [leaf]).joined(separator: ".")
         if controller.textView.accessibilityIdentifier() != identifier { controller.textView.setAccessibilityIdentifier(identifier) }
     }
@@ -661,8 +789,12 @@ struct TranscriptEditorPane: View {
             style: style,
             decor: decorInputs,
             currentSegmentID: host.playback.currentSegmentID,
+            find: TranscriptEditorFindInputs(matches: host.find.matches, currentID: host.find.currentMatch?.id),
             columnWidth: textStep.measure,
-            handlers: handlers(segments: segments)
+            handlers: handlers(segments: segments),
+            defaults: model.defaults,
+            checksSpelling: model.transcriptChecksSpelling,
+            spellingToggled: { [model] in model.transcriptChecksSpelling = $0 }
         )
         .overlay(alignment: .topLeading) { assignAnchor }
         .alert("Rename speaker", isPresented: isRenamingSpeaker, presenting: renamingSpeaker) { current in
@@ -726,8 +858,8 @@ struct TranscriptEditorPane: View {
                 }
             },
             seek: { id in host.playback.chooseSegment(id: id) },
-            menu: { context, id, turnText in
-                ParagraphMenu(
+            menu: { context, id, ids, turnText in
+                var groups = ParagraphMenu(
                     segment: id.flatMap { id in host.transcript?.segments.first { $0.id == id } },
                     context: context,
                     turnText: turnText,
@@ -735,9 +867,11 @@ struct TranscriptEditorPane: View {
                     host: host,
                     model: model
                 ).groups
+                if host.isEditable, !ids.isEmpty { groups.append([Self.assignItem(ids: ids, model: model)]) }
+                return groups
             },
             commit: { change in
-                model.commitTranscriptText(entryID: change.entryID, runs: change.runs, layout: change.layout, typed: change.typed)
+                model.commitTranscriptText(entryID: change.entryID, runs: change.runs, layout: change.layout, actionName: change.actionName)
             },
             attach: { controller in
                 let owner = ObjectIdentifier(controller)
@@ -747,6 +881,26 @@ struct TranscriptEditorPane: View {
                     if model.transcriptTextFlush?.owner == owner { model.transcriptTextFlush = nil }
                 }
             }
+        )
+    }
+
+    static func assignItem(ids: Set<TranscriptSegment.ID>, model: AppModel) -> MenuActionItem {
+        let choices = model.segmentSpeakerChoices(peopleLimit: 10)
+        return MenuActionItem(
+            id: "assignSpeaker", title: Text("Assign Speaker"), symbol: "person.crop.circle",
+            submenu: AnyView(Group {
+                ForEach(choices.speakers, id: \.self) { name in
+                    Button(name) { model.assignSpeaker(name, toSegmentIDs: ids) }
+                }
+                if !choices.speakers.isEmpty { Divider() }
+                ForEach(choices.people.top) { person in
+                    Button(person.name) { model.assignSpeaker(person.name, toSegmentIDs: ids) }
+                }
+                MorePeopleMenu(people: choices.people.more) { model.assignSpeaker($0.name, toSegmentIDs: ids) }
+                Divider()
+                Button("No Speaker") { model.assignSpeaker(nil, toSegmentIDs: ids) }
+            }),
+            leaf: "Editor.MenuItem.AssignSpeaker"
         )
     }
 

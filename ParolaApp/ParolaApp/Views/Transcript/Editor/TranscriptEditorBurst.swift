@@ -3,7 +3,7 @@ import ParolaCore
 
 struct TranscriptEditorBurst: Equatable {
     enum End: Equatable {
-        case idle, caretJump, cut, crossedBoundary, resignedKey, leftEditing, undo
+        case idle, caretJump, cut, crossedBoundary, resignedKey, leftEditing, undo, split, join, paste
     }
 
     struct Taken: Equatable {
@@ -22,14 +22,15 @@ struct TranscriptEditorBurst: Equatable {
 
     var isOpen: Bool { lastEdit != nil }
 
-    mutating func touched(_ more: Set<TranscriptSegment.ID>) {
+    mutating func touched(_ more: Set<TranscriptSegment.ID>, inserting: Bool = false) {
         ids.formUnion(more)
+        if inserting { typed = true }
     }
 
     mutating func edited(_ edited: NSRange, delta: Int, ids more: Set<TranscriptSegment.ID>, at now: TimeInterval) {
         ids.formUnion(more)
         range = range.map { Self.moved($0, by: edited, delta: delta) } ?? edited
-        if delta > 0 || edited.length > 0 { typed = true }
+        if delta > 0 { typed = true }
         caret = NSMaxRange(edited)
         lastEdit = now
     }
@@ -84,5 +85,40 @@ struct TranscriptEditorBurst: Equatable {
             ids.insert(before)
         }
         return ids.count > 1
+    }
+
+    static func wordStart(_ caret: Int, in string: NSString) -> Int {
+        guard caret > 0, caret < string.length, !isSpace(string.character(at: caret)) else { return caret }
+        var location = caret
+        while location > 0, !isSpace(string.character(at: location - 1)) { location -= 1 }
+        return location
+    }
+
+    static func pasted(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\u{2028}", with: "\n")
+            .replacingOccurrences(of: "\u{2029}", with: "\n")
+            .replacingOccurrences(of: "\t", with: " ")
+    }
+
+    static func joinRange(caret: Int, forward: Bool, in string: NSString) -> NSRange? {
+        let newline = forward ? caret : caret - 1
+        guard newline >= 0, newline < string.length - 1, string.character(at: newline) == 0x0A else { return nil }
+        return NSRange(location: newline, length: 1)
+    }
+
+    static func filler(deleting range: NSRange, in string: NSString) -> String {
+        guard range.length > 0, range.location > 0, NSMaxRange(range) < string.length,
+              string.rangeOfCharacter(from: .newlines, options: [], range: range).location != NSNotFound,
+              !isSpace(string.character(at: range.location - 1)), !isSpace(string.character(at: NSMaxRange(range))),
+              isSpace(string.character(at: range.location)) || isSpace(string.character(at: NSMaxRange(range) - 1))
+        else { return "" }
+        return " "
+    }
+
+    static func isSpace(_ unit: unichar) -> Bool {
+        guard let scalar = UnicodeScalar(unit) else { return false }
+        return CharacterSet.whitespacesAndNewlines.contains(scalar)
     }
 }

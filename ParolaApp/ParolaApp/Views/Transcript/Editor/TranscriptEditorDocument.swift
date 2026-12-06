@@ -217,4 +217,73 @@ enum TranscriptEditorDocument {
         }
         return runs
     }
+
+    nonisolated static func estimatedRanges(
+        _ paragraphs: [TranscriptEditorParagraph], segments: [TranscriptSegment.ID: TranscriptSegment]
+    ) -> [NSRange] {
+        var ranges: [NSRange] = []
+        var location = 0
+        for paragraph in paragraphs {
+            for (index, piece) in paragraph.pieces.enumerated() {
+                if index > 0 { location += 1 }
+                if let words = segments[piece.id]?.words, words.contains(where: { $0.estimated == true }) {
+                    ranges += estimatedRuns(in: piece.text, words: words).map { NSRange(location: location + $0.location, length: $0.length) }
+                }
+                location += piece.text.utf16.count
+            }
+            location += 1
+        }
+        return ranges
+    }
+
+    nonisolated static func estimatedRuns(in text: String, words: [WordTiming]) -> [NSRange] {
+        let tokens = tokenRanges(text as NSString)
+        guard tokens.count == words.count else {
+            let whole = NSRange(location: 0, length: text.utf16.count)
+            return words.allSatisfy { $0.estimated == true } && whole.length > 0 ? [whole] : []
+        }
+        var runs: [NSRange] = []
+        var open: NSRange?
+        for (token, word) in zip(tokens, words) {
+            if word.estimated == true {
+                open = open.map { NSUnionRange($0, token) } ?? token
+            } else if let run = open {
+                runs.append(run)
+                open = nil
+            }
+        }
+        if let open { runs.append(open) }
+        return runs
+    }
+
+    nonisolated static func tokenRanges(_ string: NSString) -> [NSRange] {
+        var ranges: [NSRange] = []
+        var start: Int?
+        for index in 0..<string.length {
+            let space = TranscriptEditorBurst.isSpace(string.character(at: index))
+            if !space, start == nil { start = index }
+            if space, let open = start {
+                ranges.append(NSRange(location: open, length: index - open))
+                start = nil
+            }
+        }
+        if let open = start { ranges.append(NSRange(location: open, length: string.length - open)) }
+        return ranges
+    }
+
+    nonisolated static func matchRanges(
+        _ matches: [TranscriptMatch], segments: [TranscriptSegment.ID: TranscriptSegment], ranges: [TranscriptSegment.ID: NSRange]
+    ) -> [(id: TranscriptMatch.ID, range: NSRange)] {
+        matches.compactMap { match in
+            guard let text = segments[match.segmentID]?.text, let run = ranges[match.segmentID] else { return nil }
+            let raw = text as NSString
+            let body = text.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count
+            var leading = 0
+            while leading < raw.length, TranscriptEditorBurst.isSpace(raw.character(at: leading)) { leading += 1 }
+            let lower = match.range.lowerBound - leading
+            let upper = match.range.upperBound - leading
+            guard lower >= 0, upper <= body, lower < upper, run.length >= body else { return nil }
+            return (match.id, NSRange(location: run.location + run.length - body + lower, length: upper - lower))
+        }
+    }
 }

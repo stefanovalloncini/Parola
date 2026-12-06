@@ -22,13 +22,21 @@ extension AppModel {
         isEditingTranscriptText = true
     }
 
+    var transcriptChecksSpelling: Bool {
+        get { transcriptSpellingChoice ?? defaults.bool(forKey: TranscriptEditorTextView.spellCheckKey) }
+        set {
+            transcriptSpellingChoice = newValue
+            defaults.set(newValue, forKey: TranscriptEditorTextView.spellCheckKey)
+        }
+    }
+
     func flushTranscriptText() {
         transcriptTextFlush?.run()
     }
 
     @discardableResult
     func commitTranscriptText(
-        entryID: LibraryEntry.ID?, runs: [TranscriptTextRun], layout: TranscriptParagraphBuilder.Options, typed: Bool
+        entryID: LibraryEntry.ID?, runs: [TranscriptTextRun], layout: TranscriptParagraphBuilder.Options, actionName: String
     ) -> TranscriptTextReconcile.Outcome? {
         guard entryID == selectedEntryID, var t = transcript,
               let outcome = TranscriptTextReconcile.apply(segments: t.segments, runs: runs, layout: layout) else { return nil }
@@ -43,7 +51,7 @@ extension AppModel {
         if let current = currentSegmentID, !outcome.segments.contains(where: { $0.id == current }) { currentSegmentID = nil }
         applyTranscriptEdit(
             t,
-            actionName: typed ? String(localized: "Typing") : String(localized: "Delete"),
+            actionName: actionName,
             favorites: (favorites, outcome.remaps.reduce(favorites) { $1.favorites($0) }),
             notes: (notes, outcome.remaps.reduce(notes) { $1.notes($0) })
         )

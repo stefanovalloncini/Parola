@@ -124,6 +124,42 @@ struct TranscriptEditorDocumentTests {
         }
         #expect(TranscriptEditorDocument.paragraphStarts(paragraphs).last == text.length)
     }
+
+    @Test("Find matches, counted in the stored text, land on the same words in the editor's text")
+    func findRanges() {
+        let segments = [
+            Self.segment(0, "Hello there.", at: 0, "Ann"),
+            Self.segment(1, "  Thanks for coming.", at: 1, "Ann"),
+            Self.segment(2, "Glad to be here.", at: 3, "Bo"),
+        ]
+        let paragraphs = TranscriptEditorDocument.paragraphs(segments: segments, options: .init(showsSpeakers: true))
+        let string = TranscriptEditorDocument.attributed(paragraphs, style: Self.style).string as NSString
+        let raw = segments[1].text as NSString
+        let forMatch = TranscriptMatch(segmentID: 1, range: raw.range(of: "for").location..<NSMaxRange(raw.range(of: "for")))
+        let here = TranscriptMatch(segmentID: 2, range: 11..<15)
+        let stale = TranscriptMatch(segmentID: 2, range: 14..<40)
+        let mapped = TranscriptEditorDocument.matchRanges(
+            [forMatch, here, stale], segments: TranscriptEditorController.index(segments),
+            ranges: TranscriptEditorDocument.segmentRanges(paragraphs)
+        )
+        #expect(mapped.map(\.id) == [forMatch.id, here.id])
+        #expect(mapped.map { string.substring(with: $0.range) } == ["for", "here"])
+        #expect(mapped.first?.range.location == string.range(of: "for").location)
+    }
+
+    @Test("estimated words make one underlined run each, or the whole segment when the words do not line up")
+    func estimatedRuns() {
+        func words(_ flags: [Bool]) -> [WordTiming] {
+            flags.enumerated().map { WordTiming(id: "\($0.offset)", word: "w", start: 0, end: 1, probability: 1, estimated: $0.element ? true : nil) }
+        }
+        let text = "It moves every year."
+        #expect(TranscriptEditorDocument.estimatedRuns(in: text, words: words([false, false, true, true])) == [NSRange(location: 9, length: 11)])
+        #expect(TranscriptEditorDocument.estimatedRuns(in: text, words: words([true, false, false, true])) == [
+            NSRange(location: 0, length: 2), NSRange(location: 15, length: 5),
+        ])
+        #expect(TranscriptEditorDocument.estimatedRuns(in: text, words: words([true, true])) == [NSRange(location: 0, length: 20)])
+        #expect(TranscriptEditorDocument.estimatedRuns(in: text, words: words([true, false])).isEmpty)
+    }
 }
 
 @Suite("Transcript editor patch")

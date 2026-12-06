@@ -15,6 +15,7 @@ struct TranscriptEditorDecor {
     var time: String?
     var showsLine = false
     var starOffsets: [Int] = []
+    var estimated: [NSRange] = []
     var look: Look
 
     struct Look: Equatable {
@@ -140,8 +141,31 @@ final class TranscriptEditorFragment: NSTextLayoutFragment {
             guard let line = textLineFragments.first(where: { NSLocationInRange(offset, $0.characterRange) }) else { continue }
             decor.drawStar(lineTop: line.typographicBounds.minY, lineHeight: line.typographicBounds.height)
         }
+        drawEstimated(decor)
         context.restoreGState()
         NSGraphicsContext.restoreGraphicsState()
+    }
+}
+
+extension TranscriptEditorFragment {
+    fileprivate func drawEstimated(_ decor: TranscriptEditorDecor) {
+        guard !decor.estimated.isEmpty else { return }
+        let path = NSBezierPath()
+        path.lineWidth = 1
+        path.setLineDash([1, 2], count: 2, phase: 0)
+        for range in decor.estimated {
+            for line in textLineFragments {
+                let hit = NSIntersectionRange(range, line.characterRange)
+                guard hit.length > 0 else { continue }
+                let from = line.locationForCharacter(at: hit.location).x
+                let to = line.locationForCharacter(at: NSMaxRange(hit)).x
+                let y = line.typographicBounds.minY + line.glyphOrigin.y + 2.5
+                path.move(to: CGPoint(x: line.typographicBounds.minX + from, y: y))
+                path.line(to: CGPoint(x: line.typographicBounds.minX + to, y: y))
+            }
+        }
+        decor.look.secondary.setStroke()
+        path.stroke()
     }
 }
 
@@ -158,7 +182,7 @@ enum TranscriptEditorHeadingHit: Equatable {
 struct TranscriptEditorHandlers {
     var heading: (TranscriptEditorHeadingHit) -> Void = { _ in }
     var seek: (TranscriptSegment.ID) -> Void = { _ in }
-    var menu: (TranscriptTextMenuContext, TranscriptSegment.ID?) -> [[MenuActionItem]] = { _, _ in [] }
+    var menu: (TranscriptTextMenuContext, TranscriptSegment.ID?, Set<TranscriptSegment.ID>) -> [[MenuActionItem]] = { _, _, _ in [] }
 }
 
 final class TranscriptEditorTextView: NSTextView {
@@ -174,7 +198,13 @@ final class TranscriptEditorTextView: NSTextView {
         didSet { if topInset != oldValue { placeColumn() } }
     }
 
-    static func make() -> TranscriptEditorTextView {
+    static let spellCheckKey = "transcriptEditorChecksSpelling"
+
+    private(set) var defaults: UserDefaults = .standard
+    var spellingToggled: (Bool) -> Void = { _ in }
+    var estimatedRanges: [NSRange] = []
+
+    static func make(defaults: UserDefaults = .standard) -> TranscriptEditorTextView {
         let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = true
         container.lineFragmentPadding = 0
@@ -198,20 +228,57 @@ final class TranscriptEditorTextView: NSTextView {
         view.usesFontPanel = false
         view.usesRuler = false
         view.allowsUndo = false
-        view.writingToolsBehavior = .none
-        view.enabledTextCheckingTypes = 0
-        view.isContinuousSpellCheckingEnabled = false
-        view.isGrammarCheckingEnabled = false
-        view.isAutomaticSpellingCorrectionEnabled = false
-        view.isAutomaticTextReplacementEnabled = false
-        view.isAutomaticTextCompletionEnabled = false
-        view.isAutomaticQuoteSubstitutionEnabled = false
-        view.isAutomaticDashSubstitutionEnabled = false
-        view.isAutomaticDataDetectionEnabled = false
-        view.isAutomaticLinkDetectionEnabled = false
-        view.smartInsertDeleteEnabled = false
+        view.writingToolsBehavior = .default
+        view.allowedWritingToolsResultOptions = [.plainText]
+        view.defaults = defaults
+        view.checksSpelling(defaults.bool(forKey: spellCheckKey))
         view.setAccessibilityLabel(String(localized: "Transcript Text"))
         return view
+    }
+
+    func checksSpelling(_ on: Bool) {
+        isContinuousSpellCheckingEnabled = on
+        enabledTextCheckingTypes = on ? NSTextCheckingResult.CheckingType.spelling.rawValue : 0
+        isGrammarCheckingEnabled = false
+        isAutomaticSpellingCorrectionEnabled = false
+        isAutomaticTextReplacementEnabled = false
+        isAutomaticTextCompletionEnabled = false
+        isAutomaticQuoteSubstitutionEnabled = false
+        isAutomaticDashSubstitutionEnabled = false
+        isAutomaticDataDetectionEnabled = false
+        isAutomaticLinkDetectionEnabled = false
+        smartInsertDeleteEnabled = false
+    }
+
+    override func toggleContinuousSpellChecking(_ sender: Any?) {
+        checksSpelling(!isContinuousSpellCheckingEnabled)
+        defaults.set(isContinuousSpellCheckingEnabled, forKey: Self.spellCheckKey)
+        spellingToggled(isContinuousSpellCheckingEnabled)
+    }
+
+    nonisolated private static let lockedChecks: Set<Selector> = [
+        #selector(toggleGrammarChecking(_:)), #selector(toggleAutomaticSpellingCorrection(_:)),
+        #selector(toggleAutomaticTextReplacement(_:)), #selector(toggleAutomaticTextCompletion(_:)),
+        #selector(toggleAutomaticQuoteSubstitution(_:)), #selector(toggleAutomaticDashSubstitution(_:)),
+        #selector(toggleAutomaticDataDetection(_:)), #selector(toggleAutomaticLinkDetection(_:)),
+        #selector(toggleSmartInsertDelete(_:)),
+    ]
+
+    override func responds(to selector: Selector!) -> Bool {
+        if let selector, Self.lockedChecks.contains(selector) { return false }
+        return super.responds(to: selector)
+    }
+
+    override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
+        guard let text = super.accessibilityAttributedString(for: range) else { return nil }
+        let hits = estimatedRanges.map { NSIntersectionRange($0, range) }.filter { $0.length > 0 }
+        guard !hits.isEmpty else { return text }
+        let marked = NSMutableAttributedString(attributedString: text)
+        let note: [[NSAccessibility.AnnotationAttributeKey: Any]] = [[.label: String(localized: "Approximate timing")]]
+        for hit in hits where NSMaxRange(hit) - range.location <= marked.length {
+            marked.addAttribute(.accessibilityAnnotationTextAttribute, value: note, range: NSRange(location: hit.location - range.location, length: hit.length))
+        }
+        return marked
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -232,47 +299,100 @@ final class TranscriptEditorTextView: NSTextView {
 
     // MARK: - Editing
 
-    override func insertNewline(_ sender: Any?) {}
-    override func insertNewlineIgnoringFieldEditor(_ sender: Any?) {}
-    override func insertParagraphSeparator(_ sender: Any?) {}
-    override func insertLineBreak(_ sender: Any?) {}
-    override func paste(_ sender: Any?) {}
-    override func pasteAsPlainText(_ sender: Any?) {}
-    override func pasteAsRichText(_ sender: Any?) {}
-    override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool { false }
+    private(set) var pendingEnd: TranscriptEditorBurst.End?
+    var pasteboard: NSPasteboard = .general
+
+    override func insertNewline(_ sender: Any?) { insertBreak() }
+    override func insertNewlineIgnoringFieldEditor(_ sender: Any?) { insertBreak() }
+    override func insertParagraphSeparator(_ sender: Any?) { insertBreak() }
+    override func insertLineBreak(_ sender: Any?) { insertBreak() }
+
+    private func insertBreak() {
+        endBurst(.caretJump)
+        guard let storage = textStorage else { return }
+        var range = selectedRange()
+        if range.length == 0 { range.location = TranscriptEditorBurst.wordStart(range.location, in: storage.string as NSString) }
+        structural(.split) { replace(range, with: "\n", caretAfter: true) }
+    }
+
+    override func paste(_ sender: Any?) { pastePlain(from: pasteboard) }
+    override func pasteAsPlainText(_ sender: Any?) { pastePlain(from: pasteboard) }
+    override func pasteAsRichText(_ sender: Any?) { pastePlain(from: pasteboard) }
+
+    override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        pastePlain(from: pboard)
+    }
+
+    @discardableResult
+    private func pastePlain(from pboard: NSPasteboard) -> Bool {
+        guard let string = pboard.string(forType: .string) else { return false }
+        let text = TranscriptEditorBurst.pasted(string)
+        guard !text.isEmpty else { return false }
+        endBurst(.caretJump)
+        structural(.paste) { replace(selectedRange(), with: text, caretAfter: true) }
+        return true
+    }
+
+    private func structural(_ end: TranscriptEditorBurst.End, _ body: () -> Void) {
+        pendingEnd = end
+        body()
+        pendingEnd = nil
+        endBurst(end)
+    }
 
     override func cut(_ sender: Any?) {
-        guard keepSelectionInParagraph() else { return }
+        guard selectedRange().length > 0 else { return }
         copy(sender)
-        super.delete(sender)
+        delete(sender)
         endBurst(.cut)
     }
 
     override func delete(_ sender: Any?) {
-        guard keepSelectionInParagraph() else { return }
+        guard !deleteWithFiller() else { return }
         super.delete(sender)
     }
 
     override func deleteBackward(_ sender: Any?) {
-        guard keepSelectionInParagraph() else { return }
+        guard !join(forward: false), !deleteWithFiller() else { return }
         super.deleteBackward(sender)
     }
 
     override func deleteForward(_ sender: Any?) {
-        guard keepSelectionInParagraph() else { return }
+        guard !join(forward: true), !deleteWithFiller() else { return }
+        if let storage = textStorage, selectedRange().length == 0, selectedRange().location >= storage.length - 1 { return }
         super.deleteForward(sender)
     }
 
-    private func keepSelectionInParagraph() -> Bool {
-        let selection = selectedRange()
-        guard selection.length > 0, let storage = textStorage else { return true }
-        let string = storage.string as NSString
-        let newline = string.rangeOfCharacter(from: .newlines, options: [], range: selection)
-        guard newline.location != NSNotFound else { return true }
-        let kept = NSRange(location: selection.location, length: newline.location - selection.location)
-        guard kept.length > 0 else { return false }
-        setSelectedRange(kept)
+    private func join(forward: Bool) -> Bool {
+        guard selectedRange().length == 0, let storage = textStorage,
+              TranscriptEditorBurst.joinRange(caret: selectedRange().location, forward: forward, in: storage.string as NSString) != nil
+        else { return false }
+        endBurst(.caretJump)
+        let caret = selectedRange().location
+        guard let range = TranscriptEditorBurst.joinRange(caret: caret, forward: forward, in: storage.string as NSString) else { return true }
+        structural(.join) { replace(range, with: " ", caretAfter: !forward, joining: true) }
         return true
+    }
+
+    private func deleteWithFiller() -> Bool {
+        let selection = selectedRange()
+        guard selection.length > 0, let storage = textStorage,
+              TranscriptEditorBurst.filler(deleting: selection, in: storage.string as NSString) == " " else { return false }
+        structural(.join) { replace(selection, with: " ", caretAfter: true, joining: true) }
+        return true
+    }
+
+    private func replace(_ range: NSRange, with string: String, caretAfter: Bool, joining: Bool = false) {
+        guard let storage = textStorage, storage.length > 0, NSMaxRange(range) <= storage.length else { return }
+        let source = joining
+            ? min(NSMaxRange(range), storage.length - 1)
+            : TranscriptEditorBurst.typingIndex(selection: NSRange(location: range.location, length: 0), in: storage.string as NSString) ?? 0
+        let attributes = storage.attributes(at: source, effectiveRange: nil)
+        guard shouldChangeText(in: range, replacementString: string) else { return }
+        let length = (string as NSString).length
+        storage.replaceCharacters(in: range, with: NSAttributedString(string: string, attributes: attributes))
+        setSelectedRange(NSRange(location: range.location + (caretAfter ? length : 0), length: 0))
+        didChangeText()
     }
 
     override func resignFirstResponder() -> Bool {
@@ -385,11 +505,13 @@ final class TranscriptEditorTextView: NSTextView {
             link: id.flatMap { URL(string: "parola-seek://\($0)") },
             lookUp: selected == nil ? nil : { [weak self] in self?.lookUpSelection() }
         )
-        let groups = handlers.menu(context, id)
+        var ids: Set<TranscriptSegment.ID> = id.map { [$0] } ?? []
+        if inSelection, let storage = textStorage { ids = TranscriptEditorBurst.ids(in: storage, range: selection) }
+        let groups = handlers.menu(context, id, ids)
         guard groups.contains(where: { !$0.isEmpty }) else { return nil }
         let menu = NSHostingMenu(rootView: MenuActionGroups(groups: groups).menuIcons())
         menu.allowsContextMenuPlugIns = false
-        menu.automaticallyInsertsWritingToolsItems = false
+        menu.automaticallyInsertsWritingToolsItems = true
         return menu
     }
 

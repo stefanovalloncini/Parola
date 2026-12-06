@@ -7726,6 +7726,7 @@ final class AppModel {
     /// Edit mode is offered only when this hidden default is on.
     @ObservationIgnored lazy var transcriptEditorEnabled = defaults.bool(forKey: Self.transcriptEditorEnabledKey)
     nonisolated static let transcriptEditorEnabledKey = "transcriptEditorEnabled"
+    var transcriptSpellingChoice: Bool?
 
     // MARK: - Burn subtitles into video
 

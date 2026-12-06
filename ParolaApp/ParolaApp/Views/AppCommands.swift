@@ -365,6 +365,13 @@ struct EditCommands: View {
                 .axLeaf("Menu.Edit.AskLibrary")
         }
         FocusChatComposerCommand()
+        if model.isEditingTranscriptText {
+            Divider()
+            Toggle("Check Spelling While Typing", isOn: Binding(
+                get: { model.transcriptChecksSpelling }, set: { model.transcriptChecksSpelling = $0 }
+            ))
+            .axLeaf("Menu.Edit.CheckSpelling")
+        }
     }
 }
 
