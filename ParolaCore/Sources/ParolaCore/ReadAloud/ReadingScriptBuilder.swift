@@ -132,7 +132,8 @@ public enum ReadingScriptBuilder {
             if showsSpeakers, let label = speakerLabel(segment), label != shownSpeaker {
                 boundary = .turn
                 shownSpeaker = label
-            } else if TranscriptParagraphRule.breaksParagraph(after: lastEnd, start: segment.start) {
+            } else if lastEnd != nil,
+                      segment.paragraphBreak ?? TranscriptParagraphRule.breaksParagraph(after: lastEnd, start: segment.start) {
                 boundary = .paragraph
             }
             lastEnd = segment.end

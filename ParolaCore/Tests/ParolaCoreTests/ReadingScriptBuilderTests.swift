@@ -147,6 +147,19 @@ struct ReadingScriptBuilderTests {
         #expect(ReadingScriptBuilder.paragraphPause == 0.35)
     }
 
+    @Test("a stored break adds the paragraph pause, a suppressed one removes it")
+    func storedParagraphBreaks() {
+        var forced = segment(1, "Two.", start: 1)
+        forced.paragraphBreak = true
+        var suppressed = segment(2, "Three.", start: 5)
+        suppressed.paragraphBreak = false
+        let units = ReadingScriptBuilder.transcript(
+            transcript([segment(0, "One.", start: 0), forced, suppressed]),
+            language: "en"
+        )
+        #expect(units.map(\.pauseAfter) == [0.35, 0, 0])
+    }
+
     @Test("a speaker change after a long gap pauses for the turn only")
     func turnWinsOverParagraph() {
         let units = ReadingScriptBuilder.transcript(

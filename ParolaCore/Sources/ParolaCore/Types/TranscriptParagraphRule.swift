@@ -21,14 +21,17 @@ public enum TranscriptParagraphRule {
         }
 
         public mutating func opens(_ segment: TranscriptSegment) -> Bool {
+            opens(segment, paragraphBreak: segment.paragraphBreak)
+        }
+
+        mutating func opens(_ segment: TranscriptSegment, paragraphBreak: Bool?) -> Bool {
             let body = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !body.isEmpty else { return false }
             let long = lastEndedSentence
                 && ((openedAt.map { segment.start - $0 >= TranscriptParagraphRule.singleVoiceSeconds } ?? false)
                     || sentences >= TranscriptParagraphRule.singleVoiceSentences)
-            let opens = openedAt == nil
-                || long
-                || TranscriptParagraphRule.breaksParagraph(after: lastEnd, start: segment.start, pause: pause)
+            let derived = long || TranscriptParagraphRule.breaksParagraph(after: lastEnd, start: segment.start, pause: pause)
+            let opens = openedAt == nil || (paragraphBreak ?? derived)
             if opens {
                 openedAt = segment.start
                 sentences = 0
@@ -86,7 +89,7 @@ public enum TranscriptParagraphRule {
             let body = seg.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !body.isEmpty else { continue }
             let pauseBreak = includeSpeakerLabels
-                ? breaksParagraph(after: lastEnd, start: seg.start, pause: pause)
+                ? lastEnd != nil && (seg.paragraphBreak ?? breaksParagraph(after: lastEnd, start: seg.start, pause: pause))
                 : voice.opens(seg)
             lastEnd = seg.end
             let label = includeSpeakerLabels ? speakerLabel(for: seg.speaker) : nil

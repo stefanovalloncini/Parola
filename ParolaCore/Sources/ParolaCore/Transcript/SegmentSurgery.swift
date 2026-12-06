@@ -24,7 +24,8 @@ public enum SegmentSurgery {
             end: boundary,
             text: joinWords(words[..<index].map(\.word)),
             speaker: segment.speaker,
-            words: reindex(Array(words[..<index]), segmentID: firstID)
+            words: reindex(Array(words[..<index]), segmentID: firstID),
+            paragraphBreak: segment.paragraphBreak
         )
         let second = TranscriptSegment(
             id: secondID,
@@ -56,7 +57,10 @@ public enum SegmentSurgery {
         let secondID = firstID + 1
         var out = segments
         out.replaceSubrange(position...position, with: [
-            TranscriptSegment(id: firstID, start: segment.start, end: boundary, text: head, speaker: segment.speaker),
+            TranscriptSegment(
+                id: firstID, start: segment.start, end: boundary, text: head, speaker: segment.speaker,
+                paragraphBreak: segment.paragraphBreak
+            ),
             TranscriptSegment(id: secondID, start: boundary, end: segment.end, text: tail, speaker: segment.speaker),
         ])
         return (out, firstID, secondID, .split(id: id, firstID: firstID))
@@ -82,9 +86,15 @@ public enum SegmentSurgery {
         return (out, .merge(id: id, nextID: second.id))
     }
 
+    /// A deleted segment's paragraph break passes to the segment after it, unless that one has its own.
     public static func delete(segments: [TranscriptSegment], id: TranscriptSegment.ID) -> Edit? {
-        guard segments.contains(where: { $0.id == id }) else { return nil }
-        return (segments.filter { $0.id != id }, .delete(id: id))
+        guard let position = segments.firstIndex(where: { $0.id == id }) else { return nil }
+        var out = segments
+        let removed = out.remove(at: position)
+        if position < out.count, out[position].paragraphBreak == nil {
+            out[position].paragraphBreak = removed.paragraphBreak
+        }
+        return (out, .delete(id: id))
     }
 
     private static func nextID(after segments: [TranscriptSegment]) -> Int {

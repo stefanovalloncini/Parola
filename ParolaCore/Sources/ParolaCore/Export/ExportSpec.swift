@@ -73,9 +73,11 @@ public enum ExportGrouping: String, Sendable, Codable, Hashable, CaseIterable, I
     /// The same merge, carrying a translation along: a merged run's translations join with a space,
     /// exactly as its texts do.
     public func apply(
-        to segments: [TranscriptSegment], translation: [Int: String]
+        to segments: [TranscriptSegment], translation: [Int: String], paragraphBreaks: Bool = true
     ) -> (segments: [TranscriptSegment], translation: [Int: String]) {
-        if splits { return ExportPieces.split(segments, translation: translation, byWord: self == .words) }
+        if splits {
+            return ExportPieces.split(segments, translation: translation, byWord: self == .words, paragraphBreaks: paragraphBreaks)
+        }
         guard self == .speakerParagraphs, let first = segments.first else { return (segments, translation) }
         var merged: [TranscriptSegment] = []
         var mergedTranslation = translation
@@ -385,7 +387,9 @@ public struct ExportSpec: Sendable, Codable, Hashable {
             segments = segments.map { Self.translated($0, translation) }
             translation = [:]
         }
-        let grouped = options.grouping.apply(to: segments, translation: translation)
+        let grouped = options.grouping.apply(
+            to: segments, translation: translation, paragraphBreaks: ExportStyle.style(for: format) != .subtitles
+        )
         out.segments = grouped.segments
         switch content {
         case .original:

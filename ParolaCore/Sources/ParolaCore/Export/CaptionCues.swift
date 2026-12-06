@@ -62,7 +62,11 @@ enum CaptionCues {
     static func sources(from transcript: Transcript, spec: ExportSpec, grouped: Bool = true) -> [CaptionCueSource] {
         var ungrouped = spec
         if !spec.options.grouping.splits { ungrouped.options.grouping = .none }
-        return sources(prepared: ungrouped.prepared(transcript), spec: spec, grouped: grouped)
+        var unbroken = transcript
+        if unbroken.segments.contains(where: { $0.paragraphBreak != nil }) {
+            for index in unbroken.segments.indices { unbroken.segments[index].paragraphBreak = nil }
+        }
+        return sources(prepared: ungrouped.prepared(unbroken), spec: spec, grouped: grouped)
     }
 
     /// Sources from a transcript the spec has already prepared; a merged segment is one part, timed over its whole span.

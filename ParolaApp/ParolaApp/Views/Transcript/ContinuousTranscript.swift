@@ -97,8 +97,8 @@ struct ContinuousChunks: View {
         }
     }
 
-    nonisolated static let softSegmentCap = 40
-    nonisolated static let hardSegmentCap = 48
+    nonisolated static let softSegmentCap = TranscriptParagraphBuilder.softSegmentCap
+    nonisolated static let hardSegmentCap = TranscriptParagraphBuilder.hardSegmentCap
 
     struct PaintedReading: Equatable {
         let chunk: Int
@@ -649,6 +649,7 @@ struct ContinuousChunks: View {
             // Timings are part of the render: a gap between two segments decides where a paragraph breaks.
             hasher.combine(seg.start)
             hasher.combine(seg.end)
+            hasher.combine(seg.paragraphBreak)
             hasher.combine(favorites.contains(seg.id))
             hasher.combine(translations[seg.id])
         }
@@ -719,16 +720,19 @@ struct ContinuousChunks: View {
         var runs: [TranscriptSegment.ID: SegmentRun] = [:]
         var translationRuns: [TranscriptSegment.ID: SegmentRun] = [:]
         var offset = 0
-        var segmentCount = 0
-        var lastEndedSentence = false
         var shownSpeaker: String?
         // The raw label, not the flattened one the heading shows: the manifest's speaker map is
         // keyed by what the segment carries, and the assign popover has to look it up under that.
         var chunkSpeaker: String?
         var heading: Heading?
         var chapterIDs: [Chapter.ID] = []
-        var lastEnd: Double?
-        var voice = TranscriptParagraphRule.SingleVoiceParagraphs(pause: paragraphPause)
+        var paragraphs = TranscriptParagraphBuilder.Walker(options: TranscriptParagraphBuilder.Options(
+            showsSpeakers: useSpeakerColor,
+            chapterOpenings: Set(chapterOpenings.keys),
+            softCap: softCap,
+            hardCap: hardCap,
+            pause: paragraphPause
+        ))
 
         func closeChunk() {
             guard !text.characters.isEmpty else { return }
@@ -751,39 +755,38 @@ struct ContinuousChunks: View {
             runs = [:]
             translationRuns = [:]
             offset = 0
-            segmentCount = 0
         }
 
         for seg in segments {
             let body = seg.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !body.isEmpty else { continue }
-            let pauseBreak = TranscriptParagraphs.breaksParagraph(after: lastEnd, start: seg.start, pause: paragraphPause)
-            lastEnd = seg.end
-            let opensVoiceParagraph = !useSpeakerColor && voice.opens(seg)
-            let opensChapter = chapterOpenings[seg.id] != nil
+            let opening = paragraphs.next(seg)
             if let opened = chapterOpenings[seg.id] {
                 closeChunk()
                 chapterIDs = opened
             }
-            if let label = useSpeakerColor ? SegmentCard.speakerLabel(for: seg.speaker) : nil,
-               label != shownSpeaker {
+            switch opening {
+            case .turn:
                 closeChunk()
+                let label = SegmentCard.speakerLabel(for: seg.speaker)
                 heading = Heading(label: label, start: seg.start)
                 shownSpeaker = label
                 chunkSpeaker = seg.speaker
-            } else if opensChapter {
+            case .chapter:
                 heading = Heading(label: useSpeakerColor ? shownSpeaker : nil, start: seg.start)
-            } else if opensVoiceParagraph {
+            case .voice:
                 closeChunk()
                 heading = Heading(label: nil, start: seg.start)
-            } else if segmentCount >= hardCap || (segmentCount >= softCap && (lastEndedSentence || pauseBreak)) {
+            case .cap:
                 closeChunk()
-            } else if pauseBreak, !text.characters.isEmpty {
+            case .pause:
                 // A blank line, not padding between views: the break has to land in the copied text too.
                 let separator = AttributedString("\n\n")
                 offset += separator.characters.count
                 text.append(separator)
                 if !translated.characters.isEmpty { translatedPrefix.append(separator) }
+            case nil:
+                break
             }
             let startsLine = text.characters.isEmpty || text.characters.last == "\n"
             let isFavorite = favorites.contains(seg.id)
@@ -817,8 +820,6 @@ struct ContinuousChunks: View {
                 translated.append(translatedPiece)
                 translatedSegments += 1
             }
-            segmentCount += 1
-            lastEndedSentence = TranscriptParagraphRule.endsSentence(body)
         }
         closeChunk()
         return chunks

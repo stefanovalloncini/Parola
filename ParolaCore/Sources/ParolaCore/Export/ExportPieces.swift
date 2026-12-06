@@ -2,18 +2,18 @@ import Foundation
 
 /// Cuts segments into sentences or single words for an export. A word keeps its own timing when the segment's word
 /// timings line up with its text; otherwise it takes the share of the segment its characters fill. A sentence ends at
-/// its closing punctuation or where the speaker changes, and may run across segments. A segment's translation goes
-/// with the piece its last word falls in.
+/// its closing punctuation, where the speaker changes or, outside captions, at a stored paragraph break, and may run
+/// across segments. A segment's translation goes with the piece its last word falls in.
 enum ExportPieces {
     static func split(
-        _ segments: [TranscriptSegment], translation: [Int: String], byWord: Bool
+        _ segments: [TranscriptSegment], translation: [Int: String], byWord: Bool, paragraphBreaks: Bool = true
     ) -> (segments: [TranscriptSegment], translation: [Int: String]) {
         var pieces: [Piece] = []
         var open: Piece?
         var translations: [Int: [String]] = [:]
         for segment in segments {
             let label = Format.presentationSpeakerLabel(segment.speaker)
-            if let current = open, current.label != label {
+            if let current = open, current.label != label || (paragraphBreaks && segment.paragraphBreak == true) {
                 pieces.append(current)
                 open = nil
             }

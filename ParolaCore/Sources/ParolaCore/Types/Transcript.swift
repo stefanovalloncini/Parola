@@ -39,6 +39,9 @@ public struct TranscriptSegment: Codable, Hashable, Sendable, Identifiable {
     public var text: String
     public var speaker: String?
     public var words: [WordTiming]?
+    /// A paragraph break the user set: true starts a paragraph at this segment, false keeps the derived one from
+    /// opening here, nil leaves it to the speaker and pause rules.
+    public var paragraphBreak: Bool?
 
     public init(
         id: Int,
@@ -46,7 +49,8 @@ public struct TranscriptSegment: Codable, Hashable, Sendable, Identifiable {
         end: Double,
         text: String,
         speaker: String? = nil,
-        words: [WordTiming]? = nil
+        words: [WordTiming]? = nil,
+        paragraphBreak: Bool? = nil
     ) {
         self.id = id
         self.start = start
@@ -54,6 +58,7 @@ public struct TranscriptSegment: Codable, Hashable, Sendable, Identifiable {
         self.text = text
         self.speaker = speaker
         self.words = words
+        self.paragraphBreak = paragraphBreak
     }
 
     public var duration: Double { end - start }

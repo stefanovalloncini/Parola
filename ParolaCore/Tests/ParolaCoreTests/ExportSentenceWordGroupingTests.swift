@@ -100,4 +100,17 @@ struct ExportSentenceWordGroupingTests {
         }
         #expect(ExportGrouping.allCases == [.none, .speakerParagraphs, .sentences, .words])
     }
+
+    @Test("a stored break ends the sentence, except in captions")
+    func storedParagraphBreak() {
+        var transcript = sample()
+        transcript.segments[2].paragraphBreak = true
+        transcript.segments[1].paragraphBreak = false
+        var spec = ExportSpec.standard(for: .json)
+        spec.options.grouping = .sentences
+        #expect(spec.prepared(transcript).segments.map(\.text) == ["Hello there.", "How are you?", "Fine and", "you?", "OK.", "Great"])
+        var captions = ExportSpec.standard(for: .srt)
+        captions.options.grouping = .sentences
+        #expect(captions.prepared(transcript).segments.map(\.text) == ["Hello there.", "How are you?", "Fine and you?", "OK.", "Great"])
+    }
 }
