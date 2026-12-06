@@ -422,18 +422,21 @@ final class TranscriptEditorTextView: NSTextView {
         return super.resignFirstResponder()
     }
 
+    // With allowsUndo off the text view's own undoManager is nil, so the window's stack is asked directly.
+    private var windowUndo: UndoManager? { window?.undoManager }
+
     @objc func undo(_ sender: Any?) {
         endBurst(.undo)
-        undoManager?.undo()
+        windowUndo?.undo()
     }
 
     @objc func redo(_ sender: Any?) {
         endBurst(.undo)
-        undoManager?.redo()
+        windowUndo?.redo()
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        guard let undoManager, item.action == #selector(undo(_:)) || item.action == #selector(redo(_:)) else {
+        guard let undoManager = windowUndo, item.action == #selector(undo(_:)) || item.action == #selector(redo(_:)) else {
             return super.validateUserInterfaceItem(item)
         }
         let open = burstIsOpen()
