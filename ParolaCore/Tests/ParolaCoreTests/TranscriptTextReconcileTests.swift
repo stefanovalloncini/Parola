@@ -196,4 +196,60 @@ struct TranscriptTextReconcileTests {
         #expect(outcome.segments[1].paragraphBreak == false)
         #expect(Self.layout(outcome.segments, Self.oneVoice) == [[0, 2], [3]])
     }
+
+    private static let long: [TranscriptSegment] = (0..<120).map { id in
+        let start = Double(id) * 3 + Double(id / 7) * 4
+        let text = id % 3 == 0 ? "word \(id) and more." : "word \(id) goes on"
+        return timed(id, text, at: start, speaker: (id / 5).isMultiple(of: 2) ? "Ann" : "Bo")
+    }
+
+    private static func runs(_ paragraphs: [[Int]], in segments: [TranscriptSegment], numbering from: Int = 0) -> [Run] {
+        let byID = Dictionary(uniqueKeysWithValues: segments.map { ($0.id, $0) })
+        return paragraphs.enumerated().flatMap { offset, ids in
+            ids.enumerated().map { index, id in
+                Run(segmentID: id, text: (index > 0 ? " " : "") + (byID[id]?.text ?? ""), paragraph: from + offset,
+                    speaker: byID[ids[0]]?.speaker)
+            }
+        }
+    }
+
+    private static func resume(at index: Int, in segments: [TranscriptSegment], _ options: TranscriptParagraphBuilder.Options) -> TranscriptTextReconcile.Resume {
+        var walker = TranscriptParagraphBuilder.Walker(options: options)
+        for segment in segments[..<index] { _ = walker.next(segment) }
+        return TranscriptTextReconcile.Resume(index: index, walker: walker)
+    }
+
+    @Test("a reconcile resumed at the edited paragraph gives what one from the first segment gives", arguments: [false, true])
+    func resumed(showsSpeakers: Bool) throws {
+        let options = TranscriptParagraphBuilder.Options(showsSpeakers: showsSpeakers)
+        let segments = Self.long
+        let paragraphs = Self.layout(segments, options)
+        try #require(paragraphs.count > 12)
+        let k = paragraphs.count / 2
+        let first = try #require(segments.firstIndex { $0.id == paragraphs[k][0] })
+        var typed = Self.runs([paragraphs[k]], in: segments)
+        typed[0].text += " extra"
+        var split = Self.runs([paragraphs[k]], in: segments)
+        let cut = split.removeFirst()
+        split.insert(contentsOf: [Run(segmentID: cut.segmentID, text: "word", paragraph: 0, speaker: cut.speaker),
+                                  Run(segmentID: cut.segmentID, text: String(cut.text.dropFirst(5)), paragraph: 1, speaker: cut.speaker)], at: 0)
+        split = split.enumerated().map { index, run in
+            var run = run
+            if index > 1 { run.paragraph = 1 }
+            return run
+        }
+        let joined = Self.runs([paragraphs[k] + paragraphs[k + 1]], in: segments)
+        let emptied = paragraphs[k].map { Run(segmentID: $0, text: "", paragraph: 0) } + Self.runs([paragraphs[k + 1]], in: segments, numbering: 0)
+        for runs in [typed, split, joined, emptied] {
+            let whole = TranscriptTextReconcile.apply(segments: segments, runs: runs, layout: options)
+            let resumed = TranscriptTextReconcile.apply(
+                segments: segments, runs: runs, layout: options, resume: Self.resume(at: first, in: segments, options)
+            )
+            #expect(whole != nil)
+            #expect(resumed == whole)
+        }
+        let late = Self.resume(at: first + 3, in: segments, options)
+        let fallback = TranscriptTextReconcile.apply(segments: segments, runs: joined, layout: options, resume: late)
+        #expect(fallback == TranscriptTextReconcile.apply(segments: segments, runs: joined, layout: options))
+    }
 }

@@ -9,7 +9,7 @@ public enum TranscriptParagraphRule {
     public static let singleVoiceSentences = 6
 
     /// Says which segments of a one-voice transcript open a paragraph: the first, one after a pause, and one after a sentence once the paragraph is long enough.
-    public struct SingleVoiceParagraphs: Sendable {
+    public struct SingleVoiceParagraphs: Sendable, Equatable {
         private let pause: Double
         private var lastEnd: Double?
         private var openedAt: Double?

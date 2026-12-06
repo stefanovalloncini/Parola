@@ -41,24 +41,50 @@ public enum TranscriptTextReconcile {
         public var retextedIDs: Set<TranscriptSegment.ID>
     }
 
+    /// A walk already made up to a segment, so a long transcript is read only around the edit: `walker` is the state
+    /// a walk from the first segment has just before the segment at `index`, which must come at or before every
+    /// segment the runs mention.
+    public struct Resume: Sendable {
+        public var index: Int
+        public var walker: TranscriptParagraphBuilder.Walker
+
+        public init(index: Int, walker: TranscriptParagraphBuilder.Walker) {
+            self.index = index
+            self.walker = walker
+        }
+    }
+
     /// Nil when the runs change nothing. Runs must cover whole paragraphs and come in reading order; `layout` is the
-    /// one the text was built with, by default speakers shown once two or more speak.
+    /// one the text was built with, by default speakers shown once two or more speak. A `resume` that does not fit
+    /// the runs is ignored.
     public static func apply(
         segments: [TranscriptSegment],
         runs: [TranscriptTextRun],
-        layout: TranscriptParagraphBuilder.Options? = nil
+        layout: TranscriptParagraphBuilder.Options? = nil,
+        resume: Resume? = nil
     ) -> Outcome? {
         let options = layout ?? TranscriptParagraphBuilder.Options(segments: segments)
-        var positions: [TranscriptSegment.ID: Int] = [:]
-        for (index, segment) in segments.enumerated() where positions[segment.id] == nil { positions[segment.id] = index }
+        let wanted = Set(runs.map(\.segmentID))
+        var start = resume.map { min(max($0.index, 0), segments.count) } ?? 0
+        var positions = Self.positions(of: wanted, in: segments, from: start)
+        if start > 0, positions.count < wanted.count,
+           segments[..<start].contains(where: { wanted.contains($0.id) }) {
+            start = 0
+            positions = Self.positions(of: wanted, in: segments, from: 0)
+        }
+        let walker = start > 0 ? resume?.walker ?? TranscriptParagraphBuilder.Walker(options: options)
+            : TranscriptParagraphBuilder.Walker(options: options)
         let pieces = Piece.pieces(of: runs.filter { positions[$0.segmentID] != nil })
         guard let low = pieces.compactMap({ positions[$0.segmentID] }).min(),
               let high = pieces.compactMap({ positions[$0.segmentID] }).max() else { return nil }
 
-        var edit = Edit(segments: segments, options: options)
-        let opened = Set(TranscriptParagraphBuilder.paragraphs(segments: segments, options: options)
-            .filter { $0.opening != nil }
-            .compactMap(\.segmentIDs.first))
+        var edit = Edit(segments: segments, options: options, start: start)
+        let followingIndex = segments[(high + 1)...].firstIndex(where: TranscriptParagraphBuilder.hasText)
+        var opened = Set<TranscriptSegment.ID>()
+        var probe = walker
+        for segment in segments[start...(followingIndex ?? high)] where probe.next(segment) != nil {
+            opened.insert(segment.id)
+        }
         var piecesByID: [TranscriptSegment.ID: [Piece]] = [:]
         for piece in pieces { piecesByID[piece.segmentID, default: []].append(piece) }
         let paragraphSpeakers = Dictionary(pieces.map { ($0.paragraph, $0.speaker) }, uniquingKeysWith: { first, _ in first })
@@ -69,14 +95,26 @@ public enum TranscriptTextReconcile {
         if options.showsSpeakers { edit.takeParagraphSpeakers(paragraphSpeakers) }
         edit.mergeGluedWords()
         let firstOpened = segments[low...high].first(where: TranscriptParagraphBuilder.hasText).map { opened.contains($0.id) } ?? false
-        let following = segments[(high + 1)...].first(where: TranscriptParagraphBuilder.hasText)
+        let following = followingIndex.map { segments[$0] }
         edit.storeParagraphBreaks(
             firstOpens: firstOpened,
-            following: following.map { ($0.id, opened.contains($0.id)) }
+            following: following.map { ($0.id, opened.contains($0.id)) },
+            walker: walker
         )
 
         guard edit.segments != segments || !edit.remaps.isEmpty else { return nil }
         return Outcome(segments: edit.segments, remaps: edit.remaps, notices: edit.notices, retextedIDs: edit.retexted)
+    }
+
+    private static func positions(
+        of ids: Set<TranscriptSegment.ID>, in segments: [TranscriptSegment], from start: Int
+    ) -> [TranscriptSegment.ID: Int] {
+        var positions: [TranscriptSegment.ID: Int] = [:]
+        for index in segments.indices[start...] where ids.contains(segments[index].id) && positions[segments[index].id] == nil {
+            positions[segments[index].id] = index
+            if positions.count == ids.count { break }
+        }
+        return positions
     }
 
     struct Piece {
@@ -136,14 +174,16 @@ public enum TranscriptTextReconcile {
         var notices: [Notice] = []
         var retexted: Set<TranscriptSegment.ID> = []
         var placed: [Placed] = []
+        let start: Int
 
-        init(segments: [TranscriptSegment], options: TranscriptParagraphBuilder.Options) {
+        init(segments: [TranscriptSegment], options: TranscriptParagraphBuilder.Options, start: Int) {
             self.segments = segments
             self.options = options
+            self.start = start
         }
 
         func position(of id: TranscriptSegment.ID) -> Int? {
-            segments.firstIndex { $0.id == id }
+            segments[min(start, segments.count)...].firstIndex { $0.id == id } ?? segments.firstIndex { $0.id == id }
         }
 
         mutating func place(_ segment: TranscriptSegment, pieces: [Piece]) {
@@ -278,15 +318,20 @@ public enum TranscriptTextReconcile {
 
         /// Decides each placed segment's break against what the rules alone would do there, walking in order so a
         /// stored break is seen by the one-voice rule further on.
-        mutating func storeParagraphBreaks(firstOpens: Bool, following: (id: TranscriptSegment.ID, opens: Bool)?) {
+        mutating func storeParagraphBreaks(
+            firstOpens: Bool, following: (id: TranscriptSegment.ID, opens: Bool)?, walker start: TranscriptParagraphBuilder.Walker
+        ) {
             var wanted: [TranscriptSegment.ID: Bool] = [:]
             for (offset, item) in placed.enumerated() where !item.splitTail {
                 wanted[item.id] = offset == 0 ? firstOpens : item.paragraph != placed[offset - 1].paragraph
             }
             if let following { wanted[following.id] = following.opens }
-            var walker = TranscriptParagraphBuilder.Walker(options: options)
-            for index in segments.indices {
+            var walker = start
+            var left = wanted.count
+            for index in segments.indices[min(self.start, segments.count)...] {
+                guard left > 0 else { break }
                 if let want = wanted[segments[index].id] {
+                    left -= 1
                     var probe = walker
                     let breaks = probe.next(segments[index]) != nil
                     if want != breaks {

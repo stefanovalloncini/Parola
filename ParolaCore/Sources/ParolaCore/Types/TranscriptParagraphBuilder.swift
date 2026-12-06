@@ -74,7 +74,7 @@ public enum TranscriptParagraphBuilder {
     }
 
     /// Steps through the segments in order and says which ones open a paragraph.
-    public struct Walker: Sendable {
+    public struct Walker: Sendable, Equatable {
         private let options: Options
         private var voice: TranscriptParagraphRule.SingleVoiceParagraphs
         private var lastEnd: Double?
