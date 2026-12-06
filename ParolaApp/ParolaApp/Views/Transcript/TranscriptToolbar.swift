@@ -35,6 +35,9 @@ struct TranscriptActionItems: ToolbarContent {
             } else if !fit.foldsReadAloud {
                 ReadAloudButton(source: model.transcriptPaneMode)
             }
+            if model.transcriptEditorEnabled {
+                TranscriptEditToggle()
+            }
             if !fit.foldsFormat {
                 TranscriptFormatMenu()
             }
@@ -47,6 +50,21 @@ struct TranscriptActionItems: ToolbarContent {
                 TranscriptShareMenu()
             }
         }
+    }
+}
+
+/// Edit mode on and off: the transcript as one text in place of the paragraphs.
+struct TranscriptEditToggle: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { model.isEditingTranscriptText }, set: { model.setEditingTranscriptText($0) })) {
+            Label("Edit Transcript", systemImage: "character.cursor.ibeam")
+        }
+        .toggleStyle(.button)
+        .disabled(!model.isEditingTranscriptText && !model.canEditTranscriptText)
+        .help("Edit Transcript")
+        .axLeaf("Toolbar.Transcript.Button.EditTranscript")
     }
 }
 

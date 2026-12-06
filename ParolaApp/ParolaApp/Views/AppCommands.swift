@@ -585,6 +585,11 @@ struct TranscriptCommands: View {
             .keyboardShortcut("d", modifiers: [.command, .shift])
         TranslateMenu(model: model)
         Divider()
+        if model.transcriptEditorEnabled {
+            Toggle("Edit Transcript", isOn: Binding(get: { model.isEditingTranscriptText }, set: { model.setEditingTranscriptText($0) }))
+                .disabled(!model.isEditingTranscriptText && !model.canEditTranscriptText)
+                .axLeaf("Menu.Transcript.EditTranscript")
+        }
         Button("Edit Segment") { model.editFocusedSegment() }
             .disabled(segmentCommandsDisabled)
             .help(segmentHelp)

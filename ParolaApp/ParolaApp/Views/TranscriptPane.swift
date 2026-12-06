@@ -390,7 +390,11 @@ struct TranscriptPane: View {
                     case .segments:
                         SegmentsScroll(host: .main(model))
                     case .transcript:
-                        ContinuousTranscriptView(host: .main(model))
+                        if model.isEditingTranscriptText {
+                            TranscriptEditorPane(host: .main(model))
+                        } else {
+                            ContinuousTranscriptView(host: .main(model))
+                        }
                     }
                 }
                 .findMarks(model.find)

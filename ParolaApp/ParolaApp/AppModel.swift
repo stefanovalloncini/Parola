@@ -1729,6 +1729,7 @@ final class AppModel {
         didSet {
             defaults.set(transcriptDisplayModeRaw, for: .transcriptDisplayMode)
             if oldValue != transcriptDisplayModeRaw { readAloud.layoutWillSwap() }
+            if transcriptDisplayMode != .transcript { isEditingTranscriptText = false }
         }
     }
 
@@ -2462,6 +2463,7 @@ final class AppModel {
     var selectedEntryID: LibraryEntry.ID? {
         didSet {
             guard oldValue != selectedEntryID else { return }
+            isEditingTranscriptText = false
             keptTranscriptRows.clear()
             transcriptPaneMode = .transcript
             updateSelectedEntryMirrors()
@@ -7709,8 +7711,15 @@ final class AppModel {
 
     // MARK: - Transcript pane mode
 
-    var transcriptPaneMode: TranscriptPaneMode = .transcript
+    var transcriptPaneMode: TranscriptPaneMode = .transcript {
+        didSet { if transcriptPaneMode != .transcript { isEditingTranscriptText = false } }
+    }
     let toolbarFit = ToolbarFitModel()
+    /// Paragraphs shows the editor in place of the reading view.
+    var isEditingTranscriptText = false
+    /// Edit mode is offered only when this hidden default is on.
+    @ObservationIgnored lazy var transcriptEditorEnabled = defaults.bool(forKey: Self.transcriptEditorEnabledKey)
+    nonisolated static let transcriptEditorEnabledKey = "transcriptEditorEnabled"
 
     // MARK: - Burn subtitles into video
 
