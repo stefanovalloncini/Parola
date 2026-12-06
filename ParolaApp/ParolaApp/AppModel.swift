@@ -227,7 +227,9 @@ final class AppModel {
         didSet { if oldValue != nil, duplicateImport == nil { foregroundLetGo() } }
     }
     /// The re-transcription in flight. Nil the rest of the time; the inspector menus watch it.
-    var retranscribeRequest: RetranscribeRequest?
+    var retranscribeRequest: RetranscribeRequest? {
+        didSet { if transcriptEditLockReason != nil { isEditingTranscriptText = false } }
+    }
     /// The re-run waiting on the "Transcribe again?" alert.
     var pendingRetranscribe: RetranscribeAsk?
     var firstTranscribePick: FirstTranscribePick?
@@ -2461,6 +2463,7 @@ final class AppModel {
     /// The page a query was typed from when it was not the Library, so Esc can go back to it.
     @ObservationIgnored var searchReturnRoute: Route?
     var selectedEntryID: LibraryEntry.ID? {
+        willSet { if newValue != selectedEntryID { flushTranscriptText() } }
         didSet {
             guard oldValue != selectedEntryID else { return }
             isEditingTranscriptText = false
@@ -7716,7 +7719,10 @@ final class AppModel {
     }
     let toolbarFit = ToolbarFitModel()
     /// Paragraphs shows the editor in place of the reading view.
-    var isEditingTranscriptText = false
+    var isEditingTranscriptText = false {
+        willSet { if isEditingTranscriptText, !newValue { flushTranscriptText() } }
+    }
+    @ObservationIgnored var transcriptTextFlush: TranscriptTextFlush?
     /// Edit mode is offered only when this hidden default is on.
     @ObservationIgnored lazy var transcriptEditorEnabled = defaults.bool(forKey: Self.transcriptEditorEnabledKey)
     nonisolated static let transcriptEditorEnabledKey = "transcriptEditorEnabled"

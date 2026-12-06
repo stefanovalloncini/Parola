@@ -80,6 +80,7 @@ final class TranscriptFinder {
     }
     @ObservationIgnored var onSelect: (@MainActor (TranscriptSegment.ID) -> Void)?
     @ObservationIgnored var onQueryScanned: (@MainActor (String) -> Void)?
+    @ObservationIgnored var beforeScan: (@MainActor () -> Void)?
     @ObservationIgnored private(set) var debounce: Task<Void, Never>?
     @ObservationIgnored private let clock: any Clock<Duration>
     @ObservationIgnored private var startsOver = false
@@ -192,6 +193,7 @@ final class TranscriptFinder {
 
     /// Scans now and drops the queued scan an edit's transcript change just made, so a Replace scans once.
     func rescanNow(selecting: Bool = false) {
+        beforeScan?()
         debounce?.cancel()
         debounce = nil
         guard isOpen, !query.isEmpty, let transcript else {
@@ -205,6 +207,7 @@ final class TranscriptFinder {
     /// A keystroke must not scan the whole transcript: the scan follows the typing by 150 ms.
     func scheduleRescan(startingOver: Bool) {
         if startingOver { startsOver = true }
+        beforeScan?()
         debounce?.cancel()
         debounce = nil
         guard isOpen, !query.isEmpty, let transcript else {

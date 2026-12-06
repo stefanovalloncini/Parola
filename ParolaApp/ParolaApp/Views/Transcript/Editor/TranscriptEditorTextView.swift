@@ -163,6 +163,8 @@ struct TranscriptEditorHandlers {
 
 final class TranscriptEditorTextView: NSTextView {
     var handlers = TranscriptEditorHandlers()
+    var endBurst: (TranscriptEditorBurst.End) -> Void = { _ in }
+    var burstIsOpen: () -> Bool = { false }
 
     var columnWidth: CGFloat = 600 {
         didSet { if columnWidth != oldValue { placeColumn() } }
@@ -182,7 +184,7 @@ final class TranscriptEditorTextView: NSTextView {
         content.addTextLayoutManager(layout)
         content.primaryTextLayoutManager = layout
         let view = TranscriptEditorTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 400), textContainer: container)
-        view.isEditable = false
+        view.isEditable = true
         view.isSelectable = true
         view.isRichText = false
         view.importsGraphics = false
@@ -226,6 +228,81 @@ final class TranscriptEditorTextView: NSTextView {
 
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
     override var writablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { [] }
+
+    // MARK: - Editing
+
+    override func insertNewline(_ sender: Any?) {}
+    override func insertNewlineIgnoringFieldEditor(_ sender: Any?) {}
+    override func insertParagraphSeparator(_ sender: Any?) {}
+    override func insertLineBreak(_ sender: Any?) {}
+    override func paste(_ sender: Any?) {}
+    override func pasteAsPlainText(_ sender: Any?) {}
+    override func pasteAsRichText(_ sender: Any?) {}
+    override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool { false }
+
+    override func cut(_ sender: Any?) {
+        guard keepSelectionInParagraph() else { return }
+        copy(sender)
+        super.delete(sender)
+        endBurst(.cut)
+    }
+
+    override func delete(_ sender: Any?) {
+        guard keepSelectionInParagraph() else { return }
+        super.delete(sender)
+    }
+
+    override func deleteBackward(_ sender: Any?) {
+        guard keepSelectionInParagraph() else { return }
+        super.deleteBackward(sender)
+    }
+
+    override func deleteForward(_ sender: Any?) {
+        guard keepSelectionInParagraph() else { return }
+        super.deleteForward(sender)
+    }
+
+    private func keepSelectionInParagraph() -> Bool {
+        let selection = selectedRange()
+        guard selection.length > 0, let storage = textStorage else { return true }
+        let string = storage.string as NSString
+        let newline = string.rangeOfCharacter(from: .newlines, options: [], range: selection)
+        guard newline.location != NSNotFound else { return true }
+        let kept = NSRange(location: selection.location, length: newline.location - selection.location)
+        guard kept.length > 0 else { return false }
+        setSelectedRange(kept)
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        endBurst(.resignedKey)
+        return super.resignFirstResponder()
+    }
+
+    @objc func undo(_ sender: Any?) {
+        endBurst(.undo)
+        undoManager?.undo()
+    }
+
+    @objc func redo(_ sender: Any?) {
+        endBurst(.undo)
+        undoManager?.redo()
+    }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        guard let undoManager, item.action == #selector(undo(_:)) || item.action == #selector(redo(_:)) else {
+            return super.validateUserInterfaceItem(item)
+        }
+        let open = burstIsOpen()
+        if item.action == #selector(undo(_:)) {
+            (item as? NSMenuItem)?.title = open
+                ? undoManager.undoMenuTitle(forUndoActionName: String(localized: "Typing")) : undoManager.undoMenuItemTitle
+            return open || undoManager.canUndo
+        }
+        (item as? NSMenuItem)?.title = open ? undoManager.redoMenuTitle(forUndoActionName: "") : undoManager.redoMenuItemTitle
+        return !open && undoManager.canRedo
+    }
 
     override func copy(_ sender: Any?) {
         let selection = selectedRange()

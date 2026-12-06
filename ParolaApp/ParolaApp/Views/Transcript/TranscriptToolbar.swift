@@ -63,7 +63,7 @@ struct TranscriptEditToggle: View {
         }
         .toggleStyle(.button)
         .disabled(!model.isEditingTranscriptText && !model.canEditTranscriptText)
-        .help("Edit Transcript")
+        .help(model.transcriptEditLockReason.map { Text($0) } ?? Text("Edit Transcript"))
         .axLeaf("Toolbar.Transcript.Button.EditTranscript")
     }
 }
