@@ -24,7 +24,8 @@ public struct TranscriptTextRun: Sendable, Equatable {
 /// Brings the segments in line with text edited as paragraphs. Changed words are re-timed with `WordRealign`; a
 /// segment whose text is gone is deleted; a word left running across two segments merges them; a segment that runs
 /// across a new paragraph end is split there; paragraph breaks added or removed are stored in `paragraphBreak`; and
-/// in a transcript that shows speakers, a joined paragraph takes the speaker of its first segment.
+/// in a transcript that shows speakers, a joined paragraph takes the speaker of its first segment, except on segments
+/// with no speaker, which never open a turn of their own.
 public enum TranscriptTextReconcile {
     public enum Notice: Sendable, Equatable {
         /// The segments merged into the first id, which is the one that remains.
@@ -228,7 +229,8 @@ public enum TranscriptTextReconcile {
             for item in placed {
                 guard let index = position(of: item.id), let speaker = speakers[item.paragraph] else { continue }
                 let label = TranscriptParagraphRule.speakerLabel(for: speaker)
-                guard TranscriptParagraphRule.speakerLabel(for: segments[index].speaker) != label else { continue }
+                let own = TranscriptParagraphRule.speakerLabel(for: segments[index].speaker)
+                guard own != nil, own != label else { continue }
                 segments[index].speaker = speaker
                 if var words = segments[index].words, words.contains(where: { $0.speaker != nil }) {
                     for word in words.indices { words[word].speaker = speaker }

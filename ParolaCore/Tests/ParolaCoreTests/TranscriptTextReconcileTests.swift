@@ -116,6 +116,16 @@ struct TranscriptTextReconcileTests {
         #expect(Self.layout(outcome.segments, Self.twoVoices) == [[0, 1]])
     }
 
+    @Test("a segment with no speaker inside a turn keeps having none when its paragraph comes back unchanged")
+    func unlabelledSegmentKeepsNoSpeaker() {
+        let segments = [Self.timed(0, "one two", at: 0, speaker: "Ann"), Self.timed(1, "three four.", at: 2, speaker: nil),
+                        Self.timed(2, "five six.", at: 4, speaker: "Bo")]
+        #expect(Self.layout(segments, Self.twoVoices) == [[0, 1], [2]])
+        let runs = [Run(segmentID: 0, text: "one two", paragraph: 0, speaker: "Ann"),
+                    Run(segmentID: 1, text: " three four.", paragraph: 0, speaker: "Ann")]
+        #expect(TranscriptTextReconcile.apply(segments: segments, runs: runs, layout: Self.twoVoices) == nil)
+    }
+
     @Test("Return inside a timed segment splits it at the word's start and opens a paragraph")
     func returnSplitsTimed() throws {
         var segments = Self.paragraph
