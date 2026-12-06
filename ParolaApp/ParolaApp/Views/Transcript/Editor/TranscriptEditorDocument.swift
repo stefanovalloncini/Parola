@@ -30,6 +30,22 @@ struct TranscriptEditorParagraph: Hashable, Sendable {
     }
 }
 
+struct TranscriptEditorCursor: Sendable, Equatable {
+    var walker: TranscriptParagraphBuilder.Walker
+    var turnSpeaker: String?
+    var shownLabel: String?
+    var segment: Int
+
+    func walksOn(like other: TranscriptEditorCursor) -> Bool {
+        walker == other.walker && turnSpeaker == other.turnSpeaker && shownLabel == other.shownLabel
+    }
+}
+
+struct TranscriptEditorLayout: Sendable {
+    var paragraphs: [TranscriptEditorParagraph] = []
+    var cursors: [TranscriptEditorCursor] = []
+}
+
 final class TranscriptEditorHeadingMark: NSObject, Sendable {
     let label: String?
     let showsLine: Bool
@@ -104,36 +120,120 @@ enum TranscriptEditorDocument {
         options: TranscriptParagraphBuilder.Options,
         chapterOpenings: [TranscriptSegment.ID: [Chapter.ID]] = [:]
     ) -> [TranscriptEditorParagraph] {
-        var walker = TranscriptParagraphBuilder.Walker(options: options)
-        var out: [TranscriptEditorParagraph] = []
-        var turnSpeaker: String?
-        var shownLabel: String?
-        for segment in segments {
+        layout(segments: segments, options: options, chapterOpenings: chapterOpenings).paragraphs
+    }
+
+    nonisolated static func layout(
+        segments: [TranscriptSegment],
+        options: TranscriptParagraphBuilder.Options,
+        chapterOpenings: [TranscriptSegment.ID: [Chapter.ID]] = [:]
+    ) -> TranscriptEditorLayout {
+        let start = TranscriptEditorCursor(walker: .init(options: options), segment: 0)
+        let walked = walk(segments, from: start, options: options, chapterOpenings: chapterOpenings).layout
+        return placeholding(walked, segments: segments, options: options)
+    }
+
+    nonisolated static func placeholding(
+        _ layout: TranscriptEditorLayout, segments: [TranscriptSegment], options: TranscriptParagraphBuilder.Options
+    ) -> TranscriptEditorLayout {
+        guard layout.paragraphs.isEmpty, let first = segments.first else { return layout }
+        return TranscriptEditorLayout(
+            paragraphs: [TranscriptEditorParagraph(
+                opening: nil, pieces: [.init(id: first.id, text: "")], speaker: nil, start: first.start, heading: nil, chapterIDs: []
+            )],
+            cursors: [TranscriptEditorCursor(walker: .init(options: options), segment: 0)]
+        )
+    }
+
+    struct Relaid {
+        let layout: TranscriptEditorLayout
+        let old: Range<Int>
+        let new: Range<Int>
+    }
+
+    // Walks from the first paragraph of `span` until the walk is back in step with the old layout past the edit.
+    nonisolated static func relaid(
+        _ old: TranscriptEditorLayout, from oldSegments: [TranscriptSegment], to segments: [TranscriptSegment],
+        span: ClosedRange<Int>, options: TranscriptParagraphBuilder.Options, chapterOpenings: [TranscriptSegment.ID: [Chapter.ID]]
+    ) -> Relaid? {
+        let low = span.lowerBound
+        guard old.cursors.count == old.paragraphs.count, span.upperBound < old.paragraphs.count else { return nil }
+        let start = old.cursors[low]
+        let windowEnd = span.upperBound + 1 < old.cursors.count ? old.cursors[span.upperBound + 1].segment : oldSegments.count
+        let shift = segments.count - oldSegments.count
+        let suffix = min(windowEnd + 1, oldSegments.count)
+        guard start.segment <= segments.count, suffix + shift >= start.segment, suffix + shift <= segments.count,
+              segments[..<start.segment].elementsEqual(oldSegments[..<start.segment]),
+              segments[(suffix + shift)...].elementsEqual(oldSegments[suffix...]) else { return nil }
+        let walked = walk(segments, from: start, options: options, chapterOpenings: chapterOpenings) { index, cursor in
+            let oldIndex = index - shift
+            guard oldIndex > windowEnd, let paragraph = paragraph(startingAt: oldIndex, in: old.cursors) else { return nil }
+            return cursor.walksOn(like: old.cursors[paragraph]) ? paragraph : nil
+        }
+        guard low == 0 || walked.layout.paragraphs.first?.opening != nil else { return nil }
+        let resumed = walked.stoppedAt ?? old.paragraphs.count
+        if low == 0, resumed == old.paragraphs.count, walked.layout.paragraphs.isEmpty {
+            let placeholder = placeholding(walked.layout, segments: segments, options: options)
+            return Relaid(layout: placeholder, old: 0..<resumed, new: 0..<placeholder.paragraphs.count)
+        }
+        var layout = TranscriptEditorLayout()
+        layout.paragraphs = Array(old.paragraphs[..<low]) + walked.layout.paragraphs + old.paragraphs[resumed...]
+        layout.cursors = Array(old.cursors[..<low]) + walked.layout.cursors + old.cursors[resumed...].map {
+            var cursor = $0
+            cursor.segment += shift
+            return cursor
+        }
+        return Relaid(layout: layout, old: low..<resumed, new: low..<(low + walked.layout.paragraphs.count))
+    }
+
+    private nonisolated static func paragraph(startingAt segment: Int, in cursors: [TranscriptEditorCursor]) -> Int? {
+        var low = 0
+        var high = cursors.count - 1
+        while low <= high {
+            let mid = (low + high) / 2
+            if cursors[mid].segment == segment { return mid }
+            if cursors[mid].segment < segment { low = mid + 1 } else { high = mid - 1 }
+        }
+        return nil
+    }
+
+    private nonisolated static func walk(
+        _ segments: [TranscriptSegment], from start: TranscriptEditorCursor, options: TranscriptParagraphBuilder.Options,
+        chapterOpenings: [TranscriptSegment.ID: [Chapter.ID]], stop: (Int, TranscriptEditorCursor) -> Int? = { _, _ in nil }
+    ) -> (layout: TranscriptEditorLayout, stoppedAt: Int?) {
+        var cursor = start
+        var out = TranscriptEditorLayout()
+        for index in segments.indices[min(start.segment, segments.count)...] {
+            let segment = segments[index]
             let body = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !body.isEmpty else { continue }
-            let opening = walker.next(segment)
-            if out.isEmpty || opening != nil {
+            cursor.segment = index
+            if !out.paragraphs.isEmpty, let paragraph = stop(index, cursor) { return (out, paragraph) }
+            let before = cursor
+            let opening = cursor.walker.next(segment)
+            if out.paragraphs.isEmpty || opening != nil {
                 var heading: TranscriptEditorParagraph.Heading?
                 switch opening {
                 case .turn:
-                    shownLabel = TranscriptParagraphRule.speakerLabel(for: segment.speaker)
-                    turnSpeaker = segment.speaker
-                    heading = .init(label: shownLabel)
+                    cursor.shownLabel = TranscriptParagraphRule.speakerLabel(for: segment.speaker)
+                    cursor.turnSpeaker = segment.speaker
+                    heading = .init(label: cursor.shownLabel)
                 case .chapter:
-                    heading = .init(label: options.showsSpeakers ? shownLabel : nil)
+                    heading = .init(label: options.showsSpeakers ? cursor.shownLabel : nil)
                 case .voice:
                     heading = .init(label: nil)
                 case .cap, .pause, nil:
                     heading = nil
                 }
-                out.append(TranscriptEditorParagraph(
-                    opening: opening, pieces: [], speaker: turnSpeaker, start: segment.start,
+                out.cursors.append(before)
+                out.paragraphs.append(TranscriptEditorParagraph(
+                    opening: opening, pieces: [], speaker: cursor.turnSpeaker, start: segment.start,
                     heading: heading, chapterIDs: chapterOpenings[segment.id] ?? []
                 ))
             }
-            out[out.count - 1].pieces.append(.init(id: segment.id, text: body))
+            out.paragraphs[out.paragraphs.count - 1].pieces.append(.init(id: segment.id, text: body))
         }
-        return out
+        return (out, nil)
     }
 
     nonisolated static func attributed(_ paragraph: TranscriptEditorParagraph, style: TranscriptEditorStyle) -> NSAttributedString {
@@ -218,24 +318,6 @@ enum TranscriptEditorDocument {
         return runs
     }
 
-    nonisolated static func estimatedRanges(
-        _ paragraphs: [TranscriptEditorParagraph], segments: [TranscriptSegment.ID: TranscriptSegment]
-    ) -> [NSRange] {
-        var ranges: [NSRange] = []
-        var location = 0
-        for paragraph in paragraphs {
-            for (index, piece) in paragraph.pieces.enumerated() {
-                if index > 0 { location += 1 }
-                if let words = segments[piece.id]?.words, words.contains(where: { $0.estimated == true }) {
-                    ranges += estimatedRuns(in: piece.text, words: words).map { NSRange(location: location + $0.location, length: $0.length) }
-                }
-                location += piece.text.utf16.count
-            }
-            location += 1
-        }
-        return ranges
-    }
-
     nonisolated static func estimatedRuns(in text: String, words: [WordTiming]) -> [NSRange] {
         let tokens = tokenRanges(text as NSString)
         guard tokens.count == words.count else {
@@ -272,10 +354,10 @@ enum TranscriptEditorDocument {
     }
 
     nonisolated static func matchRanges(
-        _ matches: [TranscriptMatch], segments: [TranscriptSegment.ID: TranscriptSegment], ranges: [TranscriptSegment.ID: NSRange]
+        _ matches: [TranscriptMatch], segments: [TranscriptSegment.ID: TranscriptSegment], ranges: (TranscriptSegment.ID) -> NSRange?
     ) -> [(id: TranscriptMatch.ID, range: NSRange)] {
         matches.compactMap { match in
-            guard let text = segments[match.segmentID]?.text, let run = ranges[match.segmentID] else { return nil }
+            guard let text = segments[match.segmentID]?.text, let run = ranges(match.segmentID) else { return nil }
             let raw = text as NSString
             let body = text.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count
             var leading = 0

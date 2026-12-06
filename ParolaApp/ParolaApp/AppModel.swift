@@ -3487,6 +3487,7 @@ final class AppModel {
         Task { [weak self] in
             await self?.refreshDictationTriggerPrompts()
         }
+        observeTranscriptEditorDefault()
     }
 
     convenience init(
@@ -7724,7 +7725,8 @@ final class AppModel {
     }
     @ObservationIgnored var transcriptTextFlush: TranscriptTextFlush?
     /// Edit mode is offered only when this hidden default is on.
-    @ObservationIgnored lazy var transcriptEditorEnabled = defaults.bool(forKey: Self.transcriptEditorEnabledKey)
+    var transcriptEditorEnabled = false
+    @ObservationIgnored var transcriptEditorObserver: DefaultsKeyObserver?
     nonisolated static let transcriptEditorEnabledKey = "transcriptEditorEnabled"
     var transcriptSpellingChoice: Bool?
 

@@ -140,7 +140,7 @@ struct TranscriptEditorDocumentTests {
         let stale = TranscriptMatch(segmentID: 2, range: 14..<40)
         let mapped = TranscriptEditorDocument.matchRanges(
             [forMatch, here, stale], segments: TranscriptEditorController.index(segments),
-            ranges: TranscriptEditorDocument.segmentRanges(paragraphs)
+            ranges: { TranscriptEditorDocument.segmentRanges(paragraphs)[$0] }
         )
         #expect(mapped.map(\.id) == [forMatch.id, here.id])
         #expect(mapped.map { string.substring(with: $0.range) } == ["for", "here"])
@@ -159,6 +159,45 @@ struct TranscriptEditorDocumentTests {
         ])
         #expect(TranscriptEditorDocument.estimatedRuns(in: text, words: words([true, true])) == [NSRange(location: 0, length: 20)])
         #expect(TranscriptEditorDocument.estimatedRuns(in: text, words: words([true, false])).isEmpty)
+    }
+
+    private static func runs(_ paragraphs: ArraySlice<TranscriptEditorParagraph>, numbered: (Int) -> Int = { $0 }) -> [TranscriptTextRun] {
+        paragraphs.enumerated().flatMap { offset, paragraph in
+            paragraph.pieces.enumerated().map { index, piece in
+                TranscriptTextRun(segmentID: piece.id, text: (index > 0 ? " " : "") + piece.text, paragraph: numbered(offset), speaker: paragraph.speaker)
+            }
+        }
+    }
+
+    @Test("laying out again around an edit gives what a full layout gives", arguments: [false, true])
+    func relaid(showsSpeakers: Bool) throws {
+        let options = TranscriptParagraphBuilder.Options(showsSpeakers: showsSpeakers)
+        let segments = TranscriptEditorSpeedTests.twoHours(count: 160)
+        let old = TranscriptEditorDocument.layout(segments: segments, options: options)
+        let k = old.paragraphs.count / 2
+        try #require(old.paragraphs.count > 8)
+        var typed = Self.runs(old.paragraphs[k...k])
+        typed[0].text += " extra"
+        var split = Self.runs(old.paragraphs[k...k], numbered: { _ in 1 })
+        let first = split.removeFirst()
+        let cut = first.text.firstIndex(of: " ") ?? first.text.endIndex
+        split.insert(contentsOf: [
+            TranscriptTextRun(segmentID: first.segmentID, text: String(first.text[..<cut]), paragraph: 0, speaker: first.speaker),
+            TranscriptTextRun(segmentID: first.segmentID, text: String(first.text[cut...]), paragraph: 1, speaker: first.speaker),
+        ], at: 0)
+        let joined = Self.runs(old.paragraphs[k...(k + 1)], numbered: { _ in 0 })
+        let emptied = old.paragraphs[k].pieces.map { TranscriptTextRun(segmentID: $0.id, text: "", paragraph: 0) }
+            + Self.runs(old.paragraphs[(k + 1)...(k + 1)])
+        for (runs, span) in [(typed, k...k), (split, k...k), (joined, k...(k + 1)), (emptied, k...(k + 1))] {
+            let outcome = try #require(TranscriptTextReconcile.apply(segments: segments, runs: runs, layout: options))
+            let full = TranscriptEditorDocument.layout(segments: outcome.segments, options: options)
+            let relaid = try #require(TranscriptEditorDocument.relaid(
+                old, from: segments, to: outcome.segments, span: span, options: options, chapterOpenings: [:]
+            ))
+            #expect(relaid.layout.paragraphs == full.paragraphs)
+            #expect(relaid.layout.cursors == full.cursors)
+            #expect(relaid.old.upperBound < old.paragraphs.count)
+        }
     }
 }
 

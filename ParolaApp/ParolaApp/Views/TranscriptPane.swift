@@ -382,7 +382,7 @@ struct TranscriptPane: View {
         case .chat:
             ChatPane()
         case .transcript:
-            if model.transcriptIsEmpty {
+            if model.transcriptIsEmpty, !model.isEditingTranscriptText {
                 EmptyTranscriptPane()
             } else {
                 Group {

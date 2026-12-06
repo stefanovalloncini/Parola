@@ -202,7 +202,8 @@ final class TranscriptEditorTextView: NSTextView {
 
     private(set) var defaults: UserDefaults = .standard
     var spellingToggled: (Bool) -> Void = { _ in }
-    var estimatedRanges: [NSRange] = []
+    var estimatedRanges: (NSRange) -> [NSRange] = { _ in [] }
+    var turns: () -> [TranscriptEditorTurn] = { [] }
 
     static func make(defaults: UserDefaults = .standard) -> TranscriptEditorTextView {
         let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
@@ -228,7 +229,7 @@ final class TranscriptEditorTextView: NSTextView {
         view.usesFontPanel = false
         view.usesRuler = false
         view.allowsUndo = false
-        view.writingToolsBehavior = .default
+        view.writingToolsBehavior = .limited
         view.allowedWritingToolsResultOptions = [.plainText]
         view.defaults = defaults
         view.checksSpelling(defaults.bool(forKey: spellCheckKey))
@@ -271,7 +272,7 @@ final class TranscriptEditorTextView: NSTextView {
 
     override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
         guard let text = super.accessibilityAttributedString(for: range) else { return nil }
-        let hits = estimatedRanges.map { NSIntersectionRange($0, range) }.filter { $0.length > 0 }
+        let hits = estimatedRanges(range).map { NSIntersectionRange($0, range) }.filter { $0.length > 0 }
         guard !hits.isEmpty else { return text }
         let marked = NSMutableAttributedString(attributedString: text)
         let note: [[NSAccessibility.AnnotationAttributeKey: Any]] = [[.label: String(localized: "Approximate timing")]]
@@ -279,6 +280,27 @@ final class TranscriptEditorTextView: NSTextView {
             marked.addAttribute(.accessibilityAnnotationTextAttribute, value: note, range: NSRange(location: hit.location - range.location, length: hit.length))
         }
         return marked
+    }
+
+    override func accessibilityCustomRotors() -> [NSAccessibilityCustomRotor] {
+        [NSAccessibilityCustomRotor(label: String(localized: "Speaker turns"), itemSearchDelegate: self)]
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        let groups = menuGroups(at: selectedRange().location, keepsSelection: true)
+        let items = Array(groups.joined())
+        guard !items.isEmpty else { return nil }
+        let menu = NSHostingMenu(rootView: MenuActionGroups(groups: groups))
+        menu.update()
+        let titles = menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+        guard titles.count == items.count else { return nil }
+        return zip(titles, items).compactMap { title, item in
+            guard item.isEnabled() else { return nil }
+            return NSAccessibilityCustomAction(name: title) {
+                item.performFromAccessibility()
+                return true
+            }
+        }
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -432,6 +454,16 @@ final class TranscriptEditorTextView: NSTextView {
 
     // MARK: - Clicks
 
+    override func mouseMoved(with event: NSEvent) {
+        guard headingHit(at: convert(event.locationInWindow, from: nil)) != nil else { return super.mouseMoved(with: event) }
+        NSCursor.pointingHand.set()
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        guard headingHit(at: convert(event.locationInWindow, from: nil)) != nil else { return super.cursorUpdate(with: event) }
+        NSCursor.pointingHand.set()
+    }
+
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         if event.clickCount == 1, let hit = headingHit(at: point) {
@@ -493,10 +525,18 @@ final class TranscriptEditorTextView: NSTextView {
 
     override func menu(for event: NSEvent) -> NSMenu? {
         let point = convert(event.locationInWindow, from: nil)
-        let index = characterIndexForInsertion(at: point)
+        let groups = menuGroups(at: characterIndexForInsertion(at: point), keepsSelection: false)
+        guard groups.contains(where: { !$0.isEmpty }) else { return nil }
+        let menu = NSHostingMenu(rootView: MenuActionGroups(groups: groups).menuIcons())
+        menu.allowsContextMenuPlugIns = false
+        menu.automaticallyInsertsWritingToolsItems = true
+        return menu
+    }
+
+    func menuGroups(at index: Int, keepsSelection: Bool) -> [[MenuActionItem]] {
         let selection = selectedRange()
-        let inSelection = selection.length > 0 && NSLocationInRange(index, selection)
-        if !inSelection { setSelectedRange(NSRange(location: index, length: 0)) }
+        let inSelection = selection.length > 0 && (keepsSelection || NSLocationInRange(index, selection))
+        if !inSelection, !keepsSelection { setSelectedRange(NSRange(location: index, length: 0)) }
         let at = inSelection ? selection.location : index
         let id = segmentID(atCharacter: at)
         let selected = selectedText
@@ -507,12 +547,7 @@ final class TranscriptEditorTextView: NSTextView {
         )
         var ids: Set<TranscriptSegment.ID> = id.map { [$0] } ?? []
         if inSelection, let storage = textStorage { ids = TranscriptEditorBurst.ids(in: storage, range: selection) }
-        let groups = handlers.menu(context, id, ids)
-        guard groups.contains(where: { !$0.isEmpty }) else { return nil }
-        let menu = NSHostingMenu(rootView: MenuActionGroups(groups: groups).menuIcons())
-        menu.allowsContextMenuPlugIns = false
-        menu.automaticallyInsertsWritingToolsItems = true
-        return menu
+        return handlers.menu(context, id, ids)
     }
 
     var selectedText: String? {
@@ -525,5 +560,28 @@ final class TranscriptEditorTextView: NSTextView {
         let selection = selectedRange()
         guard selection.length > 0 else { return }
         showDefinition(for: nil, range: selection, options: nil, baselineOriginProvider: nil)
+    }
+}
+
+extension TranscriptEditorTextView: @MainActor NSAccessibilityCustomRotorItemSearchDelegate {
+    func rotor(_ rotor: NSAccessibilityCustomRotor, resultFor search: NSAccessibilityCustomRotor.SearchParameters) -> NSAccessibilityCustomRotor.ItemResult? {
+        let from = search.currentItem?.targetRange.location ?? selectedRange().location
+        let hasCurrent = search.currentItem != nil
+        guard let turn = Self.turn(in: turns(), from: from, hasCurrent: hasCurrent, forward: search.searchDirection == .next, filter: search.filterString)
+        else { return nil }
+        let result = NSAccessibilityCustomRotor.ItemResult(targetElement: self)
+        result.targetRange = turn.range
+        result.customLabel = turn.label
+        return result
+    }
+
+    nonisolated static func turn(
+        in turns: [TranscriptEditorTurn], from location: Int, hasCurrent: Bool, forward: Bool, filter: String
+    ) -> TranscriptEditorTurn? {
+        let matching = filter.isEmpty ? turns : turns.filter { $0.label.localizedCaseInsensitiveContains(filter) }
+        if forward {
+            return matching.first { hasCurrent ? $0.range.location > location : $0.range.location >= location }
+        }
+        return matching.last { $0.range.location < location }
     }
 }

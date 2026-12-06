@@ -12,6 +12,23 @@ enum TranscriptEditorPatch {
     }
 
     nonisolated static func hunks<Paragraph: Hashable>(from old: [Paragraph], to new: [Paragraph]) -> [Hunk] {
+        var prefix = 0
+        while prefix < old.count, prefix < new.count, old[prefix] == new[prefix] { prefix += 1 }
+        var suffix = 0
+        while suffix < old.count - prefix, suffix < new.count - prefix, old[old.count - 1 - suffix] == new[new.count - 1 - suffix] { suffix += 1 }
+        guard prefix < old.count - suffix || prefix < new.count - suffix else { return [] }
+        return middleHunks(from: old[prefix..<(old.count - suffix)], to: new[prefix..<(new.count - suffix)]).map {
+            Hunk(old: ($0.old.lowerBound + prefix)..<($0.old.upperBound + prefix), new: ($0.new.lowerBound + prefix)..<($0.new.upperBound + prefix))
+        }
+    }
+
+    nonisolated static func visible(_ text: String) -> String {
+        String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }.map(Character.init))
+    }
+
+    private nonisolated static func middleHunks<Paragraph: Hashable>(from oldSlice: ArraySlice<Paragraph>, to newSlice: ArraySlice<Paragraph>) -> [Hunk] {
+        let old = Array(oldSlice)
+        let new = Array(newSlice)
         let difference = new.difference(from: old)
         guard !difference.isEmpty else { return [] }
         var removed = Set<Int>()
