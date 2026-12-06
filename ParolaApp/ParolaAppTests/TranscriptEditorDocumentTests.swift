@@ -20,7 +20,6 @@ struct TranscriptEditorDocumentTests {
         return TranscriptSegment(id: id, start: start, end: start + Double(tokens.count) * 0.4, text: text, speaker: speaker, words: words)
     }
 
-    /// Two voices, a segment with no speaker inside Ann's turn, a pause inside Bo's turn, and a blank segment.
     private static let twoVoices = [
         segment(0, "Hello there", at: 0, "Ann"),
         segment(1, " and welcome. ", at: 1, nil),

@@ -2,7 +2,6 @@ import AppKit
 import ParolaCore
 import SwiftUI
 
-/// What the editor's text is built from; a new key rebuilds the paragraphs and patches the ones that differ.
 struct TranscriptEditorSource {
     struct Key: Equatable {
         let entryID: LibraryEntry.ID?
@@ -20,7 +19,6 @@ struct TranscriptEditorSource {
     var key: Key { Key(entryID: entryID, version: version, options: options, openings: openings) }
 }
 
-/// What the headings and margin draw that the text does not hold; a change redraws them without touching the text.
 struct TranscriptEditorDecorInputs: Equatable {
     var favorites: Set<TranscriptSegment.ID>
     var chapters: [Chapter]
@@ -35,7 +33,6 @@ struct TranscriptEditorDecorInputs: Equatable {
     }
 }
 
-/// The editor's text view and the paragraphs its storage mirrors.
 @MainActor
 final class TranscriptEditorController: NSObject {
     let scrollView: NSScrollView
@@ -43,9 +40,7 @@ final class TranscriptEditorController: NSObject {
 
     private(set) var paragraphs: [TranscriptEditorParagraph] = []
     private var starts: [Int] = [0]
-    /// Each segment's characters in the storage, the space before it included.
     private(set) var segmentRanges: [TranscriptSegment.ID: NSRange] = [:]
-    /// The layout the storage was built with; the reconcile needs the same one.
     private(set) var layoutOptions = TranscriptParagraphBuilder.Options(showsSpeakers: false)
     private var builtKey: TranscriptEditorSource.Key?
     private var pendingKey: TranscriptEditorSource.Key?
@@ -106,7 +101,6 @@ final class TranscriptEditorController: NSObject {
         }
     }
 
-    /// Built off the main actor for a long transcript; the text is made only for a fresh load, a patch makes its own.
     private struct Built: @unchecked Sendable {
         // The attributed string is made once and never mutated after.
         let paragraphs: [TranscriptEditorParagraph]
@@ -139,7 +133,6 @@ final class TranscriptEditorController: NSObject {
         highlight(currentSegmentID)
     }
 
-    /// Replaces only the paragraphs that differ; the selection and the scroll stay where they were.
     private func patch(to next: [TranscriptEditorParagraph], style: TranscriptEditorStyle) {
         guard let storage else { return }
         let hunks = TranscriptEditorPatch.hunks(from: paragraphs, to: next)
@@ -167,7 +160,6 @@ final class TranscriptEditorController: NSObject {
         scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 
-    /// New fonts or gaps over the same characters, so the selection holds.
     private func restyle() {
         guard let storage, let style else { return }
         let fresh = TranscriptEditorDocument.attributed(paragraphs, style: style)
@@ -187,7 +179,7 @@ final class TranscriptEditorController: NSObject {
         placeTop()
     }
 
-    /// TextKit keeps no gap above the first paragraph, so its heading is drawn in the inset.
+    // TextKit keeps no gap above the first paragraph, so its heading is drawn in the inset.
     private func placeTop() {
         guard let style else { return }
         textView.topInset = DS.Spacing.large + (paragraphs.first.map(style.spacingBefore) ?? 0)
@@ -233,7 +225,6 @@ final class TranscriptEditorController: NSObject {
 
     // MARK: - Reading back
 
-    /// The runs of every paragraph `range` touches, whole paragraphs only, as the reconcile takes them.
     func runs(touching range: NSRange) -> [TranscriptTextRun] {
         guard let storage, storage.length > 0 else { return [] }
         let string = storage.string as NSString
@@ -242,14 +233,12 @@ final class TranscriptEditorController: NSObject {
         return TranscriptEditorDocument.runs(of: storage, in: whole)
     }
 
-    /// A paragraph's text with its speaker on the first line, for Copy Turn.
     func turnText(containing id: TranscriptSegment.ID) -> String {
         guard let paragraph = paragraphs.first(where: { $0.pieces.contains { $0.id == id } }) else { return "" }
         let body = paragraph.pieces.map(\.text).joined(separator: " ")
         return paragraph.heading?.label.map { $0 + "\n" + body } ?? body
     }
 
-    /// A rectangle in the text view, in the scroll view's top-left space as SwiftUI places things.
     func hostRect(_ rect: CGRect) -> CGRect {
         let converted = textView.convert(rect, to: scrollView)
         guard !scrollView.isFlipped else { return converted }
@@ -307,14 +296,12 @@ extension TranscriptEditorController: NSTextLayoutManagerDelegate {
     }
 }
 
-/// What the pane does with heading clicks, ⌥-clicks and the right-click menu, which also gets the paragraph's text.
 struct TranscriptEditorActions {
     var heading: (TranscriptEditorHeadingHit) -> Void
     var seek: (TranscriptSegment.ID) -> Void
     var menu: (TranscriptTextMenuContext, TranscriptSegment.ID?, String) -> [[MenuActionItem]]
 }
 
-/// The transcript as one text in an `NSTextView`, read-only for now; the reading view's fonts, column and colours.
 struct TranscriptEditorView: NSViewRepresentable {
     let source: TranscriptEditorSource
     let style: TranscriptEditorStyle
@@ -356,7 +343,6 @@ struct TranscriptEditorView: NSViewRepresentable {
     }
 }
 
-/// Edit mode's pane: the editor in place of the paragraphs, with the turn headings' popover and rename alert.
 struct TranscriptEditorPane: View {
     let host: TranscriptHost
 

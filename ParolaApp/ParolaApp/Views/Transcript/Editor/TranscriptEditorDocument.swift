@@ -8,7 +8,6 @@ extension NSAttributedString.Key {
     static let parolaHeading = NSAttributedString.Key("ParolaHeading")
 }
 
-/// One paragraph of the editor's text: the segments it holds, the turn it belongs to and what opens it.
 struct TranscriptEditorParagraph: Hashable, Sendable {
     struct Piece: Hashable, Sendable {
         let id: TranscriptSegment.ID
@@ -17,10 +16,8 @@ struct TranscriptEditorParagraph: Hashable, Sendable {
 
     var opening: TranscriptParagraphBuilder.Opening?
     var pieces: [Piece]
-    /// The raw label of the turn, set only while speakers are shown.
     var speaker: String?
     var start: Double
-    /// Set when the paragraph opens a turn, a chapter or a one-voice paragraph; the label is nil for a time-only line.
     var heading: Heading?
     var chapterIDs: [Chapter.ID]
 
@@ -28,13 +25,11 @@ struct TranscriptEditorParagraph: Hashable, Sendable {
         let label: String?
     }
 
-    /// The characters this paragraph takes in the storage, its newline included.
     var length: Int {
         pieces.enumerated().reduce(1) { sum, item in sum + (item.offset > 0 ? 1 : 0) + item.element.text.utf16.count }
     }
 }
 
-/// What a paragraph's heading draws above its text; drawn, never typed, so the caret can't reach it.
 final class TranscriptEditorHeadingMark: NSObject, Sendable {
     let label: String?
     let showsLine: Bool
@@ -60,7 +55,6 @@ final class TranscriptEditorHeadingMark: NSObject, Sendable {
     }
 }
 
-/// The fonts, ink and gaps the editor's text and headings are laid out with, resolved on the main actor.
 // NSFont is immutable and safe to read from any thread; it only lacks the annotation.
 struct TranscriptEditorStyle: Equatable, @unchecked Sendable {
     var font: NSFont
@@ -88,10 +82,8 @@ struct TranscriptEditorStyle: Equatable, @unchecked Sendable {
         return heading.label != nil || timestampsShown
     }
 
-    /// The room above a chapter title, the title and the gap below it.
     var chapterBlock: CGFloat { turnGap + chapterLine + 2 * tight }
 
-    /// The gap above a paragraph's first line, which holds its heading.
     func spacingBefore(_ paragraph: TranscriptEditorParagraph) -> CGFloat {
         let line = showsLine(paragraph.heading)
         if line || !paragraph.chapterIDs.isEmpty {
@@ -106,9 +98,7 @@ struct TranscriptEditorStyle: Equatable, @unchecked Sendable {
     }
 }
 
-/// The editor's text built from the transcript, and read back into runs for the reconcile.
 enum TranscriptEditorDocument {
-    /// The paragraphs `TranscriptParagraphBuilder` makes, with the turn, heading and chapters each one shows.
     nonisolated static func paragraphs(
         segments: [TranscriptSegment],
         options: TranscriptParagraphBuilder.Options,
@@ -146,8 +136,6 @@ enum TranscriptEditorDocument {
         return out
     }
 
-    /// One paragraph's characters: segments joined by one space, each segment's id on its characters and the space before
-    /// it, the newline carrying the last segment's id, and the turn's speaker, start and heading on the whole paragraph.
     nonisolated static func attributed(_ paragraph: TranscriptEditorParagraph, style: TranscriptEditorStyle) -> NSAttributedString {
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineSpacing = style.leading
@@ -182,7 +170,6 @@ enum TranscriptEditorDocument {
         return out
     }
 
-    /// Where each paragraph starts in the storage, with the storage's length last.
     nonisolated static func paragraphStarts(_ paragraphs: [TranscriptEditorParagraph]) -> [Int] {
         var starts = [0]
         starts.reserveCapacity(paragraphs.count + 1)
@@ -190,7 +177,6 @@ enum TranscriptEditorDocument {
         return starts
     }
 
-    /// Each segment's characters in the storage, the space before it included.
     nonisolated static func segmentRanges(_ paragraphs: [TranscriptEditorParagraph]) -> [TranscriptSegment.ID: NSRange] {
         var ranges: [TranscriptSegment.ID: NSRange] = [:]
         var location = 0
@@ -205,7 +191,6 @@ enum TranscriptEditorDocument {
         return ranges
     }
 
-    /// The storage as the reconcile reads it: one run per stretch of one segment's characters inside one paragraph.
     nonisolated static func runs(of text: NSAttributedString, in range: NSRange? = nil) -> [TranscriptTextRun] {
         let string = text.string as NSString
         let whole = range ?? NSRange(location: 0, length: text.length)

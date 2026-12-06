@@ -1,20 +1,16 @@
 import Foundation
 
-/// Which paragraphs of the editor's text to replace when the transcript changes under it, so the rest stays as laid out.
 enum TranscriptEditorPatch {
-    /// Old paragraphs `old` give way to new paragraphs `new`.
     struct Hunk: Equatable, Sendable {
         let old: Range<Int>
         let new: Range<Int>
     }
 
-    /// One storage replacement: `range` in the old text takes the new paragraphs `paragraphs`.
     struct Replacement: Equatable, Sendable {
         let range: NSRange
         let paragraphs: Range<Int>
     }
 
-    /// The runs of paragraphs that differ, in order; equal paragraphs on both sides are left out.
     nonisolated static func hunks<Paragraph: Hashable>(from old: [Paragraph], to new: [Paragraph]) -> [Hunk] {
         let difference = new.difference(from: old)
         guard !difference.isEmpty else { return [] }
@@ -46,7 +42,6 @@ enum TranscriptEditorPatch {
         return hunks
     }
 
-    /// The hunks as storage ranges, from the paragraph starts `TranscriptEditorDocument.paragraphStarts` gives.
     nonisolated static func replacements(_ hunks: [Hunk], oldStarts: [Int]) -> [Replacement] {
         hunks.map { hunk in
             let location = oldStarts[hunk.old.lowerBound]
@@ -57,8 +52,6 @@ enum TranscriptEditorPatch {
         }
     }
 
-    /// Where a caret at `location` in the old text sits once the hunks are applied: past a hunk it shifts by the hunk's
-    /// change in length, inside one it goes to the start of that hunk's new text.
     nonisolated static func mapped(_ location: Int, through hunks: [Hunk], oldStarts: [Int], newStarts: [Int]) -> Int {
         var shift = 0
         for hunk in hunks {

@@ -2,7 +2,6 @@ import AppKit
 import ParolaCore
 import SwiftUI
 
-/// What one paragraph's heading and margin draw, resolved when TextKit asks for the paragraph's layout.
 struct TranscriptEditorDecor {
     struct ChapterLine {
         let id: Chapter.ID
@@ -15,7 +14,6 @@ struct TranscriptEditorDecor {
     var labelColor: NSColor = .labelColor
     var time: String?
     var showsLine = false
-    /// Where each favourite segment's first letter sits in the paragraph.
     var starOffsets: [Int] = []
     var look: Look
 
@@ -37,7 +35,6 @@ struct TranscriptEditorDecor {
     static let starGutter: CGFloat = 22
     static let headingGap: CGFloat = DS.Spacing.small
 
-    /// Where each part of the heading sits, above `textTop`, the top of the paragraph's first line.
     func geometry(textTop: CGFloat, width: CGFloat) -> Geometry {
         let style = look.style
         var geometry = Geometry()
@@ -116,11 +113,9 @@ struct TranscriptEditorDecor {
     }
 }
 
-/// A paragraph's layout that also draws its heading in the gap above its first line and favourite stars in the margin.
 final class TranscriptEditorFragment: NSTextLayoutFragment {
     nonisolated(unsafe) var decor: TranscriptEditorDecor?
 
-    /// The top of the first line, in the fragment's own space.
     var textTop: CGFloat { textLineFragments.first?.typographicBounds.minY ?? 0 }
 
     override var renderingSurfaceBounds: CGRect {
@@ -151,11 +146,9 @@ final class TranscriptEditorFragment: NSTextLayoutFragment {
 }
 
 extension TranscriptEditorStyle {
-    /// The tallest heading a paragraph can draw above its first line, as far as drawing needs to reach.
     var spacingBand: CGFloat { turnGap + 4 * chapterBlock + labelLine + tight }
 }
 
-/// What a click on a heading reached.
 enum TranscriptEditorHeadingHit: Equatable {
     case speaker(label: String, rect: CGRect)
     case turnTime(segmentID: TranscriptSegment.ID)
@@ -168,7 +161,6 @@ struct TranscriptEditorHandlers {
     var menu: (TranscriptTextMenuContext, TranscriptSegment.ID?) -> [[MenuActionItem]] = { _, _ in [] }
 }
 
-/// The transcript as one text on TextKit 2; headings are drawn in the gaps above paragraphs, never typed.
 final class TranscriptEditorTextView: NSTextView {
     var handlers = TranscriptEditorHandlers()
 
@@ -226,7 +218,6 @@ final class TranscriptEditorTextView: NSTextView {
         if widthChanged { placeColumn() }
     }
 
-    /// Centres a column `columnWidth` wide, with room on its left for the stars.
     private func placeColumn() {
         let side = max(DS.Spacing.large + TranscriptEditorDecor.starGutter, ((bounds.width - columnWidth) / 2).rounded(.down))
         let inset = NSSize(width: side, height: topInset)
@@ -259,7 +250,7 @@ final class TranscriptEditorTextView: NSTextView {
         super.mouseDown(with: event)
     }
 
-    /// Follows the click to its mouse-up, so the text's own tracking never selects from it.
+    // Follows the click to its mouse-up, so the text's own tracking never selects from it.
     private func takeMouseUp() {
         window?.trackEvents(
             matching: [.leftMouseUp, .leftMouseDragged], timeout: NSEvent.foreverDuration, mode: .eventTracking
@@ -274,7 +265,6 @@ final class TranscriptEditorTextView: NSTextView {
         return storage.attribute(.parolaSegment, at: clamped, effectiveRange: nil) as? TranscriptSegment.ID
     }
 
-    /// The heading part under `point`, in the view's coordinates.
     func headingHit(at point: CGPoint) -> TranscriptEditorHeadingHit? {
         guard let layout = textLayoutManager, let storage = textStorage, storage.length > 0 else { return nil }
         let origin = textContainerOrigin
