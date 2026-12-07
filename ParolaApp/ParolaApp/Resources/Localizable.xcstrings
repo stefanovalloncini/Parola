@@ -1,6 +1,385 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Delete the audio of %lld transcripts?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio von %lld Transkript löschen?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio von %lld Transkripten löschen?"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete the audio of %lld transcript?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete the audio of %lld transcripts?"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "¿Eliminar el audio de %lld transcripciones?"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "¿Eliminar el audio de %lld transcripción?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "¿Eliminar el audio de %lld transcripciones?"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Supprimer l'audio de %lld transcriptions ?"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Supprimer l'audio de %lld transcription ?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Supprimer l'audio de %lld transcriptions ?"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Eliminare l'audio di %lld trascrizione?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Eliminare l'audio di %lld trascrizioni?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "This frees %@ of disk space.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dadurch werden %@ Speicherplatz frei."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto libera %@ de espacio en disco."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cela libère %@ d'espace disque."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si liberano %@ di spazio su disco."
+          }
+        }
+      }
+    },
+    "The audio files are deleted from your library, with their videos if they have any, and can't be brought back. The transcripts stay, but they can't be played or transcribed again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Audiodateien werden samt eventuellen Videos aus der Mediathek gelöscht und lassen sich nicht wiederherstellen. Die Transkripte bleiben, können aber nicht mehr abgespielt oder erneut transkribiert werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los archivos de audio se eliminan de tu biblioteca, junto con sus vídeos si los tienen, y no se pueden recuperar. Las transcripciones se quedan, pero no se podrán reproducir ni volver a transcribir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les fichiers audio sont supprimés de votre bibliothèque, avec leurs vidéos s'ils en ont, et ne peuvent pas être récupérés. Les transcriptions restent, mais ne pourront plus être lues ni transcrites à nouveau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I file audio vengono eliminati dalla libreria, insieme ai video se ci sono, e non si possono recuperare. Le trascrizioni restano, ma non si potranno più riprodurre né trascrivere di nuovo."
+          }
+        }
+      }
+    },
+    "%lld transcripts will be skipped: they have no audio, or Parola still needs it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Transkript wird übersprungen: Es hat kein Audio, oder Parola braucht das Audio noch."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Transkripte werden übersprungen: Sie haben kein Audio, oder Parola braucht das Audio noch."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transcript will be skipped: it has no audio, or Parola still needs it."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transcripts will be skipped: they have no audio, or Parola still needs it."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Se omitirán %lld transcripciones: no tienen audio o Parola aún lo necesita."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Se omitirá %lld transcripción: no tiene audio o Parola aún lo necesita."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Se omitirán %lld transcripciones: no tienen audio o Parola aún lo necesita."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transcriptions seront ignorées : elles n'ont pas d'audio, ou Parola en a encore besoin."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transcription sera ignorée : elle n'a pas d'audio, ou Parola en a encore besoin."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transcriptions seront ignorées : elles n'ont pas d'audio, ou Parola en a encore besoin."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld trascrizione verrà saltata: non ha audio, oppure Parola ne ha ancora bisogno."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld trascrizioni verranno saltate: non hanno audio, oppure Parola ne ha ancora bisogno."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Deleted the audio of %lld transcripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio von %lld Transkript gelöscht"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio von %lld Transkripten gelöscht"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Deleted the audio of %lld transcript"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Deleted the audio of %lld transcripts"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio eliminado de %lld transcripciones"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio eliminado de %lld transcripción"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio eliminado de %lld transcripciones"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio supprimé de %lld transcriptions"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio supprimé de %lld transcription"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio supprimé de %lld transcriptions"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio eliminato da %lld trascrizione"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Audio eliminato da %lld trascrizioni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Suggest speaker names from the calendar": {
       "extractionState": "manual",
       "localizations": {

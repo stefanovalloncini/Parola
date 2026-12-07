@@ -102,7 +102,7 @@ struct ContentSheetsModifier: ViewModifier {
                 Button("Delete Audio", role: .destructive) { model.confirmDeleteAudio() }
                     .axLeaf("Alert.Button.DeleteAudioConfirm")
             } message: { _ in
-                Text("The audio file is deleted from your library, with its video if it has one, and can't be brought back. The transcript stays, but it can't be played or transcribed again.")
+                Text(verbatim: Self.audioDeletionMessage())
             }
             .alert("Discard this recording?", isPresented: $confirmingRecoveryDiscard) {
                 // Return keeps the take: only a deliberate click deletes it.
@@ -127,6 +127,10 @@ struct ContentSheetsModifier: ViewModifier {
     static func audioDeletionTitle(for ask: AudioDeletionAsk?) -> String {
         guard let ask else { return "" }
         return String(localized: "Delete the audio of “\(ask.title)”?")
+    }
+
+    nonisolated static func audioDeletionMessage(bundle: Bundle = .main) -> String {
+        String(localized: "The audio file is deleted from your library, with its video if it has one, and can't be brought back. The transcript stays, but it can't be played or transcribed again.", bundle: bundle)
     }
 
     private var retranscribeTitle: String {

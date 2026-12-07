@@ -89,17 +89,20 @@ extension AppModel {
         Task { await deleteAudio(of: ask.entryID) }
     }
 
-    /// The one way an entry loses its audio: an unsaved edit is saved first, and playback of the entry stops before its file goes.
+    /// Deletes one entry's audio and raises the warning banner with the reason when it stays.
     @discardableResult
     func deleteAudio(of id: LibraryEntry.ID) async -> Bool {
-        func refuse(_ reason: String) -> Bool {
-            nonFatalWarning = reason
-            return false
-        }
+        guard let reason = await removeAudio(of: id) else { return true }
+        nonFatalWarning = reason
+        return false
+    }
+
+    /// The one way an entry loses its audio: an unsaved edit is saved first, and its playback stops before the file goes. Nil once it is gone, else why it stayed.
+    func removeAudio(of id: LibraryEntry.ID) async -> String? {
         if selectedEntryID == id, !(await flushPendingTranscriptSave()) {
-            return refuse(String(localized: "Parola couldn't save your last change, so the audio was kept."))
+            return String(localized: "Parola couldn't save your last change, so the audio was kept.")
         }
-        if let reason = audioDeletionBlocker(for: id) { return refuse(reason) }
+        if let reason = audioDeletionBlocker(for: id) { return reason }
         if entryAudioIsPlaying(id) {
             if selectedEntryID == id { playback.pauseIfPlaying() }
             entryWindows.existingSession(for: id)?.playback.pauseIfPlaying()
@@ -112,7 +115,7 @@ extension AppModel {
         } catch {
             ParolaLog.error(.library, "the audio was not deleted", [.error: .error(error)])
             refreshLibrary()
-            return refuse(Self.audioDeletionFailure(error))
+            return Self.audioDeletionFailure(error)
         }
         landLibraryEntry(entry)
         libraryBundleSizes[id] = 0
@@ -121,7 +124,7 @@ extension AppModel {
             tearDownPlayer()
         }
         entryWindows.existingSession(for: id)?.reload()
-        return true
+        return nil
     }
 
     nonisolated static func audioDeletionFailure(_ error: any Error, bundle: Bundle = .main) -> String {

@@ -17,6 +17,13 @@ struct BulkRetranscribeAsk: Equatable, Sendable {
     var fromTracks = false
 }
 
+/// A Delete Audio for several entries waiting on its alert: those whose audio can go, the bytes that frees, and how many the selection skips.
+struct BulkAudioDeletionAsk: Equatable, Sendable {
+    let entryIDs: [LibraryEntry.ID]
+    let bytes: Int64
+    let skipped: Int
+}
+
 extension AppModel {
 
     private func entries(_ ids: [LibraryEntry.ID]) -> [LibraryEntry] {
@@ -123,6 +130,39 @@ extension AppModel {
             ?? RunLanding.rerun(of: rerun.entryID, transcript: landed, clearingNotes: [:])
         landing.batchJobID = job.id
         land(landing)
+    }
+
+    // MARK: - Delete Audio
+
+    /// One entry gets the single alert; several get one alert for those the single delete would take, with the bytes measured off the main thread.
+    func askToDeleteAudio(ofEntries ids: [LibraryEntry.ID]) async {
+        let chosen = entries(ids)
+        if chosen.count == 1 {
+            askToDeleteAudio(of: chosen[0].id)
+            return
+        }
+        let ready = chosen.filter { canDeleteAudio(of: $0.id) }
+        guard !ready.isEmpty else { return }
+        let bundles = ready.map(\.bundleURL)
+        let bytes = (try? await Self.offMainIO { bundles.reduce(Int64(0)) { $0 + LibraryStore.mediaBytes(in: $1) } }) ?? 0
+        pendingBulkAudioDeletion = BulkAudioDeletionAsk(entryIDs: ready.map(\.id), bytes: bytes, skipped: chosen.count - ready.count)
+    }
+
+    func confirmDeleteAudioOfEntries() {
+        guard let ask = pendingBulkAudioDeletion else { return }
+        pendingBulkAudioDeletion = nil
+        Task { await deleteAudio(ofEntries: ask.entryIDs) }
+    }
+
+    /// One entry after another through the single delete; a refusal or failure doesn't stop the rest, and one notice counts both.
+    func deleteAudio(ofEntries ids: [LibraryEntry.ID]) async {
+        let chosen = entries(ids)
+        var failures: [ExportNotice.Failure] = []
+        for entry in chosen {
+            guard let reason = await removeAudio(of: entry.id) else { continue }
+            failures.append(ExportNotice.Failure(name: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles), reason: reason))
+        }
+        exportNotice = .audioDeleted(chosen.count - failures.count, failures: failures)
     }
 
     // MARK: - Send To

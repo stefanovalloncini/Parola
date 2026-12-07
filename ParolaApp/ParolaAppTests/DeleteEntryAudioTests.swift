@@ -215,6 +215,82 @@ struct DeleteEntryAudioTests {
         #expect(audioFiles(in: entry).isEmpty)
     }
 
+    @Test("a selection asks once for the entries the single delete would take, with the space that frees and how many it skips")
+    func selectionAsksOnceForTheEntriesThatQualify() async throws {
+        let model = makeModel("bulk-ask")
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let first = try await seed(model, transcribed("first"), audio: audio)
+        let textOnly = try await seed(model, transcribed("text only"), audio: nil)
+        let second = try await seed(model, transcribed("second"), audio: audio)
+        try Data(repeating: 1, count: 100).write(to: second.bundleURL.appendingPathComponent(LoudnessSidecar.fileName))
+        let wordless = try await seed(model, Transcript(segments: [], language: "en", modelName: "stub"), audio: audio)
+        let busy = try await seed(model, transcribed("busy"), audio: audio)
+        model.beginLandingSteps(of: busy.id)
+
+        await model.askToDeleteAudio(ofEntries: [first.id, textOnly.id, second.id, wordless.id, busy.id])
+
+        let ask = try #require(model.pendingBulkAudioDeletion)
+        #expect(ask.entryIDs == [first.id, second.id])
+        #expect(ask.skipped == 3)
+        #expect(ask.bytes == 4096 * 2 + 100)
+        #expect(audioFiles(in: first) == ["audio.m4a"], "nothing goes before the alert is answered")
+        #expect(LibrarySelectionAlerts.audioDeletionTitle(for: ask) == "Delete the audio of 2 transcripts?")
+        let message = LibrarySelectionAlerts.audioDeletionMessage(for: ask)
+        #expect(message.hasPrefix("This frees \(AppFormat.byteSize(Int64(8292))) of disk space. The audio files are deleted"), "\(message)")
+        #expect(message.hasSuffix("\n\n3 transcripts will be skipped: they have no audio, or Parola still needs it."), "\(message)")
+        let nothingSkipped = BulkAudioDeletionAsk(entryIDs: [first.id, second.id], bytes: 8292, skipped: 0)
+        #expect(!LibrarySelectionAlerts.audioDeletionMessage(for: nothingSkipped).contains("skipped"))
+
+        model.pendingBulkAudioDeletion = nil
+        await model.askToDeleteAudio(ofEntries: [first.id])
+        #expect(model.pendingAudioDeletion?.entryID == first.id, "one entry gets the single alert")
+        #expect(model.pendingBulkAudioDeletion == nil)
+    }
+
+    @Test("a failure on one entry of a selection leaves the others deleted, and one notice counts both")
+    func failureInTheMiddleLeavesTheRestDeleted() async throws {
+        let model = makeModel("bulk-failure")
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let first = try await seed(model, transcribed("first"), audio: audio)
+        let stuck = try await seed(model, transcribed("stuck"), audio: audio)
+        let last = try await seed(model, transcribed("last"), audio: audio)
+        let stuckTitle = LibraryEntryDisplay.listTitle(for: try #require(model.libraryEntry(id: stuck.id)), showsAITitle: model.showAITitles)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: stuck.bundleURL.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stuck.bundleURL.path) }
+
+        await model.deleteAudio(ofEntries: [first.id, stuck.id, last.id])
+
+        #expect(audioFiles(in: first).isEmpty)
+        #expect(audioFiles(in: stuck) == ["audio.m4a"])
+        #expect(audioFiles(in: last).isEmpty)
+        #expect(model.libraryEntry(id: last.id)?.audioDeletedAt != nil)
+        let notice = try #require(model.exportNotice)
+        #expect(notice.message == "Deleted the audio of 2 transcripts · 1 failed")
+        #expect(notice.tone == .failure)
+        #expect(notice.failures.map(\.name) == [stuckTitle])
+        #expect(model.nonFatalWarning == nil, "one notice for the selection, no banner per entry")
+    }
+
+    @Test("Delete Audio for a selection is on when one of its entries can lose its audio, and dimmed when none can")
+    func selectionItemIsOnWhenOneEntryQualifies() async throws {
+        let model = makeModel("bulk-enabled")
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let seededReady = try await seed(model, transcribed(), audio: audio)
+        let seededTextOnly = try await seed(model, transcribed(), audio: nil)
+        let seededWordless = try await seed(model, Transcript(segments: [], language: "en", modelName: "stub"), audio: audio)
+        let ready = try #require(model.libraryEntry(id: seededReady.id))
+        let textOnly = try #require(model.libraryEntry(id: seededTextOnly.id))
+        let wordless = try #require(model.libraryEntry(id: seededWordless.id))
+
+        #expect(LibraryRowItem.deleteAudio.isEnabled(for: [textOnly, ready], model: model))
+        #expect(!LibraryRowItem.deleteAudio.isEnabled(for: [textOnly, wordless], model: model))
+        model.beginLandingSteps(of: ready.id)
+        #expect(!LibraryRowItem.deleteAudio.isEnabled(for: [textOnly, ready], model: model))
+    }
+
     @Test("an entry whose audio was deleted auto-exports a document that opens without audio and says when it went")
     func documentOfAnEntryWithoutAudioOpens() async throws {
         let model = makeModel("document")

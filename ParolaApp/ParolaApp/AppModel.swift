@@ -236,6 +236,7 @@ final class AppModel {
     /// The bulk re-run waiting on its alert, and the entries a bulk New Label waits on.
     var pendingBulkRetranscribe: BulkRetranscribeAsk?
     var pendingAudioDeletion: AudioDeletionAsk?
+    var pendingBulkAudioDeletion: BulkAudioDeletionAsk?
     var pendingNewLabelEntryIDs: [LibraryEntry.ID]?
     /// How many files the last batch import dropped because the library already had them.
     var batchDuplicatesSkipped: Int = 0

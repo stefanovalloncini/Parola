@@ -153,7 +153,7 @@ struct LibraryRowCommandsTests {
         let two = LibraryRowItem.groups(for: [entry("a"), entry("b")], model: model)
         #expect(two == [
             [.reveal], [.pin, .labels, .moveToFolder, .category], [.exportFormats, .share], [.transcribeAgain, .generateCards],
-            [.askAbout, .runPrompt], [.delete],
+            [.askAbout, .runPrompt], [.deleteAudio, .delete],
         ])
     }
 

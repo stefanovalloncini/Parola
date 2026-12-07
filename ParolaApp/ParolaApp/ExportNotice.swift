@@ -144,6 +144,12 @@ struct ExportNotice: Equatable, Identifiable {
             tone: failures.isEmpty ? .success : .failure
         )
     }
+
+    static func audioDeleted(_ deleted: Int, failures: [Failure]) -> ExportNotice {
+        var message = String(localized: "Deleted the audio of \(deleted) transcripts")
+        if !failures.isEmpty { message += " · " + QueueCount.failedLabel(failures.count) }
+        return ExportNotice(message: message, failures: failures, folder: nil, tone: failures.isEmpty ? .success : .failure)
+    }
 }
 
 /// The folder a take's or a link's auto-exports go to: a bookmark, so a moved folder is still found.

@@ -75,6 +75,7 @@ After steps 1–4: `(cd ParolaApp && xcodegen generate)` and commit the updated 
 **Library and files**
 
 - [ ] Delete Audio… on an entry while it plays: playback stops and the transcript stays.
+- [ ] Delete Audio… on several selected rows, one playing in its own window and one without audio: one confirmation counts them, that playback stops, and one notice says how many lost their audio.
 - [ ] Double-click a `.parola` file in the Finder: it opens with its audio.
 - [ ] Open a video with several audio tracks: the track can be picked and a rerun uses it.
 - [ ] Export SRT and DOCX from a real transcript and open them in other apps.

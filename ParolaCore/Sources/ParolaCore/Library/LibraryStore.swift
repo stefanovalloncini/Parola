@@ -1638,6 +1638,15 @@ public actor LibraryStore {
         }
     }
 
+    /// The bytes `deleteAudio` would free in a bundle: the files `removeMedia` takes, a symbolic link counted as itself.
+    public nonisolated static func mediaBytes(in bundleURL: URL) -> Int64 {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: bundleURL.path)) ?? []
+        return names.filter(isMediaFileName).reduce(0) { total, name in
+            let attributes = try? FileManager.default.attributesOfItem(atPath: bundleURL.appendingPathComponent(name).path)
+            return total + ((attributes?[.size] as? NSNumber)?.int64Value ?? 0)
+        }
+    }
+
     private nonisolated static func isMediaFileName(_ name: String) -> Bool {
         if name.hasPrefix("audio.") || name.hasPrefix(replacingPrefix) || name == LoudnessSidecar.fileName { return true }
         #if os(macOS)

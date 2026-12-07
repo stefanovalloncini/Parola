@@ -14,7 +14,7 @@ struct LibrarySelectionActions: View {
     }
 }
 
-/// The alerts the selection's actions raise: the count-and-model question before a bulk re-run, and the name of a new label.
+/// The alerts the selection's actions raise, each asked once for the whole selection.
 struct LibrarySelectionAlerts: ViewModifier {
     @Environment(AppModel.self) private var model
     @State private var labelDraft = ""
@@ -36,6 +36,22 @@ struct LibrarySelectionAlerts: ViewModifier {
                     .axLeaf("Alert.Button.BulkRetranscribeConfirm")
             } message: { ask in
                 Text(verbatim: Self.retranscribeMessage(for: ask))
+            }
+            .alert(
+                Self.audioDeletionTitle(for: model.pendingBulkAudioDeletion),
+                isPresented: Binding(
+                    get: { model.pendingBulkAudioDeletion != nil },
+                    set: { if !$0 { model.pendingBulkAudioDeletion = nil } }
+                ),
+                presenting: model.pendingBulkAudioDeletion
+            ) { _ in
+                Button("Cancel", role: .cancel) { model.pendingBulkAudioDeletion = nil }
+                    .keyboardShortcut(.defaultAction)
+                    .axLeaf("Alert.Button.BulkDeleteAudioCancel")
+                Button("Delete Audio", role: .destructive) { model.confirmDeleteAudioOfEntries() }
+                    .axLeaf("Alert.Button.BulkDeleteAudioConfirm")
+            } message: { ask in
+                Text(verbatim: Self.audioDeletionMessage(for: ask))
             }
             .alert(
                 "New label",
@@ -81,6 +97,23 @@ struct LibrarySelectionAlerts: ViewModifier {
         }
         if ask.skipped > 0 {
             message += "\n\n" + String(localized: "\(ask.skipped) skipped for having no audio")
+        }
+        return message
+    }
+
+    static func audioDeletionTitle(for ask: BulkAudioDeletionAsk?) -> String {
+        guard let ask else { return "" }
+        return String(localized: "Delete the audio of \(ask.entryIDs.count) transcripts?")
+    }
+
+    static func audioDeletionMessage(for ask: BulkAudioDeletionAsk) -> String {
+        let frees = String(localized: "This frees \(AppFormat.byteSize(ask.bytes)) of disk space.")
+        let deleted = ask.entryIDs.count == 1
+            ? ContentSheetsModifier.audioDeletionMessage()
+            : String(localized: "The audio files are deleted from your library, with their videos if they have any, and can't be brought back. The transcripts stay, but they can't be played or transcribed again.")
+        var message = frees + " " + deleted
+        if ask.skipped > 0 {
+            message += "\n\n" + String(localized: "\(ask.skipped) transcripts will be skipped: they have no audio, or Parola still needs it.")
         }
         return message
     }
