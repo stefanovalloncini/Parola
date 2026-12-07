@@ -58,14 +58,14 @@ extension AppModel {
 
     var cloudTranscriptionNotice: String? {
         guard let service = fileTranscriptionService else { return nil }
-        return String(localized: "The audio of each file you open or drop, or link you paste, leaves this Mac and goes to \(service.name).")
+        return String(localized: "The audio of each file you open, drop or add to the queue, or link you paste, leaves this Mac and goes to \(service.name).")
     }
 
     /// Everything else keeps the model on this Mac, which the picker otherwise no longer shows as chosen.
     var cloudTranscriptionScopeNote: String? {
         guard fileTranscriptionService != nil else { return nil }
         let label = AppModel.modelLabel(selectedModel)
-        return String(localized: "Recordings, meetings, live text, dictation, the queue and watched folders stay on this Mac with \(label).")
+        return String(localized: "Recordings, meetings, live text, captions and dictation stay on this Mac with \(label). Watched folders and Transcribe Again have their own choice.")
     }
 
     /// Why a service picked for files is not used, so files run on this Mac; nil when none was picked or it is used.

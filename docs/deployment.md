@@ -59,7 +59,9 @@ each person once before it does, and `disableCloudLLM` hides it.
 
 An OpenAI or Groq service, preset or not, can also transcribe files: a
 person picks it under Online services in the model picker, and the audio of
-each file they open or drop, or link they paste, is then sent to it.
+each file they open or drop, or link they paste, is then sent to it. A
+watched folder can be set to one in its options, and Transcribe Again offers
+them for the transcript of a file or a link.
 `disableCloudTranscription` keeps every file's audio on the Mac without
 hiding the service from AI tasks.
 

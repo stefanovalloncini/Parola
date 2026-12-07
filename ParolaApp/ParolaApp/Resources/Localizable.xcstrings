@@ -1,6 +1,64 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "The audio of each file you open, drop or add to the queue, or link you paste, leaves this Mac and goes to %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Audio jeder geöffneten, abgelegten oder zur Warteschlange hinzugefügten Datei und jedes eingesetzten Links verlässt diesen Mac und geht an %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El audio de cada archivo que abres, sueltas o añades a la cola, o de cada enlace que pegas, sale de este Mac y va a %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio de chaque fichier que vous ouvrez, déposez ou ajoutez à la file d'attente, ou de chaque lien que vous collez, quitte ce Mac et part vers %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio di ogni file che apri, trascini o aggiungi alla coda, o di ogni link che incolli, esce da questo Mac e va a %@."
+          }
+        }
+      }
+    },
+    "Recordings, meetings, live text, captions and dictation stay on this Mac with %@. Watched folders and Transcribe Again have their own choice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahmen, Meetings, Live-Text, Untertitel und Diktat bleiben mit %@ auf diesem Mac. Überwachte Ordner und Erneut transkribieren haben eine eigene Auswahl."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las grabaciones, las reuniones, el texto en directo, los subtítulos y el dictado se quedan en este Mac con %@. Las carpetas vigiladas y Transcribir otra vez tienen su propia elección."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les enregistrements, les réunions, le texte en direct, les sous-titres et la dictée restent sur ce Mac avec %@. Les dossiers surveillés et Transcrire à nouveau ont leur propre choix."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazioni, riunioni, testo in tempo reale, sottotitoli e dettatura restano su questo Mac con %@. Le cartelle monitorate e Trascrivi di nuovo hanno una scelta propria."
+          }
+        }
+      }
+    },
     "Transcribe With": {
       "extractionState": "manual",
       "localizations": {
@@ -1246,64 +1304,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · invia l'audio fuori da questo Mac"
-          }
-        }
-      }
-    },
-    "The audio of each file you open or drop, or link you paste, leaves this Mac and goes to %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Audio jeder geöffneten oder abgelegten Datei und jedes eingesetzten Links verlässt diesen Mac und geht an %@."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El audio de cada archivo que abres o sueltas, o de cada enlace que pegas, sale de este Mac y va a %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'audio de chaque fichier que vous ouvrez ou déposez, ou de chaque lien que vous collez, quitte ce Mac et part vers %@."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'audio di ogni file che apri o trascini, o di ogni link che incolli, esce da questo Mac e va a %@."
-          }
-        }
-      }
-    },
-    "Recordings, meetings, live text, dictation, the queue and watched folders stay on this Mac with %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aufnahmen, Meetings, Live-Text, Diktat, Warteschlange und überwachte Ordner bleiben mit %@ auf diesem Mac."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las grabaciones, las reuniones, el texto en directo, el dictado, la cola y las carpetas vigiladas se quedan en este Mac con %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les enregistrements, les réunions, le texte en direct, la dictée, la file d'attente et les dossiers surveillés restent sur ce Mac avec %@."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registrazioni, riunioni, testo in tempo reale, dettatura, coda e cartelle monitorate restano su questo Mac con %@."
           }
         }
       }
