@@ -147,6 +147,9 @@ struct ContentSheetsModifier: ViewModifier {
             localized: "The transcript will be replaced. Its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments will be removed. If Generate an AI title and summary is on, a new AI title is written."
         )
         if ask.fromTracks { message += "\n\n" + fromTracksNote() }
+        if let service = ask.service {
+            message += "\n\n" + String(localized: "The audio leaves this Mac and goes to \(service.name).")
+        }
         guard let substitute = ask.substituteModelLabel else { return message }
         let fallback = String(localized: "This transcript's own model isn't available, so Parola will run \(substitute).")
         return message + "\n\n" + fallback

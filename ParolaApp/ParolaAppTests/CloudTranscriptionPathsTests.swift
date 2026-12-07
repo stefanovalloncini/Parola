@@ -230,3 +230,114 @@ extension TranscriberMockSuites {
         }
     }
 }
+
+extension TranscriberMockSuites {
+    @MainActor
+    @Suite("Online transcription for Transcribe Again", .serialized)
+    struct CloudRerunTests {
+
+        private func seed(
+            _ model: AppModel, in folder: URL, madeBy modelName: String = CloudRuns.appleSpeech, source: EntrySource = .file
+        ) async throws -> LibraryEntry {
+            let audio = try CloudRuns.makeWAV("Board", in: folder)
+            let entry = try await model.library.add(
+                transcript: Transcript(
+                    segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "the old take")], language: "en", modelName: modelName
+                ),
+                audioSource: audio, category: .transcription, title: "Board meeting", source: source
+            )
+            model.refreshLibrary()
+            await waitUntil(timeoutMs: 10_000) { model.libraryEntry(id: entry.id) != nil }
+            model.loadEntry(entry.id)
+            await waitUntil(timeoutMs: 10_000) { model.selectedEntryID == entry.id && model.transcript != nil }
+            return entry
+        }
+
+        private func confirmAndWait(_ model: AppModel) async {
+            model.confirmTranscribeAgain()
+            await waitUntil(timeoutMs: 10_000) { model.retranscribeRequest == nil && model.phase == .ready }
+        }
+
+        @Test("a service picked in the Model menu gets the audio and says so first; a model on this Mac keeps it here")
+        func pickedServiceReachesIt() async throws {
+            try await withMocksCleared(.transcriber) {
+                let engines = await CloudRuns.installEngines()
+                let model = CloudRuns.makeModel("rerun-pick")
+                let folder = try CloudRuns.folder("rerun-pick")
+                defer { try? FileManager.default.removeItem(at: folder) }
+                _ = try await seed(model, in: folder)
+
+                #expect(model.transcribeAgainServices.map(\.name) == ["Work OpenAI", "Groq"])
+                #expect(model.transcribeAgainTitle == "Transcribe Again")
+                model.askToTranscribeAgain(service: CloudRuns.groq.id)
+                let ask = try #require(model.pendingRetranscribe)
+                #expect(ask.service?.name == "Groq")
+                #expect(ContentSheetsModifier.retranscribeMessage(for: ask).hasSuffix("The audio leaves this Mac and goes to Groq."))
+                await confirmAndWait(model)
+
+                #expect(model.transcript?.segments.first?.text == "from the service")
+                let sent = await CloudRuns.sentTo(engines.online)
+                #expect(sent == ["Groq"])
+                let stayed = await engines.onDevice.urls.count
+                #expect(stayed == 0)
+
+                model.askToTranscribeAgain(model: CloudRuns.appleSpeech, label: "Apple Speech")
+                #expect(model.pendingRetranscribe?.service == nil)
+                await confirmAndWait(model)
+
+                #expect(model.transcript?.segments.first?.text == "on this Mac")
+                let sentAfter = await CloudRuns.sentTo(engines.online)
+                #expect(sentAfter == ["Groq"])
+            }
+        }
+
+        @Test("plain Transcribe Again goes back to the service a transcript came from, named before it runs, while it may")
+        func plainRerunFollowsTheLastService() async throws {
+            try await withMocksCleared(.transcriber) {
+                let engines = await CloudRuns.installEngines()
+                let model = CloudRuns.makeModel("rerun-plain")
+                let folder = try CloudRuns.folder("rerun-plain")
+                defer { try? FileManager.default.removeItem(at: folder) }
+                _ = try await seed(model, in: folder, madeBy: "Groq · whisper-large-v3")
+
+                model.userPrivacyMode = true
+                #expect(model.transcribeAgainServices.isEmpty)
+                #expect(model.transcribeAgainTitle == "Transcribe Again")
+                model.askToTranscribeAgain()
+                #expect(model.pendingRetranscribe?.service == nil)
+                model.pendingRetranscribe = nil
+                model.retranscribeCurrentEntry(model: CloudRuns.appleSpeech, language: nil, service: CloudRuns.groq.id)
+                #expect(model.retranscribeRequest == nil)
+
+                model.userPrivacyMode = false
+                #expect(model.transcribeAgainTitle == "Transcribe Again with Groq")
+                model.askToTranscribeAgain()
+                let ask = try #require(model.pendingRetranscribe)
+                #expect(ask.service?.id == CloudRuns.groq.id)
+                #expect(ask.choiceLabel == "Groq")
+                await confirmAndWait(model)
+
+                let sent = await CloudRuns.sentTo(engines.online)
+                #expect(sent == ["Groq"])
+                let stayed = await engines.onDevice.urls.count
+                #expect(stayed == 0)
+            }
+        }
+
+        @Test("a recording's transcript, and any transcript under the managed policy, is offered no service")
+        func recordingsAndPolicyOfferNone() async throws {
+            let folder = try CloudRuns.folder("rerun-none")
+            defer { try? FileManager.default.removeItem(at: folder) }
+
+            let model = CloudRuns.makeModel("rerun-recording")
+            _ = try await seed(model, in: folder, madeBy: "Groq · whisper-large-v3", source: .microphone)
+            #expect(model.transcribeAgainServices.isEmpty)
+            #expect(model.transcribeAgainService == nil)
+
+            let managed = CloudRuns.makeModel("rerun-policy", managed: ["disableCloudTranscription": true])
+            _ = try await seed(managed, in: folder, madeBy: "Groq · whisper-large-v3")
+            #expect(managed.transcribeAgainServices.isEmpty)
+            #expect(managed.transcribeAgainTitle == "Transcribe Again")
+        }
+    }
+}

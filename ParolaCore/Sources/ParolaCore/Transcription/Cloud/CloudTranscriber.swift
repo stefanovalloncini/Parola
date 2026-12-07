@@ -83,7 +83,7 @@ struct CloudTranscriber: Transcriber {
         return Transcript(
             segments: segments,
             language: language,
-            modelName: "\(service.name) · \(service.model)",
+            modelName: service.transcriptModelName,
             sourceURL: url,
             languageDetection: detection
         )

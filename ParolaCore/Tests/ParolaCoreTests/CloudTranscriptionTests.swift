@@ -374,6 +374,11 @@ struct CloudTranscriptionRunTests {
         #expect(await transport.count == 3)
     }
 
+    @Test("a transcript made through a service names the service and its model")
+    func transcriptModelName() {
+        #expect(testService().transcriptModelName == "Work OpenAI · whisper-1")
+    }
+
     @Test("a forbidden choice never reaches the service")
     func managedPolicyForbids() async throws {
         let transport = ScriptedCloudTransport([.answer(Self.firstPart)])

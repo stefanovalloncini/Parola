@@ -20,6 +20,8 @@ struct RetranscribeAsk: Equatable, Sendable {
     var fromTracks = false
     /// The audio track the run reads, by its id in the file; nil reads what a player plays.
     var audioTrack: Int32?
+    /// The online service the run sends the audio to in place of the model; nil runs on this Mac.
+    var service: AIServiceConfig?
 }
 
 struct TranscribeAgainLanguagePick: Equatable, Sendable {
@@ -150,17 +152,56 @@ extension AppModel {
         }
     }
 
-    /// The same model and language as before; the run still reads today's Settings, such as Detect speakers.
+    /// The online services Transcribe Again offers: only for an entry made from a file or a link, never a recording or a meeting.
+    var transcribeAgainServices: [AIServiceConfig] {
+        guard let id = selectedEntryID, let source = libraryEntry(id: id)?.manifest.source, source == .file || source == .web else { return [] }
+        return transcriptionServices
+    }
+
+    /// The service the open transcript was last made through, while its audio may still go there; nil when it ran on this Mac.
+    var transcribeAgainService: AIServiceConfig? {
+        guard let made = transcript?.modelName, !made.isEmpty else { return nil }
+        return transcribeAgainServices.first { $0.transcriptionService?.transcriptModelName == made }
+    }
+
+    /// What plain Transcribe Again says when it goes back to the service the transcript came from.
+    var transcribeAgainTitle: String {
+        transcribeAgainService.map { String(localized: "Transcribe Again with \($0.name)") } ?? String(localized: "Transcribe Again")
+    }
+
+    /// The Transcribe Again menu's first item, which names the service when it goes back to one.
+    var transcribeAgainSameTitle: String {
+        transcribeAgainService == nil ? String(localized: "Same Model and Language") : transcribeAgainTitle
+    }
+
+    /// The same model and language as before, or the same service while it can be used; the run still reads today's Settings, such as Detect speakers.
     func askToTranscribeAgain() {
         guard canTranscribeAgain else { return }
         let runs = transcribeAgainModel(among: transcribeAgainModels)
+        let service = transcribeAgainService
         pendingRetranscribe = RetranscribeAsk(
             modelName: runs,
             language: transcriptLanguageCode,
-            choiceLabel: Self.modelLabel(runs),
-            substituteModelLabel: substituteModelLabel(for: runs),
+            choiceLabel: service?.name ?? Self.modelLabel(runs),
+            substituteModelLabel: service == nil ? substituteModelLabel(for: runs) : nil,
             fromTracks: selectedEntryIsConversation,
-            audioTrack: transcript?.audioTrack
+            audioTrack: transcript?.audioTrack,
+            service: service
+        )
+    }
+
+    /// Picking the service the transcript already came from asks nothing, as picking its model doesn't.
+    func askToTranscribeAgain(service id: UUID) {
+        guard canTranscribeAgain, let service = transcribeAgainServices.first(where: { $0.id == id }),
+              service.id != transcribeAgainService?.id else { return }
+        pendingRetranscribe = RetranscribeAsk(
+            modelName: transcribeAgainModel(among: transcribeAgainModels),
+            language: transcriptLanguageCode,
+            choiceLabel: service.name,
+            substituteModelLabel: nil,
+            fromTracks: selectedEntryIsConversation,
+            audioTrack: transcript?.audioTrack,
+            service: service
         )
     }
 
@@ -180,13 +221,15 @@ extension AppModel {
     func askToTranscribeAgain(language code: String?, label: String) {
         guard code != transcriptLanguageCode else { return }
         let runs = transcribeAgainModel(among: transcribeAgainModels)
+        let service = transcribeAgainService
         pendingRetranscribe = RetranscribeAsk(
             modelName: runs,
             language: code,
             choiceLabel: label,
-            substituteModelLabel: substituteModelLabel(for: runs),
+            substituteModelLabel: service == nil ? substituteModelLabel(for: runs) : nil,
             fromTracks: selectedEntryIsConversation,
-            audioTrack: transcript?.audioTrack
+            audioTrack: transcript?.audioTrack,
+            service: service
         )
     }
 
@@ -194,12 +237,14 @@ extension AppModel {
     func askToTranscribeAgain(audioTrack: Int32?, label: String) {
         guard canTranscribeAgain, audioTrack != transcript?.audioTrack else { return }
         let runs = transcribeAgainModel(among: transcribeAgainModels)
+        let service = transcribeAgainService
         pendingRetranscribe = RetranscribeAsk(
             modelName: runs,
             language: transcriptLanguageCode,
             choiceLabel: label,
-            substituteModelLabel: substituteModelLabel(for: runs),
-            audioTrack: audioTrack
+            substituteModelLabel: service == nil ? substituteModelLabel(for: runs) : nil,
+            audioTrack: audioTrack,
+            service: service
         )
     }
 
@@ -239,7 +284,7 @@ extension AppModel {
     func confirmTranscribeAgain() {
         guard let ask = pendingRetranscribe else { return }
         pendingRetranscribe = nil
-        retranscribeCurrentEntry(model: ask.modelName, language: ask.language, audioTrack: ask.audioTrack)
+        retranscribeCurrentEntry(model: ask.modelName, language: ask.language, audioTrack: ask.audioTrack, service: ask.service?.id)
     }
 
     private func substituteModelLabel(for runs: String) -> String? {
@@ -247,10 +292,14 @@ extension AppModel {
     }
 
     /// Runs the loaded entry's own audio again and replaces what the entry holds; the one entry point. A take's Retry, and the first run on a take saved without words, land as the take would have.
+    /// With `service`, the audio goes to that online service; one that can no longer be used runs nothing rather than run elsewhere.
     func retranscribeCurrentEntry(
-        model modelName: String, language: String?, audioTrack: Int32? = nil, landingAs requested: RunLanding.Kind? = nil
+        model modelName: String, language: String?, audioTrack: Int32? = nil, landingAs requested: RunLanding.Kind? = nil,
+        service: UUID? = nil
     ) {
         guard let entryID = selectedEntryID, canRetranscribeSelectedEntry, retranscribeRequest == nil else { return }
+        let cloud = service.flatMap { id in transcribeAgainServices.contains { $0.id == id } ? cloudTarget(forService: id) : nil }
+        guard service == nil || cloud != nil else { return }
         let kind = requested ?? (transcriptIsUntranscribed ? .retriedTake : .rerun)
         guard !takeIsRunning else {
             noteRunWaitsForTake()
@@ -258,10 +307,10 @@ extension AppModel {
         }
         // Always transcribe: translating to English would ignore the language the menu just picked.
         let source = libraryEntry(id: entryID)?.manifest.source ?? .file
-        var options = makeOptions(task: .transcribe, model: modelName, language: language, source: source)
+        var options = makeOptions(task: .transcribe, model: modelName, language: language, source: source, cloud: cloud)
         options.audioTrack = audioTrack
         retranscribeRequest = RetranscribeRequest(
-            entryID: entryID, modelName: modelName, language: options.language
+            entryID: entryID, modelName: cloud?.service.transcriptModelName ?? modelName, language: options.language
         )
         dropLivePass(for: entryID, runningSteps: false)
         let runToken = nextFileRunToken()
@@ -296,8 +345,8 @@ extension AppModel {
             filePartialText = ""
             fileTranscribeFraction = nil
             fileTranscribeStage = nil
-            phase = ModelStore.shared.isInstalled(modelName)
-                ? .loadingModel(name: modelName)
+            phase = options.cloud != nil ? .transcribing(file: audioURL)
+                : ModelStore.shared.isInstalled(modelName) ? .loadingModel(name: modelName)
                 : .downloadingModel(name: modelName, progress: 0)
             let meeting = await isMeetingStereo(audioURL, source: loaded.entry.manifest.source)
             if meeting { engineFile = try await meetingEngineFile(for: audioURL, model: modelName) }

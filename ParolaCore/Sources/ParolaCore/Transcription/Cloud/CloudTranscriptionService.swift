@@ -10,6 +10,9 @@ public struct CloudTranscriptionService: Sendable, Hashable {
     public let model: String
     public let uploadLimitBytes: Int
 
+    /// What a transcript made through this service carries as its model name: the service's name, then its model.
+    public var transcriptModelName: String { "\(name) · \(model)" }
+
     /// The kinds of AI service that also transcribe audio. Both answer the OpenAI `audio/transcriptions` request.
     public static let offeringProviders: [CloudLLMProviderID] = [.openAI, .groq]
 

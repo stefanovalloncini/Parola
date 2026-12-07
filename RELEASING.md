@@ -72,6 +72,7 @@ After steps 1–4: `(cd ParolaApp && xcodegen generate)` and commit the updated 
 - [ ] Detect Speakers on a real meeting recording: the speakers come out separate.
 - [ ] If online transcription is on, transcribe a short file and one over ten minutes with a real key for each service; a wrong key gives a readable error.
 - [ ] With a service picked for files, drop three files at once: each queue row names the service and comes back transcribed; with a wrong key each row fails with a readable error and the rest still run.
+- [ ] Transcribe Again a file's transcript through a service from Details › Model: the alert names the service, the transcript comes back, and the button then reads Transcribe Again with that service.
 
 **Library and files**
 

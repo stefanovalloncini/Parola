@@ -8,7 +8,7 @@ struct TranscribeAgainMenu: View {
     var body: some View {
         let variants = model.transcribeAgainModels
         Menu("Transcribe Again") {
-            Button("Same Model and Language") { model.askToTranscribeAgain() }
+            Button(model.transcribeAgainSameTitle) { model.askToTranscribeAgain() }
                 .axLeaf("Menu.Transcript.TranscribeAgainSame")
             Divider()
             TranscribeAgainModelChoices(model: model, variants: variants)
@@ -23,6 +23,7 @@ struct TranscribeAgainMenu: View {
 }
 
 /// The installed models, the transcript's own one checked; picking another asks to run it. On a take saved without words, a pick is what its first Transcribe runs.
+/// A file's or a link's transcript also lists the online services, each saying the audio leaves this Mac.
 struct TranscribeAgainModelChoices: View {
     let model: AppModel
     let variants: [ModelVariant]
@@ -40,6 +41,20 @@ struct TranscribeAgainModelChoices: View {
                     model.pickFirstTranscribeModel(variant.id)
                 } else {
                     model.askToTranscribeAgain(model: variant.id, label: variant.displayName)
+                }
+            }
+        }
+        let services = firstRun ? [] : model.transcribeAgainServices
+        if !services.isEmpty {
+            Section("Online services") {
+                ForEach(services) { service in
+                    TranscribeAgainChoice(
+                        title: String(localized: "\(service.name) · sends the audio off this Mac"),
+                        isCurrent: service.transcriptionService?.transcriptModelName == current,
+                        isAllowed: true
+                    ) {
+                        model.askToTranscribeAgain(service: service.id)
+                    }
                 }
             }
         }

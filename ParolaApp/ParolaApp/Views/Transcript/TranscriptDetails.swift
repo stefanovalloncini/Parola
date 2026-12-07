@@ -135,7 +135,7 @@ struct TranscriptDetails: View {
             if let translation = model.transcript?.translation {
                 translationRow(translation)
             }
-            Button("Transcribe Again") { model.askToTranscribeAgain() }
+            Button(model.transcribeAgainTitle) { model.askToTranscribeAgain() }
                 .sheetButton()
                 .controlSize(.small)
                 .disabled(!model.canTranscribeAgain)

@@ -40,6 +40,7 @@
 
 ### Transcription
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.
+- Transcribe Again can send the audio of a file or a link to an online service picked in its Model menu. A transcript made online offers Transcribe Again with the same service, and says so before it runs.
 
 ### Library
 - Delete Audio… works on several selected library rows at once. One confirmation says how many transcripts lose their audio and how much space that frees; the transcripts stay.
