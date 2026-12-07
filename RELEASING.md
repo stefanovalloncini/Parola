@@ -73,6 +73,7 @@ After steps 1–4: `(cd ParolaApp && xcodegen generate)` and commit the updated 
 - [ ] If online transcription is on, transcribe a short file and one over ten minutes with a real key for each service; a wrong key gives a readable error.
 - [ ] With a service picked for files, drop three files at once: each queue row names the service and comes back transcribed; with a wrong key each row fails with a readable error and the rest still run.
 - [ ] Transcribe Again a file's transcript through a service from Details › Model: the alert names the service, the transcript comes back, and the button then reads Transcribe Again with that service.
+- [ ] Set a watched folder to a service in its options and drop a file in: the folder's row names the service and the file is transcribed there; with a wrong key the toast pauses and Retry sends it again.
 
 **Library and files**
 

@@ -239,7 +239,8 @@ extension AppModel {
     func handleWatchedArrival(_ url: URL) {
         let store = watchedFoldersIfWatching
         let folder = store?.folder(containing: url)
-        if let store, let folder, !store.options(for: folder.id).autoTranscribes, holdWatchedFileInBatch(url, from: folder.root) { return }
+        if let store, let folder, !store.options(for: folder.id).autoTranscribes,
+           holdWatchedFileInBatch(url, from: folder.root, service: store.options(for: folder.id).transcriptionServiceID) { return }
         enqueueWatchedArrival(WatchedArrival(url: url, folderID: folder?.id, folderPath: folder?.root.path))
     }
 
@@ -256,6 +257,11 @@ extension AppModel {
         pumpWatchedLane()
     }
 
+    /// Where the arrival's audio goes: its folder's service, never the one picked for files; nil runs on this Mac.
+    func watchedCloudTarget(for arrival: WatchedArrival) -> CloudTranscriptionTarget? {
+        cloudTarget(forService: watchedOptions(for: arrival).transcriptionServiceID)
+    }
+
     func watchedOptions(for arrival: WatchedArrival) -> WatchedFolderOptions {
         guard let id = arrival.folderID, let store = watchedFoldersIfWatching else { return .default }
         var options = store.options(for: id)
@@ -265,12 +271,13 @@ extension AppModel {
         return options.normalized
     }
 
-    /// A folder that doesn't transcribe by itself hands its new files to Batch as pending jobs; false when Batch is off.
-    private func holdWatchedFileInBatch(_ url: URL, from folder: URL) -> Bool {
+    /// A folder that doesn't transcribe by itself hands its new files to Batch as pending jobs, with its service; false when Batch is off.
+    private func holdWatchedFileInBatch(_ url: URL, from folder: URL, service: UUID?) -> Bool {
         guard features.isEnabled(.batch) else { return false }
         if batchJobs.contains(where: { $0.url == url && $0.status == .pending }) { return true }
         let job = BatchJob(url: url)
         heldBatchJobIDs.insert(job.id)
+        if let service { batchJobServices[job.id] = service }
         batchJobs.append(job)
         if selectedBatchJobID == nil { selectedBatchJobID = job.id }
         noteFileWaiting(url, in: folder)
@@ -441,7 +448,9 @@ extension AppModel {
     }
 
     private func runArrivalInBackground(_ arrival: WatchedArrival) {
-        let options = currentOptions
+        let options = makeOptions(
+            task: translate ? .translate : .transcribe, model: selectedModel, language: selectedLanguage, cloud: watchedCloudTarget(for: arrival)
+        )
         backgroundArrivalID = arrival.id
         runningArrivalNotice = ArrivalNotice(running: arrival.url)
         watchedLaneTask = Task { [weak self, session] in
@@ -635,7 +644,13 @@ extension AppModel {
     }
 
     /// A file that couldn't be transcribed leaves the line and a change brings it back; the error pane or the toast says why.
+    /// A service that failed holds the line until Retry, so nothing is sent again unasked.
     func failArrival(_ arrival: WatchedArrival, error: any Error, announces: Bool = false) {
+        if error is CloudTranscriptionError {
+            watchedLaneWaitsForRetry = true
+            pauseWatchedLane(at: arrival, error: error, announces: announces)
+            return
+        }
         if Self.stopsWatchedLane(error) {
             pauseWatchedLane(at: arrival, error: error, announces: announces)
             return
@@ -723,6 +738,7 @@ extension AppModel {
 
     func resumeWatchedLane() {
         watchedLanePausedAt = nil
+        watchedLaneWaitsForRetry = false
         switch arrivalNotice?.state {
         case .paused, .unsaved: arrivalNotice = nil
         default: break

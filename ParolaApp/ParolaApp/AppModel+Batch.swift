@@ -334,7 +334,7 @@ extension AppModel {
             guard !foregroundIsHeld else { return }
             offerCallHeldByTake()
             drainDeferredArrivals()
-            if let pausedAt = watchedLanePausedAt, foregroundClaims != pausedAt { resumeWatchedLane() }
+            if let pausedAt = watchedLanePausedAt, foregroundClaims != pausedAt, !watchedLaneWaitsForRetry { resumeWatchedLane() }
             pumpLivePasses()
             pumpWatchedLane()
         }

@@ -341,3 +341,164 @@ extension TranscriberMockSuites {
         }
     }
 }
+
+extension TranscriberMockSuites {
+    @MainActor
+    @Suite("Online transcription for watched folders", .serialized)
+    struct CloudWatchedFolderTests {
+
+        private struct Lane {
+            let model: AppModel
+            let root: URL
+            let folderIDs: [UUID]
+            let files: [[URL]]
+        }
+
+        /// Each folder's files are written before the watch starts, and the start sweeps nothing, so only `handleWatchedArrival` brings them in.
+        private func withLane(
+            _ label: String, folders options: [WatchedFolderOptions], files names: [[String]], managed: [String: Any]? = nil,
+            _ body: (Lane) async throws -> Void
+        ) async throws {
+            let root = try CloudRuns.folder("lane-\(label)")
+            var watched: [WatchedFolder] = []
+            var files: [[URL]] = []
+            for (index, option) in options.enumerated() {
+                let folder = root.appendingPathComponent("Inbox\(index)", isDirectory: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                files.append(try names[index].map { try CloudRuns.makeWAV($0, in: folder) })
+                let bookmark = try folder.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+                watched.append(WatchedFolder(bookmark: bookmark, displayPath: folder.path, options: option))
+            }
+            let defaults = temporaryDefaults()
+            defaults.set(try JSONEncoder().encode(watched), forKey: "watchedFolders")
+            let model = CloudRuns.makeModel("lane-\(label)", defaults: defaults, managed: managed)
+            model.sweptFolders = { [] }
+            _ = model.watchedFolders
+            for folder in watched {
+                await waitUntil { model.watchedFolders.watcher(for: folder.id) != nil }
+            }
+            let lane = Lane(model: model, root: root, folderIDs: watched.map(\.id), files: files)
+            do {
+                try await body(lane)
+            } catch {
+                await finish(lane)
+                throw error
+            }
+            await finish(lane)
+        }
+
+        private func finish(_ lane: Lane) async {
+            await lane.model.watchedFolders.stopWatching()
+            try? FileManager.default.removeItem(at: lane.root)
+        }
+
+        private func landed(_ model: AppModel) async {
+            await waitUntil(timeoutMs: 10_000) { model.watchedLaneIsIdle }
+            await model.awaitLandingSteps()
+        }
+
+        private var toGroq: WatchedFolderOptions {
+            var options = WatchedFolderOptions()
+            options.transcriptionServiceID = CloudRuns.groq.id
+            return options
+        }
+
+        @Test("a folder set to a service sends its files there; a folder on this Mac never follows the service picked for files")
+        func theFolderDecides() async throws {
+            try await withMocksCleared(.transcriber) {
+                let engines = await CloudRuns.installEngines()
+                try await withLane("choice", folders: [toGroq, WatchedFolderOptions()], files: [["Sent"], ["Kept"]]) { lane in
+                    let model = lane.model
+                    model.chooseFileTranscriptionService(CloudRuns.workOpenAI.id)
+
+                    model.handleWatchedArrival(lane.files[0][0])
+                    await landed(model)
+                    model.handleWatchedArrival(lane.files[1][0])
+                    await landed(model)
+
+                    let sent = await CloudRuns.sentTo(engines.online)
+                    #expect(sent == ["Groq"])
+                    let stayed = await engines.onDevice.urls.count
+                    #expect(stayed == 1)
+                }
+            }
+        }
+
+        @Test("a folder that waits in Batch hands its files over with its service")
+        func heldFilesKeepTheService() async throws {
+            try await withMocksCleared(.transcriber) {
+                _ = await CloudRuns.installEngines()
+                var options = toGroq
+                options.autoTranscribes = false
+                try await withLane("held", folders: [options], files: [["Waiting"]]) { lane in
+                    let model = lane.model
+
+                    model.handleWatchedArrival(lane.files[0][0])
+
+                    let job = try #require(model.batchJobs.first)
+                    #expect(model.batchJobServiceName(job.id) == "Groq")
+                    model.clearBatch()
+                }
+            }
+        }
+
+        @Test("Keep AI on this Mac or the managed policy keep a folder set to a service on this Mac, and the row doesn't name it")
+        func privacyAndPolicyKeepFilesHere() async throws {
+            try await withMocksCleared(.transcriber) {
+                let engines = await CloudRuns.installEngines()
+                let folderOptions = toGroq
+                try await withLane("private", folders: [folderOptions], files: [["Private"]]) { lane in
+                    let model = lane.model
+                    model.userPrivacyMode = true
+
+                    let label = CloudRuns.fallbackLabel(model)
+                    #expect(model.cloudFallbackNotice(forService: CloudRuns.groq.id) == "AI stays on this Mac, so files are transcribed here with \(label).")
+                    let shownName = model.transcriptionService(id: folderOptions.transcriptionServiceID)?.name
+                    #expect(folderOptions.summary(presets: [], serviceName: shownName) == nil)
+                    model.handleWatchedArrival(lane.files[0][0])
+                    await landed(model)
+                }
+                try await withLane("policy", folders: [folderOptions], files: [["Managed"]], managed: ["disableCloudTranscription": true]) { lane in
+                    lane.model.handleWatchedArrival(lane.files[0][0])
+                    await landed(lane.model)
+                }
+
+                let sent = await CloudRuns.sentTo(engines.online)
+                #expect(sent.isEmpty)
+                let stayed = await engines.onDevice.urls.count
+                #expect(stayed == 2)
+            }
+        }
+
+        @Test("a service failure holds the line until Retry: a run that ends meanwhile doesn't send the file again")
+        func failureWaitsForRetry() async throws {
+            try await withMocksCleared(.transcriber) {
+                _ = await CloudRuns.installEngines()
+                let model = CloudRuns.makeModel("lane-failure")
+                let arrival = WatchedArrival(url: URL(fileURLWithPath: "/tmp/CloudWatchedFolderTests/Held.wav"))
+                model.watchedArrivals = [arrival]
+
+                model.failArrival(arrival, error: CloudTranscriptionError.unreachable(service: "Groq", part: 1, of: 1), announces: true)
+
+                #expect(model.watchedLanePausedAt != nil)
+                #expect(model.watchedArrivals.map(\.id) == [arrival.id])
+                #expect(model.arrivalNotice?.state == .paused("Groq couldn't be reached, so the file has no transcript."))
+                model.foregroundClaimedSession()
+                model.foregroundLetGo()
+                await model.awaitArrivalDrain()
+                #expect(model.watchedLanePausedAt != nil)
+                model.retryArrivalNotice()
+                #expect(model.watchedLanePausedAt == nil)
+            }
+        }
+
+        @Test("a folder saved before this choice runs on this Mac, and a folder's summary names its service first")
+        func oldFoldersStayAndSummaryNamesTheService() throws {
+            let old = try JSONDecoder().decode(WatchedFolderOptions.self, from: Data(#"{"autoTranscribes":true}"#.utf8))
+            #expect(old.transcriptionServiceID == nil)
+            var options = toGroq
+            options.includesSubfolders = false
+            #expect(options.summary(presets: [], serviceName: "Groq") == "Audio sent to Groq · Only this folder")
+        }
+    }
+}

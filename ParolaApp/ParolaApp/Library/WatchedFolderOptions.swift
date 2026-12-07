@@ -16,6 +16,8 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
     /// True sends this folder's transcripts to `destinationIDs`, false sends them nowhere; nil follows Send To.
     var sends: Bool?
     var destinationIDs: [UUID] = []
+    /// The online service every new file in this folder is sent to, by its id in AI Services; nil transcribes on this Mac.
+    var transcriptionServiceID: UUID?
 
     static let `default` = WatchedFolderOptions()
 
@@ -33,6 +35,7 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
         translationTarget = try container.decodeIfPresent(String.self, forKey: .translationTarget)
         sends = try container.decodeIfPresent(Bool.self, forKey: .sends)
         destinationIDs = try container.decodeIfPresent([UUID].self, forKey: .destinationIDs) ?? []
+        transcriptionServiceID = try container.decodeIfPresent(UUID.self, forKey: .transcriptionServiceID)
     }
 
     /// The destinations a transcript from this folder is sent to; nil leaves it to each destination's own Send Automatically.
@@ -66,11 +69,13 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
     }
 
     /// One line under the folder's name for anything that isn't a default; nil when everything is.
+    /// `serviceName` is the online service the folder's audio goes to, first so a narrow row still shows it.
     func summary(
         presets library: [ExportPreset], batchIsEnabled: Bool = true, folderName: String? = nil,
-        destinationNames: [UUID: String] = [:], bundle: Bundle = .main
+        destinationNames: [UUID: String] = [:], serviceName: String? = nil, bundle: Bundle = .main
     ) -> String? {
         var parts: [String] = []
+        if let serviceName { parts.append(String(localized: "Audio sent to \(serviceName)", bundle: bundle)) }
         if !autoTranscribes, batchIsEnabled { parts.append(String(localized: "Waits in Batch", bundle: bundle)) }
         if !includesSubfolders { parts.append(String(localized: "Only this folder", bundle: bundle)) }
         let formats = presets(in: library).map { $0.spec.format.fileExtension.uppercased() }

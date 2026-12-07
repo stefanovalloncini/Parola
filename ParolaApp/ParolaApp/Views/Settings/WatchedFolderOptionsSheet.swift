@@ -41,6 +41,11 @@ struct WatchedFolderOptionsSheet: View {
                         .axLeaf("WatchedFolders.Options.Toggle.AutoTranscribe")
                 }
             }
+            if !model.transcriptionServices.isEmpty || options.transcriptionServiceID != nil {
+                SettingRow("Transcribe With", descriptionVerbatim: serviceDescription) {
+                    servicePicker
+                }
+            }
             SettingRow("Folder Depth") {
                 Picker("", selection: binding(\.includesSubfolders)) {
                     Text("This Folder Only").tag(false)
@@ -65,6 +70,35 @@ struct WatchedFolderOptionsSheet: View {
                 }
             }
         }
+    }
+
+    /// A service that can't be used shows as this Mac, which is where the files go, and the line under it says why.
+    private var servicePicker: some View {
+        Picker("", selection: Binding(
+            get: { model.transcriptionService(id: store.options(for: folder.id).transcriptionServiceID)?.id },
+            set: { value in
+                var changed = store.options(for: folder.id)
+                changed.transcriptionServiceID = value
+                store.setOptions(changed, for: folder.id)
+            }
+        )) {
+            Text("On This Mac").tag(UUID?.none)
+            ForEach(model.transcriptionServices) { service in
+                Text(verbatim: service.name).tag(Optional(service.id))
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .frame(width: 200, alignment: .trailing)
+        .axLeaf("WatchedFolders.Options.Picker.TranscribeWith")
+    }
+
+    private var serviceDescription: String? {
+        let chosen = options.transcriptionServiceID
+        if let service = model.transcriptionService(id: chosen) {
+            return String(localized: "Every file that arrives in this folder is sent to \(service.name).")
+        }
+        return model.cloudFallbackNotice(forService: chosen)
     }
 
     private var folderPicker: some View {

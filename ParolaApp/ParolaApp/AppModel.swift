@@ -1520,6 +1520,8 @@ final class AppModel {
     @ObservationIgnored var laneFinished: [LaneFile] = []
     /// Set when a failure that isn't the file's own stopped the lane: the number of foreground claims at that moment.
     @ObservationIgnored var watchedLanePausedAt: Int?
+    /// The lane stopped on an online service's failure: only Retry starts it again, not a run or a model install.
+    @ObservationIgnored var watchedLaneWaitsForRetry = false
     @ObservationIgnored var foregroundClaims = 0
     /// Files whose folder didn't answer: they keep their place and wait for the folder to come back.
     @ObservationIgnored var unreachableArrivalIDs: Set<WatchedArrival.ID> = []
@@ -3790,7 +3792,7 @@ final class AppModel {
         if !runOwnsPhase, case .downloadingModel = phase { phase = transcript == nil ? .idle : .ready }
         refreshModelList()
         applyDictationModelChange()
-        if watchedLanePausedAt != nil { resumeWatchedLane() }
+        if watchedLanePausedAt != nil, !watchedLaneWaitsForRetry { resumeWatchedLane() }
     }
 
     func cancelModelDownload() {
@@ -4027,7 +4029,11 @@ final class AppModel {
         let task: TranscriptionTask = (translateOverride ?? translate) ? .translate : .transcribe
         let settings = choices?.settings
             ?? TranscribeFileRequest.Settings(model: selectedModel, language: selectedLanguage, detectsSpeakers: detectsSpeakers(in: .files))
-        let cloud = arrival == nil && choices == nil ? fileCloudTarget() : nil
+        let cloud: CloudTranscriptionTarget? = if let arrival {
+            watchedCloudTarget(for: arrival)
+        } else {
+            choices == nil ? fileCloudTarget() : nil
+        }
         // The lane keeps a watched file across a quit, so its run leaves no checkpoint to offer twice; nor does a run whose text is kept nowhere.
         let recoveryToken: Int? = arrival != nil || !keepsResult ? nil : fetchedLink.map {
             beginFileTranscribeRecovery(sourceURL: $0.link, title: $0.media.metadata.title, source: .web)

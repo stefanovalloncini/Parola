@@ -129,7 +129,7 @@ private struct WatchedFolderRow: View {
         folder.options.summary(
             presets: model.exportPresets, batchIsEnabled: model.features.isEnabled(.batch),
             folderName: model.folderPathName(model.libraryFolders.resolved(folder.options.libraryFolderID)),
-            destinationNames: model.destinationNames
+            destinationNames: model.destinationNames, serviceName: model.transcriptionService(id: folder.options.transcriptionServiceID)?.name
         )
     }
 }
