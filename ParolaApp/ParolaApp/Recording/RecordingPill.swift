@@ -200,7 +200,7 @@ final class PillPointer {
     var inside = false
 }
 
-/// The pill's face: the take's light and clock, which a click answers with Parola, fourteen bars of level, and a red Stop circle; while the pointer is over the pill Pause and the mic slide in beside it and a × at its corner puts it away for the take.
+/// The pill's face: the take's light and clock, which a click answers with Parola, fourteen bars of level, and a red Stop circle; while the pointer is over the pill Add Marker, Pause and the mic slide in beside it and a × at its corner puts it away for the take.
 struct RecordingPillFace: View {
     let model: AppModel
     /// Off while the panel is hidden, so the clock, the light and the meter stop drawing.
@@ -335,16 +335,24 @@ struct RecordingPillFace: View {
                 paused: take.isPaused
             )
             .padding(.leading, DS.Spacing.regular - 2)
+            let shown = Self.controls(
+                revealed: revealsControls, capturing: take.isCapturing, liveTranscript: model.liveTranscriptTakeIsOn,
+                hasMic: model.takeHasMicrophone, muted: model.takeMicMuted
+            )
             HStack(spacing: DS.Spacing.tight) {
-                if revealsControls, model.liveTranscriptTakeIsOn {
+                if shown.contains(.expand) {
                     expandCircle
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
-                if revealsControls, take.isCapturing {
+                if shown.contains(.marker) {
+                    markerCircle(take)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+                if shown.contains(.pause) {
                     pauseCircle(take)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
-                if Self.showsMute(revealed: revealsControls, capturing: take.isCapturing, hasMic: model.takeHasMicrophone, muted: model.takeMicMuted) {
+                if shown.contains(.mute) {
                     muteCircle
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
@@ -383,9 +391,31 @@ struct RecordingPillFace: View {
         .axLeaf("Button.ShowLiveTranscript")
     }
 
-    /// The mic sits beside Pause while the pointer is over the pill, and stays, slashed, while it is muted; a take with no microphone has none.
-    nonisolated static func showsMute(revealed: Bool, capturing: Bool, hasMic: Bool, muted: Bool) -> Bool {
-        capturing && hasMic && (revealed || muted)
+    enum Control: Equatable {
+        case expand, marker, pause, mute, stop
+    }
+
+    /// The circles before Stop: the panel's expand, Add Marker and Pause while the pointer is over the pill, then the mic, which stays, slashed, while it is muted; a take with no microphone has none.
+    nonisolated static func controls(revealed: Bool, capturing: Bool, liveTranscript: Bool, hasMic: Bool, muted: Bool) -> [Control] {
+        var controls: [Control] = []
+        if revealed, liveTranscript { controls.append(.expand) }
+        if revealed, capturing { controls += [.marker, .pause] }
+        if capturing, hasMic, revealed || muted { controls.append(.mute) }
+        return controls + [.stop]
+    }
+
+    private func markerCircle(_ take: RecordingSession) -> some View {
+        Button { TakeRemote.addMarker(model) } label: {
+            Image(systemName: "flag.fill")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(DS.Color.primaryText)
+                .frame(width: DS.Floating.control, height: DS.Floating.control)
+        }
+        .buttonStyle(PillCircleStyle())
+        .disabled(!take.isCapturing)
+        .help(StageControls.help(for: .mark))
+        .accessibilityLabel("Add Marker")
+        .axLeaf("Button.Mark")
     }
 
     private var muteCircle: some View {
@@ -464,7 +494,7 @@ struct RecordingPillFace: View {
     }
 }
 
-/// A plain 24 pt circle for the pill's Pause: no glass on the pill's own glass.
+/// A plain 24 pt circle for the pill's controls: no glass on the pill's own glass.
 private struct PillCircleStyle: ButtonStyle {
     @State private var hovering = false
 

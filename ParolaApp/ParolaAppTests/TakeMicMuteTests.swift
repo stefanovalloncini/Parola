@@ -60,8 +60,8 @@ struct TakeMicMuteTests {
         #expect(!plain.takeHasMicrophone)
         #expect(!plain.setTakeMicMuted(true))
         #expect(!plain.takeCaptureMute.isHeld)
-        let shows = RecordingPillFace.showsMute(revealed: true, capturing: true, hasMic: plain.takeHasMicrophone, muted: false)
-        #expect(!shows)
+        let pill = RecordingPillFace.controls(revealed: true, capturing: true, liveTranscript: false, hasMic: plain.takeHasMicrophone, muted: false)
+        #expect(pill == [.marker, .pause, .stop], "no mic button without a microphone")
         await plain.discardTake()
 
         let model = makeRecordingModel("mute-meeting")
