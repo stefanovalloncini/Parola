@@ -49,4 +49,36 @@ struct CaptureMuteTests {
         #expect(quiet(later, 0..<160))
         #expect(mute.silenced(buffer, startingAt: origin) == buffer)
     }
+
+    @Test("a held mute silences everything from its start until it is released")
+    func heldMuteRunsUntilReleased() {
+        let mute = CaptureMute()
+        mute.hold(from: origin + .milliseconds(50))
+        #expect(mute.isHeld)
+        let buffer = [Float](repeating: 1, count: 3200)
+        #expect(quiet(mute.silenced(buffer, startingAt: origin), 800..<3200))
+        #expect(quiet(mute.silenced(buffer, startingAt: origin + .seconds(60)), 0..<3200), "a held mute has no end of its own")
+
+        mute.release(at: origin + .milliseconds(150))
+        #expect(!mute.isHeld)
+        #expect(quiet(mute.silenced(buffer, startingAt: origin), 800..<2400))
+        #expect(mute.silenced(buffer, startingAt: origin + .milliseconds(150)) == buffer)
+    }
+
+    @Test("a mute held again keeps the earlier stretch quiet for the buffers still on their way, and a timed window leaves both alone")
+    func earlierHeldStretchesStayQuiet() {
+        let mute = CaptureMute()
+        mute.hold(from: origin)
+        mute.release(at: origin + .milliseconds(100))
+        mute.hold(from: origin + .milliseconds(200))
+        mute.hold(from: origin + .milliseconds(250))
+        mute.mute(for: .milliseconds(10), from: origin + .seconds(5))
+
+        var late = [Float](repeating: 1, count: 4800)
+        let zeroed = late.withUnsafeMutableBufferPointer { mute.silence($0, startingAt: origin) }
+        #expect(zeroed == 3200)
+        #expect(late[0..<1600].allSatisfy { $0 == 0 })
+        #expect(late[1600..<3200].allSatisfy { $0 == 1 })
+        #expect(late[3200..<4800].allSatisfy { $0 == 0 })
+    }
 }

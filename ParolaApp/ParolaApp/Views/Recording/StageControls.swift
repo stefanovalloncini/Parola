@@ -35,7 +35,7 @@ struct StageControls: View {
     }
 
     enum Control {
-        case pause, mark, stop, cancel, discard, finishing, stopTranscribing, finish, callNote, keepRecording
+        case pause, mute, mark, stop, cancel, discard, finishing, stopTranscribing, finish, callNote, keepRecording
     }
 
     /// The bar's controls with a key of their own; their help names it, as a menu shows it beside the command.
@@ -60,7 +60,7 @@ struct StageControls: View {
 
     /// The glass each control morphs from: whatever ends the take sits in Stop's capsule, so Stop becomes Finish, or the Finishing pill and then Stop Transcribing.
     enum GlassShape: Hashable, Sendable {
-        case pause, mark, end, discard, note, keep
+        case pause, mute, mark, end, discard, note, keep
     }
 
     /// Under Reduce Motion no glass carries an identity, so nothing morphs and the controls only crossfade.
@@ -68,6 +68,7 @@ struct StageControls: View {
         guard !reduceMotion else { return nil }
         switch control {
         case .pause: return .pause
+        case .mute: return .mute
         case .mark: return .mark
         case .discard: return .discard
         case .callNote: return .note
@@ -172,6 +173,7 @@ struct StageControls: View {
                 cancelButton
             } else {
                 pauseButton
+                if model.takeHasMicrophone { muteButton }
                 markButton
                 stopButton
                 discardButton
@@ -351,6 +353,34 @@ struct StageControls: View {
         .accessibilityLabel(spoken)
         .axLeaf("Stage.Button.Pause")
         .morphs(as: .pause, in: glass, reduceMotion: reduceMotion)
+    }
+
+    /// Both labels sit in one stack, as Pause's do, so the bar keeps its width as the microphone mutes and unmutes.
+    private var muteButton: some View {
+        let muted = model.takeMicMuted
+        return Button {
+            TakeRemote.toggleMicMute(model)
+        } label: {
+            ZStack {
+                Label(String(localized: "Take.MuteMicrophone.Short", defaultValue: "Mute"), systemImage: "mic.fill")
+                    .opacity(muted ? 0 : 1)
+                Label {
+                    Text(String(localized: "Take.UnmuteMicrophone.Short", defaultValue: "Unmute"))
+                } icon: {
+                    Image(systemName: "mic.slash.fill")
+                        .foregroundStyle(DS.Color.warningText)
+                }
+                .opacity(muted ? 1 : 0)
+            }
+            .accessibilityHidden(true)
+        }
+        .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: 18))
+        .disabled(!take.isCapturing)
+        .help(TakeRemote.muteTitle(muted: muted))
+        .accessibilityLabel(Text(verbatim: TakeRemote.muteTitle(muted: muted)))
+        .accessibilityValue(Text(verbatim: TakeRemote.micState(muted: muted)))
+        .axLeaf("Stage.Button.Mute")
+        .morphs(as: .mute, in: glass, reduceMotion: reduceMotion)
     }
 
     private var confirmingDiscard: Binding<Bool> {

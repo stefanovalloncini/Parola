@@ -37,6 +37,7 @@
 
 ### Recording and meetings
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
+- Mute your microphone during a recording from the pill, the Stage, the menu bar item or the Recording menu. The recording goes on and keeps silence where you were muted; in a meeting only your side goes quiet.
 
 ### Transcription
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.

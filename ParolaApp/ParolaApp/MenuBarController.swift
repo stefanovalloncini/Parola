@@ -331,7 +331,9 @@ final class MenuBarController: NSObject {
             cuedMeetingApp = nil
             button.image = nil
             button.imagePosition = .noImage
-            button.attributedTitle = RecordingStatusItem.attributedTitle(clock: takeFace.clock, lamp: takeFace.lamp, callEnded: takeFace.callEnded)
+            button.attributedTitle = RecordingStatusItem.attributedTitle(
+                clock: takeFace.clock, lamp: takeFace.lamp, callEnded: takeFace.callEnded, micMuted: takeFace.micMuted
+            )
             button.setAccessibilityLabel(takeFace.spoken)
             button.setAccessibilityValue(nil)
             return

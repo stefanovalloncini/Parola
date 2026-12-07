@@ -11,7 +11,7 @@ nonisolated func announcementInfo(_ text: String, priority: NSAccessibilityPrior
     [.announcement: text, .priority: priority.rawValue]
 }
 
-/// Tells VoiceOver what a take does that no focus change shows: capture starting, a pause or a resume from anywhere, a failure, where a saved take went; and every notice or toast as it appears.
+/// Tells VoiceOver what a take does that no focus change shows: capture starting, a pause or a resume from anywhere, a mute or an unmute, a failure, where a saved take went; and every notice or toast as it appears.
 @MainActor
 final class TakeAnnouncer {
     /// The part of the model the announcements follow.
@@ -32,6 +32,7 @@ final class TakeAnnouncer {
         var arrival: ArrivalNotice?
         var delivery: DeliveryNotice?
         var callEnd: CallEndPrompt?
+        var micMuted = false
     }
 
     struct Line: Equatable {
@@ -74,7 +75,8 @@ final class TakeAnnouncer {
             notice: model.exportNotice,
             arrival: model.arrivalNotice,
             delivery: model.deliveryNotice,
-            callEnd: model.callEndPrompt
+            callEnd: model.callEndPrompt,
+            micMuted: model.takeMicMuted
         )
     }
 
@@ -102,6 +104,11 @@ final class TakeAnnouncer {
             lines.append(Line(text: TakeRemote.failureStatus(message, failedWhile: failedWhile, bundle: bundle), priority: .high))
         default:
             break
+        }
+        // A take that ends unmutes on its way out, which is not news.
+        if old.takeID == new.takeID, new.micMuted != old.micMuted, new.take == .recording || new.take == .paused {
+            let text = new.micMuted ? String(localized: "Microphone muted", bundle: bundle) : String(localized: "Microphone unmuted", bundle: bundle)
+            lines.append(Line(text: text))
         }
         if let prompt = new.callEnd, old.callEnd == nil {
             let line = TakeRemote.callEndLine(prompt, at: Date(), bundle: bundle)

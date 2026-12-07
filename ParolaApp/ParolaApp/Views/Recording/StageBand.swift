@@ -102,7 +102,7 @@ struct StageBand: View {
             Canvas { context, size in Self.drawPlayhead(in: &context, size: size) }
                 .accessibilityHidden(true)
             if micLane.shown {
-                StageLaneNames(micState: micLane.state, macEnd: model.takeMacAudioEnd)
+                StageLaneNames(micState: micLane.state, micMuted: model.takeMicMuted, macEnd: model.takeMacAudioEnd)
             }
         }
         .saturation(Self.playheadSaturation(take.state))
@@ -131,27 +131,28 @@ struct StageBand: View {
     private var tape: StageTape {
         Self.tape(
             levels: model.takeLevels, micLevels: model.takeMicLevels, micState: model.takeMicTrackState,
-            markers: take.markers, paused: take.isPaused, macEnd: model.takeMacAudioEnd
+            markers: take.markers, paused: take.isPaused, macEnd: model.takeMacAudioEnd, micMuted: model.takeMicMuted
         )
     }
 
     private func feed(_ cadence: Cadence) -> TapeFeed {
         TapeFeed(
-            model: model, cadence: cadence, markers: take.markers, micState: model.takeMicTrackState, macEnd: model.takeMacAudioEnd
+            model: model, cadence: cadence, markers: take.markers, micState: model.takeMicTrackState, macEnd: model.takeMacAudioEnd,
+            micMuted: model.takeMicMuted
         )
     }
 
     /// The band's bars as of the newest sample: the take's own levels, or for a meeting that records your microphone, its levels as "You" over the Mac audio.
     static func tape(
         levels: TakeLevelHistory?, micLevels: TakeLevelHistory?, micState: MicTrackState?, markers: [TimeInterval], paused: Bool,
-        macEnd: AppModel.MacAudioEnd? = nil
+        macEnd: AppModel.MacAudioEnd? = nil, micMuted: Bool = false
     ) -> StageTape {
         let count = levels.map { min(visibleSamples, $0.sampleCount, $0.recentCapacity) } ?? 0
         let newest = (levels?.sampleCount ?? 0) - 1
         return StageTape(
             levels: levels?.recent(count) ?? [],
             micLevels: micLevels?.recent(count),
-            micLost: lostMicNote(micState),
+            micLost: lostMicNote(micState, muted: micMuted),
             macLost: stoppedMacNote(macEnd),
             flags: markers.compactMap { markerOffset($0, newestSample: newest) },
             newest: newest,
@@ -165,12 +166,12 @@ struct StageBand: View {
         return (model.takeMicLevels != nil, state)
     }
 
-    /// What the You lane says once your microphone isn't in the take, or no longer is; the lane greys and keeps its place until the session ends.
-    nonisolated static func lostMicNote(_ state: MicTrackState?, bundle: Bundle = .main) -> String? {
+    /// What the You lane says once your microphone isn't in the take, or no longer is, or while you muted it; the lane greys and keeps its place until the session ends, or until you unmute.
+    nonisolated static func lostMicNote(_ state: MicTrackState?, muted: Bool = false, bundle: Bundle = .main) -> String? {
         switch state {
         case .unavailable: String(localized: "Microphone not recorded", bundle: bundle)
         case .stopped: String(localized: "Microphone stopped", bundle: bundle)
-        case .starting, .recording, nil: nil
+        case .starting, .recording, nil: muted ? String(localized: "Microphone muted", bundle: bundle) : nil
         }
     }
 
@@ -480,12 +481,13 @@ struct TapeFeed: Equatable {
     let markers: [TimeInterval]
     let micState: MicTrackState?
     let macEnd: AppModel.MacAudioEnd?
+    var micMuted = false
 
     @MainActor
     func tape() -> StageTape {
         StageBand.tape(
             levels: model.takeLevels, micLevels: model.takeMicLevels, micState: micState, markers: markers, paused: false,
-            macEnd: macEnd
+            macEnd: macEnd, micMuted: micMuted
         )
     }
 
@@ -497,7 +499,7 @@ struct TapeFeed: Equatable {
 
     nonisolated static func == (lhs: TapeFeed, rhs: TapeFeed) -> Bool {
         lhs.model === rhs.model && lhs.cadence == rhs.cadence && lhs.markers == rhs.markers && lhs.micState == rhs.micState
-            && lhs.macEnd == rhs.macEnd
+            && lhs.macEnd == rhs.macEnd && lhs.micMuted == rhs.micMuted
     }
 }
 
@@ -549,6 +551,7 @@ struct StageTape: Equatable {
 /// "You" and "System audio" just past the playhead, each beside its lane; each says so once its side isn't in the take.
 private struct StageLaneNames: View {
     let micState: MicTrackState?
+    var micMuted = false
     let macEnd: AppModel.MacAudioEnd?
     @Environment(AppModel.self) private var model
 
@@ -576,7 +579,7 @@ private struct StageLaneNames: View {
 
     @ViewBuilder
     private var you: some View {
-        if let lost = StageBand.lostMicNote(micState) {
+        if let lost = StageBand.lostMicNote(micState, muted: micMuted) {
             Label(lost, systemImage: "mic.slash")
         } else {
             Text(verbatim: model.meetingMeLabel)

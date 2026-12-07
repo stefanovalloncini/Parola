@@ -200,7 +200,7 @@ final class PillPointer {
     var inside = false
 }
 
-/// The pill's face: the take's light and clock, which a click answers with Parola, fourteen bars of level, and a red Stop circle; while the pointer is over the pill Pause slides in beside it and a × at its corner puts it away for the take.
+/// The pill's face: the take's light and clock, which a click answers with Parola, fourteen bars of level, and a red Stop circle; while the pointer is over the pill Pause and the mic slide in beside it and a × at its corner puts it away for the take.
 struct RecordingPillFace: View {
     let model: AppModel
     /// Off while the panel is hidden, so the clock, the light and the meter stop drawing.
@@ -344,6 +344,10 @@ struct RecordingPillFace: View {
                     pauseCircle(take)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
+                if Self.showsMute(revealed: revealsControls, capturing: take.isCapturing, hasMic: model.takeHasMicrophone, muted: model.takeMicMuted) {
+                    muteCircle
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
                 stopCircle(take)
             }
             .padding(.leading, DS.Spacing.regular - 2)
@@ -377,6 +381,26 @@ struct RecordingPillFace: View {
         .help("Show Live Transcript")
         .accessibilityLabel("Show Live Transcript")
         .axLeaf("Button.ShowLiveTranscript")
+    }
+
+    /// The mic sits beside Pause while the pointer is over the pill, and stays, slashed, while it is muted; a take with no microphone has none.
+    nonisolated static func showsMute(revealed: Bool, capturing: Bool, hasMic: Bool, muted: Bool) -> Bool {
+        capturing && hasMic && (revealed || muted)
+    }
+
+    private var muteCircle: some View {
+        let muted = model.takeMicMuted
+        return Button { TakeRemote.toggleMicMute(model) } label: {
+            Image(systemName: muted ? "mic.slash.fill" : "mic.fill")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(muted ? DS.Color.warningText : DS.Color.primaryText)
+                .frame(width: DS.Floating.control, height: DS.Floating.control)
+        }
+        .buttonStyle(PillCircleStyle())
+        .help(TakeRemote.muteTitle(muted: muted))
+        .accessibilityLabel(Text(verbatim: TakeRemote.muteTitle(muted: muted)))
+        .accessibilityValue(Text(verbatim: TakeRemote.micState(muted: muted)))
+        .axLeaf("Button.Mute")
     }
 
     private func pauseCircle(_ take: RecordingSession) -> some View {

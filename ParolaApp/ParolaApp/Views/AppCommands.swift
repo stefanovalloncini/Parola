@@ -219,6 +219,9 @@ struct RecordingCommands: View {
             .keyboardShortcut("b", modifiers: .command)
             .disabled(!menu.canCapture)
             .axLeaf("Menu.Recording.AddMarker")
+        Button(model.takeMicMuted ? "Unmute Microphone" : "Mute Microphone") { TakeRemote.toggleMicMute(model) }
+            .disabled(!menu.canCapture || !model.takeHasMicrophone)
+            .axLeaf("Menu.Recording.MuteMicrophone")
         Button("Discard…") {
             Task { await TakeRemote.discard(model, confirm: { await TakeRemote.askToDiscard(model) }) }
         }

@@ -493,7 +493,7 @@ struct TakeWarningsOutsideTests {
         let face = try #require(item.face)
         let menu = RecordingStatusItem.menu(face.controls, notice: face.notice, target: nil)
         #expect(menu.items.map { $0.isSeparatorItem ? "—" : $0.title }
-            == ["No voice detected — check your microphone.", "Stop Recording", "Pause", "Add Marker", "Discard…", "—", "Show Recording"])
+            == ["No voice detected — check your microphone.", "Stop Recording", "Pause", "Add Marker", "Mute Microphone", "Discard…", "—", "Show Recording"])
         #expect(menu.items.first?.isEnabled == false)
 
         model.recordingIsSilent = false

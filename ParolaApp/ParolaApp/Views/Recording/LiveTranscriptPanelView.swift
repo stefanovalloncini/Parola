@@ -98,16 +98,34 @@ struct LiveTranscriptPanelView: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular, in: Capsule())
-        .padding(.bottom, 12 + (model.recording?.liveBehind == true ? 28 : 0))
+        .padding(.bottom, 12 + (model.recording.map { Self.footerNote(for: $0, micMuted: model.takeMicMuted) != nil } == true ? 28 : 0))
         .axLeaf("Button.BackToLive")
+    }
+
+    enum FooterNote: Equatable {
+        case finishing
+        case micMuted
+        case behind
+    }
+
+    /// The one line under the words: the take finishing, else your microphone muted, else live text running behind.
+    nonisolated static func footerNote(for take: RecordingSession, micMuted: Bool) -> FooterNote? {
+        if take.state == .finishing { return .finishing }
+        if micMuted, take.isCapturing { return .micMuted }
+        return take.liveBehind ? .behind : nil
     }
 
     @ViewBuilder
     private func footer(_ take: RecordingSession) -> some View {
-        if take.state == .finishing {
+        switch Self.footerNote(for: take, micMuted: model.takeMicMuted) {
+        case .finishing:
             strip(Text("Finishing…"), symbol: "hourglass")
-        } else if take.liveBehind {
+        case .micMuted:
+            strip(Text("Microphone muted"), symbol: "mic.slash")
+        case .behind:
             strip(Text("Live text is running behind. The full transcript comes when you stop."), symbol: "hourglass")
+        case nil:
+            EmptyView()
         }
     }
 

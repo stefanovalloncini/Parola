@@ -28,6 +28,8 @@ final class RecordingStatusItem: NSObject {
         var controls: [Control]
         /// A first line in the menu that only informs, as a failure's reason.
         var notice: String?
+        /// The take's microphone is muted, which the item shows as a slashed mic after the clock.
+        var micMuted = false
     }
 
     private weak var model: AppModel?
@@ -56,13 +58,13 @@ final class RecordingStatusItem: NSObject {
         if let model { update(model) }
     }
 
-    nonisolated static func menuTitles(for take: RecordingSession) -> [String] {
-        controls(for: take).map(\.title)
+    nonisolated static func menuTitles(for take: RecordingSession, micMuted: Bool? = nil) -> [String] {
+        controls(for: take, micMuted: micMuted).map(\.title)
     }
 
-    /// Pause, Mark and Discard… need a capture; Stop has nothing left once the take finishes, and reads Cancel Recording while it starts; a failed take only leads back to Parola. A pill put away with its × can be brought back from here.
+    /// Pause, Mark, Mute and Discard… need a capture; Stop has nothing left once the take finishes, and reads Cancel Recording while it starts; a failed take only leads back to Parola. A pill put away with its × can be brought back from here. `micMuted` is nil for a take with no microphone, which has no Mute.
     nonisolated static func controls(
-        for take: RecordingSession, liveTranscriptShown: Bool? = nil, pillHidden: Bool = false, bundle: Bundle = .main
+        for take: RecordingSession, micMuted: Bool? = nil, liveTranscriptShown: Bool? = nil, pillHidden: Bool = false, bundle: Bundle = .main
     ) -> [Control] {
         let showParola = showParolaControl(bundle: bundle)
         if case .failed = take.state { return [showParola] }
@@ -72,8 +74,13 @@ final class RecordingStatusItem: NSObject {
             Control(title: TakeRemote.endTitle(for: take, bundle: bundle), isEnabled: canEnd, action: take.isArming ? #selector(cancel) : #selector(stop)),
             Control(title: pause, isEnabled: take.isCapturing, action: #selector(togglePause)),
             Control(title: String(localized: "Add Marker", bundle: bundle), isEnabled: take.isCapturing, action: #selector(addMarker)),
-            Control(title: String(localized: "Discard…", bundle: bundle), isEnabled: TakeRemote.canDiscard(take), action: #selector(discard)),
         ]
+        if let micMuted {
+            controls.append(Control(
+                title: TakeRemote.muteTitle(muted: micMuted, bundle: bundle), isEnabled: take.isCapturing, action: #selector(toggleMicMute)
+            ))
+        }
+        controls.append(Control(title: String(localized: "Discard…", bundle: bundle), isEnabled: TakeRemote.canDiscard(take), action: #selector(discard)))
         if let liveTranscriptShown {
             let title = liveTranscriptShown
                 ? String(localized: "Hide Live Transcript", bundle: bundle) : String(localized: "Show Live Transcript", bundle: bundle)
@@ -100,11 +107,23 @@ final class RecordingStatusItem: NSObject {
     private nonisolated(unsafe) static let menuBarFont = NSFont.menuBarFont(ofSize: 0)
     private nonisolated(unsafe) static let clockFont = NSFont.monospacedDigitSystemFont(ofSize: menuBarFont.pointSize, weight: .regular)
 
-    /// The dot in the take's colour, the clock in digits that hold their width as they turn over; a failed take shows a warning sign and the word for it.
-    static func attributedTitle(clock: String, lamp: TakeRemote.Lamp, callEnded: Bool = false) -> NSAttributedString {
+    /// The dot in the take's colour, the clock in digits that hold their width as they turn over, and a slashed mic while it is muted; a failed take shows a warning sign and the word for it.
+    static func attributedTitle(clock: String, lamp: TakeRemote.Lamp, callEnded: Bool = false, micMuted: Bool = false) -> NSAttributedString {
         let title = NSMutableAttributedString(attributedString: callEnded ? callEndedGlyph(font: menuBarFont) : glyph(for: lamp, font: menuBarFont))
         title.append(NSAttributedString(string: " " + clock, attributes: [.font: clockFont]))
+        if micMuted {
+            title.append(NSAttributedString(string: " ", attributes: [.font: clockFont]))
+            title.append(mutedGlyph(font: menuBarFont))
+        }
         return title
+    }
+
+    static func mutedGlyph(font: NSFont) -> NSAttributedString {
+        let configuration = NSImage.SymbolConfiguration(pointSize: font.pointSize * 0.8, weight: .semibold)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [DS.theme.textSecondary.nsColor]))
+        let attachment = NSTextAttachment()
+        attachment.image = NSImage(systemSymbolName: "mic.slash.fill", accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+        return NSAttributedString(attachment: attachment)
     }
 
     /// The sign of a call that ended, in the warning colour, ahead of the clock.
@@ -157,7 +176,8 @@ final class RecordingStatusItem: NSObject {
     /// A warning the Stage would show is the menu's first line, and VoiceOver hears it after the take's status; a take that ended without a Stop says why there instead.
     nonisolated static func face(
         for take: RecordingSession, now: Date, warning: String? = nil, stopReason: String? = nil,
-        callEnd: CallEndPrompt? = nil, liveTranscriptShown: Bool? = nil, pillHidden: Bool = false, bundle: Bundle = .main
+        callEnd: CallEndPrompt? = nil, micMuted: Bool? = nil, liveTranscriptShown: Bool? = nil, pillHidden: Bool = false,
+        bundle: Bundle = .main
     ) -> Face {
         if let ending = TakeRemote.ending(of: take, stopReason: stopReason, bundle: bundle) {
             return Face(
@@ -168,7 +188,10 @@ final class RecordingStatusItem: NSObject {
                 notice: ending.reason
             )
         }
-        let status = TakeRemote.spokenStatus(for: take, at: now, bundle: bundle)
+        let muted = micMuted == true
+        let status = muted
+            ? TakeRemote.spokenStatus(for: take, at: now, bundle: bundle) + ". " + TakeRemote.micState(muted: true, bundle: bundle)
+            : TakeRemote.spokenStatus(for: take, at: now, bundle: bundle)
         if let callEnd {
             let line = TakeRemote.callEndLine(callEnd, at: now, bundle: bundle)
             return Face(
@@ -177,16 +200,18 @@ final class RecordingStatusItem: NSObject {
                 callEnded: true,
                 spoken: status + ". " + line,
                 controls: callEndControls(bundle: bundle)
-                    + controls(for: take, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden, bundle: bundle),
-                notice: callEnd.finishes == nil ? String(localized: "Call ended", bundle: bundle) : line
+                    + controls(for: take, micMuted: micMuted, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden, bundle: bundle),
+                notice: callEnd.finishes == nil ? String(localized: "Call ended", bundle: bundle) : line,
+                micMuted: muted
             )
         }
         return Face(
             clock: TakeRemote.clock(for: take, now: now),
             lamp: TakeRemote.lamp(for: take),
             spoken: warning.map { status + ". " + $0 } ?? status,
-            controls: controls(for: take, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden, bundle: bundle),
-            notice: warning
+            controls: controls(for: take, micMuted: micMuted, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden, bundle: bundle),
+            notice: warning,
+            micMuted: muted
         )
     }
 
@@ -195,8 +220,9 @@ final class RecordingStatusItem: NSObject {
         let callEnd = model.flatMap { TakeRemote.callEnd(for: take, in: $0) }
         let liveTranscriptShown = model?.liveTranscriptTakeIsOn == true ? model?.liveTranscriptPanelShown : nil
         let pillHidden = model.map { $0.showRecordingPill && $0.recordingPillHiddenForTake } ?? false
+        let micMuted = model.flatMap { $0.takeHasMicrophone ? $0.takeMicMuted : nil }
         let face = Self.face(
-            for: take, now: now, warning: warning?.message, stopReason: model?.takeStopReason, callEnd: callEnd,
+            for: take, now: now, warning: warning?.message, stopReason: model?.takeStopReason, callEnd: callEnd, micMuted: micMuted,
             liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden
         )
         if inExtra {
@@ -224,7 +250,7 @@ final class RecordingStatusItem: NSObject {
         }
         self.face = face
         guard let button = item?.button else { return }
-        button.attributedTitle = Self.attributedTitle(clock: face.clock, lamp: face.lamp, callEnded: face.callEnded)
+        button.attributedTitle = Self.attributedTitle(clock: face.clock, lamp: face.lamp, callEnded: face.callEnded, micMuted: face.micMuted)
         button.setAccessibilityLabel(face.spoken)
     }
 
@@ -304,6 +330,11 @@ final class RecordingStatusItem: NSObject {
     @objc private func addMarker() {
         guard let model else { return }
         TakeRemote.addMarker(model)
+    }
+
+    @objc private func toggleMicMute() {
+        guard let model else { return }
+        TakeRemote.toggleMicMute(model)
     }
 
     @objc private func discard() {

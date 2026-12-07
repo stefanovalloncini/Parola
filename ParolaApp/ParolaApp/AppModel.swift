@@ -284,6 +284,7 @@ final class AppModel {
             if let noticeTake = exportNotice?.takeID, noticeTake == oldValue?.takeID, noticeTake != recording?.takeID { exportNotice = nil }
             if oldValue?.takeID != recording?.takeID, catchUp != nil { dismissCatchUp() }
             callTakeChanged(from: oldValue)
+            takeControlsChanged(from: oldValue)
         }
     }
     /// The main window's sidebar, which a take folds away and gives back as it was.
@@ -296,6 +297,10 @@ final class AppModel {
     @ObservationIgnored var takeMicLevels: TakeLevelHistory?
     /// Where a meeting's microphone track stands; nil for a take that records none.
     var takeMicTrackState: MicTrackState?
+    /// Your microphone is muted for the take: its capture runs on and writes silence. Off at every take's start and end.
+    var takeMicMuted = false
+    /// Turns the take's microphone samples to silence from the moment of a mute, before they reach its file or its live text.
+    @ObservationIgnored let takeCaptureMute = CaptureMute()
     /// The take's Mac audio capture ended by itself; while the take still captures, your microphone records on. Lasts as long as the session.
     var takeMacAudioEnd: MacAudioEnd?
     /// The app an app-only take records had no sound when the take began; the take waits for its first. Lasts until it plays or the session ends.
@@ -5603,7 +5608,7 @@ final class AppModel {
         if let takeCaptureOverride { return takeCaptureOverride(source) }
         switch source {
         case .microphone:
-            return await LiveAudioSourceFactory.makeMicrophone(deviceUID: takeInputDeviceUID(), clock: clock)
+            return await LiveAudioSourceFactory.makeMicrophone(deviceUID: takeInputDeviceUID(), clock: clock, captureMute: takeCaptureMute)
         case .systemAudio:
             return await LiveAudioSourceFactory.makeSystem(targetBundleIDs: take.captureTargets, clock: clock)
         }
@@ -5738,8 +5743,8 @@ final class AppModel {
         let micPeak = sampleMicTrack(macMeter: meter, take: take)
         recordingLevelTrace?.note(peak, lastSound: meter.lastSound)
         guard let session = recording, session.takeID == take.id, session.state == .recording else { return }
-        takeLevels?.append(peak)
-        takeMicLevels?.append(micPeak ?? 0)
+        takeLevels?.append(take.source == .microphone && takeMicMuted ? 0 : peak)
+        takeMicLevels?.append(takeMicMuted ? 0 : micPeak ?? 0)
         takeLevelTick &+= 1
         takeLevelTickAt = Date()
         let seconds = Int(session.elapsed(at: takeLevelTickAt))
@@ -5805,7 +5810,7 @@ final class AppModel {
 
     private func noteRecordingLevel() {
         let lastSound = Self.latestSound(recordingLevelMeter?.lastSound, micTrackLastSound)
-        let heard = lastSound.map { $0.duration(to: .now) < .seconds(1) } ?? false
+        let heard = (activeTake?.source == .microphone && takeMicMuted) || lastSound.map { $0.duration(to: .now) < .seconds(1) } ?? false
         // Mac audio has pauses a mic take doesn't: it warns early only if it has heard nothing yet.
         if activeTake?.source == .systemAudio {
             silenceDetector.threshold = lastSound == nil ? silenceRule.macAudioBeforeSound : silenceRule.macAudioAfterSound
@@ -5838,7 +5843,7 @@ final class AppModel {
         var take = activeTake ?? take
         streamingConsumer?.cancel()
         let modelName = selectedModel
-        let s = StreamingTranscriberFactory.make(clock: clock, deviceUID: deviceUID, persistAudio: true)
+        let s = StreamingTranscriberFactory.make(clock: clock, deviceUID: deviceUID, persistAudio: true, captureMute: takeCaptureMute)
         streamingSession = s
         showTakeLevels(s.levelMeter, take: take)
         beginLiveText()

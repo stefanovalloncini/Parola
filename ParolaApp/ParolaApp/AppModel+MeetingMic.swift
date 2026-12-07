@@ -176,7 +176,7 @@ extension AppModel {
         }
         guard !TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment) else { return nil }
         let deviceUID = await takeInputDeviceUID()
-        return MicAudioSource(deviceUID: deviceUID, fileURL: RecordingScratch.meetingMicURL(for: macFile))
+        return MicAudioSource(deviceUID: deviceUID, fileURL: RecordingScratch.meetingMicURL(for: macFile), captureMute: takeCaptureMute)
     }
 
     private func micTrackUnavailable(_ takeID: Int, notifies: Bool = true) {
@@ -286,9 +286,9 @@ extension AppModel {
         state == .recording
     }
 
-    /// When your microphone last heard sound, while the take's silence counts it.
+    /// When your microphone last heard sound, while the take's silence counts it; a muted one doesn't count.
     var micTrackLastSound: ContinuousClock.Instant? {
-        guard Self.silenceCountsMic(takeMicTrackState), let track = micTrack, track.takeID == activeTake?.id else { return nil }
+        guard Self.silenceCountsMic(takeMicTrackState), !takeMicMuted, let track = micTrack, track.takeID == activeTake?.id else { return nil }
         return track.capture?.levelMeter.lastSound
     }
 

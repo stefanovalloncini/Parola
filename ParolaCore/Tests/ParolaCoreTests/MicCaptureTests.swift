@@ -271,6 +271,57 @@ struct MicCaptureTests {
         #expect(record.peak > 0.2)
     }
 
+    @Test("a held mute hands the file and the sink silence of the same length, and what comes after it is heard", .timeLimit(.minutes(1)))
+    func heldMuteWritesSilenceOfTheSameLength() async throws {
+        let mute = CaptureMute()
+        let heard = SinkRecord(), muted = SinkRecord()
+        let open = FakeMicHardware(formats: [.builtInMic]), quiet = FakeMicHardware(formats: [.builtInMic])
+        let control = MicAudioSource.sampling(into: heard.sink, on: open)
+        let sampling = MicAudioSource(
+            deviceUID: nil, filePrefix: "", fileURL: nil, sink: muted.sink, captureMute: mute, hardware: quiet.hardware, watch: nil
+        )
+        let file = scratchWAV(), controlFile = scratchWAV()
+        defer {
+            try? FileManager.default.removeItem(at: file)
+            try? FileManager.default.removeItem(at: controlFile)
+        }
+        let fileOpen = FakeMicHardware(formats: [.builtInMic]), fileQuiet = FakeMicHardware(formats: [.builtInMic])
+        let controlWriter = MicAudioSource(
+            deviceUID: nil, filePrefix: "", fileURL: controlFile, sink: nil, captureMute: nil, hardware: fileOpen.hardware, watch: nil
+        )
+        let writer = MicAudioSource(
+            deviceUID: nil, filePrefix: "", fileURL: file, sink: nil, captureMute: mute, hardware: fileQuiet.hardware, watch: nil
+        )
+        for capture in [control, sampling, controlWriter, writer] { try await capture.start() }
+        let engines = try [open, quiet, fileOpen, fileQuiet].map { try #require($0.latest) }
+
+        mute.hold()
+        for _ in 0..<5 { for engine in engines { engine.deliver(engine.tone()) } }
+        await muted.samples.wait(until: { $0.count >= 6_400 }, "the muted samples")
+        await heard.samples.wait(until: { $0.count >= 6_400 }, "the open samples")
+        let mutedCount = muted.samples.value.count
+        #expect(muted.peak == 0, "nothing said while muted reaches the live text")
+        #expect(heard.peak > 0.2)
+
+        mute.release()
+        for _ in 0..<5 { for engine in engines { engine.deliver(engine.tone()) } }
+        await muted.samples.wait(until: { $0.count >= mutedCount + 6_400 }, "the samples after the mute")
+        await heard.samples.wait(until: { $0.count >= mutedCount + 6_400 }, "the open samples after")
+        await control.cancel()
+        await sampling.cancel()
+        _ = try await controlWriter.prepare()
+        _ = try await writer.prepare()
+
+        #expect(muted.samples.value.count == heard.samples.value.count, "the muted stretch keeps its length")
+        let after = muted.samples.value.dropFirst(mutedCount + 400)
+        #expect((after.map(abs).max() ?? 0) > 0.2, "audio after the mute comes through")
+        let written = try samples(in: file), open16 = try samples(in: controlFile)
+        #expect(written.count == open16.count, "the file is as long as one recorded without a mute")
+        let mutedStretch = written.prefix(mutedCount)
+        #expect((mutedStretch.map(abs).max() ?? 1) == 0, "the muted stretch is silence in the file")
+        #expect((written.dropFirst(mutedCount + 400).map(abs).max() ?? 0) > 0.2)
+    }
+
     @Test("an input with several channels keeps a mic on any one of them at full level, a pair at its own level, and never clips")
     func wideInputsMixToTheirOwnLevel() throws {
         let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 1, interleaved: false)!

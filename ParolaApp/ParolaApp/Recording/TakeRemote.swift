@@ -93,7 +93,7 @@ enum TakeRemote {
         }
         guard model.recordingIsSilent else { return nil }
         return Warning(
-            message: StageFacts.silenceWarning(source: take.source, micTrack: model.takeMicTrackState),
+            message: StageFacts.silenceWarning(source: take.source, micTrack: model.takeMicMuted ? nil : model.takeMicTrackState),
             symbol: "speaker.slash"
         )
     }
@@ -178,6 +178,20 @@ enum TakeRemote {
 
     static func addMarker(_ model: AppModel) {
         model.addTakeMarker()
+    }
+
+    static func toggleMicMute(_ model: AppModel) {
+        model.toggleTakeMicMute()
+    }
+
+    /// What the mute control does from here, as the menus name it.
+    nonisolated static func muteTitle(muted: Bool, bundle: Bundle = .main) -> String {
+        muted ? String(localized: "Unmute Microphone", bundle: bundle) : String(localized: "Mute Microphone", bundle: bundle)
+    }
+
+    /// Where the take's microphone stands, as VoiceOver reads the mute control's value.
+    nonisolated static func micState(muted: Bool, bundle: Bundle = .main) -> String {
+        muted ? String(localized: "Microphone muted", bundle: bundle) : String(localized: "Microphone on", bundle: bundle)
     }
 
     private(set) static var askingToDiscard = false

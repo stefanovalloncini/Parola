@@ -1,38 +1,72 @@
 import Foundation
 import os
 
-/// Silences a stretch of captured audio, so a sound the app plays as a dictation take starts never reaches the engine. It works on 16 kHz mono samples, the rate both dictation captures hand over.
+/// Silences stretches of captured audio: a sound the app plays as a dictation take starts, so it never reaches the engine,
+/// or a microphone muted during a take, so nothing said while it is reaches the file or the live text. It works on 16 kHz
+/// mono samples, the rate every microphone capture hands over, and zeroes them in place, so a muted stretch keeps its length.
 public final class CaptureMute: Sendable {
     public static let sampleRate = 16_000
 
     private struct Window {
         var start: ContinuousClock.Instant
-        var end: ContinuousClock.Instant
+        /// Nil while a held mute is still on.
+        var end: ContinuousClock.Instant?
+    }
+
+    private struct State {
+        var timed: Window?
+        /// The held mutes, oldest first; kept after they end for the buffers still on their way.
+        var held: [Window] = []
     }
 
     private static let nanosecondsPerSample: Int64 = 1_000_000_000 / Int64(sampleRate)
-    private let window = OSAllocatedUnfairLock<Window?>(initialState: nil)
+    private static let keptHeld = 16
+    private let state = OSAllocatedUnfairLock(initialState: State())
 
     public init() {}
 
     /// The audio from `start` for `duration` becomes silence. A window that is still open grows to cover this one.
     public func mute(for duration: Duration, from start: ContinuousClock.Instant = .now) {
         let end = start + duration
-        window.withLock { current in
-            guard let open = current, open.end > start else {
-                current = Window(start: start, end: end)
+        state.withLock { state in
+            guard let open = state.timed, let openEnd = open.end, openEnd > start else {
+                state.timed = Window(start: start, end: end)
                 return
             }
-            current = Window(start: min(open.start, start), end: max(open.end, end))
+            state.timed = Window(start: min(open.start, start), end: max(openEnd, end))
         }
     }
 
-    /// Zeroes the samples of a buffer, whose first one was captured at `first`, that fall inside the window, and returns how many.
+    /// The audio from `start` on becomes silence until `release(at:)`; a mute already held stays as it was.
+    public func hold(from start: ContinuousClock.Instant = .now) {
+        state.withLock { state in
+            guard state.held.last.map({ $0.end != nil }) ?? true else { return }
+            state.held.append(Window(start: start, end: nil))
+            if state.held.count > Self.keptHeld { state.held.removeFirst(state.held.count - Self.keptHeld) }
+        }
+    }
+
+    /// Ends the held mute at `end`: audio captured from then on comes through.
+    public func release(at end: ContinuousClock.Instant = .now) {
+        state.withLock { state in
+            guard let last = state.held.indices.last, state.held[last].end == nil else { return }
+            state.held[last].end = max(end, state.held[last].start)
+        }
+    }
+
+    /// A mute is held now.
+    public var isHeld: Bool {
+        state.withLock { $0.held.last.map { $0.end == nil } ?? false }
+    }
+
+    /// Zeroes the samples of a buffer, whose first one was captured at `first`, that fall inside a window, and returns how many.
     @discardableResult
     public func silence(_ samples: UnsafeMutableBufferPointer<Float>, startingAt first: ContinuousClock.Instant) -> Int {
-        guard let range = muted(count: samples.count, startingAt: first) else { return 0 }
-        for index in range { samples[index] = 0 }
-        return range.count
+        let ranges = muted(count: samples.count, startingAt: first)
+        for range in ranges {
+            for index in range { samples[index] = 0 }
+        }
+        return Self.count(of: ranges)
     }
 
     /// For a buffer handed over the moment its last sample was captured.
@@ -43,9 +77,12 @@ public final class CaptureMute: Sendable {
 
     /// The samples as they are when no window touches them, so a take with no sound pays for a lock and nothing more.
     public func silenced(_ samples: [Float], startingAt first: ContinuousClock.Instant) -> [Float] {
-        guard let range = muted(count: samples.count, startingAt: first) else { return samples }
+        let ranges = muted(count: samples.count, startingAt: first)
+        guard !ranges.isEmpty else { return samples }
         var copy = samples
-        for index in range { copy[index] = 0 }
+        for range in ranges {
+            for index in range { copy[index] = 0 }
+        }
         return copy
     }
 
@@ -54,11 +91,23 @@ public final class CaptureMute: Sendable {
         silenced(samples, startingAt: last - .nanoseconds(Int64(samples.count) * Self.nanosecondsPerSample))
     }
 
-    private func muted(count: Int, startingAt first: ContinuousClock.Instant) -> Range<Int>? {
-        guard count > 0, let open = window.withLock({ $0 }) else { return nil }
-        let from = Self.samples(before: first.duration(to: open.start))
-        let to = min(count, Self.samples(before: first.duration(to: open.end)))
-        return from < to ? from..<to : nil
+    private func muted(count: Int, startingAt first: ContinuousClock.Instant) -> [Range<Int>] {
+        guard count > 0 else { return [] }
+        let windows = state.withLock { state -> [Window] in
+            guard state.timed != nil || !state.held.isEmpty else { return [] }
+            return (state.timed.map { [$0] } ?? []) + state.held
+        }
+        return windows.compactMap { window in
+            let from = Self.samples(before: first.duration(to: window.start))
+            let to = window.end.map { min(count, Self.samples(before: first.duration(to: $0))) } ?? count
+            return from < to ? from..<to : nil
+        }
+    }
+
+    private static func count(of ranges: [Range<Int>]) -> Int {
+        var zeroed = IndexSet()
+        for range in ranges { zeroed.insert(integersIn: range) }
+        return zeroed.count
     }
 
     /// How many samples start before the moment `offset` after the buffer's first one.
