@@ -67,8 +67,9 @@ private final class SleepLog: Sendable {
         requests.withLock { $0.append(SleepRequest(at: .now, length: length)) }
     }
 
-    func longerThan(_ floor: Duration) -> [SleepRequest] {
-        requests.withLock { $0 }.filter { $0.length > floor }
+    /// The take's auto-stop limits: longer than its other waits, and not the wait for a paused take's reminder, which the clock logs a hair under its length.
+    func autoStops() -> [SleepRequest] {
+        requests.withLock { $0 }.filter { $0.length > .seconds(90) && $0.length < AppModel.stillPausedAfter - .seconds(1) }
     }
 }
 
@@ -334,7 +335,7 @@ extension TranscriberMockSuites {
             model.recordingMaxMinutes = 2
             let beforeTake = ContinuousClock.now
             try await startScriptedTake(model, ScriptedCapture(file: audio))
-            let scheduled = await waitUntil { log.longerThan(.seconds(90)).count == 1 }
+            let scheduled = await waitUntil { log.autoStops().count == 1 }
             #expect(scheduled)
             try await Task.sleep(for: .milliseconds(300))
 
@@ -344,9 +345,9 @@ extension TranscriberMockSuites {
             try await Task.sleep(for: .milliseconds(600))
             #expect(model.resumeTake())
 
-            let rescheduled = await waitUntil { log.longerThan(.seconds(90)).count == 2 }
+            let rescheduled = await waitUntil { log.autoStops().count == 2 }
             #expect(rescheduled)
-            let limits = log.longerThan(.seconds(90))
+            let limits = log.autoStops()
             let first = try #require(limits.first)
             let second = try #require(limits.last)
             let most = first.length - first.at.duration(to: pausedAt)

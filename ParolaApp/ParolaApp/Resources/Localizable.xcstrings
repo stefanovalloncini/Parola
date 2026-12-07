@@ -320,6 +320,35 @@
         }
       }
     },
+    "Recording paused for %lld minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme seit %lld Minuten pausiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabación en pausa desde hace %lld minutos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement en pause depuis %lld minutes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazione in pausa da %lld minuti"
+          }
+        }
+      }
+    },
     "Take.MuteMicrophone.Short": {
       "comment": "The Stage's button that mutes your microphone during a recording; plain \"Mute\" is the playback sound's.",
       "extractionState": "manual",

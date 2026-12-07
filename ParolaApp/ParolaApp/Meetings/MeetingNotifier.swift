@@ -21,6 +21,11 @@ final class MeetingNotifier: NSObject {
     nonisolated static let finishActionID = "app.parola.meeting.finish"
     nonisolated static let keepActionID = "app.parola.meeting.keep"
 
+    nonisolated static let pausedCategoryID = "app.parola.take.paused"
+    nonisolated static let pausedRequestID = "app.parola.take.paused.notice"
+    nonisolated static let resumeActionID = "app.parola.take.resume"
+    nonisolated static let finishPausedActionID = "app.parola.take.finishPaused"
+
     private weak var model: AppModel?
     private let center: any NotificationCenterGateway
     private let promptInView: @MainActor () -> Bool
@@ -30,12 +35,15 @@ final class MeetingNotifier: NSObject {
     private var posting: Task<Void, Never>?
     private var postingStarted: Task<Void, Never>?
     private var postingEnded: Task<Void, Never>?
+    private var postingPaused: Task<Void, Never>?
     /// The app whose notification is out.
     private(set) var postedApp: String?
     /// The take whose "recording started" notification is out.
     private(set) var postedStartedTake: Int?
     /// The take whose "call ended" question is out.
     private(set) var postedEndedTake: Int?
+    /// The take whose "still paused" reminder is out.
+    private(set) var postedPausedTake: Int?
 
     init(
         center: any NotificationCenterGateway,
@@ -66,6 +74,9 @@ final class MeetingNotifier: NSObject {
         if !stageInView(), let prompt = model?.callEndPrompt, postedEndedTake == nil, postingEnded == nil {
             callEndRaised(prompt)
         }
+        if let paused = model?.stillPausedTake, postedPausedTake == nil, postingPaused == nil {
+            stillPausedRaised(paused)
+        }
     }
 
     /// Takes every notification out of Notification Center, as a quit must: no prompt is left for its buttons to answer.
@@ -79,9 +90,13 @@ final class MeetingNotifier: NSObject {
         postingEnded?.cancel()
         postingEnded = nil
         postedEndedTake = nil
+        postingPaused?.cancel()
+        postingPaused = nil
+        postedPausedTake = nil
         center.withdraw(Self.requestID)
         center.withdraw(Self.startedRequestID)
         center.withdraw(Self.endedRequestID)
+        center.withdraw(Self.pausedRequestID)
     }
 
     func promptRaised(_ app: String) {
@@ -147,6 +162,25 @@ final class MeetingNotifier: NSObject {
         center.withdraw(Self.endedRequestID)
     }
 
+    /// A take left paused; unless Parola's window is in front, where its notice shows, a notification says so, with Resume and Finish, and no sound.
+    func stillPausedRaised(_ paused: StillPausedTake) {
+        guard !promptInView() else { return }
+        postingPaused?.cancel()
+        postingPaused = Task { [weak self] in
+            guard let self, await self.mayPost(), !Task.isCancelled, self.model?.stillPausedTake == paused else { return }
+            self.center.post(Self.pausedRequest(for: paused))
+            self.postedPausedTake = paused.takeID
+        }
+    }
+
+    func stillPausedLowered() {
+        postingPaused?.cancel()
+        postingPaused = nil
+        guard postedPausedTake != nil else { return }
+        postedPausedTake = nil
+        center.withdraw(Self.pausedRequestID)
+    }
+
     func callRecordingEnded() {
         postingStarted?.cancel()
         postingStarted = nil
@@ -203,6 +237,12 @@ final class MeetingNotifier: NSObject {
         case Self.keepActionID:
             guard model.callEndPrompt?.takeID == take else { return }
             TakeRemote.keepRecording(model)
+        case Self.resumeActionID:
+            guard model.stillPausedTake?.takeID == take else { return }
+            model.resumeTake()
+        case Self.finishPausedActionID:
+            guard model.stillPausedTake?.takeID == take else { return }
+            TakeRemote.stop(model)
         case UNNotificationDefaultActionIdentifier:
             bringForward(model)
         default:
@@ -243,6 +283,15 @@ final class MeetingNotifier: NSObject {
         return UNNotificationRequest(identifier: endedRequestID, content: content, trigger: nil)
     }
 
+    nonisolated static func pausedRequest(for paused: StillPausedTake, bundle: Bundle = .main) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = AppModel.stillPausedMessage(bundle: bundle)
+        content.body = paused.takeTitle
+        content.categoryIdentifier = pausedCategoryID
+        content.userInfo = [takeKey: paused.takeID]
+        return UNNotificationRequest(identifier: pausedRequestID, content: content, trigger: nil)
+    }
+
     nonisolated static func failedRequest(message: String, bundle: Bundle = .main) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Couldn't record the call", bundle: bundle)
@@ -272,9 +321,16 @@ final class MeetingNotifier: NSObject {
         return UNNotificationCategory(identifier: endedCategoryID, actions: [finish, keep], intentIdentifiers: [], options: [])
     }
 
+    /// No `.foreground`: Resume and Finish act in place, as the pill's buttons do.
+    nonisolated static func pausedCategory(bundle: Bundle = .main) -> UNNotificationCategory {
+        let resume = UNNotificationAction(identifier: resumeActionID, title: String(localized: "Resume", bundle: bundle), options: [])
+        let finish = UNNotificationAction(identifier: finishPausedActionID, title: String(localized: "Finish", bundle: bundle), options: [])
+        return UNNotificationCategory(identifier: pausedCategoryID, actions: [resume, finish], intentIdentifiers: [], options: [])
+    }
+
     /// Every category in one list: the center replaces what it had with whatever it is given last.
     nonisolated static func categories(bundle: Bundle = .main) -> [UNNotificationCategory] {
-        [category(bundle: bundle), startedCategory(bundle: bundle), endedCategory(bundle: bundle)]
+        [category(bundle: bundle), startedCategory(bundle: bundle), endedCategory(bundle: bundle), pausedCategory(bundle: bundle)]
     }
 }
 
@@ -286,7 +342,7 @@ extension MeetingNotifier: UNUserNotificationCenterDelegate {
         case Self.categoryID:
             guard request.identifier == Self.requestID, let app = info[Self.appKey] as? String else { return }
             await respond(to: response.actionIdentifier, app: app)
-        case Self.startedCategoryID, Self.endedCategoryID:
+        case Self.startedCategoryID, Self.endedCategoryID, Self.pausedCategoryID:
             guard let take = info[Self.takeKey] as? Int else { return }
             await respond(to: response.actionIdentifier, take: take)
         default:

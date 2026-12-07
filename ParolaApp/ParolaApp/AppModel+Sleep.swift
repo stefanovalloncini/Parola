@@ -26,7 +26,10 @@ extension AppModel {
         } else if let take = controlledTake, let session = recording, session.isCapturing {
             if note.takeID != take.id { note = SleepNote(captionsWereOn: note.captionsWereOn, captionsStopped: note.captionsStopped) }
             note.takeID = take.id
-            if session.state == .recording, pauseTake(at: moment) { note.takeWasRecording = true }
+            if session.state == .recording, pauseTake(at: moment) {
+                note.takeWasRecording = true
+                stopStillPausedWatch()
+            }
             writeRecordingCheckpoint()
         }
         if let captions = liveCaptions, captions.isActive {

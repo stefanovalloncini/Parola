@@ -164,6 +164,12 @@ extension AppModel {
         case .showTake(let takeID):
             guard recording?.takeID == takeID else { return }
             showStage()
+        case .resumeTake(let takeID):
+            guard recording?.takeID == takeID, recording?.isPaused == true else { return }
+            resumeTake()
+        case .finishTake(let takeID):
+            guard recording?.takeID == takeID, recording?.isCapturing == true else { return }
+            stopTake()
         case .retrySavedTake(let failure):
             guard !takeIsRunning else {
                 noteRunWaitsForTake()

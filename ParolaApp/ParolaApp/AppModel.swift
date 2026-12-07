@@ -2298,6 +2298,10 @@ final class AppModel {
     /// What the call ending asks of the take that records it; see `AppModel+CallEnd.swift`.
     var callEndPrompt: CallEndPrompt? { didSet { callEndPromptChanged(from: oldValue) } }
     @ObservationIgnored var callEndCountdownTask: Task<Void, Never>?
+    /// The take left paused for `stillPausedAfter`, which says so until it resumes or ends; see `AppModel+TakeControls.swift`.
+    var stillPausedTake: StillPausedTake? { didSet { stillPausedTakeChanged(from: oldValue) } }
+    @ObservationIgnored var stillPausedWatch: Task<Void, Never>?
+    @ObservationIgnored var stillPausedNoticeID: ExportNotice.ID?
     /// The take a call started without asking and the call's name: its capture coming up is told in a notification.
     @ObservationIgnored private(set) var autoRecordedTake: AutoRecordedTake?
 

@@ -20,6 +20,10 @@ struct ExportNotice: Equatable, Identifiable {
             case retryTake(Int)
             /// Back to a failed take's Stage.
             case showTake(Int)
+            /// Picks up a paused take where it stopped.
+            case resumeTake(Int)
+            /// Stops a take, as its Stop does.
+            case finishTake(Int)
             /// Retry for a failed take a newer take has replaced on the Stage: it runs again from what the failure saved.
             case retrySavedTake(RecordingSession.Failure)
             /// Opens what a failed take saved, once a newer take has replaced it on the Stage.
@@ -34,7 +38,7 @@ struct ExportNotice: Equatable, Identifiable {
 
             var takeID: Int? {
                 switch self {
-                case .retryTake(let id), .showTake(let id): id
+                case .retryTake(let id), .showTake(let id), .resumeTake(let id), .finishTake(let id): id
                 case .openEntry, .transcribeEntry, .retrySavedTake, .showSavedTake, .openRecentlyDeleted, .revealFile, .retryRun, .exportAs: nil
                 }
             }

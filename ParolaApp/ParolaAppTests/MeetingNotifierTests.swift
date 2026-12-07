@@ -115,14 +115,19 @@ struct MeetingNotifierTests {
 
         #expect(model.meetingNotifier === notifier)
         #expect(center.registerCalls == 1)
-        #expect(center.registered.map(\.identifier) == [MeetingNotifier.categoryID, MeetingNotifier.startedCategoryID, MeetingNotifier.endedCategoryID])
+        #expect(center.registered.map(\.identifier) == [
+            MeetingNotifier.categoryID, MeetingNotifier.startedCategoryID, MeetingNotifier.endedCategoryID, MeetingNotifier.pausedCategoryID,
+        ])
         #expect(center.registered.first?.actions.map(\.title) == ["Record Meeting", "Not Now"])
         #expect(center.registered.first?.actions.first?.options.contains(.foreground) == false)
         #expect(center.registered.first?.actions.last?.options.contains(.foreground) == false)
         #expect(center.registered[1].actions.map(\.title) == ["Stop Recording"])
         #expect(center.registered[2].actions.map(\.title) == ["Finish", "Keep Recording"])
+        #expect(center.registered[3].actions.map(\.title) == ["Resume", "Finish"])
         #expect(center.registered.dropFirst().flatMap(\.actions).allSatisfy { !$0.options.contains(.foreground) })
-        #expect(center.withdrawn == [MeetingNotifier.requestID, MeetingNotifier.startedRequestID, MeetingNotifier.endedRequestID])
+        #expect(center.withdrawn == [
+            MeetingNotifier.requestID, MeetingNotifier.startedRequestID, MeetingNotifier.endedRequestID, MeetingNotifier.pausedRequestID,
+        ])
     }
 
     @Test("a prompt raised while the main window is key posts nothing and asks nothing")
