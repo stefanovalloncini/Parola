@@ -22,10 +22,21 @@ extension AppModel {
         return aiServices.filter { $0.transcriptionService != nil }
     }
 
+    /// The service `id` names while audio may go to it; nil once it is gone from AI Services or no service may be used.
+    func transcriptionService(id: UUID?) -> AIServiceConfig? {
+        guard let id else { return nil }
+        return transcriptionServices.first { $0.id == id }
+    }
+
+    /// Where a run set to the service `id` sends its audio; nil runs on this Mac. The key is read from the store when the run starts.
+    func cloudTarget(forService id: UUID?) -> CloudTranscriptionTarget? {
+        guard let service = transcriptionService(id: id)?.transcriptionService else { return nil }
+        return CloudTranscriptionTarget(service: service, keys: apiKeyStore)
+    }
+
     /// The service files opened or dropped by hand go to; nil while they stay on this Mac.
     var fileTranscriptionService: AIServiceConfig? {
-        guard let id = UUID(uuidString: cloudTranscriptionServiceRaw) else { return nil }
-        return transcriptionServices.first { $0.id == id }
+        transcriptionService(id: UUID(uuidString: cloudTranscriptionServiceRaw))
     }
 
     func chooseFileTranscriptionService(_ id: UUID?) {
@@ -34,10 +45,8 @@ extension AppModel {
         cloudTranscriptionServiceRaw = raw
     }
 
-    /// Where a file run sends its audio; nil runs the model on this Mac. The key is read from the store when the run starts.
     func fileCloudTarget() -> CloudTranscriptionTarget? {
-        guard let service = fileTranscriptionService?.transcriptionService else { return nil }
-        return CloudTranscriptionTarget(service: service, keys: apiKeyStore)
+        cloudTarget(forService: UUID(uuidString: cloudTranscriptionServiceRaw))
     }
 
     /// What the next file run is able to do: the service's options while one is picked, the model's otherwise.
@@ -62,6 +71,16 @@ extension AppModel {
     /// Why a service picked for files is not used, so files run on this Mac; nil when none was picked or it is used.
     var cloudTranscriptionFallbackNotice: String? {
         guard !cloudTranscriptionServiceRaw.isEmpty, fileTranscriptionService == nil else { return nil }
+        return cloudFallbackLine
+    }
+
+    /// Why audio set to go to the service `id` is transcribed on this Mac instead; nil when none was set or the service is used.
+    func cloudFallbackNotice(forService id: UUID?) -> String? {
+        guard id != nil, transcriptionService(id: id) == nil else { return nil }
+        return cloudFallbackLine
+    }
+
+    private var cloudFallbackLine: String {
         let label = AppModel.modelLabel(selectedModel)
         if aiEnabled, !allowsRemoteAIServices, !managedConfiguration.policyDisablesCloudLLM {
             return String(localized: "AI stays on this Mac, so files are transcribed here with \(label).")

@@ -1,0 +1,232 @@
+import Foundation
+import Testing
+@testable import Parola
+import ParolaCore
+import ParolaTestSupport
+
+/// A Mac whose online service and on-device model both answer from mocks, each keeping a log: no run here reaches the network.
+@MainActor
+enum CloudRuns {
+    static let appleSpeech = "apple-speech-analyzer"
+    static let services = [
+        AIServiceConfig(kind: .openAI, name: "Work OpenAI", model: "gpt-4o-mini"),
+        AIServiceConfig(kind: .groq, name: "Groq", model: "openai/gpt-oss-120b"),
+    ]
+    static var workOpenAI: AIServiceConfig { services[0] }
+    static var groq: AIServiceConfig { services[1] }
+
+    static func makeModel(_ label: String, defaults: UserDefaults = temporaryDefaults(), managed: [String: Any]? = nil) -> AppModel {
+        if let managed { defaults.set(managed, forKey: "com.apple.configuration.managed") }
+        let model = AppModel(
+            skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("cloud-runs-\(label)"),
+            features: Set(ParolaFeature.allCases)
+        )
+        model.selectedModel = appleSpeech
+        model.cardMetadataOperation = { _ in nil }
+        model.completionSoundPlayer = {}
+        model.playSoundWhenFinished = false
+        model.setAIServices(services)
+        return model
+    }
+
+    static func installEngines() async -> (online: MockTranscriberLog, onDevice: MockTranscriberLog) {
+        let online = MockTranscriberLog()
+        let onDevice = MockTranscriberLog()
+        await MockTranscriberRegistry.shared.install(engineID: .cloud, response: MockTranscriberResponse(
+            segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "from the service")], log: online
+        ))
+        await MockTranscriberRegistry.shared.install(engineID: .appleSpeech, response: MockTranscriberResponse(
+            segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "on this Mac")], log: onDevice
+        ))
+        return (online, onDevice)
+    }
+
+    static func sentTo(_ log: MockTranscriberLog) async -> [String?] {
+        await log.options.map { $0.cloud?.service.name }
+    }
+
+    static func folder(_ label: String) throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-cloud-runs-\(label)-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    static func makeWAV(_ name: String, in folder: URL) throws -> URL {
+        let sampleRate = 16_000, channels = 1, bytesPerSample = 2
+        let frames = Int(Double(sampleRate) * 0.3)
+        let dataBytes = frames * channels * bytesPerSample
+        var data = Data()
+        func ascii(_ s: String) { data.append(contentsOf: Array(s.utf8)) }
+        func le32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        func le16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        ascii("RIFF"); le32(UInt32(36 + dataBytes)); ascii("WAVE")
+        ascii("fmt "); le32(16); le16(1); le16(UInt16(channels))
+        le32(UInt32(sampleRate)); le32(UInt32(sampleRate * channels * bytesPerSample))
+        le16(UInt16(channels * bytesPerSample)); le16(UInt16(bytesPerSample * 8))
+        ascii("data"); le32(UInt32(dataBytes))
+        var samples = Data(count: dataBytes)
+        // The name in the samples gives each file its own digest, so the library's duplicate check skips none of them.
+        samples.replaceSubrange(0..<min(name.utf8.count, dataBytes), with: Array(name.utf8).prefix(dataBytes))
+        data.append(samples)
+        let url = folder.appendingPathComponent("\(name).wav")
+        try data.write(to: url)
+        return url
+    }
+
+    static func fallbackLabel(_ model: AppModel) -> String {
+        AppModel.modelLabel(model.selectedModel)
+    }
+}
+
+extension TranscriberMockSuites {
+    @MainActor
+    @Suite("Online transcription in the queue", .serialized)
+    struct CloudQueueTests {
+
+        @Test("files queued while a service is picked go to it, keep it in the queue file, and files queued on this Mac never go")
+        func queuedFilesFollowTheFileChoice() async throws {
+            try await withMocksCleared(.transcriber) {
+                let engines = await CloudRuns.installEngines()
+                let model = CloudRuns.makeModel("queue")
+                let folder = try CloudRuns.folder("queue")
+                defer { try? FileManager.default.removeItem(at: folder) }
+                let online = try CloudRuns.makeWAV("Online", in: folder)
+                let local = try CloudRuns.makeWAV("Local", in: folder)
+                model.pauseBatchQueue()
+
+                model.chooseFileTranscriptionService(CloudRuns.groq.id)
+                model.importBatchFiles([online])
+                await model.awaitBatchImport()
+                model.chooseFileTranscriptionService(nil)
+                model.importBatchFiles([local])
+                await model.awaitBatchImport()
+
+                let ids = model.batchJobs.map(\.id)
+                try #require(ids.count == 2)
+                #expect(model.batchJobServiceName(ids[0]) == "Groq")
+                #expect(model.batchJobServiceName(ids[1]) == nil)
+                let saved = try JSONDecoder().decode([SavedQueueJob].self, from: Data(contentsOf: model.batchQueueFileURL))
+                #expect(saved.map(\.service) == [CloudRuns.groq.id, nil])
+
+                model.resumeBatchQueue()
+                let finished = await waitUntil(timeoutMs: 10_000) { model.batchJobs.allSatisfy { $0.status == .done } }
+                #expect(finished)
+                let sent = await CloudRuns.sentTo(engines.online)
+                #expect(sent == ["Groq"])
+                let onDevice = await engines.onDevice.urls.count
+                #expect(onDevice == 1)
+                model.clearBatch()
+            }
+        }
+
+        @Test("a restored row keeps its service, and one whose service is gone runs on this Mac with the reason shown")
+        func restoredRowsKeepOrLoseTheirService() async throws {
+            try await withMocksCleared(.transcriber) {
+                let engines = await CloudRuns.installEngines()
+                let model = CloudRuns.makeModel("queue-restore")
+                let folder = try CloudRuns.folder("queue-restore")
+                defer { try? FileManager.default.removeItem(at: folder) }
+                let kept = try CloudRuns.makeWAV("Kept", in: folder)
+                let orphan = try CloudRuns.makeWAV("Orphan", in: folder)
+                try FileManager.default.createDirectory(
+                    at: model.batchQueueFileURL.deletingLastPathComponent(), withIntermediateDirectories: true
+                )
+                let rows = [SavedQueueJob(url: kept, service: CloudRuns.groq.id), SavedQueueJob(url: orphan, service: UUID())]
+                try JSONEncoder().encode(rows).write(to: model.batchQueueFileURL)
+
+                model.restoreBatchQueue()
+
+                let ids = model.batchJobs.map(\.id)
+                try #require(ids.count == 2)
+                #expect(model.batchJobServiceName(ids[0]) == "Groq")
+                #expect(model.batchJobServiceName(ids[1]) == nil)
+                let label = CloudRuns.fallbackLabel(model)
+                #expect(model.batchCloudFallbackNotice == "The service picked for files is gone from AI Services, so files are transcribed on this Mac with \(label).")
+
+                model.resumePendingBatchJobs()
+                let finished = await waitUntil(timeoutMs: 10_000) { model.batchJobs.allSatisfy { $0.status == .done } }
+                #expect(finished)
+                let sent = await CloudRuns.sentTo(engines.online)
+                #expect(sent == ["Groq"])
+                let onDevice = await engines.onDevice.urls.count
+                #expect(onDevice == 1)
+                #expect(model.batchCloudFallbackNotice == nil)
+                model.clearBatch()
+            }
+        }
+
+        @Test("Keep AI on this Mac and the managed policy keep queued rows on this Mac, with the line saying why")
+        func privacyAndPolicyKeepRowsHere() async throws {
+            let folder = try CloudRuns.folder("queue-private")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let file = try CloudRuns.makeWAV("Private", in: folder)
+
+            let model = CloudRuns.makeModel("queue-private")
+            model.pauseBatchQueue()
+            model.chooseFileTranscriptionService(CloudRuns.groq.id)
+            model.importBatchFiles([file])
+            await model.awaitBatchImport()
+            let job = try #require(model.batchJobs.first)
+            model.userPrivacyMode = true
+
+            #expect(model.batchJobServiceName(job.id) == nil)
+            let label = CloudRuns.fallbackLabel(model)
+            #expect(model.batchCloudFallbackNotice == "AI stays on this Mac, so files are transcribed here with \(label).")
+            let input = try await model.batchJobInput(for: job, options: model.currentOptions)
+            #expect(input.options.cloud == nil)
+            model.clearBatch()
+
+            let managed = CloudRuns.makeModel("queue-policy", managed: ["disableCloudTranscription": true])
+            managed.pauseBatchQueue()
+            try FileManager.default.createDirectory(
+                at: managed.batchQueueFileURL.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            try JSONEncoder().encode([SavedQueueJob(url: file, service: CloudRuns.groq.id)]).write(to: managed.batchQueueFileURL)
+            managed.restoreBatchQueue()
+            let restored = try #require(managed.batchJobs.first)
+
+            #expect(managed.batchJobServiceName(restored.id) == nil)
+            let managedLabel = CloudRuns.fallbackLabel(managed)
+            #expect(managed.batchCloudFallbackNotice == "Your organization doesn't allow sending audio to an online service, so files are transcribed on this Mac with \(managedLabel).")
+            let managedInput = try await managed.batchJobInput(for: restored, options: managed.currentOptions)
+            #expect(managedInput.options.cloud == nil)
+            managed.clearBatch()
+        }
+
+        @Test("a service failure fails its row in the service's words, the rest wait as before, and Retry keeps the service")
+        func failureFailsTheRowAlone() async throws {
+            let model = CloudRuns.makeModel("queue-failure")
+            model.pauseBatchQueue()
+            let failing = BatchJob(url: URL(fileURLWithPath: "/tmp/CloudQueueTests/Failing.wav"))
+            let next = BatchJob(url: URL(fileURLWithPath: "/tmp/CloudQueueTests/Next.wav"))
+            model.batchJobServices[failing.id] = CloudRuns.groq.id
+            model.batchJobs = [failing, next]
+
+            await model.handleBatchEvent(.started(jobID: failing.id))
+            await model.handleBatchEvent(.failed(jobID: failing.id, reason: "refused", error: CloudTranscriptionError.refusedKey(service: "Groq")))
+
+            #expect(model.batchJobs.map(\.status) == [.failed, .pending])
+            #expect(model.batchJobs.first?.error == "Groq refused the API key.")
+            #expect(model.heldBatchJobIDs.isEmpty)
+            model.retryBatchJob(failing.id)
+            #expect(model.batchJobs.first?.status == .pending)
+            #expect(model.batchJobServiceName(failing.id) == "Groq")
+            model.clearBatch()
+        }
+
+        @Test("picking a model on this Mac for a row takes it off its service")
+        func rowModelPickClearsTheService() {
+            let model = CloudRuns.makeModel("queue-row-model")
+            model.pauseBatchQueue()
+            let job = BatchJob(url: URL(fileURLWithPath: "/tmp/CloudQueueTests/Row.wav"))
+            model.batchJobServices[job.id] = CloudRuns.groq.id
+            model.batchJobs = [job]
+
+            model.setBatchJobsModel([job.id], to: nil)
+
+            #expect(model.batchJobServiceName(job.id) == nil)
+            model.clearBatch()
+        }
+    }
+}

@@ -107,6 +107,7 @@ extension AppModel {
         let previous = batchImportTask
         let skipsDuplicates = duplicateImportPolicy.batchSkipsDuplicates
         let folders = urls.map { takeIntakeFolder(for: $0) ?? queueDefaultFolder }
+        let service = fileTranscriptionService?.id
         if skipsDuplicates {
             batchFilesBeingChecked += urls.count
             if showsActivity, features.isEnabled(.batch), !transcribeTaskRunning { showBatchActivity() }
@@ -131,6 +132,9 @@ extension AppModel {
                 keep.append(BatchJob(url: url, sourceDigest: lookup?.digest, folderID: folders[index]))
             }
             guard !Task.isCancelled else { return }
+            if let service {
+                for job in keep { self.batchJobServices[job.id] = service }
+            }
             self.batchDuplicatesSkipped = skipped
             if keep.isEmpty {
                 if showsActivity, skipped > 0, self.features.isEnabled(.batch) { self.showBatchActivity() }

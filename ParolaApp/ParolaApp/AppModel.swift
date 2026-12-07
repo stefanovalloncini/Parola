@@ -1091,6 +1091,8 @@ final class AppModel {
     @ObservationIgnored var batchMeetingScratch: [BatchJob.ID: URL] = [:]
     /// The model and language each queued conversation runs with, taken when its sheet's Transcribe was pressed.
     @ObservationIgnored var batchConversations: [BatchJob.ID: ConversationRun] = [:]
+    /// The online service each queued file was set to when it was queued; a file without one runs on this Mac.
+    var batchJobServices: [BatchJob.ID: UUID] = [:]
     /// The Multi-Track sheet's tracks while it is open.
     var conversationDraft: ConversationDraft?
     /// The files of the last intake that queued several, which the Queue offers to combine into one conversation.

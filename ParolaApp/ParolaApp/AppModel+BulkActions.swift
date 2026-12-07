@@ -80,6 +80,13 @@ extension AppModel {
 
     /// A re-run of a meeting's stereo take labels your side and reads the engine's mono mix, as the single Transcribe Again does.
     func batchJobInput(for job: BatchJob, options queued: TranscriptionOptions) async throws -> BatchJobInput {
+        if job.tracks == nil, batchReruns[job.id] == nil, let cloud = batchCloudTarget(for: job.id) {
+            let options = makeOptions(
+                task: translate ? .translate : .transcribe, model: queued.model ?? selectedModel, language: queued.language, cloud: cloud
+            )
+            batchRunModel = nil
+            return BatchJobInput(source: job.url, options: options)
+        }
         var options = queued
         if let rerun = batchReruns[job.id], let model = options.model {
             options.diarize = makeOptions(task: .transcribe, model: model, language: nil, source: rerun.source).diarize

@@ -407,7 +407,8 @@ extension AppModel {
         let saved = (queued + deferredConversations).map { job in
             SavedQueueJob(
                 url: job.url, tracks: job.tracks, model: batchConversations[job.id]?.model ?? job.model,
-                language: batchConversations[job.id]?.language, title: batchConversations[job.id]?.title
+                language: batchConversations[job.id]?.language, title: batchConversations[job.id]?.title,
+                service: batchJobServices[job.id]
             )
         }
         guard saved != lastSavedBatchQueue else { return }
@@ -435,7 +436,11 @@ extension AppModel {
         else { return }
         lastSavedBatchQueue = saved
         let jobs = saved.map { saved -> BatchJob in
-            guard let tracks = saved.tracks else { return BatchJob(url: saved.url, model: saved.model) }
+            guard let tracks = saved.tracks else {
+                let job = BatchJob(url: saved.url, model: saved.model)
+                if let service = saved.service { batchJobServices[job.id] = service }
+                return job
+            }
             let id = UUID()
             batchConversations[id] = ConversationRun(
                 model: saved.model ?? selectedModel, language: saved.model == nil ? selectedLanguage : saved.language,
@@ -529,12 +534,33 @@ extension AppModel {
         return job.status == .pending || job.status == .failed || job.status == .cancelled
     }
 
-    /// nil puts the files back on the default model.
+    /// nil puts the files back on the default model. Either way they run on this Mac from then on.
     func setBatchJobsModel(_ ids: Set<BatchJob.ID>, to modelID: String?) {
         for id in ids where batchJobCanChangeModel(id) {
             mutateBatchJob(id) { $0.model = modelID }
+            batchJobServices[id] = nil
         }
         saveBatchQueueSnapshot()
+    }
+
+    /// The service a queued file's audio goes to, by name; nil while it runs on this Mac.
+    func batchJobServiceName(_ id: BatchJob.ID) -> String? {
+        transcriptionService(id: batchJobServices[id])?.name
+    }
+
+    /// Why waiting files set to a service will run on this Mac instead.
+    var batchCloudFallbackNotice: String? {
+        batchJobs.lazy.filter { $0.status == .pending }.compactMap { self.cloudFallbackNotice(forService: self.batchJobServices[$0.id]) }.first
+    }
+
+    /// The job's service while audio may go to it; a job whose service is gone or forbidden lets go of it and runs on this Mac.
+    func batchCloudTarget(for id: BatchJob.ID) -> CloudTranscriptionTarget? {
+        guard let service = batchJobServices[id] else { return nil }
+        guard let target = cloudTarget(forService: service) else {
+            batchJobServices[id] = nil
+            return nil
+        }
+        return target
     }
 
     /// Marks the job's row; its transcript opens only through `openBatchJobTranscript`, where the user sees it.
@@ -563,6 +589,7 @@ extension AppModel {
         batchJobs = []
         batchExports = [:]
         batchReruns = [:]
+        batchJobServices = [:]
         let waiting = Set(deferredConversations.map(\.id))
         batchConversations = batchConversations.filter { waiting.contains($0.key) }
         conversationOffer = nil
@@ -636,6 +663,7 @@ extension AppModel {
         batchJobs.removeAll { $0.status == .done || $0.status == .cancelled || $0.status == .failed }
         let kept = Set(batchJobs.map(\.id))
         batchExports = batchExports.filter { kept.contains($0.key) }
+        batchJobServices = batchJobServices.filter { kept.contains($0.key) }
         if let selected = selectedBatchJobID, !batchJobs.contains(where: { $0.id == selected }) {
             selectedBatchJobID = batchJobs.first?.id
         }
@@ -713,4 +741,6 @@ struct SavedQueueJob: Codable, Equatable {
     var model: String?
     var language: String?
     var title: String?
+    /// The online service the file was set to, by its id in AI Services.
+    var service: UUID?
 }

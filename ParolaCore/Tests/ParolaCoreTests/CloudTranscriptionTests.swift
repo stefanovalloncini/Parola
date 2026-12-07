@@ -344,6 +344,36 @@ struct CloudTranscriptionRunTests {
         #expect(!text.contains("overloaded"))
     }
 
+    @Test("in a queue, a job the service fails is sent once and the job after it still goes")
+    func queueGoesOnAfterAFailedJob() async throws {
+        let transport = ScriptedCloudTransport([
+            .status(500, #"{"error":{"message":"The server had an error"}}"#), .answer(Self.firstPart), .answer(Self.secondPart),
+        ])
+        let (session, audio, folder) = try await makeSession(transport)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let jobs = [BatchJob(url: audio), BatchJob(url: audio)]
+
+        var failed: [UUID] = []
+        var failure: (any Error)?
+        var completed: [UUID] = []
+        for await event in await BatchQueue(session: session).process(jobs: jobs, options: options()) {
+            switch event {
+            case .failed(let id, _, let error):
+                failed.append(id)
+                failure = error
+            case .completed(let id, _):
+                completed.append(id)
+            default:
+                break
+            }
+        }
+
+        #expect(failed == [jobs[0].id])
+        #expect(failure as? CloudTranscriptionError == .rejected(service: "Work OpenAI", part: 1, of: 2, status: 500, message: "The server had an error"))
+        #expect(completed == [jobs[1].id])
+        #expect(await transport.count == 3)
+    }
+
     @Test("a forbidden choice never reaches the service")
     func managedPolicyForbids() async throws {
         let transport = ScriptedCloudTransport([.answer(Self.firstPart)])

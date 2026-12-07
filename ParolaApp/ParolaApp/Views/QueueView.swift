@@ -436,8 +436,9 @@ struct QueueRowMenu: View {
         if variants.count > 1, !choosable.isEmpty {
             let choosableIDs = Set(choosable.map(\.id))
             let picks = Set(choosable.map(\.model))
+            let online = choosable.contains { model.batchJobServiceName($0.id) != nil }
             let choices = QueueModelChoices(
-                model: model, variants: variants, current: picks.count == 1 ? picks.first : nil,
+                model: model, variants: variants, current: picks.count == 1 && !online ? picks.first : nil,
                 choose: { model.setBatchJobsModel(choosableIDs, to: $0) }
             )
             items.append(MenuActionItem(

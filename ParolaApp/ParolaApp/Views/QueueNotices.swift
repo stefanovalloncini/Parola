@@ -26,7 +26,7 @@ struct QueueNotices: View {
 
     var body: some View {
         let hasNotices = model.batchQueuePaused || waiting != nil || model.batchCheckingNotice != nil || model.batchDuplicateNotice != nil
-            || model.batchModelDownload != nil || model.offeredConversationFiles != nil
+            || model.batchModelDownload != nil || model.offeredConversationFiles != nil || model.batchCloudFallbackNotice != nil
         VStack(spacing: DS.Spacing.small) {
             if let summary {
                 notice(summary.text, symbol: "checkmark.circle", axID: "Batch.Text.Saved") {
@@ -40,6 +40,9 @@ struct QueueNotices: View {
                     String(localized: "Downloading \(download.name) \(Int((download.fraction * 100).rounded())) %"),
                     symbol: nil, axID: "Batch.Text.DownloadingModel"
                 ) { EmptyView() }
+            }
+            if let fallback = model.batchCloudFallbackNotice {
+                notice(fallback, symbol: "cloud", axID: "Batch.Text.OnlineServiceFallback") { EmptyView() }
             }
             if model.batchQueuePaused {
                 notice(QueueCopy.paused(model.batchBuckets.rows(.pending).count), symbol: "pause.circle", axID: "Batch.Text.Paused") {

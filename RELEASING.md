@@ -71,6 +71,7 @@ After steps 1–4: `(cd ParolaApp && xcodegen generate)` and commit the updated 
 - [ ] Transcribe an Italian file with the language on Auto-detect: the language is found.
 - [ ] Detect Speakers on a real meeting recording: the speakers come out separate.
 - [ ] If online transcription is on, transcribe a short file and one over ten minutes with a real key for each service; a wrong key gives a readable error.
+- [ ] With a service picked for files, drop three files at once: each queue row names the service and comes back transcribed; with a wrong key each row fails with a readable error and the rest still run.
 
 **Library and files**
 
