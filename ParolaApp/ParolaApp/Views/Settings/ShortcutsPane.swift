@@ -79,6 +79,20 @@ struct ShortcutsPane: View {
                         SystemShortcutControl(shortcut: .scratchpad, switchLeaf: "Shortcuts.Toggle.ScratchpadHotkeyEnabled")
                     }
                 }
+                if SystemShortcut.pauseRecording.isAvailable(in: model.features) {
+                    SettingRow("Pause recording shortcut",
+                               description: "Pauses or resumes the recording from any app while one runs. Off by default.") {
+                        SystemShortcutControl(shortcut: .pauseRecording, switchLeaf: "Shortcuts.Toggle.PauseHotkeyEnabled")
+                    }
+                    SettingRow("Add marker shortcut",
+                               description: "Adds a marker to the recording from any app while one runs. Off by default.") {
+                        SystemShortcutControl(shortcut: .addMarker, switchLeaf: "Shortcuts.Toggle.MarkerHotkeyEnabled")
+                    }
+                    SettingRow("Mute microphone shortcut",
+                               description: "Mutes or unmutes your microphone from any app while a recording runs. Off by default.") {
+                        SystemShortcutControl(shortcut: .muteMicrophone, switchLeaf: "Shortcuts.Toggle.MuteHotkeyEnabled")
+                    }
+                }
             }
             SettingsSection {
                 PermissionRow(

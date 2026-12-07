@@ -8,6 +8,7 @@ extension FeatureSet {
         if !isEnabled(.micRecording) { excluded.insert(.micHotkey) }
         if !isEnabled(.liveCaptions) { excluded.insert(.captionsHotkey) }
         if !isEnabled(.dictation) { excluded.insert(.scratchpadHotkey) }
+        if !isEnabled(.micRecording), !isEnabled(.meetings) { excluded.insert(.takeHotkeys) }
         if !isEnabled(.meetings) { excluded.insert(.meetingDetector) }
         if !isEnabled(.watchedFolders) { excluded.insert(.watchedFolders) }
         if !isEnabled(.youtube) { excluded.insert(.refreshYtDlp) }

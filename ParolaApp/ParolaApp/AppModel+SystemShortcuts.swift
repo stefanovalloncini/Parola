@@ -20,6 +20,7 @@ extension AppModel {
         }
         for shortcut in SystemShortcut.allCases where shortcut != own {
             let setting = shortcut.setting(in: self)
+            guard setting.keyCode != SystemShortcut.noKey else { continue }
             stored.append(StoredShortcut(name: shortcut.title, keyCode: setting.keyCode, modifiers: setting.modifiers))
         }
         return stored
@@ -35,9 +36,9 @@ extension AppModel {
                 editKeyCode: dictationEditKeyCode, editModifiers: dictationEditModifierFlags, bundle: bundle
             )
         }
-        for shortcut in SystemShortcut.allCases where features.isEnabled(shortcut.feature) {
+        for shortcut in SystemShortcut.allCases where shortcut.isAvailable(in: features) {
             let setting = shortcut.setting(in: self)
-            guard setting.enabled else { continue }
+            guard setting.enabled, setting.keyCode != SystemShortcut.noKey else { continue }
             entries.append(ShortcutCatalog.Entry(
                 label: shortcut.action(bundle: bundle),
                 keys: HotkeyDisplay.description(keyCode: setting.keyCode, modifiers: setting.modifiers)

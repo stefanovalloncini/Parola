@@ -730,6 +730,15 @@ final class AppModel {
     var scratchpadHotkeyKeyCode: Int = SettingKey.scratchpadHotkeyKeyCode.defaultInt { didSet { defaults.set(scratchpadHotkeyKeyCode, for: .scratchpadHotkeyKeyCode) } }
     var scratchpadHotkeyModifiers: Int = SettingKey.scratchpadHotkeyModifiers.defaultInt { didSet { defaults.set(scratchpadHotkeyModifiers, for: .scratchpadHotkeyModifiers) } }
     var scratchpadHotkeyEnabled: Bool = SettingKey.scratchpadHotkeyEnabled.defaultBool { didSet { defaults.set(scratchpadHotkeyEnabled, for: .scratchpadHotkeyEnabled) } }
+    var pauseHotkeyKeyCode: Int = SettingKey.pauseHotkeyKeyCode.defaultInt { didSet { defaults.set(pauseHotkeyKeyCode, for: .pauseHotkeyKeyCode) } }
+    var pauseHotkeyModifiers: Int = SettingKey.pauseHotkeyModifiers.defaultInt { didSet { defaults.set(pauseHotkeyModifiers, for: .pauseHotkeyModifiers) } }
+    var pauseHotkeyEnabled: Bool = SettingKey.pauseHotkeyEnabled.defaultBool { didSet { defaults.set(pauseHotkeyEnabled, for: .pauseHotkeyEnabled) } }
+    var markerHotkeyKeyCode: Int = SettingKey.markerHotkeyKeyCode.defaultInt { didSet { defaults.set(markerHotkeyKeyCode, for: .markerHotkeyKeyCode) } }
+    var markerHotkeyModifiers: Int = SettingKey.markerHotkeyModifiers.defaultInt { didSet { defaults.set(markerHotkeyModifiers, for: .markerHotkeyModifiers) } }
+    var markerHotkeyEnabled: Bool = SettingKey.markerHotkeyEnabled.defaultBool { didSet { defaults.set(markerHotkeyEnabled, for: .markerHotkeyEnabled) } }
+    var muteHotkeyKeyCode: Int = SettingKey.muteHotkeyKeyCode.defaultInt { didSet { defaults.set(muteHotkeyKeyCode, for: .muteHotkeyKeyCode) } }
+    var muteHotkeyModifiers: Int = SettingKey.muteHotkeyModifiers.defaultInt { didSet { defaults.set(muteHotkeyModifiers, for: .muteHotkeyModifiers) } }
+    var muteHotkeyEnabled: Bool = SettingKey.muteHotkeyEnabled.defaultBool { didSet { defaults.set(muteHotkeyEnabled, for: .muteHotkeyEnabled) } }
     var dictationStripSelfCorrections: Bool = SettingKey.dictationStripSelfCorrections.defaultBool {
         didSet {
             defaults.set(dictationStripSelfCorrections, for: .dictationStripSelfCorrections)
@@ -1876,6 +1885,15 @@ final class AppModel {
         self.scratchpadHotkeyKeyCode = defaults.int(.scratchpadHotkeyKeyCode)
         self.scratchpadHotkeyModifiers = defaults.int(.scratchpadHotkeyModifiers)
         self.scratchpadHotkeyEnabled = defaults.bool(.scratchpadHotkeyEnabled)
+        self.pauseHotkeyKeyCode = defaults.int(.pauseHotkeyKeyCode)
+        self.pauseHotkeyModifiers = defaults.int(.pauseHotkeyModifiers)
+        self.pauseHotkeyEnabled = defaults.bool(.pauseHotkeyEnabled)
+        self.markerHotkeyKeyCode = defaults.int(.markerHotkeyKeyCode)
+        self.markerHotkeyModifiers = defaults.int(.markerHotkeyModifiers)
+        self.markerHotkeyEnabled = defaults.bool(.markerHotkeyEnabled)
+        self.muteHotkeyKeyCode = defaults.int(.muteHotkeyKeyCode)
+        self.muteHotkeyModifiers = defaults.int(.muteHotkeyModifiers)
+        self.muteHotkeyEnabled = defaults.bool(.muteHotkeyEnabled)
         self.dictationStripSelfCorrections = defaults.bool(.dictationStripSelfCorrections)
         self.dictationSpokenPunctuationRaw = defaults.string(.dictationSpokenPunctuation)
         self.dictationCorrectionsEnabled = defaults.bool(.dictationCorrectionsEnabled)

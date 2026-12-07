@@ -36,6 +36,9 @@ struct SettingsTableTests {
         "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
         "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
         "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
+        "pauseHotkeyEnabled", "pauseHotkeyKeyCode", "pauseHotkeyModifiers",
+        "markerHotkeyEnabled", "markerHotkeyKeyCode", "markerHotkeyModifiers",
+        "muteHotkeyEnabled", "muteHotkeyKeyCode", "muteHotkeyModifiers",
         "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers", "dictationIndicatorStyleRaw",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationSpokenPunctuation",
         "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationPressesReturn", "dictationEndWordSends", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen", "dictationContextField", "dictationContextFieldOnline",
@@ -101,6 +104,9 @@ struct SettingsTableTests {
             "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
             "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
         "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
+        "pauseHotkeyEnabled", "pauseHotkeyKeyCode", "pauseHotkeyModifiers",
+        "markerHotkeyEnabled", "markerHotkeyKeyCode", "markerHotkeyModifiers",
+        "muteHotkeyEnabled", "muteHotkeyKeyCode", "muteHotkeyModifiers",
             "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers",
             "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps",
         ],
@@ -211,8 +217,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 182)
-        #expect(expected.count == 171)
+        #expect(Self.tableKeys.count == 191)
+        #expect(expected.count == 180)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -265,6 +271,15 @@ struct SettingsTableTests {
             "scratchpadHotkeyEnabled": .bool(false),
             "scratchpadHotkeyKeyCode": .int(1),
             "scratchpadHotkeyModifiers": .int(786432),
+            "pauseHotkeyEnabled": .bool(false),
+            "pauseHotkeyKeyCode": .int(-1),
+            "pauseHotkeyModifiers": .int(0),
+            "markerHotkeyEnabled": .bool(false),
+            "markerHotkeyKeyCode": .int(-1),
+            "markerHotkeyModifiers": .int(0),
+            "muteHotkeyEnabled": .bool(false),
+            "muteHotkeyKeyCode": .int(-1),
+            "muteHotkeyModifiers": .int(0),
             "dictationEnabled": .bool(false),
             "dictationModeRaw": .string("pushToTalk"),
             "dictationModel": .string(""),

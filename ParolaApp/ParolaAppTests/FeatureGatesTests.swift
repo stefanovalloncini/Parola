@@ -33,6 +33,8 @@ struct FeatureGatesTests {
         #expect(excluded.contains(.micHotkey))
         #expect(excluded.contains(.captionsHotkey))
         #expect(excluded.contains(.scratchpadHotkey))
+        #expect(excluded.contains(.takeHotkeys))
+        #expect(!FeatureSet(enabled: [.meetings]).excludedSideEffects(mode: .normal).contains(.takeHotkeys), "a meeting is a take too")
         #expect(excluded.contains(.meetingDetector))
         #expect(excluded.contains(.watchedFolders))
         #expect(excluded.contains(.refreshYtDlp))

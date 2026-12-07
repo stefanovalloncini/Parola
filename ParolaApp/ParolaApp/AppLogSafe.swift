@@ -49,6 +49,7 @@ extension BootstrapSideEffect: LogSafe {
         case .micHotkey: return "micHotkey"
         case .captionsHotkey: return "captionsHotkey"
         case .scratchpadHotkey: return "scratchpadHotkey"
+        case .takeHotkeys: return "takeHotkeys"
         case .notifications: return "notifications"
         case .systemSleep: return "systemSleep"
         case .libraryPurgeOnLaunch: return "libraryPurgeOnLaunch"

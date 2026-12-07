@@ -39,6 +39,7 @@
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
 - Mute your microphone during a recording from the pill, the Stage, the menu bar item or the Recording menu. The recording goes on and keeps silence where you were muted; in a meeting only your side goes quiet.
 - The recording pill has an Add Marker button beside Pause.
+- Settings ▸ Shortcuts has three shortcuts that work in any app while a recording runs: pause or resume, add a marker, mute or unmute the microphone. Each is off with no key until you record one, and other apps get the keys back when the recording ends.
 
 ### Transcription
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.

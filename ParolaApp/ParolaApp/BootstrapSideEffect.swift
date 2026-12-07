@@ -12,6 +12,8 @@ enum BootstrapSideEffect: Sendable, Hashable {
     case micHotkey
     case captionsHotkey
     case scratchpadHotkey
+    /// The shortcuts that pause, mark or mute a take from any app; they hold their keys only while a take records.
+    case takeHotkeys
     /// The system notification center, which a sandbox or a test host never reaches, so neither asks for permission.
     case notifications
     /// The Mac's sleep and wake, which a gate run on a Mac that sleeps must not turn into paused test takes.
@@ -35,8 +37,8 @@ enum BootstrapSideEffect: Sendable, Hashable {
 
     static let all: Set<BootstrapSideEffect> = [
         .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
-        .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .notifications, .systemSleep,
-        .libraryPurgeOnLaunch, .dictationHistorySweep, .refreshYtDlp, .liveCaptionsTranslateRestore,
+        .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .takeHotkeys, .notifications,
+        .systemSleep, .libraryPurgeOnLaunch, .dictationHistorySweep, .refreshYtDlp, .liveCaptionsTranslateRestore,
         .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
         .capturePermissionChecks, .readAloudSystem, .spotlight, .callYield
     ]

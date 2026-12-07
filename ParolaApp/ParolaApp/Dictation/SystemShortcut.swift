@@ -6,6 +6,9 @@ enum SystemShortcut: CaseIterable {
     case recording
     case liveCaptions
     case scratchpad
+    case pauseRecording
+    case addMarker
+    case muteMicrophone
 
     struct Setting {
         var enabled: Bool
@@ -13,19 +16,32 @@ enum SystemShortcut: CaseIterable {
         var modifiers: NSEvent.ModifierFlags
     }
 
+    /// The key code of a shortcut nobody recorded a key for yet.
+    static let noKey = -1
+
     var sideEffect: BootstrapSideEffect {
         switch self {
         case .recording: .micHotkey
         case .liveCaptions: .captionsHotkey
         case .scratchpad: .scratchpadHotkey
+        case .pauseRecording, .addMarker, .muteMicrophone: .takeHotkeys
         }
     }
 
-    var feature: ParolaFeature {
+    /// Acts on the running take, so it holds its key only while one records or pauses, and lets other apps have it otherwise.
+    var needsTake: Bool {
         switch self {
-        case .recording: .micRecording
-        case .liveCaptions: .liveCaptions
-        case .scratchpad: .dictation
+        case .recording, .liveCaptions, .scratchpad: false
+        case .pauseRecording, .addMarker, .muteMicrophone: true
+        }
+    }
+
+    func isAvailable(in features: FeatureSet) -> Bool {
+        switch self {
+        case .recording: features.isEnabled(.micRecording)
+        case .liveCaptions: features.isEnabled(.liveCaptions)
+        case .scratchpad: features.isEnabled(.dictation)
+        case .pauseRecording, .addMarker, .muteMicrophone: features.isEnabled(.micRecording) || features.isEnabled(.meetings)
         }
     }
 
@@ -34,6 +50,9 @@ enum SystemShortcut: CaseIterable {
         case .recording: \.micHotkeyEnabled
         case .liveCaptions: \.captionsHotkeyEnabled
         case .scratchpad: \.scratchpadHotkeyEnabled
+        case .pauseRecording: \.pauseHotkeyEnabled
+        case .addMarker: \.markerHotkeyEnabled
+        case .muteMicrophone: \.muteHotkeyEnabled
         }
     }
 
@@ -42,6 +61,9 @@ enum SystemShortcut: CaseIterable {
         case .recording: \.micHotkeyKeyCode
         case .liveCaptions: \.captionsHotkeyKeyCode
         case .scratchpad: \.scratchpadHotkeyKeyCode
+        case .pauseRecording: \.pauseHotkeyKeyCode
+        case .addMarker: \.markerHotkeyKeyCode
+        case .muteMicrophone: \.muteHotkeyKeyCode
         }
     }
 
@@ -50,6 +72,9 @@ enum SystemShortcut: CaseIterable {
         case .recording: \.micHotkeyModifiers
         case .liveCaptions: \.captionsHotkeyModifiers
         case .scratchpad: \.scratchpadHotkeyModifiers
+        case .pauseRecording: \.pauseHotkeyModifiers
+        case .addMarker: \.markerHotkeyModifiers
+        case .muteMicrophone: \.muteHotkeyModifiers
         }
     }
 
@@ -59,6 +84,9 @@ enum SystemShortcut: CaseIterable {
         case .recording: String(localized: "Recording shortcut")
         case .liveCaptions: String(localized: "Live Captions shortcut")
         case .scratchpad: String(localized: "Scratchpad shortcut")
+        case .pauseRecording: String(localized: "Pause recording shortcut")
+        case .addMarker: String(localized: "Add marker shortcut")
+        case .muteMicrophone: String(localized: "Mute microphone shortcut")
         }
     }
 
@@ -68,6 +96,9 @@ enum SystemShortcut: CaseIterable {
         case .recording: String(localized: "Start or Stop Recording", bundle: bundle)
         case .liveCaptions: String(localized: "Toggle Live Captions", bundle: bundle)
         case .scratchpad: String(localized: "Show or Hide Scratchpad", bundle: bundle)
+        case .pauseRecording: String(localized: "Pause or Resume Recording", bundle: bundle)
+        case .addMarker: String(localized: "Add Marker", bundle: bundle)
+        case .muteMicrophone: String(localized: "Mute or Unmute Microphone", bundle: bundle)
         }
     }
 
@@ -80,10 +111,19 @@ enum SystemShortcut: CaseIterable {
         )
     }
 
+    /// Switched on with a key, and for a take's shortcut, a take capturing now.
+    @MainActor
+    func isLive(in model: AppModel) -> Bool {
+        let setting = setting(in: model)
+        guard setting.enabled, setting.keyCode != Self.noKey else { return false }
+        return !needsTake || model.recording?.isCapturing == true
+    }
+
     static func flags(_ rawValue: Int) -> NSEvent.ModifierFlags {
         NSEvent.ModifierFlags(rawValue: UInt(rawValue)).intersection(.deviceIndependentFlagsMask)
     }
 
+    /// A take's shortcut does what its item in the Recording menu does.
     @MainActor
     func perform(on model: AppModel) {
         switch self {
@@ -95,6 +135,12 @@ enum SystemShortcut: CaseIterable {
             model.toggleLiveCaptions()
         case .scratchpad:
             model.scratchpad?.toggle()
+        case .pauseRecording:
+            TakeRemote.togglePause(model)
+        case .addMarker:
+            TakeRemote.addMarker(model)
+        case .muteMicrophone:
+            TakeRemote.toggleMicMute(model)
         }
     }
 }

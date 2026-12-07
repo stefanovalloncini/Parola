@@ -1,6 +1,64 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Add marker shortcut": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurzbefehl für Marker"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atajo para añadir un marcador"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourci pour ajouter un marqueur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorciatoia per aggiungere un marcatore"
+          }
+        }
+      }
+    },
+    "Adds a marker to the recording from any app while one runs. Off by default.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setzt einen Marker in der Aufnahme, aus jeder App, solange eine läuft. Standardmäßig aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade un marcador a la grabación desde cualquier app mientras hay una en curso. Desactivado de forma predeterminada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute un marqueur à l'enregistrement depuis n'importe quelle app, pendant qu'il tourne. Désactivé par défaut."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiunge un marcatore alla registrazione da qualsiasi app, mentre ne è in corso una. Disattivata per default."
+          }
+        }
+      }
+    },
     "Microphone muted": {
       "extractionState": "manual",
       "localizations": {
@@ -113,6 +171,151 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disattiva il microfono"
+          }
+        }
+      }
+    },
+    "Mute microphone shortcut": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurzbefehl zum Stummschalten des Mikrofons"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atajo para silenciar el micrófono"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourci pour couper le micro"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorciatoia per disattivare il microfono"
+          }
+        }
+      }
+    },
+    "Mute or Unmute Microphone": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon stummschalten oder einschalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silenciar o activar el micrófono"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couper ou réactiver le micro"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattiva o riattiva il microfono"
+          }
+        }
+      }
+    },
+    "Mutes or unmutes your microphone from any app while a recording runs. Off by default.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schaltet das Mikrofon stumm oder wieder ein, aus jeder App, solange eine Aufnahme läuft. Standardmäßig aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silencia o activa tu micrófono desde cualquier app mientras hay una grabación en curso. Desactivado de forma predeterminada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coupe ou réactive votre micro depuis n'importe quelle app, pendant qu'un enregistrement tourne. Désactivé par défaut."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattiva o riattiva il tuo microfono da qualsiasi app, mentre è in corso una registrazione. Disattivata per default."
+          }
+        }
+      }
+    },
+    "Pause recording shortcut": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurzbefehl zum Pausieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atajo para pausar la grabación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourci pour mettre en pause"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorciatoia per mettere in pausa"
+          }
+        }
+      }
+    },
+    "Pauses or resumes the recording from any app while one runs. Off by default.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausiert die Aufnahme oder setzt sie fort, aus jeder App, solange eine läuft. Standardmäßig aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausa o reanuda la grabación desde cualquier app mientras hay una en curso. Desactivado de forma predeterminada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met en pause ou reprend l'enregistrement depuis n'importe quelle app, pendant qu'il tourne. Désactivé par défaut."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mette in pausa o riprende la registrazione da qualsiasi app, mentre ne è in corso una. Disattivata per default."
           }
         }
       }

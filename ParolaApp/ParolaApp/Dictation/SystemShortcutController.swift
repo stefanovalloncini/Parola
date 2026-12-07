@@ -28,12 +28,12 @@ final class SystemShortcutController {
 
     private func observeAndApply() {
         guard let model else { return }
-        let setting = withObservationTracking {
-            shortcut.setting(in: model)
+        let (setting, live) = withObservationTracking {
+            (shortcut.setting(in: model), shortcut.isLive(in: model))
         } onChange: { [weak self] in
             Task { @MainActor in self?.scheduleReapply() }
         }
-        applyConfiguration(enabled: setting.enabled, keyCode: setting.keyCode, modifiers: setting.modifiers)
+        applyConfiguration(enabled: live, keyCode: setting.keyCode, modifiers: setting.modifiers)
     }
 
     private func scheduleReapply() {
