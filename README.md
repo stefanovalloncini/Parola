@@ -104,13 +104,21 @@ While a file is transcribed, stderr shows how far it has got when the file's len
 
 `--save-to-library` adds the run to Parola's library as an entry with a copy of the audio, and prints the entry's id on stderr. `--folder` files it in a library folder that already exists, given as a path such as `Clients/Acme`. A file the library already holds gets a second entry unless `--skip-duplicates` skips it.
 
+`parola app` drives the running app over its automation bridge, which Settings ▸ MCP & Automation turns on. `parola app <command> [json]` sends one command and prints the reply, and `parola app transcribe` queues files in the app and, with `--wait`, follows them until each is done:
+
+```sh
+.build/debug/parola app transcribe week1.m4a week2.m4a -l en -f srt --output-dir ~/Transcripts --wait
+```
+
+[docs/test-bridge.md](docs/test-bridge.md#from-a-shell) has the details.
+
 To read a transcript's chapters and flags, give its library id or a `.parola` bundle:
 
 ```sh
 .build/debug/parola library marks <id> --json
 ```
 
-`parola --help` lists every subcommand. `transcribe` is the default; the others are `record`, `models`, `engines`, `library`, `burn`, `bench`, `open`, `diagnostics` and `mcp`.
+`parola --help` lists every subcommand. `transcribe` is the default; the others are `record`, `models`, `engines`, `library`, `burn`, `bench`, `open`, `diagnostics`, `mcp` and `app`.
 
 If something goes wrong, `parola diagnostics` collects what this Mac runs and what Parola logged when it failed. It writes `Parola-Diagnostics-<date>.txt` in the current directory and prints the path. The report holds no transcript text, file names, or paths, so you can read it before you attach it to a bug report. Pass `--stdout` to print it instead of writing a file, and `--clear` to delete the recorded diagnostics once the report is out (a file a live process is still writing is spared).
 

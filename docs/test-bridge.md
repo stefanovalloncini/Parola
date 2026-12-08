@@ -1,13 +1,13 @@
 # Test bridge
 
-A setting-gated local IPC that lets the `parola-mcp` server drive a running Parola.app. Built so an MCP client can change models, paste URLs, start recordings, and read state without anyone touching the GUI.
+A setting-gated local IPC that lets the `parola-mcp` server and `parola app` drive a running Parola.app. Built so an MCP client can change models, paste URLs, start recordings, and read state without anyone touching the GUI.
 
 ## What ships
 
 | Piece | Path | Build configuration |
 |---|---|---|
 | In-app listener | `ParolaApp/ParolaApp/Bridge/ParolaAutomationServer.swift` | Ships in Debug and Release, gated by the `automationBridgeEnabled` setting (default on in Debug, off in Release) |
-| MCP client | `ParolaCore/Sources/ParolaMCP/BridgeClient.swift` | always |
+| Bridge client | `ParolaCore/Sources/ParolaMCP/BridgeClient.swift` and `AppBridge.swift`, shared by the MCP server and `parola app` | always |
 | MCP tool surface | `ParolaCore/Sources/ParolaMCP/` (`TypedToolRegistry.swift` + `LegacyAppTools.swift`) | always |
 | Discovery file | `~/Library/Caches/Parola/bridge.port` | written at app launch |
 | Auth token | `~/Library/Caches/Parola/bridge.token` | written at app launch, `0600` |
@@ -346,6 +346,31 @@ parola_transcribe_youtube { "url": "https://www.youtube.com/watch?v=..." }
 parola_wait_for_phase     { "phase": "ready", "timeoutMs": 120000 }
 parola_app_dispatch       { "command": "getTranscript" }
 ```
+
+## From a shell
+
+`parola app` sends one command to the running app and prints the reply as JSON on stdout:
+
+```sh
+parola app ping
+parola app listEntries '{"limit": 5}'
+echo '{"name": "openai_whisper-tiny"}' | parola app selectModel
+parola app --list
+```
+
+The arguments are a JSON object after the command, or on stdin when stdin is a pipe or a file, or when the argument is `-`. When the app refuses, its code and message go to stderr and the exit status is 1. The same happens when the bridge can't be reached, and then the message says whether Parola isn't running or its bridge is off. `--list` prints the commands this launch serves, each with a one-line summary where one is known.
+
+`parola app transcribe` queues files with `startBatch` and, with `--wait`, follows them to the end:
+
+```sh
+parola app transcribe week1.m4a week2.m4a -l en -f srt -f txt --output-dir ~/Transcripts --wait
+```
+
+`--language`, `--model`, `--format` (once per format) and `--output-dir` go out as `startBatch`'s `language`, `model`, `exportFormats` and `exportDir`, so they apply to these files only. An older Parola ignores arguments it doesn't know. `parola app transcribe` tells the two apart by whether `_handshake` lists `waitForAutomationConsent`, which arrived in the same release, and sends an older one the paths alone, with a note.
+
+With `--wait` it first calls `waitForAutomationConsent` for up to ten minutes; an older Parola gets `startBatch` again each time its own 25 s wait runs out. Then it reads `getBatchJobs` once a second and shows the progress `parola transcribe` shows: a bar in a terminal, a line at every 10 % in a log or a pipe, and NDJSON events under `--mcp`. The bar adds the time left when the app reports `remainingSeconds`. A job counts as done once its library entry and its exports have landed, since the app marks it done before it saves it.
+
+At the end stdout gets a JSON array with one object per file: `file`, `status`, and the job's `id`, `entryID`, `exported`, `exportFailures`, `error` and `tookSeconds` where they apply. The exit status is 1 when a job failed, was cancelled or left the queue, or when Parola queued none of the files. A file the library already holds is skipped, as the Queue skips it, with `status` `skipped`. While a take records, or one file is transcribed with the Queue stopped, Parola holds new files until it ends: they read `held` without `--wait`, and `--wait` waits for them. Ctrl-C stops following and leaves the files in the queue.
 
 ## Asking first
 

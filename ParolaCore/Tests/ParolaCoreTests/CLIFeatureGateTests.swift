@@ -7,6 +7,7 @@ struct CLIFeatureGateTests {
         let names = CLISubcommandPolicy.visible(features: FeatureSet(enabled: [.batch]))
         #expect(!names.contains("record"))
         #expect(!names.contains("mcp"))
+        #expect(!names.contains("app"))
         #expect(names.contains("transcribe"))
         #expect(names.contains("models"))
     }
@@ -25,6 +26,7 @@ struct CLIFeatureGateTests {
         let names = CLISubcommandPolicy.visible(features: .all)
         #expect(names.contains("record"))
         #expect(names.contains("mcp"))
+        #expect(names.contains("app"))
         #expect(names.first == "transcribe")
     }
 }

@@ -1,0 +1,165 @@
+import ArgumentParser
+import Foundation
+import os
+import Testing
+import ParolaCore
+import ParolaMCP
+@testable import parola
+
+@Suite("parola app")
+struct AppCommandTests {
+    private final class Written: Sendable {
+        private let lines = OSAllocatedUnfairLock<[String]>(initialState: [])
+        func append(_ line: String) { lines.withLock { $0.append(line) } }
+        var all: [String] { lines.withLock { $0 } }
+    }
+
+    /// Hands out one queue snapshot per poll, then keeps answering with the last.
+    private final class Script: Sendable {
+        private let snapshots: OSAllocatedUnfairLock<[[BatchJobRow]]>
+        init(_ snapshots: [[BatchJobRow]]) { self.snapshots = OSAllocatedUnfairLock(initialState: snapshots) }
+        func next() -> [BatchJobRow] {
+            snapshots.withLock { list in list.count > 1 ? list.removeFirst() : list.first ?? [] }
+        }
+    }
+
+    private static let a = "/Lectures/a.wav"
+    private static let b = "/Lectures/b.wav"
+    private static let old = BatchJobRow(id: "old", path: "/Earlier/old.wav", status: "done", entryID: "E0")
+
+    private static func follower(
+        files: [String] = [a, b], held: Int = 0, expectedExports: Int? = 1, script: Script, lines: Written, bars: Written
+    ) -> AppJobFollower {
+        AppJobFollower(
+            queued: QueuedFiles(files: files, before: ["old"]), held: held, expectedExports: expectedExports,
+            poll: { script.next() },
+            output: FollowOutput(
+                bars: ProgressOutput(isTerminal: false) { bars.append($0) },
+                emitter: MCPProgressEmitter(enabled: false),
+                line: { lines.append($0) }
+            ),
+            interval: .milliseconds(1)
+        )
+    }
+
+    @Test("--wait follows two jobs to done, with the transcribe bars, and reports each entry and export once they land")
+    func followsTwoJobsToDone() async throws {
+        let lines = Written()
+        let bars = Written()
+        let script = Script([
+            [Self.old, .init(id: "A", path: Self.a, status: "transcribing"), .init(id: "B", path: Self.b, status: "pending")],
+            [Self.old, .init(id: "A", path: Self.a, status: "transcribing", progress: 0.5, stage: "transcribing", remainingSeconds: 30),
+             .init(id: "B", path: Self.b, status: "pending")],
+            [Self.old, .init(id: "A", path: Self.a, status: "done", progress: 1), .init(id: "B", path: Self.b, status: "pending")],
+            [Self.old, .init(id: "A", path: Self.a, status: "done", progress: 1, entryID: "E1", exported: ["/Out/a.srt"]),
+             .init(id: "B", path: Self.b, status: "transcribing", progress: 1, stage: "transcribing")],
+            [Self.old, .init(id: "A", path: Self.a, status: "done", progress: 1, entryID: "E1", exported: ["/Out/a.srt"]),
+             .init(id: "B", path: Self.b, status: "done", progress: 1, entryID: "E2", exported: ["/Out/b.srt"], tookSeconds: 75)],
+        ])
+        let follower = Self.follower(script: script, lines: lines, bars: bars)
+
+        let jobs = try await follower.follow(from: [Self.old, .init(id: "A", path: Self.a, status: "pending"), .init(id: "B", path: Self.b, status: "pending")])
+
+        #expect(jobs.map(\.status) == [.done, .done])
+        #expect(jobs.map(\.entryID) == ["E1", "E2"])
+        #expect(jobs.map(\.exported) == [["/Out/a.srt"], ["/Out/b.srt"]])
+        #expect(AppTranscribe.exitCode(for: jobs) == 0)
+        #expect(lines.all == ["▶ a.wav", "✓ a.wav → /Out/a.srt", "▶ b.wav", "✓ b.wav → /Out/b.srt", "Transcribed in 1 min 15 s"])
+        #expect(bars.all == ["transcribing 50% · about 30 s left\n", "transcribing 100%\n"])
+    }
+
+    @Test("a job that fails makes the run exit with 1 and says why")
+    func oneFailure() async throws {
+        let lines = Written()
+        let script = Script([
+            [.init(id: "A", path: Self.a, status: "done", entryID: "E1"),
+             .init(id: "B", path: Self.b, status: "failed", error: "The file has no audio track.")],
+        ])
+        let follower = Self.follower(expectedExports: 0, script: script, lines: lines, bars: Written())
+
+        let jobs = try await follower.follow(from: [.init(id: "A", path: Self.a, status: "pending"), .init(id: "B", path: Self.b, status: "pending")])
+
+        #expect(jobs.map(\.status) == [.done, .failed])
+        #expect(jobs[1].error == "The file has no audio track.")
+        #expect(AppTranscribe.exitCode(for: jobs) == 1)
+        #expect(lines.all == ["▶ a.wav", "✓ a.wav", "▶ b.wav", "✘ b.wav: The file has no audio track."])
+        let summary = try #require(try JSONSerialization.jsonObject(with: Data(FollowedJob.summary(jobs).utf8)) as? [[String: Any]])
+        #expect(summary.map { $0["status"] as? String } == ["done", "failed"])
+        #expect(summary.map { $0["entryID"] as? String } == ["E1", nil])
+    }
+
+    @Test("a file Parola holds is followed once its row shows up; one that never had a row is reported skipped")
+    func heldAndSkipped() async throws {
+        let c = "/Lectures/c.wav"
+        let script = Script([
+            [],
+            [.init(id: "A", path: Self.a, status: "transcribing")],
+            [.init(id: "A", path: Self.a, status: "done", entryID: "E1")],
+        ])
+        let follower = Self.follower(files: [Self.a, c], held: 1, expectedExports: 0, script: script, lines: Written(), bars: Written())
+
+        let jobs = try await follower.follow(from: [])
+
+        #expect(jobs.map(\.status) == [.done, .skipped])
+        #expect(AppTranscribe.exitCode(for: jobs) == 0)
+        #expect(AppTranscribe.exitCode(for: [FollowedJob(file: c, status: .skipped)]) == 1)
+        #expect(AppTranscribe.exitCode(for: [FollowedJob(file: c, status: .held)]) == 0)
+    }
+
+    @Test("a done job without its entry is reported once the settle limit passes; a row that leaves the queue is removed")
+    func settleLimitAndRemoved() async throws {
+        let lines = Written()
+        let script = Script([[.init(id: "A", path: Self.a, status: "done")]])
+        var follower = Self.follower(script: script, lines: lines, bars: Written())
+        follower.settleLimit = .milliseconds(20)
+
+        let jobs = try await follower.follow(from: [.init(id: "A", path: Self.a, status: "pending"), .init(id: "B", path: Self.b, status: "pending")])
+
+        #expect(jobs.map(\.status) == [.done, .removed])
+        #expect(jobs[0].entryID == nil)
+        #expect(AppTranscribe.exitCode(for: jobs) == 1)
+        #expect(lines.all.contains("⨯ b.wav: removed from the queue"))
+    }
+
+    @Test("the arguments come from the JSON given, from stdin for - or a pipe, and default to an empty object")
+    func argumentsJSON() throws {
+        let piped = { Data(#"{"limit": 2}"#.utf8) }
+        let none: () -> Data? = { nil }
+
+        #expect(try AppSend.argumentsJSON(#"{"id":"A"}"#, stdin: none) == Data(#"{"id":"A"}"#.utf8))
+        #expect(try AppSend.argumentsJSON("-", stdin: piped) == Data(#"{"limit": 2}"#.utf8))
+        #expect(try AppSend.argumentsJSON(nil, stdin: piped) == Data(#"{"limit": 2}"#.utf8))
+        #expect(try AppSend.argumentsJSON(nil, stdin: none) == Data("{}".utf8))
+        #expect(try AppSend.argumentsJSON(nil, stdin: { Data(" \n".utf8) }) == Data("{}".utf8))
+        #expect(throws: ExitCode.self) { try AppSend.argumentsJSON("[1, 2]", stdin: none) }
+    }
+
+    @Test("a failed call says whether Parola is closed or its bridge is off, and passes the app's own refusal through")
+    func failureMessages() {
+        let unreachable = BridgeClient.BridgeNotRunning()
+        #expect(AppCallFailure.message(for: unreachable, appRunning: false).hasPrefix("Parola isn't running. Open it, and turn on the MCP automation bridge in Settings → MCP & Automation"))
+        #expect(AppCallFailure.message(for: unreachable, appRunning: true) == "Parola's automation bridge is off. Turn on the MCP automation bridge in Settings → MCP & Automation.")
+        let stale = BridgeClient.BridgeNotRunning(detail: "The bridge files in Caches/Parola were left by a dead instance (pid 4).")
+        #expect(AppCallFailure.message(for: stale, appRunning: true) == "Parola's automation bridge isn't reachable. The bridge files in Caches/Parola were left by a dead instance (pid 4).")
+        #expect(AppCallFailure.message(for: BridgeClient.BridgeFailure(message: "[PERMISSION] Not allowed.", code: "PERMISSION"), appRunning: true) == "[PERMISSION] Not allowed.")
+    }
+
+    @Test("app runs a bridge command, transcribe is its own subcommand, and --list stands alone")
+    func routing() throws {
+        let call = try #require(try App.parseAsRoot(["getState", #"{"a":1}"#]) as? AppSend)
+        #expect(call.command == "getState")
+        #expect(call.arguments == #"{"a":1}"#)
+        #expect(try App.parseAsRoot(["--list"]) is AppSend)
+        #expect(try App.parseAsRoot(["send", "ping"]) is AppSend)
+        #expect(throws: (any Error).self) { try App.parseAsRoot(["--list", "ping"]) }
+        #expect(throws: (any Error).self) { try App.parseAsRoot([]) }
+
+        let transcribe = try #require(try App.parseAsRoot(["transcribe", "a.wav", "b.wav", "-l", "en", "-f", "srt", "-f", "txt", "--output-dir", "/Out", "--wait"]) as? AppTranscribe)
+        #expect(transcribe.files == ["a.wav", "b.wav"])
+        #expect(transcribe.wait)
+        #expect(transcribe.choices.language == "en")
+        #expect(transcribe.choices.exportFormats == ["srt", "txt"])
+        #expect(transcribe.choices.exportDir == "/Out")
+        #expect(transcribe.choices.model == nil)
+    }
+}

@@ -85,7 +85,7 @@ public enum CLISubcommandPolicy {
         }
         names += ["models", "engines", "open", "burn", "bench", "library", "diagnostics"]
         if features.isEnabled(.automation) {
-            names.append("mcp")
+            names += ["mcp", "app"]
         }
         return names
     }

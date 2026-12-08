@@ -19,6 +19,7 @@ struct ParolaCLI: AsyncParsableCommand {
         "library": Library.self,
         "diagnostics": Diagnostics.self,
         "mcp": MCP.self,
+        "app": App.self,
     ]
 
     static let configuration = CommandConfiguration(

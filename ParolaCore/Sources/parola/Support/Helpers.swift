@@ -110,8 +110,10 @@ final class ProgressReporter: Sendable {
         self.output = output
     }
 
-    func update(_ fraction: Double) {
+    /// `note` follows the percentage, such as the time left; a terminal line with one is cleared to its end, as notes vary in length.
+    func update(_ fraction: Double, note: String? = nil) {
         guard fraction.isFinite else { return }
+        let suffix = note.map { " · \($0)" } ?? ""
         state.withLock { state in
             let pct = max(0, min(100, Int(fraction * 100)))
             guard !state.finished else { return }
@@ -120,12 +122,12 @@ final class ProgressReporter: Sendable {
                 state.shown = pct
                 let bars = pct / 5
                 let bar = String(repeating: "█", count: bars) + String(repeating: "·", count: 20 - bars)
-                output.write("\r\(label) [\(bar)] \(pct)%")
+                output.write("\r\(label) [\(bar)] \(pct)%\(suffix)\(note == nil ? "" : "\u{1B}[K")")
             } else {
                 let tenth = pct / 10 * 10
                 guard tenth > state.shown else { return }
                 state.shown = tenth
-                output.write("\(label) \(tenth)%\n")
+                output.write("\(label) \(tenth)%\(suffix)\n")
             }
         }
     }

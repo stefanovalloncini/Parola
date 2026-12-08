@@ -584,7 +584,7 @@ struct StageProgress: Sendable {
         advanced(to: seconds / duration)
     }
 
-    func advanced(to fraction: Double) {
+    func advanced(to fraction: Double, note: String? = nil) {
         guard fraction.isFinite else { return }
         let fraction = min(1, max(0, fraction))
         let update = state.withLock { state -> (stage: TranscribeStage, bar: ProgressReporter?)? in
@@ -593,7 +593,7 @@ struct StageProgress: Sendable {
             return (stage, state.bar)
         }
         guard let update else { return }
-        update.bar?.update(fraction)
+        update.bar?.update(fraction, note: note)
         emitter.progress(Self.event(for: update.stage), fraction: fraction)
     }
 }

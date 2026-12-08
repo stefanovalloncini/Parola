@@ -126,6 +126,10 @@ These fail with a clean error when the app isn't running. Call
 answers. The wire protocol and the bridge's own gating live in
 [test-bridge.md](test-bridge.md).
 
+From a shell, `parola app` sends the same bridge commands without an MCP
+client, and `parola app transcribe` queues files in the app and follows them;
+see [test-bridge.md](test-bridge.md#from-a-shell).
+
 ## parola_search_library
 
 `query` is a string of words, quoted phrases and tokens, the same one Parola's search field takes.

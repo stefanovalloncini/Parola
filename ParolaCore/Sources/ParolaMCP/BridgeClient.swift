@@ -18,6 +18,14 @@ public struct BridgeClient: BridgeProtocol {
 
     public struct BridgeFailure: LocalizedError {
         public let message: String
+        /// The app's error code, such as `PERMISSION`, `TIMEOUT` or `UNKNOWN_COMMAND`; nil when the failure is the connection's.
+        public let code: String?
+
+        public init(message: String, code: String? = nil) {
+            self.message = message
+            self.code = code
+        }
+
         public var errorDescription: String? { message }
     }
 
@@ -237,18 +245,17 @@ public struct BridgeClient: BridgeProtocol {
         if let ok = dict["ok"] as? Bool, ok {
             return BridgeJSON.string(dict["result"] ?? NSNull())
         }
-        let message = Self.errorMessage(from: dict)
-        throw BridgeFailure(message: message)
+        throw Self.failure(from: dict)
     }
 
-    private static func errorMessage(from dict: [String: Any]) -> String {
+    private static func failure(from dict: [String: Any]) -> BridgeFailure {
         if let err = dict["error"] as? [String: Any] {
             let code = err["code"] as? String ?? "INTERNAL"
             let msg = err["message"] as? String ?? "unknown bridge error"
-            return "[\(code)] \(msg)"
+            return BridgeFailure(message: "[\(code)] \(msg)", code: code)
         }
-        if let msg = dict["error"] as? String { return msg }
-        return "unknown bridge error"
+        if let msg = dict["error"] as? String { return BridgeFailure(message: msg) }
+        return BridgeFailure(message: "unknown bridge error")
     }
 }
 
