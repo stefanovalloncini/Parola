@@ -56,6 +56,9 @@
 ### Library
 - Delete Audio… works on several selected library rows at once. One confirmation says how many transcripts lose their audio and how much space that frees; the transcripts stay.
 
+### Command line
+- `parola --version` and `parola-mcp --version` show the build number and the commit the tool was built from as well as the version. When the Parola app on the Mac is a newer build, `parola` says so in one line on stderr (never with `--mcp`).
+
 ### Fixed
 - Scrolling a transcript is smoother.
 - Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.

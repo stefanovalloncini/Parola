@@ -17,9 +17,16 @@ that any `project.yml` disagrees with.
 The build number is the commit count at release time, so it always rises and
 never needs a decision. `scripts/bump.sh` writes both; nothing else should.
 
-The marketing version reaches users through `parola --version`, the About window
-(`AboutInfo.versionString`, which renders `0.2.0 (1181)`), and the `appVersion`
-field the MCP bridge reports.
+The marketing version reaches users through the About window
+(`AboutInfo.versionString`, which renders `0.2.0 (1181)`), the `appVersion`
+field the MCP bridge reports, and `parola --version` and `parola-mcp --version`,
+which add the build number and the commit the tool was built from:
+`0.2.0 (build 1181, commit 05b916d, 2026-12-08)`. The `BuildStamp` plugin in
+`ParolaCore` writes these at build time, so `swift build`, the app's Release
+build and `scripts/release.sh` all get them; outside a git checkout the commit
+reads `unknown`. When the app in /Applications (or the app a `parola` sits
+inside) is a newer build than the tool, `parola` says so in one line on stderr,
+except under `--mcp` and `parola mcp`.
 
 ## Choosing the next version
 

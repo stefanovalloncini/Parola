@@ -70,13 +70,16 @@ let package = Package(
                 "ParolaMCP",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
-            linkerSettings: translationSDKStamp
+            linkerSettings: translationSDKStamp,
+            plugins: ["BuildStamp"]
         ),
         .executableTarget(
             name: "parola-mcp",
             dependencies: ["ParolaCore", "ParolaMCP"],
-            linkerSettings: translationSDKStamp
+            linkerSettings: translationSDKStamp,
+            plugins: ["BuildStamp"]
         ),
+        .plugin(name: "BuildStamp", capability: .buildTool()),
         .testTarget(
             name: "ParolaCoreTests",
             dependencies: [

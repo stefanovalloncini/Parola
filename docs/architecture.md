@@ -14,6 +14,7 @@ Parola is one Swift package, `ParolaCore/`, and two apps that depend on it: the 
 | `ParolaMCP` | library | The MCP server: JSON-RPC over stdio, the engine tools, the typed app tools, and `BridgeClient`, which talks to a running app |
 | `parola` | executable | The CLI, on Swift Argument Parser, one file per subcommand in `Sources/parola/Commands/` |
 | `parola-mcp` | executable | The same server as `parola mcp`, kept for client configs that still point at it |
+| `BuildStamp` | build tool plugin | Stamps `parola` and `parola-mcp` with the build number in `ParolaApp/project.yml` and the commit they are built from, for `--version` |
 | `ScenarioKit` | library | The bridge client the scenario tests drive the app with |
 | `ParolaTestSupport` | library | Helpers shared by the package's tests and the app's tests, in `Tests/Support/` |
 

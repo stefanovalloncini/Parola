@@ -24,8 +24,13 @@ struct ParolaCLI: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "parola",
         abstract: "Run open-source transcription models on your Mac.",
-        version: Parola.version,
+        version: buildStamp.line,
         subcommands: CLISubcommandPolicy.visible(features: features).compactMap { commandsByName[$0] },
         defaultSubcommand: Transcribe.self
     )
+
+    static func main() async {
+        NewerAppNote.printIfDue(arguments: Array(CommandLine.arguments.dropFirst()))
+        await main(nil)
+    }
 }
