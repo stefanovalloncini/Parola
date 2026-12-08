@@ -32,6 +32,19 @@ extension AppModel {
         return StageDeviceMenu.rows(devices, bundle: bundle).map { TakeMicChoice(uid: $0.id, name: $0.name, checked: $0.id == checked) }
     }
 
+    /// The row the take's microphone menus check, among the inputs last read.
+    var takeMicInUseUID: String? {
+        StageDeviceMenu.checkedRow(
+            countingIn: false, takeDevice: takeMicDeviceName, savedUID: checkedInputUID(among: takeInputDevices), devices: takeInputDevices
+        )
+    }
+
+    /// System Default stands for the input that is the default now, so picking it moves nothing while the take listens there.
+    nonisolated static func pickMovesInput(_ uid: String, inUse: String?, devices: [AudioInputDevice]) -> Bool {
+        let picked = uid.isEmpty ? devices.first(where: \.isDefault)?.uid ?? "" : uid
+        return picked != inUse
+    }
+
     /// The name of the input the take's microphone listens on: a mic take's own, or a meeting's You track.
     var takeMicDeviceName: String? {
         recording?.source == .systemAudio ? takeMicDevice : recording?.device
@@ -57,11 +70,13 @@ extension AppModel {
     }
 
     /// Moves the take's microphone to the input `uid` names, "" for System Default, for this take only; the setting stays.
+    /// A pick of the input it already listens on changes nothing, unless that microphone stopped.
     func switchTakeMicrophone(to uid: String, name: String?) {
         guard let take = recording, takeCanSwitchMicrophone, let switcher = takeMicSwitcher else { return }
+        let wasStopped = take.source == .systemAudio && takeMicTrackState == .stopped
+        guard wasStopped || Self.pickMovesInput(uid, inUse: takeMicInUseUID, devices: takeInputDevices) else { return }
         let target = name ?? (uid.isEmpty ? String(localized: "System Default") : uid)
         let previous = takeMicDeviceName
-        let wasStopped = take.source == .systemAudio && takeMicTrackState == .stopped
         ParolaLog.notice(.audioRecording, "switching a take's microphone")
         takeMicSwitch = TakeMicSwitch(takeID: take.takeID, target: target)
         dropTakeMicSwitchNote()

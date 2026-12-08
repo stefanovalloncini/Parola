@@ -230,6 +230,22 @@ struct TakeMicSwitchTests {
         await model.discardTake()
     }
 
+    @Test("System Default while the take already listens on the default input changes nothing")
+    func systemDefaultOnTheDefaultDoesNothing() async throws {
+        let (model, capture) = try await micTake("switch-default", outcomes: [])
+        await waitUntil { model.takeInputDevices.count == 2 }
+        #expect(model.recording?.device == "MacBook Pro Microphone")
+
+        #expect(model.chooseTakeInput("", name: "System Default"))
+        #expect(model.takeMicSwitch == nil)
+        await settle()
+        #expect(await capture.asked.isEmpty, "the engine isn't restarted for nothing")
+        let devices = [Self.builtIn, Self.usb]
+        #expect(AppModel.pickMovesInput("", inUse: "usb", devices: devices))
+        #expect(!AppModel.pickMovesInput("usb", inUse: "usb", devices: devices))
+        await model.discardTake()
+    }
+
     @Test("reading the Mac's inputs again while a read is still out asks CoreAudio once")
     func inputReadsDoNotPileUp() async throws {
         let model = makeRecordingModel("switch-reads")
