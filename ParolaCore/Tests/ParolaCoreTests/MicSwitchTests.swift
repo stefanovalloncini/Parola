@@ -202,10 +202,12 @@ struct MicSwitchTests {
         let first = try #require(hardware.latest)
         deliverSecond(from: first, on: hardware)
         await pollUntil("the second to be written") { mic.levelMeter.lastSound != nil }
-        hardware.failNextStarts(MicWatch(clock: clock).attempts)
+        let attempts = MicWatch(clock: clock).attempts
+        hardware.failNextStarts(attempts)
 
         let outcome = await runSwitch(mic, to: "usb", on: hardware, clock: clock)
         #expect(outcome == .stopped)
+        #expect(hardware.openedUIDs == [nil] + Array(repeating: "usb", count: attempts) + [nil], "the previous input gets one try")
         #expect(reports.ends.value == 1, "the end is told once, as for a microphone that stopped for good")
         await pollUntil("every engine to be stopped") { hardware.engines.allSatisfy { !$0.isRunning } }
         let url = try await mic.prepare()

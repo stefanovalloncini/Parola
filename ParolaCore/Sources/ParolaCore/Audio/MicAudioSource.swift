@@ -279,10 +279,10 @@ public actor MicAudioSource: LiveAudioSource {
     }
 
     /// Moves the running capture onto the input `deviceUID` names, nil for the system default, in the same file, and keeps
-    /// it there for the rest of the take. Each input gets the restart budget and counts as up only once its first buffer
-    /// arrives; the gap while it switches is written as silence of its real length. When the new input doesn't come up the
-    /// capture goes back to the one it had, and when that doesn't either it ends as a capture whose input stopped for good
-    /// does. A capture that already ended comes back this way, or stays ended.
+    /// it there for the rest of the take. The new input gets the restart budget, and counts as up only once its first buffer
+    /// arrives; the gap while it switches is written as silence of its real length. When it doesn't come up the capture gets
+    /// one try at the input it had, and when that fails too it ends as a capture whose input stopped for good does. A capture
+    /// that already ended comes back this way, or stays ended.
     public func switchInput(to deviceUID: String?) async -> MicSwitchOutcome {
         guard let watch, session != nil, !stopping else { return .unavailable }
         while restarting { await untilRestartEnds() }
@@ -298,7 +298,7 @@ public actor MicAudioSource: LiveAudioSource {
         defer { restarting = false }
         ended = false
         fillsLongGap = true
-        if await bringUp(deviceUID, exact: true, watch: watch) {
+        if await bringUp(deviceUID, exact: true, attempts: watch.attempts, watch: watch) {
             preferredDeviceUID = deviceUID
             settleAfterSwitch(revived: wasEnded)
             return .switched(to: inputName)
@@ -310,7 +310,7 @@ public actor MicAudioSource: LiveAudioSource {
             return .stopped
         }
         ParolaLog.error(.audioCapture, "the microphone switch failed; going back to the previous input")
-        if await bringUp(previous, exact: false, watch: watch) {
+        if await bringUp(previous, exact: false, attempts: 1, watch: watch) {
             settleAfterSwitch(revived: false)
             return .keptPrevious(inputName ?? previousName)
         }
@@ -320,10 +320,10 @@ public actor MicAudioSource: LiveAudioSource {
         return .stopped
     }
 
-    /// Opens `deviceUID` up to the watch's attempts, with its backoff between them; an attempt counts only once the engine's
+    /// Opens `deviceUID` up to `attempts` times, with the watch's backoff between them; an attempt counts only once the engine's
     /// first buffer arrives within the first-buffer wait, as a Bluetooth input can stop or sit silent while it changes profile.
-    private func bringUp(_ deviceUID: String?, exact: Bool, watch: MicWatch) async -> Bool {
-        for attempt in 1...max(1, watch.attempts) {
+    private func bringUp(_ deviceUID: String?, exact: Bool, attempts: Int, watch: MicWatch) async -> Bool {
+        for attempt in 1...max(1, attempts) {
             if attempt > 1 {
                 guard (try? await watch.clock.sleep(for: watch.backoff(after: attempt - 1))) != nil else { return false }
             }
