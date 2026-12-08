@@ -92,6 +92,7 @@ struct ShortcutCatalog {
             Section(title: text("Copy and Export"), entries: [
                 Entry(label: text("Copy Transcript"),            keys: "⌘ ⇧ C"),
                 Entry(label: text("Copy with Timestamps"),       keys: "⌘ ⌥ C"),
+                Entry(label: text("Copy Time"),                  keys: "⌘ ⌃ C"),
                 Entry(label: text("Export…"),                    keys: "⌘ ⇧ E"),
             ] + [exportOnE].compactMap { $0 } + [
                 Entry(label: text("Send via Mail…"),             keys: "⌘ ⇧ M"),
@@ -118,6 +119,7 @@ struct ShortcutCatalog {
                 Entry(label: text("Skip Forward 5 Seconds"),     keys: "→"),
                 Entry(label: text("Show or Hide Captions"),      keys: "C"),
                 Entry(label: text("Add Flag"),                   keys: "M"),
+                Entry(label: text("Copy Time"),                  keys: "⌘ ⌃ C"),
                 Entry(label: text("Exit Full Screen"),           keys: "Esc"),
             ]),
             Section(title: text("Navigation"), entries: [

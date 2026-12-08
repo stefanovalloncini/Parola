@@ -133,8 +133,10 @@ struct MediaBar: View {
                 )
                 .padding(.horizontal, DS.Spacing.regular)
                 if columnWidth >= Self.hidesTimesBelow {
-                    PlaybackReadout(playback: playback, scrubbingTo: scrubbingTo, showsRemaining: $showsRemaining)
-                        .padding(.trailing, DS.Spacing.regular)
+                    PlaybackReadout(playback: playback, scrubbingTo: scrubbingTo, showsRemaining: $showsRemaining) {
+                        model.copyTime(of: playback)
+                    }
+                    .padding(.trailing, DS.Spacing.regular)
                 }
                 options
             }
@@ -326,6 +328,8 @@ struct PlaybackProgressView: View {
     var find: TranscriptFinder?
     var loudness: LoudnessPeaks?
 
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         ScrubberTrack(
             progress: scrubbingTo ?? playback.currentTime,
@@ -348,6 +352,7 @@ struct PlaybackProgressView: View {
             }
         )
         .accessibilityIdentifier("transcript.player.scrub")
+        .accessibilityAction(named: Text("Copy Time")) { model.copyTime(of: playback) }
         .overlay(alignment: .topLeading) {
             if style == .band, let find {
                 FindScrubberStrip(find: find, duration: playback.durationSeconds, inset: style.travelInset)
@@ -368,11 +373,13 @@ struct PlaybackProgressView: View {
     }
 }
 
-/// "12:34 / 35:34": the playhead in primary ink, the length in secondary. A click swaps the length for the time left, and a landing take's clock shrinks into it.
+/// "12:34 / 35:34": the playhead in primary ink, the length in secondary. A click on the playhead copies it, one on the length
+/// swaps it for the time left, and a landing take's clock shrinks into it.
 private struct PlaybackReadout: View {
     let playback: TranscriptPlayback
     let scrubbingTo: Double?
     @Binding var showsRemaining: Bool
+    let copyTime: () -> Void
 
     var body: some View {
         let total = playback.durationSeconds
@@ -383,17 +390,22 @@ private struct PlaybackReadout: View {
         ZStack(alignment: .trailing) {
             Text(verbatim: Self.widest(total: total, showsRemaining: showsRemaining)).hidden()
             HStack(spacing: 0) {
-                Text(verbatim: PlaybackProgressView.format(current)).foregroundStyle(DS.Color.primaryText)
-                Text(verbatim: " / " + length).foregroundStyle(DS.Color.secondaryText)
+                Text(verbatim: PlaybackProgressView.format(current))
+                    .foregroundStyle(DS.Color.primaryText)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: copyTime)
+                    .help("Copy Time")
+                Text(verbatim: " / " + length)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .contentShape(Rectangle())
+                    .onTapGesture { showsRemaining.toggle() }
+                    .help(showsRemaining ? "Show the full length" : "Show the time left")
             }
         }
         .font(DS.Font.secondaryDigits)
         .lineLimit(1)
         .fixedSize()
-        .contentShape(Rectangle())
-        .onTapGesture { showsRemaining.toggle() }
         .stageLandingDestination(.time)
-        .help(showsRemaining ? "Show the full length" : "Show the time left")
         .accessibilityHidden(true)
     }
 

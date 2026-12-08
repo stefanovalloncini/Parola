@@ -119,7 +119,7 @@ struct TranscriptMenuTests {
             ],
             [#"Button("Rename Speakers…")"#, #"Button("Detect Speakers Again…")"#],
             [
-                #"Button("Copy Transcript")"#, #"Button("Copy with Timestamps")"#, #"Button("Copy as Markdown")"#,
+                #"Button("Copy Transcript")"#, #"Button("Copy with Timestamps")"#, #"Button("Copy Time")"#, #"Button("Copy as Markdown")"#,
                 #"Button("Copy as SRT")"#, #"Button("Copy Favorites")"#, #"Button("Copy Source Link")"#,
             ],
             [

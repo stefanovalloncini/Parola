@@ -5,6 +5,7 @@ import ParolaCore
 struct VideoBadge: Equatable, Identifiable {
     enum Kind: Equatable {
         case flagAdded
+        case copied
     }
 
     let id = UUID()
@@ -15,6 +16,7 @@ struct VideoBadge: Equatable, Identifiable {
         let stamp = Timecode.format(time)
         switch kind {
         case .flagAdded: return String(localized: "Flag added · \(stamp)", bundle: bundle)
+        case .copied: return String(localized: "Copied \(stamp)", bundle: bundle)
         }
     }
 }

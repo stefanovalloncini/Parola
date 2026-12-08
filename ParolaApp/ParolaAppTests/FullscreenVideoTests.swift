@@ -93,7 +93,7 @@ struct FullscreenVideoTests {
         #expect(playback.clockWatcherCount == 0)
     }
 
-    @Test("full-screen keys: Space, the arrows, Esc and ⌃⌘F, M only where flags can go, C, and the speed keys")
+    @Test("full-screen keys: Space, the arrows, Esc and ⌃⌘F, M only where flags can go, C, ⌃⌘C, and the speed keys")
     func keys() {
         func key(_ code: UInt16, _ mods: NSEvent.ModifierFlags = [], _ chars: String? = nil, repeats: Bool = false, flag: Bool = true) -> FullscreenVideoKey? {
             FullscreenVideoKeys.action(keyCode: code, modifiers: mods, characters: chars, isRepeat: repeats, canFlag: flag)
@@ -107,6 +107,7 @@ struct FullscreenVideoTests {
         #expect(key(123, [.command, .option]) == .previousFlag)
         #expect(key(53) == .exit)
         #expect(key(3, [.command, .control], "f") == .exit)
+        #expect(key(8, [.command, .control], "\u{3}") == .copyTime)
         #expect(key(46, [], "m") == .addFlag)
         #expect(key(46, [], "m", repeats: true) == .swallowRepeat)
         #expect(key(46, [], "m", flag: false) == nil)
@@ -141,6 +142,23 @@ struct FullscreenVideoTests {
         _ = PlaybackKeyMonitor.route(m, window: window, model: model)
         model.addFlagAtPlayhead()
         #expect(model.fullscreenVideo.badge == nil)
+    }
+
+    @Test("a copy in full screen shows its badge with the time it copied, in Italian too")
+    func copyBadge() throws {
+        let model = videoModel("fullscreen-copy")
+        model.enterFullscreenVideo()
+        defer { model.exitFullscreenVideo() }
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("parola-fullscreen-copy-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        model.copyTime(of: model.playback, pasteboard: pasteboard)
+        let badge = try #require(model.fullscreenVideo.badge)
+        #expect(badge.kind == .copied)
+        #expect(badge.text() == "Copied " + (pasteboard.string(forType: .string) ?? "?"))
+        #expect(VideoBadge(kind: .copied, time: 754).text() == "Copied 12:34")
+        let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
+        let it = try #require(Bundle(path: path))
+        #expect(VideoBadge(kind: .copied, time: 3723).text(bundle: it) == "Copiato 1:02:03")
     }
 
     @Test("a line written without spaces is cut by its characters, each caption two lines at most")

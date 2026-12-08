@@ -175,6 +175,7 @@ enum FullscreenVideoKey: Equatable {
     case previousFlag
     case nextFlag
     case addFlag
+    case copyTime
     case toggleCaptions
     case faster
     case slower
@@ -194,6 +195,7 @@ enum FullscreenVideoKeys {
         switch (keyCode, relevant) {
         case (53, []): return .exit
         case (3, [.command, .control]): return .exit
+        case (8, [.command, .control]): return .copyTime
         case (49, []): return isRepeat ? .swallowRepeat : .togglePlayPause
         case (123, []), (123, [.command]): return .skipBack
         case (124, []), (124, [.command]): return .skipForward
@@ -231,6 +233,9 @@ enum FullscreenVideoKeys {
         case .addFlag:
             // The badge says it, so the faded controls stay out of the way.
             model.addFlagAtPlayhead()
+            return true
+        case .copyTime:
+            model.copyTime(of: playback)
             return true
         case .toggleCaptions: DefaultsStore.current.set(!captionsShown, forKey: VideoCaptionsSetting.key)
         case .faster: playback.stepRate(faster: true)

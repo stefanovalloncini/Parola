@@ -302,6 +302,60 @@ struct FlagsAndChaptersTests {
         #expect(model.fullscreenVideo.badge == nil)
     }
 
+    @Test("Copy Time writes the playhead as the time label reads it: 00:00, 12:34, 1:02:03; a viewer's copy shows no full-screen badge")
+    func copyTime() throws {
+        let model = EntryWindowTestSupport.makeModel("copy-time")
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("parola-copy-time-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        let playback = TranscriptPlayback()
+        for (seconds, text) in [(0.0, "00:00"), (754.4, "12:34"), (3722.6, "1:02:03")] {
+            playback.currentTime = seconds
+            model.copyTime(of: playback, pasteboard: pasteboard)
+            let copied = pasteboard.string(forType: .string)
+            #expect(copied == text)
+        }
+        #expect(model.fullscreenVideo.badge == nil)
+    }
+
+    @Test("the media bar's scrubber offers Copy Time to VoiceOver")
+    func scrubberOffersCopyTime() throws {
+        let model = EntryWindowTestSupport.makeModel("copy-time-action")
+        let playback = TranscriptPlayback()
+        playback.durationSeconds = 100
+        let hosted = HostedWindow(VStack(spacing: 0) { MediaBar(playback: playback); Spacer() }.environment(model), width: 900, height: 160)
+        defer { hosted.close() }
+        let scrubber = try #require(
+            HostedAccessibility.elements(in: hosted.host).first { $0.identifier?.hasSuffix("transcript.player.scrub") == true }
+        )
+        #expect(scrubber.actions.contains("Copy Time"))
+    }
+
+    @Test("Copy Flags as Timestamps is off with no flags, then copies a line per flag: its time, then the chapter it falls in or the words there")
+    func copyFlags() async throws {
+        let (model, _) = try await openModel("flags-copy", chapters: [Chapter(title: "Launch", start: 2)])
+        model.player = AVPlayer()
+        func item() throws -> NSMenuItem {
+            let menu = NSHostingMenu(rootView: PlaybackCommands(model: model))
+            menu.update()
+            return try #require(menu.items.first { $0.title == "Copy Flags as Timestamps" })
+        }
+        let off = try item()
+        #expect(!off.isEnabled)
+
+        model.addFlag(at: 2.5)
+        model.addFlag(at: 0.5)
+        let first = try #require(model.selectedEntryFlags.first?.id)
+        model.renameFlag(first, to: "Hello")
+        model.addFlag(at: 1.5)
+        let on = try item()
+        #expect(on.isEnabled)
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("parola-copy-flags-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        model.copyFlagsAsTimestamps(pasteboard: pasteboard)
+        let copied = pasteboard.string(forType: .string)
+        #expect(copied == "00:00 Hello\n00:01 The budget comes first\n00:02 Launch")
+    }
+
     @Test("holding M adds one flag: its repeats are swallowed")
     func mRepeatIsSwallowed() {
         let held = PlaybackKeyMonitor.action(

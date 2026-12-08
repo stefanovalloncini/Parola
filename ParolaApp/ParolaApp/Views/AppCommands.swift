@@ -427,6 +427,9 @@ struct PlaybackCommands: View {
             .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
             .disabled(playback.player == nil || !model.keyWindowHasFlags)
             .axLeaf("Menu.Playback.NextFlag")
+        Button("Copy Flags as Timestamps") { model.copyFlagsAsTimestamps() }
+            .disabled(!model.keyWindowHasFlags)
+            .axLeaf("Menu.Playback.CopyFlagsAsTimestamps")
         Divider()
         readAloudItems
     }
@@ -638,6 +641,10 @@ struct TranscriptCommands: View {
         Button("Copy with Timestamps") { model.copyTranscriptToPasteboard(withTimestamps: true, pasteboard: .general) }
             .keyboardShortcut("c", modifiers: [.command, .option])
             .disabled(!model.mainTranscriptCommandsEnabled)
+        Button("Copy Time") { model.copyPlayheadTime() }
+            .keyboardShortcut("c", modifiers: [.command, .control])
+            .disabled(model.keyWindowPlayback.player == nil)
+            .axLeaf("Menu.Transcript.CopyTime")
         Button("Copy as Markdown") { model.copyTranscriptAsFormat(.md) }
             .disabled(!model.mainTranscriptCommandsEnabled)
         Button("Copy as SRT") { model.copyTranscriptAsFormat(.srt) }

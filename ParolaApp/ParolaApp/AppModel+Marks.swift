@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import ParolaCore
 
 /// Flags and chapters the user sets while listening: flags live on the library entry, chapters on the transcript.
@@ -89,6 +89,30 @@ extension AppModel {
 
     var keyWindowHasFlags: Bool {
         !(keyViewerSession?.flags ?? selectedEntryFlags).isEmpty
+    }
+
+    /// The key window's flags, one line each with the chapter or the words there, as a video description takes them.
+    func copyFlagsAsTimestamps(pasteboard: NSPasteboard = .general) {
+        let session = keyViewerSession
+        let flags = session?.flags ?? selectedEntryFlags
+        guard !flags.isEmpty else { return }
+        let chapters = session.map { $0.transcript?.chapters ?? [] } ?? smartChapters
+        let segments = session.map { $0.transcript?.segments ?? [] } ?? transcript?.segments ?? []
+        TranscriptPasteboard.write(FlagTimestamps.text(for: flags, chapters: chapters, segments: segments), to: pasteboard)
+    }
+
+    // MARK: - Times
+
+    /// The playhead as text, 12:34 or 1:02:03; in full screen a badge says so, elsewhere nothing does, as with Copy Link.
+    func copyTime(of playback: TranscriptPlayback, pasteboard: NSPasteboard = .general) {
+        // Rounded as the time labels round it, so a click on one copies what it reads.
+        let time = playback.playerTime.rounded()
+        TranscriptPasteboard.write(Timecode.format(time), to: pasteboard)
+        if playback === self.playback { fullscreenVideo.showBadge(VideoBadge(kind: .copied, time: time)) }
+    }
+
+    func copyPlayheadTime() {
+        copyTime(of: keyWindowPlayback)
     }
 
     // MARK: - Chapters
