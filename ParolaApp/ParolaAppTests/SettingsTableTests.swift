@@ -45,7 +45,7 @@ struct SettingsTableTests {
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps",
         "inputDeviceUID", "inputDeviceOrder", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
-        "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
+        "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill", "markerLabels",
         "liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel",
         "snippets", "dictationCorrectionsEnabled", "learnsFromFixes", "wordRules", "correctionRules", "learnedWordsRejected",
         "translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules",
@@ -112,7 +112,7 @@ struct SettingsTableTests {
         ],
         .microphone: [
             "inputDeviceUID", "inputDeviceOrder", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
-            "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
+            "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill", "markerLabels",
         ],
         .liveCaptions: ["liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel", "liveCaptions.fontSize", "liveCaptions.opacity"],
         .dictation: [
@@ -150,6 +150,10 @@ struct SettingsTableTests {
     /// Only the panes whose Reset clears something other than all they show; every other pane resets what it shows.
     private static let resetKeysThatDiffer: [SettingsPaneScope: [String]] = [
         .watchedFolders: [],
+        .microphone: [
+            "inputDeviceUID", "inputDeviceOrder", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
+            "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
+        ],
         .dictation: [
             "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
             "dictationCleanupPromptID", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationSpokenPunctuation", "dictationPasteDelayMs",
@@ -209,7 +213,7 @@ struct SettingsTableTests {
         let meetingsOnly = FeatureSet(enabled: [.meetings])
         #expect(
             SettingsPaneScope.recordMeetings.defaultsKeys(features: meetingsOnly)
-                == ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone", "meetingLiveTranscript", "meetingTitlesFromCalendar", "meetingSpeakersFromCalendar", "liveTextModel", "showRecordingStatusItem", "showRecordingPill"]
+                == ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone", "meetingLiveTranscript", "meetingTitlesFromCalendar", "meetingSpeakersFromCalendar", "liveTextModel", "showRecordingStatusItem", "showRecordingPill", "markerLabels"]
         )
         #expect(UnscopedSettingsKeys.all == Self.unscopedKeys)
         #expect(UnscopedSettingsKeys.dragSpots == Self.dragSpotKeys)
@@ -217,8 +221,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 191)
-        #expect(expected.count == 180)
+        #expect(Self.tableKeys.count == 192)
+        #expect(expected.count == 181)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -387,7 +391,7 @@ struct SettingsTableTests {
     private static let launchStoresOwnerKeys = [
         "snippets", "wordRules", "ignoredSegmentRules", "exportPresets",
         "batchExportPresets", "autoExportRules", "destinations", "aiServices", "languageModelSelection", "summaryOptions",
-        "inputDeviceOrder",
+        "inputDeviceOrder", "markerLabels",
     ]
 
     private static let launchLeavesUnstored = [

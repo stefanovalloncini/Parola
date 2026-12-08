@@ -609,17 +609,17 @@ extension TranscriberMockSuites {
             await model.discardTake()
         }
 
-        @Test("a crash mid-take brings the take back under the title typed for it, with its markers", arguments: [false, true])
+        @Test("a crash mid-take brings the take back under the title typed for it, with its markers and their labels", arguments: [false, true])
         func crashMidTakeKeepsTitleAndMarkers(restores: Bool) async throws {
             let library = makeTempLibraryURL("crash-mid-take")
             let model = makeRecordingModel("crash-mid-take", library: library)
             try await startMeteredTake(model)
             model.renameTake("Board meeting")
-            let mark = try #require(model.addTakeMarker())
+            let mark = try #require(model.addTakeMarker(label: "Decision"))
             let file = try #require(model.activeRecoveryFileURL)
             let checkpointWritten = await waitUntil(timeoutMs: 30_000) {
                 let written = try? JSONDecoder().decode(RecoveryCheckpoint.self, from: Data(contentsOf: file))
-                return written?.typedTitle == "Board meeting" && written?.markers == [mark]
+                return written?.typedTitle == "Board meeting" && written?.markers == [mark] && written?.markerLabels == ["Decision"]
             }
             #expect(checkpointWritten)
             await model.pendingRecoveryWrite?.value
@@ -633,10 +633,11 @@ extension TranscriberMockSuites {
             #expect(saved.title == "Board meeting")
             #expect(saved.manifest.titleSource == .user)
             #expect(saved.manifest.takeMarkers == [mark])
+            #expect(saved.flags.map(\.label) == ["Decision"])
             await model.discardTake()
         }
 
-        @Test("a crash mid-transcription brings the take back under the title typed for it, with its markers", arguments: [false, true])
+        @Test("a crash mid-transcription brings the take back under the title typed for it, with its markers and their labels", arguments: [false, true])
         func crashMidTranscriptionKeepsTitleAndMarkers(restores: Bool) async throws {
             try await withMocksCleared(.transcriber) {
                 // The first instance's run never ends, as after a crash.
@@ -645,7 +646,7 @@ extension TranscriberMockSuites {
                 let model = makeRecordingModel("crash-mid-transcription", library: library)
                 try await startMeteredTake(model)
                 model.renameTake("Board meeting")
-                let mark = try #require(model.addTakeMarker())
+                let mark = try #require(model.addTakeMarker(label: "Decision"))
                 model.stopRecordingAndTranscribe()
                 let transcribing = await waitUntil { model.recording?.isTranscribing == true }
                 #expect(transcribing)
@@ -661,6 +662,8 @@ extension TranscriberMockSuites {
                 #expect(saved.title == "Board meeting")
                 #expect(saved.manifest.titleSource == .user)
                 #expect(saved.manifest.takeMarkers == [mark])
+                let names = saved.flags.map(\.label)
+                #expect(names == ["Decision"])
                 let settled = await waitUntil { !relaunched.hasPendingTakeWork }
                 #expect(settled)
             }

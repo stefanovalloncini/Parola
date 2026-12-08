@@ -354,7 +354,7 @@ private struct VUMeter: View {
     }
 }
 
-/// The switches for the take's menu bar item and pill: in the Microphone pane, or in Record Meetings for a build without one.
+/// The switches for the take's menu bar item and pill, and the marker labels: in the Microphone pane, or in Record Meetings for a build without one.
 struct RecordingControlsSection: View {
     /// The pane it sits in, which its switches' identifiers start with.
     let pane: String
@@ -376,6 +376,56 @@ struct RecordingControlsSection: View {
                     .accessibilityLabel("Show a floating recording pill when Parola is in the background")
                     .axLeaf("\(pane).Toggle.ShowRecordingPill")
             }
+            MarkerLabelRows(pane: pane)
         }
+    }
+}
+
+/// The labels a marker can take while recording: add, rename, reorder, remove.
+struct MarkerLabelRows: View {
+    let pane: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        SettingRow("Marker labels",
+                   description: "While recording, hold or Control-click the marker button to pick one. The Recording menu and the menu bar item list them too. Up to 6, each up to 24 characters.") {
+            Button("Add Label") { model.addMarkerLabel() }
+                .disabled(!model.canAddMarkerLabel)
+                .axLeaf("\(pane).Button.AddMarkerLabel")
+        }
+        ForEach(Array(model.markerLabels.indices), id: \.self) { index in
+            LabeledContent {
+                HStack(spacing: DS.Spacing.small) {
+                    Button { model.moveMarkerLabel(at: index, by: -1) } label: { Image(systemName: "arrow.up") }
+                        .disabled(index == 0)
+                        .help("Move Up")
+                        .accessibilityLabel("Move Up")
+                        .axLeaf("\(pane).Button.MarkerLabelUp.\(index)")
+                    Button { model.moveMarkerLabel(at: index, by: 1) } label: { Image(systemName: "arrow.down") }
+                        .disabled(index == model.markerLabels.count - 1)
+                        .help("Move Down")
+                        .accessibilityLabel("Move Down")
+                        .axLeaf("\(pane).Button.MarkerLabelDown.\(index)")
+                    Button { model.removeMarkerLabel(at: index) } label: { Image(systemName: "minus.circle") }
+                        .help("Remove")
+                        .accessibilityLabel("Remove")
+                        .axLeaf("\(pane).Button.MarkerLabelRemove.\(index)")
+                }
+                .buttonStyle(.borderless)
+            } label: {
+                TextField("Label", text: text(at: index), prompt: Text("Label"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 220)
+                    .axLeaf("\(pane).TextField.MarkerLabel.\(index)")
+            }
+        }
+    }
+
+    private func text(at index: Int) -> Binding<String> {
+        Binding(
+            get: { model.markerLabels.indices.contains(index) ? model.markerLabels[index] : "" },
+            set: { model.renameMarkerLabel(at: index, to: $0) }
+        )
     }
 }

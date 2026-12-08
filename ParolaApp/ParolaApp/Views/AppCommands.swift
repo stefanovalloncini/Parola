@@ -219,6 +219,17 @@ struct RecordingCommands: View {
             .keyboardShortcut("b", modifiers: .command)
             .disabled(!menu.canCapture)
             .axLeaf("Menu.Recording.AddMarker")
+        let labels = model.offeredMarkerLabels
+        if !labels.isEmpty {
+            Menu("Add Marker with Label") {
+                ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
+                    Button(label) { TakeRemote.addMarker(model, label: label) }
+                        .axLeaf("Menu.Recording.MarkerLabel.\(index)")
+                }
+            }
+            .disabled(!menu.canCapture)
+            .axLeaf("Menu.Recording.AddMarkerWithLabel")
+        }
         Button(model.takeMicMuted ? "Unmute Microphone" : "Mute Microphone") { TakeRemote.toggleMicMute(model) }
             .disabled(!menu.canCapture || !model.takeHasMicrophone)
             .axLeaf("Menu.Recording.MuteMicrophone")

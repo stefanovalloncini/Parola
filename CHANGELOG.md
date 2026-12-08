@@ -41,6 +41,7 @@
 - The recording pill has an Add Marker button beside Pause.
 - Settings ▸ Shortcuts has three shortcuts that work in any app while a recording runs: pause or resume, add a marker, mute or unmute the microphone. Each is off with no key until you record one, and other apps get the keys back when the recording ends.
 - A recording left paused for five minutes says so once, with Resume and Finish: in the window, on the recording pill, in the menu bar item, or in a silent notification when Parola isn't in front.
+- A marker can carry a label picked from a short list: hold or Control-click the marker button on the pill or the Stage, or pick the label in the menu bar item or the Recording menu. The label becomes the flag's name in the transcript. The list is in Settings ▸ Microphone and starts with Decision, Action item and Question.
 
 ### Transcription
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.

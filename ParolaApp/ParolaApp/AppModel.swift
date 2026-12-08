@@ -101,6 +101,8 @@ final class AppModel {
         var generatedTitle: String?
         var typedTitle: String?
         var markers: [TimeInterval] = []
+        /// One per marker, nil for a plain one; empty when the take's markers have none.
+        var markerLabels: [String?] = []
         var sourceAppBundleID: String?
         var folderID: UUID?
         var speakerCandidates: [SpeakerCandidate] = []
@@ -917,6 +919,8 @@ final class AppModel {
     var autoPauseMediaWhileRecording: Bool = SettingKey.autoPauseMediaWhileRecording.defaultBool { didSet { defaults.set(autoPauseMediaWhileRecording, for: .autoPauseMediaWhileRecording) } }
     var showRecordingStatusItem: Bool = SettingKey.showRecordingStatusItem.defaultBool { didSet { defaults.set(showRecordingStatusItem, for: .showRecordingStatusItem) } }
     var showRecordingPill: Bool = SettingKey.showRecordingPill.defaultBool { didSet { defaults.set(showRecordingPill, for: .showRecordingPill) } }
+    /// The names a marker can be given while a take records, as typed in Settings; an empty list leaves markers plain.
+    var markerLabels: [String] = [] { didSet { writeJSON(markerLabels, for: .markerLabels) } }
     /// The count-in's number, mirrored from the session so the window's overlay redraws only when it moves.
     private(set) var recordingCountdown: Int?
     /// The Stage has a take on it, by the rule its page draws by: the sidebar row, Show Recording and `showStage()` all go by this. Mirrored so the sidebar redraws only when it flips.
@@ -1933,6 +1937,7 @@ final class AppModel {
         self.autoPauseMediaWhileRecording = defaults.bool(.autoPauseMediaWhileRecording)
         self.showRecordingStatusItem = defaults.bool(.showRecordingStatusItem)
         self.showRecordingPill = defaults.bool(.showRecordingPill)
+        self.markerLabels = readJSON([String].self, for: .markerLabels) ?? MarkerLabels.defaults()
         self.inputDeviceOrder = Self.inputOrder(
             saved: readJSON([PreferredMicrophone].self, for: .inputDeviceOrder) ?? [], firstUID: defaults.string(.inputDeviceUID)
         )
@@ -6872,6 +6877,7 @@ final class AppModel {
             title: annotations.typedTitle ?? title,
             titleSource: annotations.typedTitle == nil ? nil : .user,
             takeMarkers: annotations.markers,
+            takeMarkerLabels: annotations.markerLabels,
             sourceAppBundleID: annotations.sourceAppBundleID,
             folderID: annotations.folderID,
             speakerCandidates: annotations.speakerCandidates
@@ -7009,12 +7015,12 @@ final class AppModel {
         }
     }
 
-    /// Marks this moment, whose sentence becomes a favorite once the take has words; nil when nothing is capturing or the last mark is under a second old.
+    /// Marks this moment, whose sentence becomes a favorite once the take has words, and whose flag takes `label` as its name; nil when nothing is capturing or the last mark is under a second old.
     @discardableResult
-    func addTakeMarker() -> TimeInterval? {
+    func addTakeMarker(label: String? = nil) -> TimeInterval? {
         guard let take = controlledTake else { return nil }
         var mark: TimeInterval?
-        updateSession(of: take.id) { mark = $0.addMarker(at: Date()) }
+        updateSession(of: take.id) { mark = $0.addMarker(at: Date(), label: label) }
         if mark != nil { writeRecordingCheckpoint() }
         return mark
     }
@@ -7086,6 +7092,7 @@ final class AppModel {
             generatedTitle: session.generatedTitle,
             typedTitle: session.titleSource == .user ? session.title : nil,
             markers: session.markers,
+            markerLabels: session.markerLabels.contains { $0 != nil } ? session.markerLabels : [],
             sourceAppBundleID: session.sourceAppBundleID,
             folderID: session.folderID,
             speakerCandidates: session.speakerCandidates

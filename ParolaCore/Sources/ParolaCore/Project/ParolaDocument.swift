@@ -290,6 +290,7 @@ public struct ParolaDocument: Sendable {
         entrySource: EntrySource? = nil,
         movesAudio: Bool = false,
         takeMarkers: [TimeInterval]? = nil,
+        takeMarkerLabels: [String?]? = nil,
         sourceAppBundleID: String? = nil,
         folderID: UUID? = nil,
         conversationSpeakers: [String]? = nil,
@@ -347,7 +348,7 @@ public struct ParolaDocument: Sendable {
                 sourceLink: SourceLink.webAddress(of: transcript.sourceURL),
                 folderID: folderID,
                 conversationSpeakers: conversationSpeakers,
-                flags: markers.map(EntryFlag.fromTakeMarkers),
+                flags: markers.map { EntryFlag.fromTakeMarkers($0, labels: takeMarkerLabels ?? []) },
                 audioDeletedAt: source == nil ? audioDeletedAt : nil,
                 speakerCandidates: speakerCandidates.flatMap { $0.isEmpty ? nil : $0 }
             )

@@ -8,6 +8,7 @@ struct StageControls: View {
     @Namespace private var glass
     @State private var discarding: Int?
     @State private var holdsPill = false
+    @State private var markerPress = MarkerPress()
 
     nonisolated static let buttonHeight: CGFloat = 44
     nonisolated static let bottomInset: CGFloat = 24
@@ -255,8 +256,11 @@ struct StageControls: View {
     }
 
     private var markButton: some View {
-        Button {
-            model.addTakeMarker()
+        let labels = TakeMarkerMenu.groups(labels: model.offeredMarkerLabels, canMark: take.isCapturing) { [model] label in
+            TakeRemote.addMarker(model, label: label)
+        }
+        return Button {
+            markerPress.release(groups: labels) { model.addTakeMarker() }
         } label: {
             Label("Mark", systemImage: "flag.fill")
                 .symbolEffect(.bounce.up, value: reduceMotion ? 0 : take.markers.count)
@@ -266,6 +270,7 @@ struct StageControls: View {
         .help(Self.help(for: .mark))
         .accessibilityLabel("Add Marker")
         .axLeaf("Stage.Button.Mark")
+        .markerLabels(labels, press: markerPress)
         .morphs(as: .mark, in: glass, reduceMotion: reduceMotion)
     }
 

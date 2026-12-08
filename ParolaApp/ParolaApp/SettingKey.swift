@@ -109,6 +109,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case autoPauseMediaWhileRecording
     case showRecordingStatusItem
     case showRecordingPill
+    case markerLabels
 
     // MARK: - Live Captions
     case liveCaptionsTranslateTarget
@@ -401,6 +402,7 @@ extension SettingKey {
         case .autoPauseMediaWhileRecording: .bool(false, .pane(.microphone))
         case .showRecordingStatusItem: .bool(true, .pane(.microphone)) { $0.showRecordingStatusItem = try $1.settingBool() }
         case .showRecordingPill: .bool(true, .pane(.microphone)) { $0.showRecordingPill = try $1.settingBool() }
+        case .markerLabels: .owner(.pane(.microphone), survives: true)
 
         case .liveCaptionsTranslateTarget: .string("", .pane(.liveCaptions)) { $0.liveCaptionsTranslateTarget = try $1.settingString() }
         case .liveCaptionsSource: .string("microphone", .pane(.liveCaptions))

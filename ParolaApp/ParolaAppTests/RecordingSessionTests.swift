@@ -80,6 +80,23 @@ struct RecordingSessionTests {
         #expect(take.markers == [5, 10])
     }
 
+    @Test("a marker keeps its label through a pause, a blank label is none, and a labelled press inside the dedupe window adds nothing")
+    func labelledMarkers() {
+        var take = session()
+        _ = take.markCapturing(at: t0)
+        #expect(take.addMarker(at: t0.addingTimeInterval(5), label: "Decision") == 5)
+        #expect(take.addMarker(at: t0.addingTimeInterval(5.6), label: "Question") == nil)
+        _ = take.pause(at: t0.addingTimeInterval(8))
+        #expect(take.addMarker(at: t0.addingTimeInterval(9), label: " Action item ") == 8)
+        _ = take.resume(at: t0.addingTimeInterval(20))
+        #expect(take.addMarker(at: t0.addingTimeInterval(22), label: "  ") == 10)
+        #expect(take.markers == [5, 8, 10])
+        #expect(take.markerLabels == ["Decision", "Action item", nil])
+        #expect(take.newestMarkerLabel == nil)
+        #expect(take.addMarker(at: t0.addingTimeInterval(30)) == 18)
+        #expect(take.markerLabels == ["Decision", "Action item", nil, nil])
+    }
+
     @Test("an arming take can't be marked, and its count-in can advance")
     func arming() {
         var take = RecordingSession(takeID: 2, source: .systemAudio, category: .meeting, title: "Meeting",

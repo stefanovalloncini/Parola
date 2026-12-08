@@ -16,6 +16,8 @@ final class RecordingStatusItem: NSObject {
         let title: String
         let isEnabled: Bool
         let action: Selector
+        /// The label a quick-label item gives its marker; the item sits indented under Add Marker.
+        var markerLabel: String?
     }
 
     /// What the item shows; a test reads it back without a status bar.
@@ -62,9 +64,10 @@ final class RecordingStatusItem: NSObject {
         controls(for: take, micMuted: micMuted).map(\.title)
     }
 
-    /// Pause, Mark, Mute and Discard… need a capture; Stop has nothing left once the take finishes, and reads Cancel Recording while it starts; a failed take only leads back to Parola. A pill put away with its × can be brought back from here. `micMuted` is nil for a take with no microphone, which has no Mute.
+    /// Pause, Mark, Mute and Discard… need a capture; Stop has nothing left once the take finishes, and reads Cancel Recording while it starts; a failed take only leads back to Parola. A pill put away with its × can be brought back from here. `micMuted` is nil for a take with no microphone, which has no Mute. Each of `markerLabels` adds a marker with that label, listed under Add Marker.
     nonisolated static func controls(
-        for take: RecordingSession, micMuted: Bool? = nil, liveTranscriptShown: Bool? = nil, pillHidden: Bool = false, bundle: Bundle = .main
+        for take: RecordingSession, micMuted: Bool? = nil, liveTranscriptShown: Bool? = nil, pillHidden: Bool = false,
+        markerLabels: [String] = [], bundle: Bundle = .main
     ) -> [Control] {
         let showParola = showParolaControl(bundle: bundle)
         if case .failed = take.state { return [showParola] }
@@ -75,6 +78,9 @@ final class RecordingStatusItem: NSObject {
             Control(title: pause, isEnabled: take.isCapturing, action: #selector(togglePause)),
             Control(title: String(localized: "Add Marker", bundle: bundle), isEnabled: take.isCapturing, action: #selector(addMarker)),
         ]
+        controls += markerLabels.map {
+            Control(title: $0, isEnabled: take.isCapturing, action: #selector(addLabelledMarker(_:)), markerLabel: $0)
+        }
         if let micMuted {
             controls.append(Control(
                 title: TakeRemote.muteTitle(muted: micMuted, bundle: bundle), isEnabled: take.isCapturing, action: #selector(toggleMicMute)
@@ -177,7 +183,7 @@ final class RecordingStatusItem: NSObject {
     nonisolated static func face(
         for take: RecordingSession, now: Date, warning: String? = nil, stopReason: String? = nil,
         callEnd: CallEndPrompt? = nil, micMuted: Bool? = nil, liveTranscriptShown: Bool? = nil, pillHidden: Bool = false,
-        bundle: Bundle = .main
+        markerLabels: [String] = [], bundle: Bundle = .main
     ) -> Face {
         if let ending = TakeRemote.ending(of: take, stopReason: stopReason, bundle: bundle) {
             return Face(
@@ -199,8 +205,10 @@ final class RecordingStatusItem: NSObject {
                 lamp: TakeRemote.lamp(for: take),
                 callEnded: true,
                 spoken: status + ". " + line,
-                controls: callEndControls(bundle: bundle)
-                    + controls(for: take, micMuted: micMuted, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden, bundle: bundle),
+                controls: callEndControls(bundle: bundle) + controls(
+                    for: take, micMuted: micMuted, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden,
+                    markerLabels: markerLabels, bundle: bundle
+                ),
                 notice: callEnd.finishes == nil ? String(localized: "Call ended", bundle: bundle) : line,
                 micMuted: muted
             )
@@ -209,7 +217,10 @@ final class RecordingStatusItem: NSObject {
             clock: TakeRemote.clock(for: take, now: now),
             lamp: TakeRemote.lamp(for: take),
             spoken: warning.map { status + ". " + $0 } ?? status,
-            controls: controls(for: take, micMuted: micMuted, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden, bundle: bundle),
+            controls: controls(
+                for: take, micMuted: micMuted, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden,
+                markerLabels: markerLabels, bundle: bundle
+            ),
             notice: warning,
             micMuted: muted
         )
@@ -223,7 +234,7 @@ final class RecordingStatusItem: NSObject {
         let micMuted = model.flatMap { $0.takeHasMicrophone ? $0.takeMicMuted : nil }
         let face = Self.face(
             for: take, now: now, warning: warning?.message, stopReason: model?.takeStopReason, callEnd: callEnd, micMuted: micMuted,
-            liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden
+            liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden, markerLabels: model?.offeredMarkerLabels ?? []
         )
         if inExtra {
             if dropOwnItem() { self.face = nil }
@@ -291,6 +302,10 @@ final class RecordingStatusItem: NSObject {
             let item = NSMenuItem(title: control.title, action: control.action, keyEquivalent: "")
             item.target = target
             item.isEnabled = control.isEnabled
+            if let label = control.markerLabel {
+                item.representedObject = label
+                item.indentationLevel = 1
+            }
             items.append(item)
         }
         return items
@@ -330,6 +345,11 @@ final class RecordingStatusItem: NSObject {
     @objc private func addMarker() {
         guard let model else { return }
         TakeRemote.addMarker(model)
+    }
+
+    @objc private func addLabelledMarker(_ sender: NSMenuItem) {
+        guard let model, let label = sender.representedObject as? String else { return }
+        TakeRemote.addMarker(model, label: label)
     }
 
     @objc private func toggleMicMute() {

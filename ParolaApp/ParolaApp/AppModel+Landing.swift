@@ -47,6 +47,8 @@ struct RunLanding {
     var titleSource: TitleSource?
     /// A take's markers, kept in its entry so every transcript it gets makes their sentences favorites.
     var takeMarkers: [TimeInterval] = []
+    /// The names those markers' flags take, one per marker.
+    var takeMarkerLabels: [String?] = []
     var sourceAppBundleID: String?
     var sourceDigest: String?
     /// The library folder the entry is filed in, captured when the item was taken in; one that is gone by landing files nowhere.
@@ -335,6 +337,7 @@ extension AppModel {
                     source: landing.source,
                     consumesAudio: landing.consumesAudio,
                     takeMarkers: landing.takeMarkers,
+                    takeMarkerLabels: landing.takeMarkerLabels,
                     sourceAppBundleID: landing.sourceAppBundleID,
                     folderID: folderID,
                     conversationSpeakers: landing.conversationSpeakers,

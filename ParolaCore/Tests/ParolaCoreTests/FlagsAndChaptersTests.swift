@@ -85,6 +85,29 @@ struct FlagsAndChaptersTests {
         #expect(updated.favoriteSegments == entry.favoriteSegments)
     }
 
+    @Test("a take's labelled markers become flags under those names; a plain or blank one stays unnamed, and the lines copied use the name")
+    func labelledMarkersNameTheirFlags() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-flag-labels-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = LibraryStore(libraryURL: folder, extraIndexer: nil)
+        let transcript = Transcript(segments: segments, language: "en", modelName: "tiny")
+
+        let entry = try await store.add(
+            transcript: transcript, audioSource: nil, takeMarkers: [10, 2, 21], takeMarkerLabels: ["Decision", nil, "  "]
+        )
+        #expect(entry.flags.map(\.time) == [2, 10, 21])
+        #expect(entry.flags.map(\.label) == [nil, "Decision", nil])
+        #expect(try await store.load(entry.id).entry.flags.map(\.label) == [nil, "Decision", nil])
+        #expect(entry.manifest.takeMarkers == [10, 2, 21])
+        let lines = FlagTimestamps.text(for: entry.flags, chapters: [], segments: segments)
+        #expect(lines == "00:02 Hello and welcome\n00:10 Decision\n00:21 Then the launch")
+
+        let unlabelled = try await store.add(transcript: transcript, audioSource: nil, takeMarkers: [3])
+        #expect(unlabelled.flags.map(\.label) == [nil])
+    }
+
     @Test("an entry whose chapters sit only on its summary reads them as its list; its own list wins once written")
     func chapterListFallsBackToTheSummary() {
         let ai = [Chapter(title: "Later", start: 20), Chapter(title: "Intro", start: 0)]

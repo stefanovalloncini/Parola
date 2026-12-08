@@ -179,8 +179,14 @@ enum TakeRemote {
         StageControls.togglePause(model)
     }
 
-    static func addMarker(_ model: AppModel) {
-        model.addTakeMarker()
+    static func addMarker(_ model: AppModel, label: String? = nil) {
+        model.addTakeMarker(label: label)
+    }
+
+    /// What confirms a new marker: "Marker", or "Marker · Decision" for one with a label.
+    nonisolated static func markerAdded(label: String?, bundle: Bundle = .main) -> String {
+        guard let label else { return String(localized: "Marker", bundle: bundle) }
+        return String(localized: "Marker · \(label)", bundle: bundle)
     }
 
     static func toggleMicMute(_ model: AppModel) {

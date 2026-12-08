@@ -97,6 +97,8 @@ struct RecordingSession: Equatable, Sendable {
     private(set) var pausedTotal: TimeInterval
     private(set) var endedElapsed: TimeInterval?
     private(set) var markers: [TimeInterval]
+    /// One per marker, in the same order; nil for a plain marker.
+    private(set) var markerLabels: [String?]
     private(set) var pauses: [TimeInterval]
     private(set) var failedWhile: FailedWhile?
 
@@ -122,6 +124,7 @@ struct RecordingSession: Equatable, Sendable {
         self.pausedTotal = 0
         self.endedElapsed = nil
         self.markers = []
+        self.markerLabels = []
         self.pauses = []
         self.failedWhile = nil
     }
@@ -236,12 +239,17 @@ struct RecordingSession: Equatable, Sendable {
     }
 
     @discardableResult
-    mutating func addMarker(at date: Date) -> TimeInterval? {
+    mutating func addMarker(at date: Date, label: String? = nil) -> TimeInterval? {
         guard state == .recording || isPaused else { return nil }
         let mark = elapsed(at: date)
         if let last = markers.last, abs(mark - last) < Self.markerDedupeWindow { return nil }
         markers.append(mark)
+        markerLabels.append(MarkerLabels.cleaned(label))
         return mark
+    }
+
+    var newestMarkerLabel: String? {
+        markerLabels.last ?? nil
     }
 
     @discardableResult

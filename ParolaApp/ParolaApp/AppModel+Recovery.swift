@@ -44,6 +44,8 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
     var typedTitle: String?
     /// The moments marked in the take, as its session holds them.
     var markers: [TimeInterval]?
+    /// The markers' labels, one per marker; nil in a file written before the field, or when no marker has one.
+    var markerLabels: [String?]?
     /// The folder the take was started in, kept so a recovered take lands there too.
     var folderID: UUID?
     /// The take saves its audio without a transcript, so an entry found untranscribed is left that way; nil in a file written before the field.
@@ -89,6 +91,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         self.entryID = entryID
         self.typedTitle = annotations?.typedTitle
         self.markers = annotations.flatMap { $0.markers.isEmpty ? nil : $0.markers }
+        self.markerLabels = annotations.flatMap { $0.markerLabels.isEmpty ? nil : $0.markerLabels }
         self.folderID = annotations?.folderID
         self.savesAudioOnly = savesAudioOnly
     }
@@ -114,13 +117,14 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         entryID = try c.decodeIfPresent(String.self, forKey: .entryID)
         typedTitle = try c.decodeIfPresent(String.self, forKey: .typedTitle)
         markers = try c.decodeIfPresent([TimeInterval].self, forKey: .markers)
+        markerLabels = try c.decodeIfPresent([String?].self, forKey: .markerLabels)
         folderID = try c.decodeIfPresent(UUID.self, forKey: .folderID)
         savesAudioOnly = try c.decodeIfPresent(Bool.self, forKey: .savesAudioOnly)
     }
 
     /// What the take's session held for its entry, which a recovered take lands with as its own landing would have.
     var annotations: AppModel.TakeAnnotations {
-        AppModel.TakeAnnotations(typedTitle: typedTitle, markers: markers ?? [], folderID: folderID)
+        AppModel.TakeAnnotations(typedTitle: typedTitle, markers: markers ?? [], markerLabels: markerLabels ?? [], folderID: folderID)
     }
 
     /// A take by its title, a file by its name; a link by the video's title, or the link itself before the title was known.

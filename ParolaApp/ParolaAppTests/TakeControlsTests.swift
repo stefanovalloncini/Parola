@@ -375,6 +375,26 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a labelled marker outlasts a pause and resume and lands as a flag under that name, its sentence a favourite")
+        func labelledMarkerNamesItsFlag() async throws {
+            try await withMocksCleared([.audioSource, .transcriber]) {
+                let model = makeRecordingModel("take-marker-label")
+                await installMockTranscriber(segments: [(0, 4, "Hello"), (4, 9, "The launch is on the 14th")])
+                try await startFixtureTake(model)
+                await waitUntil { (model.recording?.elapsed(at: Date()) ?? 0) >= 1.2 }
+                let mark = try #require(model.addTakeMarker(label: "Decision"))
+                #expect(model.pauseTake())
+                #expect(model.resumeTake())
+                #expect(model.recording?.markerLabels == ["Decision"])
+                model.stopRecordingAndTranscribe()
+                let entry = try #require(await landedEntry(model))
+                let names = entry.flags.map(\.label)
+                #expect(names == ["Decision"])
+                #expect(entry.manifest.takeMarkers == [mark])
+                #expect(entry.favoriteSegments == [0])
+            }
+        }
+
         @Test("markers outlive a take saved untranscribed, and favourite their sentence once it is transcribed")
         func markersWaitForTheTranscript() async throws {
             try await withMocksCleared([.audioSource, .transcriber]) {

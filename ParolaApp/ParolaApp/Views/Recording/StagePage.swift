@@ -333,7 +333,7 @@ struct StageFacts: View {
                 }
                 if !take.markers.isEmpty {
                     separator
-                    StageMarkerCount(count: take.markers.count)
+                    StageMarkerCount(count: take.markers.count, newestLabel: take.newestMarkerLabel)
                 }
                 if showsMode, let modeLine = Self.modeLine(isStreaming: take.isStreaming || take.hasLiveText) {
                     separator
@@ -654,9 +654,10 @@ private struct CategoryInToolbarKey: PreferenceKey {
     }
 }
 
-/// "⚑ 3": how many markers the take holds.
+/// "⚑ 3": how many markers the take holds, then the newest one's label while it has one.
 struct StageMarkerCount: View {
     let count: Int
+    var newestLabel: String?
 
     var body: some View {
         HStack(spacing: DS.Spacing.hair) {
@@ -665,10 +666,15 @@ struct StageMarkerCount: View {
                 .foregroundStyle(DS.Color.accentInk)
             Text(verbatim: String(count))
                 .monospacedDigit()
+            if let newestLabel {
+                Text(verbatim: "· " + newestLabel)
+                    .lineLimit(1)
+            }
         }
         .transition(.opacity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(Self.spoken(count)))
+        .accessibilityValue(newestLabel.map { Text(verbatim: TakeRemote.markerAdded(label: $0)) } ?? Text(verbatim: ""))
         .axLeaf("Stage.Label.Markers")
     }
 

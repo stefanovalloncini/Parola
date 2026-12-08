@@ -216,6 +216,7 @@ struct RecordingPillFace: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var revealsControls = false
     @State private var hiding: Task<Void, Never>?
+    @State private var markerPress = MarkerPress()
 
     var body: some View {
         faces
@@ -405,10 +406,14 @@ struct RecordingPillFace: View {
     }
 
     private func markerCircle(_ take: RecordingSession) -> some View {
-        Button { TakeRemote.addMarker(model) } label: {
+        let labels = TakeMarkerMenu.groups(labels: model.offeredMarkerLabels, canMark: take.isCapturing) { [model] label in
+            TakeRemote.addMarker(model, label: label)
+        }
+        return Button { markerPress.release(groups: labels) { TakeRemote.addMarker(model) } } label: {
             Image(systemName: "flag.fill")
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(DS.Color.primaryText)
+                .symbolEffect(.bounce.up, value: reduceMotion ? 0 : take.markers.count)
                 .frame(width: DS.Floating.control, height: DS.Floating.control)
         }
         .buttonStyle(PillCircleStyle())
@@ -416,6 +421,7 @@ struct RecordingPillFace: View {
         .help(StageControls.help(for: .mark))
         .accessibilityLabel("Add Marker")
         .axLeaf("Button.Mark")
+        .markerLabels(labels, press: markerPress)
     }
 
     private var muteCircle: some View {

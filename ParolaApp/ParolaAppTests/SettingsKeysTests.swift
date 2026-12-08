@@ -187,12 +187,12 @@ struct SettingsResetServiceTests {
         }
     }
 
-    @Test("a pane's reset leaves the folders, rules, presets, destinations and services people made")
+    @Test("a pane's reset leaves the folders, rules, presets, destinations, services and marker labels people made")
     func resetKeepsUserLists() {
         let lists = [
             "watchedFolders", "snippets", "wordRules", "correctionRules", "learnedWordsRejected", "ignoredSegmentRules", "findReplaceRules",
             "exportPresets", "destinations", "aiServices", "autoExportRules", "autoExportFolder", "dictationPerAppOverridesJSON",
-            "autoTranslateRules",
+            "autoTranslateRules", "markerLabels",
         ]
         withIsolatedDefaults { defaults in
             for scope in SettingsPaneScope.allCases {
