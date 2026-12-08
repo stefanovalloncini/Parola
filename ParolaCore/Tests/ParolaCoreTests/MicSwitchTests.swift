@@ -388,6 +388,45 @@ struct MicSwitchTests {
         #expect((written.dropFirst(frames(21) + 400).map(abs).max() ?? 0) > 0.2, "the new input's audio comes at the take's 21st second")
     }
 
+    @Test("a switch asked for while the capture restarts by itself waits for that restart, then moves", .timeLimit(.minutes(1)))
+    func switchWaitsForARestartInFlight() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        hardware.addDevice("usb", format: usbMic, name: "USB Mic")
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = watchedMic(file: file, on: hardware, clock: clock)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+        first.deliver(first.tone())
+        await look(clock)
+
+        let wedged = DispatchSemaphore(value: 0)
+        hardware.hangNextStarts(1, on: wedged)
+        first.move(to: MicInputSignature(deviceID: 77, sampleRate: 48_000, channels: 1))
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
+        await drive(clock, "the restart to open its engine") { hardware.engines.count == 2 }
+
+        let answer = Awaitable<MicSwitchOutcome?>(nil)
+        let switching = Task {
+            let outcome = await mic.switchInput(to: "usb")
+            answer.update { $0 = outcome }
+        }
+        await pollUntil("the switch to wait for the restart") { await mic.waitsForRestart() }
+        #expect(hardware.openedUIDs == [nil, nil], "nothing opens for the switch while the restart runs")
+        wedged.signal()
+        await drive(clock, feed: {
+            if let usb = hardware.latest, usb.tapFormat?.sampleRate == 24_000 { usb.deliver(usb.tone()) }
+        }, "the switch to answer") { answer.value != nil }
+        await switching.value
+
+        #expect(answer.value == .switched(to: "USB Mic"))
+        #expect(hardware.openedUIDs == [nil, nil, "usb"])
+        #expect(!hardware.engines[1].isRunning, "the restart's engine gave way to the switch")
+        #expect(hardware.latest?.isRunning == true)
+        _ = try await mic.prepare()
+    }
+
     @Test("the tail a restart flushes from a buffer with no capture time is muted by when that buffer arrived", .timeLimit(.minutes(1)))
     func flushedUntimedTailIsMutedByItsArrival() async throws {
         let clock = TestClock()

@@ -549,6 +549,11 @@ public actor MicAudioSource: LiveAudioSource {
         engine.map { $0 === input } ?? false
     }
 
+    /// Whether a switch waits for a restart in flight, so a test lets that restart finish only then.
+    func waitsForRestart() -> Bool {
+        !restartWaiters.isEmpty
+    }
+
     /// Lets a test wait until everything queued for the engine so far has run.
     func engineQueueDrained() async {
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in engineQueue.async { done.resume() } }
