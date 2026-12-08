@@ -679,7 +679,7 @@ public actor MicAudioSource: LiveAudioSource {
             if let first = box.capturedAt {
                 captureMute.silence(samples, startingAt: first)
             } else {
-                captureMute.silence(samples, endingAt: .now)
+                captureMute.silence(samples, endingAt: box.arrivedAt)
             }
         }
         current.writer.write(outBuffer)

@@ -85,12 +85,12 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
 
     /// Feeds one buffer through the tap, as the hardware would; false once no tap is installed.
     @discardableResult
-    func deliver(_ buffer: AVAudioPCMBuffer, hostTime: UInt64 = mach_absolute_time()) -> Bool {
+    func deliver(_ buffer: AVAudioPCMBuffer, hostTime: UInt64 = mach_absolute_time(), untimed: Bool = false) -> Bool {
         guard let block = lock.withLock({ block }) else { return false }
         // A tap asked for anything but the hardware's own rate and channel count gets nothing, as a real input node gives it.
         guard let tapped = tapFormat, tapped.sampleRate == hardwareFormat.sampleRate,
               tapped.channelCount == hardwareFormat.channelCount else { return false }
-        block(buffer, AVAudioTime(hostTime: hostTime))
+        block(buffer, untimed ? AVAudioTime(sampleTime: 0, atRate: hardwareFormat.sampleRate) : AVAudioTime(hostTime: hostTime))
         return true
     }
 
@@ -295,15 +295,19 @@ struct MicCaptureTests {
         for capture in [control, sampling, controlWriter, writer] { try await capture.start() }
         let engines = try [open, quiet, fileOpen, fileQuiet].map { try #require($0.latest) }
 
-        mute.hold()
-        for _ in 0..<5 { for engine in engines { engine.deliver(engine.tone()) } }
+        // The fake stamps a buffer with the moment it is delivered, so the hold and its end are set in the past around that stamp;
+        // whether a capture handles the buffers before or after the release then makes no difference.
+        let started = ContinuousClock.now
+        let whileMuted = mach_absolute_time() - AVAudioTime.hostTime(forSeconds: 5)
+        mute.hold(from: started - .seconds(10))
+        for _ in 0..<5 { for engine in engines { engine.deliver(engine.tone(), hostTime: whileMuted) } }
+        mute.release(at: started - .seconds(1))
         await muted.samples.wait(until: { $0.count >= 6_400 }, "the muted samples")
         await heard.samples.wait(until: { $0.count >= 6_400 }, "the open samples")
         let mutedCount = muted.samples.value.count
         #expect(muted.peak == 0, "nothing said while muted reaches the live text")
         #expect(heard.peak > 0.2)
 
-        mute.release()
         for _ in 0..<5 { for engine in engines { engine.deliver(engine.tone()) } }
         await muted.samples.wait(until: { $0.count >= mutedCount + 6_400 }, "the samples after the mute")
         await heard.samples.wait(until: { $0.count >= mutedCount + 6_400 }, "the open samples after")
@@ -320,6 +324,30 @@ struct MicCaptureTests {
         let mutedStretch = written.prefix(mutedCount)
         #expect((mutedStretch.map(abs).max() ?? 1) == 0, "the muted stretch is silence in the file")
         #expect((written.dropFirst(mutedCount + 400).map(abs).max() ?? 0) > 0.2)
+    }
+
+    @Test("a buffer with no capture time is muted by when it arrived, however late it is written", .timeLimit(.minutes(1)))
+    func untimedBufferIsMutedByItsArrival() async throws {
+        let mute = CaptureMute()
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        let writer = MicAudioSource(
+            deviceUID: nil, filePrefix: "", fileURL: file, sink: nil, captureMute: mute, hardware: hardware.hardware, watch: nil
+        )
+        try await writer.start()
+        let engine = try #require(hardware.latest)
+
+        let started = ContinuousClock.now
+        hardware.skipAhead(.seconds(-5))
+        mute.hold(from: started - .seconds(10))
+        for _ in 0..<5 { engine.deliver(engine.tone(), untimed: true) }
+        mute.release(at: started - .seconds(1))
+        _ = try await writer.prepare()
+
+        let written = try samples(in: file)
+        #expect(written.count >= 6_400)
+        #expect((written.map(abs).max() ?? 1) == 0, "what arrived while muted is silence in the file")
     }
 
     @Test("an input with several channels keeps a mic on any one of them at full level, a pair at its own level, and never clips")
