@@ -62,6 +62,14 @@ struct AutomationConsentTests {
         await rig.server.dispatch(id: "c", cmd: "getLiveCaptionsState", args: AutomationArgs())
     }
 
+    private func waitForConsent(_ rig: Rig, timeoutMs: Int = 60_000) async -> AutomationResponse {
+        await rig.server.dispatch(id: "w", cmd: "waitForAutomationConsent", args: AutomationArgs(["timeoutMs": .int(timeoutMs)]))
+    }
+
+    private func waited(_ answer: String, asking: Bool = false) -> AutomationValue {
+        .object(["answer": .string(answer), "asking": .bool(asking)])
+    }
+
     @Test("the first gated request asks, Allow runs it and the next one runs without asking; an ungated command never asks")
     func allowIsAskedOnce() async throws {
         let rig = try makeRig()
@@ -138,12 +146,73 @@ struct AutomationConsentTests {
         let reply = await request.value
 
         #expect(reply.error?.code == "TIMEOUT")
+        #expect(reply.error?.message.contains("waitForAutomationConsent") == true)
         #expect(rig.model.automationConsent.asking)
         #expect(rig.questions.dismissals == 0)
 
         rig.questions.click(.allow)
         #expect(await captions(rig).ok)
         #expect(rig.questions.reasons.count == 1)
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("waitForAutomationConsent asks once, waits for the answer and replies allowed; a request arriving meanwhile shares it")
+    func waitingEndsAllowed() async throws {
+        let rig = try makeRig()
+        let baseline = rig.clock.sleeperCount
+        let waiting = Task { await waitForConsent(rig) }
+        let asked = await waitUntil { rig.questions.reasons.count == 1 }
+        #expect(asked)
+        let request = Task { await captions(rig) }
+        let both = await waitUntil { rig.clock.sleeperCount == baseline + 2 }
+        #expect(both)
+
+        rig.questions.click(.allow)
+
+        #expect(await waiting.value.result == waited("allowed"))
+        #expect(await request.value.ok)
+        #expect(await waitForConsent(rig).result == waited("allowed"))
+        #expect(rig.questions.reasons == [.ahead])
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("waitForAutomationConsent replies denied after Don't Allow, and at once without a new question after that")
+    func waitingEndsDenied() async throws {
+        let rig = try makeRig()
+        let waiting = Task { await waitForConsent(rig) }
+        let asked = await waitUntil { rig.questions.reasons.count == 1 }
+        #expect(asked)
+
+        rig.questions.click(.deny)
+
+        #expect(await waiting.value.result == waited("denied"))
+        #expect(await waitForConsent(rig).result == waited("denied"))
+        #expect(rig.questions.reasons.count == 1)
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("waitForAutomationConsent replies timedOut once its time runs out on the clock, leaves the question up, and the next wait asks nothing new")
+    func waitingTimesOut() async throws {
+        let rig = try makeRig()
+        let baseline = rig.clock.sleeperCount
+        let waiting = Task { await waitForConsent(rig, timeoutMs: 120_000) }
+        let sleeping = await waitUntil { rig.clock.sleeperCount == baseline + 1 }
+        #expect(sleeping)
+
+        rig.clock.advance(by: .seconds(119))
+        #expect(rig.model.automationConsent.asking)
+        rig.clock.advance(by: .seconds(1))
+
+        #expect(await waiting.value.result == waited("timedOut", asking: true))
+        #expect(rig.questions.dismissals == 0)
+        let again = Task { await waitForConsent(rig) }
+        let waitingAgain = await waitUntil { rig.clock.sleeperCount == baseline + 1 }
+        #expect(waitingAgain)
+        rig.questions.click(.allow)
+        #expect(await again.value.result == waited("allowed"))
+        #expect(rig.questions.reasons == [.ahead])
+        let tooLong = await waitForConsent(rig, timeoutMs: 600_001)
+        #expect(tooLong.error?.code == "INVALID_ARGS")
         withExtendedLifetime(rig.model) {}
     }
 
@@ -185,6 +254,7 @@ struct AutomationConsentTests {
     func testModeAsksOnlyOnRequest() async throws {
         let silent = try makeRig(mode: .test)
         #expect(await captions(silent).ok)
+        #expect(await waitForConsent(silent).result == waited("allowed"))
         #expect(silent.questions.reasons.isEmpty)
         let silentState = await silent.server.dispatch(id: "s", cmd: "getState", args: AutomationArgs())
         #expect(consentState(silentState) == .object(["state": .string("notAsked"), "asking": .bool(false)]))

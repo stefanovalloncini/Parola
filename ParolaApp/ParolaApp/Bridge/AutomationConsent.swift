@@ -16,14 +16,24 @@ final class AutomationConsent {
         case audio
         case captions
         case file(String)
+        /// Asked before any request, by a program that waits for the answer first.
+        case ahead
 
         var logToken: String {
             switch self {
             case .audio: "audio"
             case .captions: "captions"
             case .file: "file"
+            case .ahead: "ahead"
             }
         }
+    }
+
+    /// How a wait for the answer ended.
+    enum WaitResult: String, Sendable {
+        case allowed
+        case denied
+        case timedOut
     }
 
     enum Answer: Sendable {
@@ -37,12 +47,13 @@ final class AutomationConsent {
     typealias Asker = @MainActor (Reason, @escaping @MainActor (Answer) -> Void) -> Dismiss
 
     static let answerLimit: Duration = .seconds(25)
+    static let longestWait: Duration = .seconds(600)
 
     static let refusal = AutomationError.permission(
         "The user didn't allow automation to record or use files. Ask Again in Settings → MCP & Automation lets Parola ask them again."
     )
     static let unanswered = AutomationError.timeout(
-        "Parola is asking the user to allow automation to record or use files. Try again once they answer."
+        "Parola is asking the user to allow automation to record or use files, and the question is still up. Call waitForAutomationConsent to wait for the answer, then send this request again."
     )
 
     private enum Outcome {
@@ -76,7 +87,8 @@ final class AutomationConsent {
 
     func authorise(_ reason: Reason, for command: AutomationCommand) async throws {
         if state == .askFirst, !asking {
-            ask(reason, for: command)
+            ParolaLog.notice(.appBridge, "bridge asks the user to allow \(reason) for \(command)")
+            ask(reason)
         }
         switch state {
         case .allowed:
@@ -93,6 +105,27 @@ final class AutomationConsent {
             case .unanswered:
                 ParolaLog.notice(.appBridge, "bridge request \(command) timed out waiting for the user to allow \(reason)")
                 throw Self.unanswered
+            }
+        }
+    }
+
+    /// Puts up the question a request to record or use a file would, unless one is up or it was answered, and waits up to `limit` for the answer. The question stays up after the limit.
+    func waitForAnswer(within limit: Duration) async -> WaitResult {
+        guard isEnforced else { return .allowed }
+        if state == .askFirst, !asking {
+            ParolaLog.notice(.appBridge, "bridge asks the user to allow automation before a request")
+            ask(.ahead)
+        }
+        switch state {
+        case .allowed:
+            return .allowed
+        case .denied:
+            return .denied
+        case .askFirst:
+            switch await nextAnswer(within: limit) {
+            case .allowed: return .allowed
+            case .denied: return .denied
+            case .unanswered: return .timedOut
             }
         }
     }
@@ -116,9 +149,8 @@ final class AutomationConsent {
         if wasAsking { release(.denied) }
     }
 
-    private func ask(_ reason: Reason, for command: AutomationCommand) {
+    private func ask(_ reason: Reason) {
         asking = true
-        ParolaLog.notice(.appBridge, "bridge asks the user to allow \(reason) for \(command)")
         let dismiss = asker(reason) { [weak self] answer in self?.settle(answer) }
         if asking { dismissQuestion = dismiss }
     }
@@ -141,21 +173,28 @@ final class AutomationConsent {
         dismiss?()
     }
 
-    private func nextAnswer() async -> Outcome {
+    /// A wait whose client went away stops at once, as if its time had run out.
+    private func nextAnswer(within limit: Duration = answerLimit) async -> Outcome {
         let id = UUID()
         let clock = clock
-        return await withCheckedContinuation { continuation in
-            let timer = Task { [weak self] in
-                try? await Task.sleep(for: Self.answerLimit, clock: clock)
-                guard !Task.isCancelled else { return }
-                self?.expire(id)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let timer = Task { [weak self] in
+                    try? await Task.sleep(for: limit, clock: clock)
+                    guard !Task.isCancelled else { return }
+                    self?.expire(id)
+                }
+                waiters[id] = Waiter(continuation: continuation, timer: timer)
             }
-            waiters[id] = Waiter(continuation: continuation, timer: timer)
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.expire(id) }
         }
     }
 
     private func expire(_ id: UUID) {
-        waiters.removeValue(forKey: id)?.continuation.resume(returning: .unanswered)
+        guard let waiter = waiters.removeValue(forKey: id) else { return }
+        waiter.timer.cancel()
+        waiter.continuation.resume(returning: .unanswered)
     }
 
     private func release(_ outcome: Outcome) {

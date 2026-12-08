@@ -76317,6 +76317,35 @@
         }
       }
     },
+    "A program using Parola's automation bridge wants to record audio and use files.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Programm, das die Automatisierungs-Bridge von Parola nutzt, möchte Audio aufnehmen und Dateien verwenden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programa que usa el bridge de automatización de Parola quiere grabar audio y usar archivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programme qui utilise le bridge d'automatisation de Parola veut enregistrer de l'audio et utiliser des fichiers."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programma che usa il bridge di automazione di Parola vuole registrare l'audio e usare i file."
+          }
+        }
+      }
+    },
     "A program using Parola's automation bridge wants to use “%@”.": {
       "extractionState": "manual",
       "localizations": {

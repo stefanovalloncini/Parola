@@ -44,6 +44,26 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "waitForAutomationConsent",
+                area: .lifecycle,
+                summary: "Puts up the question a request to record or use a file would, or joins the one already up, and waits for the answer without touching any file. Replies {answer, asking}: answer is allowed, denied or timedOut, and the question stays up after a timeout.",
+                kind: .waiter,
+                args: [
+                    .init(name: "timeoutMs", kind: .integer, required: false, summary: "How long to wait for the answer, in ms, at most 600000", defaultValue: .int(120_000)),
+                ],
+                handler: { args, ctx in
+                    let timeoutMs = (try args.optionalInt("timeoutMs")) ?? 120_000
+                    let longest = Int(AutomationConsent.longestWait.components.seconds) * 1000
+                    guard (1...longest).contains(timeoutMs) else {
+                        throw AutomationError.invalidArgs(field: "timeoutMs", reason: "must be between 1 and \(longest)")
+                    }
+                    let consent = ctx.model.automationConsent
+                    let answer = await consent.waitForAnswer(within: .milliseconds(timeoutMs))
+                    return .object(["answer": .string(answer.rawValue), "asking": .bool(consent.asking)])
+                }
+            ),
+
+            AutomationCommand(
                 name: "resetTestState",
                 area: .test,
                 summary: "Wipes in-memory and on-disk state, once a take still saving lands (5 s at most). Test-mode only.",

@@ -88,6 +88,8 @@ final class AutomationConsentAlert {
             what = String(localized: "A program using Parola's automation bridge wants to read your live captions.")
         case .file(let path):
             what = String(localized: "A program using Parola's automation bridge wants to use “\(displayed(path))”.")
+        case .ahead:
+            what = String(localized: "A program using Parola's automation bridge wants to record audio and use files.")
         }
         let consequence = String(localized: "If you allow it, programs using the bridge can record audio and open or save files until you quit Parola.")
         return "\(what)\n\n\(consequence)"
