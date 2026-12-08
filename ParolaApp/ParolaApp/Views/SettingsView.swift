@@ -169,9 +169,21 @@ enum SettingsSidebarCatalog {
         ]
     }
 
+    /// Words also changes transcripts, so it stays reachable without dictation, under Transcription.
+    static func groups(features: FeatureSet) -> [SidebarGroup] {
+        guard !features.isEnabled(.dictation) else { return all }
+        return all.map { group in
+            switch group.id {
+            case "dictation": SidebarGroup(id: group.id, titleKey: group.titleKey, routes: group.routes.filter { $0 != .words })
+            case "transcription": SidebarGroup(id: group.id, titleKey: group.titleKey, routes: group.routes + [.words])
+            default: group
+            }
+        }
+    }
+
     static func visibleGroups(features: FeatureSet, search: String) -> [SidebarGroup] {
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
-        return all.compactMap { group in
+        return groups(features: features).compactMap { group in
             let routes = group.routes.filter { route in
                 route.isVisible(features: features) && (query.isEmpty || matches(route: route, query: query, features: features))
             }
