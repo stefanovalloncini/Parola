@@ -386,6 +386,32 @@ struct MicSwitchTests {
         #expect((written.dropFirst(frames(21) + 400).map(abs).max() ?? 0) > 0.2, "the new input's audio comes at the take's 21st second")
     }
 
+    @Test("the tail a restart flushes from a buffer with no capture time is muted by when that buffer arrived", .timeLimit(.minutes(1)))
+    func flushedUntimedTailIsMutedByItsArrival() async throws {
+        let clock = TestClock()
+        let mute = CaptureMute()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = watchedMic(file: file, on: hardware, clock: clock, mute: mute)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+
+        let started = ContinuousClock.now
+        hardware.skipAhead(.seconds(-5))
+        mute.hold(from: started - .seconds(10))
+        for _ in 0..<5 { first.deliver(first.tone(), untimed: true) }
+        try await mic.restartCapture()
+        let second = try #require(hardware.latest)
+        mute.release(at: started - .seconds(1))
+        for _ in 0..<5 { second.deliver(second.tone(), untimed: true) }
+        _ = try await mic.prepare()
+
+        let written = try samples(in: file)
+        #expect(written.count >= 12_000)
+        #expect((written.map(abs).max() ?? 1) == 0, "the first input's last samples are muted with the rest of what it heard")
+    }
+
     @Test("a stop during a switch leaves no microphone running and nothing to say", .timeLimit(.minutes(1)))
     func stopDuringASwitch() async throws {
         let clock = TestClock()

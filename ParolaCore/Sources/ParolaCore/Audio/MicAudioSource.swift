@@ -68,7 +68,8 @@ public actor MicAudioSource: LiveAudioSource {
     private var engineCount = 0
     /// Each engine's converter, by engine, so a buffer still queued from an engine that gave way converts as its own.
     private var converters: [Int: AVAudioConverter] = [:]
-    /// When the last written buffer's last sample was captured, for the mute of what its converter still held.
+    /// When the last written buffer's last sample was captured, or when it arrived if it carries no capture time, for the mute
+    /// of what its converter still held.
     private var lastCapturedEnd: ContinuousClock.Instant?
     /// A switch fills its gap however long it was, as one that brought an ended capture back can be minutes.
     private var fillsLongGap = false
@@ -802,7 +803,7 @@ public actor MicAudioSource: LiveAudioSource {
             writtenEngine = box.engine
         }
         lastWrittenEnd = box.arrivedAt
-        lastCapturedEnd = box.capturedAt.map { $0 + length }
+        lastCapturedEnd = box.capturedAt.map { $0 + length } ?? box.arrivedAt
         guard let outBuffer = StreamChunkConverter.convert(
             chunk: box.buffer,
             with: converter,
@@ -836,8 +837,8 @@ public actor MicAudioSource: LiveAudioSource {
                 return nil
             }
             guard status != .error, tail.frameLength > 0 else { return }
-            if let captureMute, let channel = tail.floatChannelData?[0] {
-                captureMute.silence(UnsafeMutableBufferPointer(start: channel, count: Int(tail.frameLength)), endingAt: lastCapturedEnd ?? .now)
+            if let captureMute, let end = lastCapturedEnd, let channel = tail.floatChannelData?[0] {
+                captureMute.silence(UnsafeMutableBufferPointer(start: channel, count: Int(tail.frameLength)), endingAt: end)
             }
             current.writer.write(tail)
         }
