@@ -17,7 +17,8 @@ public actor MicAudioSource: LiveAudioSource {
     private static let longestFilledGap: Duration = .seconds(30)
     private var engine: (any MicInputEngine)?
     private let hardware: MicHardware
-    private let preferredDeviceUID: String?
+    /// The input the capture opens: the one it started on, until a switch moves it for the rest of the take.
+    private var preferredDeviceUID: String?
     private let filePrefix: String
     private let fileURL: URL?
     private let sink: (@Sendable ([Float]) -> Void)?
@@ -33,7 +34,10 @@ public actor MicAudioSource: LiveAudioSource {
     private var paused = false
     private var stopping = false
     private var ended = false
-    private var restarting = false
+    private var restarting = false {
+        didSet { if !restarting { releaseRestartWaiters() } }
+    }
+    private var restartWaiters: [CheckedContinuation<Void, Never>] = []
     /// The device and format the engine the capture owns opened on, so a configuration change can be checked against them.
     private var openedSignature: MicInputSignature?
     private var starting = false
@@ -57,11 +61,20 @@ public actor MicAudioSource: LiveAudioSource {
     private var endHandler: (@Sendable () -> Void)?
     private var inputHandler: (@Sendable (MicInputChange) -> Void)?
     private var lastWrittenEnd: ContinuousClock.Instant?
-    private var fillFrom: ContinuousClock.Instant?
+    /// The engine the last written buffer came from; the first buffer of another one is where a restart's gap is filled.
+    private var writtenEngine: Int?
+    private var engineCount = 0
+    /// Each engine's converter, by engine, so a buffer still queued from an engine that gave way converts as its own.
+    private var converters: [Int: AVAudioConverter] = [:]
+    /// When the last written buffer's last sample was captured, for the mute of what its converter still held.
+    private var lastCapturedEnd: ContinuousClock.Instant?
+    /// A switch fills its gap however long it was, as one that brought an ended capture back can be minutes.
+    private var fillsLongGap = false
+    /// Take time an ended capture missed before a pause, which the pause would otherwise cut out of its gap.
+    private var carriedGap: Duration?
 
     private struct Session {
         var outputURL: URL?
-        var converter: AVAudioConverter
         var outputFormat: AVAudioFormat
         var writer: CaptureFileWriter
         var bufferContinuation: AsyncStream<BufferBox>.Continuation
@@ -119,13 +132,17 @@ public actor MicAudioSource: LiveAudioSource {
         session?.writer.setPaused(paused)
         guard !paused else {
             // A pause is a cut in the take, not a gap to fill.
+            if ended, let last = lastWrittenEnd { carriedGap = (carriedGap ?? .zero) + last.duration(to: hardware.now()) }
             lastWrittenEnd = nil
-            fillFrom = nil
             quietTicks = 0
             waitingTicks = 0
             return
         }
-        session?.converter.reset()
+        if let carried = carriedGap {
+            carriedGap = nil
+            lastWrittenEnd = hardware.now() - carried
+        }
+        for converter in converters.values { converter.reset() }
         guard session != nil, !stopping, !ended, !restarting else { return }
         // An input that changed or died during the pause comes back with the take.
         if restartWhenResumed || engine?.isRunning != true {
@@ -193,14 +210,18 @@ public actor MicAudioSource: LiveAudioSource {
         sequence = nil
         pendingNote = nil
         lastWrittenEnd = nil
-        fillFrom = nil
+        writtenEngine = nil
+        converters = [:]
+        lastCapturedEnd = nil
+        fillsLongGap = false
+        carriedGap = nil
         let (stream, cont) = AsyncStream<BufferBox>.makeStream(
             bufferingPolicy: .bufferingNewest(Self.maxBufferedTapChunks)
         )
         let opened: OpenedInput
         do {
             opened = try await openOffActor(
-                writer: writer, continuation: cont, replacing: nil, within: watch?.startLimit ?? MicDeadline.start
+                writer: writer, continuation: cont, replacing: nil, on: preferredDeviceUID, within: watch?.startLimit ?? MicDeadline.start
             )
         } catch {
             cont.finish()
@@ -221,7 +242,6 @@ public actor MicAudioSource: LiveAudioSource {
         }
         session = Session(
             outputURL: url,
-            converter: opened.converter,
             outputFormat: outFormat,
             writer: writer,
             bufferContinuation: cont,
@@ -243,11 +263,105 @@ public actor MicAudioSource: LiveAudioSource {
         ParolaLog.notice(.audioCapture, "restarting the microphone on request")
         restarting = true
         defer { restarting = false }
-        try await restartEngine()
+        try await restartEngine(on: preferredDeviceUID)
     }
 
-    /// Tears the engine down and builds a fresh one on the input there is now, off the actor and within the restart limit.
-    private func restartEngine() async throws {
+    /// Moves the running capture onto the input `deviceUID` names, nil for the system default, in the same file, and keeps
+    /// it there for the rest of the take. Each input gets the restart budget and counts as up only once its first buffer
+    /// arrives; the gap while it switches is written as silence of its real length. When the new input doesn't come up the
+    /// capture goes back to the one it had, and when that doesn't either it ends as a capture whose input stopped for good
+    /// does. A capture that already ended comes back this way, or stays ended.
+    public func switchInput(to deviceUID: String?) async -> MicSwitchOutcome {
+        guard let watch, session != nil, !stopping else { return .unavailable }
+        while restarting { await untilRestartEnds() }
+        guard session != nil, !stopping else { return .unavailable }
+        settling?.cancel()
+        settling = nil
+        retrying?.cancel()
+        retrying = nil
+        restartWhenResumed = false
+        let previous = preferredDeviceUID, previousName = inputName, wasEnded = ended
+        ParolaLog.notice(.audioCapture, "switching the microphone", [.running: .flag(!wasEnded)])
+        restarting = true
+        defer { restarting = false }
+        ended = false
+        fillsLongGap = true
+        if await bringUp(deviceUID, exact: true, watch: watch) {
+            preferredDeviceUID = deviceUID
+            settleAfterSwitch(revived: wasEnded)
+            return .switched(to: inputName)
+        }
+        guard session != nil, !stopping else { return .unavailable }
+        if wasEnded {
+            ParolaLog.error(.audioCapture, "the microphone switch found no input; the capture stays ended")
+            captureEnded(telling: false)
+            return .stopped
+        }
+        ParolaLog.error(.audioCapture, "the microphone switch failed; going back to the previous input")
+        if await bringUp(previous, exact: false, watch: watch) {
+            settleAfterSwitch(revived: false)
+            return .keptPrevious(inputName ?? previousName)
+        }
+        guard session != nil, !stopping else { return .unavailable }
+        ParolaLog.error(.audioCapture, "neither microphone came up after a switch")
+        captureEnded()
+        return .stopped
+    }
+
+    /// Opens `deviceUID` up to the watch's attempts, with its backoff between them; an attempt counts only once the engine's
+    /// first buffer arrives within the first-buffer wait, as a Bluetooth input can stop or sit silent while it changes profile.
+    private func bringUp(_ deviceUID: String?, exact: Bool, watch: MicWatch) async -> Bool {
+        for attempt in 1...max(1, watch.attempts) {
+            if attempt > 1 {
+                guard (try? await watch.clock.sleep(for: watch.backoff(after: attempt - 1))) != nil else { return false }
+            }
+            guard session != nil, !stopping else { return false }
+            do {
+                try await restartEngine(on: deviceUID, exact: exact)
+            } catch is CancellationError {
+                return false
+            } catch {
+                ParolaLog.error(.audioCapture, "a microphone switch attempt failed", [.error: .error(error), .attempt: .int(attempt)])
+                if (error as? MicrophoneUnavailable)?.problem == .noInput { return false }
+                continue
+            }
+            if await firstBuffer(within: watch) { return true }
+            guard session != nil, !stopping else { return false }
+            ParolaLog.notice(.audioCapture, "the switched microphone sent no first buffer in time", [.attempt: .int(attempt)])
+        }
+        return false
+    }
+
+    /// Waits for the engine the capture owns to deliver a buffer, a look at a time.
+    private func firstBuffer(within watch: MicWatch) async -> Bool {
+        for _ in 0..<watch.firstBufferTicks {
+            if (gate?.beats ?? 0) > 0 { return true }
+            guard (try? await watch.clock.sleep(for: watch.tick)) != nil, session != nil, !stopping else { return false }
+        }
+        return (gate?.beats ?? 0) > 0
+    }
+
+    /// A switch that brought audio starts the restart budget afresh; one that brought an ended capture back watches it again.
+    private func settleAfterSwitch(revived: Bool) {
+        restartsWithoutAudio = 0
+        sequence = nil
+        pendingNote = nil
+        if revived { startWatching() }
+    }
+
+    private func untilRestartEnds() async {
+        await withCheckedContinuation { restartWaiters.append($0) }
+    }
+
+    private func releaseRestartWaiters() {
+        let waiters = restartWaiters
+        restartWaiters = []
+        for waiter in waiters { waiter.resume() }
+    }
+
+    /// Tears the engine down and builds a fresh one off the actor and within the restart limit: on the input the capture
+    /// keeps, or the one a switch names; `exact` fails when that input isn't there rather than taking the default.
+    private func restartEngine(on deviceUID: String?, exact: Bool = false) async throws {
         guard let current = session, !stopping else { return }
         let started = generation
         let old = engine.map(EngineBox.init)
@@ -258,11 +372,9 @@ public actor MicAudioSource: LiveAudioSource {
         observer = nil
         quietTicks = 0
         waitingTicks = 0
-        // Only a take that records through the restart has a gap to fill; one restarted while paused resumes at a cut.
-        if !paused { fillFrom = lastWrittenEnd }
         let opened = try await openOffActor(
-            writer: current.writer, continuation: current.bufferContinuation, replacing: old,
-            within: watch?.restartLimit ?? MicDeadline.restart
+            writer: current.writer, continuation: current.bufferContinuation, replacing: old, on: deviceUID,
+            exact: exact, within: watch?.restartLimit ?? MicDeadline.restart
         )
         guard session != nil, !stopping, !ended, generation == started else {
             engineQueue.async { opened.abandon() }
@@ -284,7 +396,7 @@ public actor MicAudioSource: LiveAudioSource {
         openedSignature = opened.signature
         gate = opened.gate
         opened.gate.open()
-        session?.converter = opened.converter
+        converters[opened.engineID] = opened.converter
         inputName = opened.name
         observe(opened.engine)
         awaitingFirstBuffer = true
@@ -300,9 +412,11 @@ public actor MicAudioSource: LiveAudioSource {
     /// Runs `openInput` on the engine queue after tearing `old` down there, and gives up after `limit`. A build that answers
     /// after that is stopped where it ran, one still queued then never opens the mic, and one that never answers keeps only the queue.
     private func openOffActor(
-        writer: CaptureFileWriter, continuation: AsyncStream<BufferBox>.Continuation, replacing old: EngineBox?, within limit: Duration
+        writer: CaptureFileWriter, continuation: AsyncStream<BufferBox>.Continuation, replacing old: EngineBox?, on uid: String?,
+        exact: Bool = false, within limit: Duration
     ) async throws -> OpenedInput {
-        let hardware = hardware, uid = preferredDeviceUID, names = watch != nil, pulse = pulse, queue = engineQueue
+        engineCount &+= 1
+        let hardware = hardware, names = watch != nil, pulse = pulse, queue = engineQueue, engineID = engineCount
         let clock: any Clock<Duration> = watch?.restartClock ?? ContinuousClock()
         let claim = Claim()
         return try await withCheckedThrowingContinuation { (waiting: CheckedContinuation<OpenedInput, any Error>) in
@@ -316,7 +430,8 @@ public actor MicAudioSource: LiveAudioSource {
                 guard !claim.isTaken else { return }
                 let result = Result {
                     try Self.openInput(
-                        hardware: hardware, deviceUID: uid, namesInput: names, writer: writer, continuation: continuation, pulse: pulse
+                        hardware: hardware, deviceUID: uid, exact: exact, namesInput: names, writer: writer, continuation: continuation,
+                        pulse: pulse, engineID: engineID
                     )
                 }
                 guard claim.take() else {
@@ -332,13 +447,13 @@ public actor MicAudioSource: LiveAudioSource {
     /// Builds an engine on the current input, checks its format, taps it into `continuation` and starts it. A first start runs
     /// it on the actor and a restart on the engine queue, so the code that runs after a sleep is the code every Record runs.
     private static func openInput(
-        hardware: MicHardware, deviceUID: String?, namesInput: Bool, writer: CaptureFileWriter,
-        continuation: AsyncStream<BufferBox>.Continuation, pulse: TapPulse
+        hardware: MicHardware, deviceUID: String?, exact: Bool, namesInput: Bool, writer: CaptureFileWriter,
+        continuation: AsyncStream<BufferBox>.Continuation, pulse: TapPulse, engineID: Int
     ) throws -> OpenedInput {
         guard let outFormat = captureFormat() else { throw MicrophoneUnavailable(.unusableFormat) }
         let fresh: any MicInputEngine
         do {
-            fresh = try hardware.openInput(deviceUID)
+            fresh = try hardware.openInput(deviceUID, exact)
         } catch let unavailable as MicrophoneUnavailable {
             throw unavailable
         } catch {
@@ -373,12 +488,13 @@ public actor MicAudioSource: LiveAudioSource {
         fresh.installTap(bufferSize: 4096, format: tapFormat) { buffer, time in
             guard gate.isOpen else { return }
             let arrivedAt = now()
+            gate.beat()
             pulse.beat()
             guard !writer.isPaused else { return }
             let copied = if let mixer { mixer.mix(buffer) } else { Self.copy(buffer) }
             guard let copy = copied else { return }
             let capturedAt = time.isHostTimeValid ? Self.instant(ofHostTime: time.hostTime) : nil
-            if case .dropped = continuation.yield(BufferBox(buffer: copy, capturedAt: capturedAt, arrivedAt: arrivedAt)) {
+            if case .dropped = continuation.yield(BufferBox(buffer: copy, capturedAt: capturedAt, arrivedAt: arrivedAt, engine: engineID)) {
                 writer.noteDrop()
             }
         }
@@ -393,7 +509,7 @@ public actor MicAudioSource: LiveAudioSource {
         let signature = fresh.signature
         return OpenedInput(signature: signature,
             engine: fresh, converter: converter, name: namesInput ? hardware.inputName(deviceUID) : nil, gate: gate,
-            channels: Int(tapFormat.channelCount), rate: Int(tapFormat.sampleRate)
+            channels: Int(tapFormat.channelCount), rate: Int(tapFormat.sampleRate), engineID: engineID
         )
     }
 
@@ -413,6 +529,11 @@ public actor MicAudioSource: LiveAudioSource {
                 waiting.resume(returning: true)
             }
         }
+    }
+
+    /// Whether the capture has taken `input` as its own, so a test feeds it only once its buffers count.
+    func owns(_ input: AnyObject) -> Bool {
+        engine.map { $0 === input } ?? false
     }
 
     /// Lets a test wait until everything queued for the engine so far has run.
@@ -550,7 +671,7 @@ public actor MicAudioSource: LiveAudioSource {
         let started = generation
         restarting = true
         do {
-            try await restartEngine()
+            try await restartEngine(on: preferredDeviceUID)
         } catch is CancellationError {
             restarting = false
             return
@@ -602,13 +723,14 @@ public actor MicAudioSource: LiveAudioSource {
         }
     }
 
-    /// The input is gone: the engine stops, what was written stays for `prepare()`, and the end handler hears it once.
-    private func captureEnded() {
+    /// The input is gone: the engine stops, what was written stays for `prepare()`, and the end handler hears it once per end;
+    /// a switch that brought the capture back can end it again.
+    private func captureEnded(telling: Bool = true) {
         guard !ended else { return }
         ended = true
         pendingNote = nil
         sequence = nil
-        ParolaLog.error(.audioCapture, "the microphone stopped sending audio")
+        if telling { ParolaLog.error(.audioCapture, "the microphone stopped sending audio") }
         gate?.close()
         gate = nil
         if let engine {
@@ -617,9 +739,7 @@ public actor MicAudioSource: LiveAudioSource {
         }
         engine = nil
         stopWatching()
-        let handler = endHandler
-        endHandler = nil
-        handler?()
+        if telling { endHandler?() }
     }
 
     private func stopWatching() {
@@ -657,20 +777,23 @@ public actor MicAudioSource: LiveAudioSource {
     private func write(box: BufferBox) {
         levelMeter.record(AudioLevel.normalised(of: box.buffer), capturedAt: box.capturedAt)
 
-        guard let current = session else { return }
-        // A buffer queued before a restart came from another input; a converter built for a different format isn't safe with it.
-        guard box.buffer.format == current.converter.inputFormat, !current.writer.isPaused else { return }
-        // A buffer arrives as its last sample is heard, so the gap a restart left is the time between the last buffer that
-        // landed and this one, less this one's own length; device host times aren't trusted across inputs.
+        guard let current = session, let converter = converters[box.engine],
+              box.buffer.format == converter.inputFormat, !current.writer.isPaused else { return }
+        // A buffer arrives as its last sample is heard, so the gap before a new engine's first buffer is the time since the last
+        // buffer that landed, from any earlier engine, less this one's own length; device host times aren't trusted across inputs.
         let length = Duration.seconds(Double(box.buffer.frameLength) / box.buffer.format.sampleRate)
-        if let from = fillFrom {
-            fillFrom = nil
-            writeSilence(lasting: from.duration(to: box.arrivedAt) - length, into: current)
+        if box.engine != writtenEngine {
+            if let previous = writtenEngine { flushConverter(of: previous, into: current) }
+            converters = converters.filter { $0.key >= box.engine }
+            if let last = lastWrittenEnd { writeSilence(lasting: last.duration(to: box.arrivedAt) - length, into: current) }
+            fillsLongGap = false
+            writtenEngine = box.engine
         }
         lastWrittenEnd = box.arrivedAt
+        lastCapturedEnd = box.capturedAt.map { $0 + length }
         guard let outBuffer = StreamChunkConverter.convert(
             chunk: box.buffer,
-            with: current.converter,
+            with: converter,
             to: current.outputFormat,
             reusing: &outputScratch
         ) else { return }
@@ -685,16 +808,34 @@ public actor MicAudioSource: LiveAudioSource {
         current.writer.write(outBuffer)
     }
 
+    /// A converter holds back the end of what it was given until more comes; an engine that gave way sends no more, so that end
+    /// is written now, before the gap, or everything after would land early by as much.
+    private func flushConverter(of engineID: Int, into current: Session) {
+        guard let converter = converters[engineID],
+              let tail = AVAudioPCMBuffer(pcmFormat: current.outputFormat, frameCapacity: 4_096) else { return }
+        var status = AVAudioConverterOutputStatus.haveData
+        var rounds = 0
+        while status == .haveData, rounds < 8 {
+            rounds += 1
+            tail.frameLength = 0
+            var error: NSError?
+            status = converter.convert(to: tail, error: &error) { _, inputStatus in
+                inputStatus.pointee = .endOfStream
+                return nil
+            }
+            guard status != .error, tail.frameLength > 0 else { return }
+            if let captureMute, let channel = tail.floatChannelData?[0] {
+                captureMute.silence(UnsafeMutableBufferPointer(start: channel, count: Int(tail.frameLength)), endingAt: lastCapturedEnd ?? .now)
+            }
+            current.writer.write(tail)
+        }
+    }
+
     /// The stretch a restart lost is written as silence, so what follows stays where it was said on the take's clock and against a meeting's other side.
     private func writeSilence(lasting gap: Duration, into current: Session) {
-        guard gap > .milliseconds(50), gap < Self.longestFilledGap else { return }
+        guard gap > .milliseconds(50), fillsLongGap || gap < Self.longestFilledGap else { return }
         ParolaLog.notice(.audioCapture, "filled the microphone's restart gap with silence", [.elapsed: .duration(gap)])
-        let frames = AVAudioFrameCount(gap / .seconds(1) * current.outputFormat.sampleRate)
-        guard let silence = AVAudioPCMBuffer(pcmFormat: current.outputFormat, frameCapacity: frames),
-              let channel = silence.floatChannelData?[0] else { return }
-        silence.frameLength = frames
-        channel.update(repeating: 0, count: Int(frames))
-        current.writer.write(silence)
+        current.writer.writeSilence(gap, format: current.outputFormat)
     }
 
     public func prepare() async throws -> URL {
@@ -753,6 +894,7 @@ public actor MicAudioSource: LiveAudioSource {
         await current.consumerTask.value
         current.writer.close()
         session = nil
+        converters = [:]
         outputScratch = nil
         levelMeter.reset()
         stopping = false
@@ -771,11 +913,13 @@ final class TapPulse: Sendable {
 }
 
 /// Lets a tap's buffers through only while the capture owns its engine: from the moment the actor takes it until it lets it go, so
-/// a buffer from an old or a late engine never counts as the take's audio.
+/// a buffer from an old or a late engine never counts as the take's audio. It counts the buffers it let through.
 final class TapGate: Sendable {
     private let state = OSAllocatedUnfairLock(initialState: false)
+    private let count = OSAllocatedUnfairLock(initialState: 0)
 
     var isOpen: Bool { state.withLock { $0 } }
+    var beats: Int { count.withLock { $0 } }
 
     func open() {
         state.withLock { $0 = true }
@@ -783,6 +927,10 @@ final class TapGate: Sendable {
 
     func close() {
         state.withLock { $0 = false }
+    }
+
+    func beat() {
+        count.withLock { $0 &+= 1 }
     }
 }
 
@@ -809,11 +957,13 @@ private final class OpenedInput: @unchecked Sendable {
     let channels: Int
     let rate: Int
     let signature: MicInputSignature
+    let engineID: Int
 
     init(
         signature: MicInputSignature, engine: any MicInputEngine, converter: AVAudioConverter, name: String?, gate: TapGate,
-        channels: Int, rate: Int
+        channels: Int, rate: Int, engineID: Int
     ) {
+        self.engineID = engineID
         self.signature = signature
         self.engine = engine
         self.converter = converter
@@ -851,17 +1001,22 @@ private final class BufferBox: @unchecked Sendable {
     let capturedAt: ContinuousClock.Instant?
     /// When the tap handed it over, on the capture's own clock.
     let arrivedAt: ContinuousClock.Instant
-    init(buffer: AVAudioPCMBuffer, capturedAt: ContinuousClock.Instant?, arrivedAt: ContinuousClock.Instant) {
+    /// Which of the capture's engines delivered it.
+    let engine: Int
+    init(buffer: AVAudioPCMBuffer, capturedAt: ContinuousClock.Instant?, arrivedAt: ContinuousClock.Instant, engine: Int) {
         self.arrivedAt = arrivedAt
         self.buffer = buffer
         self.capturedAt = capturedAt
+        self.engine = engine
     }
 }
 
 extension MicAudioSource {
     #if canImport(CoreAudio) && os(macOS)
-    static func applyInputDevice(uid: String, to inputNode: AVAudioInputNode) throws {
+    /// A device that isn't connected leaves the node on the default input, unless `exact` asks for that device or none.
+    static func applyInputDevice(uid: String, to inputNode: AVAudioInputNode, exact: Bool = false) throws {
         guard var deviceID = AudioDevices.deviceID(forUID: uid) else {
+            if exact { throw MicrophoneUnavailable(.noInput) }
             return
         }
         guard let unit = inputNode.audioUnit else { return }
@@ -879,7 +1034,7 @@ extension MicAudioSource {
         }
     }
     #else
-    static func applyInputDevice(uid: String, to inputNode: AVAudioInputNode) throws {}
+    static func applyInputDevice(uid: String, to inputNode: AVAudioInputNode, exact: Bool = false) throws {}
     #endif
 }
 

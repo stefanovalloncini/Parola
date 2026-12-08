@@ -257,7 +257,8 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                         return try await self.decoder(holding: lease, options: options)
                     },
                     tick: { try await Task.sleep(nanoseconds: 100_000_000) },
-                    restartCapture: capture.restart
+                    restartCapture: capture.restart,
+                    switchInput: capture.switchInput
                 ),
                 levelMeter: levelMeter,
                 backlog: backlog,
@@ -665,6 +666,12 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     public func restartCapture() async throws {
         guard case .microphone = source else { return }
         try await loop?.restartCapture()
+    }
+
+    /// Only a microphone take moves its input.
+    public func switchInput(to deviceUID: String?) async -> MicSwitchOutcome {
+        guard case .microphone = source, let loop else { return .unavailable }
+        return await loop.switchInput(to: deviceUID)
     }
 
     /// Stops the mic stream and returns; ``stop()`` then flushes the tail, so the next take can record meanwhile.

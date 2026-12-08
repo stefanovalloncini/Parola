@@ -145,17 +145,53 @@ final class FakeMicHardware: @unchecked Sendable {
     }
 
     private var arrivalOffset = Duration.zero
+    private var manualNow: ContinuousClock.Instant?
+    private var devices: [String: (format: AVAudioFormat, name: String, fails: Bool)] = [:]
+    private var opens: [String?] = []
 
     /// Buffers from now on arrive `duration` later than the real clock says, as after a gap nothing was heard in.
     func skipAhead(_ duration: Duration) { lock.withLock { arrivalOffset += duration } }
 
+    /// Arrival times stand still from now on and move only by `advance`, so a test lays out the take's timeline itself.
+    func useManualTime() { lock.withLock { manualNow = .now } }
+
+    func advance(_ duration: Duration) { lock.withLock { manualNow = (manualNow ?? .now) + duration } }
+
+    /// Another input the Mac lists under `uid`; one that `fails` refuses every start.
+    func addDevice(_ uid: String, format: AVAudioFormat, name: String, fails: Bool = false) {
+        lock.withLock { devices[uid] = (format, name, fails) }
+    }
+
+    func removeDevice(_ uid: String) { lock.withLock { devices[uid] = nil } }
+
+    /// The input each open asked for, nil for the default.
+    var openedUIDs: [String?] { lock.withLock { opens } }
+
     var hardware: MicHardware {
         MicHardware(
-            openInput: { [self] _ in open() },
+            openInput: { [self] uid, exact in try open(uid, exact: exact) },
             hasInput: { [self] _ in lock.withLock { input } },
-            inputName: { [self] _ in lock.withLock { names.first } },
-            now: { [self] in ContinuousClock.now + lock.withLock { arrivalOffset } }
+            inputName: { [self] uid in lock.withLock { uid.flatMap { devices[$0]?.name } ?? names.first } },
+            now: { [self] in lock.withLock { manualNow ?? ContinuousClock.now + arrivalOffset } }
         )
+    }
+
+    /// A listed input opens as itself; one that isn't listed fails when the capture asks for it exactly, else falls to the default.
+    private func open(_ uid: String?, exact: Bool) throws -> FakeMicEngine {
+        let device = lock.withLock { () -> (format: AVAudioFormat, name: String, fails: Bool)? in
+            opens.append(uid)
+            guard let uid else { return nil }
+            return devices[uid]
+        }
+        guard let device else {
+            if exact, uid != nil { throw MicrophoneUnavailable(.noInput) }
+            return open()
+        }
+        return lock.withLock {
+            let engine = FakeMicEngine(format: device.format, failsToStart: device.fails, stopHangsOn: stopHang)
+            opened.append(engine)
+            return engine
+        }
     }
 
     private func open() -> FakeMicEngine {

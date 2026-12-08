@@ -287,6 +287,7 @@ final class AppModel {
             if oldValue?.takeID != recording?.takeID, catchUp != nil { dismissCatchUp() }
             callTakeChanged(from: oldValue)
             takeControlsChanged(from: oldValue)
+            takeMicrophoneChanged(from: oldValue)
         }
     }
     /// The main window's sidebar, which a take folds away and gives back as it was.
@@ -303,6 +304,17 @@ final class AppModel {
     var takeMicMuted = false
     /// Turns the take's microphone samples to silence from the moment of a mute, before they reach its file or its live text.
     @ObservationIgnored let takeCaptureMute = CaptureMute()
+    /// The take's microphone is moving to another input; the menus wait for it.
+    var takeMicSwitch: TakeMicSwitch?
+    /// A switch that didn't go through, in the take's warning slot for `micSwitchNoteLife`.
+    var takeMicSwitchNote: TakeMicSwitchNote?
+    @ObservationIgnored var takeMicSwitchNoteExpiry: Task<Void, Never>?
+    /// The input a meeting's You track listens on; a mic take keeps its own in its session.
+    var takeMicDevice: String?
+    /// The input a switch moved the take's microphone to, nil for System Default, which a wake reopens and names.
+    @ObservationIgnored var takeSwitchedInput: (takeID: Int, uid: String?)?
+    /// The Mac's inputs as last read for the take's microphone menus.
+    var takeInputDevices: [AudioInputDevice] = []
     /// The take's Mac audio capture ended by itself; while the take still captures, your microphone records on. Lasts as long as the session.
     var takeMacAudioEnd: MacAudioEnd?
     /// The app an app-only take records had no sound when the take began; the take waits for its first. Lasts until it plays or the session ends.
@@ -5140,11 +5152,15 @@ final class AppModel {
         forgetTakeRequest()
     }
 
-    /// Changes the saved microphone, as Settings does, while a take still counting in has yet to open it; false once the take may have opened one.
+    /// Changes the saved microphone, as Settings does, while a take still counting in has yet to open it; once the take captures, moves its microphone for this take only. False when neither can happen.
     @discardableResult
     func chooseTakeInput(_ uid: String, name: String? = nil) -> Bool {
-        guard recording?.isCountingIn == true else { return false }
-        chooseInputDevice(uid: uid, name: name)
+        if recording?.isCountingIn == true {
+            chooseInputDevice(uid: uid, name: name)
+            return true
+        }
+        guard takeCanSwitchMicrophone else { return false }
+        switchTakeMicrophone(to: uid, name: name)
         return true
     }
 
@@ -5493,7 +5509,7 @@ final class AppModel {
                     let mic = await makeTakeCapture(.microphone, take: take)
                     await mic.whenCaptureEnds(micCaptureEndHandler(take: take.id))
                     await mic.whenWriteFails(takeWriteFailedHandler(take: take.id))
-                    await mic.whenInputChanges(micInputHandler(take: take.id, namesDevice: true))
+                    await mic.whenInputChanges(micInputHandler(take: take.id))
                     try await mic.start(within: MicDeadline.start)
                     guard await adoptLiveSource(mic, take: take) else { return }
                 case .systemAudio:
@@ -5813,11 +5829,13 @@ final class AppModel {
         return Date(timeIntervalSinceNow: -(Double(ago.seconds) + Double(ago.attoseconds) / 1e18))
     }
 
-    /// Names the input a mic take listens on; listing devices asks CoreAudio, so it runs off the main thread.
+    /// Names the input a mic take listens on, the one a switch moved it to if any; listing devices asks CoreAudio, so it runs off the main thread.
     func nameTakeDevice(_ take: TakeContext) {
         let lookup = takeInputNameLookup
+        let switched = takeSwitchedInput?.takeID == take.id ? takeSwitchedInput : nil
         Task { [weak self] in
-            let uid = await self?.takeInputDeviceUID()
+            let uid: String?
+            if let switched { uid = switched.uid } else { uid = await self?.takeInputDeviceUID() }
             let name = await Self.askCoreAudio { lookup(uid) }
             self?.updateSession(of: take.id) { $0.device = name }
         }
@@ -5870,7 +5888,7 @@ final class AppModel {
         silenceDetector.note(active: heard)
         updateSilenceFlag()
         var stopped = false
-        if activeTake?.source == .microphone, let meter = recordingLevelMeter {
+        if activeTake?.source == .microphone, takeMicSwitch == nil, let meter = recordingLevelMeter {
             if let last = meter.lastReadingAt {
                 stopped = last.duration(to: .now) > micStallLimit
             } else if let start = captureStart, start.takeID == activeTake?.id {
@@ -5925,7 +5943,7 @@ final class AppModel {
         downloadProgress: @escaping @Sendable (Double) -> Void
     ) async {
         let labeler = streamingSpeakerLabeler(for: take.source.entrySource)
-        await s.whenInputChanges(micInputHandler(take: take.id, namesDevice: true))
+        await s.whenInputChanges(micInputHandler(take: take.id))
         await s.whenWriteFails(takeWriteFailedHandler(take: take.id))
         do {
             let events = try await s.start(options: options, speakerLabeler: labeler, downloadProgress: downloadProgress)

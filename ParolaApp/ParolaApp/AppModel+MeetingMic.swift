@@ -127,7 +127,7 @@ extension AppModel {
         // The permission prompt can outlast the take: a late Allow must not switch the microphone on.
         guard micTrack?.takeID == take.id, takeIsCurrent(take) else { return }
         if let live = liveMeeting, live.takeID == take.id { await capture.setTee(live.feed.mic) }
-        await capture.whenInputChanges(micInputHandler(take: take.id, namesDevice: false))
+        await capture.whenInputChanges(micInputHandler(take: take.id))
         await capture.whenCaptureEnds(micTrackEndHandler(take: take.id))
         await capture.whenWriteFails(micTrackWriteFailedHandler(take: take.id))
         do {
@@ -145,6 +145,7 @@ extension AppModel {
         micTrack?.capture = capture
         micTrack?.file = file
         takeMicTrackState = .recording
+        nameMicTrackDevice(take.id)
         liveCompanionAudioURL = file
         liveCompanionStartOffset = nil
         if recording?.isPaused == true { queueMicTrackPause(true, on: capture) }
@@ -206,7 +207,7 @@ extension AppModel {
                 track.quietTicks = 0
                 if track.stalled { micTrackCameBack(&track, take: take.id) }
                 track.stalled = false
-            } else if macReading != track.lastMacReading || takeMacAudioStopped {
+            } else if takeMicSwitch?.takeID != take.id, macReading != track.lastMacReading || takeMacAudioStopped {
                 track.quietTicks += 1
             }
             if !track.stalled, track.quietTicks >= micTrackStallTicks {
@@ -233,6 +234,7 @@ extension AppModel {
             return true
         }
         noteMicTrackMissing(takeID, stopped: heard)
+        if heard, !track.lostFile { refreshTakeInputDevices() }
         return false
     }
 

@@ -2,18 +2,18 @@ import Foundation
 import ParolaCore
 
 extension AppModel {
-    /// What a take's microphone calls when it brought itself back on another input or after a stall; `namesDevice` is false for a meeting's own track, whose take is named for the Mac audio.
-    func micInputHandler(take takeID: Int, namesDevice: Bool) -> @Sendable (MicInputChange) -> Void {
+    /// What a take's microphone calls when it brought itself back on another input or after a stall.
+    func micInputHandler(take takeID: Int) -> @Sendable (MicInputChange) -> Void {
         { [weak self] change in
-            Task { @MainActor in self?.micInputChanged(change, take: takeID, namesDevice: namesDevice) }
+            Task { @MainActor in self?.micInputChanged(change, take: takeID) }
         }
     }
 
     /// One line while the take records on: the input it switched to, or that it came back after a stall.
-    func micInputChanged(_ change: MicInputChange, take takeID: Int, namesDevice: Bool) {
+    func micInputChanged(_ change: MicInputChange, take takeID: Int) {
         guard activeTake?.id == takeID, let session = recording, session.takeID == takeID, session.isRunning else { return }
         ParolaLog.notice(.audioRecording, "a take's microphone came back by itself")
-        if namesDevice, case .switched(let name) = change { updateSession(of: takeID) { $0.device = name } }
+        if case .switched(let name) = change { noteTakeMicDevice(name, take: takeID) }
         let covered = exportNotice
         exportNotice = ExportNotice(
             message: Self.micInputMessage(for: change), failures: [], folder: nil, tone: .info, forTake: takeID, whileTakeRuns: true

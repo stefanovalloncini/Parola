@@ -264,12 +264,12 @@ struct MeetingDefaultsTests {
 
     @Test("the device menu's help says it changes the microphone Parola records from, and how to change it once recording")
     func deviceMenuHelp() throws {
-        #expect(StageDeviceMenu.help(countingIn: true) == "Choose the microphone Parola records from")
-        #expect(StageDeviceMenu.help(countingIn: false) == "Stop the recording to change the microphone")
+        #expect(StageDeviceMenu.help(canChoose: true) == "Choose the microphone Parola records from")
+        #expect(StageDeviceMenu.help(canChoose: false) == "Stop the recording to change the microphone")
         let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
         let it = try #require(Bundle(path: path))
-        #expect(StageDeviceMenu.help(countingIn: true, bundle: it) == "Scegli il microfono che Parola usa per registrare")
-        #expect(StageDeviceMenu.help(countingIn: false, bundle: it) == "Ferma la registrazione per cambiare microfono")
+        #expect(StageDeviceMenu.help(canChoose: true, bundle: it) == "Scegli il microfono che Parola usa per registrare")
+        #expect(StageDeviceMenu.help(canChoose: false, bundle: it) == "Ferma la registrazione per cambiare microfono")
     }
 }
 
@@ -582,7 +582,7 @@ extension TranscriberMockSuites {
     @MainActor
     @Suite("Stage device menu takes", .serialized)
     struct StageDeviceMenuTakeTests {
-        @Test("the device menu picks the microphone while the take counts in, and the take opens that one; once it starts, it only shows it")
+        @Test("the device menu picks the microphone while the take counts in, and the take opens that one; once it records, a pick moves the take's microphone and leaves the setting")
         func countInPicksTheMicrophone() async throws {
             try await withMocksCleared(.audioSource) {
                 let model = makeRecordingModel("device-count-in")
@@ -605,8 +605,11 @@ extension TranscriberMockSuites {
                 let opened = await waitUntil(timeoutMs: 10_000) { !openedOn.isEmpty }
                 #expect(opened)
                 #expect(openedOn == ["usb"])
-                #expect(!model.chooseTakeInput("built-in"))
-                #expect(model.inputDeviceUID == "usb", "a take past its count-in keeps the input it opened")
+                let recording = await waitUntil { model.recording?.state == .recording }
+                #expect(recording)
+                #expect(model.chooseTakeInput("built-in"))
+                #expect(model.inputDeviceUID == "usb", "a pick during the take is for the take only")
+                #expect(openedOn == ["usb"], "the take moves its own capture rather than opening another")
 
                 await model.discardTake()
                 let released = await waitUntil { !model.recordingActive }

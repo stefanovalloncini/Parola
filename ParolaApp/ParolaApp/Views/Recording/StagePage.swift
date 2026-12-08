@@ -543,42 +543,67 @@ struct StageTranscribingStatus: View {
     }
 }
 
-/// The input a take listens on. A take keeps its input to the end, so once it is past its count-in the menu lists the Mac's inputs without switching.
+/// The input a take listens on: a mic take's, or a meeting's own microphone after its Mac audio. During a count-in it picks the saved microphone; once the take captures, it moves the take's microphone for this take only.
 struct StageDeviceMenu: View {
     let take: RecordingSession
     @Environment(AppModel.self) private var model
-    @State private var devices: [AudioInputDevice] = []
 
     var body: some View {
         Group {
             if take.source == .microphone {
-                Menu {
-                    Picker("Input device", selection: Binding(get: { checkedRow }, set: { if let uid = $0 { model.chooseTakeInput(uid, name: name(of: uid)) } })) {
-                        ForEach(Self.rows(devices)) { row in
-                            Text(verbatim: row.name).tag(String?.some(row.id))
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .disabled(!take.isCountingIn)
-                } label: {
-                    label(name: deviceName, opensMenu: true)
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .help(Self.help(countingIn: take.isCountingIn))
-                .accessibilityLabel("Input device")
-                .accessibilityValue(Text(verbatim: deviceName))
-                .axLeaf("Stage.Menu.Device")
-                .task {
-                    devices = await AppModel.askCoreAudio { AudioDevices.inputDevices() }
+                menu(name: deviceName)
+            } else if model.takeHasMicrophone {
+                HStack(spacing: DS.Spacing.snug) {
+                    label(name: take.source.meterLabel, opensMenu: false)
+                    Text(verbatim: "·")
+                        .foregroundStyle(DS.Color.secondaryText.opacity(0.7))
+                    menu(name: model.takeMicDevice ?? String(localized: "Microphone"))
                 }
             } else {
                 label(name: take.source.meterLabel, opensMenu: false)
             }
         }
         .fixedSize()
+    }
+
+    private func menu(name: String) -> some View {
+        Menu {
+            Picker("Input device", selection: Binding(get: { checkedRow }, set: { pick($0) })) {
+                ForEach(Self.rows(devices)) { row in
+                    Text(verbatim: row.name).tag(String?.some(row.id))
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            .disabled(!Self.canChoose(countingIn: take.isCountingIn, canSwitch: model.takeCanSwitchMicrophone))
+        } label: {
+            label(name: name, opensMenu: true)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .help(Self.help(canChoose: take.isCountingIn || model.takeCanSwitchMicrophone))
+        .accessibilityLabel("Input device")
+        .accessibilityValue(Text(verbatim: name))
+        .axLeaf("Stage.Menu.Device")
+        .task(id: take.takeID) {
+            while !Task.isCancelled {
+                model.refreshTakeInputDevices()
+                try? await Task.sleep(for: AppModel.takeInputsRead)
+            }
+        }
+    }
+
+    private var devices: [AudioInputDevice] { model.takeInputDevices }
+
+    private func pick(_ uid: String?) {
+        guard let uid, uid != checkedRow else { return }
+        model.chooseTakeInput(uid, name: name(of: uid))
+    }
+
+    /// The saved microphone during a count-in; afterwards the take's own, once its capture can move.
+    nonisolated static func canChoose(countingIn: Bool, canSwitch: Bool) -> Bool {
+        countingIn || canSwitch
     }
 
     /// A row of the menu; System Default's id is the empty saved choice.
@@ -600,14 +625,17 @@ struct StageDeviceMenu: View {
         return devices.contains { $0.uid == savedUID } ? savedUID : ""
     }
 
-    nonisolated static func help(countingIn: Bool, bundle: Bundle = .main) -> String {
-        countingIn
+    /// `canChoose` is false while the take can't move its microphone: it is still starting, finishing, or a switch is under way.
+    nonisolated static func help(canChoose: Bool, bundle: Bundle = .main) -> String {
+        canChoose
             ? String(localized: "Choose the microphone Parola records from", bundle: bundle)
             : String(localized: "Stop the recording to change the microphone", bundle: bundle)
     }
 
     private var checkedRow: String? {
-        Self.checkedRow(countingIn: take.isCountingIn, takeDevice: take.device, savedUID: model.checkedInputUID(among: devices), devices: devices)
+        Self.checkedRow(
+            countingIn: take.isCountingIn, takeDevice: model.takeMicDeviceName, savedUID: model.checkedInputUID(among: devices), devices: devices
+        )
     }
 
     private func label(name: String, opensMenu: Bool) -> some View {

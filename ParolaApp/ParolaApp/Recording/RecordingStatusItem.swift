@@ -18,6 +18,8 @@ final class RecordingStatusItem: NSObject {
         let action: Selector
         /// The label a quick-label item gives its marker; the item sits indented under Add Marker.
         var markerLabel: String?
+        /// The inputs a Microphone item lists in its submenu, each moving the take's microphone there.
+        var microphones: [TakeMicChoice]?
     }
 
     /// What the item shows; a test reads it back without a status bar.
@@ -64,10 +66,10 @@ final class RecordingStatusItem: NSObject {
         controls(for: take, micMuted: micMuted).map(\.title)
     }
 
-    /// Pause, Mark, Mute and Discard… need a capture; Stop has nothing left once the take finishes, and reads Cancel Recording while it starts; a failed take only leads back to Parola. A pill put away with its × can be brought back from here. `micMuted` is nil for a take with no microphone, which has no Mute. Each of `markerLabels` adds a marker with that label, listed under Add Marker.
+    /// Pause, Mark, Mute and Discard… need a capture; Stop has nothing left once the take finishes, and reads Cancel Recording while it starts; a failed take only leads back to Parola. A pill put away with its × can be brought back from here. `micMuted` is nil for a take with no microphone, which has no Mute. Each of `markerLabels` adds a marker with that label, listed under Add Marker. `microphones`, nil for a take with no microphone, are the Microphone submenu after Mute, enabled while `canSwitchMic`.
     nonisolated static func controls(
         for take: RecordingSession, micMuted: Bool? = nil, liveTranscriptShown: Bool? = nil, pillHidden: Bool = false,
-        markerLabels: [String] = [], bundle: Bundle = .main
+        markerLabels: [String] = [], microphones: [TakeMicChoice]? = nil, canSwitchMic: Bool = false, bundle: Bundle = .main
     ) -> [Control] {
         let showParola = showParolaControl(bundle: bundle)
         if case .failed = take.state { return [showParola] }
@@ -84,6 +86,12 @@ final class RecordingStatusItem: NSObject {
         if let micMuted {
             controls.append(Control(
                 title: TakeRemote.muteTitle(muted: micMuted, bundle: bundle), isEnabled: take.isCapturing, action: #selector(toggleMicMute)
+            ))
+        }
+        if let microphones {
+            controls.append(Control(
+                title: String(localized: "Microphone", bundle: bundle), isEnabled: take.isCapturing && canSwitchMic,
+                action: #selector(switchMicrophone(_:)), microphones: microphones
             ))
         }
         controls.append(Control(title: String(localized: "Discard…", bundle: bundle), isEnabled: TakeRemote.canDiscard(take), action: #selector(discard)))
@@ -183,7 +191,7 @@ final class RecordingStatusItem: NSObject {
     nonisolated static func face(
         for take: RecordingSession, now: Date, warning: String? = nil, stopReason: String? = nil,
         callEnd: CallEndPrompt? = nil, micMuted: Bool? = nil, liveTranscriptShown: Bool? = nil, pillHidden: Bool = false,
-        markerLabels: [String] = [], bundle: Bundle = .main
+        markerLabels: [String] = [], microphones: [TakeMicChoice]? = nil, canSwitchMic: Bool = false, bundle: Bundle = .main
     ) -> Face {
         if let ending = TakeRemote.ending(of: take, stopReason: stopReason, bundle: bundle) {
             return Face(
@@ -207,7 +215,7 @@ final class RecordingStatusItem: NSObject {
                 spoken: status + ". " + line,
                 controls: callEndControls(bundle: bundle) + controls(
                     for: take, micMuted: micMuted, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden,
-                    markerLabels: markerLabels, bundle: bundle
+                    markerLabels: markerLabels, microphones: microphones, canSwitchMic: canSwitchMic, bundle: bundle
                 ),
                 notice: callEnd.finishes == nil ? String(localized: "Call ended", bundle: bundle) : line,
                 micMuted: muted
@@ -219,7 +227,7 @@ final class RecordingStatusItem: NSObject {
             spoken: warning.map { status + ". " + $0 } ?? status,
             controls: controls(
                 for: take, micMuted: micMuted, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden,
-                markerLabels: markerLabels, bundle: bundle
+                markerLabels: markerLabels, microphones: microphones, canSwitchMic: canSwitchMic, bundle: bundle
             ),
             notice: warning,
             micMuted: muted
@@ -232,9 +240,17 @@ final class RecordingStatusItem: NSObject {
         let liveTranscriptShown = model?.liveTranscriptTakeIsOn == true ? model?.liveTranscriptPanelShown : nil
         let pillHidden = model.map { $0.showRecordingPill && $0.recordingPillHiddenForTake } ?? false
         let micMuted = model.flatMap { $0.takeHasMicrophone ? $0.takeMicMuted : nil }
+        let microphones = model.flatMap {
+            $0.takeHasMicrophone
+                ? AppModel.takeMicChoices(
+                    devices: $0.takeInputDevices, inUse: $0.takeMicDeviceName, savedUID: $0.checkedInputUID(among: $0.takeInputDevices)
+                )
+                : nil
+        }
         let face = Self.face(
             for: take, now: now, warning: warning?.message, stopReason: model?.takeStopReason, callEnd: callEnd, micMuted: micMuted,
-            liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden, markerLabels: model?.offeredMarkerLabels ?? []
+            liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden, markerLabels: model?.offeredMarkerLabels ?? [],
+            microphones: microphones, canSwitchMic: model?.takeCanSwitchMicrophone ?? false
         )
         if inExtra {
             if dropOwnItem() { self.face = nil }
@@ -255,6 +271,7 @@ final class RecordingStatusItem: NSObject {
         guard face != self.face else { return }
         if face.controls != self.face?.controls || face.notice == nil || self.face?.notice == nil {
             item?.menu = Self.menu(face.controls, notice: face.notice, target: self)
+            item?.menu?.delegate = self
         } else if face.notice != self.face?.notice, let line = item?.menu?.items.first {
             line.title = Self.firstSentence(of: face.notice ?? "")
             line.toolTip = face.notice
@@ -299,6 +316,10 @@ final class RecordingStatusItem: NSObject {
         }
         for control in controls {
             if control.action == #selector(showParola), !items.isEmpty { items.append(.separator()) }
+            if let microphones = control.microphones {
+                items.append(microphoneItem(control, microphones: microphones, target: target))
+                continue
+            }
             let item = NSMenuItem(title: control.title, action: control.action, keyEquivalent: "")
             item.target = target
             item.isEnabled = control.isEnabled
@@ -309,6 +330,25 @@ final class RecordingStatusItem: NSObject {
             items.append(item)
         }
         return items
+    }
+
+    /// The take's Microphone item: a submenu of its inputs, the one in use checked.
+    private static func microphoneItem(_ control: Control, microphones: [TakeMicChoice], target: AnyObject?) -> NSMenuItem {
+        let item = NSMenuItem(title: control.title, action: nil, keyEquivalent: "")
+        item.identifier = NSUserInterfaceItemIdentifier("MenuBar.TakeMicrophone")
+        item.isEnabled = control.isEnabled
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for choice in microphones {
+            let row = NSMenuItem(title: choice.name, action: control.action, keyEquivalent: "")
+            row.target = target
+            row.representedObject = choice.uid
+            row.state = choice.checked ? .on : .off
+            row.isEnabled = control.isEnabled
+            submenu.addItem(row)
+        }
+        item.submenu = submenu
+        return item
     }
 
     /// A menu line doesn't wrap, so a long reason shows its first sentence and keeps the rest for the tooltip.
@@ -357,6 +397,11 @@ final class RecordingStatusItem: NSObject {
         TakeRemote.toggleMicMute(model)
     }
 
+    @objc private func switchMicrophone(_ sender: NSMenuItem) {
+        guard let model, let uid = sender.representedObject as? String, sender.state != .on else { return }
+        model.chooseTakeInput(uid, name: sender.title)
+    }
+
     @objc private func discard() {
         guard let model else { return }
         Task { await TakeRemote.discard(model, confirm: { await TakeRemote.askToDiscard(model) }) }
@@ -373,5 +418,13 @@ final class RecordingStatusItem: NSObject {
     @objc private func showParola() {
         guard let model else { return }
         TakeRemote.showParola(model) { model.bringMainWindowForward() }
+    }
+}
+
+extension RecordingStatusItem: NSMenuDelegate {
+    /// CoreAudio device attach and detach aren't observed, so the Microphone submenu reads the inputs again as the menu opens.
+    func menuWillOpen(_ menu: NSMenu) {
+        guard let model, model.takeHasMicrophone else { return }
+        model.refreshTakeInputDevices()
     }
 }

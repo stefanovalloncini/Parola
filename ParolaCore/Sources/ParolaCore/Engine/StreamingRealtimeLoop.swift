@@ -95,6 +95,8 @@ actor StreamingRealtimeLoop {
         var tick: @Sendable () async throws -> Void
         /// Brings the running capture back up in place; nil restarts it with `stopCapture` and `startCapture`.
         var restartCapture: (@Sendable () async throws -> Void)?
+        /// Moves the running capture onto another input; nil when it can't.
+        var switchInput: (@Sendable (_ deviceUID: String?) async -> MicSwitchOutcome)?
 
         init(
             requestPermission: @escaping @Sendable () async -> Bool,
@@ -119,9 +121,11 @@ actor StreamingRealtimeLoop {
             whenCaptureEnds: (@Sendable (_ handler: @escaping @Sendable (any Error) -> Void) -> Void)? = nil,
             model: Model,
             tick: @escaping @Sendable () async throws -> Void,
-            restartCapture: (@Sendable () async throws -> Void)? = nil
+            restartCapture: (@Sendable () async throws -> Void)? = nil,
+            switchInput: (@Sendable (_ deviceUID: String?) async -> MicSwitchOutcome)? = nil
         ) {
             self.restartCapture = restartCapture
+            self.switchInput = switchInput
             self.requestPermission = requestPermission
             self.startCapture = startCapture
             self.stopCapture = stopCapture
@@ -631,6 +635,17 @@ actor StreamingRealtimeLoop {
         }
         deps.stopCapture()
         try await deps.startCapture { [weak self] buffer in self?.ingest(buffer) ?? false }
+    }
+
+    /// Moves the running capture onto another input, as `restartCapture` brings it back: a stop meanwhile is held until it answers.
+    func switchInput(to deviceUID: String?) async -> MicSwitchOutcome {
+        guard isRunning, !stopRequested, !startingCapture, !didStopCapture, let switchInput = deps.switchInput else { return .unavailable }
+        startingCapture = true
+        defer {
+            startingCapture = false
+            if stopRequested { stopCapture() }
+        }
+        return await switchInput(deviceUID)
     }
 
     private func stopCapture() {

@@ -548,7 +548,7 @@ struct StageTape: Equatable {
     }
 }
 
-/// "You" and "System audio" just past the playhead, each beside its lane; each says so once its side isn't in the take.
+/// "You" and "System audio" just past the playhead, each beside its lane; each says so once its side isn't in the take. Once your microphone stopped, the You lane offers the system's default input in one click.
 private struct StageLaneNames: View {
     let micState: MicTrackState?
     var micMuted = false
@@ -574,24 +574,35 @@ private struct StageLaneNames: View {
         }
         .font(DS.Font.secondary)
         .foregroundStyle(DS.Color.secondaryText)
-        .accessibilityHidden(true)
     }
 
     @ViewBuilder
     private var you: some View {
         if let lost = StageBand.lostMicNote(micState, muted: micMuted) {
-            Label(lost, systemImage: "mic.slash")
+            HStack(spacing: DS.Spacing.snug) {
+                Label(lost, systemImage: "mic.slash")
+                    .accessibilityHidden(true)
+                if micState == .stopped, let offer = model.takeMicSwitchOffer {
+                    Button(AppModel.micSwitchOfferTitle(offer)) { model.switchTakeMicrophone(to: "", name: offer) }
+                        .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                        .axLeaf("Stage.Button.SwitchMicrophone")
+                }
+            }
         } else {
             Text(verbatim: model.meetingMeLabel)
+                .accessibilityHidden(true)
         }
     }
 
     @ViewBuilder
     private var mac: some View {
-        if let stopped = StageBand.stoppedMacNote(macEnd) {
-            Label(stopped, systemImage: StageBand.stoppedMacSymbol)
-        } else {
-            Text("System audio")
+        Group {
+            if let stopped = StageBand.stoppedMacNote(macEnd) {
+                Label(stopped, systemImage: StageBand.stoppedMacSymbol)
+            } else {
+                Text("System audio")
+            }
         }
+        .accessibilityHidden(true)
     }
 }

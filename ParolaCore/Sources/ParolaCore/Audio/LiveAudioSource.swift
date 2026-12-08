@@ -22,6 +22,9 @@ public protocol LiveAudioSource: AudioSource {
     func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async
     /// Brings a capture the system stopped, as a sleep does, back up in place; the file and the meter stay. A source that doesn't run on the audio engine does nothing.
     func restartCapture() async throws
+    /// Moves a microphone capture onto the input `deviceUID` names, nil for the system default, keeping its file and its
+    /// timeline. A source that can't move inputs answers `.unavailable`.
+    func switchInput(to deviceUID: String?) async -> MicSwitchOutcome
     /// Calls `handler` each time the capture brought itself back on another input or after a stall, once audio flows again.
     /// A source that can't tell never calls it.
     func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async
@@ -39,6 +42,7 @@ public extension LiveAudioSource {
     func setPaused(_ paused: Bool) async {}
     func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async {}
     func restartCapture() async throws {}
+    func switchInput(to deviceUID: String?) async -> MicSwitchOutcome { .unavailable }
     func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async {}
     func setTee(_ tee: (@Sendable ([Float]) -> Void)?) async {}
     func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {}

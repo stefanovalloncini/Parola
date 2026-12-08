@@ -27,6 +27,9 @@ public protocol StreamingTranscriber: Sendable {
     func audioWasCutShort() async -> Bool
     /// Brings a capture the system stopped, as a sleep does, back up in place with the take's words and audio kept; one that has not started, or has stopped, does nothing.
     func restartCapture() async throws
+    /// Moves a microphone take's capture onto the input `deviceUID` names, nil for the system default, with its words and
+    /// audio kept; anything else answers `.unavailable`.
+    func switchInput(to deviceUID: String?) async -> MicSwitchOutcome
     /// Calls `handler` each time the microphone brought itself back on another input or after a stall; set before `start`.
     func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async
     /// Calls `handler` once, with the reason, when the take's audio file stops taking writes; the take runs on and keeps what landed.
@@ -53,6 +56,7 @@ public extension StreamingTranscriber {
     func setPaused(_ paused: Bool) async {}
     func stopCapturing() async {}
     func restartCapture() async throws {}
+    func switchInput(to deviceUID: String?) async -> MicSwitchOutcome { .unavailable }
     func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async {}
     func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {}
 }

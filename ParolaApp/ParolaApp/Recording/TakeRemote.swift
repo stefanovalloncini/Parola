@@ -73,7 +73,7 @@ enum TakeRemote {
         let symbol: String
     }
 
-    /// Low disk space first, as it ends the take; then a pause the Mac's sleep caused, or one left for `AppModel.stillPausedAfter`; then a Mac capture that stopped while your microphone records on, or an app not playing yet; then a microphone that stopped sending; then silence.
+    /// Low disk space first, as it ends the take; then a pause the Mac's sleep caused, or one left for `AppModel.stillPausedAfter`; then a Mac capture that stopped while your microphone records on, or an app not playing yet; then a microphone switch that didn't go through; then a microphone that stopped sending; then silence.
     static func warning(for take: RecordingSession, in model: AppModel) -> Warning? {
         guard take.isRunning else { return nil }
         if model.recordingDiskSpaceLow {
@@ -90,6 +90,9 @@ enum TakeRemote {
         }
         if let app = model.takeWaitingForApp, take.isCapturing {
             return Warning(message: AppModel.waitingForAppMessage(app), symbol: "hourglass")
+        }
+        if let note = model.takeMicSwitchNote, note.takeID == take.takeID, take.isCapturing {
+            return Warning(message: note.message, symbol: "mic.badge.xmark")
         }
         if model.recordingMicStopped, take.state == .recording {
             return Warning(message: AppModel.micStoppedSendingMessage(), symbol: "mic.slash")

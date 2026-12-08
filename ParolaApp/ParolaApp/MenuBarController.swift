@@ -462,7 +462,8 @@ final class MenuBarController: NSObject {
         items.append(menuItem(title: String(localized: "Open Files…"), action: #selector(openFile), target: target, symbol: DS.Symbol.openFiles))
         items.append(.separator())
 
-        if snapshot.showsMicrophonePicker {
+        // A take lists its own microphones with its controls, and those change only the take.
+        if snapshot.showsMicrophonePicker, !snapshot.takeRunning {
             items.append(microphoneItem(for: snapshot, target: target))
         }
         items.append(menuItem(title: String(localized: "Settings…"), action: #selector(openSettings), target: target, key: ","))
@@ -825,6 +826,7 @@ extension MenuBarController: NSMenuDelegate {
     /// CoreAudio device attach/detach isn't Observation-tracked, so the picker re-scans on open.
     func menuWillOpen(_ menu: NSMenu) {
         readingMenuOpened(menu)
+        if takeFace != nil, model?.takeHasMicrophone == true { model?.refreshTakeInputDevices() }
         guard let model, lastSnapshot?.showsMicrophonePicker == true else { return }
         installMicrophoneSubmenu(devices: lastInputDevices, into: menu, selectedUID: model.checkedInputUID(among: lastInputDevices))
         Task { @MainActor [weak self] in

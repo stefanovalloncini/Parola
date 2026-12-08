@@ -82,6 +82,18 @@ public enum MicInputChange: Sendable, Equatable {
     case resumed(on: String?)
 }
 
+/// What moving a running capture onto another input came to.
+public enum MicSwitchOutcome: Sendable, Equatable {
+    /// The capture records from the input it was moved to, named.
+    case switched(to: String?)
+    /// That input didn't start, and the capture is back on the one it had, named.
+    case keptPrevious(String?)
+    /// Neither came up: the capture ended as one whose input stops for good does, or stayed ended when it already had.
+    case stopped
+    /// The capture isn't running, or can't move inputs.
+    case unavailable
+}
+
 /// How a capture keeps watch on its input mid-take; none on iOS, where the system's own interruptions decide.
 struct MicWatch: Sendable {
     var clock: any Clock<Duration>
@@ -182,8 +194,8 @@ protocol MicInputEngine: AnyObject {
 
 /// The microphone hardware a capture opens: `live` is CoreAudio and AVAudioEngine.
 struct MicHardware: Sendable {
-    /// An engine on the input `deviceUID` names, or on the default input when it is nil or gone.
-    var openInput: @Sendable (_ deviceUID: String?) throws -> any MicInputEngine
+    /// An engine on the input `deviceUID` names, or on the default input when it is nil, or gone and not `exact`.
+    var openInput: @Sendable (_ deviceUID: String?, _ exact: Bool) throws -> any MicInputEngine
     /// Whether there is an input to record from: the one `deviceUID` names, or a default one.
     var hasInput: @Sendable (_ deviceUID: String?) -> Bool
     /// The name of the input a capture on `deviceUID` records from.
@@ -192,7 +204,7 @@ struct MicHardware: Sendable {
     var now: @Sendable () -> ContinuousClock.Instant = { .now }
 
     static let live = MicHardware(
-        openInput: { try AudioEngineInput(deviceUID: $0) },
+        openInput: { try AudioEngineInput(deviceUID: $0, exact: $1) },
         hasInput: { uid in
             #if canImport(CoreAudio) && os(macOS)
             if let uid, !uid.isEmpty, AudioDevices.deviceID(forUID: uid) != nil { return true }
@@ -213,9 +225,9 @@ struct MicHardware: Sendable {
 final class AudioEngineInput: MicInputEngine {
     private let engine = AVAudioEngine()
 
-    init(deviceUID: String?) throws {
+    init(deviceUID: String?, exact: Bool = false) throws {
         if let uid = deviceUID, !uid.isEmpty {
-            try MicAudioSource.applyInputDevice(uid: uid, to: engine.inputNode)
+            try MicAudioSource.applyInputDevice(uid: uid, to: engine.inputNode, exact: exact)
         }
     }
 

@@ -1631,6 +1631,52 @@ struct StreamingSessionSourceTests {
         #expect(failure.value == FixedFailureText.microphoneStoppedSending)
         await pollUntil("every engine to be stopped") { hardware.engines.allSatisfy { !$0.isRunning } }
     }
+
+    @Test("a live take's microphone moves to another input through its session, and the take runs on", .timeLimit(.minutes(1)))
+    func liveTakeSwitchesItsMicrophone() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        hardware.addDevice("usb", format: AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!, name: "USB Mic")
+        let capture = CaptionCapture.microphone(requestPermission: { true }) { sink in
+            MicAudioSource(
+                deviceUID: nil, filePrefix: "", fileURL: nil, sink: sink, captureMute: nil, hardware: hardware.hardware,
+                watch: MicWatch(clock: clock)
+            )
+        }
+        let session = try Self.session(
+            source: .microphone(deviceUID: nil), capture: { _ in capture }, cache: StreamingModelCache.probing(CacheProbe())
+        )
+        let events = try #require(try await GuardedTask {
+            try await session.start(options: TranscriptionOptions(model: Self.tiny))
+        }.value("the start to return"))
+        let failure = Awaitable<String?>(nil)
+        let reading = Task {
+            for await event in events {
+                if case .failed(let text) = event { failure.update { $0 = text } }
+            }
+        }
+        await pollUntil("the microphone to come up") { hardware.latest?.isRunning == true }
+        let first = try #require(hardware.latest)
+        await pollUntil("the take to hear it") {
+            first.deliver(first.tone())
+            return session.levelMeter.lastReadingAt != nil
+        }
+
+        let answer = Awaitable<MicSwitchOutcome?>(nil)
+        let switching = Task {
+            let outcome = await session.switchInput(to: "usb")
+            answer.update { $0 = outcome }
+        }
+        await drive(clock, feed: { if let latest = hardware.latest, latest !== first { latest.deliver(latest.tone()) } }, "the switch") {
+            answer.value != nil
+        }
+        await switching.value
+        #expect(answer.value == .switched(to: "USB Mic"))
+        #expect(!first.isRunning)
+        #expect(failure.value == nil, "the take carries on")
+        await session.cancel()
+        await reading.value
+    }
     #endif
 
     #if os(macOS)

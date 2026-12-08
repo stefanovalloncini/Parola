@@ -30,6 +30,8 @@ struct CaptionCapture: Sendable {
     var whenInputChanges: (@Sendable (_ handler: @escaping @Sendable (MicInputChange) -> Void) -> Void)?
     /// Pauses the capture with its take, so it never restarts an input in a pause, as across a sleep; works before `start`.
     var setPaused: (@Sendable (Bool) async -> Void)?
+    /// Moves a running microphone capture onto another input; nil for a capture that can't.
+    var switchInput: (@Sendable (_ deviceUID: String?) async -> MicSwitchOutcome)?
 
     /// The device is looked up from its UID at each start, since an `AudioDeviceID` can change across a sleep.
     static func microphone(deviceUID: String?, mute: CaptureMute? = nil) -> CaptionCapture {
@@ -83,7 +85,8 @@ struct CaptionCapture: Sendable {
             whenEnded: { run.onEnded($0) },
             restart: { try await run.source?.restartCapture() },
             whenInputChanges: { run.onInputChange($0) },
-            setPaused: { paused in await run.setPaused(paused)?.setPaused(paused) }
+            setPaused: { paused in await run.setPaused(paused)?.setPaused(paused) },
+            switchInput: { uid in await run.source?.switchInput(to: uid) ?? .unavailable }
         )
     }
     #endif
