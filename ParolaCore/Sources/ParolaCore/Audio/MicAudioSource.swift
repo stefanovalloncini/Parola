@@ -63,6 +63,8 @@ public actor MicAudioSource: LiveAudioSource {
     private var lastWrittenEnd: ContinuousClock.Instant?
     /// The engine the last written buffer came from; the first buffer of another one is where a restart's gap is filled.
     private var writtenEngine: Int?
+    /// The engine the capture owns, so a pause can tell whether anything it heard has been written yet.
+    private var ownedEngine: Int?
     private var engineCount = 0
     /// Each engine's converter, by engine, so a buffer still queued from an engine that gave way converts as its own.
     private var converters: [Int: AVAudioConverter] = [:]
@@ -70,7 +72,7 @@ public actor MicAudioSource: LiveAudioSource {
     private var lastCapturedEnd: ContinuousClock.Instant?
     /// A switch fills its gap however long it was, as one that brought an ended capture back can be minutes.
     private var fillsLongGap = false
-    /// Take time an ended capture missed before a pause, which the pause would otherwise cut out of its gap.
+    /// Take time a gap still open at a pause had already lasted, which the pause would otherwise cut out of it.
     private var carriedGap: Duration?
 
     private struct Session {
@@ -131,8 +133,8 @@ public actor MicAudioSource: LiveAudioSource {
         self.paused = paused
         session?.writer.setPaused(paused)
         guard !paused else {
-            // A pause is a cut in the take, not a gap to fill.
-            if ended, let last = lastWrittenEnd { carriedGap = (carriedGap ?? .zero) + last.duration(to: hardware.now()) }
+            // A pause is a cut in the take, not a gap to fill; what a restart, a switch or an end had missed before it stays.
+            if gapIsOpen, let last = lastWrittenEnd { carriedGap = (carriedGap ?? .zero) + last.duration(to: hardware.now()) }
             lastWrittenEnd = nil
             quietTicks = 0
             waitingTicks = 0
@@ -141,6 +143,9 @@ public actor MicAudioSource: LiveAudioSource {
         if let carried = carriedGap {
             carriedGap = nil
             lastWrittenEnd = hardware.now() - carried
+        } else if writtenEngine != nil, ended || restarting {
+            // An input that ended, or is still being brought up, misses the take from the resume on.
+            lastWrittenEnd = hardware.now()
         }
         for converter in converters.values { converter.reset() }
         guard session != nil, !stopping, !ended, !restarting else { return }
@@ -149,6 +154,12 @@ public actor MicAudioSource: LiveAudioSource {
             restartWhenResumed = false
             await recover(.inputChanged)
         }
+    }
+
+    /// Take time has passed since the last written buffer that no fill has covered yet: the capture restarts, switches, has ended,
+    /// or owns an engine nothing has been written from.
+    private var gapIsOpen: Bool {
+        lastWrittenEnd != nil && (ended || restarting || engine == nil || ownedEngine != writtenEngine)
     }
 
     public func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async {
@@ -397,6 +408,7 @@ public actor MicAudioSource: LiveAudioSource {
         gate = opened.gate
         opened.gate.open()
         converters[opened.engineID] = opened.converter
+        ownedEngine = opened.engineID
         inputName = opened.name
         observe(opened.engine)
         awaitingFirstBuffer = true

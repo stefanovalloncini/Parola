@@ -22,6 +22,20 @@ private func deliverSecond(from engine: FakeMicEngine, on hardware: FakeMicHardw
     }
 }
 
+/// A second as `deliverSecond` delivers it, its last buffer quieter than the rest, then waits until the capture has metered
+/// that one, which it does as it writes it.
+private func deliverWrittenSecond(from engine: FakeMicEngine, on hardware: FakeMicHardware, to mic: MicAudioSource) async {
+    for _ in 0..<9 {
+        hardware.advance(.milliseconds(100))
+        engine.deliver(engine.tone())
+    }
+    hardware.advance(.milliseconds(100))
+    let last = engine.tone(amplitude: 0.25)
+    engine.deliver(last)
+    let level = AudioLevel.normalised(of: last)
+    await pollUntil("the second to be written") { mic.levelMeter.level == level }
+}
+
 /// Frames at 16 kHz in `seconds`.
 private func frames(_ seconds: Double) -> Int { Int(seconds * 16_000) }
 
@@ -280,6 +294,96 @@ struct MicSwitchTests {
         // A resume resets the converter, so the old input's last few milliseconds are cut there, as at any pause.
         #expect((written.dropFirst(frames(1.0) + 400).prefix(frames(43) - 2_000).map(abs).max() ?? 1) == 0)
         #expect((written.suffix(frames(0.8)).map(abs).max() ?? 0) > 0.2)
+    }
+
+    @Test("a pause during a switch that falls back keeps the take's time: the file is as long as the take and the audio after it lands where the clock says", .timeLimit(.minutes(1)))
+    func pauseDuringASwitchKeepsItsGap() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        hardware.addDevice("usb", format: usbMic, name: "USB Mic", fails: true)
+        hardware.useManualTime()
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = watchedMic(file: file, on: hardware, clock: clock)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+        await deliverWrittenSecond(from: first, on: hardware, to: mic)
+
+        let answer = Awaitable<MicSwitchOutcome?>(nil)
+        let switching = Task {
+            let outcome = await mic.switchInput(to: "usb")
+            answer.update { $0 = outcome }
+        }
+        await pollUntil("the first try at the new input") { hardware.openedUIDs.count == 2 }
+        hardware.advance(.seconds(2))
+        await mic.setPaused(true)
+        hardware.advance(.seconds(100))
+        await mic.setPaused(false)
+        hardware.advance(.seconds(1))
+        var fallback: FakeMicEngine?
+        await pollUntil("the switch to answer") {
+            if answer.value != nil { return true }
+            if fallback == nil, let engine = hardware.latest, engine !== first, await mic.owns(engine) {
+                fallback = engine
+                hardware.advance(.milliseconds(100))
+                engine.deliver(engine.tone())
+            }
+            if clock.sleeperCount > 0 { clock.advance(by: MicWatch(clock: clock).tick) }
+            return answer.value != nil
+        }
+        await switching.value
+        #expect(answer.value == .keptPrevious("MacBook Pro Microphone"))
+        let back = try #require(fallback)
+        for _ in 0..<9 {
+            hardware.advance(.milliseconds(100))
+            back.deliver(back.tone())
+        }
+        _ = try await mic.prepare()
+
+        let written = try samples(in: file)
+        // Less what the converters hold back: the first input's at the resume, which resets it, and the last one's at Stop.
+        #expect(abs(written.count - frames(5.0)) <= 4_000, "1 s, the 2 s before the pause and the 1 s after it, then 1 s: \(written.count) frames")
+        #expect((written.dropFirst(frames(1.0) + 400).prefix(frames(3.0) - 2_400).map(abs).max() ?? 1) == 0, "the switch's take time is silence")
+        #expect((written.dropFirst(frames(4.0) + 400).map(abs).max() ?? 0) > 0.2, "the audio after it comes at the take's fourth second")
+    }
+
+    @Test("a capture that ended during a pause and is brought back later fills from the resume", .timeLimit(.minutes(1)))
+    func endedDuringAPauseFillsFromTheResume() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        hardware.addDevice("usb", format: usbMic, name: "USB Mic", fails: true)
+        hardware.useManualTime()
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = watchedMic(file: file, on: hardware, clock: clock)
+        let reports = CaptureReports()
+        await reports.attach(to: mic)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+        await deliverWrittenSecond(from: first, on: hardware, to: mic)
+
+        hardware.advance(.milliseconds(500))
+        await mic.setPaused(true)
+        hardware.failNextStarts(MicWatch(clock: clock).attempts)
+        #expect(await runSwitch(mic, to: "usb", on: hardware, clock: clock) == .stopped)
+        #expect(reports.ends.value == 1)
+        hardware.advance(.seconds(100))
+        await mic.setPaused(false)
+        hardware.advance(.seconds(20))
+        hardware.addDevice("headset", format: usbMic, name: "Headset")
+        let outcome = await runSwitch(mic, to: "headset", on: hardware, clock: clock) { hardware.advance(.milliseconds(100)) }
+        #expect(outcome == .switched(to: "Headset"))
+        let headset = try #require(hardware.latest)
+        for _ in 0..<9 {
+            hardware.advance(.milliseconds(100))
+            headset.deliver(headset.tone())
+        }
+        _ = try await mic.prepare()
+
+        let written = try samples(in: file)
+        #expect(abs(written.count - frames(22)) <= 4_000, "1 s, the 20 s from the resume to the switch, then 1 s: \(written.count) frames")
+        #expect((written.dropFirst(frames(1.0) + 400).prefix(frames(20) - 2_400).map(abs).max() ?? 1) == 0)
+        #expect((written.dropFirst(frames(21) + 400).map(abs).max() ?? 0) > 0.2, "the new input's audio comes at the take's 21st second")
     }
 
     @Test("a stop during a switch leaves no microphone running and nothing to say", .timeLimit(.minutes(1)))
