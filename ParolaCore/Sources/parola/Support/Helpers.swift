@@ -151,6 +151,7 @@ func awaitStop(seconds: Double?) async {
     }
     await stop.wait()
     timer?.cancel()
+    stop.close()
 }
 
 struct Interrupted: Error {}
@@ -162,6 +163,7 @@ func untilInterrupted<T: Sendable>(
     _ body: @escaping @Sendable () async throws -> T
 ) async throws -> T {
     let signals = [AsyncSignalStream(signal: SIGINT), AsyncSignalStream(signal: SIGTERM)]
+    defer { for stream in signals { stream.close() } }
     return try await withThrowingTaskGroup(of: T?.self) { group in
         group.addTask { try await body() }
         for stream in signals {
@@ -206,7 +208,10 @@ final class InterruptCleanup: Sendable {
 
     func stop() {
         for watcher in watchers { watcher.cancel() }
-        for stream in streams { stream.fire() }
+        for stream in streams {
+            stream.fire()
+            stream.close()
+        }
     }
 }
 
@@ -239,18 +244,20 @@ final class StopThenInterrupt: Sendable {
         watcher.cancel()
         stream.fire()
         stream.fire()
+        stream.close()
     }
 }
 
-/// Unchecked Sendable: `semaphore` is its own synchronization; `source` is `let` and `DispatchSourceSignal` is thread-safe.
+/// Unchecked Sendable: `semaphore` and the `closed` lock synchronise themselves; `source` is `let` and thread-safe.
 final class AsyncSignalStream: @unchecked Sendable {
     private let semaphore = DispatchSemaphore(value: 0)
     private let source: DispatchSourceSignal
     private let sig: Int32
+    private let closed = OSAllocatedUnfairLock(initialState: false)
 
     init(signal sig: Int32) {
         self.sig = sig
-        signal(sig, SIG_IGN)
+        IgnoredSignals.hold(sig)
         let source = DispatchSource.makeSignalSource(signal: sig, queue: .global())
         self.source = source
         source.setEventHandler { [semaphore] in semaphore.signal() }
@@ -270,10 +277,38 @@ final class AsyncSignalStream: @unchecked Sendable {
         semaphore.signal()
     }
 
-    deinit {
+    /// Called by the owner when its wait ends, since `deinit` can run after the owner has returned; a second call does nothing.
+    func close() {
+        let first = closed.withLock { closed in
+            defer { closed = true }
+            return !closed
+        }
+        guard first else { return }
         source.cancel()
-        // Restore default handling: leaving SIG_IGN would make the process ignore
-        // Ctrl-C for the whole transcription that follows the recording.
-        signal(sig, SIG_DFL)
+        IgnoredSignals.release(sig)
+    }
+
+    deinit {
+        close()
+    }
+}
+
+/// A signal is ignored, so only the dispatch sources hear it, while any stream for it is open; the last close gives it back.
+enum IgnoredSignals {
+    private static let holds = OSAllocatedUnfairLock<[Int32: Int]>(initialState: [:])
+
+    static func hold(_ sig: Int32) {
+        holds.withLock { holds in
+            if holds[sig, default: 0] == 0 { signal(sig, SIG_IGN) }
+            holds[sig, default: 0] += 1
+        }
+    }
+
+    static func release(_ sig: Int32) {
+        holds.withLock { holds in
+            guard let count = holds[sig], count > 0 else { return }
+            holds[sig] = count - 1
+            if count == 1 { signal(sig, SIG_DFL) }
+        }
     }
 }

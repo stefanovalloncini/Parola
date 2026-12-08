@@ -4,7 +4,7 @@ import Testing
 @testable import ParolaCore
 @testable import parola
 
-/// These send SIGINT to the test process itself, which only works while `untilInterrupted` holds the signal.
+/// Every test that signals this process or reads its signal dispositions lives here, serialized: a SIGINT without a hold kills the run.
 @Suite("CLI interrupt during a link download", .serialized, .timeLimit(.minutes(1)))
 struct InterruptTests {
     private func handlesByDefault(_ signal: Int32) -> Bool {
@@ -19,6 +19,19 @@ struct InterruptTests {
 
         #expect(value == 42)
         #expect(handlesByDefault(SIGINT))
+        #expect(handlesByDefault(SIGTERM))
+    }
+
+    @Test("of two holds on one signal, the first to end leaves it ignored and the last gives it back")
+    func overlappingHoldsRestoreOnce() {
+        let outer = AsyncSignalStream(signal: SIGTERM)
+        let inner = AsyncSignalStream(signal: SIGTERM)
+
+        inner.close()
+        #expect(!handlesByDefault(SIGTERM))
+        outer.close()
+        #expect(handlesByDefault(SIGTERM))
+        inner.close()
         #expect(handlesByDefault(SIGTERM))
     }
 
