@@ -41,7 +41,7 @@ struct CallYieldWatcherTests {
         #expect(audio.stops == 1)
     }
 
-    @Test("another app on the microphone past the settle slows the run, and the run's end lets the call go")
+    @Test("another app that records and plays past the settle slows the run, and the run's end lets the call go")
     func callSlowsUntilTheRunEnds() {
         let yield = CallYield()
         let watcher = makeWatcher(yield, FakeAudio())
@@ -65,6 +65,44 @@ struct CallYieldWatcherTests {
         watcher.ingest([own], at: t0)
         watcher.ingest([own], at: t0.advanced(by: .seconds(30)))
         #expect(!yield.current.callActive)
+    }
+
+    @Test("a service that keeps input running and plays nothing never slows a run")
+    func listeningServiceIsNoCall() {
+        let yield = CallYield()
+        let watcher = makeWatcher(yield, FakeAudio())
+        watcher.runsChanged(decoding: true)
+        let service = AudioProcessInfo(
+            pid: 1396, bundleID: "com.apple.MediaRemoteUIService", runsInput: true, runsOutput: false, responsiblePID: 1396
+        )
+        let browser = AudioProcessInfo(pid: 2633, bundleID: "org.mozilla.firefox", runsInput: false, runsOutput: true, responsiblePID: 2633)
+        let t0 = ContinuousClock.now
+        watcher.ingest([service, browser], at: t0)
+        watcher.ingest([service, browser], at: t0.advanced(by: .seconds(3600)))
+        #expect(!yield.current.callActive)
+    }
+
+    @Test("the log names the app whose call slows the run")
+    func logNamesTheCaller() {
+        let sink = CapturingDiagnosticsSink()
+        let watcher = makeWatcher(CallYield(), FakeAudio())
+        watcher.runsChanged(decoding: true)
+        let zoom = AudioProcessInfo(pid: 300, bundleID: "us.zoom.xos", runsInput: true, runsOutput: true, responsiblePID: 300)
+        let t0 = ContinuousClock.now
+        ParolaLog.withSink(sink) {
+            watcher.ingest([zoom], at: t0)
+            watcher.ingest([zoom], at: t0.advanced(by: .seconds(3)))
+        }
+        let messages = sink.records.map(\.message.rendered)
+        #expect(messages.contains("file runs slow down: a call in us.zoom.xos"))
+    }
+
+    @Test("the log echoes a watched app's ID or one of Apple's own, never another app's")
+    func callerTokens() {
+        #expect(CallerToken(bundleID: "com.google.Chrome.helper").logToken == "com.google.Chrome")
+        #expect(CallerToken(bundleID: "com.apple.avconferenced").logToken == "com.apple.avconferenced")
+        #expect(CallerToken(bundleID: "org.example.Recorder").logToken == "unrecognized")
+        #expect(CallerToken(bundleID: nil).logToken == "unnamed")
     }
 
     @Test("the model shows a run slowed only while a call is on and a run decodes")

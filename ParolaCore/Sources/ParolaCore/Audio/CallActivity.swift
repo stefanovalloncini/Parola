@@ -90,13 +90,31 @@ public enum CallActivity {
         return reading
     }
 
-    /// Whether a process that isn't Parola's own records. FaceTime records through a daemon with no app to name, so any process counts.
-    public static func othersRecord(_ processes: [AudioProcessInfo], ownPID: Int32) -> Bool {
-        processes.contains { $0.runsInput && $0.pid != ownPID && $0.responsiblePID != ownPID }
+    /// An app other than Parola that records and plays at once: the process macOS holds responsible for it, and the bundle ID to name it by when one is known.
+    public struct Caller: Sendable, Equatable {
+        public var pid: Int32
+        public var bundleID: String?
+
+        public init(pid: Int32, bundleID: String?) {
+            self.pid = pid
+            self.bundleID = bundleID
+        }
+    }
+
+    /// The apps other than Parola that record and play at once, each process counted with the one responsible for it, so input in one helper and sound in another make one app. Input alone is no call: a system service can keep input running all day.
+    public static func callers(in processes: [AudioProcessInfo], ownPID: Int32) -> [Caller] {
+        let others = processes.filter { $0.pid != ownPID && $0.responsiblePID != ownPID }
+        let apps = Dictionary(grouping: others) { $0.responsiblePID ?? $0.pid }
+        return apps.keys.sorted().compactMap { app in
+            let members = apps[app] ?? []
+            guard members.contains(where: \.runsInput), members.contains(where: \.runsOutput) else { return nil }
+            let name = members.first { $0.pid == app }?.bundleID ?? members.first(where: \.runsInput)?.bundleID
+            return Caller(pid: app, bundleID: name)
+        }
     }
 }
 
-/// Whether another app has held the microphone long enough to be on a call: on after `CallActivity.settle`, off after `CallActivity.grace` without it.
+/// Whether another app has been in a call long enough to slow file runs: on after `CallActivity.settle` of recording and playing, off after `CallActivity.grace` without.
 public struct SharedMicrophone: Sendable {
     public private(set) var inUse = false
     private var flippingSince: ContinuousClock.Instant?
@@ -109,8 +127,8 @@ public struct SharedMicrophone: Sendable {
     public var nextDeadline: ContinuousClock.Instant? { flippingSince?.advanced(by: wait) }
 
     /// True when `inUse` flipped.
-    public mutating func update(othersRecord: Bool, at now: ContinuousClock.Instant) -> Bool {
-        guard othersRecord != inUse else {
+    public mutating func update(othersInCall: Bool, at now: ContinuousClock.Instant) -> Bool {
+        guard othersInCall != inUse else {
             flippingSince = nil
             return false
         }
@@ -119,7 +137,7 @@ public struct SharedMicrophone: Sendable {
             flippingSince = since
             return false
         }
-        inUse = othersRecord
+        inUse = othersInCall
         flippingSince = nil
         return true
     }

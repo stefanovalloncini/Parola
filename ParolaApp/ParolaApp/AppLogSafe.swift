@@ -106,3 +106,15 @@ struct WatchedAppToken: LogSafe {
         MeetingDetector.displayName(forWatched: bundleID) != nil ? bundleID : "unrecognized"
     }
 }
+
+/// The app whose call slows file runs: the watched ID that covers it or one of Apple's own IDs; any other app reads as unrecognized, one with no bundle ID as unnamed.
+struct CallerToken: LogSafe {
+    let bundleID: String?
+
+    var logToken: String {
+        guard let bundleID else { return "unnamed" }
+        if let watched = CallActivity.watchedID(covering: bundleID, in: MeetingDetector.watchedIDs) { return watched }
+        let apple = #"^com\.apple\.[A-Za-z0-9.-]{1,100}$"#
+        return bundleID.range(of: apple, options: .regularExpression) != nil ? bundleID : "unrecognized"
+    }
+}

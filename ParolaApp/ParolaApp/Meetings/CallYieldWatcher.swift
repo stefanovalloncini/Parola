@@ -1,7 +1,7 @@
 import Foundation
 import ParolaCore
 
-/// Tells `CallYield` when another app has the microphone, and listens to Core Audio only while a long file run decodes. Nothing here polls.
+/// Tells `CallYield` when another app is in a call, and listens to Core Audio only while a long file run decodes. Nothing here polls.
 @MainActor
 final class CallYieldWatcher {
     typealias Observe = (DispatchQueue, @escaping @Sendable () -> Void) -> @Sendable () -> Void
@@ -58,10 +58,11 @@ final class CallYieldWatcher {
 
     func ingest(_ processes: [AudioProcessInfo], at now: ContinuousClock.Instant, session: Int? = nil) {
         guard stopObserving != nil, session == nil || session == self.session else { return }
-        let others = CallActivity.othersRecord(processes, ownPID: ownPID)
-        if microphone.update(othersRecord: others, at: now) {
+        let callers = CallActivity.callers(in: processes, ownPID: ownPID)
+        if microphone.update(othersInCall: !callers.isEmpty, at: now) {
             if microphone.inUse {
-                ParolaLog.notice(.audioCapture, "file runs slow down: another app has the microphone")
+                let apps = TokenList(callers.map { CallerToken(bundleID: $0.bundleID) })
+                ParolaLog.notice(.audioCapture, "file runs slow down: a call in \(apps)")
             } else {
                 ParolaLog.notice(.audioCapture, "file runs back to full speed")
             }

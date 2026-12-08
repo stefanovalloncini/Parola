@@ -103,23 +103,81 @@ struct CallYieldTests {
     }
 
     #if os(macOS)
-    @Test("another process recording counts; Parola's own and its helpers' don't, nor one that only plays")
-    func othersRecord() {
-        let own: Int32 = 100
-        let parola = AudioProcessInfo(pid: own, bundleID: "app.parola.ParolaApp", runsInput: true, runsOutput: true)
-        let helper = AudioProcessInfo(pid: 101, bundleID: nil, runsInput: true, runsOutput: false, responsiblePID: own)
-        let player = AudioProcessInfo(pid: 102, bundleID: "com.apple.Music", runsInput: false, runsOutput: true)
-        let daemon = AudioProcessInfo(pid: 103, bundleID: nil, runsInput: true, runsOutput: true, responsiblePID: 103)
-        #expect(!CallActivity.othersRecord([parola, helper, player], ownPID: own))
-        #expect(CallActivity.othersRecord([parola, daemon], ownPID: own), "FaceTime's daemon names no app")
+    private static let own: Int32 = 100
+
+    private func slows(_ processes: [AudioProcessInfo], for seconds: Int = 30) -> Bool {
+        var mic = SharedMicrophone()
+        let t0 = ContinuousClock.now
+        let call = !CallActivity.callers(in: processes, ownPID: Self.own).isEmpty
+        _ = mic.update(othersInCall: call, at: t0)
+        _ = mic.update(othersInCall: call, at: t0.advanced(by: .seconds(seconds)))
+        return mic.inUse
     }
 
-    @Test("the microphone is shared after 3 s held and stops being after 10 s let go; a blip either way changes nothing")
+    @Test("a system service that keeps input running and plays nothing never slows a run")
+    func listeningServiceIsNoCall() {
+        let nowPlaying = AudioProcessInfo(
+            pid: 1396, bundleID: "com.apple.MediaRemoteUIService", runsInput: true, runsOutput: false, responsiblePID: 1396
+        )
+        let browser = AudioProcessInfo(pid: 2633, bundleID: "org.mozilla.firefox", runsInput: false, runsOutput: true, responsiblePID: 2633)
+        #expect(!slows([nowPlaying, browser], for: 3600))
+    }
+
+    @Test("an app that records and plays for 3 s slows a run; for 2 s it doesn't")
+    func recordingAndPlayingIsACall() {
+        let zoom = AudioProcessInfo(pid: 300, bundleID: "us.zoom.xos", runsInput: true, runsOutput: true, responsiblePID: 300)
+        #expect(slows([zoom], for: 3))
+        #expect(!slows([zoom], for: 2))
+    }
+
+    @Test("an app or a browser tab that only records is no call, nor input in one app and sound in another")
+    func recordingAloneIsNoCall() {
+        let dictation = AudioProcessInfo(pid: 400, bundleID: "org.example.Dictation", runsInput: true, runsOutput: false, responsiblePID: 400)
+        let tab = AudioProcessInfo(pid: 401, bundleID: "com.google.Chrome.helper", runsInput: true, runsOutput: false, responsiblePID: 402)
+        let music = AudioProcessInfo(pid: 403, bundleID: "com.apple.Music", runsInput: false, runsOutput: true, responsiblePID: 403)
+        #expect(!slows([dictation]))
+        #expect(!slows([tab]))
+        #expect(!slows([dictation, music]))
+    }
+
+    @Test("one app's helpers that record and play make a call")
+    func helpersOfOneAppMakeACall() {
+        let input = AudioProcessInfo(pid: 401, bundleID: "com.google.Chrome.helper", runsInput: true, runsOutput: false, responsiblePID: 402)
+        let output = AudioProcessInfo(pid: 404, bundleID: "com.google.Chrome.helper", runsInput: false, runsOutput: true, responsiblePID: 402)
+        #expect(slows([input, output]))
+    }
+
+    @Test("FaceTime's daemon records and plays in one process, named or not")
+    func faceTimeIsACall() {
+        let daemon = AudioProcessInfo(pid: 955, bundleID: "com.apple.avconferenced", runsInput: true, runsOutput: true, responsiblePID: 955)
+        #expect(slows([daemon]))
+        let nameless = AudioProcessInfo(pid: 956, bundleID: nil, runsInput: true, runsOutput: true)
+        #expect(slows([nameless]))
+    }
+
+    @Test("a call is named after the app responsible for it when Core Audio lists that app, else after the process that records")
+    func callerNames() {
+        let input = AudioProcessInfo(pid: 401, bundleID: "com.google.Chrome.helper", runsInput: true, runsOutput: false, responsiblePID: 402)
+        let output = AudioProcessInfo(pid: 404, bundleID: "com.google.Chrome.helper.audio", runsInput: false, runsOutput: true, responsiblePID: 402)
+        let browser = AudioProcessInfo(pid: 402, bundleID: "com.google.Chrome", runsInput: false, runsOutput: false)
+        #expect(CallActivity.callers(in: [input, output, browser], ownPID: Self.own) == [CallActivity.Caller(pid: 402, bundleID: "com.google.Chrome")])
+        #expect(CallActivity.callers(in: [output, input], ownPID: Self.own) == [CallActivity.Caller(pid: 402, bundleID: "com.google.Chrome.helper")])
+    }
+
+    @Test("Parola's own recording and playing never slow a run, beside another app's sound")
+    func ownAudioIsNoCall() {
+        let parola = AudioProcessInfo(pid: Self.own, bundleID: "app.parola.ParolaApp", runsInput: true, runsOutput: true)
+        let helper = AudioProcessInfo(pid: 101, bundleID: nil, runsInput: true, runsOutput: false, responsiblePID: Self.own)
+        let music = AudioProcessInfo(pid: 102, bundleID: "com.apple.Music", runsInput: false, runsOutput: true)
+        #expect(!slows([parola, helper, music]))
+    }
+
+    @Test("another app's call counts after 3 s and stops counting 10 s after it ends; a blip either way changes nothing")
     func sharedMicrophoneSettles() {
         var mic = SharedMicrophone()
         let t0 = ContinuousClock.now
-        func flips(_ othersRecord: Bool, at seconds: Int) -> Bool {
-            mic.update(othersRecord: othersRecord, at: t0.advanced(by: .seconds(seconds)))
+        func flips(_ othersInCall: Bool, at seconds: Int) -> Bool {
+            mic.update(othersInCall: othersInCall, at: t0.advanced(by: .seconds(seconds)))
         }
         #expect(!flips(true, at: 0))
         #expect(mic.nextDeadline == t0.advanced(by: .seconds(3)))
