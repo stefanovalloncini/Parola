@@ -29,6 +29,8 @@ struct CLIEntryLoggingTests {
         #expect(transcribe.contains(
             #"guard !inputs.isEmpty else { throw usageError("At least one input file is required.") }"#
                 + #" if inputs.count == 1 { try requireOutputFolder(for: output) } try requireKnownModel(model)"#
+                + #" let store = libraryStore(at: library)"#
+                + #" let destination = saveToLibrary ? try await LibraryDestination.resolve(in: store, folder: folder) : nil"#
                 + #" ParolaLog.info(.cli, "transcribe started", [.count: .int(inputs.count)])"#
         ))
     }

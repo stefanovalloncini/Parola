@@ -157,7 +157,7 @@ An unknown `key:value`, or a token with an empty or unreadable value, is searche
 | `translate` | bool | Translate the speech to English instead of writing down what was said. Only engines whose `parola_list_engines` row reads `translate=true` accept it. |
 | `initial_prompt` | string | Words or proper nouns to bias decoding toward. Whisper truncates it internally to about 111 tokens, so keep it short. |
 | `output_path` | string | Absolute path to write the transcript to. Missing parent directories are created, and an existing file there is overwritten. A path nothing can be written to is refused before the audio is touched. |
-| `save` | bool | Also store the transcript in Parola's library. The entry keeps a copy of the source file. |
+| `save` | bool | Also store the transcript in Parola's library. The entry keeps a copy of the source file. On the command line this is `parola transcribe --save-to-library`. |
 | `folder` | string | With `save`, the library folder to file the entry in, as a path such as `Clients/Acme`. The folder must exist; folders are made in the app. |
 | `skip_duplicates` | bool | Return the existing entry's details instead of transcribing when the library already holds this exact file. Off by default. |
 

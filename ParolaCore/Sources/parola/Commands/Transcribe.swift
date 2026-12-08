@@ -80,13 +80,22 @@ struct Transcribe: AsyncParsableCommand {
     @Flag(name: .long, help: "Skip a file the library already holds instead of transcribing it again.")
     var skipDuplicates: Bool = false
 
-    @Option(name: .long, help: "Library folder to check for duplicates. Defaults to the app's library.")
+    @Option(name: .long, help: "Library folder to check for duplicates and, with --save-to-library, to save into. Defaults to the app's library.")
     var library: String?
+
+    @Flag(name: .long, help: "Also add the transcript and its audio to the library as an entry, as the app does with a file it transcribes, and print the entry's id on stderr. A file the library already holds gets a new entry unless --skip-duplicates skips it.")
+    var saveToLibrary: Bool = false
+
+    @Option(name: .long, help: "With --save-to-library, the library folder to file the entry in, as a path such as Clients/Acme. The folder has to exist; folders are made in the app.")
+    var folder: String?
 
     func validate() throws {
         try validateStream()
         try validateTracks()
         try export.validate(format: formatChoice)
+        if folder != nil, !saveToLibrary {
+            throw ValidationError("--folder files the transcript in the library, so it needs --save-to-library.")
+        }
         guard let translateTo else { return }
         guard let target = InstalledPairTranslator.target(translateTo), InstalledPairTranslator.isKnownLanguage(target) else {
             throw ValidationError("--translate-to needs a language code, such as en or it.")
@@ -104,8 +113,10 @@ struct Transcribe: AsyncParsableCommand {
         }
         if inputs.count == 1 { try requireOutputFolder(for: output) }
         try requireKnownModel(model)
+        let store = libraryStore(at: library)
+        let destination = saveToLibrary ? try await LibraryDestination.resolve(in: store, folder: folder) : nil
         ParolaLog.info(.cli, "transcribe started", [.count: .int(inputs.count)])
-        if tracks { return try await transcribeConversation() }
+        if tracks { return try await transcribeConversation(saving: destination) }
 
         let resolved = try inputs.map(Self.resolveInput)
         if resolved.count > 1, resolved.contains(where: { $0.isURL }) {
@@ -128,30 +139,32 @@ struct Transcribe: AsyncParsableCommand {
         }
 
         if resolved.count == 1, !resolved[0].isFolder {
-            try await transcribeSingle(input: resolved[0], options: opts)
+            try await transcribeSingle(input: resolved[0], options: opts, store: store, saving: destination)
         } else {
             if stream { throw usageError("--stream shows one file as it is decoded, and a folder holds several.") }
             try ParolaCLI.features.require(.batch)
             let files = try batchFiles(resolved)
-            let kept = Set(await keepingNewFiles(files.map(\.source)))
-            let fresh = files.filter { kept.contains($0.source) }
+            let kept = await keepingNewFiles(files.map(\.source), in: store)
+            let fresh = files.filter { kept[$0.source] != nil }
             guard !fresh.isEmpty else { return }
-            try await transcribeBatch(fresh, options: opts, queue: BatchQueue(features: ParolaCLI.features))
+            try await transcribeBatch(
+                fresh, options: opts, queue: BatchQueue(features: ParolaCLI.features),
+                digests: kept.compactMapValues { $0 }, saving: destination
+            )
         }
     }
 
     /// Prints the notice for every file the library already holds, and drops them when
-    /// `--skip-duplicates` says to.
-    private func keepingNewFiles(_ urls: [URL]) async -> [URL] {
-        let lookups = await DuplicateNotice.lookups(for: urls, in: libraryStore(at: library))
-        var kept: [URL] = []
+    /// `--skip-duplicates` says to. Each file kept comes with its digest, when it could be read, for a save to reuse.
+    private func keepingNewFiles(_ urls: [URL], in store: LibraryStore) async -> [URL: String?] {
+        let lookups = await DuplicateNotice.lookups(for: urls, in: store)
+        var kept: [URL: String?] = [:]
         for (url, lookup) in zip(urls, lookups) {
-            guard let existing = lookup.entry else {
-                kept.append(url)
-                continue
+            if let existing = lookup.entry {
+                stderr(DuplicateNotice.text(for: existing, skipping: skipDuplicates))
+                if skipDuplicates { continue }
             }
-            stderr(DuplicateNotice.text(for: existing, skipping: skipDuplicates))
-            if !skipDuplicates { kept.append(url) }
+            kept[url] = .some(lookup.digest)
         }
         return kept
     }
@@ -181,10 +194,17 @@ struct Transcribe: AsyncParsableCommand {
         return isDirectory.boolValue && !Self.isPackage(url) ? .folder(url) : .file(url)
     }
 
-    private func transcribeSingle(input: ResolvedInput, options: TranscriptionOptions) async throws {
+    func transcribeSingle(
+        input: ResolvedInput, options: TranscriptionOptions, session: TranscriptionSession = TranscriptionSession(),
+        store: LibraryStore, saving destination: LibraryDestination?
+    ) async throws {
         let emitter = MCPProgressEmitter(enabled: mcp)
 
-        if case .file(let url) = input, await keepingNewFiles([url]).isEmpty { return }
+        var digest: String?
+        if case .file(let url) = input {
+            guard let kept = await keepingNewFiles([url], in: store)[url] else { return }
+            digest = kept
+        }
 
         if case .youtube(let url) = input, preferExistingSubs {
             stderr("Fetching captions from \(url.absoluteString)…")
@@ -196,13 +216,13 @@ struct Transcribe: AsyncParsableCommand {
                 throw addingYtDlpUpdateHint(to: error)
             }
             let (transcript, translationNote) = await translatingIfAsked(TranscriptPostProcessor.orthographyOnly.apply(captions.transcript))
-            try emitTranscript(
-                transcript, sourceURL: url, entrySource: input.entrySource, notes: [translationNote], emitter: emitter
+            try await emitTranscript(
+                transcript, sourceURL: url, entrySource: input.entrySource, notes: [translationNote], saving: destination,
+                emitter: emitter
             )
             return
         }
 
-        let session = TranscriptionSession()
         let modelName = options.model ?? "model"
         if verbose { stderr("Loading model \(modelName)…") }
         emitter.progress(.loading, detail: modelName)
@@ -269,9 +289,9 @@ struct Transcribe: AsyncParsableCommand {
         warnIfSpeakersSkipped(transcript)
         warnIfAudioSkipped(transcript)
         reportTiming(transcript)
-        try emitTranscript(
+        try await emitTranscript(
             transcript, sourceURL: sourceURL, entrySource: input.entrySource, title: link?.title,
-            notes: [translationNote], emitter: emitter
+            notes: [translationNote], digest: digest, saving: destination, emitter: emitter
         )
     }
 
@@ -352,16 +372,30 @@ struct Transcribe: AsyncParsableCommand {
         title: String? = nil,
         conversationSpeakers: [String]? = nil,
         notes: [TranslationNote?] = [],
+        digest: String? = nil,
+        consumesAudio: Bool = false,
+        saving destination: LibraryDestination? = nil,
         emitter: MCPProgressEmitter
-    ) throws {
+    ) async throws {
         let notes = notes.compactMap { $0 }
         if !mcp { notes.forEach(report) }
         let exporter = Exporters.exporter(for: exportSpec(translated: transcript.translation != nil))
         emitter.progress(.exporting, detail: format.rawValue)
+        let audio = FileManager.default.fileExists(atPath: sourceURL.path) ? sourceURL : nil
+        let addToLibrary = destination.map { destination in
+            { @Sendable () async throws -> LibraryEntry in
+                try await destination.save(
+                    transcript, audio: audio, digest: digest, title: title, source: entrySource,
+                    consumesAudio: consumesAudio, conversationSpeakers: conversationSpeakers
+                )
+            }
+        }
 
         if mcp {
             let rendered = try exporter.renderText(transcript)
-            emitter.result(text: rendered, notes: notes.map(\.message))
+            var resultNotes = notes.map(\.message)
+            if let addToLibrary { resultNotes.append(await LibraryDestination.note(for: addToLibrary)) }
+            emitter.result(text: rendered, notes: resultNotes)
         } else if let output {
             let outURL = URL(fileURLWithPath: output)
             let data = try exporter.render(transcript)
@@ -383,6 +417,14 @@ struct Transcribe: AsyncParsableCommand {
                 conversationSpeakers: conversationSpeakers
             )
             stderr("Saved bundle to \(bundle.path)")
+        }
+        if !mcp, let addToLibrary {
+            do {
+                stderr("Saved to the library as \(try await addToLibrary().id)")
+            } catch {
+                stderr("Error: saving to the library failed: \(error.localizedDescription)")
+                throw ExitCode.failure
+            }
         }
         emitter.progress(.finished, fraction: 1.0)
     }
@@ -419,7 +461,10 @@ struct Transcribe: AsyncParsableCommand {
         export.spec(for: format, translated: translated)
     }
 
-    func transcribeBatch(_ files: [BatchFile], options: TranscriptionOptions, queue: BatchQueue, bars: ProgressOutput = .standardError) async throws {
+    func transcribeBatch(
+        _ files: [BatchFile], options: TranscriptionOptions, queue: BatchQueue, bars: ProgressOutput = .standardError,
+        digests: [URL: String] = [:], saving destination: LibraryDestination? = nil
+    ) async throws {
         let outDirURL = outputDir.map { URL(fileURLWithPath: $0) }
         if let outDirURL {
             try FileManager.default.createDirectory(at: outDirURL, withIntermediateDirectories: true)
@@ -431,6 +476,7 @@ struct Transcribe: AsyncParsableCommand {
 
         let jobByID = Dictionary(uniqueKeysWithValues: jobs.map { ($0.id, $0) })
         let stages = StageProgress(duration: nil, bars: mcp ? nil : bars, emitter: MCPProgressEmitter(enabled: false))
+        var unsaved = 0
         for await event in events {
             switch event {
             case .started, .completed, .failed, .cancelled, .finished: stages.entered(nil)
@@ -449,6 +495,15 @@ struct Transcribe: AsyncParsableCommand {
                 try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try rendered.write(to: target, options: .atomic)
                 stderr("✓ \(job.url.lastPathComponent) → \(target.path)")
+                if let destination {
+                    do {
+                        let entry = try await destination.save(finished, audio: job.url, digest: digests[job.url], title: nil, source: .file)
+                        stderr("Saved to the library as \(entry.id)")
+                    } catch {
+                        unsaved += 1
+                        stderr("✘ \(job.url.lastPathComponent): saving to the library failed: \(error.localizedDescription)")
+                    }
+                }
                 warnIfLanguageAssumed(transcript)
                 warnIfSpeakersSkipped(transcript)
                 warnIfAudioSkipped(transcript)
@@ -463,6 +518,7 @@ struct Transcribe: AsyncParsableCommand {
                 if verbose { stderr("Batch done (\(jobs.count) files).") }
             }
         }
+        if unsaved > 0 { throw ExitCode.failure }
     }
 }
 
@@ -621,18 +677,19 @@ extension Transcribe {
     }
 
     /// Ctrl-C ends the process without running a `defer`, so the scratch folder has a cleanup of its own.
-    private func transcribeConversation() async throws {
+    private func transcribeConversation(saving destination: LibraryDestination?) async throws {
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(ConversationScratch.commandLinePrefix + UUID().uuidString)
         let cleanup = InterruptCleanup { try? FileManager.default.removeItem(at: scratch) }
         defer { cleanup.stop() }
-        try await transcribeConversation(session: TranscriptionSession(), scratch: scratch)
+        try await transcribeConversation(session: TranscriptionSession(), scratch: scratch, saving: destination)
     }
 
-    /// One transcript from one file per speaker, written as a single file's is; --save keeps the tracks' mix as its audio. A killed run's folder goes first.
-    func transcribeConversation(session: TranscriptionSession, scratch: URL) async throws {
+    /// One transcript from one file per speaker, written as a single file's is; --save and --save-to-library keep the
+    /// tracks' mix as its audio. A killed run's folder goes first.
+    func transcribeConversation(session: TranscriptionSession, scratch: URL, saving destination: LibraryDestination? = nil) async throws {
         defer { try? FileManager.default.removeItem(at: scratch) }
         await ConversationScratch.sweep(in: scratch.deletingLastPathComponent(), prefix: ConversationScratch.commandLinePrefix)
-        let mixdown = save == nil ? nil : scratch.appendingPathComponent("conversation.m4a")
+        let mixdown = save == nil && destination == nil ? nil : scratch.appendingPathComponent("conversation.m4a")
         var transcript = TranscriptPostProcessor.orthographyOnly.apply(try await conversation(session: session, mixdown: mixdown))
         if summarise {
             do {
@@ -646,10 +703,10 @@ extension Transcribe {
         warnIfLanguageAssumed(transcript)
         reportTiming(transcript)
         let urls = inputs.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath() }
-        try emitTranscript(
+        try await emitTranscript(
             transcript, sourceURL: mixdown ?? scratch, entrySource: .file, title: ConversationTracks.title(for: urls),
             conversationSpeakers: try conversationTracks(urls).map(\.speaker),
-            notes: [translationNote], emitter: MCPProgressEmitter(enabled: mcp)
+            notes: [translationNote], consumesAudio: save == nil, saving: destination, emitter: MCPProgressEmitter(enabled: mcp)
         )
     }
 }
