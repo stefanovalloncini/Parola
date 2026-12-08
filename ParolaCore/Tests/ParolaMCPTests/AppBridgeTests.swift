@@ -23,15 +23,17 @@ private final class FakeBridgeServer: Sendable {
 
     let directory: URL
     let token = UUID().uuidString
-    private let socketFD: Int32
     private let handler: @Sendable (Request) -> Reply
     private let received = OSAllocatedUnfairLock<[Request]>(initialState: [])
+    /// Closes the socket in its cancel handler, after the last accept, so a server that reuses the number gets no stray accept.
+    private let listener: any DispatchSourceRead
+    private let closed = DispatchSemaphore(value: 0)
 
     init(handler: @escaping @Sendable (Request) -> Reply) throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent("parola-fake-bridge-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         self.handler = handler
-        socketFD = socket(AF_INET, SOCK_STREAM, 0)
+        let socketFD = socket(AF_INET, SOCK_STREAM, 0)
         var addr = sockaddr_in()
         addr.sin_family = sa_family_t(AF_INET)
         addr.sin_port = 0
@@ -39,21 +41,24 @@ private final class FakeBridgeServer: Sendable {
         let bound = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(socketFD, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
-        guard bound == 0, listen(socketFD, 8) == 0 else { throw CocoaError(.fileWriteUnknown) }
+        guard bound == 0, listen(socketFD, 8) == 0 else {
+            close(socketFD)
+            throw CocoaError(.fileWriteUnknown)
+        }
+        _ = fcntl(socketFD, F_SETFL, fcntl(socketFD, F_GETFL) | O_NONBLOCK)
         var length = socklen_t(MemoryLayout<sockaddr_in>.size)
         _ = withUnsafeMutablePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(socketFD, $0, &length) }
         }
         try Data("\(Int(UInt16(bigEndian: addr.sin_port)))".utf8).write(to: directory.appendingPathComponent("bridge.port"))
         try Data(token.utf8).write(to: directory.appendingPathComponent("bridge.token"))
-        let listener = socketFD
-        Thread.detachNewThread { [self] in
-            while true {
-                let client = accept(listener, nil, nil)
-                guard client >= 0 else { return }
-                DispatchQueue.global().async { self.serve(client) }
-            }
+        listener = DispatchSource.makeReadSource(fileDescriptor: socketFD, queue: DispatchQueue(label: "fake-bridge"))
+        listener.setEventHandler { [self] in acceptPending(on: socketFD) }
+        listener.setCancelHandler { [closed] in
+            close(socketFD)
+            closed.signal()
         }
+        listener.resume()
     }
 
     var requests: [Request] { received.withLock { $0 } }
@@ -68,10 +73,22 @@ private final class FakeBridgeServer: Sendable {
         )
     }
 
+    /// Returns once the socket is closed, so the port refuses connections from here on.
     func stop() {
-        shutdown(socketFD, SHUT_RDWR)
-        close(socketFD)
+        listener.cancel()
+        closed.wait()
         try? FileManager.default.removeItem(at: directory)
+    }
+
+    private func acceptPending(on socketFD: Int32) {
+        while true {
+            let client = accept(socketFD, nil, nil)
+            guard client >= 0 else { return }
+            _ = fcntl(client, F_SETFL, fcntl(client, F_GETFL) & ~O_NONBLOCK)
+            var noSigpipe: Int32 = 1
+            _ = setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &noSigpipe, socklen_t(MemoryLayout<Int32>.size))
+            DispatchQueue.global().async { self.serve(client) }
+        }
     }
 
     private func serve(_ client: Int32) {
@@ -98,7 +115,15 @@ private final class FakeBridgeServer: Sendable {
             reply = String(decoding: (try? JSONSerialization.data(withJSONObject: body)) ?? Data(), as: UTF8.self) + "\n"
         }
         let bytes = Array(reply.utf8)
-        _ = bytes.withUnsafeBufferPointer { send(client, $0.baseAddress, $0.count, 0) }
+        bytes.withUnsafeBufferPointer { buffer in
+            guard let base = buffer.baseAddress else { return }
+            var sent = 0
+            while sent < buffer.count {
+                let n = send(client, base + sent, buffer.count - sent, 0)
+                guard n > 0 else { return }
+                sent += n
+            }
+        }
     }
 }
 
