@@ -568,6 +568,8 @@ enum DictationHotkey: Int, CaseIterable {
     }
 }
 
+// The keyboard-layout lookup asserts the main queue.
+@MainActor
 enum HotkeyDisplay {
     static func description(keyCode: Int, modifiers: NSEvent.ModifierFlags) -> String {
         let flags = modifiers.intersection(.deviceIndependentFlagsMask)

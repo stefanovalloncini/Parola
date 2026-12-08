@@ -48,7 +48,7 @@ extension AppModel {
     }
 
     /// The dictation key, then the mouse button and the cancel key when the user set them, then the ways to edit by voice.
-    nonisolated static func dictationShortcutEntries(
+    static func dictationShortcutEntries(
         keyCode: Int, modifiers: NSEvent.ModifierFlags, mouseButton: Int, cancelKeyCode: Int, cancelModifiers: NSEvent.ModifierFlags,
         editKeyCode: Int = DictationEditTrigger.noKey, editModifiers: NSEvent.ModifierFlags = [], bundle: Bundle = .main
     ) -> [ShortcutCatalog.Entry] {

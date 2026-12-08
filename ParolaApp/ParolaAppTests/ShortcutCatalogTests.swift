@@ -3,6 +3,7 @@ import Testing
 @testable import Parola
 import ParolaCore
 
+@MainActor
 @Suite("Shortcut catalog")
 struct ShortcutCatalogTests {
     @Test("catalog has at least four sections")
