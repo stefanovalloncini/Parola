@@ -34,7 +34,20 @@ struct BridgeTestModeGateTests {
         })
     }
 
-    @Test("a launch outside test mode refuses every test-area command before it validates or runs")
+    @Test("the handshake carries a summary for every command it lists, and for no other")
+    func handshakeSummarisesWhatItServes() async throws {
+        let rig = try makeRig(mode: .normal)
+        let reply = await rig.server.dispatch(id: "handshake", cmd: "_handshake", args: AutomationArgs())
+        guard case .object(let fields)? = reply.result, case .object(let summaries)? = fields["summaries"] else {
+            throw AutomationError.notFound(kind: "field", id: "summaries")
+        }
+
+        #expect(Set(summaries.keys) == (try await handshakeNames(rig.server)))
+        #expect(summaries["ping"] == .string("Liveness check; returns {pong: true}."))
+        #expect(summaries.values.allSatisfy { $0 != .string("") })
+    }
+
+
     func normalModeRefusesTestCommands() async throws {
         let rig = try makeRig(mode: .normal)
         let names = testAreaNames(of: rig.server)

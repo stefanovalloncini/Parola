@@ -21,10 +21,12 @@ extension ParolaAutomationServer {
                 kind: .sync,
                 handler: { _, ctx in
                     let names = ctx.server.servedCommandNames()
+                    let summaries = names.compactMap { name in ctx.server.command(named: name).map { (name, AutomationValue.string($0.summary)) } }
                     return .object([
                         "serverVersion": .int(ParolaAutomationServer.serverVersion),
                         "appVersion": .string(Parola.version),
                         "commands": .array(names.map { .string($0) }),
+                        "summaries": .object(Dictionary(uniqueKeysWithValues: summaries)),
                         "capabilities": .array(ctx.server.capabilities().map { .string($0) }),
                     ])
                 }
