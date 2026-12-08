@@ -315,6 +315,8 @@ final class AppModel {
     @ObservationIgnored var takeSwitchedInput: (takeID: Int, uid: String?)?
     /// The Mac's inputs as last read for the take's microphone menus.
     var takeInputDevices: [AudioInputDevice] = []
+    /// A read of the Mac's inputs for those menus is out; another asked for meanwhile isn't queued behind it.
+    @ObservationIgnored var takeInputsReading = false
     /// The take's Mac audio capture ended by itself; while the take still captures, your microphone records on. Lasts as long as the session.
     var takeMacAudioEnd: MacAudioEnd?
     /// The app an app-only take records had no sound when the take began; the take waits for its first. Lasts until it plays or the session ends.

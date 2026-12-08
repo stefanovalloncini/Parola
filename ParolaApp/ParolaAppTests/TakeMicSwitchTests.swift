@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import Testing
 @testable import Parola
 import ParolaCore
@@ -227,6 +228,30 @@ struct TakeMicSwitchTests {
         #expect(TakeRemote.warning(for: after, in: model) == nil)
         #expect(StageDeviceMenu.help(canChoose: model.takeCanSwitchMicrophone) == "Choose the microphone Parola records from")
         await model.discardTake()
+    }
+
+    @Test("reading the Mac's inputs again while a read is still out asks CoreAudio once")
+    func inputReadsDoNotPileUp() async throws {
+        let model = makeRecordingModel("switch-reads")
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let answer = DispatchSemaphore(value: 0)
+        model.inputDevicesLookup = {
+            calls.withLock { $0 += 1 }
+            _ = answer.wait(timeout: .now() + 10)
+            return [Self.builtIn]
+        }
+
+        model.refreshTakeInputDevices()
+        await waitUntil { calls.withLock { $0 } == 1 }
+        model.refreshTakeInputDevices()
+        model.refreshTakeInputDevices()
+        for _ in 0..<3 { answer.signal() }
+        await waitUntil { model.takeInputDevices == [Self.builtIn] }
+        await settle()
+        let asked = calls.withLock { $0 }
+        #expect(asked == 1)
+        model.refreshTakeInputDevices()
+        await waitUntil { calls.withLock { $0 } == 2 }
     }
 
     @Test("a take with no microphone has no menu and nothing to switch")

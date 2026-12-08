@@ -123,11 +123,14 @@ extension AppModel {
 
     /// Reads the Mac's inputs again, off the main thread, for the menus that list them during a take.
     func refreshTakeInputDevices() {
+        guard !takeInputsReading else { return }
+        takeInputsReading = true
         let lookup = inputDevicesLookup
         Task { [weak self] in
             let devices = await Self.askCoreAudio { lookup() }
-            guard let self, self.takeInputDevices != devices else { return }
-            self.takeInputDevices = devices
+            guard let self else { return }
+            self.takeInputsReading = false
+            if self.takeInputDevices != devices { self.takeInputDevices = devices }
         }
     }
 
