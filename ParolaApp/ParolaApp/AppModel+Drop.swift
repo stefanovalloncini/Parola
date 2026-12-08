@@ -75,13 +75,13 @@ extension AppModel {
 
     /// Files a script hands to the queue go in the way the Add to Queue half takes them: what isn't media is refused, and what the library holds is skipped.
     @discardableResult
-    func queueFiles(_ urls: [URL]) -> Task<Void, Never> {
+    func queueFiles(_ urls: [URL], choices: BatchJobChoices? = nil) -> Task<Void, Never> {
         let hasFFmpeg = hasFFmpeg
         return Task { [weak self] in
             let classification = await DroppedFiles.classifyOffMain(urls, hasFFmpeg: hasFFmpeg)
             guard let self else { return }
             noteRefusals(classification.refused)
-            addToQueue(urls: classification.all)
+            addToQueue(urls: classification.all, choices: choices)
             await awaitBatchImport()
         }
     }
@@ -191,7 +191,7 @@ extension AppModel {
 
     /// The Add to Queue half. A gated build has no queue to add to, so the files still get
     /// transcribed rather than landing on a failure pane.
-    func addToQueue(urls: [URL]) {
+    func addToQueue(urls: [URL], choices: BatchJobChoices? = nil) {
         let files = DroppedFiles.classify(urls, hasFFmpeg: hasFFmpeg)
         guard !files.isEmpty else { return }
         for url in files.subtitles { importSubtitle(fileURL: url) }
@@ -207,8 +207,9 @@ extension AppModel {
             transcribeNow(urls: files.media)
             return
         }
-        importBatchFiles(files.media, repeated: files.repeatedMedia)
-        offerConversation(for: files.media)
+        importBatchFiles(files.media, repeated: files.repeatedMedia, choices: choices)
+        // Combined into one conversation, the files would lose the choices they came with.
+        if choices == nil { offerConversation(for: files.media) }
         if !batchJobs.isEmpty { showBatchActivity() }
     }
 

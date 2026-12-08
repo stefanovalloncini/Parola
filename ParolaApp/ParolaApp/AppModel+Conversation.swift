@@ -196,7 +196,7 @@ extension AppModel {
 
     /// At launch: what a quit or a crash left behind of a conversation's mix. A queued job's folder stays, and so does one a run holds, in any process.
     func sweepConversationScratch() async {
-        let keeping = Set((batchJobs + deferredConversations).filter { $0.tracks != nil }.map { $0.url.deletingLastPathComponent().lastPathComponent })
+        let keeping = Set((batchJobs + deferredJobs).filter { $0.tracks != nil }.map { $0.url.deletingLastPathComponent().lastPathComponent })
         await ConversationScratch.sweep(in: conversationScratchRoot, prefix: ConversationScratch.appPrefix, keeping: keeping)
     }
 

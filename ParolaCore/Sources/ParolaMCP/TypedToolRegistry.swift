@@ -104,6 +104,13 @@ public struct TypedTool: Sendable {
 }
 
 public enum TypedToolRegistry {
+    private static let batchChoices: [TypedTool.Property] = [
+        .string("language", description: "Language code for these files (e.g. 'en'), or 'auto'."),
+        .string("model", description: "Id of a model installed on this Mac, for these files."),
+        .stringArray("exportFormats", description: "Export format ids (txt, srt, vtt, json, md, ...) written for these files in place of the queue's selection; empty writes none."),
+        .string("exportDir", description: "Absolute folder path these files' exports go to, in place of beside each file."),
+    ]
+
     /// The full top-20 list, in the order they appear in the v7-C spec.
     public static let all: [TypedTool] = [
         TypedTool(
@@ -142,15 +149,15 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_start_batch",
             bridgeCmd: "startBatch",
-            description: "Submit multiple files for batch transcription. Opens the app's Queue, unless a take is recording or its Stage is showing.",
-            properties: [.stringArray("paths", description: "Absolute file paths to enqueue.")],
+            description: "Submit multiple files for batch transcription. Opens the app's Queue, unless a take is recording or its Stage is showing. language, model, exportFormats and exportDir apply to these files only and leave the app's settings alone; files queued with any of them run on this Mac.",
+            properties: [.stringArray("paths", description: "Absolute file paths to enqueue.")] + batchChoices,
             required: ["paths"]
         ),
         TypedTool(
             name: "parola_add_batch_files",
             bridgeCmd: "addBatchFiles",
-            description: "Append files to the current batch queue without resetting it.",
-            properties: [.stringArray("paths", description: "Absolute file paths to enqueue.")],
+            description: "Append files to the current batch queue without resetting it. Takes the same per-file choices as parola_start_batch.",
+            properties: [.stringArray("paths", description: "Absolute file paths to enqueue.")] + batchChoices,
             required: ["paths"]
         ),
         TypedTool(

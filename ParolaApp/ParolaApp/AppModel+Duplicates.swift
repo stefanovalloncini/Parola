@@ -97,8 +97,9 @@ extension AppModel {
     }
 
     /// Batch imports never prompt. Unless the policy is Transcribe it again, files the library
-    /// already holds are dropped and counted, and the queue says how many.
-    func importBatchFiles(_ urls: [URL], repeated: Int = 0, showsActivity: Bool = true) {
+    /// already holds are dropped and counted, and the queue says how many. Files with their own
+    /// `choices` run on this Mac whatever service is picked for files.
+    func importBatchFiles(_ urls: [URL], repeated: Int = 0, showsActivity: Bool = true, choices: BatchJobChoices? = nil) {
         guard !urls.isEmpty else { return }
         batchDuplicatesSkipped = 0
         batchRepeatsSkipped = repeated
@@ -107,7 +108,7 @@ extension AppModel {
         let previous = batchImportTask
         let skipsDuplicates = duplicateImportPolicy.batchSkipsDuplicates
         let folders = urls.map { takeIntakeFolder(for: $0) ?? queueDefaultFolder }
-        let service = fileTranscriptionService?.id
+        let service = choices == nil ? fileTranscriptionService?.id : nil
         if skipsDuplicates {
             batchFilesBeingChecked += urls.count
             if showsActivity, features.isEnabled(.batch), !transcribeTaskRunning { showBatchActivity() }
@@ -129,11 +130,15 @@ extension AppModel {
                     skipped += 1
                     continue
                 }
-                keep.append(BatchJob(url: url, sourceDigest: lookup?.digest, folderID: folders[index]))
+                keep.append(BatchJob(url: url, sourceDigest: lookup?.digest, folderID: folders[index], model: choices?.model))
             }
             guard !Task.isCancelled else { return }
             if let service {
                 for job in keep { self.batchJobServices[job.id] = service }
+            }
+            if var choices {
+                choices.model = nil
+                for job in keep { self.batchJobChoices[job.id] = choices }
             }
             self.batchDuplicatesSkipped = skipped
             if keep.isEmpty {

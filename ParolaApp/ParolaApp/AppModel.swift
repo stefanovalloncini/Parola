@@ -1109,6 +1109,8 @@ final class AppModel {
     @ObservationIgnored var batchConversations: [BatchJob.ID: ConversationRun] = [:]
     /// The online service each queued file was set to when it was queued; a file without one runs on this Mac.
     var batchJobServices: [BatchJob.ID: UUID] = [:]
+    /// The language and exports each file queued over the automation bridge with its own choices runs with; such a file runs on this Mac.
+    var batchJobChoices: [BatchJob.ID: BatchJobChoices] = [:]
     /// The Multi-Track sheet's tracks while it is open.
     var conversationDraft: ConversationDraft?
     /// The files of the last intake that queued several, which the Queue offers to combine into one conversation.
@@ -1116,8 +1118,8 @@ final class AppModel {
     @ObservationIgnored var conversationScratchCleanup: Task<Void, Never>?
     /// The sheet's files read through their links, off the main thread.
     @ObservationIgnored var conversationFilesRead: Task<Void, Never>?
-    /// Conversations started while a run or a take held the foreground: each waits as the job it is, since its tracks aren't one file.
-    @ObservationIgnored var deferredConversations: [BatchJob] = [] {
+    /// Jobs queued while a run or a take held the foreground that wait as themselves: a conversation, whose tracks aren't one file, and a file with its own choices.
+    @ObservationIgnored var deferredJobs: [BatchJob] = [] {
         didSet { saveBatchQueueSnapshot() }
     }
     /// The folder conversations' mixes are written in while they run, and the one the launch sweep looks in.
@@ -3034,7 +3036,7 @@ final class AppModel {
         if !keepsTake {
             deferredArrivals = []
             deferredLinks = []
-            deferredConversations = []
+            deferredJobs = []
         }
         forgetIntakeFoldersOfStoppedWork()
         cancelAndTrack(&downloadTask)

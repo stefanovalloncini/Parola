@@ -312,10 +312,11 @@ extension AppModel {
         }
     }
 
-    /// A file waits as its URL, as any arrival does; a conversation's URL is a mix not yet written, so it waits as its job.
+    /// A file waits as its URL, as any arrival does; a conversation's URL is a mix not yet written, and a file's own choices go with its job, so those wait as their jobs.
     private func deferBatchJobs(_ jobs: [BatchJob]) {
-        deferredArrivals.append(contentsOf: jobs.filter { $0.tracks == nil }.map(\.url))
-        deferredConversations.append(contentsOf: jobs.filter { $0.tracks != nil })
+        let asJobs = { (job: BatchJob) in job.tracks != nil || self.batchJobChoices[job.id] != nil }
+        deferredArrivals.append(contentsOf: jobs.filter { !asJobs($0) }.map(\.url))
+        deferredJobs.append(contentsOf: jobs.filter(asJobs))
         if takeIsRunning { noteRunWaitsForTake() } else { noteArrivalWaitsForRun() }
     }
 
@@ -362,7 +363,7 @@ extension AppModel {
     }
 
     func drainDeferredArrivals() {
-        guard !deferredArrivals.isEmpty || !deferredLinks.isEmpty || !deferredReruns.isEmpty || !deferredConversations.isEmpty else { return }
+        guard !deferredArrivals.isEmpty || !deferredLinks.isEmpty || !deferredReruns.isEmpty || !deferredJobs.isEmpty else { return }
         let urls = deferredArrivals
         deferredArrivals = []
         let parolaURLs = urls.filter(DroppedFiles.isProject)
@@ -381,9 +382,9 @@ extension AppModel {
         for url in parolaURLs {
             Task { [weak self] in await self?.openProjectDocument(at: url) }
         }
-        let conversations = deferredConversations
-        deferredConversations = []
-        if !conversations.isEmpty { addBatchJobs(conversations, showsActivity: false) }
+        let waitingJobs = deferredJobs
+        deferredJobs = []
+        if !waitingJobs.isEmpty { addBatchJobs(waitingJobs, showsActivity: false) }
         drainDeferredReruns()
         let links = deferredLinks
         deferredLinks = []
@@ -404,11 +405,13 @@ extension AppModel {
     func saveBatchQueueSnapshot() {
         let restorable: Set<BatchJob.Status> = [.pending, .transcribing, .failed]
         let queued = batchJobs.filter { restorable.contains($0.status) && batchReruns[$0.id] == nil }
-        let saved = (queued + deferredConversations).map { job in
-            SavedQueueJob(
+        let saved = (queued + deferredJobs).map { job in
+            let choices = batchJobChoices[job.id]
+            return SavedQueueJob(
                 url: job.url, tracks: job.tracks, model: batchConversations[job.id]?.model ?? job.model,
-                language: batchConversations[job.id]?.language, title: batchConversations[job.id]?.title,
-                service: batchJobServices[job.id]
+                language: job.tracks == nil ? choices?.language : batchConversations[job.id]?.language,
+                title: batchConversations[job.id]?.title, service: batchJobServices[job.id],
+                exportFormats: choices?.exportFormats?.map(\.rawValue), exportFolder: choices?.exportFolder
             )
         }
         guard saved != lastSavedBatchQueue else { return }
@@ -439,6 +442,7 @@ extension AppModel {
             guard let tracks = saved.tracks else {
                 let job = BatchJob(url: saved.url, model: saved.model)
                 if let service = saved.service { batchJobServices[job.id] = service }
+                if let choices = saved.choices { batchJobChoices[job.id] = choices }
                 return job
             }
             let id = UUID()
@@ -590,8 +594,9 @@ extension AppModel {
         batchExports = [:]
         batchReruns = [:]
         batchJobServices = [:]
-        let waiting = Set(deferredConversations.map(\.id))
+        let waiting = Set(deferredJobs.map(\.id))
         batchConversations = batchConversations.filter { waiting.contains($0.key) }
+        batchJobChoices = batchJobChoices.filter { waiting.contains($0.key) }
         conversationOffer = nil
         selectedBatchJobID = nil
         batchDuplicatesSkipped = 0
@@ -664,6 +669,8 @@ extension AppModel {
         let kept = Set(batchJobs.map(\.id))
         batchExports = batchExports.filter { kept.contains($0.key) }
         batchJobServices = batchJobServices.filter { kept.contains($0.key) }
+        let waiting = Set(deferredJobs.map(\.id))
+        batchJobChoices = batchJobChoices.filter { kept.contains($0.key) || waiting.contains($0.key) }
         if let selected = selectedBatchJobID, !batchJobs.contains(where: { $0.id == selected }) {
             selectedBatchJobID = batchJobs.first?.id
         }
@@ -739,8 +746,32 @@ struct SavedQueueJob: Codable, Equatable {
     var url: URL
     var tracks: [ConversationTrack]?
     var model: String?
+    /// A conversation's language, nil for Auto; a file queued with its own choices keeps its language here, "" for Auto.
     var language: String?
     var title: String?
     /// The online service the file was set to, by its id in AI Services.
     var service: UUID?
+    var exportFormats: [String]?
+    var exportFolder: URL?
+
+    /// The choices a file was queued with; the model goes back on the job itself.
+    var choices: BatchJobChoices? {
+        guard tracks == nil, language != nil || exportFormats != nil || exportFolder != nil else { return nil }
+        return BatchJobChoices(
+            language: language, exportFormats: exportFormats?.compactMap(ExportFormat.init(rawValue:)), exportFolder: exportFolder
+        )
+    }
+}
+
+/// What a file queued over the automation bridge runs and exports with in place of the settings; a nil field keeps the setting.
+struct BatchJobChoices: Equatable, Sendable {
+    /// A language code, or "" for Auto.
+    var language: String?
+    var model: String?
+    var exportFormats: [ExportFormat]?
+    var exportFolder: URL?
+
+    var languageForRun: String? {
+        language.flatMap { $0.isEmpty ? nil : $0 }
+    }
 }

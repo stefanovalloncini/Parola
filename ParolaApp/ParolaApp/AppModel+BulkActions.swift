@@ -79,8 +79,10 @@ extension AppModel {
     }
 
     /// A re-run of a meeting's stereo take labels your side and reads the engine's mono mix, as the single Transcribe Again does.
+    /// A file queued with its own choices runs on this Mac, in its own language.
     func batchJobInput(for job: BatchJob, options queued: TranscriptionOptions) async throws -> BatchJobInput {
-        if job.tracks == nil, batchReruns[job.id] == nil, let cloud = batchCloudTarget(for: job.id) {
+        let choices = job.tracks == nil && batchReruns[job.id] == nil ? batchJobChoices[job.id] : nil
+        if job.tracks == nil, batchReruns[job.id] == nil, choices == nil, let cloud = batchCloudTarget(for: job.id) {
             let options = makeOptions(
                 task: translate ? .translate : .transcribe, model: queued.model ?? selectedModel, language: queued.language, cloud: cloud
             )
@@ -96,6 +98,7 @@ extension AppModel {
         ) {
             options = makeOptions(task: translate ? .translate : .transcribe, model: chosen, language: options.language)
         }
+        if let choices, choices.language != nil { options.language = choices.languageForRun }
         if job.tracks != nil {
             let input = conversationInput(for: job, options: options)
             batchRunModel = input.options.model

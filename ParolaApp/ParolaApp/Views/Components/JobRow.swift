@@ -127,6 +127,8 @@ struct JobRow: View, Equatable {
     let modelID: String?
     /// The online service the file's audio goes to, in place of a model.
     let serviceName: String?
+    /// The language and exports the file was queued with, in place of the settings.
+    let choices: BatchJobChoices?
 
     // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".
     @Environment(AppModel.self) private var model: AppModel?
@@ -138,7 +140,8 @@ struct JobRow: View, Equatable {
     @State private var ownHover = false
 
     init(
-        job: BatchJob, isSelected: Bool = false, cancel: JobCancelAction? = nil, exports: BatchJobExports? = nil, serviceName: String? = nil
+        job: BatchJob, isSelected: Bool = false, cancel: JobCancelAction? = nil, exports: BatchJobExports? = nil, serviceName: String? = nil,
+        choices: BatchJobChoices? = nil
     ) {
         self.id = job.id
         self.url = job.url
@@ -152,13 +155,14 @@ struct JobRow: View, Equatable {
         self.trackCount = job.tracks?.count
         self.modelID = job.model
         self.serviceName = serviceName
+        self.choices = choices
     }
 
     nonisolated static func == (lhs: JobRow, rhs: JobRow) -> Bool {
         lhs.id == rhs.id && lhs.url == rhs.url && lhs.status == rhs.status && lhs.error == rhs.error
             && lhs.segmentCount == rhs.segmentCount && lhs.isSelected == rhs.isSelected && lhs.cancel == rhs.cancel
             && lhs.folderID == rhs.folderID && lhs.exports == rhs.exports && lhs.trackCount == rhs.trackCount
-            && lhs.modelID == rhs.modelID && lhs.serviceName == rhs.serviceName
+            && lhs.modelID == rhs.modelID && lhs.serviceName == rhs.serviceName && lhs.choices == rhs.choices
     }
 
     private var exportFailure: String? {
@@ -226,6 +230,8 @@ struct JobRow: View, Equatable {
         } else if let modelID {
             text += ", " + AppModel.modelLabel(modelID)
         }
+        if let language = choices?.language { text += ", " + Self.languageLabel(language) }
+        if status != .done, let exportsLabel = choices.flatMap(Self.exportsLabel) { text += ", " + exportsLabel }
         guard exportFailure == nil, let exports, let files = QueueOutcome.besideFile(exports) else { return text }
         return "\(text), \(files)"
     }
@@ -266,7 +272,33 @@ struct JobRow: View, Equatable {
                 tag(DS.Symbol.speechModel, AppModel.modelLabel(modelID))
                     .help("Model")
             }
+            if let language = choices?.language {
+                tag("character.bubble", Self.languageLabel(language))
+                    .help("Language")
+            }
+            if status != .done, let choices, let exportsLabel = Self.exportsLabel(choices) {
+                tag("square.and.arrow.up", exportsLabel)
+                    .help(Self.exportsHelp(choices))
+            }
         }
+    }
+
+    static func languageLabel(_ code: String) -> String {
+        code.isEmpty ? String(localized: "Auto-detect") : SupportedLanguages.displayName(for: code)
+    }
+
+    /// The formats a file writes, or where it writes the queue's when only the folder was chosen.
+    static func exportsLabel(_ choices: BatchJobChoices) -> String? {
+        if let formats = choices.exportFormats {
+            guard !formats.isEmpty else { return String(localized: "No exports") }
+            return formats.map { $0.rawValue.uppercased() }.joined(separator: ", ")
+        }
+        return choices.exportFolder?.lastPathComponent
+    }
+
+    static func exportsHelp(_ choices: BatchJobChoices) -> String {
+        guard let folder = choices.exportFolder else { return String(localized: "Exports go next to the file") }
+        return String(localized: "Exports go to \(folder.path)")
     }
 
     @ViewBuilder

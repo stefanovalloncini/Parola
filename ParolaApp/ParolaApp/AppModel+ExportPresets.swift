@@ -161,6 +161,12 @@ extension AppModel {
         batchExportPresetIDs.compactMap { id in exportPresets.first { $0.id == id } }
     }
 
+    /// The format's own preset as the library keeps it, with any change made to it in Settings.
+    func formatPreset(for format: ExportFormat) -> ExportPreset {
+        let builtIn = ExportPreset.formatPreset(for: format)
+        return exportPreset(id: builtIn.id) ?? builtIn
+    }
+
     func toggleBatchExportPreset(_ id: UUID) {
         setBatchExportPreset(id, selected: !batchExportPresetIDs.contains(id))
     }

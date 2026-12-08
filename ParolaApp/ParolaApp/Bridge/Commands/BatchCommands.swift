@@ -1,4 +1,5 @@
 import Foundation
+import ParolaCore
 
 extension ParolaAutomationServer {
     func batchCommands() -> [AutomationCommand] {
@@ -6,16 +7,18 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "startBatch",
                 area: .batch,
-                summary: "Queues the given files the way the drop zone's Add to Queue half does: what isn't audio or video is refused with a notice, and files the library already holds are skipped unless the duplicate policy is Transcribe it again.",
+                summary: "Queues the given files the way the drop zone's Add to Queue half does: what isn't audio or video is refused with a notice, and files the library already holds are skipped unless the duplicate policy is Transcribe it again. A language, model or export choice applies to these files alone, and they run on this Mac.",
                 kind: .mutating,
                 args: [
                     .init(name: "paths", kind: .stringArray, required: true, summary: "Absolute paths to input files"),
-                ],
-                asksFirst: { args, _ in .firstFile(of: "paths", in: args) },
+                ] + Self.batchChoiceArgs,
+                asksFirst: { args, _ in .firstFile(of: "paths", in: args) ?? .file(named: "exportDir", in: args) },
                 handler: { args, ctx in
                     try ctx.require(.batch)
+                    let choices = try Self.batchJobChoices(args, model: ctx.model)
                     let urls = try resolveExistingPaths(args)
-                    await ctx.model.queueFiles(urls).value
+                    try Self.checkExportFolder(choices)
+                    await ctx.model.queueFiles(urls, choices: choices).value
                     return .object(["started": .bool(true), "count": .int(urls.count)])
                 }
             ),
@@ -23,16 +26,18 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "addBatchFiles",
                 area: .batch,
-                summary: "Adds files to the running or pending batch, through the same intake as startBatch.",
+                summary: "Adds files to the running or pending batch, through the same intake as startBatch, with the same per-file choices.",
                 kind: .mutating,
                 args: [
                     .init(name: "paths", kind: .stringArray, required: true, summary: "Absolute paths to input files"),
-                ],
-                asksFirst: { args, _ in .firstFile(of: "paths", in: args) },
+                ] + Self.batchChoiceArgs,
+                asksFirst: { args, _ in .firstFile(of: "paths", in: args) ?? .file(named: "exportDir", in: args) },
                 handler: { args, ctx in
                     try ctx.require(.batch)
+                    let choices = try Self.batchJobChoices(args, model: ctx.model)
                     let urls = try resolveExistingPaths(args)
-                    await ctx.model.queueFiles(urls).value
+                    try Self.checkExportFolder(choices)
+                    await ctx.model.queueFiles(urls, choices: choices).value
                     return .object(["added": .int(urls.count)])
                 }
             ),
@@ -155,25 +160,10 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "getBatchJobs",
                 area: .batch,
-                summary: "Returns the current batch jobs, with the running job's stage and the files each finished job exported.",
+                summary: "Returns the current batch jobs, with the running job's stage, the choices a file was queued with and the files each finished job exported.",
                 kind: .sync,
                 handler: { _, ctx in
-                    .array(ctx.model.batchJobs.map { job in
-                        .object([
-                            "id": .string(job.id.uuidString),
-                            "url": .string(job.url.path),
-                            "status": .string(job.status.rawValue),
-                            "progress": .double(ctx.model.batchProgress.fraction(for: job.id)),
-                            "stage": job.status == .transcribing
-                                ? ctx.model.batchProgress.stage(for: job.id).map { .string(Self.stageName($0)) } ?? .null
-                                : .null,
-                            "error": .string(job.error ?? ""),
-                            "hasTranscript": .bool(job.transcript != nil || job.entryID != nil),
-                            "entryID": job.entryID.map(AutomationValue.string) ?? .null,
-                            "exported": .array((ctx.model.batchExports[job.id]?.written ?? []).map { .string($0.path) }),
-                            "exportFailures": .array((ctx.model.batchExports[job.id]?.failedExtensions ?? []).map(AutomationValue.string)),
-                        ])
-                    })
+                    .array(ctx.model.batchJobs.map { Self.batchJobValue($0, in: ctx.model) })
                 }
             ),
 
@@ -196,6 +186,89 @@ extension ParolaAutomationServer {
                 }
             ),
         ]
+    }
+}
+
+extension ParolaAutomationServer {
+    static let batchChoiceArgs: [AutomationCommand.Argument] = [
+        .init(name: "language", kind: .string(), required: false, summary: "For these files only: a language code the language picker lists, or auto (an empty string also means Auto)"),
+        .init(name: "model", kind: .string(), required: false, summary: "For these files only: the id of a model installed on this Mac"),
+        .init(name: "exportFormats", kind: .stringArray, required: false, summary: "For these files only: the formats to write in place of the queue's export selection; empty writes none"),
+        .init(name: "exportDir", kind: .string(), required: false, summary: "For these files only: absolute path of the folder their exports go to, in place of beside each file"),
+    ]
+
+    /// Every value is checked before anything is queued, and a wrong one names what would have been taken.
+    @MainActor
+    static func batchJobChoices(_ args: AutomationArgs, model: AppModel) throws -> BatchJobChoices? {
+        var choices = BatchJobChoices()
+        if case .string(let raw)? = args.rawValue("language") {
+            let code = raw == "auto" ? "" : raw
+            let known = WhisperLanguages.codes.union(SupportedLanguages.codes).union(model.appleSpeechLanguageCodes ?? [])
+            guard code.isEmpty || known.contains(code) else {
+                throw AutomationError.invalidArgs(
+                    field: "language", reason: "unknown language '\(raw)'; use auto or one of: \(known.sorted().joined(separator: ", "))"
+                )
+            }
+            choices.language = code
+        }
+        if let id = try args.optionalString("model") {
+            let installed = model.transcribeAgainModels.map(\.id)
+            guard installed.contains(id) else {
+                let allowed = installed.isEmpty ? "no model is installed on this Mac" : "installed on this Mac: \(installed.joined(separator: ", "))"
+                throw AutomationError.invalidArgs(field: "model", reason: "'\(id)' is not a model installed on this Mac; \(allowed)")
+            }
+            choices.model = id
+        }
+        if let names = try args.optionalStringArray("exportFormats") {
+            var formats: [ExportFormat] = []
+            for name in names {
+                guard let format = ExportFormat(rawValue: name) else {
+                    let known = ExportFormat.allCases.map(\.rawValue).joined(separator: ", ")
+                    throw AutomationError.invalidArgs(field: "exportFormats", reason: "unknown format '\(name)'; the batch export knows: \(known)")
+                }
+                if !formats.contains(format) { formats.append(format) }
+            }
+            choices.exportFormats = formats
+        }
+        if let path = try args.optionalString("exportDir") {
+            guard path.hasPrefix("/") else {
+                throw AutomationError.invalidArgs(field: "exportDir", reason: "must be an absolute path")
+            }
+            choices.exportFolder = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+        }
+        return choices == BatchJobChoices() ? nil : choices
+    }
+
+    /// After the question, like every look at a path the caller names; a folder that isn't there yet is made by the first export.
+    static func checkExportFolder(_ choices: BatchJobChoices?) throws {
+        guard let folder = choices?.exportFolder else { return }
+        var isFolder: ObjCBool = false
+        guard !FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder) || isFolder.boolValue else {
+            throw AutomationError.invalidArgs(field: "exportDir", reason: "\(folder.path) is a file, not a folder")
+        }
+    }
+
+    @MainActor
+    static func batchJobValue(_ job: BatchJob, in model: AppModel) -> AutomationValue {
+        let choices = model.batchJobChoices[job.id]
+        return .object([
+            "id": .string(job.id.uuidString),
+            "url": .string(job.url.path),
+            "status": .string(job.status.rawValue),
+            "progress": .double(model.batchProgress.fraction(for: job.id)),
+            "stage": job.status == .transcribing
+                ? model.batchProgress.stage(for: job.id).map { .string(stageName($0)) } ?? .null
+                : .null,
+            "error": .string(job.error ?? ""),
+            "hasTranscript": .bool(job.transcript != nil || job.entryID != nil),
+            "entryID": job.entryID.map(AutomationValue.string) ?? .null,
+            "exported": .array((model.batchExports[job.id]?.written ?? []).map { .string($0.path) }),
+            "exportFailures": .array((model.batchExports[job.id]?.failedExtensions ?? []).map(AutomationValue.string)),
+            "model": job.model.map(AutomationValue.string) ?? .null,
+            "language": choices?.language.map { .string($0.isEmpty ? "auto" : $0) } ?? .null,
+            "exportFormats": choices?.exportFormats.map { .array($0.map { .string($0.rawValue) }) } ?? .null,
+            "exportDir": choices?.exportFolder.map { .string($0.path) } ?? .null,
+        ])
     }
 }
 

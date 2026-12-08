@@ -397,11 +397,15 @@ extension AppModel {
 
     /// Where each file's sidecars landed, which is not always `<stem>.<ext>`.
     private func writeBatchSidecars(_ landing: RunLanding) -> Task<[ExportJobResult], Never>? {
-        guard let jobID = landing.batchJobID, let source = landing.sidecarsBeside ?? landing.audioSource,
-              let sidecars = writeSidecars(
-                  landing.transcript, presets: batchExportPresets, source: SidecarSource(besideFile: source)
-              )
-        else { return nil }
+        guard let jobID = landing.batchJobID, let source = landing.sidecarsBeside ?? landing.audioSource else { return nil }
+        let choices = batchJobChoices[jobID]
+        var sidecarSource = SidecarSource(besideFile: source)
+        if let folder = choices?.exportFolder {
+            sidecarSource.directory = folder
+            sidecarSource.createsDirectory = true
+        }
+        let presets = choices?.exportFormats.map { $0.map(formatPreset(for:)) } ?? batchExportPresets
+        guard let sidecars = writeSidecars(landing.transcript, presets: presets, source: sidecarSource) else { return nil }
         return Task { [weak self] in
             let results = await sidecars.value
             self?.batchExports[jobID] = BatchJobExports(results)

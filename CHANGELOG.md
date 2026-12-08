@@ -62,6 +62,9 @@
 - Settings ▸ MCP & Automation can install a `parola` command in `~/.local/bin` that runs the tool inside the app, so it updates with the app. The row says whether that folder is on your PATH, and Remove takes the command away.
 - `parola transcribe` shows how far a file has got while it is transcribed, when the file's length is known. In a log or a pipe, every progress bar prints a line at each 10 % instead of redrawing one line, and under `--mcp` the `transcribing` events carry a `fraction`.
 
+### Automation
+- The automation bridge's `startBatch` and `addBatchFiles` take a language, a model, export formats and an export folder for the files of that call, and leave your settings alone. Those files run on this Mac, and their Queue rows show the choices.
+
 ### Fixed
 - Scrolling a transcript is smoother.
 - Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.

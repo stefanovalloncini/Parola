@@ -150,7 +150,8 @@ struct JobList<Top: View>: View {
     private func jobRow(_ job: BatchJob) -> some View {
         JobRow(
             job: job, isSelected: selection.contains(job.id), cancel: .oneJob(status: job.status),
-            exports: job.status == .done ? model.batchExports[job.id] : nil, serviceName: model.batchJobServiceName(job.id)
+            exports: job.status == .done ? model.batchExports[job.id] : nil, serviceName: model.batchJobServiceName(job.id),
+            choices: model.batchJobChoices[job.id]
         )
             .equatable()
             .modifier(QueueRowAccessibility(model: model, jobID: job.id, cancelAll: cancelAll))
