@@ -58,6 +58,7 @@ struct SegmentCard: View {
     @State private var draftAssignSpeakerName: String = ""
     @State private var copied = false
     @State private var copiedReset: Task<Void, Never>?
+    @State private var stripShown = false
     @FocusState private var editingFocus: Bool
 
     private let radius: CGFloat = DS.Radius.regular
@@ -115,7 +116,10 @@ struct SegmentCard: View {
         .menuAccessibility(deferred: { menuGroups })
         .contextMenu { DeferredMenuActionGroups { menuGroups }.menuIcons() }
         .draggable(draggablePayload)
-        .onHover { hovering = $0 }
+        .onHover { inside in
+            hovering = inside
+            if inside, !stripShown { stripShown = true }
+        }
         .onChange(of: pendingEdit, initial: true) { _, pending in
             guard pending, isEditable else { return }
             model.pendingSegmentEditID = nil
@@ -265,15 +269,17 @@ struct SegmentCard: View {
         Self.showsActionStrip(hovering: hovering, timingPopoverOpen: timingPopoverOpen, isEditing: isEditing)
     }
 
-    /// Fixed in size, so the state glyphs and the hover controls trade places without moving the line; the controls only fade, as inserting them under a resting pointer during playback looped hover into animations until the main thread spun.
+    /// Fixed in size, so the state glyphs and the hover controls trade places without moving the line. The controls are built the first time they show and from then on only fade: inserting and removing them under a resting pointer during playback looped hover into animations until the main thread spun.
     private var trailingSlot: some View {
         ZStack(alignment: .trailing) {
             restGlyphs
                 .opacity(showsHoverControls ? 0 : 1)
-            hoverControls
-                .opacity(showsHoverControls ? 1 : 0)
-                .allowsHitTesting(showsHoverControls)
-                .accessibilityHidden(!showsHoverControls)
+            if Self.buildsActionStrip(shownBefore: stripShown, shows: showsHoverControls) {
+                hoverControls
+                    .opacity(showsHoverControls ? 1 : 0)
+                    .allowsHitTesting(showsHoverControls)
+                    .accessibilityHidden(!showsHoverControls)
+            }
         }
         .frame(width: Self.slotWidth, height: Self.slotHeight, alignment: .trailing)
         .animation(reduceMotion ? nil : DS.Motion.rowState, value: showsHoverControls)
@@ -549,6 +555,11 @@ struct SegmentCard: View {
         (hovering || timingPopoverOpen) && !isEditing
     }
 
+    /// A card scrolled past under no pointer never builds its strip; one that has shown it keeps it.
+    static func buildsActionStrip(shownBefore: Bool, shows: Bool) -> Bool {
+        shownBefore || shows
+    }
+
     /// The slot's `…` capsule; it carries everything the context menu does.
     private var moreMenu: some View {
         Menu {
@@ -608,6 +619,7 @@ struct SegmentCard: View {
         let isLast = isLast
         let reshape = [
             MenuActionItem(id: "timing", title: Text("Nudge Timing…"), symbol: "arrow.left.and.right", leaf: "Card.MenuItem.Timing") {
+                stripShown = true
                 timingPopoverOpen = true
             },
             MenuActionItem(id: "split", title: Text("Split Segment"), symbol: "scissors", leaf: "Card.MenuItem.Split") { splitSegment() },
