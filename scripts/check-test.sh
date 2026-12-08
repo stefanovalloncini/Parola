@@ -94,6 +94,22 @@ expect "an update replaces measured lines, keeps the rest and adds new keys" "$(
 expect "a baseline line is read by key" "$(baseline_counts "$WORK/baseline.txt" app)" "210 21"
 expect "a key with no line reads nothing" "$(baseline_counts "$WORK/baseline.txt" scenarios)" ""
 
+# A fake app whose helpers are shell scripts, for scripts/check-helpers.sh.
+helper() {
+  mkdir -p "$WORK/Parola.app/Contents/Helpers"
+  printf '#!/bin/sh\n%s\n' "$2" >"$WORK/Parola.app/Contents/Helpers/$1"
+  chmod +x "$WORK/Parola.app/Contents/Helpers/$1"
+}
+helpers_check() {
+  "$(dirname "$0")/check-helpers.sh" "$WORK/Parola.app" >/dev/null 2>&1 && echo pass || echo fail
+}
+helper parola 'echo "1.0.0 (build 370, commit 05b916d, 2026-12-08)"'
+expect "an app without parola-mcp fails the helpers check" "$(helpers_check)" "fail"
+helper parola-mcp 'cat >/dev/null'
+expect "a helper that doesn't answer --version fails the helpers check" "$(helpers_check)" "fail"
+helper parola-mcp 'echo "1.0.0 (build unknown, commit unknown)"'
+expect "two helpers that answer --version pass the helpers check" "$(helpers_check)" "pass"
+
 if [ "$FAILED" -gt 0 ]; then
   echo "$FAILED of $CASES cases failed"
   exit 1

@@ -117,34 +117,23 @@ xcodebuild \
 APP_PATH="$EXPORT/Parola.app"
 echo "▶ Built $APP_PATH"
 
-echo "▶ Building parola + parola-mcp (release, arm64)…"
-(cd ParolaCore && swift build -c release --arch arm64 --product parola >/dev/null)
-(cd ParolaCore && swift build -c release --arch arm64 --product parola-mcp >/dev/null)
-BIN_DIR=$(cd ParolaCore && swift build -c release --arch arm64 --show-bin-path)
+echo "▶ Checking the bundled command-line tools…"
+if ! scripts/check-helpers.sh "$APP_PATH"; then
+  echo "✘ The app's Contents/Helpers lacks a working parola or parola-mcp. The Release build phase"
+  echo "  (scripts/build-helpers.sh) builds them; its output is in the archive log above."
+  exit 1
+fi
 
-echo "▶ Bundling CLI + MCP into the app…"
-# Not Contents/MacOS: on a case-insensitive volume `parola` would overwrite the app's own `Parola` binary.
-mkdir -p "$APP_PATH/Contents/Helpers"
-cp "$BIN_DIR/parola" "$BIN_DIR/parola-mcp" "$APP_PATH/Contents/Helpers/"
-
+echo "▶ Signing the bundled parola + parola-mcp for notarization…"
+# The Release build phase put them in Contents/Helpers; notarization needs a secure timestamp, which it leaves out.
 # The CLI records from the mic; hardened runtime denies that without the entitlement.
-cat > "$DIST/cli-entitlements.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>com.apple.security.device.audio-input</key>
-    <true/>
-</dict>
-</plist>
-PLIST
 codesign --force --options runtime --timestamp \
-  --entitlements "$DIST/cli-entitlements.plist" \
+  --entitlements ParolaApp/parola.entitlements \
   --sign "$SIGN_IDENTITY" "$APP_PATH/Contents/Helpers/parola"
 codesign --force --options runtime --timestamp \
   --sign "$SIGN_IDENTITY" "$APP_PATH/Contents/Helpers/parola-mcp"
 
-# Adding binaries broke the bundle seal; re-sign the app with its own entitlements.
+# Re-signing the helpers broke the bundle seal; re-sign the app with its own entitlements.
 codesign -d --entitlements - --xml "$APP_PATH" > "$DIST/app-entitlements.plist"
 codesign --force --options runtime --timestamp \
   --entitlements "$DIST/app-entitlements.plist" \

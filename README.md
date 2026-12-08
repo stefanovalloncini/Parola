@@ -68,7 +68,7 @@ Whisper and Parakeet models download on first use. Apple Speech downloads nothin
 
 ## CLI
 
-Builds made with `scripts/release.sh` carry the CLI at `Parola.app/Contents/Helpers/parola`; a Debug build from Xcode does not. To build it on its own:
+Release builds of the app carry the CLI at `Parola.app/Contents/Helpers/parola`, beside `parola-mcp`; a Debug build from Xcode does not. To build it on its own:
 
 ```sh
 cd ParolaCore

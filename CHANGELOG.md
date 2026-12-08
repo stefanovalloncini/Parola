@@ -58,6 +58,7 @@
 
 ### Command line
 - `parola --version` and `parola-mcp --version` show the build number and the commit the tool was built from as well as the version. When the Parola app on the Mac is a newer build, `parola` says so in one line on stderr (never with `--mcp`).
+- A Release build of the app made in Xcode carries `parola` and `parola-mcp` in `Parola.app/Contents/Helpers`, as builds made with `scripts/release.sh` always did.
 
 ### Fixed
 - Scrolling a transcript is smoother.

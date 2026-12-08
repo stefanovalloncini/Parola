@@ -185,6 +185,10 @@ targets:
           for key in NSServices CFBundleDocumentTypes UTExportedTypeDeclarations UTImportedTypeDeclarations; do
             /usr/libexec/PlistBuddy -c "Delete :$key" "$TARGET_BUILD_DIR/$INFOPLIST_PATH" 2>/dev/null || true
           done
+      - name: Bundle parola and parola-mcp in Release builds
+        basedOnDependencyAnalysis: false
+        script: |
+          "$SRCROOT/../scripts/build-helpers.sh"
     dependencies:
       - package: ParolaCore
         product: ParolaCore
