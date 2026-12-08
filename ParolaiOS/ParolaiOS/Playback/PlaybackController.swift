@@ -26,6 +26,8 @@ final class PlaybackController {
 
     var hasAudio: Bool { player != nil }
 
+    var follow: PlaybackFollow { PlaybackFollow(segmentID: currentSegmentID, isPlaying: isPlaying) }
+
     func isActive(segment id: TranscriptSegment.ID) -> Bool { currentSegmentID == id }
 
     /// Reads the word only for the active segment, so a word change invalidates no other row.
@@ -80,6 +82,8 @@ final class PlaybackController {
             pendingSeek = nil
             player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
             tick(to: 0)
+        } else {
+            tick(to: currentTime)
         }
         player.play()
         isPlaying = true
@@ -216,5 +220,17 @@ final class PlaybackController {
         duration = 0
         currentSegmentID = nil
         currentWordID = nil
+    }
+}
+
+struct PlaybackFollow: Equatable {
+    let segmentID: TranscriptSegment.ID?
+    let isPlaying: Bool
+
+    /// A new line, or the line already marked when playback starts; nil leaves the list where it is.
+    static func scrollTarget(from old: PlaybackFollow, to new: PlaybackFollow) -> TranscriptSegment.ID? {
+        guard let id = new.segmentID else { return nil }
+        if id != old.segmentID { return id }
+        return new.isPlaying && !old.isPlaying ? id : nil
     }
 }

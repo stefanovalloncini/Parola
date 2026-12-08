@@ -112,6 +112,54 @@ struct PlaybackControllerTests {
         #expect(controller.isPlaying == false)
     }
 
+    @Test("play marks the line under the playhead at once, with no seek")
+    func playMarksLineWithoutSeek() {
+        let controller = PlaybackController()
+        controller.load(audioURL: sampleAudioURL, transcript: Fixtures.makeTranscript())
+        #expect(controller.currentSegmentID == nil)
+        controller.play()
+        #expect(controller.currentSegmentID == 0)
+        controller.pause()
+    }
+
+    @Test("play after the index lands marks the word under the playhead too")
+    func playMarksWordWithoutSeek() async {
+        let controller = PlaybackController()
+        controller.load(audioURL: sampleAudioURL, transcript: Fixtures.makeTranscript())
+        await controller._indexReadyForTest()
+        controller.play()
+        #expect(controller.currentSegmentID == 0)
+        #expect(controller.currentWordID == "0_0")
+        controller.pause()
+    }
+
+    @Test("pressing play asks the list to follow the line under the playhead")
+    func playAsksTheListToFollow() {
+        let controller = PlaybackController()
+        controller.load(audioURL: sampleAudioURL, transcript: Fixtures.makeTranscript())
+        let before = controller.follow
+        controller.play()
+        let target = PlaybackFollow.scrollTarget(from: before, to: controller.follow)
+        #expect(target == 0)
+        controller.pause()
+    }
+
+    @Test("resuming on the line already marked still scrolls to it")
+    func resumeOnSameLineScrolls() {
+        let paused = PlaybackFollow(segmentID: 3, isPlaying: false)
+        let playing = PlaybackFollow(segmentID: 3, isPlaying: true)
+        #expect(PlaybackFollow.scrollTarget(from: paused, to: playing) == 3)
+    }
+
+    @Test("a new line scrolls, pausing or a gap between lines does not")
+    func followTargets() {
+        let playing = PlaybackFollow(segmentID: 3, isPlaying: true)
+        #expect(PlaybackFollow.scrollTarget(from: playing, to: PlaybackFollow(segmentID: 4, isPlaying: true)) == 4)
+        #expect(PlaybackFollow.scrollTarget(from: playing, to: PlaybackFollow(segmentID: 3, isPlaying: false)) == nil)
+        #expect(PlaybackFollow.scrollTarget(from: playing, to: PlaybackFollow(segmentID: nil, isPlaying: true)) == nil)
+        #expect(PlaybackFollow.scrollTarget(from: playing, to: playing) == nil)
+    }
+
     @Test("toggle alternates the play state")
     func toggleAlternates() {
         let controller = PlaybackController()

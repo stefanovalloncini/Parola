@@ -616,8 +616,8 @@ private struct PlaybackScrollFollower: View {
 
     var body: some View {
         Color.clear
-            .onChange(of: playback.currentSegmentID) { _, id in
-                guard let id else { return }
+            .onChange(of: playback.follow) { old, new in
+                guard let id = PlaybackFollow.scrollTarget(from: old, to: new) else { return }
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
                     proxy.scrollTo(id, anchor: .center)
                 }

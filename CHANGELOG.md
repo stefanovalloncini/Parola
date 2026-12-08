@@ -50,6 +50,7 @@
 - Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.
 - A line edited while its transcript is being translated no longer gets the translation of its old text.
 - On iPhone and iPad, the introduction asks whether to download a model over a limited connection while the model screen is still showing, and moves on once you answer.
+- On iPhone and iPad, pressing Play highlights the line being played and brings the transcript to it at once, then keeps following. It no longer takes a tap on a line to start.
 
 ## 1.0.0 — 2026-12-05
 
