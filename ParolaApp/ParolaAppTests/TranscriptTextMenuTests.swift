@@ -251,7 +251,7 @@ struct TranscriptTextMenuTests {
         defer { hosted.close() }
         let text = try #require(Self.textViews(in: hosted.host).first)
         let cardItems = [
-            "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Edit Segment", "Add Note…", "Favorite", "Copy Segment",
+            "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Edit Segment", "Add Note…", "Favorite", "Copy Segment", "Copy Timestamp",
             "Copy Link to This Segment", "Nudge Timing…", "Split Segment", "Merge with Next Segment", "Add Segment Below", "Assign This Segment to",
             "Ignore This Phrase…", "Delete Segment",
         ]

@@ -313,7 +313,7 @@ struct RecordingSurfaceTests {
         let shown = await waitUntil { item.face?.clock.hasPrefix("12:3") == true }
         #expect(shown)
         #expect(item.face?.lamp == .recording)
-        #expect(item.face?.controls.map(\.title) == ["Stop Recording", "Pause", "Add Marker", "Discard…", "Show Recording"])
+        #expect(item.face?.controls.map(\.title) == ["Stop Recording", "Pause", "Add Marker", "Mute Microphone", "Discard…", "Show Recording"])
 
         #expect(model.pauseTake())
         let paused = await waitUntil { item.face?.lamp == .paused }
@@ -349,7 +349,7 @@ struct RecordingSurfaceTests {
         model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -30))
         let handed = await waitUntil { extra.faces.last?.lamp == .recording }
         #expect(handed)
-        #expect(extra.items.last?.map(\.title) == ["Stop Recording", "Pause", "Add Marker", "Discard…", "", "Show Recording"])
+        #expect(extra.items.last?.map(\.title) == ["Stop Recording", "Pause", "Add Marker", "Mute Microphone", "Discard…", "", "Show Recording"])
 
         model.showMenuBarExtra = false
         let taken = await waitUntil { extra.clears > 0 }
