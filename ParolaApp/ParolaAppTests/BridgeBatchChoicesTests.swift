@@ -134,6 +134,48 @@ extension TranscriberMockSuites {
             relaunched.clearBatch()
         }
 
+        @Test("a running job reports how long it has run and has left from its progress, and a finished one how long it took")
+        func timeOnAJob() async throws {
+            let rig = try makeRig("choices-timing")
+            defer { try? FileManager.default.removeItem(at: rig.folder) }
+            let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+            var now = start
+            rig.model.batchProgress.now = { now }
+            let job = BatchJob(url: try CloudRuns.makeWAV("Lecture", in: rig.folder))
+            let waiting = BatchJob(url: try CloudRuns.makeWAV("Next", in: rig.folder))
+            rig.model.pauseBatchQueue()
+            rig.model.batchJobs = [job, waiting]
+            func times() async -> [[AutomationValue?]] {
+                await jobFields(rig).map { [$0["elapsedSeconds"], $0["remainingSeconds"], $0["tookSeconds"]] }
+            }
+
+            await rig.model.handleBatchEvent(.started(jobID: job.id))
+            now = start.addingTimeInterval(5)
+            #expect(await times() == [[.int(5), .null, .null], [.null, .null, .null]])
+
+            for (second, fraction) in [(10.0, 0.1), (20, 0.2), (30, 0.3), (40, 0.4)] {
+                now = start.addingTimeInterval(second)
+                await rig.model.handleBatchEvent(.progress(jobID: job.id, fraction: fraction))
+            }
+            now = start.addingTimeInterval(50)
+            // 0.3 of the file in the 30 s since the first tick leaves 60 s at +40, plus 3 % of the 90 s for the checks.
+            #expect(await times()[0] == [.int(50), .int(53), .null])
+
+            await rig.model.handleBatchEvent(.stage(jobID: job.id, stage: .detectingSpeakers))
+            #expect(await times()[0] == [.int(50), .null, .null])
+
+            now = start.addingTimeInterval(120)
+            await rig.model.handleBatchEvent(.completed(jobID: job.id, transcript: Transcript(
+                segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "done")], language: "en", modelName: "stub"
+            )))
+            now = start.addingTimeInterval(500)
+            #expect(await times() == [[.null, .null, .int(120)], [.null, .null, .null]])
+
+            rig.model.retryBatchJob(job.id)
+            #expect(await times()[0] == [.null, .null, .null])
+            rig.model.clearBatch()
+        }
+
         @Test("a file queued with choices runs on this Mac even with a service picked for files, and exports where it was asked")
         func choicesKeepTheFileOnThisMac() async throws {
             try await withMocksCleared(.transcriber) {

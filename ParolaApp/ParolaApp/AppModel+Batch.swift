@@ -66,6 +66,7 @@ extension AppModel {
                 return
             }
             mutateBatchJob(id) { $0.status = .transcribing }
+            batchProgress.start(id)
             let file = batchJobs.first(where: { $0.id == id })?.url ?? URL(fileURLWithPath: "/")
             batchPhaseFile = file
             postFailureBeforeBatchPhase()
@@ -95,6 +96,7 @@ extension AppModel {
                 $0.transcript = processed
                 $0.segmentCount = processed.segments.count
             }
+            batchProgress.end(id)
             batchRunOutcomes[id] = true
             if let job = batchJobs.first(where: { $0.id == id }) {
                 if let rerun = batchReruns[id] {
@@ -115,6 +117,7 @@ extension AppModel {
                 return
             }
             mutateBatchJob(id) { $0.status = .failed; $0.error = message }
+            batchProgress.end(id)
             batchRunOutcomes[id] = false
             discardConversationFolder(id)
         case .cancelled(let id):

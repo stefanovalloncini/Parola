@@ -251,6 +251,8 @@ extension ParolaAutomationServer {
     @MainActor
     static func batchJobValue(_ job: BatchJob, in model: AppModel) -> AutomationValue {
         let choices = model.batchJobChoices[job.id]
+        let timing = model.batchProgress.timing(for: job.id, status: job.status)
+        let seconds = { (value: TimeInterval?) in value.map { AutomationValue.int(Int($0.rounded())) } ?? .null }
         return .object([
             "id": .string(job.id.uuidString),
             "url": .string(job.url.path),
@@ -268,6 +270,9 @@ extension ParolaAutomationServer {
             "language": choices?.language.map { .string($0.isEmpty ? "auto" : $0) } ?? .null,
             "exportFormats": choices?.exportFormats.map { .array($0.map { .string($0.rawValue) }) } ?? .null,
             "exportDir": choices?.exportFolder.map { .string($0.path) } ?? .null,
+            "elapsedSeconds": seconds(timing.elapsed),
+            "remainingSeconds": seconds(timing.remaining),
+            "tookSeconds": seconds(timing.took),
         ])
     }
 }
