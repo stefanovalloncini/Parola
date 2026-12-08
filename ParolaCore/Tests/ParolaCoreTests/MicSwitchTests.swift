@@ -3,13 +3,6 @@ import Foundation
 import Testing
 @testable import ParolaCore
 
-private func samples(in file: URL) throws -> [Float] {
-    let audio = try AVAudioFile(forReading: file)
-    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(audio.length)))
-    try audio.read(into: buffer)
-    return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
-}
-
 private func scratchWAV() -> URL {
     FileManager.default.temporaryDirectory.appendingPathComponent("parola-mic-switch-\(UUID().uuidString).wav")
 }

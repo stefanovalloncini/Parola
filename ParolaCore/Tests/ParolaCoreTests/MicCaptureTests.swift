@@ -460,11 +460,27 @@ extension MicAudioSource {
 }
 
 
-private func samples(in file: URL) throws -> [Float] {
-    let audio = try AVAudioFile(forReading: file)
-    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(audio.length)))
-    try audio.read(into: buffer)
+/// A capture file read back as its samples; one that can't be read says how big it was on disk and why.
+func samples(in file: URL) throws -> [Float] {
+    let bytes = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? Int
+    func unreadable(_ reason: String) -> UnreadableCapture {
+        UnreadableCapture(file: file.lastPathComponent, bytes: bytes, reason: reason)
+    }
+    let audio: AVAudioFile
+    do { audio = try AVAudioFile(forReading: file) } catch { throw unreadable("\(error)") }
+    guard let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(audio.length)) else {
+        throw unreadable("no buffer for \(audio.length) frames")
+    }
+    do { try audio.read(into: buffer) } catch { throw unreadable("reading \(audio.length) frames: \(error)") }
     return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+}
+
+struct UnreadableCapture: Error, CustomStringConvertible {
+    let file: String
+    let bytes: Int?
+    let reason: String
+
+    var description: String { "\(file), \(bytes.map { "\($0) bytes" } ?? "not on disk"): \(reason)" }
 }
 
 private func frames(in file: URL) throws -> AVAudioFramePosition {
