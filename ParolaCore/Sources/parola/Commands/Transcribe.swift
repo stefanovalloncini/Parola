@@ -275,17 +275,21 @@ struct Transcribe: AsyncParsableCommand {
         )
     }
 
-    /// One file through the engine, with the model download's bar, the checks' bars and, given `live`, the text as it comes.
+    /// One file through the engine, with the model download's bar, the decode's and the checks' bars and, given `live`, the
+    /// text as it comes in place of the decode's bar. Under --mcp the bars are NDJSON events instead.
     func decode(
         _ source: any AudioSource,
         options: TranscriptionOptions,
         session: TranscriptionSession,
         emitter: MCPProgressEmitter,
-        live: LiveText?
+        live: LiveText?,
+        bars: ProgressOutput = .standardError
     ) async throws -> Transcript {
         let modelName = options.model ?? "model"
-        let progress = ProgressReporter(label: "downloading \(modelName)")
-        let check = CheckProgress(source: source, showsBars: !mcp, emitter: emitter)
+        let output = mcp ? nil : bars
+        let download = output.map { ProgressReporter(label: "downloading \(modelName)", output: $0) }
+        let duration = await AsyncTimeout.run(FileReadDeadline.header) { await source.estimatedDuration() } ?? nil
+        let stages = StageProgress(duration: duration, bars: output, barsTheDecode: live == nil, emitter: emitter)
         defer { live?.finish() }
         let partialHandler = live?.handler
         let transcript = try await withStdoutRedirectedToStderr {
@@ -293,21 +297,21 @@ struct Transcribe: AsyncParsableCommand {
                 source: source,
                 options: options,
                 downloadProgress: { p in
-                    progress.update(p)
+                    download?.update(p)
                     emitter.progress(.downloading, fraction: p, detail: modelName)
                 },
                 partialHandler: partialHandler,
-                progressHandler: { check.reached($0) },
+                progressHandler: { stages.reached($0) },
                 stageHandler: { stage in
-                    progress.finish()
+                    download?.finish()
                     if stage != .preparingAudio, stage != .transcribing { live?.finish() }
-                    check.entered(stage)
+                    stages.entered(stage)
                 }
             )
         }
         live?.finish()
-        check.entered(nil)
-        progress.finish()
+        stages.entered(nil)
+        download?.finish()
         return transcript
     }
 
@@ -415,7 +419,7 @@ struct Transcribe: AsyncParsableCommand {
         export.spec(for: format, translated: translated)
     }
 
-    func transcribeBatch(_ files: [BatchFile], options: TranscriptionOptions, queue: BatchQueue) async throws {
+    func transcribeBatch(_ files: [BatchFile], options: TranscriptionOptions, queue: BatchQueue, bars: ProgressOutput = .standardError) async throws {
         let outDirURL = outputDir.map { URL(fileURLWithPath: $0) }
         if let outDirURL {
             try FileManager.default.createDirectory(at: outDirURL, withIntermediateDirectories: true)
@@ -426,7 +430,13 @@ struct Transcribe: AsyncParsableCommand {
         let events = await queue.process(jobs: jobs, options: options)
 
         let jobByID = Dictionary(uniqueKeysWithValues: jobs.map { ($0.id, $0) })
+        let stages = StageProgress(duration: nil, bars: mcp ? nil : bars, emitter: MCPProgressEmitter(enabled: false))
         for await event in events {
+            switch event {
+            case .started, .completed, .failed, .cancelled, .finished: stages.entered(nil)
+            case .stage(_, let stage): stages.entered(stage)
+            case .progress(_, let fraction): stages.advanced(to: fraction)
+            }
             switch event {
             case .started(let id):
                 if let job = jobByID[id] { stderr("▶ \(job.url.lastPathComponent)") }
@@ -456,71 +466,79 @@ struct Transcribe: AsyncParsableCommand {
     }
 }
 
-/// A check after the decode (the endings, the languages) reports how far it has got on the file's own seconds; only
-/// they get a bar, since a decode streams no progress the CLI shows. The file's length is read when a check starts,
-/// and each whole percent goes out once.
-private struct CheckProgress: Sendable {
+/// The bars for the stages that say how far they have got on the file's own seconds: the decode, then the endings' and
+/// the languages' checks, each from zero. A file of unknown length gets none, and each whole percent goes out once.
+struct StageProgress: Sendable {
     private struct State {
-        var checking: TranscribeStage?
-        var duration: Double?
-        var reached: Double?
+        var stage: TranscribeStage?
         var percent = -1
         var bar: ProgressReporter?
     }
 
-    let source: any AudioSource
-    let showsBars: Bool
+    let duration: Double?
+    let bars: ProgressOutput?
+    let barsTheDecode: Bool
     let emitter: MCPProgressEmitter
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    init(source: any AudioSource, showsBars: Bool, emitter: MCPProgressEmitter) {
-        self.source = source
-        self.showsBars = showsBars
+    init(duration: Double?, bars: ProgressOutput?, barsTheDecode: Bool = true, emitter: MCPProgressEmitter) {
+        self.duration = duration
+        self.bars = bars
+        self.barsTheDecode = barsTheDecode
         self.emitter = emitter
     }
 
-    private static func label(of stage: TranscribeStage) -> String {
-        stage == .checkingSignOffs ? "checking the endings" : "checking for other languages"
+    private static func label(of stage: TranscribeStage) -> String? {
+        switch stage {
+        case .transcribing: "transcribing"
+        case .checkingSignOffs: "checking the endings"
+        case .checkingLanguages: "checking for other languages"
+        case .preparingAudio, .detectingSpeakers, .mixingTracks: nil
+        }
+    }
+
+    private static func event(for stage: TranscribeStage) -> MCPProgressEmitter.Stage {
+        switch stage {
+        case .checkingSignOffs: .checkingSignOffs
+        case .checkingLanguages: .checkingLanguages
+        default: .transcribing
+        }
     }
 
     func entered(_ stage: TranscribeStage?) {
-        let checking = stage.flatMap { $0 == .checkingSignOffs || $0 == .checkingLanguages ? $0 : nil }
-        let (changed, finished) = state.withLock { state -> (Bool, ProgressReporter?) in
-            guard state.checking != checking else { return (false, nil) }
-            defer {
-                state.checking = checking
-                state.percent = -1
-                state.reached = nil
-                state.duration = nil
-                state.bar = checking.flatMap { showsBars ? ProgressReporter(label: Self.label(of: $0)) : nil }
-            }
-            return (true, state.bar)
+        let tracked = stage.flatMap { Self.label(of: $0) == nil ? nil : $0 }
+        let finished = state.withLock { state -> ProgressReporter? in
+            guard state.stage != tracked else { return nil }
+            let previous = state.bar
+            state.stage = tracked
+            state.percent = -1
+            state.bar = bar(for: tracked)
+            return previous
         }
         finished?.finish()
-        guard changed, checking != nil else { return }
-        Task { [source] in
-            let duration = await AsyncTimeout.run(FileReadDeadline.header) { await source.estimatedDuration() } ?? nil
-            let latest = state.withLock { state in
-                state.duration = duration
-                return state.reached ?? 0
-            }
-            reached(latest)
-        }
+    }
+
+    private func bar(for stage: TranscribeStage?) -> ProgressReporter? {
+        guard let stage, let bars, let label = Self.label(of: stage), stage != .transcribing || barsTheDecode else { return nil }
+        return ProgressReporter(label: label, output: bars)
     }
 
     func reached(_ seconds: Double) {
-        let update: (stage: TranscribeStage, fraction: Double, bar: ProgressReporter?)? = state.withLock { state in
-            guard let stage = state.checking else { return nil }
-            state.reached = seconds
-            guard let duration = state.duration, duration > 0 else { return nil }
-            let fraction = min(1, max(0, seconds / duration))
-            guard Int(fraction * 100) != state.percent else { return nil }
+        guard let duration, duration > 0 else { return }
+        advanced(to: seconds / duration)
+    }
+
+    func advanced(to fraction: Double) {
+        guard fraction.isFinite else { return }
+        let fraction = min(1, max(0, fraction))
+        let update = state.withLock { state -> (stage: TranscribeStage, bar: ProgressReporter?)? in
+            guard let stage = state.stage, Int(fraction * 100) != state.percent else { return nil }
             state.percent = Int(fraction * 100)
-            return (stage, fraction, state.bar)
+            return (stage, state.bar)
         }
         guard let update else { return }
-        update.bar?.update(update.fraction)
-        emitter.progress(update.stage == .checkingSignOffs ? .checkingSignOffs : .checkingLanguages, fraction: update.fraction)
+        update.bar?.update(fraction)
+        emitter.progress(Self.event(for: update.stage), fraction: fraction)
     }
 }
 

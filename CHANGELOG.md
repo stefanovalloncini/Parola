@@ -60,6 +60,7 @@
 - `parola --version` and `parola-mcp --version` show the build number and the commit the tool was built from as well as the version. When the Parola app on the Mac is a newer build, `parola` says so in one line on stderr (never with `--mcp`).
 - A Release build of the app made in Xcode carries `parola` and `parola-mcp` in `Parola.app/Contents/Helpers`, as builds made with `scripts/release.sh` always did.
 - Settings ▸ MCP & Automation can install a `parola` command in `~/.local/bin` that runs the tool inside the app, so it updates with the app. The row says whether that folder is on your PATH, and Remove takes the command away.
+- `parola transcribe` shows how far a file has got while it is transcribed, when the file's length is known. In a log or a pipe, every progress bar prints a line at each 10 % instead of redrawing one line, and under `--mcp` the `transcribing` events carry a `fraction`.
 
 ### Fixed
 - Scrolling a transcript is smoother.

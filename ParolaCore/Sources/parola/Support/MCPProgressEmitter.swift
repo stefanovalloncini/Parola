@@ -13,9 +13,15 @@ public struct MCPProgressEmitter: Sendable {
     }
 
     public let enabled: Bool
+    private let progressOutput: @Sendable (Data) -> Void
 
     public init(enabled: Bool) {
+        self.init(enabled: enabled) { FileHandle.standardError.write($0) }
+    }
+
+    init(enabled: Bool, progressOutput: @escaping @Sendable (Data) -> Void) {
         self.enabled = enabled
+        self.progressOutput = progressOutput
     }
 
     public func progress(_ stage: Stage, fraction: Double? = nil, detail: String? = nil) {
@@ -26,7 +32,8 @@ public struct MCPProgressEmitter: Sendable {
         ]
         if let fraction { payload["fraction"] = fraction }
         if let detail { payload["detail"] = detail }
-        emit(payload, to: FileHandle.standardError)
+        guard let line = Self.line(payload) else { return }
+        progressOutput(line)
     }
 
     public func result(text: String, notes: [String] = [], isError: Bool = false) {
@@ -35,17 +42,17 @@ public struct MCPProgressEmitter: Sendable {
             "content": ([text] + notes).map { ["type": "text", "text": $0] },
             "isError": isError,
         ]
-        emit(payload, to: FileHandle.standardOutput)
+        guard let line = Self.line(payload) else { return }
+        FileHandle.standardOutput.write(line)
     }
 
     public func error(_ message: String) {
         result(text: message, isError: true)
     }
 
-    private func emit(_ payload: [String: Any], to handle: FileHandle) {
-        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.withoutEscapingSlashes]) else { return }
-        var out = data
-        out.append(0x0A)
-        handle.write(out)
+    private static func line(_ payload: [String: Any]) -> Data? {
+        guard var data = try? JSONSerialization.data(withJSONObject: payload, options: [.withoutEscapingSlashes]) else { return nil }
+        data.append(0x0A)
+        return data
     }
 }

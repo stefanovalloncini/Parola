@@ -100,6 +100,8 @@ The export flags set what the Export window sets. `--style` picks transcript, su
 
 `--stream` shows the text on stderr while one file is decoded; the transcript goes to stdout or `-o` once it is done.
 
+While a file is transcribed, stderr shows how far it has got when the file's length is known: a bar in a terminal, and a line at every 10 % when stderr is a log or a pipe. Under `--mcp` the `transcribing` events carry a `fraction` from 0 to 1.
+
 To read a transcript's chapters and flags, give its library id or a `.parola` bundle:
 
 ```sh

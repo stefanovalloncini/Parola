@@ -84,26 +84,49 @@ extension JSONEncoder {
     }
 }
 
-/// A download bar on stderr, drawn once per whole percent and written under a lock, so the closing newline lands last.
+/// Where the bars go: a terminal gets one line redrawn in place, a log or a pipe a whole line at each 10 %.
+struct ProgressOutput: Sendable {
+    let isTerminal: Bool
+    let write: @Sendable (String) -> Void
+
+    static let standardError = ProgressOutput(isTerminal: isatty(STDERR_FILENO) == 1) {
+        FileHandle.standardError.write(Data($0.utf8))
+    }
+}
+
+/// A bar on stderr, drawn once per whole percent and written under a lock, so the closing newline lands last.
 final class ProgressReporter: Sendable {
     private struct State {
-        var percent = -1
+        var shown = -1
         var finished = false
     }
 
     private let label: String
+    private let output: ProgressOutput
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    init(label: String) { self.label = label }
+    init(label: String, output: ProgressOutput = .standardError) {
+        self.label = label
+        self.output = output
+    }
 
     func update(_ fraction: Double) {
+        guard fraction.isFinite else { return }
         state.withLock { state in
             let pct = max(0, min(100, Int(fraction * 100)))
-            guard !state.finished, pct != state.percent else { return }
-            state.percent = pct
-            let bars = pct / 5
-            let bar = String(repeating: "█", count: bars) + String(repeating: "·", count: 20 - bars)
-            FileHandle.standardError.write(Data("\r\(label) [\(bar)] \(pct)%".utf8))
+            guard !state.finished else { return }
+            if output.isTerminal {
+                guard pct != state.shown else { return }
+                state.shown = pct
+                let bars = pct / 5
+                let bar = String(repeating: "█", count: bars) + String(repeating: "·", count: 20 - bars)
+                output.write("\r\(label) [\(bar)] \(pct)%")
+            } else {
+                let tenth = pct / 10 * 10
+                guard tenth > state.shown else { return }
+                state.shown = tenth
+                output.write("\(label) \(tenth)%\n")
+            }
         }
     }
 
@@ -111,7 +134,7 @@ final class ProgressReporter: Sendable {
         state.withLock { state in
             guard !state.finished else { return }
             state.finished = true
-            if state.percent >= 0 { FileHandle.standardError.write(Data("\n".utf8)) }
+            if output.isTerminal, state.shown >= 0 { output.write("\n") }
         }
     }
 }
