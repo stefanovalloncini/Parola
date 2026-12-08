@@ -166,10 +166,10 @@ struct MainWindowTests {
         #expect(requests == 2)
     }
 
-    @Test("the viewer, Settings and the Mini Player hand the main window's opener over too")
+    @Test("the viewer, Settings, Ask Library and the Mini Player hand the main window's opener over too")
     func everySceneBindsTheOpener() throws {
         let app = try source("ParolaApp")
-        #expect(app.components(separatedBy: ".bindsMainWindowOpening(to: model)").count - 1 == 4)
+        #expect(app.components(separatedBy: ".bindsMainWindowOpening(to: model)").count - 1 == 5)
     }
 
     @Test("the main scene hands its opener to the model, and the menu bar's Open Parola goes through it")

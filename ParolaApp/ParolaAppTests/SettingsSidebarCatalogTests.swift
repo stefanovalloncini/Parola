@@ -75,7 +75,7 @@ struct SettingsSidebarCatalogTests {
     @Test("hiding features drops groups without renaming the rest")
     func featureGatingKeepsGroupIDs() {
         let groups = SettingsSidebarCatalog.visibleGroups(features: FeatureSet(enabled: []), search: "")
-        #expect(!groups.contains { $0.id == "dictation" })
+        #expect(groups.first { $0.id == "dictation" }?.routes == [.words])
         #expect(!groups.contains { $0.id == "capture" })
         #expect(groups.contains { $0.id == "start" && $0.routes.first == .general })
         #expect(groups.contains { $0.id == "end" && $0.routes.first == .advanced })
