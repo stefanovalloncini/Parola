@@ -7,6 +7,12 @@ private final class FakePath: DownloadPathMonitoring {
     init(expensive: Bool) { isExpensiveOrConstrained = expensive }
 }
 
+@MainActor
+private final class ModelStepRecorder {
+    var advanced = false
+    var downloads: [String] = []
+}
+
 @Suite("Cellular download gate")
 @MainActor
 struct CellularDownloadGateTests {
@@ -50,5 +56,58 @@ struct CellularDownloadGateTests {
         waiting.cancel()
         #expect(await waiting.value == false)
         #expect(gate.pending == nil)
+    }
+
+    @Test("on a limited connection the model page asks before it moves on, then downloads")
+    func modelStepAsksBeforeAdvancing() async throws {
+        let gate = CellularDownloadGate(path: FakePath(expensive: true), isInstalled: { _ in false })
+        let recorder = ModelStepRecorder()
+        let confirming = Task {
+            await FirstModelDownload.confirm(
+                model, gate: gate,
+                advance: { recorder.advanced = true },
+                download: { recorder.downloads.append($0) }
+            )
+        }
+        while gate.pending == nil { await Task.yield() }
+        #expect(recorder.advanced == false)
+        gate.answer(true)
+        await confirming.value
+        #expect(recorder.advanced)
+        try await pollUntil { recorder.downloads == [model] }
+    }
+
+    @Test("Not Now on the model page moves on without a download")
+    func modelStepDeclinedAdvancesWithoutDownload() async {
+        let gate = CellularDownloadGate(path: FakePath(expensive: true), isInstalled: { _ in false })
+        let recorder = ModelStepRecorder()
+        let confirming = Task {
+            await FirstModelDownload.confirm(
+                model, gate: gate,
+                advance: { recorder.advanced = true },
+                download: { recorder.downloads.append($0) }
+            )
+        }
+        while gate.pending == nil { await Task.yield() }
+        #expect(recorder.advanced == false)
+        gate.answer(false)
+        await confirming.value
+        #expect(recorder.advanced)
+        await Task.yield()
+        #expect(recorder.downloads.isEmpty)
+    }
+
+    @Test("on Wi-Fi the model page moves on and downloads without asking")
+    func modelStepOnWiFiNeverAsks() async throws {
+        let gate = CellularDownloadGate(path: FakePath(expensive: false), isInstalled: { _ in false })
+        let recorder = ModelStepRecorder()
+        await FirstModelDownload.confirm(
+            model, gate: gate,
+            advance: { recorder.advanced = true },
+            download: { recorder.downloads.append($0) }
+        )
+        #expect(gate.pending == nil)
+        #expect(recorder.advanced)
+        try await pollUntil { recorder.downloads == [model] }
     }
 }

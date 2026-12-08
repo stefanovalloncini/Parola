@@ -5,6 +5,7 @@ struct ModelPickScreen: View {
     let onContinue: () -> Void
 
     @Environment(AppModel.self) private var model
+    @State private var isConfirming = false
 
     private let groups: [(ModelCategory, [ModelVariant])] = ModelCatalog.groupedForPicker()
 
@@ -13,12 +14,7 @@ struct ModelPickScreen: View {
             headline: "onboarding.model.headline",
             body: ["onboarding.model.subhead"],
             primaryTitle: "onboarding.cta.continue",
-            primaryAction: {
-                model.settings.confirmModelChoice()
-                applyDefaultLanguageIfNeeded(for: model.settings.modelName)
-                startDownload(for: model.settings.modelName)
-                onContinue()
-            },
+            primaryAction: confirm,
             hero: { modelGroups },
             footer: {
                 Text("onboarding.model.footer")
@@ -72,17 +68,42 @@ struct ModelPickScreen: View {
         }
     }
 
-    private func startDownload(for variant: String) {
-        guard !ModelStore.shared.isInstalled(variant) else { return }
+    private func confirm() {
+        guard !isConfirming else { return }
+        isConfirming = true
+        model.settings.confirmModelChoice()
+        let variant = model.settings.modelName
+        applyDefaultLanguageIfNeeded(for: variant)
         Task {
-            guard await model.downloadGate.allowsDownload(of: variant) else { return }
-            do {
-                _ = try await ModelStore.shared.download(variant: variant)
-                model.refreshModelList()
-            } catch {
-                model.lastError = FailureText.message(for: error)
-            }
+            await FirstModelDownload.confirm(variant, gate: model.downloadGate, advance: onContinue, download: download)
+            isConfirming = false
         }
+    }
+
+    private func download(_ variant: String) async {
+        guard !ModelStore.shared.isInstalled(variant) else { return }
+        do {
+            _ = try await ModelStore.shared.download(variant: variant)
+            model.refreshModelList()
+        } catch {
+            model.lastError = FailureText.message(for: error)
+        }
+    }
+}
+
+enum FirstModelDownload {
+    /// The limited-connection question is answered before `advance` runs, so it stays on the page that raised it.
+    @MainActor
+    static func confirm(
+        _ variant: String,
+        gate: CellularDownloadGate,
+        advance: () -> Void,
+        download: @escaping @MainActor (String) async -> Void
+    ) async {
+        let allowed = await gate.allowsDownload(of: variant)
+        advance()
+        guard allowed else { return }
+        Task { await download(variant) }
     }
 }
 
