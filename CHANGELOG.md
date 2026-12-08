@@ -47,6 +47,9 @@
 - Transcribe Again can send the audio of a file or a link to an online service picked in its Model menu. A transcript made online offers Transcribe Again with the same service, and says so before it runs.
 - A watched folder can send every file that arrives in it to an online service, chosen in the folder's options. Folders stay on this Mac unless you choose one.
 
+### Working with transcripts
+- In full-screen video, a flag added with M or the flag button shows "Flag added" and its time over the video for a moment, without bringing the controls back. VoiceOver reads it out.
+
 ### Library
 - Delete Audio… works on several selected library rows at once. One confirmation says how many transcripts lose their audio and how much space that frees; the transcripts stay.
 

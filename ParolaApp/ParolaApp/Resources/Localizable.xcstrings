@@ -91431,6 +91431,35 @@
         }
       }
     },
+    "Flag added · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markierung hinzugefügt · %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marca añadida · %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repère ajouté · %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandiera aggiunta · %@"
+          }
+        }
+      }
+    },
     "Add Flag Here": {
       "extractionState": "manual",
       "localizations": {

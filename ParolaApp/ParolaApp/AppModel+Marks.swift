@@ -8,15 +8,18 @@ extension AppModel {
     /// Flags are kept on the library entry, so a batch result, fetched subtitles or a restored take has nowhere to put them.
     var canAddFlags: Bool { selectedEntryID != nil && transcript != nil }
 
+    /// In full screen a badge says so, since the faded controls show nothing.
     func addFlagAtPlayhead() {
-        guard canAddFlags else { return }
-        addFlag(at: playback.playerTime)
+        guard canAddFlags, let flag = addFlag(at: playback.playerTime) else { return }
+        fullscreenVideo.showBadge(VideoBadge(kind: .flagAdded, time: flag.time))
     }
 
-    func addFlag(at seconds: Double) {
-        guard canAddFlags, seconds.isFinite else { return }
-        let time = max(0, seconds)
-        replaceFlags(selectedEntryFlags + [EntryFlag(time: time)], actionName: String(localized: "Add Flag"))
+    @discardableResult
+    func addFlag(at seconds: Double) -> EntryFlag? {
+        guard canAddFlags, seconds.isFinite else { return nil }
+        let flag = EntryFlag(time: max(0, seconds))
+        replaceFlags(selectedEntryFlags + [flag], actionName: String(localized: "Add Flag"))
+        return flag
     }
 
     func deleteFlag(_ id: EntryFlag.ID) {

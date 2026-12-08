@@ -118,6 +118,31 @@ struct FullscreenVideoTests {
         #expect(key(12, [.command], "q") == nil)
     }
 
+    @Test("the badge says a flag was added and at what time, in Italian too")
+    func flagBadgeText() throws {
+        #expect(VideoBadge(kind: .flagAdded, time: 754.6).text() == "Flag added · 12:34")
+        #expect(VideoBadge(kind: .flagAdded, time: 3723).text() == "Flag added · 1:02:03")
+        let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
+        let it = try #require(Bundle(path: path))
+        #expect(VideoBadge(kind: .flagAdded, time: 0).text(bundle: it) == "Bandiera aggiunta · 00:00")
+    }
+
+    @Test("an entry that takes no flags gets none in full screen, and no badge says otherwise")
+    func refusedFlagShowsNoBadge() throws {
+        let model = videoModel("fullscreen-no-flag")
+        model.enterFullscreenVideo()
+        defer { model.exitFullscreenVideo() }
+        let window = try #require(model.fullscreenVideo.window)
+        let m = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, characters: "m", charactersIgnoringModifiers: "m", isARepeat: false, keyCode: 46
+        ))
+        #expect(!model.canAddFlags)
+        _ = PlaybackKeyMonitor.route(m, window: window, model: model)
+        model.addFlagAtPlayhead()
+        #expect(model.fullscreenVideo.badge == nil)
+    }
+
     @Test("a line written without spaces is cut by its characters, each caption two lines at most")
     func linesWithoutSpaces() {
         let text = String(repeating: "今日は新しい製品について話します。", count: 6)

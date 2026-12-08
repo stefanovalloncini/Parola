@@ -21,6 +21,9 @@ final class FullscreenVideo {
 
     private(set) var isShown = false
     let chrome = FullscreenChrome()
+    private(set) var badge: VideoBadge?
+    @ObservationIgnored var badgeDuration: Duration = .milliseconds(1200)
+    @ObservationIgnored private var badgeTask: Task<Void, Never>?
     @ObservationIgnored private(set) var window: FullscreenVideoWindow?
     @ObservationIgnored private var delegate: WindowEvents?
     @ObservationIgnored private weak var model: AppModel?
@@ -76,6 +79,20 @@ final class FullscreenVideo {
         if shown == .fullScreen { window.toggleFullScreen(nil) }
     }
 
+    /// Shows `badge` over the video for a moment and says it to VoiceOver; the controls stay as they were. Nothing while not shown.
+    func showBadge(_ badge: VideoBadge) {
+        guard isShown else { return }
+        self.badge = badge
+        announce(badge.text())
+        badgeTask?.cancel()
+        let duration = badgeDuration
+        badgeTask = Task { [weak self] in
+            try? await Task.sleep(for: duration)
+            guard !Task.isCancelled, self?.badge?.id == badge.id else { return }
+            self?.badge = nil
+        }
+    }
+
     func bringForward() {
         guard let window, !Self.staysClear else { return }
         window.makeKeyAndOrderFront(nil)
@@ -95,6 +112,8 @@ final class FullscreenVideo {
         guard isShown else { return }
         isShown = false
         chrome.reset()
+        badgeTask?.cancel()
+        badge = nil
         NSCursor.setHiddenUntilMouseMoves(false)
         window?.delegate = nil
         window?.contentView = nil

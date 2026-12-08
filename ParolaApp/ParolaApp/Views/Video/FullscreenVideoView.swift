@@ -30,6 +30,9 @@ struct FullscreenVideoView: View {
                     .frame(maxWidth: geo.size.width * 0.86)
                     .padding(.bottom, Self.controlsHeight + 2 * Self.controlsMargin)
                 }
+                VideoBadgeView(badge: video.badge)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .padding(.top, Self.controlsMargin)
                 FullscreenControls(video: video, playback: playback, captionsShown: $captionsShown)
                     .frame(maxWidth: 980)
                     .padding(.horizontal, 40)
@@ -225,7 +228,10 @@ enum FullscreenVideoKeys {
         case .skipForward: playback.skip(by: PlaybackSkip.forward.seconds)
         case .previousFlag: model.jumpToFlag(forward: false)
         case .nextFlag: model.jumpToFlag(forward: true)
-        case .addFlag: model.addFlagAtPlayhead()
+        case .addFlag:
+            // The badge says it, so the faded controls stay out of the way.
+            model.addFlagAtPlayhead()
+            return true
         case .toggleCaptions: DefaultsStore.current.set(!captionsShown, forKey: VideoCaptionsSetting.key)
         case .faster: playback.stepRate(faster: true)
         case .slower: playback.stepRate(faster: false)

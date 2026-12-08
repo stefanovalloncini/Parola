@@ -271,6 +271,37 @@ struct FlagsAndChaptersTests {
         #expect(!add.isEnabled)
     }
 
+    @Test("M in full screen adds a flag and a badge with its time that fades on its own; a held M adds and shows nothing more")
+    func fullScreenFlagBadge() async throws {
+        let (model, _) = try await openModel("flags-fullscreen-badge")
+        model.player = AVPlayer()
+        model.hasVideo = true
+        model.enterFullscreenVideo()
+        defer { model.exitFullscreenVideo() }
+        let window = try #require(model.fullscreenVideo.window)
+        let press = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, characters: "m", charactersIgnoringModifiers: "m", isARepeat: false, keyCode: 46
+        ))
+        let held = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, characters: "m", charactersIgnoringModifiers: "m", isARepeat: true, keyCode: 46
+        ))
+        model.fullscreenVideo.badgeDuration = .milliseconds(80)
+
+        #expect(PlaybackKeyMonitor.route(press, window: window, model: model) == nil)
+        #expect(model.selectedEntryFlags.count == 1)
+        let badge = try #require(model.fullscreenVideo.badge)
+        #expect(badge.kind == .flagAdded)
+        #expect(badge.text() == "Flag added · 00:00")
+
+        let faded = await waitUntil { model.fullscreenVideo.badge == nil }
+        #expect(faded)
+        #expect(PlaybackKeyMonitor.route(held, window: window, model: model) == nil)
+        #expect(model.selectedEntryFlags.count == 1)
+        #expect(model.fullscreenVideo.badge == nil)
+    }
+
     @Test("holding M adds one flag: its repeats are swallowed")
     func mRepeatIsSwallowed() {
         let held = PlaybackKeyMonitor.action(
