@@ -4,10 +4,21 @@ import ParolaCore
 
 struct AutomationPane: View {
     private enum Copied { case path, snippet }
+    private enum LoginPath { case unchecked, on, off, unknown }
 
     @Environment(AppModel.self) private var model
     @State private var copied: Copied?
     @State private var confirmationTask: Task<Void, Never>?
+    @State private var wrapperState: CommandLineWrapper.State = .absent
+    @State private var loginPath: LoginPath = .unchecked
+    @State private var wrapperFailure: String?
+
+    // Release builds carry the tool; a Debug build has none, so the pane never looks at the real bin folder there.
+    private static let wrapper: CommandLineWrapper? = {
+        let helper = Bundle.main.bundleURL.appending(path: "Contents/Helpers/parola")
+        guard FileManager.default.isExecutableFile(atPath: helper.path) else { return nil }
+        return CommandLineWrapper(folder: CommandLineWrapper.defaultFolder, helper: helper)
+    }()
 
     // Probed once per launch; the fallback copy below tells you to relaunch after building parola-mcp.
     private static let resolvedBinaryPath: String? = bundledBinaryPath() ?? developmentBinaryPath()
@@ -127,7 +138,77 @@ struct AutomationPane: View {
                 }
             }
 
+            Section {
+                SettingRow("Terminal command", descriptionVerbatim: commandDescription) {
+                    commandButton
+                }
+                .task { refreshWrapper() }
+            } header: {
+                Text("Command line")
+            } footer: {
+                if let wrapperFailure {
+                    Text(verbatim: wrapperFailure)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             ResetPaneButton(scope: .automation)
+        }
+    }
+
+    private var commandDescription: String {
+        guard let wrapper = Self.wrapper else { return String(localized: "This build doesn't include the parola tool.") }
+        let folder = CommandLineWrapper.displayPath(wrapper.folder)
+        let script = CommandLineWrapper.displayPath(wrapper.script)
+        switch wrapperState {
+        case .absent:
+            return String(localized: "Puts a parola command in \(folder) that runs the tool inside this app, so it updates with the app.")
+        case .runsOtherCopy:
+            return String(localized: "\(script) runs another copy of Parola. Install points it at this one.")
+        case .foreign:
+            return String(localized: "\(script) wasn't put there by Parola, so it is left alone.")
+        case .installed:
+            let installed = String(localized: "Installed at \(script).")
+            return switch loginPath {
+            case .unchecked: installed
+            case .on: installed + " " + String(localized: "\(folder) is on your PATH, so Terminal finds parola.")
+            case .off: installed + " " + String(localized: "\(folder) isn't on your PATH yet. Add it in your shell's startup file to type parola by name.")
+            case .unknown: installed + " " + String(localized: "Parola couldn't read your shell's PATH.")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var commandButton: some View {
+        if wrapperState == .installed {
+            Button("Remove") { changeWrapper { try $0.remove() } }
+                .axLeaf("Automation.Button.RemoveCommand")
+        } else {
+            Button("Install") { changeWrapper { try $0.install() } }
+                .disabled(Self.wrapper == nil || wrapperState == .foreign)
+                .axLeaf("Automation.Button.InstallCommand")
+        }
+    }
+
+    private func changeWrapper(_ change: (CommandLineWrapper) throws -> Void) {
+        guard let wrapper = Self.wrapper else { return }
+        do {
+            try change(wrapper)
+            wrapperFailure = nil
+        } catch {
+            wrapperFailure = String(localized: "Parola couldn't change the command. \(error.localizedDescription)")
+        }
+        refreshWrapper()
+    }
+
+    private func refreshWrapper() {
+        guard let wrapper = Self.wrapper else { return }
+        wrapperState = wrapper.state()
+        loginPath = .unchecked
+        guard wrapperState == .installed else { return }
+        Task {
+            let path = await LoginShellPath.read()
+            loginPath = path.map { CommandLineWrapper.isOnPath(wrapper.folder, path: $0) ? .on : .off } ?? .unknown
         }
     }
 

@@ -38,11 +38,14 @@ bare `parola mcp` works too:
 claude mcp add parola -- parola mcp
 ```
 
-To reach the app's bundled CLI as a bare `parola`, put a small wrapper script
-on your `PATH` that runs `exec /Applications/Parola.app/Contents/Helpers/parola "$@"`
-(a shell alias is enough for your own terminal) rather than a symlink: a
-symlinked binary keeps its own compiled-model cache, so it compiles every model
-again the first time it loads it.
+To reach the app's bundled CLI as a bare `parola`, click Install beside Terminal
+command in Settings ▸ MCP & Automation. It writes `~/.local/bin/parola`, a small
+script that runs `exec /Applications/Parola.app/Contents/Helpers/parola "$@"`,
+and says whether `~/.local/bin` is on your `PATH`; it doesn't edit your shell's
+startup files. Remove takes the script away again. Use a wrapper like this (or a
+shell alias for your own terminal) rather than a symlink: a symlinked binary
+keeps its own compiled-model cache, so it compiles every model again the first
+time it loads it.
 
 ### Claude Desktop
 
