@@ -257,6 +257,11 @@ extension AppModel {
         pumpWatchedLane()
     }
 
+    /// A watched file Retry ran from its error pane, cut off or failed out of sight, goes back in its folder's line.
+    func requeueWatchedFile(_ arrival: WatchedArrival) {
+        enqueueWatchedArrival(WatchedArrival(url: arrival.url, folderID: arrival.folderID, folderPath: arrival.folderPath))
+    }
+
     /// Where the arrival's audio goes: its folder's service, never the one picked for files; nil runs on this Mac.
     func watchedCloudTarget(for arrival: WatchedArrival) -> CloudTranscriptionTarget? {
         cloudTarget(forService: watchedOptions(for: arrival).transcriptionServiceID)

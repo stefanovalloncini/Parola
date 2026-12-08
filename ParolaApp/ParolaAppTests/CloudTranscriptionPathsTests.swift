@@ -29,9 +29,9 @@ enum CloudRuns {
         return model
     }
 
-    static func installEngines() async -> (online: MockTranscriberLog, onDevice: MockTranscriberLog) {
-        let online = MockTranscriberLog()
-        let onDevice = MockTranscriberLog()
+    static func installEngines(
+        online: MockTranscriberLog = MockTranscriberLog(), onDevice: MockTranscriberLog = MockTranscriberLog()
+    ) async -> (online: MockTranscriberLog, onDevice: MockTranscriberLog) {
         await MockTranscriberRegistry.shared.install(engineID: .cloud, response: MockTranscriberResponse(
             segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "from the service")], log: online
         ))
@@ -489,6 +489,47 @@ extension TranscriberMockSuites {
                 #expect(model.watchedLanePausedAt != nil)
                 model.retryArrivalNotice()
                 #expect(model.watchedLanePausedAt == nil)
+            }
+        }
+
+        /// A watched file whose run on `engine` fails, then Retry on its error pane, with a service picked for opened files.
+        private func failThenRetry(
+            _ label: String, folder: WatchedFolderOptions, failing engine: EngineID,
+            engines: (online: MockTranscriberLog, onDevice: MockTranscriberLog)
+        ) async throws {
+            let boom = MockTranscriberResponse(failure: MockTranscriberFailure(code: .transcriptionFailed, message: "boom"))
+            await MockTranscriberRegistry.shared.install(engineID: engine, response: boom)
+            try await withLane(label, folders: [folder], files: [[label]]) { lane in
+                let model = lane.model
+                let file = lane.files[0][0]
+                model.chooseFileTranscriptionService(CloudRuns.workOpenAI.id)
+                model.handleWatchedArrival(file)
+                let failed = await waitUntil(timeoutMs: 10_000) { model.canRetryFailedTranscription && model.watchedLaneIsIdle }
+                #expect(failed)
+                #expect(model.failedFileURL == file)
+
+                _ = await CloudRuns.installEngines(online: engines.online, onDevice: engines.onDevice)
+                await model.unloadTranscriptionSession()
+                model.retryFailedTranscription()
+                let landed = await waitUntil(timeoutMs: 10_000) { model.phase == .ready && model.transcript != nil }
+                #expect(landed)
+            }
+        }
+
+        @Test("Retry on a watched file's error pane runs where its folder says, never on the service picked for files")
+        func errorPaneRetryKeepsTheFolderChoice() async throws {
+            try await withMocksCleared(.transcriber) {
+                let engines = await CloudRuns.installEngines()
+
+                try await failThenRetry("OnThisMac", folder: WatchedFolderOptions(), failing: .appleSpeech, engines: engines)
+                let sentFromThisMac = await CloudRuns.sentTo(engines.online)
+                #expect(sentFromThisMac.isEmpty)
+                let ranHere = await engines.onDevice.urls.count
+                #expect(ranHere == 1)
+
+                try await failThenRetry("ToGroq", folder: toGroq, failing: .cloud, engines: engines)
+                let sentFromGroqFolder = await CloudRuns.sentTo(engines.online)
+                #expect(sentFromGroqFolder == ["Groq"])
             }
         }
 

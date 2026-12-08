@@ -57,6 +57,7 @@
 - On iPhone and iPad, the introduction asks whether to download a model over a limited connection while the model screen is still showing, and moves on once you answer.
 - On iPhone and iPad, pressing Play highlights the line being played and brings the transcript to it at once, then keeps following. It no longer takes a tap on a line to start.
 - A file transcription no longer slows down and says "Slowed down during your call" when no call is on. A call now needs an app that uses the microphone and plays sound, so a macOS service that keeps audio input open doesn't count.
+- Retry on a watched-folder file that failed runs it where its folder sends files, on this Mac or the folder's online service, and no longer on the service picked for files you open.
 
 ## 1.0.0 — 2026-12-05
 

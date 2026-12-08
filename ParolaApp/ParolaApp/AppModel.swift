@@ -1028,6 +1028,8 @@ final class AppModel {
     var failedFileURL: URL?
     /// The translate setting the failed run used, so Retry repeats it rather than the current toggle.
     var failedTranslateOverride: Bool?
+    /// The watched file the failed run was, so Retry sends it where its folder says and never where opened files go.
+    var failedArrival: WatchedArrival?
     var failedLink: DeferredLink?
     var failedLinkDownload: LinkDownloadFailure?
     /// The model a failed run couldn't load; the error card offers to download it again.
@@ -2927,6 +2929,7 @@ final class AppModel {
             switch retry {
             case .file(let url, _): deferredArrivals.append(url)
             case .link(let link): deferredLinks.append(link)
+            case .watched(let arrival): requeueWatchedFile(arrival)
             }
         }
         let covered = exportNotice
@@ -4008,9 +4011,10 @@ final class AppModel {
 
     /// The run itself, past the routing and the duplicate check an arriving file goes through:
     /// Retry means this file, now. A link's download lands here too, and Retry then means the link.
+    /// `watchedRetry` is a watched file run again from its error pane: it goes where its folder says, and back in its line after that.
     func beginFileTranscription(
         fileURL: URL, translateOverride: Bool?, sourceDigest: String? = nil, fetchedLink: FetchedLink? = nil,
-        arrival: WatchedArrival? = nil, windowGeneration: Int? = nil, choices: FileRunChoices? = nil
+        arrival: WatchedArrival? = nil, watchedRetry: WatchedArrival? = nil, windowGeneration: Int? = nil, choices: FileRunChoices? = nil
     ) {
         leaveFailedPhase()
         leaveFinishedStage()
@@ -4043,7 +4047,8 @@ final class AppModel {
                 let error = await FolderPermission.system.timedOutRead(of: fileURL)
                 guard self.fileRunGeneration == runToken else { return }
                 self.failFileReadTimeout(
-                    error, fileURL, runToken: runToken, fetchedLink: fetchedLink, translateOverride: translateOverride, since: windowGeneration
+                    error, fileURL, runToken: runToken, fetchedLink: fetchedLink, translateOverride: translateOverride,
+                    watchedRetry: watchedRetry, since: windowGeneration
                 )
                 return
             }
@@ -4056,8 +4061,8 @@ final class AppModel {
         let task: TranscriptionTask = (translateOverride ?? translate) ? .translate : .transcribe
         let settings = choices?.settings
             ?? TranscribeFileRequest.Settings(model: selectedModel, language: selectedLanguage, detectsSpeakers: detectsSpeakers(in: .files))
-        let cloud: CloudTranscriptionTarget? = if let arrival {
-            watchedCloudTarget(for: arrival)
+        let cloud: CloudTranscriptionTarget? = if let watched = arrival ?? watchedRetry {
+            watchedCloudTarget(for: watched)
         } else {
             choices == nil ? fileCloudTarget() : nil
         }
@@ -4178,14 +4183,17 @@ final class AppModel {
                         leaveRunPhase()
                         letGoOfRunMedia(fileURL)
                         if arrival == nil {
-                            reportRunFailure(error, of: fileURL, fetchedLink: fetchedLink, translateOverride: translateOverride)
+                            reportRunFailure(
+                                error, of: fileURL, fetchedLink: fetchedLink, translateOverride: translateOverride, watchedRetry: watchedRetry
+                            )
                         }
                     } else {
                         applyTranscriptionError(
                             error,
                             source: fetchedLink == nil ? fileURL : nil,
                             translateOverride: translateOverride,
-                            link: fetchedLink?.retry
+                            link: fetchedLink?.retry,
+                            arrival: arrival ?? watchedRetry
                         )
                     }
                     if let arrival { failArrival(arrival, error: error, announces: outOfSight) }
@@ -4194,7 +4202,9 @@ final class AppModel {
             if !Task.isCancelled { self.fileTranscribeTask = nil }
         }
         if arrival == nil {
-            noteRequeue(fetchedLink.map { .link($0.retry) } ?? .file(fileURL, translateOverride: translateOverride), for: fileTranscribeTask)
+            let retry: RunRetry = watchedRetry.map { .watched($0) }
+                ?? fetchedLink.map { .link($0.retry) } ?? .file(fileURL, translateOverride: translateOverride)
+            noteRequeue(retry, for: fileTranscribeTask)
         }
     }
 
@@ -4231,7 +4241,8 @@ final class AppModel {
     /// A probe that never came back means the file itself is out of reach, so the run reading the
     /// same bytes is not going to report anything of its own.
     private func failFileReadTimeout(
-        _ error: ParolaError, _ fileURL: URL, runToken: Int, fetchedLink: FetchedLink?, translateOverride: Bool?, since windowGeneration: Int
+        _ error: ParolaError, _ fileURL: URL, runToken: Int, fetchedLink: FetchedLink?, translateOverride: Bool?,
+        watchedRetry: WatchedArrival?, since windowGeneration: Int
     ) {
         guard fileTranscribeTask != nil else { return }
         noteFileRunFailure(error, runToken: runToken)
@@ -4240,13 +4251,17 @@ final class AppModel {
         if let arrival { failArrival(arrival, error: error, announces: outOfSight) }
         cancelAndTrack(&fileTranscribeTask)
         guard outOfSight else {
-            applyTranscriptionError(error, source: fetchedLink == nil ? fileURL : nil, link: fetchedLink?.retry)
+            applyTranscriptionError(error, source: fetchedLink == nil ? fileURL : nil, link: fetchedLink?.retry, arrival: arrival ?? watchedRetry)
             return
         }
         leaveRunPhase()
         letGoOfRunMedia(fileURL)
         // An unreachable file keeps its Retry: asking the volume whether it is there could hang as the read did.
-        if arrival == nil { reportRunFailure(error, of: fileURL, fetchedLink: fetchedLink, translateOverride: translateOverride, checksFile: false) }
+        if arrival == nil {
+            reportRunFailure(
+                error, of: fileURL, fetchedLink: fetchedLink, translateOverride: translateOverride, watchedRetry: watchedRetry, checksFile: false
+            )
+        }
     }
 
     /// What the Shortcut waiting on this run hears, wherever the failure itself was shown; a cancel is not a failure.
@@ -4257,14 +4272,16 @@ final class AppModel {
 
     /// A run that failed after the user moved on leaves their page alone; a notice says so, and stays, with the run's Retry.
     private func reportRunFailure(
-        _ error: any Error, of fileURL: URL, fetchedLink: FetchedLink?, translateOverride: Bool?, checksFile: Bool = true
+        _ error: any Error, of fileURL: URL, fetchedLink: FetchedLink?, translateOverride: Bool?, watchedRetry: WatchedArrival? = nil,
+        checksFile: Bool = true
     ) {
         if let fetchedLink {
             reportRunFailure(error, name: fetchedLink.media.metadata.title ?? fetchedLink.link.absoluteString, retry: .link(fetchedLink.retry))
             return
         }
         let exists = !checksFile || FileManager.default.fileExists(atPath: fileURL.path)
-        reportRunFailure(error, name: fileURL.lastPathComponent, retry: exists ? .file(fileURL, translateOverride: translateOverride) : nil)
+        let retry: RunRetry = watchedRetry.map { .watched($0) } ?? .file(fileURL, translateOverride: translateOverride)
+        reportRunFailure(error, name: fileURL.lastPathComponent, retry: exists ? retry : nil)
     }
 
     private func reportRunFailure(_ error: any Error, name: String, retry: RunRetry?) {
@@ -4601,10 +4618,13 @@ final class AppModel {
     enum RunRetry: Equatable {
         case file(URL, translateOverride: Bool?)
         case link(DeferredLink)
+        /// A watched file run again from its error pane: it goes back in its folder's line.
+        case watched(WatchedArrival)
 
         var name: String {
             switch self {
             case .file(let url, _): url.lastPathComponent
+            case .watched(let arrival): arrival.url.lastPathComponent
             case .link(.transcribe(let link)), .link(.subtitles(let link)): link
             }
         }
@@ -4823,7 +4843,7 @@ final class AppModel {
     }
 
     func applyTranscriptionError(
-        _ error: Error, source: URL? = nil, translateOverride: Bool? = nil, link: DeferredLink? = nil
+        _ error: Error, source: URL? = nil, translateOverride: Bool? = nil, link: DeferredLink? = nil, arrival: WatchedArrival? = nil
     ) {
         if error is CancellationError || Task.isCancelled {
             phase = .idle
@@ -4833,6 +4853,7 @@ final class AppModel {
             failureKind = .transcription
             failedFileURL = source
             failedTranslateOverride = translateOverride
+            failedArrival = arrival
             failedLink = link
             failedModelLoad = Self.modelThatFailedToLoad(error)
             if case ParolaError.linkDownloadFailed(let failure) = error {
@@ -7319,6 +7340,7 @@ final class AppModel {
         if failureKind != .other { failureKind = .other }
         if failedFileURL != nil { failedFileURL = nil }
         if failedTranslateOverride != nil { failedTranslateOverride = nil }
+        if failedArrival != nil { failedArrival = nil }
         if failedLink != nil { failedLink = nil }
         if failedLinkDownload != nil { failedLinkDownload = nil }
         if failedModelLoad != nil { failedModelLoad = nil }
@@ -7361,7 +7383,7 @@ final class AppModel {
             resumeWatchedLane()
             return
         }
-        beginFileTranscription(fileURL: url, translateOverride: failedTranslateOverride)
+        beginFileTranscription(fileURL: url, translateOverride: failedTranslateOverride, watchedRetry: failedArrival)
     }
 
     func revealFailedFile() {

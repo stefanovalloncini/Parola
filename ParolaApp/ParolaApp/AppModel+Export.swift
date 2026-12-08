@@ -216,6 +216,8 @@ extension AppModel {
         case .link(.subtitles(let link)):
             showLinkRunPage()
             fetchYouTubeSubs(urlString: link)
+        case .watched(let arrival):
+            requeueWatchedFile(arrival)
         }
     }
 
