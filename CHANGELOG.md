@@ -51,6 +51,7 @@
 - In full-screen video, a flag added with M or the flag button shows "Flag added" and its time over the video for a moment, without bringing the controls back. VoiceOver reads it out.
 - Copy Time (⌃⌘C, in the Transcript menu) copies the playhead's time as 12:34, or 1:02:03 past an hour. A click on the time in the player does the same, and in full-screen video the key shows "Copied" with the time.
 - Copy Flags as Timestamps, in the Playback menu, copies one line per flag: its time, then its name, the chapter it falls in, or the first words spoken there.
+- Copy Timestamp, in a line's menu after Copy Segment, copies the time the line starts.
 
 ### Library
 - Delete Audio… works on several selected library rows at once. One confirmation says how many transcripts lose their audio and how much space that frees; the transcripts stay.

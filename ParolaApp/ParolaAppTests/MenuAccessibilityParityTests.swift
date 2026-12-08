@@ -113,7 +113,7 @@ struct MenuAccessibilityParityTests {
         let card = try #require(HostedAccessibility.elements(in: hosted.host).first { $0.actions.contains("Delete Segment") })
         let order = [
             "Play from Here", "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Edit Segment", "Add Note…", "Favorite", "Unfavorite", "Copy Segment",
-            "Copy Link to This Segment", "Nudge Timing…", "Split Segment", "Merge with Next Segment", "Add Segment Below",
+            "Copy Timestamp", "Copy Link to This Segment", "Nudge Timing…", "Split Segment", "Merge with Next Segment", "Add Segment Below",
             "Assign This Segment to", "Ignore This Phrase…", "Delete Segment",
         ]
         let positions = card.actions.compactMap { order.firstIndex(of: $0) }
@@ -121,5 +121,7 @@ struct MenuAccessibilityParityTests {
         #expect(positions == positions.sorted(), "\(card.actions)")
         #expect(card.actions.first != "Delete Segment")
         #expect(card.actions.contains("Assign This Segment to"))
+        let copies = card.actions.filter { $0.hasPrefix("Copy") }
+        #expect(copies == ["Copy Segment", "Copy Timestamp", "Copy Link to This Segment"])
     }
 }
