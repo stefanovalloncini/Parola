@@ -5,7 +5,8 @@ import Testing
 import ParolaCore
 import ParolaTestSupport
 
-/// A capture that meters as it starts and answers each switch with the next scripted outcome; one that stops tells its end, as a real capture does.
+/// A capture that meters as it starts and answers each switch with the next scripted outcome; one that stops tells its end,
+/// as a real capture does. While held, a switch waits for `releaseSwitch()` before it answers.
 actor SwitchingCapture: LiveAudioSource {
     nonisolated let levelMeter = LevelMeter()
     let file: URL
@@ -13,6 +14,8 @@ actor SwitchingCapture: LiveAudioSource {
     private(set) var asked: [String?] = []
     private(set) var cancelled = false
     private var endHandler: (@Sendable () -> Void)?
+    private var holds = false
+    private var held: CheckedContinuation<Void, Never>?
 
     init(file: URL, outcomes: [MicSwitchOutcome] = []) {
         self.file = file
@@ -25,8 +28,17 @@ actor SwitchingCapture: LiveAudioSource {
     func inFlightURL() async -> URL? { file }
     func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async { endHandler = handler }
 
+    func holdSwitches() { holds = true }
+
+    func releaseSwitch() {
+        holds = false
+        held?.resume()
+        held = nil
+    }
+
     func switchInput(to deviceUID: String?) async -> MicSwitchOutcome {
         asked.append(deviceUID)
+        if holds { await withCheckedContinuation { held = $0 } }
         let outcome = outcomes.isEmpty ? .switched(to: deviceUID) : outcomes.removeFirst()
         if outcome == .stopped { endHandler?() }
         return outcome
@@ -197,6 +209,26 @@ struct TakeMicSwitchTests {
         await waitUntil { !model.recordingActive }
     }
 
+    @Test("while a switch runs, the take's warning slot and the Stage's device menu say which microphone it is moving to")
+    func switchingIsShown() async throws {
+        let (model, capture) = try await micTake("switch-shown", outcomes: [.switched(to: "USB Mic")])
+        await capture.holdSwitches()
+
+        model.switchTakeMicrophone(to: "usb", name: "USB Mic")
+        let take = try #require(model.recording)
+        let switching = TakeRemote.warning(for: take, in: model)
+        #expect(switching?.message == "Switching to USB Mic…")
+        let target = model.takeMicSwitch?.target
+        #expect(StageDeviceMenu.help(canChoose: model.takeCanSwitchMicrophone, switchingTo: target) == "Switching to USB Mic…")
+        await waitUntil { await capture.asked == ["usb"] }
+        await capture.releaseSwitch()
+        await waitUntil { model.takeMicSwitch == nil && model.recording?.device == "USB Mic" }
+        let after = try #require(model.recording)
+        #expect(TakeRemote.warning(for: after, in: model) == nil)
+        #expect(StageDeviceMenu.help(canChoose: model.takeCanSwitchMicrophone) == "Choose the microphone Parola records from")
+        await model.discardTake()
+    }
+
     @Test("a take with no microphone has no menu and nothing to switch")
     func noMicrophoneNoMenu() async throws {
         let model = makeRecordingModel("switch-no-mic")
@@ -220,5 +252,6 @@ struct TakeMicSwitchTests {
             == "Non sono riuscito a passare a USB Mic. La registrazione continua su MacBook Pro Microphone.")
         #expect(AppModel.micSwitchFailedMessage(target: "USB Mic", still: nil) == "Couldn't switch to USB Mic.")
         #expect(AppModel.micSwitchOfferTitle("AirPods", bundle: it) == "Passa a AirPods")
+        #expect(AppModel.micSwitchingMessage("AirPods", bundle: it) == "Passaggio a AirPods…")
     }
 }

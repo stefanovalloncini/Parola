@@ -582,7 +582,7 @@ struct StageDeviceMenu: View {
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
-        .help(Self.help(canChoose: take.isCountingIn || model.takeCanSwitchMicrophone))
+        .help(Self.help(canChoose: take.isCountingIn || model.takeCanSwitchMicrophone, switchingTo: switchTarget))
         .accessibilityLabel("Input device")
         .accessibilityValue(Text(verbatim: name))
         .axLeaf("Stage.Menu.Device")
@@ -595,6 +595,10 @@ struct StageDeviceMenu: View {
     }
 
     private var devices: [AudioInputDevice] { model.takeInputDevices }
+
+    private var switchTarget: String? {
+        model.takeMicSwitch.flatMap { $0.takeID == take.takeID ? $0.target : nil }
+    }
 
     private func pick(_ uid: String?) {
         guard let uid, uid != checkedRow else { return }
@@ -625,9 +629,11 @@ struct StageDeviceMenu: View {
         return devices.contains { $0.uid == savedUID } ? savedUID : ""
     }
 
-    /// `canChoose` is false while the take can't move its microphone: it is still starting, finishing, or a switch is under way.
-    nonisolated static func help(canChoose: Bool, bundle: Bundle = .main) -> String {
-        canChoose
+    /// `canChoose` is false while the take can't move its microphone: it is still starting, finishing, or a switch to
+    /// `switchingTo` is under way, which the help names instead.
+    nonisolated static func help(canChoose: Bool, switchingTo target: String? = nil, bundle: Bundle = .main) -> String {
+        if let target { return AppModel.micSwitchingMessage(target, bundle: bundle) }
+        return canChoose
             ? String(localized: "Choose the microphone Parola records from", bundle: bundle)
             : String(localized: "Stop the recording to change the microphone", bundle: bundle)
     }

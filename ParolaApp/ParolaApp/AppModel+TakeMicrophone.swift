@@ -169,6 +169,10 @@ extension AppModel {
         return String(localized: "Couldn't switch to \(target). Still recording with \(still).", bundle: bundle)
     }
 
+    nonisolated static func micSwitchingMessage(_ target: String, bundle: Bundle = .main) -> String {
+        String(localized: "Switching to \(target)…", bundle: bundle)
+    }
+
     nonisolated static func micSwitchOfferTitle(_ name: String, bundle: Bundle = .main) -> String {
         String(localized: "Switch to \(name)", bundle: bundle)
     }
