@@ -112,8 +112,8 @@ struct SegmentCard: View {
             including: onEditAttempt == nil && !seeksOnDoubleClick ? .subviews : .all
         )
         .accessibilityElement(children: .contain)
-        .menuAccessibility(menuGroups)
-        .contextMenu { MenuActionGroups(groups: menuGroups).menuIcons() }
+        .menuAccessibility(deferred: { menuGroups })
+        .contextMenu { DeferredMenuActionGroups { menuGroups }.menuIcons() }
         .draggable(draggablePayload)
         .onHover { hovering = $0 }
         .onChange(of: pendingEdit, initial: true) { _, pending in
@@ -552,7 +552,7 @@ struct SegmentCard: View {
     /// The slot's `…` capsule; it carries everything the context menu does.
     private var moreMenu: some View {
         Menu {
-            MenuActionGroups(groups: menuGroups).menuIcons()
+            DeferredMenuActionGroups { menuGroups }.menuIcons()
         } label: {
             RowActionGlyph(systemImage: "ellipsis")
         }
@@ -575,6 +575,7 @@ struct SegmentCard: View {
 
     /// Everything the slot's `…` offers, for a right-click and VoiceOver too; a viewer offers what leaves the document alone.
     private var menuGroups: [[MenuActionItem]] {
+        BodyProbe.hit("SegmentCard.menu", model)
         let libraryOnly = libraryOnlyReason != nil
         var start: [MenuActionItem] = []
         if hasPlayer {

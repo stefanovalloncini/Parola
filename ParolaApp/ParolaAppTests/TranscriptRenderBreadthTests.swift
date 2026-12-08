@@ -247,6 +247,46 @@ struct TranscriptRenderBreadthTests {
         }
     }
 
+    @Test("a scroll builds only the cards that come into view, and no card makes its menu until one is asked for")
+    func scrollBuildsOnlyEnteringCards() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(segments: 300), in: model)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
+            #expect(drawn)
+            await settle()
+            let scroll = try #require(Self.scrollView(in: hosted.host))
+            let clip = scroll.contentView
+
+            BodyProbe.reset(for: model)
+            var entered = 0
+            for _ in 0..<40 {
+                let before = Self.cardTexts(in: hosted.host)
+                clip.scroll(to: NSPoint(x: clip.bounds.minX, y: clip.bounds.minY + 45))
+                scroll.reflectScrolledClipView(clip)
+                hosted.host.layoutSubtreeIfNeeded()
+                hosted.window.displayIfNeeded()
+                entered += Self.cardTexts(in: hosted.host).subtracting(before).count
+            }
+            let last = Self.cardTexts(in: hosted.host)
+            await settle()
+            entered += Self.cardTexts(in: hosted.host).subtracting(last).count
+            #expect(entered >= 10, "the scroll brought in \(entered) cards")
+            #expect(probe("SegmentCard", model) <= entered, "\(entered) cards came into view: \(BodyProbe.counts(for: model))")
+            #expect(probe("SegmentCard.menu", model) == 0, "\(BodyProbe.counts(for: model))")
+        }
+    }
+
+    private static func scrollView(in view: NSView) -> NSScrollView? {
+        view as? NSScrollView ?? view.subviews.lazy.compactMap(scrollView(in:)).first
+    }
+
+    private static func cardTexts(in view: NSView) -> Set<String> {
+        Set(TranscriptTextMenuTests.textViews(in: view).filter { $0.window != nil && !$0.string.isEmpty }.map(\.string))
+    }
+
     /// Runs the SwiftUI update a model change scheduled, so a check straight after it sees what that update did.
     private static func update(_ hosted: HostedWindow) async {
         await Task.yield()

@@ -24,6 +24,15 @@ struct MenuActionItem: Identifiable {
     }
 }
 
+/// Groups made only when their menu opens, so a row at rest builds none of its items.
+struct DeferredMenuActionGroups: View {
+    let groups: () -> [[MenuActionItem]]
+
+    var body: some View {
+        MenuActionGroups(groups: groups())
+    }
+}
+
 /// Groups of items with a divider between two, as a menu draws them.
 struct MenuActionGroups: View {
     let groups: [[MenuActionItem]]
@@ -86,6 +95,19 @@ extension View {
     func menuAccessibility(_ groups: [[MenuActionItem]], showsMenu: Bool = false) -> some View {
         accessibilityActions { OrderedActionButtons(items: Array(groups.joined())) }
             .modifier(ShowMenuAction(groups: showsMenu ? groups : nil))
+    }
+
+    /// The same, with the items made only when VoiceOver reads the actions.
+    func menuAccessibility(deferred groups: @escaping () -> [[MenuActionItem]]) -> some View {
+        accessibilityActions { DeferredActionButtons(groups: groups) }
+    }
+}
+
+private struct DeferredActionButtons: View {
+    let groups: () -> [[MenuActionItem]]
+
+    var body: some View {
+        OrderedActionButtons(items: Array(groups().joined()))
     }
 }
 
