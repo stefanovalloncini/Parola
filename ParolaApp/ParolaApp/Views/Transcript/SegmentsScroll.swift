@@ -92,37 +92,40 @@ struct SegmentsScroll: View {
                         }
                         let chapters = derived.chapterOpenings.isEmpty ? [] : host.chapters
                         ForEach(derived.visible) { seg in
-                            if let opened = derived.chapterOpenings[seg.id] {
-                                ForEach(opened.compactMap { id in chapters.first { $0.id == id } }) { chapter in
-                                    ChapterHeading(host: host, chapter: chapter, inset: DS.Spacing.medium)
+                            // One view per segment: optional siblings beside the card make the lazy stack walk every row's views as rows come and go.
+                            VStack(alignment: .leading, spacing: 0) {
+                                if let opened = derived.chapterOpenings[seg.id] {
+                                    ForEach(opened.compactMap { id in chapters.first { $0.id == id } }) { chapter in
+                                        ChapterHeading(host: host, chapter: chapter, inset: DS.Spacing.medium)
+                                    }
                                 }
-                            }
-                            SegmentCardSlot(
-                                host: host,
-                                segment: seg,
-                                hoveredSpeaker: $hoveredSpeaker,
-                                confidenceBucket: derived.confidenceByID[seg.id],
-                                qcIssues: qcByID[seg.id] ?? [],
-                                translation: translations[seg.id],
-                                translationSideBySide: model.translationSideBySide,
-                                pairColumn: layout.pairColumn,
-                                isLast: seg.id == lastID,
-                                isSelected: selection.ids.contains(seg.id),
-                                isKeyFocused: showsFocusRing && focusedRow == seg.id,
-                                onPick: { pick(seg, $0) }
-                            )
-                            .id(seg.id)
-                            .onScrollVisibilityChange(threshold: 0.5) { shown in
-                                if shown { visible.ids.insert(seg.id) } else { visible.ids.remove(seg.id) }
-                            }
-                            .opacity(opacity(for: seg))
-                            .focusable()
-                            .focused($focusedRow, equals: seg.id)
-                            .focusEffectDisabled()
-                            .onKeyPress(phases: .down) { handleKey($0, row: seg, proxy: proxy) }
-                            if let gap = derived.pauseByPrev[seg.id] {
-                                LongPauseDivider(seconds: gap, themeRevision: themeRevision)
-                                    .padding(.horizontal, DS.Spacing.medium)
+                                SegmentCardSlot(
+                                    host: host,
+                                    segment: seg,
+                                    hoveredSpeaker: $hoveredSpeaker,
+                                    confidenceBucket: derived.confidenceByID[seg.id],
+                                    qcIssues: qcByID[seg.id] ?? [],
+                                    translation: translations[seg.id],
+                                    translationSideBySide: model.translationSideBySide,
+                                    pairColumn: layout.pairColumn,
+                                    isLast: seg.id == lastID,
+                                    isSelected: selection.ids.contains(seg.id),
+                                    isKeyFocused: showsFocusRing && focusedRow == seg.id,
+                                    onPick: { pick(seg, $0) }
+                                )
+                                .id(seg.id)
+                                .onScrollVisibilityChange(threshold: 0.5) { shown in
+                                    if shown { visible.ids.insert(seg.id) } else { visible.ids.remove(seg.id) }
+                                }
+                                .opacity(opacity(for: seg))
+                                .focusable()
+                                .focused($focusedRow, equals: seg.id)
+                                .focusEffectDisabled()
+                                .onKeyPress(phases: .down) { handleKey($0, row: seg, proxy: proxy) }
+                                if let gap = derived.pauseByPrev[seg.id] {
+                                    LongPauseDivider(seconds: gap, themeRevision: themeRevision)
+                                        .padding(.horizontal, DS.Spacing.medium)
+                                }
                             }
                         }
                     }

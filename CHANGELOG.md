@@ -51,6 +51,7 @@
 - Delete Audio… works on several selected library rows at once. One confirmation says how many transcripts lose their audio and how much space that frees; the transcripts stay.
 
 ### Fixed
+- Scrolling a transcript is smoother.
 - Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.
 - A line edited while its transcript is being translated no longer gets the translation of its old text.
 - On iPhone and iPad, the introduction asks whether to download a model over a limited connection while the model screen is still showing, and moves on once you answer.
