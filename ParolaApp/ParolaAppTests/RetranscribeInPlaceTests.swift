@@ -341,7 +341,7 @@ extension TranscriberMockSuites {
             }
         }
 
-        @Test("an engine failure leaves the old take and everything hanging off it alone")
+        @Test("an engine failure leaves the old take and everything hanging off it alone, open, with a notice saying why")
         func engineFailureKeepsTheOldTake() async throws {
             try await withMocksCleared(.transcriber) {
                 await MockTranscriberRegistry.shared.install(engineID: .appleSpeech, response: MockTranscriberResponse(
@@ -370,11 +370,11 @@ extension TranscriberMockSuites {
                 #expect(stored.entry.aiTitle == "Old AI title")
                 #expect(stored.entry.modelName == "openai_whisper-tiny")
                 #expect(model.transcript?.segments.first?.text == "the old take")
-                if case .failed(let message) = model.phase {
-                    #expect(message.contains("the engine went down"))
-                } else {
-                    Issue.record("expected the failure to reach the phase, got \(model.phase)")
-                }
+                #expect(model.phase == .ready)
+                #expect(model.selectedEntryID == entry.id)
+                let notice = try #require(model.exportNotice)
+                #expect(notice.tone == .failure)
+                #expect(notice.message.contains("the engine went down"))
             }
         }
 

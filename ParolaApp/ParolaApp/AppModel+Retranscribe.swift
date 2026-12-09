@@ -374,9 +374,7 @@ extension AppModel {
             if kind == .retriedTake { rerun = .retriedTake(of: loaded, transcript: processed, audio: audioURL) }
             landing = land(rerun)
         } catch {
-            // applyTranscriptionError parks a cancelled run at .idle and a failed one at .failed;
-            // either way the phase stops reading "transcribing" once this task has let go.
-            if fileRunGeneration == runToken { applyTranscriptionError(error) }
+            if fileRunGeneration == runToken { noteRetranscriptionFailure(error, of: entryID) }
         }
         if let landing {
             let saved = (try? await landing.value) != nil
@@ -390,5 +388,17 @@ extension AppModel {
         fileTranscribeStage = nil
         fileTranscribeTask = nil
         retireFileRun(runToken)
+    }
+
+    /// The entry on screen is whole after a failed run, so it stays open with a notice; a broken model keeps the error card's Download Again.
+    private func noteRetranscriptionFailure(_ error: any Error, of entryID: LibraryEntry.ID) {
+        let cancelled = error is CancellationError || Task.isCancelled
+        guard !cancelled, selectedEntryID == entryID, transcript != nil, Self.modelThatFailedToLoad(error) == nil,
+              let entry = libraryEntry(id: entryID) else {
+            applyTranscriptionError(error)
+            return
+        }
+        phase = .ready
+        reportRunFailure(error, name: LibraryEntryDisplay.title(for: entry), retry: nil)
     }
 }

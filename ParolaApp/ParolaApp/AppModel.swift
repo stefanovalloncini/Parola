@@ -4317,7 +4317,7 @@ final class AppModel {
         reportRunFailure(error, name: fileURL.lastPathComponent, retry: exists ? retry : nil)
     }
 
-    private func reportRunFailure(_ error: any Error, name: String, retry: RunRetry?) {
+    func reportRunFailure(_ error: any Error, name: String, retry: RunRetry?) {
         guard !(error is CancellationError) else { return }
         var retry = retry
         if case ParolaError.linkDownloadFailed(let failure) = error {

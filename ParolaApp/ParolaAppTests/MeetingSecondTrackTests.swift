@@ -462,7 +462,9 @@ extension TranscriberMockSuites {
                 // The run loads and checks the room off the main actor, which a loaded host can hold up for seconds.
                 let over = await waitUntil(timeoutMs: 30_000) { model.retranscribeRequest == nil }
                 #expect(over)
-                #expect(model.phase == .failed(message: AppModel.meetingMixUnavailableMessage()))
+                #expect(model.phase == .ready)
+                let said = model.exportNotice?.message.contains(AppModel.errorDetail(from: AppModel.meetingMixUnavailableMessage()))
+                #expect(said == true)
                 #expect(await reads.files.isEmpty, "the engine never got the stereo")
                 #expect(model.meetingScratchInUse.isEmpty)
             }
@@ -526,8 +528,10 @@ extension TranscriberMockSuites {
                 // The run loads, checks the room and fails its downmix off the main actor, which a loaded host can hold up for seconds.
                 let over = await waitUntil(timeoutMs: 30_000) { model.retranscribeRequest == nil }
                 #expect(over)
-                #expect(runFailed(model))
-                #expect(model.phase != .failed(message: AppModel.meetingMixUnavailableMessage()))
+                #expect(model.phase == .ready)
+                #expect(model.exportNotice?.tone == .failure)
+                let saidRoom = model.exportNotice?.message.contains(AppModel.errorDetail(from: AppModel.meetingMixUnavailableMessage()))
+                #expect(saidRoom == false)
             }
         }
 
