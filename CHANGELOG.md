@@ -88,6 +88,7 @@
 
 ### Fixed
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
+- With dictation turned off by your organization, the note in Settings ▸ Words no longer talks about dictated text and the speech model.
 - Scrolling a transcript is smoother.
 - The headings in the model lists (Fastest, Highest accuracy and the rest) follow the interface language.
 - Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.

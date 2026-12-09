@@ -84,7 +84,7 @@ struct WordsPane: View {
                 }
             }
 
-            SettingHelper(text: "Entries run top to bottom, on dictated text, on transcripts or on both. Dictation entries and starred ones also go to the speech model as vocabulary, so it hears those words right more often. Used counts how many times an entry changed text.")
+            SettingHelper(text: Self.note(dictation: model.features.isEnabled(.dictation)))
             ResetPaneButton(scope: .words)
         }
         .onAppear { model.saveWordRuleHits() }
@@ -130,6 +130,13 @@ struct WordsPane: View {
         } message: { pending in
             Text(verbatim: pending.message)
         }
+    }
+
+    /// Without dictation only transcripts use the list, and nothing goes to a speech model.
+    static func note(dictation: Bool) -> LocalizedStringKey {
+        dictation
+            ? "Entries run top to bottom, on dictated text, on transcripts or on both. Dictation entries and starred ones also go to the speech model as vocabulary, so it hears those words right more often. Used counts how many times an entry changed text."
+            : "Entries run top to bottom on each new transcript. Used counts how many times an entry changed text."
     }
 
     static func pasteSummary(_ list: CorrectionList, bundle: Bundle = .main) -> [String] {

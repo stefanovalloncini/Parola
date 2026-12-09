@@ -546,6 +546,20 @@ struct RuleListPanesTests {
         #expect(!query.starredOnly && !query.learnedOnly)
     }
 
+    @Test("Words' note speaks of dictation and the speech model only while dictation is on, and the other one is translated")
+    func wordsNoteFollowsDictation() throws {
+        let withDictation = "Entries run top to bottom, on dictated text, on transcripts or on both. Dictation entries and starred ones also go to the speech model as vocabulary, so it hears those words right more often. Used counts how many times an entry changed text."
+        let without = "Entries run top to bottom on each new transcript. Used counts how many times an entry changed text."
+        #expect(WordsPane.note(dictation: true) == LocalizedStringKey(withDictation))
+        #expect(WordsPane.note(dictation: false) == LocalizedStringKey(without))
+        for language in ["it", "es", "fr", "de"] {
+            let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try #require(Bundle(path: path))
+            let translated = bundle.localizedString(forKey: without, value: "\u{0}missing", table: nil)
+            #expect(translated != "\u{0}missing" && translated != without, "\(language)")
+        }
+    }
+
     @Test("Corrections and Find & Replace links open Words")
     func oldPanesOpenWords() {
         #expect(SettingsRoute(resolving: "corrections") == .words)
