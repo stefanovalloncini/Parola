@@ -74,6 +74,7 @@ After steps 1–4: `(cd ParolaApp && xcodegen generate)` and commit the updated 
 - [ ] With a service picked for files, drop three files at once: each queue row names the service and comes back transcribed; with a wrong key each row fails with a readable error and the rest still run.
 - [ ] Transcribe Again a file's transcript through a service from Details › Model: the alert names the service, the transcript comes back, and the button then reads Transcribe Again with that service.
 - [ ] Set a watched folder to a service in its options and drop a file in: the folder's row names the service and the file is transcribed there; with a wrong key the toast pauses and Retry sends it again.
+- [ ] Add a custom service for an OpenAI-compatible transcription server on this Mac, name its transcription model, and transcribe a file over ten minutes: the pickers say the audio stays on this Mac and the transcript comes back. If the server answers with text only, Details shows Timing as Approximate.
 
 **Library and files**
 

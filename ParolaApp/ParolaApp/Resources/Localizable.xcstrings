@@ -2801,6 +2801,354 @@
         }
       }
     },
+    "%@ · the audio stays on your network": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Audio bleibt im lokalen Netzwerk"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · el audio se queda en tu red"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · l'audio reste sur votre réseau"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · l'audio resta nella tua rete"
+          }
+        }
+      }
+    },
+    "%@ · the audio stays on this Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Audio bleibt auf diesem Mac"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · el audio se queda en este Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · l'audio reste sur ce Mac"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · l'audio resta su questo Mac"
+          }
+        }
+      }
+    },
+    "The audio goes to %@ on your network.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Audio geht an %@ im lokalen Netzwerk."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El audio va a %@ en tu red."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio part vers %@ sur votre réseau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio va a %@ nella tua rete."
+          }
+        }
+      }
+    },
+    "The audio goes to %@ on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Audio geht an %@ auf diesem Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El audio va a %@ en este Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio part vers %@ sur ce Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio va a %@ su questo Mac."
+          }
+        }
+      }
+    },
+    "The audio of each file you open, drop or add to the queue, or link you paste, goes to %@ on your network.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Audio jeder geöffneten, abgelegten oder zur Warteschlange hinzugefügten Datei und jedes eingesetzten Links geht an %@ im lokalen Netzwerk."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El audio de cada archivo que abres, sueltas o añades a la cola, o de cada enlace que pegas, va a %@ en tu red."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio de chaque fichier que vous ouvrez, déposez ou ajoutez à la file d'attente, ou de chaque lien que vous collez, part vers %@ sur votre réseau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio di ogni file che apri, trascini o aggiungi alla coda, o di ogni link che incolli, va a %@ nella tua rete."
+          }
+        }
+      }
+    },
+    "The audio of each file you open, drop or add to the queue, or link you paste, goes to %@ on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Audio jeder geöffneten, abgelegten oder zur Warteschlange hinzugefügten Datei und jedes eingesetzten Links geht an %@ auf diesem Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El audio de cada archivo que abres, sueltas o añades a la cola, o de cada enlace que pegas, va a %@ en este Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio de chaque fichier que vous ouvrez, déposez ou ajoutez à la file d'attente, ou de chaque lien que vous collez, part vers %@ sur ce Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio di ogni file che apri, trascini o aggiungi alla coda, o di ogni link che incolli, va a %@ su questo Mac."
+          }
+        }
+      }
+    },
+    "Transcription model": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkriptionsmodell"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo de transcripción"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle de transcription"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modello di trascrizione"
+          }
+        }
+      }
+    },
+    "The model name the service expects for /audio/transcriptions. Leave it empty if the service doesn't transcribe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Modellname, den der Dienst für /audio/transcriptions erwartet. Leer lassen, wenn der Dienst nicht transkribiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El nombre del modelo que el servicio espera para /audio/transcriptions. Déjalo vacío si el servicio no transcribe."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le nom du modèle que le service attend pour /audio/transcriptions. Laissez-le vide si le service ne transcrit pas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il nome del modello che il servizio si aspetta per /audio/transcriptions. Lascialo vuoto se il servizio non trascrive."
+          }
+        }
+      }
+    },
+    "Largest upload": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größter Upload"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subida máxima"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoi maximal"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caricamento massimo"
+          }
+        }
+      }
+    },
+    "Longer files are sent in parts no larger than this.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Längere Dateien werden in Teilen gesendet, die höchstens so groß sind."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los archivos más largos se envían en partes que no superan este tamaño."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les fichiers plus longs sont envoyés en parties qui ne dépassent pas cette taille."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I file più lunghi vengono inviati in parti non più grandi di così."
+          }
+        }
+      }
+    },
+    "Per segment": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro Segment"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por segmento"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par segment"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per segmento"
+          }
+        }
+      }
+    },
+    "Approximate": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungefähr"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aproximado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approximatif"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approssimativo"
+          }
+        }
+      }
+    },
     "AI stays on this Mac, so files are transcribed here with %@.": {
       "extractionState": "manual",
       "localizations": {

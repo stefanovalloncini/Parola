@@ -29,7 +29,7 @@ export const english: Question[] = [
     answer: [
       {
         text: [
-          "Not unless you choose it. Transcription runs on your Mac. Parola goes online only to download a model or a voice, fetch a link you paste, or reach an AI service, a webhook or a Notion page you add yourself. For summaries and chat an AI service gets text, not audio, and Parola asks before the first time. Online transcription is off by default: if you pick an OpenAI or Groq service you set up as the model for files, the audio of each file you open or drop, or link you paste, is sent to that service. A watched folder set to such a service sends it every file that arrives in the folder, and Transcribe Again sends a file’s or a link’s audio to a service you pick there. An administrator can turn it off.",
+          "Not unless you choose it. Transcription runs on your Mac. Parola goes online only to download a model or a voice, fetch a link you paste, or reach an AI service, a webhook or a Notion page you add yourself. For summaries and chat an AI service gets text, not audio, and Parola asks before the first time. Online transcription is off by default: if you pick a service you set up as the model for files (OpenAI, Groq, or another server that offers transcription), the audio of each file you open or drop, or link you paste, is sent to that service. A watched folder set to such a service sends it every file that arrives in the folder, and Transcribe Again sends a file’s or a link’s audio to a service you pick there. An administrator can turn it off.",
         ],
       },
     ],

@@ -3,8 +3,55 @@ import ParolaCore
 
 extension AIServiceConfig {
     /// What this service offers for transcribing a file, under the name it has here; nil when it transcribes nothing.
+    /// A custom endpoint transcribes only once a transcription model is named for it.
     var transcriptionService: CloudTranscriptionService? {
-        kind.providerID.flatMap { CloudTranscriptionService.offered(by: $0, named: name) }
+        guard kind == .custom else { return kind.providerID.flatMap { CloudTranscriptionService.offered(by: $0, named: name) } }
+        guard let endpoint, let transcriptionModel else { return nil }
+        return CloudTranscriptionService.custom(named: name, baseURL: endpoint, model: transcriptionModel, uploadLimitBytes: uploadLimitBytes)
+    }
+
+    static let largestUploadChoicesMB = [1, 5, 10, 25, 100, 0]
+    static let defaultLargestUploadMB = 25
+
+    var uploadLimitBytes: Int {
+        let megabytes = largestUploadMB ?? Self.defaultLargestUploadMB
+        return megabytes > 0 ? megabytes * 1_000_000 : CloudTranscriptionService.noUploadLimit
+    }
+
+    static func largestUploadLabel(_ megabytes: Int) -> String {
+        megabytes > 0 ? AppFormat.byteSize(megabytes * 1_000_000) : String(localized: "No limit")
+    }
+
+    private var audioReach: CloudAudioReach { transcriptionService?.reach ?? .internet }
+
+    /// "<lead> · sends the audio off this Mac", or where the audio stays when the service is on this Mac or the network.
+    func audioRouteLabel(_ lead: String) -> String {
+        switch audioReach {
+        case .internet: return String(localized: "\(lead) · sends the audio off this Mac")
+        case .localNetwork: return String(localized: "\(lead) · the audio stays on your network")
+        case .thisMac: return String(localized: "\(lead) · the audio stays on this Mac")
+        }
+    }
+
+    /// The sentence a run that sends its audio here adds before it starts.
+    var audioDestinationLine: String {
+        switch audioReach {
+        case .internet: return String(localized: "The audio leaves this Mac and goes to \(name).")
+        case .localNetwork: return String(localized: "The audio goes to \(name) on your network.")
+        case .thisMac: return String(localized: "The audio goes to \(name) on this Mac.")
+        }
+    }
+
+    /// The line under the pickers while files go to this service.
+    var fileAudioDestinationLine: String {
+        switch audioReach {
+        case .internet:
+            return String(localized: "The audio of each file you open, drop or add to the queue, or link you paste, leaves this Mac and goes to \(name).")
+        case .localNetwork:
+            return String(localized: "The audio of each file you open, drop or add to the queue, or link you paste, goes to \(name) on your network.")
+        case .thisMac:
+            return String(localized: "The audio of each file you open, drop or add to the queue, or link you paste, goes to \(name) on this Mac.")
+        }
     }
 }
 
@@ -57,8 +104,7 @@ extension AppModel {
     // MARK: - The lines beside the choice
 
     var cloudTranscriptionNotice: String? {
-        guard let service = fileTranscriptionService else { return nil }
-        return String(localized: "The audio of each file you open, drop or add to the queue, or link you paste, leaves this Mac and goes to \(service.name).")
+        fileTranscriptionService?.fileAudioDestinationLine
     }
 
     /// Everything else keeps the model on this Mac, which the picker otherwise no longer shows as chosen.

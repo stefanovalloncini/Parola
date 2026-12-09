@@ -555,6 +555,10 @@ extension AppModel {
         transcriptionService(id: batchJobServices[id])?.name
     }
 
+    func batchJobServiceHelp(_ id: BatchJob.ID) -> String? {
+        transcriptionService(id: batchJobServices[id]).map { $0.audioRouteLabel($0.name) }
+    }
+
     /// Why waiting files set to a service will run on this Mac instead.
     var batchCloudFallbackNotice: String? {
         batchJobs.lazy.filter { $0.status == .pending }.compactMap { self.cloudFallbackNotice(forService: self.batchJobServices[$0.id]) }.first

@@ -125,8 +125,9 @@ struct JobRow: View, Equatable {
     let trackCount: Int?
     /// The model the file runs on when it isn't the default one.
     let modelID: String?
-    /// The online service the file's audio goes to, in place of a model.
+    /// The online service the file's audio goes to, in place of a model, and where that puts the audio.
     let serviceName: String?
+    let serviceHelp: String?
     /// The language and exports the file was queued with, in place of the settings.
     let choices: BatchJobChoices?
 
@@ -141,7 +142,7 @@ struct JobRow: View, Equatable {
 
     init(
         job: BatchJob, isSelected: Bool = false, cancel: JobCancelAction? = nil, exports: BatchJobExports? = nil, serviceName: String? = nil,
-        choices: BatchJobChoices? = nil
+        serviceHelp: String? = nil, choices: BatchJobChoices? = nil
     ) {
         self.id = job.id
         self.url = job.url
@@ -155,6 +156,7 @@ struct JobRow: View, Equatable {
         self.trackCount = job.tracks?.count
         self.modelID = job.model
         self.serviceName = serviceName
+        self.serviceHelp = serviceHelp
         self.choices = choices
     }
 
@@ -162,7 +164,7 @@ struct JobRow: View, Equatable {
         lhs.id == rhs.id && lhs.url == rhs.url && lhs.status == rhs.status && lhs.error == rhs.error
             && lhs.segmentCount == rhs.segmentCount && lhs.isSelected == rhs.isSelected && lhs.cancel == rhs.cancel
             && lhs.folderID == rhs.folderID && lhs.exports == rhs.exports && lhs.trackCount == rhs.trackCount
-            && lhs.modelID == rhs.modelID && lhs.serviceName == rhs.serviceName && lhs.choices == rhs.choices
+            && lhs.modelID == rhs.modelID && lhs.serviceName == rhs.serviceName && lhs.serviceHelp == rhs.serviceHelp && lhs.choices == rhs.choices
     }
 
     private var exportFailure: String? {
@@ -267,7 +269,7 @@ struct JobRow: View, Equatable {
             destinationTag
             if let serviceName {
                 tag(ModelEngineIcon.symbol(for: .cloud), serviceName)
-                    .help(String(localized: "\(serviceName) · sends the audio off this Mac"))
+                    .help(serviceHelp ?? String(localized: "\(serviceName) · sends the audio off this Mac"))
             } else if let modelID {
                 tag(DS.Symbol.speechModel, AppModel.modelLabel(modelID))
                     .help("Model")

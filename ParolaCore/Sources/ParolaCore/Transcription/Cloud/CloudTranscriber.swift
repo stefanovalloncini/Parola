@@ -24,7 +24,8 @@ struct CloudTranscriber: Transcriber {
         }
         let service = target.service
         handlers.onStage?(.preparingAudio)
-        guard let key = try await target.keys.get(for: service.provider), !key.isEmpty else {
+        let key = try await target.key()
+        if key == nil, !service.isCustomEndpoint {
             ParolaLog.notice(.models, "online transcription has no key", [.engine: .safe(Self.engineID)])
             throw CloudTranscriptionError.missingKey(service: service.name)
         }

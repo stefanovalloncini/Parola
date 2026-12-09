@@ -14,6 +14,13 @@ public enum WordRealign {
         return numbered(carried, segmentID: segment.id)
     }
 
+    /// The words of `text` with `start`…`end` shared out among them by length, each marked estimated.
+    static func sharedOut(_ text: String, from start: Double, to end: Double, segmentID: Int) -> [WordTiming]? {
+        let spoken = tokens(of: text)
+        guard !spoken.isEmpty else { return nil }
+        return numbered(spread(spoken, from: start, to: max(end, start), probability: 1, speaker: nil), segmentID: segmentID)
+    }
+
     /// Nil when `words` never matched `oldText` word for word, so a caller can tell a mismatch from a change.
     static func carried(_ words: [WordTiming], from oldText: String, to newText: String, segmentID: Int) -> [WordTiming]? {
         carried(words, from: oldText, to: tokens(of: newText)).map { numbered($0, segmentID: segmentID) }
@@ -81,10 +88,12 @@ public enum WordRealign {
     }
 
     private static func spread(_ spoken: [String], from start: Double, to end: Double, like span: [WordTiming]) -> [WordTiming] {
+        spread(spoken, from: start, to: end, probability: span.map(\.probability).min() ?? 0, speaker: span.first?.speaker)
+    }
+
+    private static func spread(_ spoken: [String], from start: Double, to end: Double, probability: Double, speaker: String?) -> [WordTiming] {
         let total = Double(spoken.reduce(0) { $0 + $1.count })
         let length = end - start
-        let probability = span.map(\.probability).min() ?? 0
-        let speaker = span.first?.speaker
         var cursor = start
         return spoken.enumerated().map { index, text in
             let wordEnd = index == spoken.count - 1 ? end : cursor + length * Double(text.count) / max(total, 1)

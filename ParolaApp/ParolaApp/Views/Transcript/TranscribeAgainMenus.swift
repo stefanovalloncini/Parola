@@ -49,7 +49,7 @@ struct TranscribeAgainModelChoices: View {
             Section("Online services") {
                 ForEach(services) { service in
                     TranscribeAgainChoice(
-                        title: String(localized: "\(service.name) · sends the audio off this Mac"),
+                        title: service.audioRouteLabel(service.name),
                         isCurrent: service.transcriptionService?.transcriptModelName == current,
                         isAllowed: true
                     ) {

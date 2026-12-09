@@ -148,7 +148,7 @@ struct ContentSheetsModifier: ViewModifier {
         )
         if ask.fromTracks { message += "\n\n" + fromTracksNote() }
         if let service = ask.service {
-            message += "\n\n" + String(localized: "The audio leaves this Mac and goes to \(service.name).")
+            message += "\n\n" + service.audioDestinationLine
         }
         guard let substitute = ask.substituteModelLabel else { return message }
         let fallback = String(localized: "This transcript's own model isn't available, so Parola will run \(substitute).")

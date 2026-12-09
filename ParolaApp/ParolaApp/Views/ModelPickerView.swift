@@ -202,7 +202,7 @@ struct ModelPickerPopover: View {
     private func serviceRow(for service: AIServiceConfig) -> some View {
         PillPopoverRow(
             title: service.name,
-            subtitle: String(localized: "\(service.transcriptionService?.model ?? "") · sends the audio off this Mac"),
+            subtitle: service.audioRouteLabel(service.transcriptionService?.model ?? ""),
             isSelected: model.fileTranscriptionService?.id == service.id,
             leading: .tile(ModelEngineIcon.symbol(for: .cloud), tint: ModelEngineIcon.tint(for: .cloud)),
             action: { model.chooseFileTranscriptionService(service.id) }

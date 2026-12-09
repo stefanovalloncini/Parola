@@ -57,11 +57,13 @@ in their keychain. An entry with an unknown kind, or without what its kind
 needs, is skipped. A service that sends transcripts off the Mac still asks
 each person once before it does, and `disableCloudLLM` hides it.
 
-An OpenAI or Groq service, preset or not, can also transcribe files: a
-person picks it under Online services in the model picker, and the audio of
-each file they open or drop, or link they paste, is then sent to it. A
-watched folder can be set to one in its options, and Transcribe Again offers
-them for the transcript of a file or a link.
+An OpenAI or Groq service, preset or not, can also transcribe files, and so
+can a custom service a person adds and gives a transcription model in its
+editor. A person picks one under Online services in the model picker, and
+the audio of each file they open or drop, or link they paste, is then sent
+to it. A watched folder can be set to one in its options, and Transcribe
+Again offers them for the transcript of a file or a link. A custom service on
+this Mac or on a private address follows the same rules as a hosted one.
 `disableCloudTranscription` keeps every file's audio on the Mac without
 hiding the service from AI tasks.
 

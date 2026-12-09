@@ -151,7 +151,7 @@ struct JobList<Top: View>: View {
         JobRow(
             job: job, isSelected: selection.contains(job.id), cancel: .oneJob(status: job.status),
             exports: job.status == .done ? model.batchExports[job.id] : nil, serviceName: model.batchJobServiceName(job.id),
-            choices: model.batchJobChoices[job.id]
+            serviceHelp: model.batchJobServiceHelp(job.id), choices: model.batchJobChoices[job.id]
         )
             .equatable()
             .modifier(QueueRowAccessibility(model: model, jobID: job.id, cancelAll: cancelAll))

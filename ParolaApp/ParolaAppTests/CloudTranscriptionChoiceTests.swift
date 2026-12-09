@@ -129,6 +129,102 @@ struct CloudTranscriptionChoiceTests {
         #expect(model.fileCloudTarget()?.service.name == "Team Groq")
     }
 
+    private let homeWhisper = AIServiceConfig(
+        kind: .custom, name: "Home Whisper", endpoint: URL(string: "http://127.0.0.1:8000/v1")!, model: "llama3",
+        transcriptionModel: "whisper-large-v3"
+    )
+    private let officeWhisper = AIServiceConfig(
+        kind: .custom, name: "Office Whisper", endpoint: URL(string: "http://192.168.1.20:8000/v1")!, model: "chat",
+        transcriptionModel: "Systran/faster-whisper-small", largestUploadMB: 5
+    )
+    private let hostedWhisper = AIServiceConfig(
+        kind: .custom, name: "Hosted", endpoint: URL(string: "https://whisper.example.com/v1")!, model: "chat",
+        transcriptionModel: "whisper", largestUploadMB: 0
+    )
+
+    @Test("a custom endpoint is offered for files once a transcription model is named, with its address, model and upload limit")
+    func customEndpointOffered() throws {
+        let blank = AIServiceConfig(
+            kind: .custom, name: "Chat Only", endpoint: URL(string: "http://127.0.0.1:1234/v1")!, model: "chat", transcriptionModel: "  "
+        )
+        let model = makeModel()
+        model.setAIServices(services + [homeWhisper, blank, officeWhisper, hostedWhisper])
+
+        #expect(model.transcriptionServices.map(\.name) == ["Work OpenAI", "Groq", "Home Whisper", "Office Whisper", "Hosted"])
+        model.chooseFileTranscriptionService(homeWhisper.id)
+        let home = try #require(model.fileCloudTarget()?.service)
+        #expect(home.baseURL.absoluteString == "http://127.0.0.1:8000/v1")
+        #expect(home.model == "whisper-large-v3")
+        #expect(home.uploadLimitBytes == 25_000_000)
+        #expect(home.isCustomEndpoint)
+        #expect(officeWhisper.transcriptionService?.uploadLimitBytes == 5_000_000)
+        #expect(hostedWhisper.transcriptionService?.uploadLimitBytes == CloudTranscriptionService.noUploadLimit)
+        #expect(AIServiceConfig.largestUploadChoicesMB.map(AIServiceConfig.largestUploadLabel).last == "No limit")
+    }
+
+    @Test("the lines say the audio stays on this Mac or the network for a server there, and leaves the Mac otherwise")
+    func wordingFollowsTheAddress() {
+        let model = makeModel()
+        model.setAIServices(services + [homeWhisper, officeWhisper, hostedWhisper])
+        let lead = "The audio of each file you open, drop or add to the queue, or link you paste,"
+
+        model.chooseFileTranscriptionService(homeWhisper.id)
+        #expect(model.cloudTranscriptionNotice == "\(lead) goes to Home Whisper on this Mac.")
+        model.chooseFileTranscriptionService(officeWhisper.id)
+        #expect(model.cloudTranscriptionNotice == "\(lead) goes to Office Whisper on your network.")
+        model.chooseFileTranscriptionService(hostedWhisper.id)
+        #expect(model.cloudTranscriptionNotice == "\(lead) leaves this Mac and goes to Hosted.")
+
+        #expect(homeWhisper.audioRouteLabel("whisper-large-v3") == "whisper-large-v3 · the audio stays on this Mac")
+        #expect(officeWhisper.audioRouteLabel("Office Whisper") == "Office Whisper · the audio stays on your network")
+        #expect(services[1].audioRouteLabel("Groq") == "Groq · sends the audio off this Mac")
+        #expect(homeWhisper.audioDestinationLine == "The audio goes to Home Whisper on this Mac.")
+        #expect(officeWhisper.audioDestinationLine == "The audio goes to Office Whisper on your network.")
+        #expect(hostedWhisper.audioDestinationLine == "The audio leaves this Mac and goes to Hosted.")
+    }
+
+    @Test("keeping AI on this Mac and the managed policy hide a custom endpoint too, one on this Mac included")
+    func customEndpointHidden() {
+        let defaults = temporaryDefaults()
+        let model = makeModel(defaults: defaults)
+        model.setAIServices([homeWhisper, officeWhisper])
+        model.chooseFileTranscriptionService(homeWhisper.id)
+
+        model.userPrivacyMode = true
+        #expect(model.transcriptionServices.isEmpty)
+        #expect(model.fileCloudTarget() == nil)
+        model.userPrivacyMode = false
+        #expect(model.fileCloudTarget()?.service.name == "Home Whisper")
+
+        let managed = makeModel(defaults: defaults, managed: ["disableCloudTranscription": true])
+        #expect(managed.transcriptionServices.isEmpty)
+        #expect(managed.fileCloudTarget() == nil)
+    }
+
+    @Test("a row saved before the transcription fields still loads, and the fields are kept across a relaunch")
+    func rowsKeepTheirFields() throws {
+        let id = UUID()
+        let old = #"[{"id":"\#(id.uuidString)","kind":"custom","name":"Old","endpoint":"http://127.0.0.1:8000/v1","model":"chat"}]"#
+        let decoded = try JSONDecoder().decode([AIServiceConfig].self, from: Data(old.utf8))
+        #expect(decoded.first?.transcriptionModel == nil)
+        #expect(decoded.first?.largestUploadMB == nil)
+        #expect(decoded.first?.transcriptionService == nil)
+
+        let defaults = temporaryDefaults()
+        makeModel(defaults: defaults).setAIServices([officeWhisper])
+        let reopened = makeModel(defaults: defaults).aiService(id: officeWhisper.id)
+        #expect(reopened?.transcriptionModel == "Systran/faster-whisper-small")
+        #expect(reopened?.largestUploadMB == 5)
+    }
+
+    @Test("Details names a transcript's timing when its words weren't measured, in Italian too")
+    func timingWording() throws {
+        let italian = try #require(Bundle.main.path(forResource: "it", ofType: "lproj").flatMap(Bundle.init(path:)))
+        #expect(TranscriptDetails.timingLabel(.approximate) == "Approximate")
+        #expect(TranscriptDetails.timingLabel(.segmentsOnly) == "Per segment")
+        #expect(TranscriptDetails.timingLabel(.approximate, bundle: italian) == "Approssimativo")
+    }
+
     @Test("a cloud failure reads as a plain sentence naming the service, in Italian too")
     func failureWording() throws {
         let italian = try #require(Bundle.main.path(forResource: "it", ofType: "lproj").flatMap(Bundle.init(path:)))

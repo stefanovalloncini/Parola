@@ -19,6 +19,10 @@ struct AIServiceConfig: Codable, Identifiable, Hashable, Sendable {
     var name: String
     var endpoint: URL?
     var model: String
+    /// The model a custom endpoint transcribes files with; nil or empty, files are never sent to it.
+    var transcriptionModel: String?
+    /// The largest part a custom endpoint is sent, in megabytes: nil is the default, 0 no limit.
+    var largestUploadMB: Int?
     /// Default here, not just in the initializer: the synthesized decoder needs one for a property
     /// `CodingKeys` leaves out.
     var hasKey: Bool = false
@@ -31,6 +35,8 @@ struct AIServiceConfig: Codable, Identifiable, Hashable, Sendable {
         name: String,
         endpoint: URL? = nil,
         model: String,
+        transcriptionModel: String? = nil,
+        largestUploadMB: Int? = nil,
         hasKey: Bool = false,
         isManaged: Bool = false
     ) {
@@ -39,12 +45,14 @@ struct AIServiceConfig: Codable, Identifiable, Hashable, Sendable {
         self.name = name
         self.endpoint = endpoint
         self.model = model
+        self.transcriptionModel = transcriptionModel
+        self.largestUploadMB = largestUploadMB
         self.hasKey = hasKey
         self.isManaged = isManaged
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, kind, name, endpoint, model
+        case id, kind, name, endpoint, model, transcriptionModel, largestUploadMB
     }
 
     /// What this row means to the factory. A custom endpoint with no URL can't be built, so it

@@ -223,6 +223,15 @@ public struct DeliveryEnvironment: Sendable, Equatable {
 
 /// Which hosts may be spoken to without encryption: this Mac and the local network.
 public enum NetworkHostPolicy {
+    /// Whether the host is this Mac: `localhost` and names under it, or a loopback address.
+    public static func isThisMac(host rawHost: String) -> Bool {
+        let host = rawHost.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if host == "localhost" || host.hasSuffix(".localhost") { return true }
+        if let address = ipv4(host) { return address >> 24 == 127 }
+        if let bytes = ipv6(host) { return bytes.dropLast().allSatisfy { $0 == 0 } && bytes.last == 1 }
+        return false
+    }
+
     public static func isLocalOrPrivate(host rawHost: String) -> Bool {
         let host = rawHost.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
         if host.isEmpty { return false }

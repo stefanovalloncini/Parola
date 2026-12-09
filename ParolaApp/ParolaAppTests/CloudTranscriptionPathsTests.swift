@@ -120,6 +120,39 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a server of your own with a transcription model takes queued files, and its row says the audio stays on this Mac")
+        func customEndpointTakesQueuedFiles() async throws {
+            try await withMocksCleared(.transcriber) {
+                let engines = await CloudRuns.installEngines()
+                let model = CloudRuns.makeModel("queue-custom")
+                let home = AIServiceConfig(
+                    kind: .custom, name: "Home Whisper", endpoint: URL(string: "http://localhost:8000/v1")!, model: "chat",
+                    transcriptionModel: "whisper-large-v3"
+                )
+                model.addAIService(home)
+                let folder = try CloudRuns.folder("queue-custom")
+                defer { try? FileManager.default.removeItem(at: folder) }
+                let file = try CloudRuns.makeWAV("Home", in: folder)
+                model.pauseBatchQueue()
+
+                model.chooseFileTranscriptionService(home.id)
+                model.importBatchFiles([file])
+                await model.awaitBatchImport()
+
+                let id = try #require(model.batchJobs.first?.id)
+                #expect(model.batchJobServiceName(id) == "Home Whisper")
+                #expect(model.batchJobServiceHelp(id) == "Home Whisper · the audio stays on this Mac")
+                model.resumeBatchQueue()
+                let finished = await waitUntil(timeoutMs: 10_000) { model.batchJobs.allSatisfy { $0.status == .done } }
+                #expect(finished)
+                let options = await engines.online.options
+                let targets = options.compactMap { $0.cloud?.service }
+                #expect(targets.map(\.model) == ["whisper-large-v3"])
+                #expect(targets.map(\.baseURL.absoluteString) == ["http://localhost:8000/v1"])
+                model.clearBatch()
+            }
+        }
+
         @Test("a restored row keeps its service, and one whose service is gone runs on this Mac with the reason shown")
         func restoredRowsKeepOrLoseTheirService() async throws {
             try await withMocksCleared(.transcriber) {

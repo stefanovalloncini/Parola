@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 import WhisperKit
 
 /// Sends one request and hands back the answer; the seam tests answer from a script.
@@ -38,7 +39,8 @@ struct CloudTranscriptionClient: Sendable {
     }
 
     let service: CloudTranscriptionService
-    let apiKey: String
+    /// Nil sends no `Authorization` header, for a server that takes none.
+    let apiKey: String?
     let transport: any CloudHTTPTransport
     let clock: any Clock<Duration>
 
@@ -51,11 +53,13 @@ struct CloudTranscriptionClient: Sendable {
         let status = response.statusCode
         guard (200..<300).contains(status) else {
             ParolaLog.error(.models, "online transcription of part \(index) of \(count) failed with HTTP \(status)")
-            if status == 401 || status == 403 { throw CloudTranscriptionError.refusedKey(service: service.name) }
+            if status == 401 || status == 403 {
+                throw apiKey == nil ? CloudTranscriptionError.missingKey(service: service.name) : .refusedKey(service: service.name)
+            }
             let message = ServerErrorBody.message(in: String(decoding: data, as: UTF8.self))
             throw CloudTranscriptionError.rejected(service: service.name, part: index, of: count, status: status, message: message)
         }
-        guard let answer = Self.answer(from: data, partSeconds: seconds) else {
+        guard let answer = Self.answer(from: data, partSeconds: seconds, mimeType: response.mimeType) else {
             ParolaLog.error(.models, "online transcription of part \(index) of \(count) came back unreadable")
             throw CloudTranscriptionError.unreadableAnswer(service: service.name, part: index, of: count)
         }
@@ -91,7 +95,7 @@ struct CloudTranscriptionClient: Sendable {
         request.httpMethod = "POST"
         let boundary = "parola-\(UUID().uuidString)"
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        if let apiKey { request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
         var form = MultipartForm(boundary: boundary)
         form.add("model", service.model)
         form.add("response_format", "verbose_json")
@@ -105,38 +109,52 @@ struct CloudTranscriptionClient: Sendable {
         return (request, form.finished())
     }
 
-    /// The segments of a `verbose_json` answer, or one segment over the part when the server sent only text; nil
-    /// when it is neither.
-    static func answer(from data: Data, partSeconds: Double) -> Answer? {
+    /// The segments of a `verbose_json` answer in order and inside the part, with the words that came timed. A server
+    /// that sent text without times (as JSON, or as a `text/plain` body) gets ``untimed(_:partSeconds:)``. Nil when the
+    /// answer is neither.
+    static func answer(from data: Data, partSeconds: Double, mimeType: String? = nil) -> Answer? {
         struct Body: Decodable {
             struct Segment: Decodable {
-                let start: Double
-                let end: Double
-                let text: String
+                let start: Double?
+                let end: Double?
+                let text: String?
             }
             struct Word: Decodable {
-                let word: String
-                let start: Double
-                let end: Double
+                let word: String?
+                let start: Double?
+                let end: Double?
             }
             let language: String?
             let text: String?
             let segments: [Segment]?
             let words: [Word]?
         }
-        guard let body = try? JSONDecoder().decode(Body.self, from: data) else { return nil }
+        guard let body = try? JSONDecoder().decode(Body.self, from: data) else {
+            guard mimeType?.lowercased() == "text/plain" else { return nil }
+            return Answer(segments: untimed(String(decoding: data, as: UTF8.self), partSeconds: partSeconds), language: nil)
+        }
         let language = body.language.flatMap(languageCode)
-        guard let raw = body.segments, !raw.isEmpty else {
-            guard let text = body.text else { return nil }
-            let spoken = SpokenText.normalized(text)
-            let segments = spoken.isEmpty ? [] : [TranscriptSegment(id: 0, start: 0, end: partSeconds, text: spoken)]
-            return Answer(segments: segments, language: language)
+        let raw = body.segments ?? []
+        let timed = raw.compactMap { segment -> (start: Double, end: Double, text: String)? in
+            guard let start = segment.start, let end = segment.end else { return nil }
+            let span = clamped(start, end, within: partSeconds)
+            return (span.start, span.end, SpokenText.normalized(segment.text ?? ""))
         }
-        var segments = raw.enumerated().map { index, segment in
-            TranscriptSegment(id: index, start: segment.start, end: segment.end, text: SpokenText.normalized(segment.text))
+        guard !raw.isEmpty, timed.count == raw.count else {
+            let texts = raw.compactMap(\.text)
+            guard let text = body.text ?? (texts.isEmpty ? nil : texts.joined(separator: " ")) else { return nil }
+            return Answer(segments: untimed(text, partSeconds: partSeconds), language: language)
         }
-        if let words = body.words, !words.isEmpty {
-            var grouped = [[Body.Word]](repeating: [], count: segments.count)
+        var segments = timed.sorted { $0.start < $1.start }.enumerated().map { index, segment in
+            TranscriptSegment(id: index, start: segment.start, end: segment.end, text: segment.text)
+        }
+        let words = (body.words ?? []).compactMap { word -> (word: String, start: Double, end: Double)? in
+            guard let text = word.word, let start = word.start, let end = word.end else { return nil }
+            let span = clamped(start, end, within: partSeconds)
+            return (text, span.start, span.end)
+        }.sorted { $0.start < $1.start }
+        if !words.isEmpty, !segments.isEmpty {
+            var grouped = [[(word: String, start: Double, end: Double)]](repeating: [], count: segments.count)
             var index = 0
             for word in words {
                 let middle = (word.start + word.end) / 2
@@ -154,6 +172,47 @@ struct CloudTranscriptionClient: Sendable {
             }
         }
         return Answer(segments: segments.filter { !$0.text.isEmpty }, language: language)
+    }
+
+    private static func clamped(_ start: Double, _ end: Double, within length: Double) -> (start: Double, end: Double) {
+        let from = min(max(start, 0), length)
+        return (from, min(max(end, from), length))
+    }
+
+    /// Text that came back without times: a line per sentence (at most ``untimedLineWords`` words), each given its
+    /// share of the part by length, its words timed the same way and marked estimated.
+    static func untimed(_ text: String, partSeconds: Double) -> [TranscriptSegment] {
+        let lines = untimedLines(SpokenText.normalized(text))
+        let total = Double(lines.reduce(0) { $0 + $1.count })
+        var segments: [TranscriptSegment] = []
+        var cursor = 0.0
+        for (index, line) in lines.enumerated() {
+            let end = index == lines.count - 1 ? partSeconds : cursor + partSeconds * Double(line.count) / max(total, 1)
+            segments.append(TranscriptSegment(
+                id: index, start: cursor, end: end, text: line,
+                words: WordRealign.sharedOut(line, from: cursor, to: end, segmentID: index)
+            ))
+            cursor = end
+        }
+        return segments
+    }
+
+    static let untimedLineWords = 30
+
+    private static func untimedLines(_ text: String) -> [String] {
+        guard !text.isEmpty else { return [] }
+        let tokenizer = NLTokenizer(unit: .sentence)
+        tokenizer.string = text
+        let sentences = tokenizer.tokens(for: text.startIndex..<text.endIndex)
+            .map { text[$0].trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return (sentences.isEmpty ? [text] : sentences).flatMap { sentence -> [String] in
+            let words = sentence.split(whereSeparator: \.isWhitespace)
+            guard words.count > untimedLineWords else { return [sentence] }
+            return stride(from: 0, to: words.count, by: untimedLineWords).map {
+                words[$0..<min($0 + untimedLineWords, words.count)].joined(separator: " ")
+            }
+        }
     }
 
     /// The answer names the language in English ("english"); Whisper's codes are what the transcript keeps.

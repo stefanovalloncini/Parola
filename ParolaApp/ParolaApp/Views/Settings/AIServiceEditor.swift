@@ -37,6 +37,10 @@ struct AIServiceEditor: View {
                 detailsSection
                     .disabled(service.isManaged)
                 if service.isManaged { SettingHelper(text: "Set up by your organization.") }
+                if service.kind == .custom {
+                    transcriptionSection
+                        .disabled(service.isManaged)
+                }
                 if service.kind != .ollama { keySection }
                 testSection
             }
@@ -134,6 +138,44 @@ struct AIServiceEditor: View {
         let key: String
     }
 
+    private var transcriptionSection: some View {
+        SettingsSection("Transcription") {
+            SettingRow(
+                "Transcription model",
+                description: "The model name the service expects for /audio/transcriptions. Leave it empty if the service doesn't transcribe."
+            ) {
+                TextField("", text: transcriptionModelText)
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 240)
+                    .axLeaf("AIServices.TextField.TranscriptionModel")
+            }
+            SettingRow("Largest upload", description: "Longer files are sent in parts no larger than this.") {
+                Picker("Largest upload", selection: largestUploadMB) {
+                    ForEach(AIServiceConfig.largestUploadChoicesMB, id: \.self) { megabytes in
+                        Text(verbatim: AIServiceConfig.largestUploadLabel(megabytes)).tag(megabytes)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                .disabled(transcriptionModelText.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty)
+                .axLeaf("AIServices.Picker.LargestUpload")
+            }
+        }
+    }
+
+    private var transcriptionModelText: Binding<String> {
+        Binding(get: { service.transcriptionModel ?? "" }, set: { service.transcriptionModel = $0 })
+    }
+
+    private var largestUploadMB: Binding<Int> {
+        Binding(
+            get: { service.largestUploadMB ?? AIServiceConfig.defaultLargestUploadMB },
+            set: { service.largestUploadMB = $0 }
+        )
+    }
+
     private var keySection: some View {
         SettingsSection("API key") {
             SettingRow("Key", descriptionVerbatim: keyHelp) {
@@ -215,6 +257,8 @@ struct AIServiceEditor: View {
         out.name = out.name.trimmingCharacters(in: .whitespaces)
         out.model = out.model.trimmingCharacters(in: .whitespaces)
         out.endpoint = service.kind.usesEndpoint ? parsedEndpoint : nil
+        let transcriptionModel = out.transcriptionModel?.trimmingCharacters(in: .whitespaces) ?? ""
+        out.transcriptionModel = service.kind == .custom && !transcriptionModel.isEmpty ? transcriptionModel : nil
         return out
     }
 

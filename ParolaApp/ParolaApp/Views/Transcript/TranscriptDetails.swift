@@ -11,6 +11,7 @@ struct TranscriptFacts {
     var lowConfidence: [TranscriptSegment] = []
     var lowConfidenceAverages: [TranscriptSegment.ID: Double] = [:]
     var speechRate: [SpeechRateBin] = []
+    var timingCaveat: TranscriptTimingCaveat?
 
     /// Mirrors what each Insights section draws, so an empty disclosure never shows.
     var hasInsights: Bool {
@@ -41,7 +42,8 @@ struct TranscriptFacts {
                 lows.compactMap { segment in SegmentConfidence.average(for: segment).map { (segment.id, $0) } },
                 uniquingKeysWith: { first, _ in first }
             ),
-            speechRate: SpeechRateSeries.compute(segments: transcript.segments, wordCounts: text.segmentWordCounts, binSeconds: 30)
+            speechRate: SpeechRateSeries.compute(segments: transcript.segments, wordCounts: text.segmentWordCounts, binSeconds: 30),
+            timingCaveat: transcript.timingCaveat
         )
     }
 }
@@ -109,6 +111,9 @@ struct TranscriptDetails: View {
             if let modelName = model.transcript?.modelName {
                 modelRow(current: modelName, variants: variants)
             }
+            if let caveat = facts.timingCaveat {
+                InfoRow(icon: "timer", label: "Timing", value: Self.timingLabel(caveat))
+            }
             if !audioTracks.isEmpty {
                 audioTrackRow
             }
@@ -146,6 +151,13 @@ struct TranscriptDetails: View {
             if let note { AccessibilityNotification.Announcement(note.text).post() }
         }
         .task(id: model.sourceFileURL) { audioTracks = await model.audioTracksOfOpenEntry() }
+    }
+
+    static func timingLabel(_ caveat: TranscriptTimingCaveat, bundle: Bundle = .main) -> String {
+        switch caveat {
+        case .segmentsOnly: return String(localized: "Per segment", bundle: bundle)
+        case .approximate: return String(localized: "Approximate", bundle: bundle)
+        }
     }
 
     private var regenerateButton: some View {
