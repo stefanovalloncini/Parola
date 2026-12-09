@@ -82,7 +82,7 @@ struct GeneralPane: View {
 
             SettingsSection("Library") {
                 SettingRow("Keep only the transcript",
-                           description: "Deletes the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the transcript can't be played or transcribed again. Transcripts already in your library keep their audio.") {
+                           description: "Deletes the audio of each new recording or file from your library a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.") {
                     Toggle("", isOn: Binding(get: { model.removesTranscribedAudio }, set: { model.setRemovesTranscribedAudio($0) }))
                         .labelsHidden()
                         .axLeaf("General.Toggle.RemovesTranscribedAudio")
@@ -94,7 +94,7 @@ struct GeneralPane: View {
                             Button("Delete Audio After a Day", role: .destructive) { model.confirmRemovingTranscribedAudio() }
                                 .axLeaf("Alert.Button.KeepOnlyTranscriptConfirm")
                         } message: {
-                            Text("From now on, Parola deletes the audio of each new recording or file a day after it's transcribed, with its video if it has one. Deleted audio can't be brought back. Until then, Details shows when it goes, with a button to keep it.")
+                            Text(model.removingAudioQuestion)
                         }
                 }
             }

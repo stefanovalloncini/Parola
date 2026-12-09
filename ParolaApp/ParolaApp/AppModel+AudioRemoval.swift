@@ -66,6 +66,19 @@ extension AppModel {
         String(localized: "Parola kept the audio of “\(title)” because Auto-Export didn't write all its files.", bundle: bundle)
     }
 
+    /// The switch's question; `copiedTo` is the folder Auto-Export copies recordings to, nil when it copies them nowhere.
+    nonisolated static func removingAudioQuestion(copiedTo folder: String?, bundle: Bundle = .main) -> String {
+        if let folder {
+            return String(localized: "From now on, a day after each new recording or file is transcribed, Parola deletes its audio, and its video if it has one, from your library. Auto-Export saves a copy of each recording in “\(folder)”. Files you added stay where they are. Until then, Details shows when the audio goes, with a button to keep it.", bundle: bundle)
+        }
+        return String(localized: "From now on, a day after each new recording or file is transcribed, Parola deletes its audio, and its video if it has one, from your library. Parola keeps your recordings nowhere else, so their sound is gone for good. Files you added stay where they are. Until then, Details shows when the audio goes, with a button to keep it.", bundle: bundle)
+    }
+
+    var removingAudioQuestion: String {
+        let folder = autoExportRecording ? autoExportFolder.map { ($0.path as NSString).abbreviatingWithTildeInPath } : nil
+        return Self.removingAudioQuestion(copiedTo: folder)
+    }
+
     func audioRemovalDue(of id: LibraryEntry.ID) -> Date? {
         removesTranscribedAudio ? pendingAudioRemovals[id]?.dueAt : nil
     }

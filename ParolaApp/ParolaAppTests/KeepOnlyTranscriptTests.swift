@@ -646,6 +646,32 @@ struct KeepOnlyTranscriptTests {
         #expect(stored.text == "kept words, edited")
     }
 
+    @Test("the question says where recordings are kept: nowhere else unless Auto-Export copies them, and then in which folder")
+    func questionSaysWhereRecordingsAreKept() throws {
+        let model = makeModel("question", clock: WallClock())
+        let folder = try makeFolder("question")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let nowhere = AppModel.removingAudioQuestion(copiedTo: nil)
+
+        let withNothingChosen = model.removingAudioQuestion
+        #expect(model.setAutoExportFolder(folder))
+        let withRecordingsNotCopied = model.removingAudioQuestion
+        model.autoExportRecording = true
+        let copied = model.removingAudioQuestion
+        let chosen = try #require(model.autoExportFolder?.path)
+
+        #expect(withNothingChosen == nowhere)
+        #expect(withRecordingsNotCopied == nowhere)
+        #expect(nowhere.contains("Parola keeps your recordings nowhere else, so their sound is gone for good."))
+        #expect(copied == AppModel.removingAudioQuestion(copiedTo: (chosen as NSString).abbreviatingWithTildeInPath))
+        #expect(copied.contains("Auto-Export saves a copy of each recording in “"))
+        #expect(!copied.contains("nowhere else"))
+        for question in [nowhere, copied] {
+            #expect(question.contains("from your library"))
+            #expect(question.contains("Files you added stay where they are."))
+        }
+    }
+
     @MainActor
     private final class HeldMicTrack {
         private(set) var isHolding = false

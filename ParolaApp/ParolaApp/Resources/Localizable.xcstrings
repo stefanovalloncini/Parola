@@ -30,31 +30,31 @@
         }
       }
     },
-    "Deletes the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the transcript can't be played or transcribed again. Transcripts already in your library keep their audio.": {
+    "Deletes the audio of each new recording or file from your library a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Löscht das Audio jeder neuen Aufnahme oder Datei einen Tag nach dem Transkribieren. Gelöschtes Audio lässt sich nicht wiederherstellen, das Transkript kann dann nicht mehr abgespielt oder erneut transkribiert werden. Transkripte, die schon in der Mediathek sind, behalten ihr Audio."
+            "value": "Löscht das Audio jeder neuen Aufnahme oder Datei einen Tag nach dem Transkribieren aus der Mediathek. Gelöschtes Audio lässt sich nicht wiederherstellen, die Aufnahme kann dann nicht mehr abgespielt oder erneut transkribiert werden. Transkripte, die schon in der Mediathek sind, behalten ihr Audio."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina el audio de cada grabación o archivo nuevo un día después de transcribirlo. El audio eliminado no se puede recuperar, así que la transcripción ya no se podrá reproducir ni volver a transcribir. Las transcripciones que ya están en la biblioteca conservan su audio."
+            "value": "Elimina de la biblioteca el audio de cada grabación o archivo nuevo un día después de transcribirlo. El audio eliminado no se puede recuperar, así que la grabación ya no se podrá escuchar ni volver a transcribir. Las transcripciones que ya están en la biblioteca conservan su audio."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprime l'audio de chaque nouvel enregistrement ou fichier un jour après sa transcription. L'audio supprimé ne peut pas être récupéré : la transcription ne pourra plus être lue ni transcrite à nouveau. Les transcriptions déjà dans la bibliothèque gardent leur audio."
+            "value": "Supprime de la bibliothèque l'audio de chaque nouvel enregistrement ou fichier un jour après sa transcription. L'audio supprimé ne peut pas être récupéré : l'enregistrement ne pourra plus être écouté ni transcrit à nouveau. Les transcriptions déjà dans la bibliothèque gardent leur audio."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina l'audio di ogni nuova registrazione o file un giorno dopo la trascrizione. L'audio eliminato non si può recuperare, quindi la trascrizione non si potrà più riprodurre né trascrivere di nuovo. Le trascrizioni già nella libreria conservano il loro audio."
+            "value": "Elimina dalla libreria l'audio di ogni nuova registrazione o file un giorno dopo la trascrizione. L'audio eliminato non si può recuperare, quindi la registrazione non si potrà più ascoltare né trascrivere di nuovo. Le trascrizioni già nella libreria conservano il loro audio."
           }
         }
       }
@@ -117,31 +117,60 @@
         }
       }
     },
-    "From now on, Parola deletes the audio of each new recording or file a day after it's transcribed, with its video if it has one. Deleted audio can't be brought back. Until then, Details shows when it goes, with a button to keep it.": {
+    "From now on, a day after each new recording or file is transcribed, Parola deletes its audio, and its video if it has one, from your library. Parola keeps your recordings nowhere else, so their sound is gone for good. Files you added stay where they are. Until then, Details shows when the audio goes, with a button to keep it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ab jetzt löscht Parola das Audio jeder neuen Aufnahme oder Datei einen Tag nach dem Transkribieren, samt Video, falls vorhanden. Gelöschtes Audio lässt sich nicht wiederherstellen. Bis dahin zeigt Details, wann es gelöscht wird, mit einer Taste, um es zu behalten."
+            "value": "Ab jetzt löscht Parola einen Tag nach dem Transkribieren jeder neuen Aufnahme oder Datei ihr Audio aus der Mediathek, samt Video, falls vorhanden. Parola bewahrt Aufnahmen nirgendwo sonst auf, ihr Ton ist dann für immer weg. Hinzugefügte Dateien bleiben, wo sie sind. Bis dahin zeigt Details, wann das Audio gelöscht wird, mit einer Taste, um es zu behalten."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "A partir de ahora, Parola elimina el audio de cada grabación o archivo nuevo un día después de transcribirlo, con su vídeo si lo tiene. El audio eliminado no se puede recuperar. Hasta entonces, Detalles muestra cuándo se eliminará, con un botón para conservarlo."
+            "value": "A partir de ahora, un día después de transcribir cada grabación o archivo nuevo, Parola elimina su audio de la biblioteca, y su vídeo si lo tiene. Parola no guarda tus grabaciones en ningún otro sitio, así que su sonido se pierde para siempre. Los archivos que añadiste se quedan donde están. Hasta entonces, Detalles muestra cuándo se eliminará el audio, con un botón para conservarlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Désormais, Parola supprime l'audio de chaque nouvel enregistrement ou fichier un jour après sa transcription, avec sa vidéo s'il en a une. L'audio supprimé ne peut pas être récupéré. D'ici là, Détails indique quand il sera supprimé, avec un bouton pour le garder."
+            "value": "Désormais, un jour après la transcription de chaque nouvel enregistrement ou fichier, Parola supprime son audio de la bibliothèque, avec sa vidéo s'il en a une. Parola ne garde vos enregistrements nulle part ailleurs : leur son est perdu pour de bon. Les fichiers que vous avez ajoutés restent où ils sont. D'ici là, Détails indique quand l'audio sera supprimé, avec un bouton pour le garder."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "D'ora in poi Parola elimina l'audio di ogni nuova registrazione o file un giorno dopo la trascrizione, con il video se c'è. L'audio eliminato non si può recuperare. Fino ad allora, Dettagli mostra quando verrà eliminato, con un pulsante per conservarlo."
+            "value": "D'ora in poi, un giorno dopo la trascrizione di ogni nuova registrazione o file, Parola ne elimina dalla libreria l'audio, e il video se c'è. Parola non conserva le registrazioni altrove, quindi il loro audio sparisce per sempre. I file che hai aggiunto restano dove sono. Fino ad allora, Dettagli mostra quando l'audio verrà eliminato, con un pulsante per conservarlo."
+          }
+        }
+      }
+    },
+    "From now on, a day after each new recording or file is transcribed, Parola deletes its audio, and its video if it has one, from your library. Auto-Export saves a copy of each recording in “%@”. Files you added stay where they are. Until then, Details shows when the audio goes, with a button to keep it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ab jetzt löscht Parola einen Tag nach dem Transkribieren jeder neuen Aufnahme oder Datei ihr Audio aus der Mediathek, samt Video, falls vorhanden. Der automatische Export speichert eine Kopie jeder Aufnahme in „%@“. Hinzugefügte Dateien bleiben, wo sie sind. Bis dahin zeigt Details, wann das Audio gelöscht wird, mit einer Taste, um es zu behalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A partir de ahora, un día después de transcribir cada grabación o archivo nuevo, Parola elimina su audio de la biblioteca, y su vídeo si lo tiene. La exportación automática guarda una copia de cada grabación en “%@”. Los archivos que añadiste se quedan donde están. Hasta entonces, Detalles muestra cuándo se eliminará el audio, con un botón para conservarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désormais, un jour après la transcription de chaque nouvel enregistrement ou fichier, Parola supprime son audio de la bibliothèque, avec sa vidéo s'il en a une. L'exportation automatique enregistre une copie de chaque enregistrement dans « %@ ». Les fichiers que vous avez ajoutés restent où ils sont. D'ici là, Détails indique quand l'audio sera supprimé, avec un bouton pour le garder."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D'ora in poi, un giorno dopo la trascrizione di ogni nuova registrazione o file, Parola ne elimina dalla libreria l'audio, e il video se c'è. L'esportazione automatica salva una copia di ogni registrazione in “%@”. I file che hai aggiunto restano dove sono. Fino ad allora, Dettagli mostra quando l'audio verrà eliminato, con un pulsante per conservarlo."
           }
         }
       }
