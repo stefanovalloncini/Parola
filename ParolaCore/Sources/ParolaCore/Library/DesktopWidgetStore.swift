@@ -1,0 +1,67 @@
+import Foundation
+#if os(macOS)
+import Security
+#endif
+
+/// The file the Mac app and its desktop widgets share, in the App Group container both are signed into.
+public enum DesktopWidgetStore {
+    /// The Info.plist key that names the group without its Team ID prefix.
+    public static let groupNameKey = "ParolaAppGroupName"
+
+    /// The group's id, or nil unless this code is signed by the team the group belongs to and holds its entitlement:
+    /// macOS asks the person before it hands any other process the container, so such a process never touches it.
+    public static func authorizedGroup(named name: String?, teamID: String?, entitledGroups: [String]) -> String? {
+        guard let name, !name.isEmpty, let teamID, !teamID.isEmpty else { return nil }
+        let id = "\(teamID).\(name)"
+        return entitledGroups.contains(id) ? id : nil
+    }
+
+    /// This process's container, worked out on first use; nil in a build signed to run locally, which has no team.
+    public static let containerURL: URL? = {
+        #if os(macOS)
+        let name = Bundle.main.object(forInfoDictionaryKey: groupNameKey) as? String
+        guard let id = authorizedGroup(named: name, teamID: signingTeamID(), entitledGroups: entitledGroups()) else { return nil }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)
+        #else
+        return nil
+        #endif
+    }()
+
+    @discardableResult
+    public static func write(_ snapshot: DesktopWidgetSnapshot, to directory: URL?) -> Bool {
+        guard let directory else { return false }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try JSONEncoder().encode(snapshot).write(to: directory.appendingPathComponent(DesktopWidgetSnapshot.fileName), options: .atomic)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    public static func read(from directory: URL?) -> DesktopWidgetSnapshot? {
+        guard let directory,
+              let data = try? Data(contentsOf: directory.appendingPathComponent(DesktopWidgetSnapshot.fileName))
+        else { return nil }
+        return try? JSONDecoder().decode(DesktopWidgetSnapshot.self, from: data)
+    }
+
+    #if os(macOS)
+    private static func signingTeamID() -> String? {
+        var code: SecCode?
+        guard SecCodeCopySelf(SecCSFlags(), &code) == errSecSuccess, let code else { return nil }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, SecCSFlags(), &staticCode) == errSecSuccess, let staticCode else { return nil }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let dictionary = info as? [String: Any]
+        else { return nil }
+        return dictionary[kSecCodeInfoTeamIdentifier as String] as? String
+    }
+
+    private static func entitledGroups() -> [String] {
+        guard let task = SecTaskCreateFromSelf(nil) else { return [] }
+        return SecTaskCopyValueForEntitlement(task, "com.apple.security.application-groups" as CFString, nil) as? [String] ?? []
+    }
+    #endif
+}
