@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct OnboardingTopBar: View {
+    static let topPadding: CGFloat = 8
+    static let height: CGFloat = 44
+    static var clearance: CGFloat { topPadding + height }
+
     @Binding var step: OnboardingStep
 
     var body: some View {
@@ -12,7 +16,8 @@ struct OnboardingTopBar: View {
             skipButton
         }
         .padding(.horizontal, 20)
-        .frame(height: 44)
+        .frame(height: Self.height)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     @ViewBuilder

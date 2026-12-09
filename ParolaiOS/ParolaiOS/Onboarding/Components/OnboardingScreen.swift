@@ -10,6 +10,7 @@ struct OnboardingScreen<Hero: View, Footer: View>: View {
     let compactHero: Bool
     @ViewBuilder let hero: () -> Hero
     @ViewBuilder let footer: () -> Footer
+    @State private var overflows = false
 
     init(
         headline: LocalizedStringKey,
@@ -34,41 +35,28 @@ struct OnboardingScreen<Hero: View, Footer: View>: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
+        GeometryReader { page in
             VStack(spacing: 0) {
-                Spacer(minLength: compactHero ? 44 : 60)
-
-                hero()
-                    .frame(maxWidth: 480)
-                    .frame(height: heroHeight(for: proxy.size.height))
-                    .padding(.horizontal, 24)
-
-                Spacer(minLength: 24)
-
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(headline)
-                        .font(.system(.largeTitle, design: .default, weight: .bold))
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(bodyLines.indices, id: \.self) { i in
-                            Text(bodyLines[i])
-                                .font(.body)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                GeometryReader { viewport in
+                    ScrollView(.vertical) {
+                        content(pageHeight: page.size.height)
+                            .frame(minHeight: viewport.size.height)
                     }
-
-                    footer()
-                        .padding(.top, 4)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onScrollGeometryChange(for: Bool.self) { geometry in
+                        geometry.contentSize.height > geometry.containerSize.height
+                    } action: { _, taller in
+                        overflows = taller
+                    }
+                    .mask {
+                        VStack(spacing: 0) {
+                            Rectangle()
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                                .frame(height: overflows ? 24 : 0)
+                        }
+                        .padding(.top, overflows ? OnboardingTopBar.clearance : 0)
+                    }
                 }
-                .frame(maxWidth: 540, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.horizontal, 28)
-
-                Spacer(minLength: 24)
 
                 ctaStack
                     .padding(.horizontal, 24)
@@ -76,6 +64,45 @@ struct OnboardingScreen<Hero: View, Footer: View>: View {
             }
             .frame(maxWidth: .infinity)
         }
+    }
+
+    private func content(pageHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: compactHero ? 44 : 60)
+
+            hero()
+                .frame(maxWidth: 480)
+                .frame(height: heroHeight(for: pageHeight))
+                .padding(.horizontal, 24)
+
+            Spacer(minLength: 24)
+
+            VStack(alignment: .leading, spacing: 16) {
+                Text(headline)
+                    .font(.system(.largeTitle, design: .default, weight: .bold))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(bodyLines.indices, id: \.self) { i in
+                        Text(bodyLines[i])
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                footer()
+                    .padding(.top, 4)
+            }
+            .frame(maxWidth: 540, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.horizontal, 28)
+
+            Spacer(minLength: 24)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var ctaStack: some View {

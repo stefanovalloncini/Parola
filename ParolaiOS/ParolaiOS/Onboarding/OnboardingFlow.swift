@@ -42,7 +42,7 @@ struct OnboardingFlow: View {
             .indexViewStyle(.page(backgroundDisplayMode: .never))
 
             OnboardingTopBar(step: $step)
-                .padding(.top, 8)
+                .padding(.top, OnboardingTopBar.topPadding)
         }
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: step)
         .cellularDownloadPrompt(model.downloadGate)
