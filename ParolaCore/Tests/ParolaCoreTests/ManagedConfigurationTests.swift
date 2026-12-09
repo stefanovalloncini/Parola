@@ -128,4 +128,16 @@ struct ManagedConfigurationTests {
         #expect(config.isManaged(.aiServices))
         #expect(ManagedConfiguration(storage: temporaryDefaults("parola-mdm-ai-none-")).aiServices.isEmpty)
     }
+
+    @Test("aiServices reads a transcription model and a largest upload in whole megabytes, as a number or as text, and drops one that isn't")
+    func aiServicesTranscriptionKeys() {
+        let sizes: [Any] = [5, "10", 0, " 25 ", -1, 2.5, true, "five", "", 1_000_001]
+        let entries: [[String: Any]] = sizes.map { ["kind": "custom", "transcriptionModel": " whisper-large-v3 ", "largestUploadMB": $0] }
+            + [["kind": "custom", "transcriptionModel": "  "], ["kind": "custom", "transcriptionModel": 3]]
+        let config = ManagedConfiguration(storage: makeStorage(["aiServices": entries]))
+
+        let read = config.aiServices
+        #expect(read.map(\.largestUploadMB) == [5, 10, 0, 25, nil, nil, nil, nil, nil, nil, nil, nil])
+        #expect(read.map(\.transcriptionModel) == Array(repeating: "whisper-large-v3", count: sizes.count) + [nil, nil])
+    }
 }

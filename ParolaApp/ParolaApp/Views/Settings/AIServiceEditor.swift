@@ -152,7 +152,7 @@ struct AIServiceEditor: View {
             }
             SettingRow("Largest upload", description: "Longer files are sent in parts no larger than this.") {
                 Picker("Largest upload", selection: largestUploadMB) {
-                    ForEach(AIServiceConfig.largestUploadChoicesMB, id: \.self) { megabytes in
+                    ForEach(AIServiceConfig.largestUploadChoices(including: largestUploadMB.wrappedValue), id: \.self) { megabytes in
                         Text(verbatim: AIServiceConfig.largestUploadLabel(megabytes)).tag(megabytes)
                     }
                 }

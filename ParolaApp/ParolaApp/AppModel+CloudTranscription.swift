@@ -18,6 +18,12 @@ extension AIServiceConfig {
         return megabytes > 0 ? megabytes * 1_000_000 : CloudTranscriptionService.noUploadLimit
     }
 
+    /// The menu's sizes, with one set elsewhere, by a managed entry, in its place among them.
+    static func largestUploadChoices(including current: Int) -> [Int] {
+        guard !largestUploadChoicesMB.contains(current) else { return largestUploadChoicesMB }
+        return (largestUploadChoicesMB.filter { $0 > 0 } + [current]).sorted() + [0]
+    }
+
     static func largestUploadLabel(_ megabytes: Int) -> String {
         megabytes > 0 ? AppFormat.byteSize(megabytes * 1_000_000) : String(localized: "No limit")
     }

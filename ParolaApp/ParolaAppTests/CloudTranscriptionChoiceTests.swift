@@ -201,6 +201,38 @@ struct CloudTranscriptionChoiceTests {
         #expect(managed.fileCloudTarget() == nil)
     }
 
+    @Test("a preset custom service that names a transcription model is offered for files, and Keep AI on this Mac and the policy still win")
+    func managedCustomEndpointTranscribes() throws {
+        let presets: [[String: Any]] = [
+            ["kind": "custom", "name": "Company Whisper", "endpoint": "https://whisper.example.com/v1", "model": "chat",
+             "transcriptionModel": "whisper-large-v3", "largestUploadMB": "50"],
+            ["kind": "custom", "name": "Company Chat", "endpoint": "https://chat.example.com/v1", "model": "chat"],
+            ["kind": "groq", "name": "Team Groq", "transcriptionModel": "ignored", "largestUploadMB": 1],
+        ]
+        let defaults = temporaryDefaults()
+        let model = makeModel(defaults: defaults, managed: ["aiServices": presets])
+
+        #expect(model.transcriptionServices.map(\.name) == ["Company Whisper", "Team Groq"])
+        let company = try #require(model.transcriptionServices.first)
+        #expect(company.isManaged)
+        model.chooseFileTranscriptionService(company.id)
+        let target = try #require(model.fileCloudTarget()?.service)
+        #expect(target.model == "whisper-large-v3")
+        #expect(target.uploadLimitBytes == 50_000_000)
+        #expect(target.isCustomEndpoint)
+        #expect(model.aiServices.last?.transcriptionModel == nil)
+        #expect(AIServiceConfig.largestUploadChoices(including: 50) == [1, 5, 10, 25, 50, 100, 0])
+        #expect(AIServiceConfig.largestUploadChoices(including: 25) == AIServiceConfig.largestUploadChoicesMB)
+
+        model.userPrivacyMode = true
+        #expect(model.transcriptionServices.isEmpty)
+        #expect(model.fileCloudTarget() == nil)
+
+        let forbidden = makeModel(managed: ["aiServices": presets, "disableCloudTranscription": true])
+        #expect(forbidden.transcriptionServices.isEmpty)
+        #expect(forbidden.fileCloudTarget() == nil)
+    }
+
     @Test("a row saved before the transcription fields still loads, and the fields are kept across a relaunch")
     func rowsKeepTheirFields() throws {
         let id = UUID()

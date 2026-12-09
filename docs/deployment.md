@@ -44,6 +44,8 @@ Each dict in `aiServices` is one service:
 | `name` | What the pickers call it. Defaults to the kind's name. |
 | `model` | The model it answers with. Needed for `ollama` and `custom`; the others default to their usual model. |
 | `endpoint` | The server's address. Needed for `custom`; `ollama` defaults to `http://127.0.0.1:11434`. |
+| `transcriptionModel` | For `custom`: the model the server's `/audio/transcriptions` takes. With it, people can pick the service for files; without it, the service only answers AI tasks. |
+| `largestUploadMB` | For `custom` with a `transcriptionModel`: the largest part of a file sent at once, in whole megabytes from 0 to 1000000, as a number or as text. `0` is no limit. Defaults to 25; any other value is ignored. |
 
 ```sh
 defaults write app.parola.ParolaApp com.apple.configuration.managed \
@@ -58,10 +60,10 @@ needs, is skipped. A service that sends transcripts off the Mac still asks
 each person once before it does, and `disableCloudLLM` hides it.
 
 An OpenAI or Groq service, preset or not, can also transcribe files, and so
-can a custom service a person adds and gives a transcription model in its
-editor. A person picks one under Online services in the model picker, and
-the audio of each file they open or drop, or link they paste, is then sent
-to it. A watched folder can be set to one in its options, and Transcribe
+can a custom service with a transcription model, set by `transcriptionModel`
+or in the editor of one a person adds. A person picks one under Online
+services in the model picker, and the audio of each file they open or drop,
+or link they paste, is then sent to it. A watched folder can be set to one in its options, and Transcribe
 Again offers them for the transcript of a file or a link. A custom service on
 this Mac or on a private address follows the same rules as a hosted one.
 `disableCloudTranscription` keeps every file's audio on the Mac without

@@ -148,25 +148,46 @@ public struct ManagedAIService: Sendable, Hashable {
     public let name: String?
     public let endpoint: URL?
     public let model: String?
+    /// The model a custom server transcribes files with; without one the service only answers AI tasks.
+    public let transcriptionModel: String?
+    /// The largest part a custom server is sent, in megabytes; 0 is no limit, nil the app's default.
+    public let largestUploadMB: Int?
 
-    public init(kind: String, name: String? = nil, endpoint: URL? = nil, model: String? = nil) {
+    public init(
+        kind: String, name: String? = nil, endpoint: URL? = nil, model: String? = nil,
+        transcriptionModel: String? = nil, largestUploadMB: Int? = nil
+    ) {
         self.kind = kind
         self.name = name
         self.endpoint = endpoint
         self.model = model
+        self.transcriptionModel = transcriptionModel
+        self.largestUploadMB = largestUploadMB
     }
 
-    /// A blank field reads as absent, and so does an endpoint that isn't a web address.
+    private static let largestUploadMBRange = 0...1_000_000
+
+    /// A blank field reads as absent, and so does an endpoint that isn't a web address or a size that isn't whole megabytes.
     init?(entry: [String: Any]) {
         guard let kind = Self.text(entry["kind"]) else { return nil }
         let endpoint = Self.text(entry["endpoint"]).flatMap(URL.init(string:)).flatMap { url in
             ["http", "https"].contains(url.scheme?.lowercased() ?? "") && url.host != nil ? url : nil
         }
-        self.init(kind: kind, name: Self.text(entry["name"]), endpoint: endpoint, model: Self.text(entry["model"]))
+        self.init(
+            kind: kind, name: Self.text(entry["name"]), endpoint: endpoint, model: Self.text(entry["model"]),
+            transcriptionModel: Self.text(entry["transcriptionModel"]), largestUploadMB: Self.megabytes(entry["largestUploadMB"])
+        )
     }
 
     private static func text(_ value: Any?) -> String? {
         guard let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
+    }
+
+    /// A number, or text of digits as `defaults write` stores one; a boolean or a fraction is not a size.
+    private static func megabytes(_ value: Any?) -> Int? {
+        guard let value, CFGetTypeID(value as CFTypeRef) != CFBooleanGetTypeID() else { return nil }
+        let number = value as? Int ?? text(value).flatMap { Int($0) }
+        return number.flatMap { largestUploadMBRange.contains($0) ? $0 : nil }
     }
 }

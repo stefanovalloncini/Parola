@@ -98,7 +98,7 @@ struct AIServiceConfig: Codable, Identifiable, Hashable, Sendable {
 
     /// The row an administrator's entry stands for, or nil when the entry can't make one: a kind this version doesn't
     /// know, a custom endpoint without its address, or no model where the kind has no default. The id follows the
-    /// entry's place in the configuration.
+    /// entry's place in the configuration. Only a custom endpoint takes the transcription fields, as in the editor.
     init?(managed entry: ManagedAIService, position: Int) {
         guard let kind = Kind.allCases.first(where: { $0.rawValue.caseInsensitiveCompare(entry.kind) == .orderedSame }) else {
             return nil
@@ -112,6 +112,8 @@ struct AIServiceConfig: Codable, Identifiable, Hashable, Sendable {
             name: entry.name ?? (kind == .custom ? AIServicePreset.matching(endpoint)?.name : nil) ?? kind.displayName,
             endpoint: endpoint,
             model: model,
+            transcriptionModel: kind == .custom ? entry.transcriptionModel : nil,
+            largestUploadMB: kind == .custom ? entry.largestUploadMB : nil,
             isManaged: true
         )
     }
