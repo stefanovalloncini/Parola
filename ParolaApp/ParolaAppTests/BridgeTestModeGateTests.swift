@@ -47,7 +47,7 @@ struct BridgeTestModeGateTests {
         #expect(summaries.values.allSatisfy { $0 != .string("") })
     }
 
-
+    @Test("a launch outside test mode refuses every test-area command before it validates or runs")
     func normalModeRefusesTestCommands() async throws {
         let rig = try makeRig(mode: .normal)
         let names = testAreaNames(of: rig.server)
