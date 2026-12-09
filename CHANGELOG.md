@@ -35,6 +35,7 @@
 - The player draws the recording's loudness as bars, the played part in the accent color, with a mark at each favorite line.
 - Add to Note, a Shortcuts action, adds text to the note on a transcript line (on the Mac too), and the iPhone and iPad show line notes under their lines.
 - The app has its icon on the Home Screen, the same drawing as on the Mac.
+- Opening the app no longer flashes a green screen first: the launch screen is white, or black in Dark Mode, like the page that follows.
 
 ### Recording and meetings
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
