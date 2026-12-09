@@ -2,12 +2,21 @@ import SwiftUI
 import ParolaCore
 
 struct ModelPickScreen: View {
+    var isActive: Bool = true
     let onContinue: () -> Void
 
     @Environment(AppModel.self) private var model
     @State private var isConfirming = false
 
-    private let groups: [(ModelCategory, [ModelVariant])] = ModelCatalog.groupedForPicker()
+    private let groups = Self.offeredGroups(from: ModelCatalog.groupedForPicker())
+
+    /// A take records through the live session, so the first model has to be one that can stream it.
+    static func offeredGroups(from groups: [(ModelCategory, [ModelVariant])]) -> [(ModelCategory, [ModelVariant])] {
+        groups.compactMap { category, variants in
+            let recordable = variants.filter { ModelCatalog.canStream(id: $0.id, for: .take) }
+            return recordable.isEmpty ? nil : (category, recordable)
+        }
+    }
 
     var body: some View {
         OnboardingScreen(
@@ -22,10 +31,22 @@ struct ModelPickScreen: View {
                     .foregroundStyle(.secondary)
             }
         )
-        .onAppear { model.settings.preselectFirstRunModel() }
     }
 
     private var modelGroups: some View {
+        ScrollViewReader { proxy in
+            modelList
+                .onAppear {
+                    model.settings.preselectFirstRunModel()
+                    proxy.scrollTo(model.settings.modelName, anchor: .center)
+                }
+                .onChange(of: isActive) { _, active in
+                    if active { proxy.scrollTo(model.settings.modelName, anchor: .center) }
+                }
+        }
+    }
+
+    private var modelList: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 18) {
                 ForEach(groups, id: \.0) { category, variants in
@@ -43,6 +64,7 @@ struct ModelPickScreen: View {
                                     model.settings.modelName = variant.id
                                     applyDefaultLanguageIfNeeded(for: variant.id)
                                 }
+                                .id(variant.id)
                             }
                         }
                     }

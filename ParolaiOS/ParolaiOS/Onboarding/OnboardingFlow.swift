@@ -19,6 +19,7 @@ struct OnboardingFlow: View {
                 .tag(OnboardingStep.welcome)
 
                 ModelPickScreen(
+                    isActive: step == .model,
                     onContinue: { advance(from: .model) }
                 )
                 .tag(OnboardingStep.model)
