@@ -19,7 +19,7 @@ struct MiniPlayerWindow: View {
         VStack(spacing: DS.Spacing.small) {
             titleRow
             currentSegment
-            PlaybackProgressView(playback: model.playback, scrubbingTo: $scrubbingTo, style: .compact)
+            PlaybackProgressView(playback: model.playback, scrubbingTo: $scrubbingTo, style: .compact, speakerPaint: SpeakerBandPaint(colorIndices: model.speakerColorIndices))
             controls
         }
         .id(model.themeRevision)

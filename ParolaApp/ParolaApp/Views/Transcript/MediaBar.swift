@@ -460,21 +460,21 @@ struct ScrubberTrack: View {
         var playheadHeight: CGFloat { 22 }
         var flagOverBars: CGFloat { 4 }
         /// The speaker band's middle sits this far under the track's, 2 pt clear of the tallest bar.
-        var speakerBandDrop: CGFloat { tallestBar / 2 + 2 + Self.speakerBandHeight / 2 }
-        static let speakerBandHeight: CGFloat = 3
+        var speakerBandDrop: CGFloat { self == .band ? tallestBar / 2 + 2 + speakerBandHeight / 2 : hitHeight / 2 - speakerBandHeight / 2 - 1 }
+        var speakerBandHeight: CGFloat { self == .band ? 3 : 2 }
         static let barWidth: CGFloat = 2
         static let barGap: CGFloat = 1
         /// The hit area grows this much above and below while the speaker band shows, so the bars stay put and the band stays clickable.
         static let speakerLane: CGFloat = 4
 
         func height(showsSpeakers: Bool) -> CGFloat {
-            hitHeight + (showsSpeakers ? 2 * Self.speakerLane : 0)
+            hitHeight + (showsSpeakers && self == .band ? 2 * Self.speakerLane : 0)
         }
 
         /// The speaker band's top edge at the middle of the track, where its tip points.
         var speakerBandTop: UnitPoint {
             let height = height(showsSpeakers: true)
-            return UnitPoint(x: 0.5, y: (height / 2 + speakerBandDrop - Self.speakerBandHeight / 2) / height)
+            return UnitPoint(x: 0.5, y: (height / 2 + speakerBandDrop - speakerBandHeight / 2) / height)
         }
     }
 
@@ -489,7 +489,7 @@ struct ScrubberTrack: View {
     var preview: FramePreviewer?
     /// The recording's loudness, drawn as bars in place of the hairline; the compact style ignores it.
     var loudness: LoudnessPeaks?
-    /// Who speaks when, drawn as a band under the track; the compact style ignores it.
+    /// Who speaks when, drawn as a band under the track.
     var speakers: [SpeakerSpan] = []
     var speakerPaint = SpeakerBandPaint()
     /// How the playhead moves to a new `progress`; set while playing, so the 0.2 s ticks read as one steady slide.
@@ -536,7 +536,7 @@ struct ScrubberTrack: View {
     }
 
     static func showsSpeakers(_ spans: [SpeakerSpan], style: Style, duration: Double) -> Bool {
-        style == .band && duration > 0 && !spans.isEmpty
+        duration > 0 && !spans.isEmpty
     }
 
     var body: some View {
@@ -584,7 +584,7 @@ struct ScrubberTrack: View {
                 if showsSpeakers {
                     SpeakerBand(spans: speakers, duration: duration, width: width, inset: inset, paint: speakerPaint, increasedContrast: contrast == .increased)
                         .equatable()
-                        .frame(width: width, height: Style.speakerBandHeight)
+                        .frame(width: width, height: style.speakerBandHeight)
                         .offset(y: style.speakerBandDrop)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -691,7 +691,7 @@ struct ScrubberTrack: View {
         .focusable(duration > 0, interactions: .activate)
         .onKeyPress(.leftArrow) { step(by: PlaybackSkip.back.seconds) }
         .onKeyPress(.rightArrow) { step(by: PlaybackSkip.forward.seconds) }
-        .tip(.speakerBand, when: showsSpeakers, arrowEdge: .top, attachment: .point(style.speakerBandTop))
+        .tip(.speakerBand, when: showsSpeakers && style == .band, arrowEdge: .top, attachment: .point(style.speakerBandTop))
     }
 
     private func gapFractions(width: CGFloat, inset: CGFloat) -> [Double] {

@@ -203,4 +203,13 @@ struct SpeakerBandTests {
         #expect(band == SpeakerBand(spans: spans, duration: 100, width: 214, inset: 7, paint: SpeakerBandPaint(), increasedContrast: false))
         #expect(band != SpeakerBand(spans: spans, duration: 100, width: 214, inset: 7, paint: SpeakerBandPaint(shown: ["Anna"]), increasedContrast: false))
     }
+
+    @Test("the mini player's band sits under its track inside the scrubber's usual height")
+    func compactBandFits() {
+        let style = ScrubberTrack.Style.compact
+        #expect(style.height(showsSpeakers: true) == style.hitHeight)
+        let middle = style.hitHeight / 2 + style.speakerBandDrop
+        #expect(middle - style.speakerBandHeight / 2 >= style.hitHeight / 2 + style.track / 2)
+        #expect(middle + style.speakerBandHeight / 2 <= style.hitHeight)
+    }
 }

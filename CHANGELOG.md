@@ -61,7 +61,7 @@
 
 ### Working with transcripts
 - Transcribe Again keeps the transcript it replaces. Compare with Previous, in the Transcript menu and under the title, shows what changed word by word: side by side in a wide window, struck and tinted in one column in a narrow one, each side with its model, language and date. A click on a change plays it, and ⌘↓ and ⌘↑ step through the changes. Keep This One keeps either transcript; Edit ▸ Undo takes the choice back.
-- In a transcript with two or more speakers, a thin band under the player's track shows who speaks when, in each speaker's color. Pointing at it names the speaker, and with a speaker filter on, the other speakers' stretches fade. Full-screen video shows the band too.
+- In a transcript with two or more speakers, a thin band under the player's track shows who speaks when, in each speaker's color. Pointing at it names the speaker, and with a speaker filter on, the other speakers' stretches fade. Full-screen video and the mini player show the band too.
 - In full-screen video, a flag added with M or the flag button shows "Flag added" and its time over the video for a moment, without bringing the controls back. VoiceOver reads it out.
 - Copy Time (⌃⌘C, in the Transcript menu) copies the playhead's time as 12:34, or 1:02:03 past an hour. A click on the time in the player does the same, and in full-screen video the key shows "Copied" with the time.
 - Copy Flags as Timestamps, in the Playback menu, copies one line per flag: its time, then its name, the chapter it falls in, or the first words spoken there.
