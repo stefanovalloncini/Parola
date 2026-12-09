@@ -79,8 +79,8 @@ struct AutoExportExtrasTests {
         defer { try? FileManager.default.removeItem(at: rig.root) }
 
         let entry = try #require(await land(rig, source: .systemAudio, title: "Board call"))
-        await rig.model.exportRecording(of: entry, source: .systemAudio)?.value
-        await rig.model.exportRecording(of: entry, source: .systemAudio)?.value
+        _ = await rig.model.exportRecording(of: entry, source: .systemAudio)?.value
+        _ = await rig.model.exportRecording(of: entry, source: .systemAudio)?.value
 
         #expect(names(rig.exports) == ["Board call.wav"])
     }
@@ -144,7 +144,7 @@ struct AutoExportExtrasTests {
         try FileManager.default.createDirectory(at: theirs, withIntermediateDirectories: true)
 
         let entry = try #require(await land(rig, source: .microphone))
-        await rig.model.exportDocument(of: entry)?.value
+        _ = await rig.model.exportDocument(of: entry)?.value
 
         #expect(names(rig.exports) == ["Weekly sync (2).parola", "Weekly sync.parola"])
         #expect(!OutputMarker.isMarked(theirs))

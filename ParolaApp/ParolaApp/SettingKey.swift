@@ -21,6 +21,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case duplicateImportPolicy
     case severalFilesPolicy
     case showTips
+    case removesTranscribedAudio
 
     // MARK: - Customization
     case appTheme
@@ -304,6 +305,7 @@ extension SettingKey {
         case .severalFilesPolicy:
             .string(SeveralFilesPolicy.addToQueue.rawValue, .pane(.general)) { $0.severalFilesPolicy = try $1.settingChoice(SeveralFilesPolicy.self) }
         case .showTips: .bool(true, .pane(.general))
+        case .removesTranscribedAudio: .bool(false, .pane(.general))
 
         case .appTheme: .string("system", .pane(.customization)) { $0.appTheme = try $1.settingString(oneOf: ["system", "light", "dark"]) }
         case .monospacedTimestamps: .bool(true, .pane(.customization)) { $0.monospacedTimestamps = try $1.settingBool() }
@@ -615,13 +617,16 @@ extension SettingKey {
     /// The keys a backup holds, sorted.
     static let backedUpKeys: [String] = allCases.filter {
         switch $0.descriptor.home {
-        case .pane, .noPane: !thisMacOnly.contains($0)
+        case .pane, .noPane: !thisMacOnly.contains($0) && !onlyItsSwitchTurnsOn.contains($0)
         case .dragSpot, .notBackedUp: false
         }
     }.map(\.rawValue).sorted()
 
     /// Settings that name this Mac's hardware: a backup restored on another Mac would point at a device it doesn't have.
     static let thisMacOnly: Set<SettingKey> = [.inputDeviceUID, .inputDeviceOrder]
+
+    /// Settings that delete what people keep: only their switch in Settings turns them on, after its question, so no backup carries them and the bridge can't write them.
+    static let onlyItsSwitchTurnsOn: Set<SettingKey> = [.removesTranscribedAudio]
 
     /// The keys a pane's Reset leaves alone: the lists people make.
     static let paneResetSurvivors: Set<String> = Set(allCases.filter(\.descriptor.survivesPaneReset).map(\.rawValue))

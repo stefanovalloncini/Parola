@@ -916,6 +916,11 @@ final class AppModel {
         get { SeveralFilesPolicy(rawValue: severalFilesPolicyRaw) ?? .addToQueue }
         set { severalFilesPolicyRaw = newValue.rawValue }
     }
+    /// On: a new transcript's audio is deleted a day after it lands. Its switch sets it through `setRemovesTranscribedAudio(_:)`, which asks first.
+    var removesTranscribedAudio: Bool = SettingKey.removesTranscribedAudio.defaultBool {
+        didSet { defaults.set(removesTranscribedAudio, for: .removesTranscribedAudio) }
+    }
+    var askingToRemoveTranscribedAudio = false
     /// What the finished sound actually is. Test mode clears it; a test stubs it to count the plays.
     @ObservationIgnored var completionSoundPlayer: (@MainActor () -> Void)? = {
         NSSound(named: NSSound.Name("Glass"))?.play()
@@ -1948,6 +1953,7 @@ final class AppModel {
         self.notifyWhenFinishedMinutes = defaults.int(.notifyWhenFinishedMinutes)
         self.duplicateImportPolicyRaw = defaults.string(.duplicateImportPolicy)
         self.severalFilesPolicyRaw = defaults.string(.severalFilesPolicy)
+        self.removesTranscribedAudio = defaults.bool(.removesTranscribedAudio)
         self.recordingCountInSeconds = defaults.int(.recordingCountInSeconds)
         self.recordingStopActionRaw = defaults.string(.recordingStopAction)
         self.autoMuteWhileRecording = defaults.bool(.autoMuteWhileRecording)
@@ -1992,6 +1998,7 @@ final class AppModel {
 
         isReloadingSettings = true
         readPersistedSettings()
+        if !removesTranscribedAudio { cancelAudioRemovals() }
         loadAutoExportRules()
         loadAIServices()
         loadDestinations()
@@ -2845,6 +2852,17 @@ final class AppModel {
     @ObservationIgnored var landingSteps: Task<Void, Never>?
     /// Saved entries whose landing steps (exports, voice naming, sends) haven't all returned, counted: one entry can land twice at once.
     @ObservationIgnored var entriesFinishingLanding: [LibraryEntry.ID: Int] = [:]
+    /// Entries whose audio goes when their day is over, by entry; the file in the library keeps them across a quit.
+    var pendingAudioRemovals: [LibraryEntry.ID: PendingAudioRemoval] = [:]
+    /// New entries this launch's landings added: the only ones whose audio a landing may schedule for removal.
+    @ObservationIgnored var entriesLandedThisLaunch: Set<LibraryEntry.ID> = []
+    /// Entries something decided keep their audio: a run again, Keep Audio, a mic track, a step that failed, Recently Deleted.
+    @ObservationIgnored var entriesKeepingAudio: Set<LibraryEntry.ID> = []
+    /// The wall clock the removals are due by. A test seam.
+    @ObservationIgnored var audioRemovalNow: @MainActor () -> Date = { Date() }
+    @ObservationIgnored var audioRemovalTimer: Task<Void, Never>?
+    @ObservationIgnored var sweepsAudioRemovalsOnItsOwn = false
+    @ObservationIgnored var isSweepingAudioRemovals = false
     /// Test seam: runs before a landing's library add, and a throw fails the save.
     @ObservationIgnored var beforeLandingSave: (@Sendable () async throws -> Void)?
     @ObservationIgnored let fileReadDeadline: Duration
@@ -3463,6 +3481,7 @@ final class AppModel {
         restoreBatchQueue()
         restoreWatchedArrivals()
         loadPendingRecovery()
+        loadPendingAudioRemovals()
         sweepInflightRecordings()
         Task { _ = try? await AppModel.offMainIO(qos: .utility) { ReceivedFiles.sweep() } }
         if Self.sweepsConversationScratch(bootstrap) { Task { await sweepConversationScratch() } }
@@ -3536,6 +3555,7 @@ final class AppModel {
                 self?.refreshLibrary()
             }
             pruneVoicesAtLaunch()
+            startAudioRemovalSweeps()
         }
         if sideEffects.contains(.modelsPathSync),
            let override = UserDefaults.standard.string(forKey: ModelStore.storageOverrideKey),
@@ -4187,7 +4207,8 @@ final class AppModel {
                     sourceDigest: sourceDigest,
                     folderID: arrival == nil ? takeIntakeFolder(fetchedLink?.link.absoluteString ?? Self.intakeKey(fileURL)) : nil,
                     consumesAudio: ownedDownload != nil,
-                    watchedOptions: arrival.map { watchedOptions(for: $0) }
+                    watchedOptions: arrival.map { watchedOptions(for: $0) },
+                    mayRemoveAudio: true
                 )
                 let entry = land(finished)
                 fileRunLanding = FileRunLanding(runToken: runToken, text: processed.text, entry: entry)
@@ -6256,7 +6277,7 @@ final class AppModel {
             endLiveTake(take)
             await transcribeRecordedTake(
                 url: audio, title: title, source: takeSource, category: takeCategory, replacing: recovery, take: take?.id,
-                annotations: given
+                annotations: given, mayRemoveAudio: true
             )
             return
         }
@@ -6287,7 +6308,8 @@ final class AppModel {
             landingAs: inPlace ? .recording : .backgroundTake,
             recovery: recovery,
             take: take?.id,
-            annotations: given
+            annotations: given,
+            mayRemoveAudio: note == nil
         )
         Task {
             _ = try? await saving.value
@@ -6391,7 +6413,7 @@ final class AppModel {
                 }
                 await transcribeRecordedTake(
                     url: folded.audio, engineInput: folded.engineInput, title: title, source: takeSource, category: category,
-                    replacing: recovery, take: take?.id, annotations: given, liveNames: keptNames
+                    replacing: recovery, take: take?.id, annotations: given, liveNames: keptNames, mayRemoveAudio: true
                 )
             } catch let cut as CaptureInterrupted {
                 noteUnplacedLiveNames(live.flatMap(keptLiveNames(of:)).map { $0.given.keys.sorted() } ?? [])
@@ -6598,7 +6620,7 @@ final class AppModel {
     func transcribeRecordedTake(
         url: URL, engineInput: URL? = nil, title: String, source: EntrySource, category: EntryCategory = .transcription,
         replacing previous: Int? = nil, take: Int? = nil, annotations: TakeAnnotations = TakeAnnotations(),
-        liveNames: LiveTakeNames? = nil
+        liveNames: LiveTakeNames? = nil, mayRemoveAudio: Bool = false
     ) async {
         liveRecordingAudioURL = nil
         takeRunCounter &+= 1
@@ -6656,7 +6678,7 @@ final class AppModel {
             guard take.map({ stageShows($0) }) ?? true else {
                 saveTake(
                     processed, audio: url, title: title, source: source, category: category, landingAs: .backgroundTake,
-                    recovery: recovery, take: take, annotations: annotations, onSaved: linkNames
+                    recovery: recovery, take: take, annotations: annotations, mayRemoveAudio: mayRemoveAudio, onSaved: linkNames
                 )
                 resolveRecordingOutcome(.success(processed.text), take: take)
                 return
@@ -6672,7 +6694,7 @@ final class AppModel {
             if route == .recording { showLandedTake() }
             saveTake(
                 processed, audio: url, title: title, source: source, category: category, landingAs: .recording,
-                recovery: recovery, take: take, annotations: annotations, onSaved: linkNames
+                recovery: recovery, take: take, annotations: annotations, mayRemoveAudio: mayRemoveAudio, onSaved: linkNames
             )
             resolveRecordingOutcome(.success(processed.text), take: take)
         } catch {
@@ -6902,8 +6924,11 @@ final class AppModel {
         recovery: Int?,
         take: Int? = nil,
         annotations: TakeAnnotations = TakeAnnotations(),
+        mayRemoveAudio: Bool = false,
         onSaved: (@MainActor (LibraryEntry) -> Void)? = nil
     ) -> Task<LibraryEntry, any Error> {
+        // A mic track that couldn't be folded in waits for this entry, and its side was never transcribed.
+        let micWaits = audio.map { pendingMicTracks[$0] != nil } ?? true
         // A typed title is the user's: it replaces the generated one, and carries none of its notes.
         let saving = land(RunLanding(
             kind: kind,
@@ -6917,7 +6942,8 @@ final class AppModel {
             takeMarkerLabels: annotations.markerLabels,
             sourceAppBundleID: annotations.sourceAppBundleID,
             folderID: annotations.folderID,
-            speakerCandidates: annotations.speakerCandidates
+            speakerCandidates: annotations.speakerCandidates,
+            mayRemoveAudio: mayRemoveAudio && !micWaits
         ))
         if let recovery { recoveryHeldByTake.insert(recovery) }
         if let audio { takeFilesBeingSaved[audio, default: 0] += 1 }

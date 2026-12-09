@@ -1,6 +1,267 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Keep only the transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur das Transkript behalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservar solo la transcripción"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne garder que la transcription"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva solo la trascrizione"
+          }
+        }
+      }
+    },
+    "Deletes the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the transcript can't be played or transcribed again. Transcripts already in your library keep their audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löscht das Audio jeder neuen Aufnahme oder Datei einen Tag nach dem Transkribieren. Gelöschtes Audio lässt sich nicht wiederherstellen, das Transkript kann dann nicht mehr abgespielt oder erneut transkribiert werden. Transkripte, die schon in der Mediathek sind, behalten ihr Audio."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina el audio de cada grabación o archivo nuevo un día después de transcribirlo. El audio eliminado no se puede recuperar, así que la transcripción ya no se podrá reproducir ni volver a transcribir. Las transcripciones que ya están en la biblioteca conservan su audio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime l'audio de chaque nouvel enregistrement ou fichier un jour après sa transcription. L'audio supprimé ne peut pas être récupéré : la transcription ne pourra plus être lue ni transcrite à nouveau. Les transcriptions déjà dans la bibliothèque gardent leur audio."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina l'audio di ogni nuova registrazione o file un giorno dopo la trascrizione. L'audio eliminato non si può recuperare, quindi la trascrizione non si potrà più riprodurre né trascrivere di nuovo. Le trascrizioni già nella libreria conservano il loro audio."
+          }
+        }
+      }
+    },
+    "Keep only the transcript?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur das Transkript behalten?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Conservar solo la transcripción?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne garder que la transcription ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservare solo la trascrizione?"
+          }
+        }
+      }
+    },
+    "Delete Audio After a Day": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio nach einem Tag löschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar el audio tras un día"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer l'audio après un jour"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina l'audio dopo un giorno"
+          }
+        }
+      }
+    },
+    "From now on, Parola deletes the audio of each new recording or file a day after it's transcribed, with its video if it has one. Deleted audio can't be brought back. Until then, Details shows when it goes, with a button to keep it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ab jetzt löscht Parola das Audio jeder neuen Aufnahme oder Datei einen Tag nach dem Transkribieren, samt Video, falls vorhanden. Gelöschtes Audio lässt sich nicht wiederherstellen. Bis dahin zeigt Details, wann es gelöscht wird, mit einer Taste, um es zu behalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A partir de ahora, Parola elimina el audio de cada grabación o archivo nuevo un día después de transcribirlo, con su vídeo si lo tiene. El audio eliminado no se puede recuperar. Hasta entonces, Detalles muestra cuándo se eliminará, con un botón para conservarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désormais, Parola supprime l'audio de chaque nouvel enregistrement ou fichier un jour après sa transcription, avec sa vidéo s'il en a une. L'audio supprimé ne peut pas être récupéré. D'ici là, Détails indique quand il sera supprimé, avec un bouton pour le garder."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D'ora in poi Parola elimina l'audio di ogni nuova registrazione o file un giorno dopo la trascrizione, con il video se c'è. L'audio eliminato non si può recuperare. Fino ad allora, Dettagli mostra quando verrà eliminato, con un pulsante per conservarlo."
+          }
+        }
+      }
+    },
+    "Will be deleted on %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird am %@ gelöscht"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se eliminará el %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sera supprimé le %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verrà eliminato il %@"
+          }
+        }
+      }
+    },
+    "Keep Audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio behalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservar audio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder l'audio"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva audio"
+          }
+        }
+      }
+    },
+    "Keeps this transcript's audio, so it can still be played and transcribed again": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behält das Audio dieses Transkripts, damit es weiter abgespielt und erneut transkribiert werden kann"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva el audio de esta transcripción, que se podrá seguir reproduciendo y volver a transcribir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garde l'audio de cette transcription, qui pourra encore être lue et transcrite à nouveau"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva l'audio di questa trascrizione, che si potrà ancora riprodurre e trascrivere di nuovo"
+          }
+        }
+      }
+    },
+    "Parola kept the audio of “%@” because Auto-Export didn't write all its files.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola hat das Audio von „%@“ behalten, weil der automatische Export nicht alle Dateien geschrieben hat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola conservó el audio de “%@” porque la exportación automática no escribió todos sus archivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola a gardé l'audio de « %@ » car l'exportation automatique n'a pas écrit tous ses fichiers."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ha conservato l'audio di “%@” perché l'esportazione automatica non ha scritto tutti i suoi file."
+          }
+        }
+      }
+    },
     "A short note points out a new feature the first time you come across it, at most one a day.": {
       "extractionState": "manual",
       "localizations": {

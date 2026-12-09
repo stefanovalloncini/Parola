@@ -343,7 +343,7 @@ struct DeleteEntryAudioTests {
         #expect(await model.deleteAudio(of: seeded.id))
         let entry = try #require(model.libraryEntry(id: seeded.id))
 
-        await model.exportDocument(of: entry)?.value
+        _ = await model.exportDocument(of: entry)?.value
 
         let documents = try FileManager.default.contentsOfDirectory(atPath: exports.path).filter { $0.hasSuffix(".parola") }
         let written = try #require(documents.first)

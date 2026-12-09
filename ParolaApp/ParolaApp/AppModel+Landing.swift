@@ -70,6 +70,8 @@ struct RunLanding {
     /// A conversation's speakers, kept in the entry's manifest.
     var conversationSpeakers: [String]?
     var speakerCandidates: [SpeakerCandidate] = []
+    /// Set only where a run's whole transcript of its own audio lands: the one landing Keep only the transcript may take the audio of.
+    var mayRemoveAudio = false
 
     var policy: LandingPolicy { kind.policy }
 
@@ -77,7 +79,7 @@ struct RunLanding {
     static func batchJob(_ job: BatchJob, transcript: Transcript, title: String? = nil) -> RunLanding {
         var landing = RunLanding(
             kind: .batchJob, transcript: transcript, audioSource: job.url,
-            sourceDigest: job.sourceDigest, folderID: job.folderID, batchJobID: job.id
+            sourceDigest: job.sourceDigest, folderID: job.folderID, batchJobID: job.id, mayRemoveAudio: true
         )
         if let tracks = job.tracks, let first = tracks.first {
             landing.title = title ?? job.displayName
@@ -286,31 +288,36 @@ extension AppModel {
             let landing = namesByVoice ? await self.namesByVoice(saved, entry: entry) : saved
             let sidecars = sidecarsAfterNames ? writeBatchSidecars(landing) : eager
             // Exports read nothing the AI writes, so they don't wait for the card.
-            var exports: Task<Void, Never>?
+            var exports: Task<ExportBatch, Never>?
             var originals = sidecars
+            var skippedForNoFolder = false
             if policy.export == .rules || policy.export == .transcriptRules {
-                let batch = exportTranscript(
+                exports = exportTranscript(
                     landing.transcript, audioSource: landing.audioSource, source: landing.source, entry: entry,
                     title: landing.title, folderOptions: landing.watchedOptions
                 )
-                exports = batch.map { batch in Task { _ = await batch.value } }
-                originals = batch.map { batch in Task { await batch.value.results } }
+                originals = exports.map { batch in Task { await batch.value.results } }
+                skippedForNoFolder = exports == nil && autoExportRulesNeedMissingFolder(landing)
             }
-            var recording: Task<Void, Never>?
+            var recording: Task<Bool, Never>?
             if policy.export == .rules, let entry {
                 recording = exportRecording(of: entry, source: landing.source, folderOptions: landing.watchedOptions)
             }
-            var document: Task<Void, Never>?
+            var document: Task<Bool, Never>?
             if policy.export == .rules || policy.export == .transcriptRules, let entry { document = exportDocument(of: entry) }
             if let entry, queueAutoTranslation(for: entry, landing: landing) != nil, policy.export != .none {
                 exportTranslatedSubtitles(of: entry, landing: landing, originals: originals)
             }
             if let entry { await finishLanding(entry, landing, navigation: navigation) }
-            await exports?.value
-            await recording?.value
-            await document?.value
-            _ = await sidecars?.value
-            if let entry { endLandingSteps(of: entry.id) }
+            let exported = await exports?.value
+            let recorded = await recording?.value ?? true
+            let documented = await document?.value ?? true
+            let besideFile = await sidecars?.value ?? []
+            guard let entry else { return }
+            endLandingSteps(of: entry.id)
+            let exportsWrote = !skippedForNoFolder && recorded && documented
+                && (exported.map(Self.wroteEverything) ?? true) && besideFile.allSatisfy { $0.error == nil }
+            await settleAudio(of: entry, after: landing, exportsWrote: exportsWrote)
         }
     }
 
@@ -321,6 +328,7 @@ extension AppModel {
 
     private func saveLanding(_ landing: RunLanding, navigation: Int) -> Task<LibraryEntry, any Error> {
         if let entryID = landing.rerunEntryID {
+            if !landing.mayRemoveAudio { keepAudio(of: entryID) }
             voiceTranscriptReplacing(entryID)
             return replaceEntry(entryID, with: landing)
         }
@@ -345,6 +353,7 @@ extension AppModel {
                     conversationSpeakers: landing.conversationSpeakers,
                     speakerCandidates: landing.speakerCandidates
                 )
+                self?.entriesLandedThisLaunch.insert(entry.id)
                 self?.place(entry, landing, navigation: navigation)
                 return entry
             } catch {

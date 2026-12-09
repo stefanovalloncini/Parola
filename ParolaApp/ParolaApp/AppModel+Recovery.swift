@@ -273,6 +273,8 @@ extension AppModel {
     /// A mic track whose take is in the library now waits in a record of its own, which the next launch folds into that entry; false when the record didn't reach the disk.
     @discardableResult
     func keepMicTrack(_ mic: StoppedMicTrack, forEntry entryID: LibraryEntry.ID) async -> Bool {
+        // The mic's side was never transcribed: the entry's audio is its only copy.
+        keepAudio(of: entryID)
         micTracksArriving[entryID, default: 0] += 1
         defer {
             let left = (micTracksArriving[entryID] ?? 1) - 1

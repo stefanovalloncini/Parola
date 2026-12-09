@@ -552,7 +552,7 @@ extension AppModel {
         visibleArrivalID = nil
         let landing = RunLanding(
             kind: .backgroundArrival, transcript: transcript, audioSource: arrival.url,
-            sourceDigest: arrival.sourceDigest, watchedOptions: watchedOptions(for: arrival)
+            sourceDigest: arrival.sourceDigest, watchedOptions: watchedOptions(for: arrival), mayRemoveAudio: true
         )
         holdUntilSaved(arrival, landing, landWatched(landing), ringsWhenDry: true)
     }
@@ -563,7 +563,7 @@ extension AppModel {
         runningArrivalNotice = nil
         let landing = RunLanding(
             kind: .backgroundArrival, transcript: transcript, audioSource: arrival.url,
-            sourceDigest: arrival.sourceDigest, watchedOptions: watchedOptions(for: arrival)
+            sourceDigest: arrival.sourceDigest, watchedOptions: watchedOptions(for: arrival), mayRemoveAudio: true
         )
         holdUntilSaved(arrival, landing, landWatched(landing), ringsWhenDry: true)
         pumpWatchedLane()
@@ -621,6 +621,7 @@ extension AppModel {
         }
         var kept = landing
         kept.watchedOptions = nil
+        kept.mayRemoveAudio = false
         _ = try await land(kept).value
     }
 

@@ -118,6 +118,7 @@ extension AppModel {
             return Self.audioDeletionFailure(error)
         }
         landLibraryEntry(entry)
+        forgetAudioRemoval(of: id)
         libraryBundleSizes[id] = 0
         if selectedEntryID == id {
             sourceFileURL = nil

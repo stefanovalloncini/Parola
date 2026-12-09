@@ -5,27 +5,29 @@ import ParolaCore
 extension AppModel {
 
     /// A take's audio goes to the Auto-Export folder in the format it was stored in; a file the user imported is theirs already,
-    /// unless the watched folder it came from asks for a copy.
+    /// unless the watched folder it came from asks for a copy. The task says whether the copy was written; with no folder chosen it says no at once.
     func exportRecording(
         of entry: LibraryEntry, source: EntrySource, folderOptions: WatchedFolderOptions? = nil
-    ) -> Task<Void, Never>? {
-        guard Self.copiesRecording(source: source, setting: autoExportRecording, folderOptions: folderOptions),
-              let folder = autoExportFolder else { return nil }
+    ) -> Task<Bool, Never>? {
+        guard Self.copiesRecording(source: source, setting: autoExportRecording, folderOptions: folderOptions) else { return nil }
+        guard let folder = autoExportFolder else { return Task { false } }
         let title = LibraryEntryDisplay.title(for: entry)
         let entryID = entry.id
         return Task { [weak self, library] in
-            guard let loaded = try? await library.load(entryID), let audio = loaded.document.audioURL else { return }
+            guard let loaded = try? await library.load(entryID), let audio = loaded.document.audioURL else { return false }
             guard case .resolved(let url, _) = await Self.resolve(folder) else {
                 self?.noteAutoExport(.autoExportFolderUnavailable)
-                return
+                return false
             }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 try await Self.copyOwned(audio, into: url, named: title, tail: "", owner: "\(entryID).recording")
+                return true
             } catch {
                 ParolaLog.error(.export, "the recording could not be exported", [.error: .error(error)])
                 self?.noteAutoExport(.autoExportFailed(error), key: Self.exportFailureKey(error))
+                return false
             }
         }
     }
@@ -35,16 +37,17 @@ extension AppModel {
         return setting && (source == .microphone || source == .systemAudio)
     }
 
-    /// The saved transcript and its audio, as the Save As command writes them, under the entry's title.
-    func exportDocument(of entry: LibraryEntry) -> Task<Void, Never>? {
-        guard autoExportDocument, let folder = autoExportFolder else { return nil }
+    /// The saved transcript and its audio, as the Save As command writes them, under the entry's title. The task says whether it was written.
+    func exportDocument(of entry: LibraryEntry) -> Task<Bool, Never>? {
+        guard autoExportDocument else { return nil }
+        guard let folder = autoExportFolder else { return Task { false } }
         let title = LibraryEntryDisplay.title(for: entry)
         let entryID = entry.id
         return Task { [weak self, library] in
-            guard let loaded = try? await library.load(entryID) else { return }
+            guard let loaded = try? await library.load(entryID) else { return false }
             guard case .resolved(let url, _) = await Self.resolve(folder) else {
                 self?.noteAutoExport(.autoExportFolderUnavailable)
-                return
+                return false
             }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -53,9 +56,11 @@ extension AppModel {
                 try await Self.offMainIO {
                     try Self.writingDocument(document, into: url, named: title, owner: "\(entryID).document")
                 }
+                return true
             } catch {
                 ParolaLog.error(.export, "the document could not be exported", [.error: .error(error)])
                 self?.noteAutoExport(.autoExportFailed(error), key: Self.exportFailureKey(error))
+                return false
             }
         }
     }

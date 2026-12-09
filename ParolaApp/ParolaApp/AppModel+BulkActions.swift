@@ -59,6 +59,7 @@ extension AppModel {
             noteRunWaitsForTake()
             return
         }
+        for entry in chosen { keepAudio(of: entry.id) }
         if transcribeTaskRunning {
             let waiting = Set(deferredReruns)
             deferredReruns.append(contentsOf: chosen.map(\.id).filter { !waiting.contains($0) })

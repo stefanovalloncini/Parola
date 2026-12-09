@@ -311,7 +311,8 @@ struct SettingsExportServiceTests {
             UserDefaults.standard.removePersistentDomain(forName: dstName)
         }
 
-        let keys = Set(SettingsPaneScope.allCases.flatMap(\.defaultsKeys)).subtracting(SettingKey.thisMacOnly.map(\.rawValue))
+        let keys = Set(SettingsPaneScope.allCases.flatMap(\.defaultsKeys))
+            .subtracting(SettingKey.thisMacOnly.union(SettingKey.onlyItsSwitchTurnsOn).map(\.rawValue))
         for key in keys {
             src.set("sentinel-\(key)", forKey: key)
         }
