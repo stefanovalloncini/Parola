@@ -6,6 +6,8 @@ public enum ModelCategory: String, CaseIterable, Sendable, Hashable, Codable {
     case mostAccurate
     case compact
     case specialized
+    /// Folders the person added themselves; always listed last.
+    case added
 
     public var displayName: String {
         switch self {
@@ -14,6 +16,7 @@ public enum ModelCategory: String, CaseIterable, Sendable, Hashable, Codable {
         case .mostAccurate: return "Highest accuracy"
         case .compact: return "Smallest"
         case .specialized: return "Specialized"
+        case .added: return "Added by you"
         }
     }
 
@@ -24,6 +27,7 @@ public enum ModelCategory: String, CaseIterable, Sendable, Hashable, Codable {
         case .mostAccurate: return 2
         case .compact: return 3
         case .specialized: return 4
+        case .added: return 5
         }
     }
 }

@@ -51,13 +51,20 @@ struct ModelCardRow: View {
         .contextMenu {
             if canDelete, let deleteAction {
                 Button(role: .destructive, action: deleteAction) {
-                    Label("Delete from Disk", systemImage: "trash")
+                    if isAdded {
+                        Label("Remove", systemImage: "trash")
+                    } else {
+                        Label("Delete from Disk", systemImage: "trash")
+                    }
                 }
                 .menuIcons()
                 .axLeaf("Card.ContextMenuItem.Delete")
             }
         }
     }
+
+    /// An added model's folder may be the person's only copy, so it goes to the Trash rather than off the disk.
+    private var isAdded: Bool { variant.category == .added }
 
     private var canDelete: Bool {
         switch kind {
@@ -95,8 +102,8 @@ struct ModelCardRow: View {
                         }
                         .buttonStyle(.borderless)
                         .foregroundStyle(DS.Color.secondaryText)
-                        .help("Delete this model from disk")
-                        .accessibilityLabel("Delete \(variant.displayName)")
+                        .help(isAdded ? String(localized: "Move this model's folder to the Trash") : String(localized: "Delete this model from disk"))
+                        .accessibilityLabel(isAdded ? String(localized: "Remove \(variant.displayName)") : String(localized: "Delete \(variant.displayName)"))
                         .accessibilityIdentifier("model.\(variant.id).delete")
                         .axLeaf("Card.Button.Delete")
                     }
@@ -162,6 +169,9 @@ struct ModelCardRow: View {
         }
         if case .some(.only(let codes)) = variant.languageScope, codes == ["en"] {
             result.append(.init(label: "English-only", tokens: DS.Color.neutralChip))
+        }
+        if isAdded {
+            result.append(.init(label: String(localized: "Added"), tokens: DS.Color.neutralChip))
         }
         return result
     }

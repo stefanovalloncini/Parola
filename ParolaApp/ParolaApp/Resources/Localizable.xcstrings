@@ -1,6 +1,586 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Add Model…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell hinzufügen …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir modelo…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter un modèle…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi modello…"
+          }
+        }
+      }
+    },
+    "Add a WhisperKit model folder of your own, or drop one on this pane. Parola copies it and never goes online for it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einen eigenen WhisperKit-Modellordner hinzufügen oder auf diesen Bereich ziehen. Parola kopiert ihn und geht dafür nie online."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade la carpeta de un modelo de WhisperKit propio, o suéltala en este panel. Parola la copia y nunca se conecta a internet por ella."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutez le dossier d'un modèle WhisperKit à vous, ou déposez-le sur cette fenêtre. Parola le copie et ne se connecte jamais à Internet pour lui."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi la cartella di un tuo modello WhisperKit, oppure trascinala su questo pannello. Parola la copia e non va mai online per usarla."
+          }
+        }
+      }
+    },
+    "Copying the model…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell wird kopiert …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiando el modelo…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copie du modèle…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia del modello…"
+          }
+        }
+      }
+    },
+    "Move this model's folder to the Trash": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner dieses Modells in den Papierkorb legen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trasladar la carpeta de este modelo a la Papelera"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Placer le dossier de ce modèle dans la corbeille"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta la cartella di questo modello nel Cestino"
+          }
+        }
+      }
+    },
+    "Move this folder to the Trash": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen Ordner in den Papierkorb legen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trasladar esta carpeta a la Papelera"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Placer ce dossier dans la corbeille"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta questa cartella nel Cestino"
+          }
+        }
+      }
+    },
+    "Choose a WhisperKit model folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner eines WhisperKit-Modells auswählen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir la carpeta de un modelo de WhisperKit"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir le dossier d'un modèle WhisperKit"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli la cartella di un modello WhisperKit"
+          }
+        }
+      }
+    },
+    "Could not remove %@: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ konnte nicht entfernt werden: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha podido quitar %@: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de retirer %@ : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile rimuovere %@: %@"
+          }
+        }
+      }
+    },
+    "Parola couldn't load %@. The files in its folder may be damaged or not a WhisperKit model.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte %@ nicht laden. Die Dateien in seinem Ordner sind eventuell beschädigt oder kein WhisperKit-Modell."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido cargar %@. Puede que los archivos de su carpeta estén dañados o no formen un modelo de WhisperKit."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu charger %@. Les fichiers de son dossier sont peut-être endommagés ou ne forment pas un modèle WhisperKit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscito a caricare %@. I file nella sua cartella potrebbero essere danneggiati o non formare un modello WhisperKit."
+          }
+        }
+      }
+    },
+    "Choose a folder that holds a WhisperKit model.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einen Ordner mit einem WhisperKit-Modell auswählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una carpeta que contenga un modelo de WhisperKit."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez un dossier qui contient un modèle WhisperKit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli una cartella che contiene un modello WhisperKit."
+          }
+        }
+      }
+    },
+    "The folder has no %@, so it isn't a WhisperKit model Parola can run.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Ordner fehlt %@, daher ist es kein WhisperKit-Modell, das Parola ausführen kann."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A la carpeta le falta %@, así que no es un modelo de WhisperKit que Parola pueda usar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il manque %@ dans le dossier ; ce n'est donc pas un modèle WhisperKit que Parola peut utiliser."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nella cartella manca %@, quindi non è un modello WhisperKit che Parola può usare."
+          }
+        }
+      }
+    },
+    "%@ is only partly there, so copy the model folder again and add the new copy.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist unvollständig. Den Modellordner erneut kopieren und die neue Kopie hinzufügen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está incompleto, así que vuelve a copiar la carpeta del modelo y añade la copia nueva."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est incomplet ; copiez à nouveau le dossier du modèle et ajoutez la nouvelle copie."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è incompleto: copia di nuovo la cartella del modello e aggiungi la nuova copia."
+          }
+        }
+      }
+    },
+    "The folder has no %@, so copy it from where the model came from next to its other files and add it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Ordner fehlt %@. Die Datei von der Quelle des Modells neben die anderen Dateien kopieren und den Ordner erneut hinzufügen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A la carpeta le falta %@, así que cópialo desde el origen del modelo junto a sus otros archivos y vuelve a añadirla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il manque %@ dans le dossier ; copiez-le depuis la source du modèle à côté de ses autres fichiers, puis ajoutez à nouveau le dossier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nella cartella manca %@: copialo dalla fonte del modello accanto agli altri file e aggiungi di nuovo la cartella."
+          }
+        }
+      }
+    },
+    "%@ in the model's folder doesn't load, so copy it again from where the model came from.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ im Modellordner lässt sich nicht laden. Die Datei erneut von der Quelle des Modells kopieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ de la carpeta del modelo no se carga, así que vuelve a copiarlo desde el origen del modelo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dans le dossier du modèle ne se charge pas ; copiez-le à nouveau depuis la source du modèle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ nella cartella del modello non si carica: copialo di nuovo dalla fonte del modello."
+          }
+        }
+      }
+    },
+    "Parola already has a model named %@, so rename the folder and add it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola hat bereits ein Modell namens %@. Den Ordner umbenennen und erneut hinzufügen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ya tiene un modelo llamado %@, así que cambia el nombre de la carpeta y vuelve a añadirla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola a déjà un modèle nommé %@ ; renommez le dossier et ajoutez-le à nouveau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ha già un modello chiamato %@: rinomina la cartella e aggiungila di nuovo."
+          }
+        }
+      }
+    },
+    "You already added a model named %@, so rename the folder or remove that model first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Modell namens %@ wurde bereits hinzugefügt. Den Ordner umbenennen oder zuerst dieses Modell entfernen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya has añadido un modelo llamado %@, así que cambia el nombre de la carpeta o quita antes ese modelo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez déjà ajouté un modèle nommé %@ ; renommez le dossier ou retirez d'abord ce modèle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hai già aggiunto un modello chiamato %@: rinomina la cartella o rimuovi prima quel modello."
+          }
+        }
+      }
+    },
+    "Fastest": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Am schnellsten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más rápidos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les plus rapides"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Più veloci"
+          }
+        }
+      }
+    },
+    "Highest accuracy": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höchste Genauigkeit"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Máxima precisión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Précision maximale"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Massima precisione"
+          }
+        }
+      }
+    },
+    "Smallest": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Am kleinsten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más pequeños"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les plus légers"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Più piccoli"
+          }
+        }
+      }
+    },
+    "Specialized": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spezialisiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Especializados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spécialisés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Specializzati"
+          }
+        }
+      }
+    },
+    "Added by you": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von dir hinzugefügt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadidos por ti"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutés par vous"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiunti da te"
+          }
+        }
+      }
+    },
     "Couldn't switch to %@. Still recording with %@.": {
       "extractionState": "manual",
       "localizations": {

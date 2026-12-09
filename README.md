@@ -66,6 +66,8 @@ Parola runs three speech engines. Each one declares what it supports, and `parol
 
 Whisper and Parakeet models download on first use. Apple Speech downloads nothing inside Parola: macOS installs its language assets itself.
 
+A WhisperKit model folder of your own, such as a fine-tuned Whisper converted to Core ML, can be added with Add Model… in Settings ▸ Local Models or with `parola models add <folder>`. The folder needs `MelSpectrogram.mlmodelc`, `AudioEncoder.mlmodelc` and `TextDecoder.mlmodelc`, and the model's `tokenizer.json` and `tokenizer_config.json` unless Parola already has the tokenizer of that Whisper size from a model it downloaded. Parola copies the folder into `Added Models` in the models folder, lists it under Added by you in every model list and never goes online for it. Removing it moves the folder to the Trash.
+
 ## CLI
 
 Release builds of the app carry the CLI at `Parola.app/Contents/Helpers/parola`, beside `parola-mcp`; a Debug build from Xcode does not. To build it on its own:

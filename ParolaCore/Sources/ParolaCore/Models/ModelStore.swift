@@ -5,6 +5,10 @@ import os
 public struct ModelScan: Sendable {
     public let catalog: [ModelInfo]
     public let installed: [ModelInfo]
+    /// Every folder in Added Models, the ones that can't run included.
+    public var addedFolders: [AddedModelFolder] = []
+    /// The added folders that pass the check, as the pickers list them. `catalog` and `installed` hold them too.
+    public var addedVariants: [ModelVariant] = []
 
     /// `catalog` as every picker and listing shows it: a variant offered only once installed stays out until it is.
     public var listedCatalog: [ModelInfo] {
@@ -46,7 +50,8 @@ public final class ModelStore: Sendable {
 
     public static let shared = ModelStore(
         modelsDirectory: sharedDirectoryOverride,
-        diskSpace: sharedFreeSpaceOverride.map { DiskSpace.fixed($0) } ?? DiskSpace.reading
+        diskSpace: sharedFreeSpaceOverride.map { DiskSpace.fixed($0) } ?? DiskSpace.reading,
+        publishesAddedModels: true
     )
 
     /// A download needs this much beyond the model's own size, so the next recording is not cut short.
@@ -57,6 +62,8 @@ public final class ModelStore: Sendable {
     private let managedConfiguration: ManagedConfiguration
     private let downloadGate = DownloadGate()
     private let cachedScanState = OSAllocatedUnfairLock<CachedScan?>(initialState: nil)
+    private let publishesAddedModels: Bool
+    let moveToTrash: @Sendable (URL) throws -> Void
 
     public static let storageOverrideKey = "parola.modelsStoragePath"
 
@@ -90,10 +97,14 @@ public final class ModelStore: Sendable {
         defaults: UserDefaults = .standard,
         sharedOverrideFile: URL = ModelStore.sharedOverrideFileURL,
         managedConfiguration: ManagedConfiguration = .shared,
-        diskSpace: @escaping @Sendable (URL) -> DiskSpace? = DiskSpace.reading
+        diskSpace: @escaping @Sendable (URL) -> DiskSpace? = DiskSpace.reading,
+        publishesAddedModels: Bool = false,
+        moveToTrash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     ) {
         self.managedConfiguration = managedConfiguration
         self.readDiskSpace = diskSpace
+        self.publishesAddedModels = publishesAddedModels
+        self.moveToTrash = moveToTrash
         self.modelsDirectory = modelsDirectory
             ?? Self.configuredDirectory(defaults: defaults, sharedOverrideFile: sharedOverrideFile)
         do {
@@ -165,12 +176,13 @@ public final class ModelStore: Sendable {
         readDiskSpace(modelsDirectory)
     }
 
-    /// Returns the on-disk path for a model variant. Looks up the catalog to find the
-    /// canonical repo + subpath; falls back to the legacy WhisperKit path for unknown variants.
+    /// Returns the on-disk path for a model variant: the catalog's repo + subpath, an added model's folder, or the
+    /// legacy WhisperKit path for any other name.
     public func installedURL(for variant: String) -> URL {
-        if let entry = ModelCatalog.variant(id: variant) {
+        if let entry = ModelCatalog.shippedVariant(id: variant) {
             return installedURL(for: entry.downloadSource)
         }
+        if let added = addedModelURL(named: variant) { return added }
         return installedURL(for: ModelDownloadSource(
             huggingFaceRepo: "argmaxinc/whisperkit-coreml",
             subpath: variant
@@ -288,6 +300,7 @@ public final class ModelStore: Sendable {
             return cached.scan
         }
         let scan = performScan(roots)
+        if publishesAddedModels { ModelCatalog.publishAdded(scan.addedVariants) }
         cachedScanState.withLock {
             $0 = CachedScan(
                 stamps: roots.listings.map(\.stamp),
@@ -309,7 +322,7 @@ public final class ModelStore: Sendable {
     private func scanRoots() -> ScanRoots {
         var seenPaths: Set<String> = []
         var roots: [URL] = []
-        let candidates = orphanScanRoots + ModelCatalog.all.map {
+        let candidates = orphanScanRoots + [addedModelsDirectory] + ModelCatalog.all.map {
             installedURL(for: $0.downloadSource).deletingLastPathComponent()
         }
         for candidate in candidates where seenPaths.insert(candidate.standardizedFileURL.path).inserted {
@@ -387,9 +400,30 @@ public final class ModelStore: Sendable {
             }
         }
 
+        let addedRoot = addedModelsDirectory.standardizedFileURL.path
+        let addedDirectories = roots.listings.first { $0.root.standardizedFileURL.path == addedRoot }?.directories ?? []
+        var addedFolders: [AddedModelFolder] = []
+        var addedVariants: [ModelVariant] = []
+        for url in addedDirectories.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            let name = url.lastPathComponent
+            let problem = ModelCatalog.all.contains { $0.id.lowercased() == name.lowercased() }
+                ? .catalogName(name)
+                : AddedModelCheck.problem(at: url, tokenizerCache: tokenizerCacheDirectory)
+            addedFolders.append(AddedModelFolder(name: name, url: url, problem: problem))
+            guard problem == nil else { continue }
+            let variant = ModelVariant.added(named: name, at: url, sizeBytes: Int64(directorySize(url) ?? 0))
+            guard !managedConfiguration.filterAllowed([variant]).isEmpty else { continue }
+            let info = modelInfo(for: variant, url: url, isInstalled: true)
+            addedVariants.append(variant)
+            catalogEntries.append(info)
+            installedByID[name] = info
+        }
+
         return ModelScan(
             catalog: catalogEntries,
-            installed: installedByID.values.sorted { $0.name < $1.name }
+            installed: installedByID.values.sorted { $0.name < $1.name },
+            addedFolders: addedFolders,
+            addedVariants: addedVariants
         )
     }
 
@@ -420,25 +454,14 @@ public final class ModelStore: Sendable {
         return layers == expected
     }
 
-    /// A compiled CoreML bundle is usable only once its metadata and weights have both landed. An
-    /// interrupted fetch leaves the `.mlmodelc` behind with an empty `weights` directory, which
-    /// otherwise reads as a finished install and fails at load time with a CoreML parse error.
     private func compiledBundlesAreComplete(in entries: [URL]) -> Bool {
-        let fm = FileManager.default
-        for bundle in entries where bundle.pathExtension == "mlmodelc" {
+        entries.allSatisfy { bundle in
             // A compiled bundle is a directory; anything else with that extension isn't one.
-            guard (try? bundle.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
-            guard fm.fileExists(atPath: bundle.appendingPathComponent("coremldata.bin").path) else {
-                return false
-            }
-            let weights = bundle.appendingPathComponent("weights", isDirectory: true)
-            var isDirectory: ObjCBool = false
-            guard fm.fileExists(atPath: weights.path, isDirectory: &isDirectory), isDirectory.boolValue else {
-                continue
-            }
-            if ((try? fm.contentsOfDirectory(atPath: weights.path)) ?? []).isEmpty { return false }
+            guard bundle.pathExtension == "mlmodelc",
+                  (try? bundle.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+            else { return true }
+            return AddedModelCheck.compiledBundleIsComplete(bundle)
         }
-        return true
     }
 
     /// True when a directory holds something other than tokenizer/config metadata —
@@ -455,7 +478,7 @@ public final class ModelStore: Sendable {
     /// For orphan directories (id not in the catalog), removes the on-disk folder by walking
     /// the known repo roots — useful for cleaning up stale paths left by older releases.
     public func deleteAny(idOrPath name: String) throws {
-        if ModelCatalog.variant(id: name) != nil {
+        if ModelCatalog.shippedVariant(id: name) != nil || addedModelURL(named: name) != nil {
             try delete(variant: name)
             return
         }
@@ -495,8 +518,11 @@ public final class ModelStore: Sendable {
     }
 
     public func isInstalled(_ variant: String) -> Bool {
-        let entry = ModelCatalog.variant(id: variant)
+        let entry = ModelCatalog.shippedVariant(id: variant)
         if entry?.engineID == .appleSpeech { return true }
+        if entry == nil, let added = addedModelURL(named: variant) {
+            return AddedModelCheck.problem(at: added, tokenizerCache: tokenizerCacheDirectory) == nil
+        }
         return isFullyDownloaded(at: installedURL(for: variant), expecting: entry)
     }
 
@@ -515,8 +541,9 @@ public final class ModelStore: Sendable {
             progress?(1.0)
             return installedURL(for: variant)
         }
+        if let problem = addedModelProblem(variant) { throw problem }
         try checkDownloadPolicy(variant: variant)
-        if ModelCatalog.variant(id: variant) == nil,
+        if ModelCatalog.shippedVariant(id: variant) == nil,
            let suggestion = ModelCatalog.closestMatch(for: variant) {
             ParolaLog.error(.models, "unknown model \(ModelToken(variant))")
             throw ParolaError.unknownModel(variant, suggestion: suggestion.id)
@@ -541,7 +568,7 @@ public final class ModelStore: Sendable {
 
     /// Refuses before anything is fetched or created: only the bytes the install folder doesn't hold yet count, plus the spare.
     private func checkRoomForDownload(variant: String) throws {
-        guard let entry = ModelCatalog.variant(id: variant), entry.sizeBytes > 0 else { return }
+        guard let entry = ModelCatalog.shippedVariant(id: variant), entry.sizeBytes > 0 else { return }
         let held = Int64(sizeOnDisk(at: installedURL(for: entry.downloadSource)) ?? 0)
         let needed = max(0, entry.sizeBytes - held) + Self.spareDiskBytes
         try checkRoom(needing: needed, for: entry.displayName, logging: [.model: .safe(ModelToken(variant))])
@@ -559,7 +586,7 @@ public final class ModelStore: Sendable {
     }
 
     private static func catalogSizeFields(_ variant: String) -> [LogField: LogValue] {
-        guard let size = ModelCatalog.variant(id: variant)?.sizeBytes else { return [:] }
+        guard let size = ModelCatalog.shippedVariant(id: variant)?.sizeBytes else { return [:] }
         return [.bytes: .bytes(size)]
     }
 
@@ -572,7 +599,7 @@ public final class ModelStore: Sendable {
 
     private func checkDownloadPolicy(variant: String) throws {
         try checkDownloadsAllowed()
-        if let entry = ModelCatalog.variant(id: variant),
+        if let entry = ModelCatalog.shippedVariant(id: variant),
            let allowed = managedConfiguration.allowedEngines,
            !allowed.contains(entry.engineID) {
             ParolaLog.notice(.models, "download blocked by policy for \(entry.engineID)")
@@ -592,11 +619,11 @@ public final class ModelStore: Sendable {
             progress?(1.0)
             return installedURL(for: variant)
         }
-        let source = ModelCatalog.variant(id: variant)?.downloadSource ?? ModelDownloadSource(
+        let source = ModelCatalog.shippedVariant(id: variant)?.downloadSource ?? ModelDownloadSource(
             huggingFaceRepo: "argmaxinc/whisperkit-coreml",
             subpath: variant
         )
-        let engineID = ModelCatalog.variant(id: variant)?.engineID ?? .whisperKit
+        let engineID = ModelCatalog.shippedVariant(id: variant)?.engineID ?? .whisperKit
         var downloader = await registry.downloader(for: engineID)
         // Only bootstrap a registry nobody has populated: register(engineID:) replaces the whole
         // entry, so seeding built-ins over a caller's own engines would swap out their factory too.
@@ -728,8 +755,12 @@ public final class ModelStore: Sendable {
     }
 
     /// Removes the directory a variant is installed in now. Copies an earlier release left
-    /// elsewhere survive — `deleteLeftovers(variant:)` clears those.
+    /// elsewhere survive — `deleteLeftovers(variant:)` clears those. An added model goes to the Trash instead.
     public func delete(variant: String) throws {
+        if ModelCatalog.shippedVariant(id: variant) == nil, addedModelURL(named: variant) != nil {
+            try removeAddedModel(named: variant)
+            return
+        }
         try remove([installedURL(for: variant)], describedBy: variant)
     }
 
@@ -748,7 +779,7 @@ public final class ModelStore: Sendable {
     /// Clears the earlier copies of a variant once the folder it lives in now has loaded. A live folder, one in `inUse` and anything outside the store stay; a copy that won't delete is logged and left for the Delete button.
     @discardableResult
     func reclaimSupersededCopies(of variant: String, keeping inUse: [URL] = []) -> [URL] {
-        guard let entry = ModelCatalog.variant(id: variant), isInstalled(variant) else { return [] }
+        guard let entry = ModelCatalog.shippedVariant(id: variant), isInstalled(variant) else { return [] }
         let storePath = Self.comparablePath(modelsDirectory)
         let busyPaths = inUse.map(Self.comparablePath)
         var removed: [URL] = []

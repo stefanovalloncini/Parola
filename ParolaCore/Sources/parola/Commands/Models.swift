@@ -5,8 +5,8 @@ import ParolaCore
 struct Models: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "models",
-        abstract: "List, download and remove transcription models.",
-        subcommands: [List.self, Download.self, Remove.self, Path.self]
+        abstract: "List, download, add and remove transcription models.",
+        subcommands: [List.self, Download.self, Add.self, Remove.self, Path.self]
     )
 
     struct List: AsyncParsableCommand {
@@ -24,7 +24,8 @@ struct Models: AsyncParsableCommand {
         func run() async throws {
             CLIDiagnostics.installIfWanted(alwaysOn: false)
             let store = ModelStore.shared
-            let entries = store.listedCatalog()
+            let scan = store.scan()
+            let entries = scan.listedCatalog
             let installedNames = Set(entries.filter(\.isInstalled).map(\.name))
 
             if json {
@@ -37,7 +38,7 @@ struct Models: AsyncParsableCommand {
                 return
             }
 
-            let grouped = ModelCatalog.groupedForPicker(isInstalled: installedNames.contains)
+            let grouped = ModelCatalog.groupedForPicker(isInstalled: installedNames.contains, added: scan.addedVariants)
             let nameWidth = (entries.map { $0.name.count }.max() ?? 0) + 2
 
             for (index, group) in grouped.enumerated() {
@@ -70,6 +71,14 @@ struct Models: AsyncParsableCommand {
                     let bytes = m.approximateSizeBytes ?? m.installedURL.flatMap { store.sizeOnDisk(at: $0) }
                     let size = bytes.map(humanBytes) ?? "—"
                     print("✓  \(name)\(m.label) — \(size)")
+                }
+            }
+
+            let unusable = scan.addedFolders.compactMap { folder in folder.problem.map { (folder.name, $0) } }
+            if !unusable.isEmpty {
+                print("\nADDED BUT NOT USABLE")
+                for (name, problem) in unusable {
+                    print("✗  \(name.padding(toLength: nameWidth, withPad: " ", startingAt: 0))\(problem)")
                 }
             }
 
@@ -138,13 +147,37 @@ struct Models: AsyncParsableCommand {
         }
     }
 
+    struct Add: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "add",
+            abstract: "Add a WhisperKit model folder of your own.",
+            discussion: """
+            The folder needs MelSpectrogram.mlmodelc, AudioEncoder.mlmodelc and TextDecoder.mlmodelc, and the \
+            model's tokenizer.json and tokenizer_config.json unless Parola already has the tokenizer of that Whisper \
+            size. Parola copies the folder into Added Models in the models folder and never goes online for it. The \
+            model is named after the folder: pass that name to --model.
+            """
+        )
+
+        @Argument(help: "The model folder.", completion: .directory)
+        var folder: String
+
+        func run() async throws {
+            CLIDiagnostics.installIfWanted(alwaysOn: false)
+            let url = URL(fileURLWithPath: (folder as NSString).expandingTildeInPath)
+            let name = try ModelStore.shared.addModel(from: url)
+            print("Added \(name). Transcribe with it: parola transcribe <file> --model \"\(name)\"")
+        }
+    }
+
     struct Remove: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "rm",
-            abstract: "Delete a downloaded model."
+            abstract: "Delete a downloaded model, or move an added one to the Trash.",
+            aliases: ["remove"]
         )
 
-        @Argument(help: "Model variant name, or a directory name from the OTHER INSTALLED list.")
+        @Argument(help: "Model variant name, an added model's name, or a directory name from the OTHER INSTALLED list.")
         var name: String
 
         @Flag(help: "Delete only the UNUSED COPIES of this model, keeping the one in use.")
@@ -158,8 +191,9 @@ struct Models: AsyncParsableCommand {
                 print("Removed the unused copies of \(name).")
                 return
             }
+            let added = ModelCatalog.shippedVariant(id: name) == nil && store.addedModelURL(named: name) != nil
             try store.deleteAny(idOrPath: name)
-            print("Removed \(name).")
+            print(added ? "Moved \(name) to the Trash." : "Removed \(name).")
         }
     }
 

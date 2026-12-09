@@ -3602,6 +3602,11 @@ final class AppModel {
     /// Last model download/delete failure, surfaced as a banner in the Models pane —
     /// the shared phase error renders in the main window, invisible behind Settings.
     var modelActionError: String?
+    /// The folders in Added Models as the last scan found them, the ones that can't run included.
+    var addedModelFolders: [AddedModelFolder] = []
+    var isAddingModel = false
+    /// Why the last folder couldn't be added, worded for the Models pane.
+    var addModelProblem: String?
 
     @ObservationIgnored private var modelScanTask: Task<Void, Never>?
 
@@ -3635,6 +3640,7 @@ final class AppModel {
             !curated.contains { $0.name == ent.name }
         }
         availableModels = curated + extra
+        addedModelFolders = scan.addedFolders
 
         if let corrected = AppModel.correctedSelectedModel(
             selectedModel, in: availableModels, downloading: downloadingModelName
@@ -3742,8 +3748,9 @@ final class AppModel {
         }
     }
 
+    /// An added model is never fetched, so its failure offers no download.
     nonisolated static func modelThatFailedToLoad(_ error: any Error) -> String? {
-        if case ParolaError.modelLoadFailed(let name, _) = error { return name }
+        if case ParolaError.modelLoadFailed(let name, _) = error, !isAddedModel(name) { return name }
         return nil
     }
 
@@ -4897,6 +4904,7 @@ final class AppModel {
             return String(localized: "Transcription stopped.", bundle: bundle)
         }
         if let offline = offlineMessage(for: error, bundle: bundle) { return offline }
+        if let added = addedModelFailureMessage(for: error, bundle: bundle) { return added }
         return FailureText.message(for: error, bundle: bundle)
     }
 

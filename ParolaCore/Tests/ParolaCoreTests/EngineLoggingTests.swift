@@ -130,8 +130,9 @@ struct EngineLoggingTests {
             #"ParolaLog.error( .engineWhisperKit, "engine returned an empty result set", Self.emptyResultFields(model: modelName, url: url)"#,
             #"ParolaLog.info( .engineWhisperKit, "language probe inconclusive", [.count: .int(readings.count)]"#,
             #"fields[.audioSeconds] = .seconds(seconds)"#,
+            #"ParolaLog.error(.engineWhisperKit, "an added model's tokenizer didn't load", [.error: .error(error)])"#,
         ], in: source)
-        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 7)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 8)
     }
 
     @Test("the parakeet engine logs load, rejection, transcribe and download failures")

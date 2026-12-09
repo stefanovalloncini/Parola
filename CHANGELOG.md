@@ -45,6 +45,7 @@
 - Change the microphone during a recording from the device menu on the Stage or the Microphone menu in the menu bar item. The recording stays in one file and in time: the moment of the switch is kept as silence. If the new microphone doesn't start, the recording goes on with the one it had and says so. When a meeting's microphone stops, the You lane offers your Mac's default microphone. The choice lasts for that recording only.
 
 ### Transcription
+- Add a WhisperKit model folder of your own with Add Model… in Settings ▸ Local Models, by dropping the folder on that pane, or with `parola models add`. Parola copies it into Added Models in the models folder, lists it under Added by you in every model list, and never goes online for it. Remove moves the folder to the Trash.
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.
 - Transcribe Again can send the audio of a file or a link to an online service picked in its Model menu. A transcript made online offers Transcribe Again with the same service, and says so before it runs.
 - A watched folder can send every file that arrives in it to an online service, chosen in the folder's options. Folders stay on this Mac unless you choose one.
@@ -75,6 +76,7 @@
 ### Fixed
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
 - Scrolling a transcript is smoother.
+- The headings in the model lists (Fastest, Highest accuracy and the rest) follow the interface language.
 - Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.
 - A line edited while its transcript is being translated no longer gets the translation of its old text.
 - On iPhone and iPad, the introduction asks whether to download a model over a limited connection while the model screen is still showing, and moves on once you answer.

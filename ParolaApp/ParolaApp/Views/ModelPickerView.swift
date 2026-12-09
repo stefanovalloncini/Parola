@@ -11,7 +11,7 @@ struct ModelPickerView: View {
         let groups = installedGroups
         Picker("Default model", selection: selection) {
             ForEach(groups, id: \.0) { category, variants in
-                Section(category.displayName) {
+                Section(category.title) {
                     ForEach(variants, id: \.id) { variant in
                         Text(verbatim: variant.displayName).tag(variant.id)
                     }
@@ -130,7 +130,7 @@ struct ModelPickerPopover: View {
                             }
                     }
                     ForEach(filtered, id: \.0) { category, variants in
-                        PillPopoverSectionHeader(title: category.displayName)
+                        PillPopoverSectionHeader(title: category.title)
                         ForEach(variants, id: \.id) { variant in
                             row(for: variant)
                                 .contextMenu {

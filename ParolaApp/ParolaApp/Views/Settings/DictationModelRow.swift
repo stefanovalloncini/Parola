@@ -11,7 +11,7 @@ struct DictationModelRow: View {
             Picker("", selection: $model.dictationModelRaw) {
                 Text("Same as transcription: \(AppModel.modelLabel(model.selectedModel))").tag("")
                 ForEach(groups, id: \.0) { category, variants in
-                    Section(category.displayName) {
+                    Section(category.title) {
                         ForEach(variants, id: \.id) { Text(verbatim: $0.displayName).tag($0.id) }
                     }
                 }

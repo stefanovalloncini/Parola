@@ -82,7 +82,7 @@ installed. App tools talk to a running Parola.app over a local bridge.
 | Tool | What it does |
 |---|---|
 | `parola_transcribe` | Transcribe an audio or video file on device. See the reference below. |
-| `parola_list_models` | The model catalog by category, with `[x]` on the installed ones. |
+| `parola_list_models` | The model catalog by category, with `[x]` on the installed ones. Model folders added in the app or with `parola models add` come last, under Added by you. |
 | `parola_list_engines` | Registered engines and whether each supports `translate` and `prompt`. |
 | `parola_search_library` | Full-text search over stored transcripts. Returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match), a snippet and the folder an entry is filed in. Every word must appear, ignoring case and accents. See [Searching](#parola_search_library) below. Args: `query`, `limit`, `folder`. |
 | `parola_list_recent` | Titles of the most recent stored transcripts, each with its folder when it is filed in one. Args: `limit`, `folder`. |

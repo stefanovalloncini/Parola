@@ -330,8 +330,9 @@ public actor MCPServer {
     }
 
     private func listModels() -> MCPToolCallResult {
-        let installed = Set(modelStore.listedCatalog().filter(\.isInstalled).map(\.name))
-        let grouped = ModelCatalog.groupedForPicker(isInstalled: installed.contains)
+        let scan = modelStore.scan()
+        let installed = Set(scan.listedCatalog.filter(\.isInstalled).map(\.name))
+        let grouped = ModelCatalog.groupedForPicker(isInstalled: installed.contains, added: scan.addedVariants)
         var lines: [String] = []
         for (category, variants) in grouped {
             lines.append("## \(category.displayName)")

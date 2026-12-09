@@ -52,6 +52,11 @@ struct ModelsSettingsPane: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let folder = urls.first(where: { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }) else { return false }
+            model.addModel(from: folder)
+            return true
+        }
         .task {
             model.refreshModelList()
             model.refreshVoicesOnDisk()
@@ -312,7 +317,14 @@ struct ModelsSettingsPane: View {
     @ViewBuilder
     private func rows(_ list: Sections.List, in sections: Sections) -> some View {
         switch list {
-        case .installed: downloadedRows(sections.installed)
+        case .installed:
+            downloadedRows(sections.installed)
+            ForEach(sections.unusableAdded) { folder in
+                AddedFolderRow(folder: folder, isRemoving: model.modelsBeingDeleted.contains(folder.name)) {
+                    model.removeAddedModel(folder.name)
+                }
+            }
+            AddModelRow()
         case .earlier: earlierDownloadRows(sections.earlier)
         case .orphans: orphanRows(sections.orphans)
         case .recommended:
@@ -390,19 +402,26 @@ struct ModelsSettingsPane: View {
                     actualSizeBytes: model.modelSizes[variant.id],
                     isDeleting: model.isDeletingModel(variant.id),
                     onActivate: { model.activateModel(variant.id) },
-                    onRequestDelete: (isActive || variant.engineID == .appleSpeech) ? nil : {
-                        let earlier = model.earlierCopies(of: variant.id)
-                        let modelBytes = model.modelSizes[variant.id] ?? Int64(variant.sizeBytes)
-                        pendingDeletion = PendingDeletion(
-                            id: variant.id,
-                            displayName: variant.displayName,
-                            sizeBytes: earlier.reduce(modelBytes) { $0 + $1.bytes },
-                            kind: earlier.isEmpty ? .model : .modelAndEarlierDownload
-                        )
-                    }
+                    onRequestDelete: (isActive || variant.engineID == .appleSpeech) ? nil : { requestDelete(variant) }
                 )
             }
         }
+    }
+
+    /// The Trash keeps an added model's folder, so it goes there without asking.
+    private func requestDelete(_ variant: ModelVariant) {
+        guard variant.category != .added else {
+            model.removeAddedModel(variant.id)
+            return
+        }
+        let earlier = model.earlierCopies(of: variant.id)
+        let modelBytes = model.modelSizes[variant.id] ?? Int64(variant.sizeBytes)
+        pendingDeletion = PendingDeletion(
+            id: variant.id,
+            displayName: variant.displayName,
+            sizeBytes: earlier.reduce(modelBytes) { $0 + $1.bytes },
+            kind: earlier.isEmpty ? .model : .modelAndEarlierDownload
+        )
     }
 
     private func modelError(_ message: String) -> some View {
@@ -425,6 +444,7 @@ struct ModelsSettingsPane: View {
         var categories: [ModelsCategory] = []
         var orphans: [ModelInfo] = []
         var earlier: [SupersededCopy] = []
+        var unusableAdded: [AddedModelFolder] = []
 
         enum List {
             case installed, earlier, orphans, recommended, categories
@@ -442,7 +462,7 @@ struct ModelsSettingsPane: View {
 
         func count(of list: List) -> Int? {
             switch list {
-            case .installed: installed.count
+            case .installed: installed.count + unusableAdded.count
             case .earlier: earlier.count
             case .orphans: orphans.count
             case .recommended: recommended.count
@@ -455,7 +475,7 @@ struct ModelsSettingsPane: View {
         }
 
         func showsInstalled(installFilter: InstallFilter) -> Bool {
-            !installed.isEmpty || installFilter == .installed
+            !installed.isEmpty || !unusableAdded.isEmpty || installFilter == .installed
         }
 
         func showsRecommended(installFilter: InstallFilter) -> Bool {
@@ -493,6 +513,11 @@ struct ModelsSettingsPane: View {
             sections.earlier = model.supersededCopies.filter { copy in
                 guard let needle else { return true }
                 return copy.displayName.lowercased().contains(needle)
+            }
+            sections.unusableAdded = model.addedModelFolders.filter { folder in
+                guard folder.problem != nil else { return false }
+                guard let needle else { return true }
+                return folder.name.lowercased().contains(needle)
             }
         }
         if installFilter != .installed {

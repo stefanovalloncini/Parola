@@ -1,10 +1,21 @@
 import Foundation
 import FluidAudio
+import os
 
 public enum ModelCatalog {
     /// Turbo before Apple Speech: both are `.recommended`, and `defaultModelID()` walks this
     /// order to pick the first one that's installed.
     public static let all: [ModelVariant] = curated + appleSpeechVariants()
+
+    private static let publishedAdded = OSAllocatedUnfairLock<[ModelVariant]>(initialState: [])
+
+    /// The model folders the person added, as the shared store's last scan found them; empty until one has run.
+    /// They are never part of `all`, which download and disk code reads, so nothing fetches one.
+    public static var added: [ModelVariant] { publishedAdded.withLock { $0 } }
+
+    static func publishAdded(_ variants: [ModelVariant]) {
+        publishedAdded.withLock { $0 = variants }
+    }
 
     private static func appleSpeechVariants() -> [ModelVariant] {
         guard #available(macOS 26.0, iOS 26.0, *) else { return [] }
@@ -207,7 +218,13 @@ public enum ModelCatalog {
         return id
     }
 
+    /// A model Parola ships or one the person added.
     public static func variant(id: String) -> ModelVariant? {
+        shippedVariant(id: id) ?? added.first { $0.id == id }
+    }
+
+    /// A model Parola ships, never one the person added: the lookup for anything that downloads, deletes or logs by id.
+    public static func shippedVariant(id: String) -> ModelVariant? {
         all.first { $0.id == id }
     }
 
@@ -257,7 +274,7 @@ public enum ModelCatalog {
         configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     ) -> LiveTextModelChoice {
-        let allowed = configuration.filterAllowed(all)
+        let allowed = configuration.filterAllowed(all + added)
         func usable(_ id: String) -> Bool {
             allowed.contains { $0.id == id } && isInstalled(id) && canStream(id: id, for: .captions)
         }
@@ -286,12 +303,15 @@ public enum ModelCatalog {
         return variant.runs(withMemory: memory)
     }
 
+    /// The shipped models a list offers, then the added ones `isInstalled` still finds.
     public static func listedVariants(
         configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) },
-        memory: UInt64? = nil
+        memory: UInt64? = nil,
+        added: [ModelVariant] = ModelCatalog.added
     ) -> [ModelVariant] {
         configuration.filterAllowed(all).filter { isListed($0.id, installed: isInstalled($0.id), memory: memory) }
+            + configuration.filterAllowed(added).filter { isInstalled($0.id) }
     }
 
     /// The models `listedVariants` leaves out only because a Mac with `memory` bytes has too little for them.
@@ -363,15 +383,16 @@ public enum ModelCatalog {
     public static func groupedForPicker(
         configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) },
-        memory: UInt64? = nil
+        memory: UInt64? = nil,
+        added: [ModelVariant] = ModelCatalog.added
     ) -> [(ModelCategory, [ModelVariant])] {
-        let grouped = Dictionary(grouping: listedVariants(configuration: configuration, isInstalled: isInstalled, memory: memory)) {
-            $0.category
-        }
+        let listed = listedVariants(configuration: configuration, isInstalled: isInstalled, memory: memory, added: added)
+        let grouped = Dictionary(grouping: listed) { $0.category }
         return ModelCategory.allCases
             .compactMap { category in
                 guard let variants = grouped[category], !variants.isEmpty else { return nil }
                 let sorted = variants.sorted { a, b in
+                    if category == .added { return a.displayName.localizedStandardCompare(b.displayName) == .orderedAscending }
                     if a.qualityTier != b.qualityTier { return a.qualityTier > b.qualityTier }
                     return a.sizeBytes < b.sizeBytes
                 }

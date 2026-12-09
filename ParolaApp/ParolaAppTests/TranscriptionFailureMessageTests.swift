@@ -42,4 +42,12 @@ struct TranscriptionFailureMessageTests {
     func errorDetailKeepsOtherMessages() {
         #expect(AppModel.errorDetail(from: "The disk is full.") == "The disk is full.")
     }
+
+    @Test("an added model that can't run says why in the interface language, and offers no download")
+    func addedModelProblem() throws {
+        let problem = AddedModelProblem.missingTokenizer("tokenizer.json")
+        let message = AppModel.transcriptionFailureMessage(for: problem, bundle: try italianBundle())
+        #expect(message.hasPrefix("Nella cartella manca tokenizer.json"), "\(message)")
+        #expect(AppModel.modelThatFailedToLoad(problem) == nil)
+    }
 }

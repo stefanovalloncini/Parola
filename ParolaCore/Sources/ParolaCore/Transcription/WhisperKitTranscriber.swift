@@ -25,12 +25,14 @@ actor WhisperKitTranscriber: Transcriber {
         // A switch lets the old model go first, so the two are never resident together.
         whisperKit = nil
         loadedModel = nil
+        let ownTokenizer = try await Self.offlineTokenizerFolder(for: model, in: modelStore)
         do {
             let folder = modelStore.installedURL(for: model).path
             let kit = try await LanguageHearingKit(
                 model: model,
                 downloadBase: modelStore.directory,
                 modelFolder: folder,
+                tokenizerFolder: ownTokenizer,
                 computeOptions: StreamingModelCache.liveComputeOptions,
                 verbose: false,
                 logLevel: .none,
@@ -52,6 +54,20 @@ actor WhisperKitTranscriber: Transcriber {
             if isCancellation(error) { throw CancellationError() }
             throw ParolaError.modelLoadFailed(model, underlying: error.localizedDescription)
         }
+    }
+
+    /// An added model's tokenizer folder, tried here first because WhisperKit fetches one it can't load; nil for other models.
+    static func offlineTokenizerFolder(for model: String, in store: ModelStore) async throws -> URL? {
+        guard let folder = try store.addedModelReadyToLoad(model) else { return nil }
+        for candidate in AddedModelCheck.tokenizerFoldersWhisperKitReads(in: folder) {
+            do {
+                _ = try await AutoTokenizerWrapper.from(modelFolder: candidate, hubApi: HubApiWrapper(downloadBase: candidate))
+            } catch {
+                ParolaLog.error(.engineWhisperKit, "an added model's tokenizer didn't load", [.error: .error(error)])
+                throw AddedModelProblem.unreadableTokenizer("tokenizer.json")
+            }
+        }
+        return folder
     }
 
     func unload() {

@@ -394,11 +394,13 @@ actor StreamingModelCache {
 
     /// A model whose files didn't load is named, so the front end can offer to download it again.
     private static func loadKit(modelName: String, store: ModelStore, units: LiveComputeUnits) async throws -> SharedWhisperKit {
+        let ownTokenizer = try await WhisperKitTranscriber.offlineTokenizerFolder(for: modelName, in: store)
         do {
             let kit = try await WhisperKit(
                 model: modelName,
                 downloadBase: store.directory,
                 modelFolder: store.installedURL(for: modelName).path,
+                tokenizerFolder: ownTokenizer,
                 computeOptions: Self.whisperOptions(for: units),
                 verbose: false,
                 logLevel: .none,

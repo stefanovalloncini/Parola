@@ -12,7 +12,8 @@ enum LogAllowlist {
     )
 
     static func modelID(_ id: String) -> String {
-        ModelCatalog.variant(id: id) != nil ? id : unrecognized
+        // An added model is named after the person's own folder, so only shipped ids reach the log.
+        ModelCatalog.shippedVariant(id: id) != nil ? id : unrecognized
     }
 
     static func engineID(_ id: String) -> String {
