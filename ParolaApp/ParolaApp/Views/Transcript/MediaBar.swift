@@ -92,6 +92,8 @@ struct MediaBar: View {
     var hasTranslation = false
     var quietsPlay = false
     var find: TranscriptFinder?
+    /// The window whose speaker colours and filter the band under the track wears; nil leaves the band out.
+    var speakerHost: TranscriptHost?
 
     @Environment(AppModel.self) private var model
     @State private var scrubbingTo: Double?
@@ -129,7 +131,8 @@ struct MediaBar: View {
                     bandWidth: columnWidth,
                     preview: model.hasVideo ? preview : nil,
                     find: find,
-                    loudness: shownLoudness
+                    loudness: shownLoudness,
+                    speakerPaint: speakerHost.map { SpeakerBandPaint(host: $0, displayMode: model.transcriptDisplayMode) }
                 )
                 .padding(.horizontal, DS.Spacing.regular)
                 if columnWidth >= Self.hidesTimesBelow {
@@ -327,10 +330,13 @@ struct PlaybackProgressView: View {
     var preview: FramePreviewer?
     var find: TranscriptFinder?
     var loudness: LoudnessPeaks?
+    /// Draws who speaks when under the track; nil leaves the band out.
+    var speakerPaint: SpeakerBandPaint?
 
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let speakers = speakerPaint == nil ? [] : playback.speakerSpans
         ScrubberTrack(
             progress: scrubbingTo ?? playback.currentTime,
             duration: playback.durationSeconds,
@@ -341,6 +347,8 @@ struct PlaybackProgressView: View {
             bandWidth: bandWidth,
             preview: preview,
             loudness: loudness,
+            speakers: speakers,
+            speakerPaint: speakerPaint ?? SpeakerBandPaint(),
             glide: playback.isPlaying && scrubbingTo == nil ? .linear(duration: 0.2 / max(playback.rate, 0.25)) : nil,
             onScrub: { target in
                 scrubbingTo = target
@@ -355,7 +363,8 @@ struct PlaybackProgressView: View {
         .accessibilityAction(named: Text("Copy Time")) { model.copyTime(of: playback) }
         .overlay(alignment: .topLeading) {
             if style == .band, let find {
-                FindScrubberStrip(find: find, duration: playback.durationSeconds, inset: style.travelInset)
+                let below = ScrubberTrack.showsSpeakers(speakers, style: style, duration: playback.durationSeconds)
+                FindScrubberStrip(find: find, duration: playback.durationSeconds, inset: style.travelInset, top: style.height(showsSpeakers: below))
             }
         }
     }
@@ -449,8 +458,17 @@ struct ScrubberTrack: View {
         var tallestBar: CGFloat { 18 }
         var playheadHeight: CGFloat { 22 }
         var flagOverBars: CGFloat { 4 }
+        /// The speaker band's middle sits this far under the track's, 2 pt clear of the tallest bar.
+        var speakerBandDrop: CGFloat { tallestBar / 2 + 2 + Self.speakerBandHeight / 2 }
+        static let speakerBandHeight: CGFloat = 3
         static let barWidth: CGFloat = 2
         static let barGap: CGFloat = 1
+        /// The hit area grows this much above and below while the speaker band shows, so the bars stay put and the band stays clickable.
+        static let speakerLane: CGFloat = 4
+
+        func height(showsSpeakers: Bool) -> CGFloat {
+            hitHeight + (showsSpeakers ? 2 * Self.speakerLane : 0)
+        }
     }
 
     let progress: Double
@@ -464,6 +482,9 @@ struct ScrubberTrack: View {
     var preview: FramePreviewer?
     /// The recording's loudness, drawn as bars in place of the hairline; the compact style ignores it.
     var loudness: LoudnessPeaks?
+    /// Who speaks when, drawn as a band under the track; the compact style ignores it.
+    var speakers: [SpeakerSpan] = []
+    var speakerPaint = SpeakerBandPaint()
     /// How the playhead moves to a new `progress`; set while playing, so the 0.2 s ticks read as one steady slide.
     var glide: Animation?
     let onScrub: (Double) -> Void
@@ -507,8 +528,13 @@ struct ScrubberTrack: View {
         chapters.filter { $0.start <= time }.max { $0.start < $1.start }?.title
     }
 
+    static func showsSpeakers(_ spans: [SpeakerSpan], style: Style, duration: Double) -> Bool {
+        style == .band && duration > 0 && !spans.isEmpty
+    }
+
     var body: some View {
         let _ = BodyProbe.hit("ScrubberTrack", model)
+        let showsSpeakers = Self.showsSpeakers(speakers, style: style, duration: duration)
         GeometryReader { geo in
             let width = geo.size.width
             let inset = style.travelInset
@@ -546,6 +572,15 @@ struct ScrubberTrack: View {
                     }
                     .frame(height: style.track)
                     .mask { ChapterGapMask(ratios: gaps).equatable() }
+                }
+
+                if showsSpeakers {
+                    SpeakerBand(spans: speakers, duration: duration, width: width, inset: inset, paint: speakerPaint, increasedContrast: contrast == .increased)
+                        .equatable()
+                        .frame(width: width, height: Style.speakerBandHeight)
+                        .offset(y: style.speakerBandDrop)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
 
                 if style == .band, !flags.isEmpty {
@@ -613,13 +648,16 @@ struct ScrubberTrack: View {
             }
             .overlay(alignment: .topLeading) {
                 if showsBubble, let spot, let bubbleTime {
-                    let hover = ScrubberHover(time: bubbleTime, chapters: chapters, segments: segments)
+                    let hover = ScrubberHover(time: bubbleTime, chapters: chapters, segments: segments, speakers: showsSpeakers ? speakers : [])
                     let showsFrame = preview != nil
                     let cardWidth = ScrubberBubble.width(for: hover, showsFrame: showsFrame)
                     let room = bubbleRoom(width: width)
                     let left = min(max(spot - cardWidth / 2, room.lowerBound), max(room.lowerBound, room.upperBound - cardWidth))
-                    BubblePlacement(left: left) {
-                        ScrubberBubble(hover: hover, frame: preview?.image, showsFrame: showsFrame, notchX: spot - left)
+                    BubblePlacement(left: left, top: showsSpeakers ? Style.speakerLane : 0) {
+                        ScrubberBubble(
+                            hover: hover, frame: preview?.image, showsFrame: showsFrame, notchX: spot - left,
+                            paint: showsSpeakers ? speakerPaint : nil
+                        )
                     }
                     .transition(.opacity)
                     .allowsHitTesting(false)
@@ -631,7 +669,7 @@ struct ScrubberTrack: View {
         .onGeometryChange(for: CGFloat.self) { proxy in
             bandWidth == nil ? 0 : proxy.frame(in: .named(MediaBar.bandSpace)).minX
         } action: { bandLeading = $0 }
-        .frame(height: style.hitHeight)
+        .frame(height: style.height(showsSpeakers: showsSpeakers))
         .disabled(duration <= 0)
         .accessibilityElement()
         .accessibilityLabel(Text("Playback position"))
@@ -769,8 +807,9 @@ struct FindScrubberStrip: View {
     let find: TranscriptFinder
     let duration: Double
     let inset: CGFloat
+    /// The scrubber's height, which the strip sits just under.
+    var top = ScrubberTrack.Style.band.hitHeight
 
-    static let top = ScrubberTrack.Style.band.hitHeight
     static let height: CGFloat = 8
 
     var body: some View {
@@ -788,7 +827,7 @@ struct FindScrubberStrip: View {
                     }
             }
             .frame(height: Self.height)
-            .offset(y: Self.top)
+            .offset(y: top)
             .accessibilityHidden(true)
         }
     }
@@ -831,9 +870,10 @@ struct FindScrubberTicks: View, Equatable {
     }
 }
 
-/// Puts its one child with its bottom-left corner `left` points along the track's top edge and a few points above it.
+/// Puts its one child with its bottom-left corner `left` points along the track's top edge, `top` points lower, and a few points above it.
 private struct BubblePlacement: Layout {
     let left: CGFloat
+    var top: CGFloat = 0
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         .zero
@@ -842,6 +882,6 @@ private struct BubblePlacement: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let child = subviews.first else { return }
         let size = child.sizeThatFits(.unspecified)
-        child.place(at: CGPoint(x: bounds.minX + left, y: bounds.minY - 4), anchor: .bottomLeading, proposal: ProposedViewSize(size))
+        child.place(at: CGPoint(x: bounds.minX + left, y: bounds.minY + top - 4), anchor: .bottomLeading, proposal: ProposedViewSize(size))
     }
 }

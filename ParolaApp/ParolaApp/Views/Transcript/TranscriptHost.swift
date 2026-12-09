@@ -136,6 +136,13 @@ enum TranscriptHost {
         }
     }
 
+    /// The speakers the filter chips keep while the cards they narrow are on screen; nil when no filter is in effect.
+    func filteredSpeakers(displayMode: TranscriptDisplayMode) -> Set<String>? {
+        guard displayMode == .segments, let filter = speakerFilter else { return nil }
+        if case .main(let model) = self, model.transcriptPaneMode != .transcript { return nil }
+        return filter.shownSpeakers(unnamed: unnamedSpeakers)
+    }
+
     /// Whether the window changes the document; the one switch for hover controls, the assign button and every editing action.
     var isEditable: Bool {
         if case .main = self { return true }

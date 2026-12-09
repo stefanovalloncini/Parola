@@ -52,6 +52,7 @@
 - A custom AI service can transcribe files once you name its transcription model in Settings ▸ AI Services, with a largest upload size that sets how big each part is. A server with no key gets none, and one on this Mac or your network is named as such where the choice is. Replies without word or line times still give a transcript, and Details says its timing is per segment or approximate.
 
 ### Working with transcripts
+- In a transcript with two or more speakers, a thin band under the player's track shows who speaks when, in each speaker's color. Pointing at it names the speaker, and with a speaker filter on, the other speakers' stretches fade. Full-screen video shows the band too.
 - In full-screen video, a flag added with M or the flag button shows "Flag added" and its time over the video for a moment, without bringing the controls back. VoiceOver reads it out.
 - Copy Time (⌃⌘C, in the Transcript menu) copies the playhead's time as 12:34, or 1:02:03 past an hour. A click on the time in the player does the same, and in full-screen video the key shows "Copied" with the time.
 - Copy Flags as Timestamps, in the Playback menu, copies one line per flag: its time, then its name, the chapter it falls in, or the first words spoken there.

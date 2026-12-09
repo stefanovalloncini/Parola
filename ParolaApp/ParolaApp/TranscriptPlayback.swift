@@ -54,8 +54,12 @@ final class TranscriptPlayback {
             currentSegmentIndex = nil
             dropSelectionOfRemovedSegments()
             noteNextSegment()
+            let spans = SpeakerTimeline.spans(of: segments)
+            if spans != speakerSpans { speakerSpans = spans }
         }
     }
+    /// Who speaks when, worked out once per new set of segments for the band under the scrubber; empty with fewer than two speakers.
+    private(set) var speakerSpans: [SpeakerSpan] = []
     @ObservationIgnored var currentSegmentIndex: Int?
     @ObservationIgnored private(set) var installedURL: URL?
     /// Counts installs, so a view can tell new audio under the same URL from the same player.

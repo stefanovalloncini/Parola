@@ -8,19 +8,40 @@ struct ScrubberHover: Equatable {
     var chapter: String?
     var speaker: String?
     var words: String?
+    /// Who the speaker band shows here when the words don't open with their name, as in a pause inside their turn.
+    var talking: String?
 
-    init(time: Double, chapters: [Chapter], segments: [TranscriptSegment]) {
+    init(time: Double, chapters: [Chapter], segments: [TranscriptSegment], speakers: [SpeakerSpan] = []) {
         self.time = time
         chapter = ScrubberTrack.chapterTitle(at: time, in: chapters)
-        let line = Self.segment(at: time, in: segments)
+        let band = SpeakerTimeline.speaker(at: time, in: speakers)
+        var line = Self.segment(at: time, in: segments)
+        if let band, line?.speaker != band, let own = Self.segment(at: time, in: segments, spokenBy: band) {
+            line = own
+        }
         speaker = line?.speaker.flatMap { $0.isEmpty ? nil : $0 }
         let text = line?.text.trimmingCharacters(in: .whitespacesAndNewlines)
         words = text.flatMap { $0.isEmpty ? nil : $0 }
+        talking = words != nil && band == speaker ? nil : band
     }
 
     /// The line spoken at `time`; nil in a gap between lines, and before the first or after the last.
     static func segment(at time: Double, in segments: [TranscriptSegment]) -> TranscriptSegment? {
         segments.binarySearchSegmentIndex(coveringTime: time).map { segments[$0] }
+    }
+
+    /// `speaker`'s line at `time` where two people talk at once, among the 32 lines that start last before it.
+    static func segment(at time: Double, in segments: [TranscriptSegment], spokenBy speaker: String) -> TranscriptSegment? {
+        var low = 0
+        var high = segments.count
+        while low < high {
+            let mid = (low + high) / 2
+            if segments[mid].start > time { high = mid } else { low = mid + 1 }
+        }
+        for index in stride(from: low - 1, through: max(0, low - 32), by: -1) {
+            if segments[index].speaker == speaker, segments[index].end >= time { return segments[index] }
+        }
+        return nil
     }
 }
 
@@ -34,6 +55,8 @@ struct ScrubberBubble: View {
     let frame: CGImage?
     let showsFrame: Bool
     let notchX: CGFloat
+    /// The speaker band's colours, so a name here wears the colour it has there; nil without the band.
+    var paint: SpeakerBandPaint?
 
     static let padding: CGFloat = 12
     static let notch = CGSize(width: 14, height: 6)
@@ -55,9 +78,18 @@ struct ScrubberBubble: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
-            Text(verbatim: PlaybackProgressView.format(hover.time))
-                .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                .foregroundStyle(DS.Color.primaryText)
+            HStack(spacing: DS.Spacing.small) {
+                Text(verbatim: PlaybackProgressView.format(hover.time))
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(DS.Color.primaryText)
+                if let talking = hover.talking {
+                    Text(verbatim: talking)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(paint?.color(for: talking) ?? DS.Color.primaryText)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
             if let words = hover.words {
                 Text(line(words))
                     .font(.system(size: 12))
@@ -98,6 +130,7 @@ struct ScrubberBubble: View {
         guard let speaker = hover.speaker else { return AttributedString(words) }
         var name = AttributedString(speaker + "  ")
         name.font = .system(size: 12, weight: .semibold)
+        if let paint { name.foregroundColor = paint.color(for: speaker) }
         return name + AttributedString(words)
     }
 }

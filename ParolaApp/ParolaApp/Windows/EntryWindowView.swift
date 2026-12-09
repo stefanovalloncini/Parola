@@ -57,7 +57,8 @@ struct EntryWindowView: View {
                     chapters: session.transcript?.chapterList ?? [],
                     flags: session.flags,
                     hasTranslation: session.transcript?.translation != nil,
-                    find: session.find
+                    find: session.find,
+                    speakerHost: .viewer(session)
                 )
                 .id(model.themeRevision)
             }

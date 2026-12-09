@@ -74,7 +74,10 @@ private struct FullscreenControls: View {
                 playback.togglePlayPause()
             }
             .axLeaf("FullscreenVideo.Button.PlayPause")
-            FullscreenTimeline(playback: playback, live: live, scrubbingTo: $scrubbingTo, preview: preview)
+            FullscreenTimeline(
+                playback: playback, live: live, scrubbingTo: $scrubbingTo, preview: preview,
+                speakerPaint: SpeakerBandPaint(colorIndices: model.speakerColorIndices)
+            )
             HStack(spacing: 2) {
                 if model.canAddFlags {
                     glyph("flag", label: "Add Flag", help: "Add Flag (M)") { model.addFlagAtPlayhead() }
@@ -122,6 +125,7 @@ private struct FullscreenTimeline: View {
     let live: Bool
     @Binding var scrubbingTo: Double?
     let preview: FramePreviewer
+    let speakerPaint: SpeakerBandPaint
 
     @Environment(AppModel.self) private var model
     @State private var parked: Double = 0
@@ -138,6 +142,8 @@ private struct FullscreenTimeline: View {
                 flags: model.selectedEntryFlags,
                 segments: playback.segments,
                 preview: preview,
+                speakers: playback.speakerSpans,
+                speakerPaint: speakerPaint,
                 glide: live && playback.isPlaying && scrubbingTo == nil ? .linear(duration: 0.2 / max(playback.rate, 0.25)) : nil,
                 onScrub: { target in
                     scrubbingTo = target
