@@ -605,6 +605,7 @@ struct TranscriptCommands: View {
             .disabled(!model.canRenameOpenTranscript)
             .axLeaf("Menu.Transcript.Rename")
         TranscribeAgainMenu(model: model)
+        CompareWithPreviousMenuItem(model: model)
         Button("Auto-Detect Language") { model.selectedLanguage = nil }
             .keyboardShortcut("d", modifiers: [.command, .shift])
         TranslateMenu(model: model)

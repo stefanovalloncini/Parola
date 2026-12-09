@@ -21,6 +21,14 @@ extension LibraryEntry {
     public var previousTranscript: PreviousTranscriptStamp? { manifest.previousTranscript }
 }
 
+extension ParolaDocument {
+    /// Takes the transcript the last Transcribe Again replaced, and its stamp, out of a copy of a library bundle.
+    public static func dropPreviousTranscript(at bundleURL: URL) throws {
+        PreviousTranscriptFile.remove(in: bundleURL)
+        try updateManifestIfChanged(at: bundleURL) { $0.previousTranscript = nil }
+    }
+}
+
 /// The replaced transcript's file in the entry's bundle. It keeps the words, their times and speakers and the edits made
 /// to them; the summary, chapters, action items, translations and chat go, as Transcribe Again removes them.
 enum PreviousTranscriptFile {

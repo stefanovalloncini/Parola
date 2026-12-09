@@ -151,10 +151,11 @@ extension AppModel {
         }
     }
 
-    /// Drops LLM output and undo history tied to the previous transcript. Call wherever a different transcript installs.
-    func clearDerivedArtifacts() {
+    /// Drops LLM output and undo history tied to the previous transcript. Call wherever a different transcript installs;
+    /// an undo or redo step that installs one keeps the history it is part of.
+    func clearDerivedArtifacts(keepingUndo: Bool = false) {
         // Whole stack, not just our target: field-editor typing undo shares the window's manager and is stale context too.
-        undoManager?.removeAllActions()
+        if !keepingUndo { undoManager?.removeAllActions() }
         // Segment ids are positions, not identities, so a reveal left over from the last transcript would hold an unrelated line in the next one.
         pendingRevealSegmentID = nil
         if editingSegmentNote != nil { editingSegmentNote = nil }
@@ -172,9 +173,9 @@ extension AppModel {
     }
 
     /// The one way a stored document takes over the pane: drop what the last transcript derived, then adopt what this one saved.
-    func installStoredTranscript(_ stored: Transcript) {
+    func installStoredTranscript(_ stored: Transcript, keepingUndo: Bool = false) {
         if selectedEntryID == nil { readAloud.entryRemoved(Self.unsavedReadingID) }
-        clearDerivedArtifacts()
+        clearDerivedArtifacts(keepingUndo: keepingUndo)
         transcript = stored
         adoptSavedChapters()
         if let saved = stored.actionItems, !saved.isEmpty { actionItems = saved }

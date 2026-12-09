@@ -56,6 +56,7 @@ struct TranscriptTitleHeading: View {
     var gapBelow: CGFloat = DS.Layout.transcriptTitleGap
 
     @Environment(AppModel.self) private var model
+    @Environment(TranscriptComparison.self) private var comparison: TranscriptComparison?
     @State private var editing = false
     @State private var draft = ""
     @State private var hovering = false
@@ -72,6 +73,7 @@ struct TranscriptTitleHeading: View {
             title(parts.name)
             metaLine(state: parts.state)
             if let entryID = model.selectedEntryID { LivePassLine(entryID: entryID) }
+            PreviousTranscriptLine()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, DS.Layout.transcriptTop)
@@ -96,6 +98,12 @@ struct TranscriptTitleHeading: View {
             items.append(MenuActionItem(
                 id: "move", title: Text("Move to Folder…"), symbol: "folder", leaf: "Transcript.Heading.MenuItem.Move"
             ) { folderMoveOpen = true })
+        }
+        if let comparison, model.openEntryPreviousTranscript != nil {
+            items.append(MenuActionItem(
+                id: "compare", title: Text("Compare with Previous"), symbol: "arrow.left.arrow.right",
+                isEnabled: { model.canCompareWithPrevious }, leaf: "Transcript.Heading.MenuItem.Compare"
+            ) { comparison.open(model) })
         }
         return items
     }

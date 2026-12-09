@@ -90,6 +90,9 @@ struct LibrarySelectionAlerts: ViewModifier {
             : String(
                 localized: "They run one after the other in Activity, with \(ask.modelLabel) and your current Settings. Each transcript is replaced, and its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments are removed."
             )
+        message += "\n\n" + (ask.entryIDs.count == 1
+            ? ContentSheetsModifier.keptNote()
+            : String(localized: "Each current transcript is kept, so you can compare the two afterwards and keep either one."))
         if ask.fromTracks {
             message += "\n\n" + (ask.entryIDs.count == 1
                 ? ContentSheetsModifier.fromTracksNote()

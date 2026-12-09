@@ -77,6 +77,7 @@ final class ParolaAutomationServer {
             server.aiCommands(),
             server.peopleCommands(),
             server.libraryCommands(),
+            server.compareCommands(),
             server.folderCommands(),
             server.batchCommands(),
             server.recordingCommands(),

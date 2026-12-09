@@ -138,6 +138,10 @@ struct ContentSheetsModifier: ViewModifier {
         return String(localized: "Transcribe again with \(ask.choiceLabel)?")
     }
 
+    nonisolated static func keptNote(bundle: Bundle = .main) -> String {
+        String(localized: "The current transcript is kept, so you can compare the two afterwards and keep either one.", bundle: bundle)
+    }
+
     nonisolated static func fromTracksNote(bundle: Bundle = .main) -> String {
         String(localized: "It was made from one file per speaker. This run reads the mixed audio, so the speaker names from those files aren't kept.", bundle: bundle)
     }
@@ -146,6 +150,7 @@ struct ContentSheetsModifier: ViewModifier {
         var message = String(
             localized: "The transcript will be replaced. Its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments will be removed. If Generate an AI title and summary is on, a new AI title is written."
         )
+        message += "\n\n" + keptNote()
         if ask.fromTracks { message += "\n\n" + fromTracksNote() }
         if let service = ask.service {
             message += "\n\n" + service.audioDestinationLine

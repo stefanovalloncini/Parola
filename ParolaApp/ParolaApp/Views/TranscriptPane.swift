@@ -214,6 +214,7 @@ struct TranscriptPane: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.arrivesFromStage) private var arrivesFromStage
     @Environment(AppModel.self) private var model
+    @Environment(TranscriptComparison.self) private var comparison: TranscriptComparison?
     @AppStorage(InspectorVisibility.preferenceKey, store: DefaultsStore.current) private var inspectorVisible: Bool = true
     // Persisted: the pane is rebuilt on every phase and route change, and the ask has to outlive that.
     @AppStorage(InspectorVisibility.forcedAtNarrowWidthKey, store: DefaultsStore.current)
@@ -268,7 +269,9 @@ struct TranscriptPane: View {
         VStack(spacing: 0) {
             transcriptBody
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .top, spacing: 0) { bands }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if comparing == nil { bands }
+                }
                 .arrivesAfterTheStage(model.routeLandsTake && arrivesFromStage)
 
             Group {
@@ -375,8 +378,22 @@ struct TranscriptPane: View {
         .animation(reduceMotion ? nil : DS.Motion.route, value: kinds)
     }
 
+    /// Compare with Previous, while it shows this entry.
+    private var comparing: TranscriptComparison? {
+        comparison.flatMap { $0.isShowing(model.selectedEntryID) ? $0 : nil }
+    }
+
     @ViewBuilder
     private var transcriptBody: some View {
+        if let comparing {
+            TranscriptCompareView(comparison: comparing)
+        } else {
+            paneBody
+        }
+    }
+
+    @ViewBuilder
+    private var paneBody: some View {
         switch model.transcriptPaneMode {
         case .summary:
             SummaryPane()

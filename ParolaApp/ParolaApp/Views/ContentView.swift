@@ -6,6 +6,7 @@ struct ContentView: View {
     @Environment(\.undoManager) private var windowUndoManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pageDrawsItsTop = false
+    @State private var comparison = TranscriptComparison()
 
     var body: some View {
         Group {
@@ -48,6 +49,9 @@ struct ContentView: View {
                 .background(DetailColumnResizeReporter(model: model))
         }
         .modifier(TakeSidebarRelease())
+        .environment(comparison)
+        .focusedSceneValue(\.transcriptComparison, comparison)
+        .background(ComparisonSelectionWatch(comparison: comparison))
         .contentSheets()
         .librarySelectionAlerts()
         .background { TranslationHostView() }

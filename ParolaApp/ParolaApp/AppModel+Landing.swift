@@ -375,6 +375,8 @@ extension AppModel {
                     guard try await library.replaceTranscript(of: entryID, with: transcript, ifStill: expected) else {
                         throw LivePassEditedEntry()
                     }
+                } else if landing.kind == .rerun {
+                    try await library.replaceTranscriptKeepingPrevious(transcript, for: entryID)
                 } else {
                     try await library.updateTranscript(transcript, for: entryID)
                 }
