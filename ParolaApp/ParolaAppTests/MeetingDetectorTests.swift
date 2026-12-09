@@ -25,7 +25,8 @@ struct MeetingDetectorTests {
             onDetected: { name in recorder.calls.append(name) },
             onQuit: { name in quits.calls.append(name) },
             onCallEnded: { call, ending in quits.ends.append("\(call.bundleID):\(ending.quiet ? "quiet" : "loud")\(ending.quit ? ":quit" : "")") },
-            runningApps: { running.apps }
+            runningApps: { running.apps },
+            isSystemService: { $0 == "com.apple.MediaRemoteUIService" }
         )
         if let hostLookup { detector.hostLookup = hostLookup }
         detector.isEnabled = true
@@ -191,6 +192,16 @@ struct MeetingDetectorTests {
         #expect(detector.micUsers.map(\.bundleID) == ["com.apple.VoiceMemos"])
         detector.simulateQuit(bundleID: "com.apple.VoiceMemos")
         #expect(detector.micUsers.isEmpty)
+    }
+
+    @Test("a system service that keeps input running is left out of the list")
+    func systemServicesAreNotListed() {
+        let detector = make()
+
+        detector.simulateStart(bundleID: "com.apple.MediaRemoteUIService", host: nil)
+        detector.simulateStart(bundleID: "com.apple.VoiceMemos", host: nil)
+
+        #expect(detector.micUsers.map(\.bundleID) == ["com.apple.VoiceMemos"])
     }
 
     @Test("turning detection off drops the calls and the list")

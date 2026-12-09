@@ -73,6 +73,7 @@
 - The bridge's `getBatchJobs` says how long each running file has been transcribing and about how long it has left, and how long each finished one took.
 
 ### Fixed
+- Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
 - Scrolling a transcript is smoother.
 - Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.
 - A line edited while its transcript is being translated no longer gets the translation of its old text.

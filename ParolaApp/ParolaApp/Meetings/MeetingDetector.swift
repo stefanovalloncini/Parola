@@ -120,6 +120,7 @@ final class MeetingDetector {
     @ObservationIgnored private let onDisabled: @MainActor () -> Void
     @ObservationIgnored private let runningApps: @MainActor () -> Set<String>
     @ObservationIgnored private let appName: @MainActor (String) -> String?
+    @ObservationIgnored private let isSystemService: @MainActor (String) -> Bool
     @ObservationIgnored private var snoozedApps: Set<String> = []
     @ObservationIgnored private var rawMicUsers: [CallActivity.Owner] = []
     @ObservationIgnored private var callSerial = 0
@@ -141,7 +142,8 @@ final class MeetingDetector {
         onCallEnded: @escaping @MainActor (Call, Ending) -> Void = { _, _ in },
         onDisabled: @escaping @MainActor () -> Void = {},
         runningApps: @escaping @MainActor () -> Set<String> = { MeetingDetector.runningMeetingApps() },
-        appName: @escaping @MainActor (String) -> String? = { MeetingDetector.runningAppName(forBundleID: $0) }
+        appName: @escaping @MainActor (String) -> String? = { MeetingDetector.runningAppName(forBundleID: $0) },
+        isSystemService: @escaping @MainActor (String) -> Bool = { MeetingDetector.runsFromSystemLibrary(bundleID: $0) }
     ) {
         self.onDetected = onDetected
         self.onQuit = onQuit
@@ -150,6 +152,7 @@ final class MeetingDetector {
         self.onDisabled = onDisabled
         self.runningApps = runningApps
         self.appName = appName
+        self.isSystemService = isSystemService
         self.isEnabled = DefaultsStore.current.bool(.meetingDetectorEnabled)
     }
 
@@ -296,7 +299,7 @@ final class MeetingDetector {
 
     private func publishMicUsers() {
         let inCall = Set(calls.map(\.bundleID))
-        let users = rawMicUsers.map { owner in
+        let users = rawMicUsers.filter { $0.isWatched || !isSystemService($0.bundleID) }.map { owner in
             MicUser(
                 bundleID: owner.bundleID,
                 name: Self.displayName(forWatched: owner.bundleID) ?? appName(owner.bundleID) ?? owner.bundleID,
@@ -354,5 +357,11 @@ final class MeetingDetector {
 
     static func runningAppName(forBundleID bundleID: String) -> String? {
         NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.localizedName
+    }
+
+    // The menu bar's Now Playing waveform taps the playing app and Core Audio reports that as input, all day.
+    static func runsFromSystemLibrary(bundleID: String) -> Bool {
+        let path = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.bundleURL?.path
+        return path?.hasPrefix("/System/Library/") ?? false
     }
 }
