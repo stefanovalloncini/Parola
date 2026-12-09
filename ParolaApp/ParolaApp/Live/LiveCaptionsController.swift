@@ -11,7 +11,10 @@ final class LiveCaptionsController {
 
     var state: LiveCaptionsState = LiveCaptionsState() {
         didSet {
-            if isActive != state.isActive { isActive = state.isActive }
+            if isActive != state.isActive {
+                isActive = state.isActive
+                model?.liveCaptionsActiveChanged(isActive)
+            }
             let history = !(state.history.isEmpty && state.partial.isEmpty)
             if hasHistory != history { hasHistory = history }
         }

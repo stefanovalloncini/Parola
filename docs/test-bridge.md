@@ -237,7 +237,11 @@ loads nothing. To read a take back, keep its Stage up (`setRoute recording`), wa
 open as usual, a file, link or batch handed over waits for it (a link replies `parked: true`), and `retranscribeEntry`
 is `PRECONDITION`. While its run transcribes, links, drops and batches still wait behind it, but `transcribeFile` and
 `retranscribeEntry` stop the run and save the take "(not transcribed)" with a notice, and `downloadModel` is
-`PRECONDITION` whatever `phase` reads.
+`PRECONDITION` whatever `phase` reads. `startRecording` stops the run as well and saves the take the same way, but
+that take then waits to be transcribed: its notice says it is transcribed after the new take, and Parola runs it once no
+take records or transcribes, no other run or full pass holds the session, Live Captions are off and no call is on.
+Several wait in the order they were stopped, and one running when another take starts goes back to waiting. Transcribe
+on the entry, a delete or a quit ends the wait; after a quit the entry stays "(not transcribed)" with its Transcribe.
 While the Stage holds a take the window draws no notice or toast under it: `getState` still reports them, and they show
 on the page after the Stage. A notice only true while the take records, like "Finish the recording first.", goes when
 the take stops.

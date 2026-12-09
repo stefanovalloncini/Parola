@@ -161,6 +161,8 @@ struct EntryRow<Accessory: View, Actions: View>: View {
     var titleQuery: String?
     /// Set when the row under this one is selected, so its hairline doesn't sit on the selection's top edge.
     var hidesDivider = false
+    /// Where the entry stands when a recording stopped its transcription: its line says it is transcribed after.
+    var afterRecording: TakesAfterRecording.State?
     let accessory: Accessory
     let trailingActions: Actions
 
@@ -181,6 +183,7 @@ struct EntryRow<Accessory: View, Actions: View>: View {
         showsPin: Bool = true,
         titleQuery: String? = nil,
         hidesDivider: Bool = false,
+        afterRecording: TakesAfterRecording.State? = nil,
         @ViewBuilder accessory: () -> Accessory,
         @ViewBuilder trailingActions: () -> Actions
     ) {
@@ -194,6 +197,7 @@ struct EntryRow<Accessory: View, Actions: View>: View {
         self.showsPin = showsPin
         self.titleQuery = titleQuery
         self.hidesDivider = hidesDivider
+        self.afterRecording = afterRecording
         self.accessory = accessory()
         self.trailingActions = trailingActions()
     }
@@ -202,7 +206,7 @@ struct EntryRow<Accessory: View, Actions: View>: View {
         switch detail {
         case .excerpt(let text):
             guard let text, !text.isEmpty else {
-                return display.takeState?.hintsTranscribing == true ? AttributedString(String(localized: "Open it to transcribe.")) : nil
+                return showsTranscribeHint ? AttributedString(TakeTitleState.transcribeHint(afterRecording)) : nil
             }
             return AttributedString(text)
         case .snippet(let snippet, _, _):
@@ -214,7 +218,11 @@ struct EntryRow<Accessory: View, Actions: View>: View {
 
     private var detailIsHint: Bool {
         guard case .excerpt(let text) = detail else { return false }
-        return (text ?? "").isEmpty && display.takeState?.hintsTranscribing == true
+        return (text ?? "").isEmpty && showsTranscribeHint
+    }
+
+    private var showsTranscribeHint: Bool {
+        afterRecording != nil || display.takeState?.hintsTranscribing == true
     }
 
     /// A search hit stays in the chrome's face, so its highlight reads as it always has.

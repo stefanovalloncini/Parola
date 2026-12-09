@@ -380,7 +380,7 @@ extension TranscriberMockSuites {
 
         // MARK: - Recording while a take transcribes
 
-        @Test("recording while a take transcribes starts at once and keeps that take, untranscribed, with a notice")
+        @Test("recording while a take transcribes starts at once and keeps that take, untranscribed, waiting to be transcribed after it")
         func recordNowKeepsTheTranscribingTake() async throws {
             let fixture = try makeTakeWAV("takes")
             defer { try? FileManager.default.removeItem(at: fixture) }
@@ -408,13 +408,15 @@ extension TranscriberMockSuites {
                 #expect(first.title.hasSuffix("(not transcribed)"))
                 #expect(first.category == .meeting, "the stopped take keeps its own category")
                 let notice = try #require(await waitForNotice(model))
-                #expect(notice.message == "Saved the previous recording without transcribing it.")
+                #expect(notice.message == "Saved the previous recording. Parola transcribes it after this one.")
                 #expect(notice.tone == .info)
-                #expect(notice.actions.map(\.title) == ["Open", "Transcribe"])
-                #expect(notice.actions.map(\.handler) == [.openEntry(first.id), .transcribeEntry(first.id)])
+                #expect(notice.actions.map(\.title) == ["Open"])
+                #expect(notice.actions.map(\.handler) == [.openEntry(first.id)])
+                #expect(model.takesAfterRecording.state(of: first.id) == .waiting)
                 #expect(model.route == .recording, "the save never takes the new take's Stage")
                 #expect(model.recording?.isCapturing == true)
 
+                model.dropAllTakesAfterRecording()
                 await model.discardTake()
             }
         }

@@ -53920,6 +53920,35 @@
         }
       }
     },
+    "Saved the previous recording. Parola transcribes it after this one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die vorherige Aufnahme wurde gesichert. Parola transkribiert sie nach dieser."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación anterior se ha guardado. Parola la transcribe después de esta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'enregistrement précédent a été conservé. Parola le transcrit après celui-ci."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione precedente è stata salvata. Parola la trascrive dopo questa."
+          }
+        }
+      }
+    },
     "Saved without a transcript.": {
       "extractionState": "manual",
       "localizations": {
@@ -65853,6 +65882,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trascrizione · %@"
+          }
+        }
+      }
+    },
+    "Transcribes after the recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird nach der Aufnahme transkribiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se transcribe después de la grabación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sera transcrit après l'enregistrement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viene trascritta dopo la registrazione."
           }
         }
       }

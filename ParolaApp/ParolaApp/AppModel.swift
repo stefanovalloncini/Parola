@@ -494,6 +494,7 @@ final class AppModel {
             guard quitPending else { return }
             cancelRecordingCountdown()
             dropAllLivePasses()
+            dropAllTakesAfterRecording()
         }
     }
     /// How long a quit waits, on the model's clock, for its takes to reach the library.
@@ -516,6 +517,8 @@ final class AppModel {
     @ObservationIgnored private(set) var takeRun: Int?
     /// The take transcription that new work (a take, a file, a link) stopped, so its save can say why.
     @ObservationIgnored var takeRunStoppedByNewWork: Int?
+    /// Takes a recording stopped while they transcribed, waiting for it to end; their library rows read it.
+    var takesAfterRecording = TakesAfterRecording()
     /// The take transcription Stop Transcribing ended, so its save can note it too.
     @ObservationIgnored var takeRunStoppedByStopTranscribing: Int?
     @ObservationIgnored private var takeWorkCounter = 0
@@ -5485,6 +5488,7 @@ final class AppModel {
             // A recording replaces any transcription in flight, like a user file-open does;
             // otherwise the old run would finish later and stomp the new take's transcript.
             requeueRunsForTake()
+            if let run = takeRun { takesAfterRecording.runStoppedByRecording = run }
             cancelTranscriptionRuns()
             leaveRunPhase()
             if source == .microphone, mode == .normal, await AVCaptureDevice.requestAccess(for: .audio) == false {
@@ -6676,6 +6680,7 @@ final class AppModel {
             keepUntranscribedTake(
                 url: url, title: title, source: source, category: category, error: error,
                 recovery: recovery, forNewWork: takeRunStoppedByNewWork == run,
+                afterRecording: takesAfterRecording.runStoppedByRecording == run,
                 stoppedByUser: takeRunStoppedByStopTranscribing == run, take: take, annotations: annotations
             )
         }
@@ -6718,10 +6723,10 @@ final class AppModel {
         resolveRecordingOutcome(.success(""), take: take)
     }
 
-    /// A take whose transcription failed or was stopped goes to the library as audio; only a failure reports.
+    /// A take whose transcription failed or was stopped goes to the library as audio; only a failure reports. One a recording stopped is transcribed after it.
     private func keepUntranscribedTake(
         url: URL, title: String, source: EntrySource, category: EntryCategory, error: any Error,
-        recovery: Int?, forNewWork: Bool, stoppedByUser: Bool, take: Int?, annotations: TakeAnnotations
+        recovery: Int?, forNewWork: Bool, afterRecording: Bool, stoppedByUser: Bool, take: Int?, annotations: TakeAnnotations
     ) {
         let stopped = error is CancellationError || Task.isCancelled
         let saving = saveTake(
@@ -6736,7 +6741,9 @@ final class AppModel {
             annotations: annotations
         ) { [weak self] entry in
             guard let self else { return }
-            if forNewWork {
+            if forNewWork, afterRecording, stopped {
+                self.transcribeAfterRecording(entry)
+            } else if forNewWork {
                 self.exportNotice = ExportNotice(
                     message: String(localized: "Saved the previous recording without transcribing it."),
                     failures: [], folder: nil, tone: .info,

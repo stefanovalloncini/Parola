@@ -186,7 +186,9 @@ struct RecentTile: View {
 
     private var excerpt: String {
         if let excerpt = row.excerpt, !excerpt.isEmpty { return excerpt }
-        return row.takeState?.hintsTranscribing == true ? String(localized: "Open it to transcribe.") : " "
+        let afterRecording = model?.takesAfterRecording.state(of: row.id)
+        guard afterRecording != nil || row.takeState?.hintsTranscribing == true else { return " " }
+        return TakeTitleState.transcribeHint(afterRecording)
     }
 }
 

@@ -106,7 +106,7 @@ extension AppModel {
     }
 
     func pumpLivePasses() {
-        guard livePassTask == nil, !foregroundIsHeld, let next = livePassQueue.first else { return }
+        guard livePassTask == nil, takesAfterRecording.running == nil, !foregroundIsHeld, let next = livePassQueue.first else { return }
         livePassQueue.removeFirst()
         runningLivePass = next
         livePassRun &+= 1

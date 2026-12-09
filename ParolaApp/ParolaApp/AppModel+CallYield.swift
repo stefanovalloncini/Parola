@@ -17,5 +17,6 @@ extension AppModel {
         // A watcher that stops listening ends the call, so the state is read again.
         let slowed = callYield.current.slowsRuns
         if runsSlowedForCall != slowed { runsSlowedForCall = slowed }
+        if !callYield.current.callActive { pumpTakesAfterRecording() }
     }
 }

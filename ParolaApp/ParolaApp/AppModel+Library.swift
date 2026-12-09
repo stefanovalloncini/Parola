@@ -636,6 +636,7 @@ extension AppModel {
 
     private func moveToRecentlyDeleted(_ id: LibraryEntry.ID) async {
         aiJobs.cancelAll(for: id)
+        dropTakeAfterRecording(id)
         do {
             try await library.delete(id)
             readAloud.entryRemoved(id)

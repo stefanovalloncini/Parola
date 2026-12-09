@@ -48,6 +48,7 @@
 - A recording left paused for five minutes says so once, with Resume and Finish: in the window, on the recording pill, in the menu bar item, or in a silent notification when Parola isn't in front.
 - A marker can carry a label picked from a short list: hold or Control-click the marker button on the pill or the Stage, or pick the label in the menu bar item or the Recording menu. The label becomes the flag's name in the transcript. The list is in Settings ▸ Microphone and starts with Decision, Action item and Question.
 - Change the microphone during a recording from the device menu on the Stage or the Microphone menu in the menu bar item. The recording stays in one file and in time: the moment of the switch is kept as silence. If the new microphone doesn't start, the recording goes on with the one it had and says so. When a meeting's microphone stops, the You lane offers your Mac's default microphone. The choice lasts for that recording only.
+- A recording started while the previous one is still being transcribed saves that one at once, as before, and Parola now transcribes it by itself once the new recording is over, instead of waiting for Transcribe. Its library row says so while it waits.
 
 ### Transcription
 - Add a WhisperKit model folder of your own with Add Model… in Settings ▸ Local Models, by dropping the folder on that pane, or with `parola models add`. Parola copies it into Added Models in the models folder, lists it under Added by you in every model list, and never goes online for it. Remove moves the folder to the Trash.

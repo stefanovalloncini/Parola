@@ -313,6 +313,7 @@ extension AppModel {
             entryID: entryID, modelName: cloud?.service.transcriptModelName ?? modelName, language: options.language
         )
         dropLivePass(for: entryID, runningSteps: false)
+        dropTakeAfterRecording(entryID)
         let runToken = nextFileRunToken()
         stopTakeRunForNewWork()
         cancelAndTrack(&fileTranscribeTask)
@@ -370,18 +371,7 @@ extension AppModel {
             // transcript is gone: check rather than overwrite a take the user stopped.
             try Task.checkCancellation()
             var rerun = RunLanding.rerun(of: loaded, transcript: processed, library: library.libraryURL)
-            if kind == .retriedTake {
-                rerun = RunLanding(
-                    kind: .retriedTake,
-                    transcript: processed,
-                    audioSource: audioURL,
-                    source: loaded.entry.manifest.source,
-                    category: loaded.entry.category,
-                    title: Self.transcribedTitle(from: loaded.entry.title) ?? loaded.entry.title,
-                    rerunEntryID: entryID,
-                    clearingNotes: loaded.entry.segmentNotes
-                )
-            }
+            if kind == .retriedTake { rerun = .retriedTake(of: loaded, transcript: processed, audio: audioURL) }
             landing = land(rerun)
         } catch {
             // applyTranscriptionError parks a cancelled run at .idle and a failed one at .failed;

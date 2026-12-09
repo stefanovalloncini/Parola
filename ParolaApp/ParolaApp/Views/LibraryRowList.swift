@@ -484,6 +484,7 @@ struct LibraryListRow: View, Equatable {
                 titleAccessory: AnyView(menuSlot),
                 showsPin: false,
                 hidesDivider: nextIsSelected,
+                afterRecording: model?.takesAfterRecording.state(of: row.id),
                 accessory: { EmptyView() },
                 trailingActions: { EmptyView() }
             )
