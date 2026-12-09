@@ -457,7 +457,8 @@ final class ParolaAutomationServer {
                     presets: model.exportPresets, batchIsEnabled: model.features.isEnabled(.batch),
                     folderName: model.folderPathName(model.libraryFolders.resolved(folder.options.libraryFolderID)),
                     destinationNames: model.destinationNames,
-                    serviceName: model.transcriptionService(id: folder.options.transcriptionServiceID)?.name
+                    serviceName: model.transcriptionService(id: folder.options.transcriptionServiceID)?.name,
+                    aiIsEnabled: model.features.isEnabled(.ai)
                 ).map { .string($0) } ?? .null,
             ])
         })
@@ -472,6 +473,8 @@ final class ParolaAutomationServer {
             "exportTo": .string(options.exportsToAutoExportFolder ? "autoExportFolder" : "nextToFile"),
             "libraryFolderID": options.libraryFolderID.map { .string($0.uuidString) } ?? .null,
             "transcriptionServiceID": options.transcriptionServiceID.map { .string($0.uuidString) } ?? .null,
+            "exportRecording": .bool(options.exportsRecording),
+            "exportSummary": options.exportsSummary.map(AutomationValue.bool) ?? .null,
         ])
     }
 

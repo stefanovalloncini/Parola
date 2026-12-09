@@ -297,7 +297,9 @@ extension AppModel {
                 originals = batch.map { batch in Task { await batch.value.results } }
             }
             var recording: Task<Void, Never>?
-            if policy.export == .rules, let entry { recording = exportRecording(of: entry, source: landing.source) }
+            if policy.export == .rules, let entry {
+                recording = exportRecording(of: entry, source: landing.source, folderOptions: landing.watchedOptions)
+            }
             var document: Task<Void, Never>?
             if policy.export == .rules || policy.export == .transcriptRules, let entry { document = exportDocument(of: entry) }
             if let entry, queueAutoTranslation(for: entry, landing: landing) != nil, policy.export != .none {

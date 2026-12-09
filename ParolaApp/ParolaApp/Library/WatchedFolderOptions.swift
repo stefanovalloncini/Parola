@@ -18,6 +18,10 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
     var destinationIDs: [UUID] = []
     /// The online service every new file in this folder is sent to, by its id in AI Services; nil transcribes on this Mac.
     var transcriptionServiceID: UUID?
+    /// Copies each new file to the Auto-Export folder; Settings' switch copies takes only.
+    var exportsRecording = false
+    /// Turns Settings' summary export on or off for this folder's transcripts; nil follows Settings.
+    var exportsSummary: Bool?
 
     static let `default` = WatchedFolderOptions()
 
@@ -36,6 +40,8 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
         sends = try container.decodeIfPresent(Bool.self, forKey: .sends)
         destinationIDs = try container.decodeIfPresent([UUID].self, forKey: .destinationIDs) ?? []
         transcriptionServiceID = try container.decodeIfPresent(UUID.self, forKey: .transcriptionServiceID)
+        exportsRecording = try container.decodeIfPresent(Bool.self, forKey: .exportsRecording) ?? false
+        exportsSummary = try container.decodeIfPresent(Bool.self, forKey: .exportsSummary)
     }
 
     /// The destinations a transcript from this folder is sent to; nil leaves it to each destination's own Send Automatically.
@@ -44,6 +50,8 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
     }
 
     var isDefault: Bool { self == .default }
+
+    func writesSummary(setting: Bool) -> Bool { exportsSummary ?? setting }
 
     var exportsFiles: Bool { !exportPresetIDs.isEmpty }
 
@@ -72,7 +80,7 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
     /// `serviceName` is the online service the folder's audio goes to, first so a narrow row still shows it.
     func summary(
         presets library: [ExportPreset], batchIsEnabled: Bool = true, folderName: String? = nil,
-        destinationNames: [UUID: String] = [:], serviceName: String? = nil, bundle: Bundle = .main
+        destinationNames: [UUID: String] = [:], serviceName: String? = nil, aiIsEnabled: Bool = true, bundle: Bundle = .main
     ) -> String? {
         var parts: [String] = []
         if let serviceName { parts.append(String(localized: "Audio sent to \(serviceName)", bundle: bundle)) }
@@ -87,6 +95,12 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
                     ? String(localized: "Exports \(list) to the Auto-Export folder", bundle: bundle)
                     : String(localized: "Exports \(list)", bundle: bundle)
             )
+        }
+        if exportsRecording { parts.append(String(localized: "Exports the recording", bundle: bundle)) }
+        switch aiIsEnabled ? exportsSummary : nil {
+        case true?: parts.append(String(localized: "Exports the summary", bundle: bundle))
+        case false?: parts.append(String(localized: "Summary not exported", bundle: bundle))
+        case nil: break
         }
         switch translates {
         case true?:

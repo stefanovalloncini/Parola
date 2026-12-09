@@ -436,6 +436,73 @@ extension TranscriberMockSuites {
             }
         }
 
+        /// Lands the file, in the window or out of sight behind an entry open in its own window, then summarises it.
+        private func landAndSummarise(_ rig: Rig, inWindow: Bool, summary: String) async throws -> LibraryEntry {
+            let model = rig.model
+            model.summariseOperation = { _, _ in Summary(text: summary) }
+            var others: Set<LibraryEntry.ID> = []
+            if !inWindow {
+                let viewed = try await model.library.add(
+                    transcript: Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "my own notes")], language: "en", modelName: "stub"),
+                    audioSource: nil
+                )
+                _ = model.entryWindows.session(for: viewed.id, model: model)
+                others.insert(viewed.id)
+            }
+            #expect(model.arrivalMayTakeWindow == inWindow)
+            model.handleWatchedArrival(try #require(rig.files["Standup"]))
+            await landed(model)
+            let arrived = await model.library.list().first { !others.contains($0.id) }
+            let entry = try #require(arrived)
+            let transcript = try await model.library.load(entry.id).document.transcript
+            model.summarise(entry: entry.id, transcript: transcript)
+            await waitUntil(timeoutMs: 10_000) { (try? await model.library.load(entry.id).document.transcript.summary?.text) == summary }
+            await model.awaitSummaryExports()
+            return entry
+        }
+
+        @Test("a folder that asks for them copies each file and writes its summaries with Settings' extras off, in the window or out of sight", arguments: [true, false])
+        func folderTurnsTheExtrasOn(inWindow: Bool) async throws {
+            try await withMocksCleared(.transcriber) {
+                await install()
+                var options = WatchedFolderOptions()
+                options.exportsRecording = true
+                options.exportsSummary = true
+                try await withRig("extras-on-\(inWindow)", options: options, chooseExportFolder: true) { rig in
+                    #expect(!rig.model.autoExportRecording && !rig.model.autoExportSummary)
+
+                    _ = try await landAndSummarise(rig, inWindow: inWindow, summary: "What the folder heard")
+
+                    let written = names(in: rig.exportFolder)
+                    let wav = written.first { $0.hasSuffix(".wav") }
+                    let markdown = written.first { $0.hasSuffix("Summary.md") }
+                    let copy = rig.exportFolder.appendingPathComponent(try #require(wav))
+                    let summary = rig.exportFolder.appendingPathComponent(try #require(markdown))
+                    let source = try #require(rig.files["Standup"])
+                    #expect(written.count == 2)
+                    #expect(try Data(contentsOf: copy) == Data(contentsOf: source))
+                    #expect(try String(contentsOf: summary, encoding: .utf8) == "What the folder heard\n")
+                }
+            }
+        }
+
+        @Test("a folder that turns the summary off keeps it, and the file, out of the Auto-Export folder whatever Settings says", arguments: [true, false])
+        func folderTurnsTheExtrasOff(inWindow: Bool) async throws {
+            try await withMocksCleared(.transcriber) {
+                await install()
+                var options = WatchedFolderOptions()
+                options.exportsSummary = false
+                try await withRig("extras-off-\(inWindow)", options: options, chooseExportFolder: true) { rig in
+                    rig.model.autoExportRecording = true
+                    rig.model.autoExportSummary = true
+
+                    _ = try await landAndSummarise(rig, inWindow: inWindow, summary: "Kept inside")
+
+                    #expect(names(in: rig.exportFolder).isEmpty)
+                }
+            }
+        }
+
         @Test("with Batch off the Auto-Transcribe option is ignored and the file runs")
         func batchGatedOff() async throws {
             try await withMocksCleared(.transcriber) {

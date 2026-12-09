@@ -204,7 +204,41 @@ struct WatchedFolderOptionsSheet: View {
                 .disabled(!options.exportsFiles)
                 .axLeaf("WatchedFolders.Options.Picker.ExportTo")
             }
+            SettingRow("Also Export the Recording", description: extraDescription(
+                ready: "Copies each new file to the Auto-Export folder.",
+                notKept: "Only files saved to the library are copied."
+            )) {
+                Toggle("", isOn: binding(\.exportsRecording)).labelsHidden()
+                    .disabled(!extrasAreAvailable)
+                    .axLeaf("WatchedFolders.Options.Toggle.ExportRecording")
+            }
+            if model.features.isEnabled(.ai) {
+                SettingRow("Also Export the AI Summary", description: extraDescription(
+                    ready: "Writes each summary to the Auto-Export folder as a Markdown file, when it is ready.",
+                    notKept: "Only transcripts saved to the library get a summary."
+                )) {
+                    Picker("", selection: binding(\.exportsSummary)) {
+                        Text("As in Settings").tag(Bool?.none)
+                        Text("Export").tag(Bool?.some(true))
+                        Text("Don't Export").tag(Bool?.some(false))
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 200, alignment: .trailing)
+                    .disabled(!extrasAreAvailable)
+                    .axLeaf("WatchedFolders.Options.Picker.ExportSummary")
+                }
+            }
         }
+    }
+
+    private var extrasAreAvailable: Bool {
+        model.autoExportFolder != nil && options.keepsTranscriptInLibrary
+    }
+
+    private func extraDescription(ready: LocalizedStringKey, notKept: LocalizedStringKey) -> LocalizedStringKey {
+        if model.autoExportFolder == nil { return "Choose an Auto-Export folder in Auto-Export settings." }
+        return options.keepsTranscriptInLibrary ? ready : notKept
     }
 
     private var sendSection: some View {

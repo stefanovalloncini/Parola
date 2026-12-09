@@ -55,6 +55,7 @@
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.
 - Transcribe Again can send the audio of a file or a link to an online service picked in its Model menu. A transcript made online offers Transcribe Again with the same service, and says so before it runs.
 - A watched folder can send every file that arrives in it to an online service, chosen in the folder's options. Folders stay on this Mac unless you choose one.
+- A watched folder's options can copy each new file to the Auto-Export folder, and write the AI summaries of its files there or not, whatever Settings ▸ Auto-Export says.
 - A custom AI service can transcribe files once you name its transcription model in Settings ▸ AI Services, with a largest upload size that sets how big each part is. A server with no key gets none, and one on this Mac or your network is named as such where the choice is. Replies without word or line times still give a transcript, and Details says its timing is per segment or approximate.
 
 ### Working with transcripts

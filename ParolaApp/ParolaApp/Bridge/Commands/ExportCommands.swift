@@ -155,6 +155,8 @@ extension ParolaAutomationServer {
                     .init(name: "exportTo", kind: .string(), required: false, summary: "nextToFile or autoExportFolder"),
                     .init(name: "libraryFolderID", kind: .string(), required: false, summary: "Folder id from listFolders that new transcripts are filed in; null clears it"),
                     .init(name: "transcriptionServiceID", kind: .string(), required: false, summary: "Id of an AI service that transcribes, from getState aiServices, that new files are sent to; null keeps them on this Mac"),
+                    .init(name: "exportRecording", kind: .boolean, required: false, summary: "True copies each new file to the Auto-Export folder"),
+                    .init(name: "exportSummary", kind: .boolean, required: false, summary: "True or false writes this folder's summaries to the Auto-Export folder or not, whatever Settings says; null follows Settings"),
                 ],
                 handler: { args, ctx in
                     guard let store = ctx.model.watchedFoldersIfWatching else {
@@ -203,6 +205,8 @@ extension ParolaAutomationServer {
                             options.transcriptionServiceID = service
                         }
                     }
+                    if let value = try args.optionalBool("exportRecording") { options.exportsRecording = value }
+                    if args.rawValue("exportSummary") != nil { options.exportsSummary = try args.optionalBool("exportSummary") }
                     store.setOptions(options, for: id)
                     return .object([
                         "id": .string(id.uuidString),

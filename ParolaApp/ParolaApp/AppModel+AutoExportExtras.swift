@@ -4,11 +4,13 @@ import ParolaCore
 
 extension AppModel {
 
-    /// A take's audio goes to the Auto-Export folder in the format it was stored in; a file the user imported is theirs already.
-    func exportRecording(of entry: LibraryEntry, source: EntrySource) -> Task<Void, Never>? {
-        guard autoExportRecording, source == .microphone || source == .systemAudio, let folder = autoExportFolder else {
-            return nil
-        }
+    /// A take's audio goes to the Auto-Export folder in the format it was stored in; a file the user imported is theirs already,
+    /// unless the watched folder it came from asks for a copy.
+    func exportRecording(
+        of entry: LibraryEntry, source: EntrySource, folderOptions: WatchedFolderOptions? = nil
+    ) -> Task<Void, Never>? {
+        guard Self.copiesRecording(source: source, setting: autoExportRecording, folderOptions: folderOptions),
+              let folder = autoExportFolder else { return nil }
         let title = LibraryEntryDisplay.title(for: entry)
         let entryID = entry.id
         return Task { [weak self, library] in
@@ -26,6 +28,11 @@ extension AppModel {
                 self?.noteAutoExport(.autoExportFailed(error), key: Self.exportFailureKey(error))
             }
         }
+    }
+
+    nonisolated static func copiesRecording(source: EntrySource, setting: Bool, folderOptions: WatchedFolderOptions?) -> Bool {
+        if let folderOptions { return folderOptions.exportsRecording }
+        return setting && (source == .microphone || source == .systemAudio)
     }
 
     /// The saved transcript and its audio, as the Save As command writes them, under the entry's title.
@@ -79,11 +86,11 @@ extension AppModel {
 
     /// Runs whenever a summary lands, so a late one gets its file and a regenerated one replaces it.
     func exportSummary(_ summary: Summary, of entryID: LibraryEntry.ID) -> Task<Void, Never>? {
-        guard autoExportSummary, let folder = autoExportFolder else { return nil }
+        guard autoExportSummary || someWatchedFolderExportsSummary, let folder = autoExportFolder else { return nil }
         let text = summary.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         return Task { [weak self, library] in
-            guard let loaded = try? await library.load(entryID) else { return }
+            guard let loaded = try? await library.load(entryID), self?.writesSummary(of: loaded) == true else { return }
             guard case .resolved(let url, _) = await Self.resolve(folder) else {
                 self?.noteAutoExport(.autoExportFolderUnavailable)
                 return
@@ -99,6 +106,17 @@ extension AppModel {
                 self?.noteAutoExport(.autoExportFailed(error), key: Self.exportFailureKey(error))
             }
         }
+    }
+
+    private var someWatchedFolderExportsSummary: Bool {
+        watchedFoldersIfWatching?.folders.contains { $0.options.exportsSummary == true } ?? false
+    }
+
+    /// A summary of a file from a watched folder follows that folder's choice, whenever it is made; any other follows Settings.
+    func writesSummary(of loaded: LoadedEntry) -> Bool {
+        guard let file = RunLanding.importedFile(of: loaded, library: library.libraryURL),
+              let store = watchedFoldersIfWatching, let folder = store.folder(containing: file) else { return autoExportSummary }
+        return store.options(for: folder.id).writesSummary(setting: autoExportSummary)
     }
 
     /// The file name an entry's title makes: the sidecar naming, so a slash or a leading dot can't escape the folder.

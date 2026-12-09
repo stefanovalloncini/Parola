@@ -49,6 +49,45 @@ struct WatchedFolderOptionsTests {
         #expect(!options.autoTranscribes)
         #expect(options.includesSubfolders)
         #expect(options.savesToLibrary)
+        #expect(!options.exportsRecording)
+        #expect(options.exportsSummary == nil)
+    }
+
+    @Test("a watched file is copied only when its folder asks, and a take only when Settings does")
+    func recordingCopyResolution() {
+        var asks = WatchedFolderOptions()
+        asks.exportsRecording = true
+        #expect(AppModel.copiesRecording(source: .file, setting: false, folderOptions: asks))
+        #expect(!AppModel.copiesRecording(source: .file, setting: true, folderOptions: .default))
+        #expect(!AppModel.copiesRecording(source: .file, setting: true, folderOptions: nil))
+        #expect(AppModel.copiesRecording(source: .microphone, setting: true, folderOptions: nil))
+        #expect(AppModel.copiesRecording(source: .systemAudio, setting: true, folderOptions: nil))
+        #expect(!AppModel.copiesRecording(source: .microphone, setting: false, folderOptions: nil))
+    }
+
+    @Test("a folder's summary choice wins over Settings, and As in Settings follows it")
+    func summaryExportResolution() {
+        var options = WatchedFolderOptions()
+        #expect(options.writesSummary(setting: true))
+        #expect(!options.writesSummary(setting: false))
+        options.exportsSummary = true
+        #expect(options.writesSummary(setting: false))
+        options.exportsSummary = false
+        #expect(!options.writesSummary(setting: true))
+    }
+
+    @Test("the summary line names the folder's extras, and leaves the summary out while AI is off")
+    func summaryLineNamesTheExtras() throws {
+        var options = WatchedFolderOptions()
+        options.exportsRecording = true
+        options.exportsSummary = true
+        #expect(options.summary(presets: ExportPreset.builtIns) == "Exports the recording · Exports the summary")
+        options.exportsSummary = false
+        #expect(options.summary(presets: ExportPreset.builtIns) == "Exports the recording · Summary not exported")
+        #expect(options.summary(presets: ExportPreset.builtIns, aiIsEnabled: false) == "Exports the recording")
+        #expect(options.summary(presets: ExportPreset.builtIns, bundle: try italian()) == "Esporta la registrazione · Riassunto non esportato")
+        let decoded = try JSONDecoder().decode(WatchedFolderOptions.self, from: JSONEncoder().encode(options))
+        #expect(decoded == options)
     }
 
     @Test("with no export formats the library save is on and the export folder is off")
@@ -153,6 +192,8 @@ struct WatchedFolderOptionsTests {
             "Copies a recording or meeting's audio to the Auto-Export folder, as it was saved.",
             "Writes each summary to the Auto-Export folder as a Markdown file, when it is ready.",
             "Also Export the Recording", "Also Export the AI Summary", "Open Queue",
+            "Copies each new file to the Auto-Export folder.", "Only files saved to the library are copied.",
+            "Only transcripts saved to the library get a summary.", "As in Settings", "Export", "Don't Export",
         ]
         for key in keys {
             let localized = bundle.localizedString(forKey: key, value: "\u{0}missing", table: nil)

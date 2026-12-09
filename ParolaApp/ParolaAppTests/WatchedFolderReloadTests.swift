@@ -196,4 +196,29 @@ struct WatchedFolderOptionsBridgeTests {
         #expect(model.watchedFolders.options(for: id).transcriptionServiceID == nil)
         await model.watchedFolders.stopWatching()
     }
+
+    @Test("the recording and summary switches are set, reported, and a null summary goes back to Settings")
+    func exportExtras() async throws {
+        let (model, context, command, id, root) = try makeRig(buildStore: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let reply = try await command.handler(try command.validate(AutomationArgs([
+            "id": .string(id.uuidString), "exportRecording": .bool(true), "exportSummary": .bool(false),
+        ])), context)
+        #expect(model.watchedFolders.options(for: id).exportsRecording)
+        #expect(model.watchedFolders.options(for: id).exportsSummary == false)
+        guard case .object(let fields) = reply, case .object(let options)? = fields["options"] else {
+            Issue.record("expected {id, options}")
+            return
+        }
+        #expect(options["exportRecording"] == .bool(true))
+        #expect(options["exportSummary"] == .bool(false))
+
+        _ = try await command.handler(try command.validate(AutomationArgs([
+            "id": .string(id.uuidString), "exportSummary": .null,
+        ])), context)
+        #expect(model.watchedFolders.options(for: id).exportsSummary == nil)
+        #expect(model.watchedFolders.options(for: id).exportsRecording)
+        await model.watchedFolders.stopWatching()
+    }
 }
