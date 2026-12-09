@@ -14,11 +14,12 @@ struct BatchJobRow: Sendable, Equatable {
     var exportFailures: [String] = []
     var remainingSeconds: Int?
     var tookSeconds: Int?
+    var service: String?
 
     init(
         id: String, path: String, status: String, progress: Double = 0, stage: String? = nil, error: String = "",
         entryID: String? = nil, exported: [String] = [], exportFailures: [String] = [],
-        remainingSeconds: Int? = nil, tookSeconds: Int? = nil
+        remainingSeconds: Int? = nil, tookSeconds: Int? = nil, service: String? = nil
     ) {
         self.id = id
         self.path = path
@@ -31,6 +32,7 @@ struct BatchJobRow: Sendable, Equatable {
         self.exportFailures = exportFailures
         self.remainingSeconds = remainingSeconds
         self.tookSeconds = tookSeconds
+        self.service = service
     }
 
     init?(json: [String: Any]) {
@@ -44,7 +46,8 @@ struct BatchJobRow: Sendable, Equatable {
             exported: json["exported"] as? [String] ?? [],
             exportFailures: json["exportFailures"] as? [String] ?? [],
             remainingSeconds: (json["remainingSeconds"] as? NSNumber)?.intValue,
-            tookSeconds: (json["tookSeconds"] as? NSNumber)?.intValue
+            tookSeconds: (json["tookSeconds"] as? NSNumber)?.intValue,
+            service: json["service"] as? String
         )
     }
 
@@ -73,6 +76,7 @@ struct FollowedJob: Sendable, Equatable {
     var exported: [String] = []
     var exportFailures: [String] = []
     var tookSeconds: Int?
+    var service: String?
 
     var didNotFinish: Bool { [.failed, .cancelled, .removed].contains(status) }
 
@@ -84,6 +88,7 @@ struct FollowedJob: Sendable, Equatable {
         if status == .done { out["exported"] = exported }
         if !exportFailures.isEmpty { out["exportFailures"] = exportFailures }
         if let tookSeconds { out["tookSeconds"] = tookSeconds }
+        if let service { out["service"] = service }
         return out
     }
 
@@ -202,7 +207,7 @@ struct AppJobFollower: Sendable {
         job.row = row
         if row.status != "pending", !job.started {
             job.started = true
-            output.line("▶ \(job.name)")
+            output.line(row.service.map { "▶ \(job.name) · \($0)" } ?? "▶ \(job.name)")
             output.emitter.progress(.transcribing, detail: job.name)
             if row.status == "transcribing" {
                 job.stages = StageProgress(duration: nil, bars: output.bars, emitter: output.emitter)
@@ -221,12 +226,14 @@ struct AppJobFollower: Sendable {
             guard settled(row, doneAt: job.doneAt ?? now, entryAt: job.entryAt, now: now) else { return }
             job.result = FollowedJob(
                 file: job.file, id: row.id, status: .done, entryID: row.entryID, exported: row.exported,
-                exportFailures: row.exportFailures, tookSeconds: row.tookSeconds
+                exportFailures: row.exportFailures, tookSeconds: row.tookSeconds, service: row.service
             )
         case "failed":
-            job.result = FollowedJob(file: job.file, id: row.id, status: .failed, error: row.error, tookSeconds: row.tookSeconds)
+            job.result = FollowedJob(
+                file: job.file, id: row.id, status: .failed, error: row.error, tookSeconds: row.tookSeconds, service: row.service
+            )
         case "cancelled":
-            job.result = FollowedJob(file: job.file, id: row.id, status: .cancelled)
+            job.result = FollowedJob(file: job.file, id: row.id, status: .cancelled, service: row.service)
         default:
             return
         }

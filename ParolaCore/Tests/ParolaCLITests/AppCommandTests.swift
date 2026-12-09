@@ -88,6 +88,20 @@ struct AppCommandTests {
         #expect(summary.map { $0["entryID"] as? String } == ["E1", nil])
     }
 
+    @Test("a file sent to an online service names it when it starts and in the summary")
+    func onlineServiceIsNamed() async throws {
+        let lines = Written()
+        let row = BatchJobRow(json: ["id": "A", "url": Self.a, "status": "done", "entryID": "E1", "service": "Work OpenAI", "online": true])
+        let done = try #require(row)
+        let follower = Self.follower(files: [Self.a], expectedExports: 0, script: Script([[done]]), lines: lines, bars: Written())
+
+        let jobs = try await follower.follow(from: [.init(id: "A", path: Self.a, status: "pending")])
+
+        #expect(lines.all == ["▶ a.wav · Work OpenAI", "✓ a.wav"])
+        let summary = try JSONSerialization.jsonObject(with: Data(FollowedJob.summary(jobs).utf8)) as? [[String: Any]]
+        #expect(summary?.first?["service"] as? String == "Work OpenAI")
+    }
+
     @Test("a file Parola holds is followed once its row shows up; one that never had a row is reported skipped")
     func heldAndSkipped() async throws {
         let c = "/Lectures/c.wav"

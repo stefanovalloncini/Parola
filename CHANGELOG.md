@@ -84,6 +84,7 @@
 - The automation bridge's `startBatch` and `addBatchFiles` take a language, a model, export formats and an export folder for the files of that call, and leave your settings alone. Those files run on this Mac, and their Queue rows show the choices.
 - A program on the automation bridge can wait up to ten minutes for your answer to the question about recording and files with `waitForAutomationConsent`, instead of sending its request again until you answer.
 - The bridge's `getBatchJobs` says how long each running file has been transcribing and about how long it has left, and how long each finished one took.
+- The bridge's `getBatchJobs` names the online service each file's audio goes to, with `online` true for that row. `parola app transcribe` shows the name beside the file and in its summary.
 
 ### Fixed
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.

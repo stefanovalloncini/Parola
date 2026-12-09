@@ -258,7 +258,9 @@ struct AppTranscribe: AsyncParsableCommand {
                 guard let row = byFile[file] else {
                     return FollowedJob(file: file, status: held == unmatched.count ? .held : .skipped)
                 }
-                return FollowedJob(file: file, id: row.id, status: FollowedJob.Status(rawValue: row.status) ?? .pending)
+                return FollowedJob(
+                    file: file, id: row.id, status: FollowedJob.Status(rawValue: row.status) ?? .pending, service: row.service
+                )
             }
         }
     }

@@ -84,7 +84,7 @@ extension TranscriberMockSuites {
     @Suite("Online transcription in the queue", .serialized)
     struct CloudQueueTests {
 
-        @Test("files queued while a service is picked go to it, keep it in the queue file, and files queued on this Mac never go")
+        @Test("files queued while a service is picked go to it, keep it in the queue file and say so on the bridge, and files queued on this Mac never go")
         func queuedFilesFollowTheFileChoice() async throws {
             try await withMocksCleared(.transcriber) {
                 let engines = await CloudRuns.installEngines()
@@ -106,6 +106,15 @@ extension TranscriberMockSuites {
                 try #require(ids.count == 2)
                 #expect(model.batchJobServiceName(ids[0]) == "Groq")
                 #expect(model.batchJobServiceName(ids[1]) == nil)
+                let rows = model.batchJobs.map { ParolaAutomationServer.batchJobValue($0, in: model) }
+                guard case .object(let onlineRow) = rows[0], case .object(let localRow) = rows[1] else {
+                    Issue.record("expected two row objects")
+                    return
+                }
+                #expect(onlineRow["service"] == .string("Groq"))
+                #expect(onlineRow["online"] == .bool(true))
+                #expect(localRow["service"] == .null)
+                #expect(localRow["online"] == .bool(false))
                 let saved = try JSONDecoder().decode([SavedQueueJob].self, from: Data(contentsOf: model.batchQueueFileURL))
                 #expect(saved.map(\.service) == [CloudRuns.groq.id, nil])
 

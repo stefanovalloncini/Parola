@@ -160,7 +160,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "getBatchJobs",
                 area: .batch,
-                summary: "Returns the current batch jobs, with the running job's stage, the choices a file was queued with and the files each finished job exported.",
+                summary: "Returns the current batch jobs, with the running job's stage, the choices a file was queued with, the online service its audio goes to and the files each finished job exported.",
                 kind: .sync,
                 handler: { _, ctx in
                     .array(ctx.model.batchJobs.map { Self.batchJobValue($0, in: ctx.model) })
@@ -253,6 +253,7 @@ extension ParolaAutomationServer {
         let choices = model.batchJobChoices[job.id]
         let timing = model.batchProgress.timing(for: job.id, status: job.status)
         let seconds = { (value: TimeInterval?) in value.map { AutomationValue.int(Int($0.rounded())) } ?? .null }
+        let service = model.batchJobServiceName(job.id)
         return .object([
             "id": .string(job.id.uuidString),
             "url": .string(job.url.path),
@@ -267,6 +268,8 @@ extension ParolaAutomationServer {
             "exported": .array((model.batchExports[job.id]?.written ?? []).map { .string($0.path) }),
             "exportFailures": .array((model.batchExports[job.id]?.failedExtensions ?? []).map(AutomationValue.string)),
             "model": job.model.map(AutomationValue.string) ?? .null,
+            "service": service.map(AutomationValue.string) ?? .null,
+            "online": .bool(service != nil),
             "language": choices?.language.map { .string($0.isEmpty ? "auto" : $0) } ?? .null,
             "exportFormats": choices?.exportFormats.map { .array($0.map { .string($0.rawValue) }) } ?? .null,
             "exportDir": choices?.exportFolder.map { .string($0.path) } ?? .null,
