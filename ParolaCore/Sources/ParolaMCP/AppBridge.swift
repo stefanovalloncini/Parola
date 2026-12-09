@@ -78,15 +78,19 @@ public struct AppBridge: Sendable {
     public static let askingAgainNote = "This Parola can't wait for the answer to its question, so the files are sent again until it is answered."
 
     private let bridge: any BridgeProtocol
+    public static let questionUpNote = "Parola is asking whether to allow this. Answer it in Parola's window."
+
     private let retryPause: Duration
+    private let questionNoteDelay: Duration
 
     public init(bridge: any BridgeProtocol = BridgeClient()) {
         self.init(bridge: bridge, retryPause: .seconds(1))
     }
 
-    init(bridge: any BridgeProtocol, retryPause: Duration) {
+    init(bridge: any BridgeProtocol, retryPause: Duration, questionNoteDelay: Duration = .seconds(2)) {
         self.bridge = bridge
         self.retryPause = retryPause
+        self.questionNoteDelay = questionNoteDelay
     }
 
     /// The reply as the bridge client prints it: pretty, sorted JSON, a bare value wrapped as `{"value": …}`.
@@ -131,7 +135,7 @@ public struct AppBridge: Sendable {
         paths: [String],
         choices: BatchChoices = BatchChoices(),
         consentWait: Duration? = nil,
-        note: @Sendable (String) -> Void = { _ in }
+        note: @escaping @Sendable (String) -> Void = { _ in }
     ) async throws -> Any {
         var args: [String: Any] = ["paths": paths]
         if !choices.isEmpty {
@@ -142,11 +146,23 @@ public struct AppBridge: Sendable {
             }
         }
         guard let consentWait else { return try await call("startBatch", args) }
-        if let answer = try await waitForConsent(within: consentWait) {
+        if let answer = try await sayingTheQuestionIsUp(note, { try await waitForConsent(within: consentWait) }) {
             guard answer == .allowed else { throw ConsentNotGiven(answer: answer) }
             return try await call("startBatch", args)
         }
         return try await sendingAgainWhileAsked("startBatch", args, for: consentWait, note: note)
+    }
+
+    private func sayingTheQuestionIsUp<Answer>(
+        _ note: @escaping @Sendable (String) -> Void, _ wait: () async throws -> Answer
+    ) async throws -> Answer {
+        let delay = questionNoteDelay
+        let reminder = Task {
+            try await Task.sleep(for: delay, clock: ContinuousClock())
+            note(Self.questionUpNote)
+        }
+        defer { reminder.cancel() }
+        return try await wait()
     }
 
     private func sendingAgainWhileAsked(

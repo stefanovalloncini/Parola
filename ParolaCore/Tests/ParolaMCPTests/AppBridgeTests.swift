@@ -209,6 +209,26 @@ struct AppBridgeTests {
         #expect(server.requests.last?.args["paths"] as? [String] == ["/a.wav"])
     }
 
+    @Test("a question that stays up is said once; a quick answer says nothing")
+    func questionUpIsSaid() async throws {
+        for (delay, expected) in [(Duration.milliseconds(1), [AppBridge.questionUpNote]), (.seconds(30), [])] {
+            let server = try FakeBridgeServer { request in
+                if request.cmd == AppBridge.consentCommand {
+                    Thread.sleep(forTimeInterval: 0.2)
+                    return Self.consent("allowed")
+                }
+                return .result(Self.started)
+            }
+            defer { server.stop() }
+            let notes = Notes()
+
+            _ = try await AppBridge(bridge: server.client(), retryPause: .milliseconds(1), questionNoteDelay: delay)
+                .startBatch(paths: ["/a.wav"], consentWait: .seconds(10)) { notes.add($0) }
+
+            #expect(notes.all == expected)
+        }
+    }
+
     @Test("Don't Allow and no answer in time each queue nothing and say why")
     func consentRefused() async throws {
         for answer in [AppBridge.ConsentAnswer.denied, .timedOut] {
