@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let playbackKeys = PlaybackKeyMonitor()
     private lazy var notificationCenter = SystemNotificationCenter()
     private let sleepObserver = SystemSleepObserver()
+    private let desktopWidgets = DesktopWidgetPublisher()
 
     private var awaitingOwnReopen = false
 
@@ -77,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if model.activeSideEffects.contains(.systemSleep) { sleepObserver.bind(model) }
+        if model.activeSideEffects.contains(.desktopWidgets) { desktopWidgets.bind(model) }
         if Self.postsFinishedNotifications(model.activeSideEffects) {
             FinishedNotifier(center: notificationCenter).bind(model)
         }
@@ -307,6 +309,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model?.meetingNotifier?.withdraw()
         model?.finishedNotifier?.withdraw()
         model?.readAloud.terminate()
+        desktopWidgets.finishForQuit()
         let diagnostics = DiagnosticsInstaller.current
         diagnostics?.stopPeriodicFlush()
         model?.flushWatchedArrivals()

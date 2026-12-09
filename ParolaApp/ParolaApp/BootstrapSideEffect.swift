@@ -36,13 +36,15 @@ enum BootstrapSideEffect: Sendable, Hashable {
     case callYield
     /// The level meter in Settings ▸ Microphone, which opens the real input; a sandbox never does, so macOS never asks on its behalf.
     case microphonePreview
+    /// The desktop widgets' snapshot, which a sandbox or a test never writes, so the widgets keep showing the real library.
+    case desktopWidgets
 
     static let all: Set<BootstrapSideEffect> = [
         .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
         .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .takeHotkeys, .notifications,
         .systemSleep, .libraryPurgeOnLaunch, .dictationHistorySweep, .refreshYtDlp, .liveCaptionsTranslateRestore,
         .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
-        .capturePermissionChecks, .readAloudSystem, .spotlight, .callYield, .microphonePreview
+        .capturePermissionChecks, .readAloudSystem, .spotlight, .callYield, .microphonePreview, .desktopWidgets
     ]
 
     static let testing: Set<BootstrapSideEffect> = [.automationBridge]

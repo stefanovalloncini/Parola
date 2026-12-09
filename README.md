@@ -42,6 +42,7 @@ The first launch opens a short introduction where you pick the speech engine (Ap
 - Read a transcript or a summary aloud with the voices built into macOS or on-device voices you download
 - Send finished transcripts to a webhook, an Obsidian vault or Notion ([webhook format](docs/webhooks.md))
 - Watched folders, App Intents, a `parola` CLI and an MCP server for automation
+- Desktop widgets for the last transcript, a Record button and today's totals
 - Managed deployment: an MDM profile can switch whole features off ([docs/deployment.md](docs/deployment.md))
 
 The interface is in English and Italian.

@@ -17,11 +17,13 @@ settings:
       PAROLA_APP_NAME: Parola Dev
       PAROLA_URL_SCHEME: parola-dev
       PAROLA_QUICKLOOK_TYPE: app.parola.dev.document
+      PAROLA_APP_GROUP_NAME: app.parola.dev.shared
   base:
     PAROLA_VARIANT: standard
     PAROLA_APP_NAME: Parola
     PAROLA_URL_SCHEME: parola
     PAROLA_QUICKLOOK_TYPE: app.parola.document
+    PAROLA_APP_GROUP_NAME: app.parola.shared
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "26.0"
     ARCHS: arm64
@@ -59,6 +61,7 @@ targets:
         CFBundleDisplayName: $(PAROLA_APP_NAME)
         CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
         ParolaVariant: $(PAROLA_VARIANT)
+        ParolaAppGroupName: $(PAROLA_APP_GROUP_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSHumanReadableCopyright: © 2026 Stefano Valloncini
@@ -163,6 +166,8 @@ targets:
       path: ParolaApp/Parola.entitlements
       properties:
         com.apple.security.app-sandbox: false
+        com.apple.security.application-groups:
+          - $(TeamIdentifierPrefix)$(PAROLA_APP_GROUP_NAME)
         com.apple.security.automation.apple-events: true
         com.apple.security.device.audio-input: true
         com.apple.security.files.user-selected.read-write: true
@@ -201,6 +206,8 @@ targets:
       - target: ParolaQuickLook
         embed: true
       - target: ParolaShare
+        embed: true
+      - target: ParolaWidgets
         embed: true
 
   ParolaQuickLook:
@@ -260,6 +267,42 @@ targets:
       configs:
         Dev:
           PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.dev.Share
+
+  ParolaWidgets:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: ParolaWidgets
+      - path: ../Shared/BrandPalette.swift
+    info:
+      path: ParolaWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: $(PAROLA_APP_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ParolaVariant: $(PAROLA_VARIANT)
+        ParolaAppGroupName: $(PAROLA_APP_GROUP_NAME)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: ParolaWidgets/ParolaWidgets.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups:
+          - $(TeamIdentifierPrefix)$(PAROLA_APP_GROUP_NAME)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.Widgets
+        PRODUCT_NAME: ParolaWidgets
+        PRODUCT_MODULE_NAME: ParolaWidgets
+      configs:
+        Dev:
+          PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.dev.Widgets
+    dependencies:
+      - package: ParolaCore
+        product: ParolaCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
 
   ParolaAppTests:
     type: bundle.unit-test

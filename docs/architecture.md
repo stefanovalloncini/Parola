@@ -40,10 +40,11 @@ The package declares macOS 14 and iOS 17 as its minimums and puts newer APIs beh
 
 ## The app
 
-[`ParolaApp/project.yml`](../ParolaApp/project.yml) is the source of truth. XcodeGen turns it into `ParolaApp.xcodeproj`, which is not tracked. It defines three targets:
+[`ParolaApp/project.yml`](../ParolaApp/project.yml) is the source of truth. XcodeGen turns it into `ParolaApp.xcodeproj`, which is not tracked. Its main targets:
 
 - `ParolaApp`, the app itself (product name Parola), for macOS 26 on arm64, with `SWIFT_STRICT_CONCURRENCY: complete`.
 - `ParolaQuickLook`, the Quick Look extension that previews `.parola` documents.
+- `ParolaWidgets`, the desktop widgets. The app writes a snapshot for them (`DesktopWidgetSnapshot` in the core) into the App Group container `<Team ID>.app.parola.shared`. A build signed to run locally has no Team ID, so neither side opens the container and the widgets only offer to open Parola.
 - `ParolaAppTests`, the app's tests, hosted inside `Parola.app`.
 
 There are three build configurations. `Debug` and `Release` build Parola. `Dev` builds Parola Dev, which has its own bundle id, Application Support folder, defaults domain, keychain services and URL scheme, so it never reads or writes what an installed Parola keeps.

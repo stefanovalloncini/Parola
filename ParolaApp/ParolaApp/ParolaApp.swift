@@ -42,6 +42,12 @@ func handleParolaOpen(_ url: URL, model: AppModel) {
     case "stop":
         guard model.features.isEnabled(.dictation) else { return }
         model.stopDictationFromIntent()
+    case "record":
+        if model.recordingActive {
+            model.showStage()
+        } else {
+            model.startRecording(source: .microphone, wantsTranscript: true)
+        }
     case "open":
         if let entryID = query["entry"] {
             model.loadEntry(entryID)

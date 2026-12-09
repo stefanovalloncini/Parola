@@ -6,6 +6,8 @@ struct GeneralPane: View {
     @State private var launchAtLogin = false
     @State private var launchAtLoginError: String?
     @AppStorage(SettingKey.showTips.rawValue, store: DefaultsStore.current) private var showsTips = SettingKey.showTips.defaultBool
+    @AppStorage(SettingKey.showTitlesInWidgets.rawValue, store: DefaultsStore.current)
+    private var showsTitlesInWidgets = SettingKey.showTitlesInWidgets.defaultBool
 
     static func showsStreamMicrophoneRow(features: FeatureSet) -> Bool {
         features.isEnabled(.micRecording) || features.isEnabled(.dictation) || features.isEnabled(.liveCaptions)
@@ -180,6 +182,13 @@ struct GeneralPane: View {
                     text: $model.customSummaryPrompt,
                     leaf: "General.TextField.CustomSummaryPrompt"
                 )
+            }
+            SettingsSection("Widgets") {
+                SettingRow("Show titles in widgets",
+                           description: "Desktop widgets show the title and first line of your newest transcript. Off, they show only its date and length.") {
+                    Toggle("", isOn: $showsTitlesInWidgets).labelsHidden()
+                        .axLeaf("General.Toggle.ShowTitlesInWidgets")
+                }
             }
             SettingsSection("Tips") {
                 SettingRow("Show tips",

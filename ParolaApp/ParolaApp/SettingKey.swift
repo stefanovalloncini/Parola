@@ -22,6 +22,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case severalFilesPolicy
     case showTips
     case removesTranscribedAudio
+    case showTitlesInWidgets
 
     // MARK: - Customization
     case appTheme
@@ -306,6 +307,7 @@ extension SettingKey {
             .string(SeveralFilesPolicy.addToQueue.rawValue, .pane(.general)) { $0.severalFilesPolicy = try $1.settingChoice(SeveralFilesPolicy.self) }
         case .showTips: .bool(true, .pane(.general))
         case .removesTranscribedAudio: .bool(false, .pane(.general))
+        case .showTitlesInWidgets: .bool(true, .pane(.general))
 
         case .appTheme: .string("system", .pane(.customization)) { $0.appTheme = try $1.settingString(oneOf: ["system", "light", "dark"]) }
         case .monospacedTimestamps: .bool(true, .pane(.customization)) { $0.monospacedTimestamps = try $1.settingBool() }

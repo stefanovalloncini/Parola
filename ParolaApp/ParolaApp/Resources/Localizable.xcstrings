@@ -1,6 +1,93 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Widgets": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widgets"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widgets"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widgets"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widget"
+          }
+        }
+      }
+    },
+    "Show titles in widgets": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titel in Widgets zeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar títulos en los widgets"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les titres dans les widgets"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra i titoli nei widget"
+          }
+        }
+      }
+    },
+    "Desktop widgets show the title and first line of your newest transcript. Off, they show only its date and length.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreibtisch-Widgets zeigen Titel und erste Zeile deines neuesten Transkripts. Aus zeigen sie nur Datum und Länge."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los widgets del escritorio muestran el título y la primera línea de tu transcripción más reciente. Si lo desactivas, solo muestran su fecha y duración."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les widgets du bureau affichent le titre et la première ligne de votre dernière transcription. Désactivé, ils n’affichent que sa date et sa durée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I widget sulla scrivania mostrano il titolo e la prima riga della trascrizione più recente. Se disattivato, solo la data e la durata."
+          }
+        }
+      }
+    },
     "Compare with Previous": {
       "extractionState": "manual",
       "localizations": {

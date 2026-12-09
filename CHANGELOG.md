@@ -73,6 +73,7 @@
 - Keep only the transcript, in Settings ▸ General, deletes the audio of each new recording or file from the library a day after it's transcribed. Until then Details shows when it goes, with Keep Audio. Off by default. Audio stays when the run translated, when the transcript has no words, when Parola read part of the audio as silence or guessed the language, and for takes brought back after a crash, a recording transcribed later because a new one stopped its transcription, anything transcribed again and takes whose Auto-Export didn't finish.
 
 ### General
+- Desktop widgets: Last Transcript opens your newest transcript, Record starts a recording and shows its clock while it runs, and Today shows the words you dictated and the audio you transcribed today. Settings ▸ General can keep titles out of them.
 - A short tip points out a recent feature the first time you come across it: muting or changing the microphone and labelling markers during a recording, Copy Time, the library's grid and the speaker band. One a day at most, and none on the first day. Settings ▸ General turns tips off or shows them again.
 
 ### Command line
