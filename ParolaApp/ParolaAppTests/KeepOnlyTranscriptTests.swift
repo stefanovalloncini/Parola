@@ -816,6 +816,35 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a take a new recording stopped, transcribed once that recording is over, keeps its audio for good")
+        func takeTranscribedAfterARecordingKeepsAudio() async throws {
+            let take = try tempWAV("kot-later-take")
+            let recording = try tempWAV("kot-later-recording")
+            defer {
+                try? FileManager.default.removeItem(at: take)
+                try? FileManager.default.removeItem(at: recording)
+            }
+            try await withMocksCleared(.transcriber) {
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(segments: Self.heard))
+                let model = makeModel("later", translating: false)
+                let saved = try await model.saveTake(
+                    AppModel.untranscribedTranscript(of: take, language: nil), audio: take, title: "Earlier take (not transcribed)",
+                    source: .microphone, category: .transcription, landingAs: .salvagedTake, recovery: nil
+                ).value
+                model.installTestTake(source: .microphone, liveSource: StubSource(url: recording))
+                model.transcribeAfterRecording(saved)
+                model.endTestTake()
+
+                let transcribed = await waitUntil { (try? await model.library.load(saved.id).document.transcript.text) == "words from the run" }
+                await model.awaitLandingSteps()
+                await waitUntil { model.entriesFinishingLanding[saved.id] == nil }
+
+                #expect(transcribed)
+                #expect(model.pendingAudioRemovals[saved.id] == nil)
+                #expect(model.entriesKeepingAudio.contains(saved.id))
+            }
+        }
+
         @Test("a queued file that transcribed gets its removal; one that translated keeps its audio", arguments: [false, true])
         func queuedFile(translating: Bool) async throws {
             let wav = try tempWAV("kot-queue")
