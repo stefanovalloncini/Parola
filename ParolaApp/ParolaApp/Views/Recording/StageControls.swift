@@ -272,6 +272,7 @@ struct StageControls: View {
         .axLeaf("Stage.Button.Mark")
         .markerLabels(labels, press: markerPress)
         .morphs(as: .mark, in: glass, reduceMotion: reduceMotion)
+        .tip(.markerLabels, when: take.isCapturing && !labels.isEmpty, used: take.markerLabels.contains { $0 != nil }, arrowEdge: .top)
     }
 
     private var discardButton: some View {
@@ -386,6 +387,7 @@ struct StageControls: View {
         .accessibilityValue(Text(verbatim: TakeRemote.micState(muted: muted)))
         .axLeaf("Stage.Button.Mute")
         .morphs(as: .mute, in: glass, reduceMotion: reduceMotion)
+        .tip(.muteMicrophone, when: take.isCapturing, used: muted, arrowEdge: .top)
     }
 
     private var confirmingDiscard: Binding<Bool> {

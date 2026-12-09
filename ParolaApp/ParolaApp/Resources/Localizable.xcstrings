@@ -1,6 +1,35 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "A short note points out a new feature the first time you come across it, at most one a day.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein kurzer Hinweis zeigt dir eine neue Funktion, wenn du ihr zum ersten Mal begegnest, höchstens einer am Tag."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una nota breve señala una función nueva la primera vez que te la encuentras, como mucho una al día."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une courte note signale une nouvelle fonction la première fois que vous la croisez, une par jour au plus."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una breve nota indica una funzione nuova la prima volta che la incontri, al massimo una al giorno."
+          }
+        }
+      }
+    },
     "Add Model…": {
       "extractionState": "manual",
       "localizations": {
@@ -59,6 +88,93 @@
         }
       }
     },
+    "Change the microphone": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon wechseln"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia de micrófono"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changez de micro"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia microfono"
+          }
+        }
+      }
+    },
+    "Click the time, or press ⌃⌘C. A line's menu has Copy Timestamp.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klicke auf die Zeit oder drücke ⌃⌘C. Im Menü einer Zeile gibt es „Zeitstempel kopieren“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz clic en el tiempo o pulsa ⌃⌘C. El menú de cada línea tiene Copiar marca de tiempo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez sur le temps ou appuyez sur ⌃⌘C. Le menu d'une ligne propose Copier l'horodatage."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fai clic sul tempo o premi ⌃⌘C. Nel menu di una riga c'è Copia timestamp."
+          }
+        }
+      }
+    },
+    "Copy the time": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeitpunkt kopieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia el momento"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiez l'instant"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia il tempo"
+          }
+        }
+      }
+    },
     "Copying the model…": {
       "extractionState": "manual",
       "localizations": {
@@ -84,6 +200,93 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copia del modello…"
+          }
+        }
+      }
+    },
+    "Each comes back once more, as you come across its feature.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder erscheint noch einmal, wenn du seiner Funktion begegnest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada uno vuelve una vez más, cuando te encuentres con su función."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chacune revient une fois encore, quand vous croisez sa fonction."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ognuno torna un'altra volta, quando incontri la sua funzione."
+          }
+        }
+      }
+    },
+    "Hold Mark, or Control-click it, to pick a label from your list.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halte „Markieren“ gedrückt oder klicke bei gedrückter Ctrl-Taste darauf, um ein Etikett aus deiner Liste zu wählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsado Marcar, o haz clic en él con la tecla Control, para elegir una etiqueta de tu lista."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenez Marquer enfoncé, ou cliquez dessus en maintenant la touche Contrôle, pour choisir une étiquette de votre liste."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tieni premuto Segna, o fai Ctrl-clic su di esso, per scegliere un'etichetta dal tuo elenco."
+          }
+        }
+      }
+    },
+    "Label your markers": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marker mit Etiketten versehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pon etiquetas a tus marcadores"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Étiquetez vos marqueurs"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dai un'etichetta ai marcatori"
           }
         }
       }
@@ -204,6 +407,35 @@
         }
       }
     },
+    "Mute your microphone": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon stummschalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silencia tu micrófono"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coupez votre micro"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silenzia il microfono"
+          }
+        }
+      }
+    },
     "Parola couldn't load %@. The files in its folder may be damaged or not a WhisperKit model.": {
       "extractionState": "manual",
       "localizations": {
@@ -258,6 +490,151 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scegli una cartella che contiene un modello WhisperKit."
+          }
+        }
+      }
+    },
+    "Pick another input here without stopping. The recording stays in one file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle hier einen anderen Eingang, ohne anzuhalten. Die Aufnahme bleibt in einer Datei."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige aquí otra entrada sin detenerte. La grabación queda en un solo archivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez ici une autre entrée sans vous arrêter. L'enregistrement reste dans un seul fichier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli qui un altro ingresso senza fermarti. La registrazione resta in un solo file."
+          }
+        }
+      }
+    },
+    "Show Tips Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipps erneut anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a mostrar los consejos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réafficher les astuces"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra di nuovo i suggerimenti"
+          }
+        }
+      }
+    },
+    "Show tips": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipps anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar consejos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les astuces"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra suggerimenti"
+          }
+        }
+      }
+    },
+    "Switch between the list and a grid here. What you selected stays selected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wechsle hier zwischen Liste und Raster. Deine Auswahl bleibt erhalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia aquí entre la lista y la cuadrícula. Lo que seleccionaste sigue seleccionado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passez ici de la liste à la grille. Votre sélection reste la même."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passa qui dall'elenco alla griglia e viceversa. Ciò che hai selezionato resta selezionato."
+          }
+        }
+      }
+    },
+    "The colored band under the track shows each speaker's turns. Point at it to see a name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das farbige Band unter der Spur zeigt, wann wer spricht. Zeige darauf, um einen Namen zu sehen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La franja de color bajo la pista muestra los turnos de cada hablante. Pasa el puntero por encima para ver un nombre."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La bande colorée sous la piste montre les tours de parole de chaque intervenant. Pointez-la pour voir un nom."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fascia colorata sotto la traccia mostra i turni di ogni speaker. Passaci sopra con il puntatore per vedere il nome."
           }
         }
       }
@@ -403,6 +780,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola ha già un modello chiamato %@: rinomina la cartella e aggiungila di nuovo."
+          }
+        }
+      }
+    },
+    "The recording goes on, with silence while you're muted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme läuft weiter und bleibt still, solange das Mikrofon stumm ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación sigue, en silencio mientras el micrófono está silenciado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'enregistrement continue, en silence tant que votre micro est coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione continua, in silenzio finché il microfono è silenziato."
+          }
+        }
+      }
+    },
+    "Tips": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipps"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consejos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Astuces"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggerimenti"
+          }
+        }
+      }
+    },
+    "Tips you've seen": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereits gesehene Tipps"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consejos ya vistos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Astuces déjà vues"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggerimenti già visti"
+          }
+        }
+      }
+    },
+    "Who speaks when": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer spricht wann"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién habla y cuándo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui parle quand"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chi parla quando"
           }
         }
       }
@@ -2710,6 +3203,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Questa registrazione non ha ancora parole trascritte, quindi il suo audio è tutto ciò che contiene."
+          }
+        }
+      }
+    },
+    "Your library as cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Mediathek als Karten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu biblioteca en tarjetas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre bibliothèque en cartes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La libreria a schede"
           }
         }
       }

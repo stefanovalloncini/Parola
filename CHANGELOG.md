@@ -70,6 +70,9 @@
 - The Library can show its entries as a grid of cards: View ▸ as Grid, or the grid button beside Sort. The grid and the list share one selection, so switching keeps what you picked.
 - Delete Audio… works on several selected library rows at once. One confirmation says how many transcripts lose their audio and how much space that frees; the transcripts stay.
 
+### General
+- A short tip points out a recent feature the first time you come across it: muting or changing the microphone and labelling markers during a recording, Copy Time, the library's grid and the speaker band. One a day at most, and none on the first day. Settings ▸ General turns tips off or shows them again.
+
 ### Command line
 - `parola app transcribe --wait` says when Parola is waiting for an answer to its question, instead of sitting silent.
 - `parola --version` and `parola-mcp --version` show the build number and the commit the tool was built from as well as the version. When the Parola app on the Mac is a newer build, `parola` says so in one line on stderr (never with `--mcp`).

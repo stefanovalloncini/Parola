@@ -5,6 +5,7 @@ struct GeneralPane: View {
     @Environment(AppModel.self) private var model
     @State private var launchAtLogin = false
     @State private var launchAtLoginError: String?
+    @AppStorage(SettingKey.showTips.rawValue, store: DefaultsStore.current) private var showsTips = SettingKey.showTips.defaultBool
 
     static func showsStreamMicrophoneRow(features: FeatureSet) -> Bool {
         features.isEnabled(.micRecording) || features.isEnabled(.dictation) || features.isEnabled(.liveCaptions)
@@ -160,6 +161,18 @@ struct GeneralPane: View {
                     text: $model.customSummaryPrompt,
                     leaf: "General.TextField.CustomSummaryPrompt"
                 )
+            }
+            SettingsSection("Tips") {
+                SettingRow("Show tips",
+                           description: "A short note points out a new feature the first time you come across it, at most one a day.") {
+                    Toggle("", isOn: $showsTips).labelsHidden()
+                        .axLeaf("General.Toggle.ShowTips")
+                }
+                SettingRow("Tips you've seen",
+                           description: "Each comes back once more, as you come across its feature.") {
+                    Button("Show Tips Again") { model.showTipsAgain() }
+                        .axLeaf("General.Button.ShowTipsAgain")
+                }
             }
             ResetPaneButton(scope: .general)
         }

@@ -186,7 +186,8 @@ enum TakeRemote {
     }
 
     static func addMarker(_ model: AppModel, label: String? = nil) {
-        model.addTakeMarker(label: label)
+        guard model.addTakeMarker(label: label) != nil, label != nil else { return }
+        model.noteTipUsed(.markerLabels)
     }
 
     /// What confirms a new marker: "Marker", or "Marker · Decision" for one with a label.

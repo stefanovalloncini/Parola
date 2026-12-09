@@ -109,6 +109,7 @@ extension AppModel {
         let time = playback.playerTime.rounded()
         TranscriptPasteboard.write(Timecode.format(time), to: pasteboard)
         if playback === self.playback { fullscreenVideo.showBadge(VideoBadge(kind: .copied, time: time)) }
+        noteTipUsed(.copyTime)
     }
 
     func copyPlayheadTime() {
@@ -117,6 +118,7 @@ extension AppModel {
 
     func copyTimestamp(of segment: TranscriptSegment, pasteboard: NSPasteboard = .general) {
         TranscriptPasteboard.write(Timecode.format(segment.start), to: pasteboard)
+        noteTipUsed(.copyTime)
     }
 
     // MARK: - Chapters

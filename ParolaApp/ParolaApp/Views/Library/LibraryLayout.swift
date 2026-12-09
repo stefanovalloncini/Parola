@@ -47,6 +47,7 @@ struct LibraryLayoutPicker: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Layout")
         .axLeaf("Picker.LibraryLayout")
+        .tip(.libraryGrid, when: model.libraryLayout == .list, used: model.libraryLayout == .grid, arrowEdge: .bottom)
     }
 
     private func segment(_ layout: LibraryLayout) -> some View {

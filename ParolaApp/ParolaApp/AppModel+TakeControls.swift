@@ -29,6 +29,7 @@ extension AppModel {
         if muted {
             guard recording?.isCapturing == true, takeHasMicrophone else { return false }
             takeCaptureMute.hold()
+            noteTipUsed(.muteMicrophone)
         } else {
             takeCaptureMute.release()
         }

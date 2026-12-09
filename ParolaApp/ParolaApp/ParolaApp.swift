@@ -95,6 +95,7 @@ struct ParolaApp: App {
         WindowGroup(id: MainWindowScene.id) {
             ContentView()
                 .id(model.themeRevision)
+                .tipsWindow(model)
                 .demoPlayback()
                 .tint(DS.Color.accent)
                 .environment(model)
@@ -187,6 +188,7 @@ struct ParolaApp: App {
         // No .id(themeRevision) here: re-identifying the view would release a live window's session.
         WindowGroup("Transcript", id: EntryWindowScene.id, for: LibraryEntry.ID.self) { $entryID in
             EntryWindowView(entryID: entryID)
+                .tipsWindow(model)
                 .tint(DS.Color.accent)
                 .environment(model)
                 .serifTranscript(model.serifTranscript)

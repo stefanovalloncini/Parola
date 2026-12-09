@@ -404,6 +404,7 @@ private struct PlaybackReadout: View {
                     .contentShape(Rectangle())
                     .onTapGesture(perform: copyTime)
                     .help("Copy Time")
+                    .tip(.copyTime, when: total > 0, arrowEdge: .top)
                 Text(verbatim: " / " + length)
                     .foregroundStyle(DS.Color.secondaryText)
                     .contentShape(Rectangle())
@@ -468,6 +469,12 @@ struct ScrubberTrack: View {
 
         func height(showsSpeakers: Bool) -> CGFloat {
             hitHeight + (showsSpeakers ? 2 * Self.speakerLane : 0)
+        }
+
+        /// The speaker band's top edge at the middle of the track, where its tip points.
+        var speakerBandTop: UnitPoint {
+            let height = height(showsSpeakers: true)
+            return UnitPoint(x: 0.5, y: (height / 2 + speakerBandDrop - Self.speakerBandHeight / 2) / height)
         }
     }
 
@@ -684,6 +691,7 @@ struct ScrubberTrack: View {
         .focusable(duration > 0, interactions: .activate)
         .onKeyPress(.leftArrow) { step(by: PlaybackSkip.back.seconds) }
         .onKeyPress(.rightArrow) { step(by: PlaybackSkip.forward.seconds) }
+        .tip(.speakerBand, when: showsSpeakers, arrowEdge: .top, attachment: .point(style.speakerBandTop))
     }
 
     private func gapFractions(width: CGFloat, inset: CGFloat) -> [Double] {

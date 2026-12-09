@@ -586,6 +586,7 @@ struct StageDeviceMenu: View {
         .accessibilityLabel("Input device")
         .accessibilityValue(Text(verbatim: name))
         .axLeaf("Stage.Menu.Device")
+        .tip(.takeMicrophone, when: !take.isCountingIn && model.takeCanSwitchMicrophone, used: model.takeMicSwitch != nil, arrowEdge: .bottom)
         .task(id: take.takeID) {
             while !Task.isCancelled {
                 model.refreshTakeInputDevices()

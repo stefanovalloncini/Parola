@@ -27,7 +27,7 @@ struct SettingsTableTests {
     private static let tableKeys = [
         "useStreaming", "karaokeHighlight", "seekOnDoubleClick", "generateCardMetadata", "showAITitles", "showAISummaries",
         "customTitlePrompt", "customSummaryPrompt", "openEntriesInNewWindow", "playSoundWhenFinished",
-        "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy", "severalFilesPolicy",
+        "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy", "severalFilesPolicy", "showTips",
         "appTheme", "monospacedTimestamps", "serifTranscript", "showTranscriptTimestamps", "showTimestampMilliseconds",
         "videoCaptionSize", "videoCaptionSpeakerNames", "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON",
         "watchedFolders",
@@ -83,13 +83,14 @@ struct SettingsTableTests {
         "didMigrateSlateAccentToSage", "didKeepF5DictationKey", "didMoveToWordList", "showMenuBarExtra", "hasSeenWelcome",
         "parola.modelsStoragePath", "readAloudVoiceSpeeds", "readAloudSupertonicAcknowledged",
         "inspectorVisible", "inspectorForcedAtNarrowWidth", "sidebarFoldedByTake", "batch.exportPaneVisible", "chat.searchExpanded",
+        "tips",
     ]
 
     private static let defaultsKeys: [SettingsPaneScope: [String]] = [
         .general: [
             "useStreaming", "karaokeHighlight", "seekOnDoubleClick", "generateCardMetadata", "showAITitles", "showAISummaries",
             "customTitlePrompt", "customSummaryPrompt", "openEntriesInNewWindow", "playSoundWhenFinished",
-            "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy", "severalFilesPolicy",
+            "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy", "severalFilesPolicy", "showTips",
         ],
         .customization: [
             "appTheme", "monospacedTimestamps", "serifTranscript", "showTranscriptTimestamps", "showTimestampMilliseconds",
@@ -221,8 +222,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 193)
-        #expect(expected.count == 182)
+        #expect(Self.tableKeys.count == 194)
+        #expect(expected.count == 183)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -402,7 +403,7 @@ struct SettingsTableTests {
         "autoExportFolder", "remoteAIAcknowledged", "playbackRate",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
         "introductionComplete", "shortcutsSidebarCollapsed", "recordingPillOrigin", "dictationHUDSpots",
-        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "videoCaptionSize", "videoCaptionSpeakerNames",
+        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "videoCaptionSize", "videoCaptionSpeakerNames", "showTips",
     ]
 
     private static let fallbackWhereLaunchStoresNothing: [String: Scalar] = [
@@ -431,6 +432,7 @@ struct SettingsTableTests {
         "inspectorInsightsExpanded": .bool(false),
         "videoCaptionSize": .string("medium"),
         "videoCaptionSpeakerNames": .bool(false),
+        "showTips": .bool(true),
     ]
 
     private static func tableDefault(of key: SettingKey) -> Scalar? {

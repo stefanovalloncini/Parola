@@ -80,6 +80,7 @@ extension AppModel {
         ParolaLog.notice(.audioRecording, "switching a take's microphone")
         takeMicSwitch = TakeMicSwitch(takeID: take.takeID, target: target)
         dropTakeMicSwitchNote()
+        noteTipUsed(.takeMicrophone)
         let device = uid.isEmpty ? nil : uid
         Task { [weak self] in
             let outcome = await switcher(device)
