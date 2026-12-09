@@ -115,8 +115,10 @@ struct MicrophonePane: View {
     }
 
     /// A test host never opens the real microphone: an engine left waiting on CoreAudio there stalls every later CoreAudio call in the host.
-    static func opensPreview(environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
-        !TestHostSandbox.isTestHost(environment)
+    static func opensPreview(
+        sideEffects: Set<BootstrapSideEffect>, environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> Bool {
+        sideEffects.contains(.microphonePreview) && !TestHostSandbox.isTestHost(environment)
     }
 
     /// The input a take would open: until CoreAudio answers, the first choice, as a take with one choice opens it.
@@ -135,7 +137,7 @@ struct MicrophonePane: View {
         stopPreview()
         startError = nil
         startErrorMayBeStale = false
-        guard Self.opensPreview() else { return }
+        guard Self.opensPreview(sideEffects: model.activeSideEffects) else { return }
         let controller = MicPreviewController(deviceUID: previewDeviceUID)
         preview = controller
         Task {

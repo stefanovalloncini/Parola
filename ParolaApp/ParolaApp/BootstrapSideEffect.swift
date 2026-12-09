@@ -34,13 +34,15 @@ enum BootstrapSideEffect: Sendable, Hashable {
     case spotlight
     /// Core Audio's list of the apps on the microphone, read while a file run decodes, so a call slows the run.
     case callYield
+    /// The level meter in Settings ▸ Microphone, which opens the real input; a sandbox never does, so macOS never asks on its behalf.
+    case microphonePreview
 
     static let all: Set<BootstrapSideEffect> = [
         .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
         .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .takeHotkeys, .notifications,
         .systemSleep, .libraryPurgeOnLaunch, .dictationHistorySweep, .refreshYtDlp, .liveCaptionsTranslateRestore,
         .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
-        .capturePermissionChecks, .readAloudSystem, .spotlight, .callYield
+        .capturePermissionChecks, .readAloudSystem, .spotlight, .callYield, .microphonePreview
     ]
 
     static let testing: Set<BootstrapSideEffect> = [.automationBridge]

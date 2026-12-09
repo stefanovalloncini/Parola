@@ -95,8 +95,9 @@ struct SettingsAccessoryAlignmentTests {
 
     @Test("the Microphone pane's level preview opens the real microphone in the app, never in the test host")
     func microphonePreviewStaysShutInTheTestHost() {
-        #expect(MicrophonePane.opensPreview(environment: [:]))
-        #expect(!MicrophonePane.opensPreview(environment: ["XCTestConfigurationFilePath": ""]))
-        #expect(!MicrophonePane.opensPreview(), "this process is a test host")
+        #expect(MicrophonePane.opensPreview(sideEffects: BootstrapSideEffect.all, environment: [:]))
+        #expect(!MicrophonePane.opensPreview(sideEffects: BootstrapSideEffect.testing, environment: [:]), "a sandbox never opens the real input")
+        #expect(!MicrophonePane.opensPreview(sideEffects: BootstrapSideEffect.all, environment: ["XCTestConfigurationFilePath": ""]))
+        #expect(!MicrophonePane.opensPreview(sideEffects: BootstrapSideEffect.all), "this process is a test host")
     }
 }

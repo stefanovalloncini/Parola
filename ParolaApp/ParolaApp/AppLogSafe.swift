@@ -64,6 +64,7 @@ extension BootstrapSideEffect: LogSafe {
         case .readAloudSystem: return "readAloudSystem"
         case .spotlight: return "spotlight"
         case .callYield: return "callYield"
+        case .microphonePreview: return "microphonePreview"
         }
     }
 }
