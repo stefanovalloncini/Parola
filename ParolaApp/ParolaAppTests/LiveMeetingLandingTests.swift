@@ -137,6 +137,46 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a meeting's full pass copies the recording to Auto-Export, and Keep only the transcript waits for that copy",
+              arguments: [true, false])
+        func passCopiesTheRecording(folderTakesIt: Bool) async throws {
+            let exports = FileManager.default.temporaryDirectory
+                .appendingPathComponent("parola-pass-copy-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: exports, withIntermediateDirectories: true)
+            defer {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exports.path)
+                try? FileManager.default.removeItem(at: exports)
+            }
+            try await withMocksCleared(.transcriber) {
+                await installMockTranscriber(segments: [(0, 1, "full pass words")])
+                let model = makeModel()
+                #expect(model.setAutoExportFolder(exports))
+                model.autoExportRecording = true
+                model.removesTranscribedAudio = true
+                if !folderTakesIt { try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: exports.path) }
+                try await stopLiveTake(model, session: ScriptedLiveSession(), lines: ["live words"])
+
+                let entry = try #require(await landedEntry(model))
+                let replaced = await waitUntil { (try? await storedTexts(model, entry.id)) == ["full pass words"] }
+                await waitUntil { model.livePassStates[entry.id] == nil }
+                await model.awaitLandingSteps()
+                await waitUntil { model.entriesFinishingLanding[entry.id] == nil }
+                let copies = (try? FileManager.default.contentsOfDirectory(atPath: exports.path)) ?? []
+                let stored = try await model.library.load(entry.id)
+
+                #expect(replaced)
+                #expect(stored.document.audioURL != nil)
+                if folderTakesIt {
+                    #expect(copies.count == 1, "the recording's copy")
+                    #expect(model.pendingAudioRemovals[entry.id] != nil)
+                } else {
+                    #expect(copies.isEmpty)
+                    #expect(model.pendingAudioRemovals[entry.id] == nil)
+                    #expect(model.nonFatalWarning == AppModel.audioKeptForExportsNote(title: LibraryEntryDisplay.title(for: stored.entry)))
+                }
+            }
+        }
+
         @Test("naming a live speaker renames the lines already shown and the next one that arrives")
         func namingRenamesPastAndComingLines() async throws {
             try await withMocksCleared(.transcriber) {

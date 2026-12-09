@@ -249,6 +249,7 @@ extension AppModel {
         }
         let carried = carryLiveSpeakerNames(onto: result, from: pass)
         var landing = RunLanding.livePass(of: pass.entryID, transcript: carried.transcript, expecting: pass.snapshot)
+        landing.source = pass.source
         landing.assigning = carried.assignment
         landing.mayRemoveAudio = pass.options.task == .transcribe
         let saving = land(landing)
