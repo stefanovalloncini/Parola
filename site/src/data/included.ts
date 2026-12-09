@@ -70,6 +70,7 @@ const english: IncludedGroup[] = [
     glyph: "books",
     items: [
       "Search across every transcript",
+      "Browse it as a list or as a grid of cards",
       "Edit any line, and fix a name everywhere with find and replace",
       "Favorite lines, pins and labels",
       "Flag a moment with M, start a chapter on any line, and jump between them from a list",
@@ -154,6 +155,7 @@ const italian: IncludedGroup[] = [
     glyph: "books",
     items: [
       "Ricerca in tutte le trascrizioni",
+      "Sfogliala come elenco o come griglia di schede",
       "Modifica qualsiasi riga e correggi un nome ovunque con Trova e sostituisci",
       "Righe preferite, trascrizioni fissate in alto ed etichette",
       "Segna un momento con una bandiera (M), inizia un capitolo da qualsiasi riga e salta dall’uno all’altro da un elenco",

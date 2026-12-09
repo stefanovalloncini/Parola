@@ -20,9 +20,13 @@ struct PageListMenus {
     var show: ListMenuChoice?
     var groupsByDate: Binding<Bool>?
     var groupsByDateApplies = false
+    /// The Library's List | Grid choice; nil on a page that has one way to lay out.
+    var layout: Binding<LibraryLayout>?
 
     static func library(_ model: AppModel) -> PageListMenus {
-        PageListMenus(
+        // Read here, so the publisher that calls this redraws, and the menu's check moves, when the layout changes.
+        let layout = model.libraryLayout
+        return PageListMenus(
             sort: ListMenuChoice(
                 options: LibrarySortOrder.allCases.map { .init(id: $0.rawValue, label: LocalizedStringKey($0.label)) },
                 selected: model.librarySortOrder.rawValue,
@@ -34,7 +38,8 @@ struct PageListMenus {
                 choose: { raw in if let range = LibraryDateRangeFilter(rawValue: raw) { model.dateRangeFilter = range } }
             ),
             groupsByDate: Binding(get: { model.libraryGroupsByDate }, set: { model.libraryGroupsByDate = $0 }),
-            groupsByDateApplies: model.librarySortOrder.isChronological
+            groupsByDateApplies: model.librarySortOrder.isChronological,
+            layout: Binding(get: { layout }, set: { model.libraryLayout = $0 })
         )
     }
 
@@ -85,6 +90,16 @@ struct ListOptionsCommands: View {
     @FocusedValue(\.pageListMenus) private var menus
 
     var body: some View {
+        Section {
+            ForEach(LibraryLayout.allCases) { layout in
+                Toggle(LocalizedStringKey(layout.menuTitle), isOn: Binding(
+                    get: { menus?.layout?.wrappedValue == layout },
+                    set: { if $0 { menus?.layout?.wrappedValue = layout } }
+                ))
+                .disabled(menus?.layout == nil)
+                .axLeaf("Menu.View.As\(layout.rawValue.capitalized)")
+            }
+        }
         Menu("Sort By") {
             if let menus {
                 choices(menus.sort)

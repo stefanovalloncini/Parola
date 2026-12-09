@@ -464,7 +464,7 @@ private struct LibraryBrowseList: View, Equatable {
         let pageCount = LibraryListContent.pageCount(
             of: model.libraryEntries, category: category, person: filters.person, folder: scope
         )
-        let shelved = !showsRecentShelf ? [] : RecentShelfRules.entries(
+        let shelved = !showsRecentShelf || model.libraryLayout == .grid ? [] : RecentShelfRules.entries(
             in: computed, pageCount: pageCount, sortOrder: model.librarySortOrder, filters: filters, tiles: shelfTiles
         )
         let shelvedIDs = Set(shelved.lazy.map(\.id))
@@ -538,46 +538,77 @@ private struct LibraryBrowseList: View, Equatable {
         model.libraryReveal = nil
     }
 
+    private func rename(_ entry: LibraryEntry) {
+        renameDraft = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles)
+        renamingEntry = entry
+    }
+
+    private var folderShelf: AnyView? {
+        shelfFolders.isEmpty ? nil : AnyView(FolderShelf(folders: shelfFolders, rowLimit: 2))
+    }
+
+    private var pageTopInList: some View {
+        pageTop(showsIntake: true)
+            .padding(.top, DS.Layout.pageTopInList)
+            .padding(.bottom, DS.Spacing.regular)
+    }
+
+    @ViewBuilder
+    private func entries(proxy: ScrollViewProxy) -> some View {
+        if model.libraryLayout == .grid {
+            LibraryGrid(
+                items: rowItems,
+                selection: $selection,
+                rename: rename,
+                pendingBulkDelete: $pendingBulkDelete,
+                focus: focus,
+                title: pageTitle,
+                titleScrolledAway: $titleInToolbar,
+                drivesBand: !isCovered,
+                revealTarget: $revealTarget,
+                afterPinned: folderShelf,
+                top: pageTopInList
+            )
+        } else {
+            LibraryRowList(
+                items: rowItems,
+                selection: $selection,
+                detail: .excerpt,
+                animatesRows: animatesRows,
+                rename: rename,
+                pendingBulkDelete: $pendingBulkDelete,
+                focus: focus,
+                focusKey: .browse,
+                shelf: shelfRows,
+                titleScrolledAway: $titleInToolbar,
+                scrollToPageTop: { proxy.scrollTo(LibraryListItem.pageTopID, anchor: .top) },
+                drivesBand: !isCovered,
+                afterPinned: folderShelf,
+                top: pageTopInList
+            )
+            .background { RevealScroll(proxy: proxy, target: $revealTarget) }
+        }
+    }
+
     var body: some View {
         Group {
             if emptyKind == .none {
                 ScrollViewReader { proxy in
-                    LibraryRowList(
-                        items: rowItems,
-                        selection: $selection,
-                        detail: .excerpt,
-                        animatesRows: animatesRows,
-                        rename: { entry in
-                            renameDraft = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles)
-                            renamingEntry = entry
-                        },
-                        pendingBulkDelete: $pendingBulkDelete,
-                        focus: focus,
-                        focusKey: .browse,
-                        shelf: shelfRows,
-                        titleScrolledAway: $titleInToolbar,
-                        scrollToPageTop: { proxy.scrollTo(LibraryListItem.pageTopID, anchor: .top) },
-                        drivesBand: !isCovered,
-                        afterPinned: shelfFolders.isEmpty ? nil : AnyView(FolderShelf(folders: shelfFolders, rowLimit: 2)),
-                        top: pageTop(showsIntake: true)
-                            .padding(.top, DS.Layout.pageTopInList)
-                            .padding(.bottom, DS.Spacing.regular)
-                    )
-                    .toolbar {
-                        if !isCovered {
-                            ToolbarItem(placement: .principal) {
-                                CompactPageTitle(
-                                    title: pageTitle,
-                                    count: shownTotals.count,
-                                    isShown: $titleInToolbar,
-                                    hidden: false
-                                )
+                    entries(proxy: proxy)
+                        .toolbar {
+                            if !isCovered {
+                                ToolbarItem(placement: .principal) {
+                                    CompactPageTitle(
+                                        title: pageTitle,
+                                        count: shownTotals.count,
+                                        isShown: $titleInToolbar,
+                                        hidden: false
+                                    )
+                                }
+                                .sharedBackgroundVisibility(.hidden)
                             }
-                            .sharedBackgroundVisibility(.hidden)
                         }
-                    }
-                    .background { FailureScroll(proxy: proxy, titleScrolledAway: titleInToolbar) }
-                    .background { RevealScroll(proxy: proxy, target: $revealTarget) }
+                        .background { FailureScroll(proxy: proxy, titleScrolledAway: titleInToolbar) }
                 }
             } else {
                 VStack(spacing: 0) {
@@ -613,6 +644,11 @@ private struct LibraryBrowseList: View, Equatable {
         .onChange(of: model.libraryBundleSizesVersion) { _, _ in recomputeEntries() }
         .onChange(of: model.libraryExcerptsVersion) { _, _ in recomputeEntries() }
         .onChange(of: model.libraryGroupsByDate) { _, _ in recomputeEntries() }
+        .onChange(of: model.libraryLayout) { _, _ in
+            recomputeEntries()
+            // The new layout takes the keyboard, unless results cover the page.
+            if !isCovered { DispatchQueue.main.async { focus.wrappedValue = .browse } }
+        }
         // Skips when the version handler above already recomputed for a non-empty first scan, in the same turn.
         .onChange(of: model.libraryLoaded) { _, _ in
             guard libraryLoaded != model.libraryLoaded else { return }

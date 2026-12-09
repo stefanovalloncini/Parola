@@ -186,11 +186,13 @@ struct LibraryPageHeader: View {
         }
         if showsListControls, let model {
             sortMenu(model)
+            if fold != .filters { LibraryLayoutPicker(model: model) }
         }
         if showsFilters || showsDictationsPicker || folderPage != nil {
             LibraryHeaderMore(
                 filters: filters, folded: fold == .filters, offersShortcuts: offersShortcuts, personPage: personPage,
-                folderPage: folderPage, showsDictationsPicker: showsDictationsPicker
+                folderPage: folderPage, showsDictationsPicker: showsDictationsPicker,
+                offersLayout: fold == .filters && showsListControls
             )
         }
     }
@@ -233,6 +235,8 @@ private struct LibraryHeaderMore: View {
     let personPage: Person?
     let folderPage: LibraryFolder?
     let showsDictationsPicker: Bool
+    /// The List | Grid choice, which goes into More with the filters when the header is too narrow for it.
+    let offersLayout: Bool
 
     @Environment(AppModel.self) private var model: AppModel?
 
@@ -255,6 +259,16 @@ private struct LibraryHeaderMore: View {
         let filtersInside = folded && filters.isFiltering
         return Menu {
             Group {
+                if offersLayout, let model {
+                    Picker("Layout", selection: Binding(get: { model.libraryLayout }, set: { model.libraryLayout = $0 })) {
+                        ForEach(LibraryLayout.allCases) { layout in
+                            Label(LocalizedStringKey(layout.title), systemImage: layout.symbol).tag(layout)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .axLeaf("MenuItem.Layout")
+                    Divider()
+                }
                 if showsFilters {
                     inside
                     if offersShowShortcuts || personPage != nil || folderPage != nil || showsDictationsPicker {

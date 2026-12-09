@@ -60,6 +60,30 @@ enum LibraryDeleteRequest: Equatable {
     }
 }
 
+/// A page's Delete: a row in the selection goes at once and the selection moves on to the next; several rows become the selection and ask first, and the alert deletes it.
+@MainActor
+struct LibraryRowDeletion {
+    let model: AppModel
+    let selection: Binding<Set<LibraryEntry.ID>>
+    let pendingBulkDelete: Binding<Bool>
+    let order: () -> [LibraryEntry.ID]
+
+    func callAsFunction(_ ids: Set<LibraryEntry.ID>) {
+        switch LibraryDeleteRequest.forSelection(count: ids.count) {
+        case .none:
+            break
+        case .now:
+            if !selection.wrappedValue.isDisjoint(with: ids) {
+                selection.wrappedValue = LibrarySelectionRules.nextAfterRemoving(ids, in: order()).map { [$0] } ?? []
+            }
+            model.deleteEntries(Array(ids))
+        case .confirm:
+            selection.wrappedValue = ids
+            pendingBulkDelete.wrappedValue = true
+        }
+    }
+}
+
 extension FocusedValues {
     @Entry var libraryRows: LibraryRowsTarget?
 }

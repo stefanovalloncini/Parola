@@ -64,6 +64,7 @@
 - Copy Timestamp, in a line's menu after Copy Segment, copies the time the line starts.
 
 ### Library
+- The Library can show its entries as a grid of cards: View ▸ as Grid, or the grid button beside Sort. The grid and the list share one selection, so switching keeps what you picked.
 - Delete Audio… works on several selected library rows at once. One confirmation says how many transcripts lose their audio and how much space that frees; the transcripts stay.
 
 ### Command line

@@ -397,36 +397,28 @@ struct LibraryRowList<Top: View>: View {
         delete(Set(LibraryRowsTarget.selectedEntries(selection, in: items, shelf: shelf).map(\.id)))
     }
 
-    /// Several rows ask first, and the alert deletes the selection, so they become it.
     private func delete(_ ids: Set<LibraryEntry.ID>) {
-        switch LibraryDeleteRequest.forSelection(count: ids.count) {
-        case .none:
-            break
-        case .now:
-            if selection.isDisjoint(with: ids) {
-                selection.subtract(ids)
-            } else {
-                let order = LibraryListItem.entryOrder(of: items, shelf: shelf.map(\.id))
-                selection = LibrarySelectionRules.nextAfterRemoving(ids, in: order).map { [$0] } ?? []
-            }
-            model.deleteEntries(Array(ids))
-        case .confirm:
-            selection = ids
-            pendingBulkDelete = true
+        let deletion = LibraryRowDeletion(model: model, selection: $selection, pendingBulkDelete: $pendingBulkDelete) {
+            LibraryListItem.entryOrder(of: items, shelf: shelf.map(\.id))
         }
+        deletion(ids)
     }
 }
 
 /// A date group's title, on the gutter the rows' badges start on; the list pins it under the toolbar while its group scrolls.
 struct LibraryGroupHeader: View {
     let title: String
+    var leading = DS.Spacing.small - EntryRowMetrics.selectionBleed
+    /// The grid's cards carry no gap of their own above them, so its titles keep one.
+    var bottom: CGFloat = 0
 
-    /// 24 above and none below, so a title belongs to the rows under it; the page colour behind it, its 8 pt lead included, lets the next title push it away.
+    /// 24 above, so a title belongs to the rows under it; the page colour behind it, its 8 pt lead included, lets the next title push it away.
     var body: some View {
         SectionCaption(Text(verbatim: title))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, DS.Spacing.large)
-            .padding(.leading, DS.Spacing.small - EntryRowMetrics.selectionBleed)
+            .padding(.bottom, bottom)
+            .padding(.leading, leading)
             .background(DS.Palette.page)
     }
 }

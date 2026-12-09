@@ -217,6 +217,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case autostartSummary
     case libraryGroupsByDate
     case librarySortOrder
+    case libraryLayout
     case lastRecordSource
     case queueSaveToFolder
     case shortcutsSidebarCollapsed
@@ -539,6 +540,8 @@ extension SettingKey {
         case .libraryGroupsByDate: .bool(true, .noPane) { $0.libraryGroupsByDate = try $1.settingBool() }
         case .librarySortOrder:
             .string(LibrarySortOrder.newest.rawValue, .noPane) { $0.librarySortOrder = try $1.settingChoice(LibrarySortOrder.self) }
+        case .libraryLayout:
+            .string(LibraryLayout.list.rawValue, .noPane) { $0.libraryLayout = try $1.settingChoice(LibraryLayout.self) }
         case .lastRecordSource: .string(AppModel.RecordSource.microphone.rawValue, .noPane)
         case .queueSaveToFolder: .string("", .noPane)
         case .shortcutsSidebarCollapsed: .owner(.noPane)

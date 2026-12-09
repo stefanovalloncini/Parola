@@ -1976,6 +1976,7 @@ final class AppModel {
         self.openEntriesInNewWindow = defaults.bool(.openEntriesInNewWindow)
         self.libraryGroupsByDate = defaults.bool(.libraryGroupsByDate)
         self.librarySortOrder = LibrarySortOrder(rawValue: defaults.string(.librarySortOrder)) ?? .newest
+        self.libraryLayout = LibraryLayout(rawValue: defaults.string(.libraryLayout)) ?? .list
         self.lastRecordSource = RecordSource(rawValue: defaults.string(.lastRecordSource)) ?? .microphone
         self.queueSaveToFolder = UUID(uuidString: defaults.string(.queueSaveToFolder))
         introduction.reloadFromDefaults()
@@ -2714,6 +2715,7 @@ final class AppModel {
         }
     }
     var libraryGroupsByDate: Bool = SettingKey.libraryGroupsByDate.defaultBool { didSet { defaults.set(libraryGroupsByDate, for: .libraryGroupsByDate) } }
+    var libraryLayout: LibraryLayout = .list { didSet { defaults.set(libraryLayout.rawValue, for: .libraryLayout) } }
     /// The empty library's Microphone | System Audio choice.
     var lastRecordSource: RecordSource = .microphone { didSet { defaults.set(lastRecordSource.rawValue, for: .lastRecordSource) } }
     var queueSaveToFolder: UUID? { didSet { defaults.set(queueSaveToFolder?.uuidString ?? "", for: .queueSaveToFolder) } }

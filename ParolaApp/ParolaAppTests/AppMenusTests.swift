@@ -50,6 +50,17 @@ struct AppMenusTests {
         #expect(plain == plainNewMenu + ["New Folder…", "Open Recent", "Save As Parola Document…"])
     }
 
+    @Test("View offers as List and as Grid in a group of their own above Sort By, without keys, dimmed until the Library's list is in front")
+    func viewMenuOffersTheLibraryLayouts() {
+        let menu = items(ListOptionsCommands())
+        let titles = menu.map { $0.isSeparatorItem ? "—" : $0.title }
+        #expect(titles == ["—", "as List", "as Grid", "—", "Sort By", "Show"], "\(titles)")
+        for item in menu.filter({ $0.title.hasPrefix("as ") }) {
+            #expect(item.keyEquivalent.isEmpty, "⌘1 and ⌘2 belong to View ▸ Go: \(item.title) \(item.keyEquivalent)")
+            #expect(!item.isEnabled, "\(item.title) with no library in front")
+        }
+    }
+
     @Test("File and the + menu offer Add to Queue…, and each way in takes the same key in both")
     func fileMenuSharesTheNewMenuKeys() {
         let model = makeModel("file-menu-keys")

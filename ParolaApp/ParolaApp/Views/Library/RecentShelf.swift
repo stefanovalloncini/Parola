@@ -44,6 +44,9 @@ struct RecentTile: View {
     let rename: (LibraryEntry) -> Void
     let delete: (Set<LibraryEntry.ID>) -> Void
     let select: () -> Void
+    /// The page's selection, which the card's menu acts on while the card is part of it; the shelf's tiles act on themselves.
+    var selection: Binding<Set<LibraryEntry.ID>>?
+    var identifierPrefix = "library.shelf."
 
     // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".
     @Environment(AppModel.self) private var model: AppModel?
@@ -107,7 +110,7 @@ struct RecentTile: View {
             )
             .contextMenu {
                 if let model {
-                    LibraryRowMenu(model: model, entries: [row.entry], rename: rename, delete: delete)
+                    RecentTileMenu(model: model, entry: row.entry, selection: selection, rename: rename, delete: delete)
                 }
             }
             .draggable(containerItemID: row.id)
@@ -116,8 +119,15 @@ struct RecentTile: View {
             .accessibilityLabel(Text(verbatim: LibraryRowFormat.spokenLabel(for: row, detail: [row.excerpt ?? ""])))
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { select() }
-            .modifier(LibraryRowAccessibility(model: model, entry: row.entry, menuEntries: { [row.entry] }, rename: rename, delete: delete))
-            .accessibilityIdentifier("library.shelf.\(row.id)")
+            .modifier(LibraryRowAccessibility(
+                model: model, entry: row.entry, menuEntries: { menuEntries(in: model) }, rename: rename, delete: delete
+            ))
+            .accessibilityIdentifier("\(identifierPrefix)\(row.id)")
+    }
+
+    private func menuEntries(in model: AppModel?) -> [LibraryEntry] {
+        guard let selection, let model else { return [row.entry] }
+        return LibraryRowsTarget.menuEntries(for: row.entry, selection: selection.wrappedValue, in: model.libraryEntries)
     }
 
     private var content: some View {
@@ -177,5 +187,21 @@ struct RecentTile: View {
     private var excerpt: String {
         if let excerpt = row.excerpt, !excerpt.isEmpty { return excerpt }
         return row.takeState?.hintsTranscribing == true ? String(localized: "Open it to transcribe.") : " "
+    }
+}
+
+/// Reads the selection in its own body, so a card that skipped a redraw still offers the menu for what is selected now.
+private struct RecentTileMenu: View {
+    let model: AppModel
+    let entry: LibraryEntry
+    let selection: Binding<Set<LibraryEntry.ID>>?
+    let rename: (LibraryEntry) -> Void
+    let delete: (Set<LibraryEntry.ID>) -> Void
+
+    var body: some View {
+        let entries = selection.map {
+            LibraryRowsTarget.menuEntries(for: entry, selection: $0.wrappedValue, in: model.libraryEntries)
+        } ?? [entry]
+        LibraryRowMenu(model: model, entries: entries, rename: rename, delete: delete)
     }
 }
