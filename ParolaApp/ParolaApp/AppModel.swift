@@ -94,6 +94,8 @@ final class AppModel {
         var startedAsMeeting = false
         /// Fixed when Record is pressed: the take records no live text and its Stop saves the audio without a transcript.
         var savesAudioOnly = false
+        /// Set as its live text starts: the stream writes what was said rather than an English translation of it.
+        var transcribesLive = false
     }
 
     /// What a take's session holds for its entry: the name it showed, a title the user typed, and the moments they marked.
@@ -1164,6 +1166,8 @@ final class AppModel {
     @ObservationIgnored var lastSavedBatchQueue: [SavedQueueJob]?
     /// The model the running job reads, which a conversation picks for itself, for the download notice.
     @ObservationIgnored var batchRunModel: String?
+    /// Jobs whose run transcribes rather than translates, as their input was chosen: only those may lose their audio.
+    @ObservationIgnored var batchJobsTranscribing: Set<BatchJob.ID> = []
 
     var exportPresets: [ExportPreset] = ExportPreset.builtIns { didSet { saveExportPresets() } }
     var batchExportPresetIDs: [UUID] = [] { didSet { writeJSON(batchExportPresetIDs, for: .batchExportPresets) } }
@@ -4134,12 +4138,12 @@ final class AppModel {
                 }
                 modelResidency.sessionRunBegan()
                 defer { modelResidency.sessionRunEnded() }
+                let options = makeOptions(
+                    task: task, model: settings.model, language: settings.language, detectsSpeakers: settings.detectsSpeakers, cloud: cloud
+                )
                 let result = try await session.transcribe(
                     source: FileAudioSource(url: fileURL),
-                    options: makeOptions(
-                        task: task, model: settings.model, language: settings.language, detectsSpeakers: settings.detectsSpeakers,
-                        cloud: cloud
-                    ),
+                    options: options,
                     downloadProgress: makeDownloadProgressHandler(for: settings.model),
                     partialHandler: makeFilePartialHandler(runToken: runToken),
                     progressHandler: makeFileProgressHandler(runToken: runToken),
@@ -4171,7 +4175,7 @@ final class AppModel {
                     fileTranscribeStage = nil
                     leaveRunPhase()
                     letGoOfRunMedia(fileURL)
-                    landVisibleArrivalOutOfSight(arrival, processed)
+                    landVisibleArrivalOutOfSight(arrival, processed, transcribed: options.task == .transcribe)
                     retireFileRun(runToken)
                     if !Task.isCancelled { self.fileTranscribeTask = nil }
                     return
@@ -4208,7 +4212,7 @@ final class AppModel {
                     folderID: arrival == nil ? takeIntakeFolder(fetchedLink?.link.absoluteString ?? Self.intakeKey(fileURL)) : nil,
                     consumesAudio: ownedDownload != nil,
                     watchedOptions: arrival.map { watchedOptions(for: $0) },
-                    mayRemoveAudio: true
+                    mayRemoveAudio: options.task == .transcribe
                 )
                 let entry = land(finished)
                 fileRunLanding = FileRunLanding(runToken: runToken, text: processed.text, entry: entry)
@@ -5954,13 +5958,14 @@ final class AppModel {
         beginLiveText()
         liveVoiceActive = false
         beginTakeArming(.preparingModel(name: modelName, download: nil), take: take, streaming: true)
+        let opts = currentOptions(for: take.source.entrySource)
         take.captureRequested = true
+        take.transcribesLive = opts.task == .transcribe
         take.recovery = beginRecordingRecovery()
         take.recoveryStartedAt = recordingRecoveryStartedAt
         activeTake = take
         startRecordingWatch(checkpoints: true)
 
-        let opts = currentOptions(for: take.source.entrySource)
         let progress = makeTakeDownloadProgressHandler(for: modelName, take: take.id)
         let config = mediaSessionConfig(allowMute: true)
 
@@ -6309,7 +6314,7 @@ final class AppModel {
             recovery: recovery,
             take: take?.id,
             annotations: given,
-            mayRemoveAudio: note == nil
+            mayRemoveAudio: note == nil && take?.transcribesLive == true
         )
         Task {
             _ = try? await saving.value
@@ -6657,8 +6662,10 @@ final class AppModel {
             // A take stopped before its run began, by a quit say, goes straight to its save.
             try Task.checkCancellation()
             let handlers = take.map { makeTakeHandlers(run: run, takeID: $0) } ?? TranscribeHandlers()
+            let options = currentOptions(for: source)
+            let transcribesWhole = mayRemoveAudio && options.task == .transcribe
             let transcribed = try await transcribeTakeAudio(
-                url: url, engineFile: &engineFile, source: source, options: currentOptions(for: source), handlers: handlers
+                url: url, engineFile: &engineFile, source: source, options: options, handlers: handlers
             )
             let placed = await placeKeptLiveNames(liveNames, onto: transcribed)
             let processed = placed.transcript
@@ -6678,7 +6685,7 @@ final class AppModel {
             guard take.map({ stageShows($0) }) ?? true else {
                 saveTake(
                     processed, audio: url, title: title, source: source, category: category, landingAs: .backgroundTake,
-                    recovery: recovery, take: take, annotations: annotations, mayRemoveAudio: mayRemoveAudio, onSaved: linkNames
+                    recovery: recovery, take: take, annotations: annotations, mayRemoveAudio: transcribesWhole, onSaved: linkNames
                 )
                 resolveRecordingOutcome(.success(processed.text), take: take)
                 return
@@ -6694,7 +6701,7 @@ final class AppModel {
             if route == .recording { showLandedTake() }
             saveTake(
                 processed, audio: url, title: title, source: source, category: category, landingAs: .recording,
-                recovery: recovery, take: take, annotations: annotations, mayRemoveAudio: mayRemoveAudio, onSaved: linkNames
+                recovery: recovery, take: take, annotations: annotations, mayRemoveAudio: transcribesWhole, onSaved: linkNames
             )
             resolveRecordingOutcome(.success(processed.text), take: take)
         } catch {

@@ -98,8 +98,9 @@ extension AppModel {
     }
 
     /// The one way an entry loses its audio: an unsaved edit is saved first, and its playback stops before the file goes. Nil once it is gone, else why it stayed.
-    func removeAudio(of id: LibraryEntry.ID) async -> String? {
-        if selectedEntryID == id, !(await flushPendingTranscriptSave()) {
+    /// Without `flushing`, nothing suspends before the store's delete, for a caller that has just made sure no edit waits.
+    func removeAudio(of id: LibraryEntry.ID, flushing: Bool = true) async -> String? {
+        if flushing, selectedEntryID == id, !(await flushPendingTranscriptSave()) {
             return String(localized: "Parola couldn't save your last change, so the audio was kept.")
         }
         if let reason = audioDeletionBlocker(for: id) { return reason }

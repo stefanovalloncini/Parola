@@ -16,11 +16,12 @@ struct KeepOnlyTranscriptTests {
     private static let day: TimeInterval = 24 * 60 * 60
 
     private func makeModel(
-        _ label: String, clock: WallClock, library: URL? = nil, defaults: UserDefaults? = nil
+        _ label: String, clock: WallClock, library: URL? = nil, defaults: UserDefaults? = nil,
+        ticking: any Clock<Duration> = ContinuousClock()
     ) -> AppModel {
         let model = AppModel(bootstrap: AppBootstrap(
             mode: .test, library: library ?? makeTempLibraryURL("kot-\(label)"), defaultsOverride: defaults ?? temporaryDefaults(),
-            sideEffects: [], filePicker: TestFilePicker(), enabledFeaturesOverride: Set(ParolaFeature.allCases)
+            sideEffects: [], filePicker: TestFilePicker(), clock: ticking, enabledFeaturesOverride: Set(ParolaFeature.allCases)
         ))
         model.playSoundWhenFinished = false
         model.cardMetadataOperation = { _ in CardMetadata(title: "Titled", summary: "Summed up.") }
@@ -325,22 +326,54 @@ struct KeepOnlyTranscriptTests {
         #expect(audioFiles(in: entry) == ["audio.wav"])
     }
 
-    @Test("a transcript with no words keeps its audio: a run that heard nothing, or lines of nothing but spaces")
-    func wordlessTranscriptKeepsAudio() async throws {
+    @Test("a transcript that can't stand in for its audio keeps it: no words, audio read as silence, a guessed language")
+    func transcriptThatCantStandInKeepsAudio() async throws {
         let clock = WallClock()
         let model = makeModel("wordless", clock: clock)
         model.removesTranscribedAudio = true
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
+        var silenced = words()
+        silenced.skippedAudio = SkippedAudio(seconds: 42, places: 1)
+        var guessed = words()
+        guessed.languageDetection = .assumed("en")
 
         let heardNothing = try await land(model, audio: audio, transcript: Transcript(segments: [], language: "en", modelName: "stub"))
         let blank = try await land(model, audio: audio, transcript: words("   "))
+        let readAsSilence = try await land(model, audio: audio, transcript: silenced)
+        let languageGuessed = try await land(model, audio: audio, transcript: guessed)
         let scheduled = model.pendingAudioRemovals
         await sweep(model, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
 
         #expect(scheduled.isEmpty)
-        #expect(audioFiles(in: heardNothing) == ["audio.m4a"])
-        #expect(audioFiles(in: blank) == ["audio.m4a"])
+        for entry in [heardNothing, blank, readAsSilence, languageGuessed] {
+            #expect(audioFiles(in: entry) == ["audio.m4a"])
+        }
+    }
+
+    @Test("the same look is taken again when the day is over: a transcript that no longer stands in for its audio keeps it")
+    func transcriptThatStopsStandingInKeepsAudio() async throws {
+        let clock = WallClock()
+        let model = makeModel("no-longer", clock: clock)
+        model.removesTranscribedAudio = true
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let silenced = try await land(model, audio: audio)
+        let guessed = try await land(model, audio: audio)
+        let scheduled = model.pendingAudioRemovals.keys.sorted()
+
+        var readAsSilence = words()
+        readAsSilence.skippedAudio = SkippedAudio(seconds: 3, places: 2)
+        try await model.library.updateTranscript(readAsSilence, for: silenced.id)
+        var languageGuessed = words()
+        languageGuessed.languageDetection = .assumed("en")
+        try await model.library.updateTranscript(languageGuessed, for: guessed.id)
+        await sweep(model, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
+
+        #expect(scheduled == [silenced.id, guessed.id].sorted())
+        #expect(audioFiles(in: silenced) == ["audio.m4a"])
+        #expect(audioFiles(in: guessed) == ["audio.m4a"])
+        #expect(model.pendingAudioRemovals.isEmpty)
     }
 
     @Test("a mic track the take couldn't fold in, or one handed to the entry later, keeps the entry's audio, even while it is on its way")
@@ -520,6 +553,99 @@ struct KeepOnlyTranscriptTests {
         #expect(audioFiles(in: entry) == ["audio.m4a"])
     }
 
+    @Test("a Keep the disk wouldn't take still holds at the next launch: the list it couldn't bring up to date is dropped, not read")
+    func keepThatCouldNotBeSavedHolds() async throws {
+        let clock = WallClock()
+        let library = makeTempLibraryURL("kot-unsaved-keep")
+        let defaults = temporaryDefaults()
+        let audio = try makeAudio()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: library.path)
+            try? FileManager.default.removeItem(at: audio)
+        }
+        let first = makeModel("unsaved-keep", clock: clock, library: library, defaults: defaults)
+        first.removesTranscribedAudio = true
+        let kept = try await land(first, audio: audio)
+        let listed = try Data(contentsOf: first.audioRemovalsFileURL)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: library.path)
+        first.keepAudio(of: kept.id)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: library.path)
+        let leftOnDisk = try Data(contentsOf: first.audioRemovalsFileURL)
+        let unsure = defaults.bool(forKey: AppModel.audioRemovalsUnsureKey)
+
+        let next = makeModel("unsaved-keep", clock: clock, library: library, defaults: defaults)
+        await next.refreshLibraryAndWait()
+        let loaded = next.pendingAudioRemovals
+        await sweep(next, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
+
+        #expect(leftOnDisk == listed, "the disk still names the audio that was kept")
+        #expect(unsure)
+        #expect(loaded.isEmpty)
+        #expect(audioFiles(in: kept) == ["audio.m4a"])
+        #expect(!FileManager.default.fileExists(atPath: next.audioRemovalsFileURL.path))
+        #expect(!defaults.bool(forKey: AppModel.audioRemovalsUnsureKey))
+        withExtendedLifetime(first) {}
+    }
+
+    @Test("a library brought back from a backup keeps the audio it brings back, though its list still names that audio")
+    func restoredLibraryKeepsAudio() async throws {
+        let clock = WallClock()
+        let library = makeTempLibraryURL("kot-restore")
+        let defaults = temporaryDefaults()
+        let audio = try makeAudio()
+        let backup = FileManager.default.temporaryDirectory.appendingPathComponent("parola-kot-backup-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: audio)
+            try? FileManager.default.removeItem(at: backup)
+        }
+        let first = makeModel("restore", clock: clock, library: library, defaults: defaults)
+        first.removesTranscribedAudio = true
+        let entry = try await land(first, audio: audio)
+        try FileManager.default.copyItem(at: library, to: backup)
+        await sweep(first, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
+        let goneOnItsDay = audioFiles(in: entry).isEmpty
+
+        try FileManager.default.removeItem(at: library)
+        try FileManager.default.copyItem(at: backup, to: library)
+        let next = makeModel("restore", clock: clock, library: library, defaults: defaults)
+        await next.refreshLibraryAndWait()
+        let listedAgain = next.pendingAudioRemovals[entry.id] != nil
+        await sweep(next, at: clock.now, clock: clock)
+
+        #expect(goneOnItsDay)
+        #expect(listedAgain, "the restored list names the restored audio")
+        #expect(audioFiles(in: entry) == ["audio.m4a"])
+        #expect(next.pendingAudioRemovals.isEmpty)
+        withExtendedLifetime(first) {}
+    }
+
+    @Test("an edit not yet saved makes a due removal wait, so nothing suspends between the last look and the delete")
+    func unsavedEditMakesTheRemovalWait() async throws {
+        let clock = WallClock()
+        let model = makeModel("edit", clock: clock, ticking: TestClock())
+        model.removesTranscribedAudio = true
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let entry = try await land(model, audio: audio)
+        _ = try await model.openEntry(entry.id)
+        model.transcript?.segments[0].text = "kept words, edited"
+        model.persistCurrentTranscriptIfLoaded()
+
+        await sweep(model, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
+        let whileEditing = audioFiles(in: entry)
+        let stillWaiting = model.pendingAudioRemovals[entry.id] != nil
+        let saved = await model.flushPendingTranscriptSave()
+        await model.sweepAudioRemovals()
+        let stored = try await model.library.load(entry.id).document.transcript
+
+        #expect(whileEditing == ["audio.m4a"])
+        #expect(stillWaiting)
+        #expect(saved)
+        #expect(audioFiles(in: entry).isEmpty)
+        #expect(stored.text == "kept words, edited")
+    }
+
     @MainActor
     private final class HeldMicTrack {
         private(set) var isHolding = false
@@ -547,5 +673,102 @@ struct KeepOnlyTranscriptTests {
         ascii("data"); le32(UInt32(frames * 2))
         data.append(Data(count: frames * 2))
         return data
+    }
+}
+
+extension TranscriberMockSuites {
+    @MainActor
+    @Suite("Keeping only the transcript of real runs", .serialized)
+    struct KeepOnlyTranscriptRunTests {
+        private static let heard = [TranscriptSegmentSeed(start: 0, end: 1, text: "words from the run")]
+
+        private func makeModel(_ label: String, translating: Bool) -> AppModel {
+            let model = AppModel(bootstrap: AppBootstrap(
+                mode: .test, library: makeTempLibraryURL("kot-run-\(label)"), defaultsOverride: temporaryDefaults(),
+                sideEffects: [], filePicker: TestFilePicker(), enabledFeaturesOverride: Set(ParolaFeature.allCases)
+            ))
+            model.recordingCountInSeconds = 0
+            model.freeDiskSpaceProvider = { 50_000_000_000 }
+            model.cardMetadataOperation = { _ in nil }
+            model.playSoundWhenFinished = false
+            model.selectedModel = "openai_whisper-tiny"
+            model.translate = translating
+            model.removesTranscribedAudio = true
+            return model
+        }
+
+        /// Whether the entry the run landed waits for its removal, once its landing steps are over.
+        private func scheduled(_ model: AppModel) async throws -> Bool {
+            let entry = try #require(await landedEntry(model, timeoutMs: 15_000))
+            await model.awaitLandingSteps()
+            await waitUntil { model.entriesFinishingLanding[entry.id] == nil }
+            return model.pendingAudioRemovals[entry.id] != nil
+        }
+
+        @Test("a file run that transcribed gets its removal; one that translated keeps its audio", arguments: [false, true])
+        func fileRun(translating: Bool) async throws {
+            let wav = try tempWAV("kot-file")
+            defer { try? FileManager.default.removeItem(at: wav) }
+            try await withMocksCleared(.transcriber) {
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(segments: Self.heard))
+                let model = makeModel("file-\(translating)", translating: translating)
+
+                model.transcribe(fileURL: wav)
+
+                let waits = try await scheduled(model)
+                #expect(waits == !translating)
+            }
+        }
+
+        @Test("a recorded take that transcribed gets its removal; one that translated keeps its audio", arguments: [false, true])
+        func recordedTake(translating: Bool) async throws {
+            let wav = try tempWAV("kot-take")
+            defer { try? FileManager.default.removeItem(at: wav) }
+            try await withMocksCleared(.transcriber) {
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(segments: Self.heard))
+                let model = makeModel("take-\(translating)", translating: translating)
+
+                recordAndStop(model, audio: wav, seconds: 1)
+
+                let waits = try await scheduled(model)
+                #expect(waits == !translating)
+            }
+        }
+
+        @Test("a live take whose live text transcribed gets its removal; one that translated keeps its audio", arguments: [false, true])
+        func liveTake(translating: Bool) async throws {
+            let wav = try makeTakeWAV("kot-live", seconds: 1)
+            defer { try? FileManager.default.removeItem(at: wav) }
+            try await withMocksCleared([.audioSource, .streaming]) {
+                MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
+                    segments: Self.heard, partials: ["words"], delayMs: 100, recordedAudio: wav
+                ))
+                let model = makeModel("live-\(translating)", translating: translating)
+                model.useStreaming = true
+                model.startRecording(source: .microphone)
+                let recording = await waitUntil(timeoutMs: 30_000) { model.recording?.state == .recording }
+                try #require(recording)
+
+                model.stopRecordingAndTranscribe()
+
+                let waits = try await scheduled(model)
+                #expect(waits == !translating)
+            }
+        }
+
+        @Test("a queued file that transcribed gets its removal; one that translated keeps its audio", arguments: [false, true])
+        func queuedFile(translating: Bool) async throws {
+            let wav = try tempWAV("kot-queue")
+            defer { try? FileManager.default.removeItem(at: wav) }
+            try await withMocksCleared(.transcriber) {
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(segments: Self.heard))
+                let model = makeModel("queue-\(translating)", translating: translating)
+
+                model.addBatchFiles([wav])
+
+                let waits = try await scheduled(model)
+                #expect(waits == !translating)
+            }
+        }
     }
 }

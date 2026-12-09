@@ -79,9 +79,16 @@ extension AppModel {
         addBatchJobs(jobs)
     }
 
+    func batchJobInput(for job: BatchJob, options queued: TranscriptionOptions) async throws -> BatchJobInput {
+        batchJobsTranscribing.remove(job.id)
+        let input = try await chooseBatchJobInput(for: job, options: queued)
+        if input.options.task == .transcribe { batchJobsTranscribing.insert(job.id) }
+        return input
+    }
+
     /// A re-run of a meeting's stereo take labels your side and reads the engine's mono mix, as the single Transcribe Again does.
     /// A file queued with its own choices runs on this Mac, in its own language.
-    func batchJobInput(for job: BatchJob, options queued: TranscriptionOptions) async throws -> BatchJobInput {
+    private func chooseBatchJobInput(for job: BatchJob, options queued: TranscriptionOptions) async throws -> BatchJobInput {
         let choices = job.tracks == nil && batchReruns[job.id] == nil ? batchJobChoices[job.id] : nil
         if job.tracks == nil, batchReruns[job.id] == nil, choices == nil, let cloud = batchCloudTarget(for: job.id) {
             let options = makeOptions(

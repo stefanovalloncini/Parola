@@ -8,6 +8,13 @@ struct PendingAudioRemoval: Codable, Equatable, Sendable {
     /// The audio as it was when the transcript landed: a mic track folded in or a replaced file changes it, and then it stays.
     let audioFilename: String
     let audioBytes: Int64
+    /// The file's number on its disk: a copy brought back from a backup gets a new one, so restored audio stays.
+    let audioFileNumber: UInt64
+}
+
+struct AudioFileStamp: Equatable, Sendable {
+    let bytes: Int64
+    let fileNumber: UInt64
 }
 
 enum AudioRemovalVerdict: Equatable, Sendable {
@@ -22,6 +29,8 @@ extension AppModel {
     nonisolated static let audioRemovalGrace: TimeInterval = 24 * 60 * 60
     /// How soon a due removal looks again at an entry that is playing or still in use.
     nonisolated static let audioRemovalRetry: TimeInterval = 10 * 60
+    /// Set when the list on disk may still name an audio something here kept: the next launch drops the list instead of reading it.
+    nonisolated static let audioRemovalsUnsureKey = "audioRemovalsListUnsure"
 
     var audioRemovalsFileURL: URL {
         library.libraryURL.appendingPathComponent("audio-removals.json")
@@ -67,8 +76,19 @@ extension AppModel {
         batch.problem == nil && batch.results.allSatisfy { $0.error == nil }
     }
 
-    nonisolated static func hasWords(_ transcript: Transcript) -> Bool {
-        transcript.segments.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// A transcript that can take its audio's place: it has words, no stretch of the audio was read as silence, and its language wasn't a guess.
+    nonisolated static func standsInForAudio(_ transcript: Transcript) -> Bool {
+        transcript.skippedAudio == nil && transcript.languageDetection?.isAssumed != true
+            && transcript.segments.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    nonisolated static func audioFileStamp(_ file: URL) async -> AudioFileStamp? {
+        try? await offMainIO {
+            let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+            guard let bytes = (attributes[.size] as? NSNumber)?.int64Value, bytes > 0,
+                  let number = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value else { return nil }
+            return AudioFileStamp(bytes: bytes, fileNumber: number)
+        }
     }
 
     /// Rules that would write a landing's transcript into an Auto-Export folder that isn't chosen: `exportTranscript` skips them and returns nothing.
@@ -82,9 +102,9 @@ extension AppModel {
         return !planned.isEmpty
     }
 
-    /// The whole rule: a new entry this launch's landing added, from a run's whole transcript of its own audio, whose stored
-    /// transcript has words and whose landing steps all wrote, with nothing else on the entry, loses its audio a day later.
-    /// Everything else keeps it.
+    /// The whole rule: a new entry this launch's landing added, from a run that transcribed the whole of its own audio, whose stored
+    /// transcript stands in for the audio and whose landing steps all wrote, with nothing else on the entry, loses its audio a day
+    /// later. Everything else keeps it.
     func settleAudio(of entry: LibraryEntry, after landing: RunLanding, exportsWrote: Bool) async {
         guard landing.mayRemoveAudio, removesTranscribedAudio, entriesLandedThisLaunch.contains(entry.id) else { return }
         guard exportsWrote else {
@@ -96,21 +116,18 @@ extension AppModel {
         guard entriesFinishingLanding[entry.id] == nil else { return }
         guard let loaded = try? await library.load(entry.id), let name = loaded.entry.manifest.audioFilename,
               !name.isEmpty else { return }
-        let bytes = await Self.fileBytes(loaded.entry.bundleURL.appendingPathComponent(name))
+        let stamp = await Self.audioFileStamp(loaded.entry.bundleURL.appendingPathComponent(name))
         guard removesTranscribedAudio, !entriesKeepingAudio.contains(entry.id), entriesFinishingLanding[entry.id] == nil,
-              loaded.entry.deletedAt == nil, loaded.entry.audioDeletedAt == nil, bytes > 0 else { return }
-        guard Self.hasWords(loaded.document.transcript), micTrackRecords[entry.id] == nil, micTracksArriving[entry.id] == nil else {
+              loaded.entry.deletedAt == nil, loaded.entry.audioDeletedAt == nil, let stamp else { return }
+        guard Self.standsInForAudio(loaded.document.transcript), micTrackRecords[entry.id] == nil, micTracksArriving[entry.id] == nil else {
             keepAudio(of: entry.id)
             return
         }
         pendingAudioRemovals[entry.id] = PendingAudioRemoval(
             entryID: entry.id, dueAt: audioRemovalNow().addingTimeInterval(Self.audioRemovalGrace),
-            audioFilename: name, audioBytes: bytes
+            audioFilename: name, audioBytes: stamp.bytes, audioFileNumber: stamp.fileNumber
         )
-        guard savePendingAudioRemovals() else {
-            pendingAudioRemovals[entry.id] = nil
-            return
-        }
+        guard savePendingAudioRemovals() else { return }
         armAudioRemovalTimer()
     }
 
@@ -127,27 +144,40 @@ extension AppModel {
 
     // MARK: - Across a quit
 
-    /// With the switch off, what an earlier launch left waiting is dropped and its audio stays.
+    /// With the switch off, or a list an earlier launch couldn't bring up to date, what it left waiting is dropped and its audio stays.
     func loadPendingAudioRemovals() {
-        guard let data = try? Data(contentsOf: audioRemovalsFileURL) else { return }
-        guard removesTranscribedAudio else {
-            try? FileManager.default.removeItem(at: audioRemovalsFileURL)
+        let unsure = defaults.bool(forKey: Self.audioRemovalsUnsureKey)
+        guard removesTranscribedAudio, !unsure else {
+            if dropAudioRemovalsFile(), unsure { defaults.removeObject(forKey: Self.audioRemovalsUnsureKey) }
             return
         }
+        guard let data = try? Data(contentsOf: audioRemovalsFileURL) else { return }
         let rows = (try? JSONDecoder().decode([PendingAudioRemoval].self, from: data)) ?? []
         pendingAudioRemovals = Dictionary(rows.map { ($0.entryID, $0) }, uniquingKeysWith: { _, later in later })
     }
 
+    /// When the list can't be written every removal is dropped, here and on disk; a file that won't go either is left for the next launch to drop.
     @discardableResult
     func savePendingAudioRemovals() -> Bool {
         let rows = pendingAudioRemovals.values.sorted { $0.dueAt < $1.dueAt }
         do {
             try JSONEncoder().encode(rows).write(to: audioRemovalsFileURL, options: .atomic)
+            if defaults.bool(forKey: Self.audioRemovalsUnsureKey) { defaults.removeObject(forKey: Self.audioRemovalsUnsureKey) }
             return true
         } catch {
             ParolaLog.error(.library, "the audio waiting to be deleted could not be listed", [.error: .error(error)])
+            pendingAudioRemovals = [:]
+            audioRemovalTimer?.cancel()
+            audioRemovalTimer = nil
+            if !dropAudioRemovalsFile() { defaults.set(true, forKey: Self.audioRemovalsUnsureKey) }
             return false
         }
+    }
+
+    /// True once no list is left on disk.
+    private func dropAudioRemovalsFile() -> Bool {
+        try? FileManager.default.removeItem(at: audioRemovalsFileURL)
+        return !FileManager.default.fileExists(atPath: audioRemovalsFileURL.path)
     }
 
     // MARK: - When the day is over
@@ -208,16 +238,12 @@ extension AppModel {
             return .wait
         }
         guard let name = loaded.entry.manifest.audioFilename else { return .keep }
-        let bytes = await Self.fileBytes(loaded.entry.bundleURL.appendingPathComponent(name))
-        let hasWords = Self.hasWords(loaded.document.transcript)
-        let verdict = {
-            self.audioRemovalVerdict(on: row, entry: loaded.entry, audioFilename: name, audioBytes: bytes, hasWords: hasWords)
-        }
-        guard verdict() == .remove else { return verdict() }
-        if selectedEntryID == row.entryID, !(await flushPendingTranscriptSave()) { return .wait }
-        // No suspension from here to the store's delete: nothing can start on the entry in between.
-        guard verdict() == .remove else { return verdict() }
-        if await removeAudio(of: row.entryID) != nil {
+        let stamp = await Self.audioFileStamp(loaded.entry.bundleURL.appendingPathComponent(name))
+        let standsIn = Self.standsInForAudio(loaded.document.transcript)
+        // The last look: from here to the store's delete nothing suspends, so nothing can start on the entry or keep it in between.
+        let verdict = audioRemovalVerdict(on: row, entry: loaded.entry, audioFilename: name, stamp: stamp, standsIn: standsIn)
+        guard verdict == .remove else { return verdict }
+        if await removeAudio(of: row.entryID, flushing: false) != nil {
             ParolaLog.info(.library, "a transcript kept its audio past its day")
             return entryAudioIsBusy(row.entryID) ? .wait : .keep
         }
@@ -225,15 +251,20 @@ extension AppModel {
     }
 
     func audioRemovalVerdict(
-        on row: PendingAudioRemoval, entry: LibraryEntry, audioFilename: String, audioBytes: Int64, hasWords: Bool
+        on row: PendingAudioRemoval, entry: LibraryEntry, audioFilename: String, stamp: AudioFileStamp?, standsIn: Bool
     ) -> AudioRemovalVerdict {
         guard removesTranscribedAudio, pendingAudioRemovals[row.entryID] == row, !entriesKeepingAudio.contains(row.entryID) else {
             return .keep
         }
         guard entry.deletedAt == nil, entry.audioDeletedAt == nil, audioFilename == row.audioFilename,
-              audioBytes == row.audioBytes, hasWords else { return .keep }
+              stamp == AudioFileStamp(bytes: row.audioBytes, fileNumber: row.audioFileNumber), standsIn else { return .keep }
         if micTrackRecords[row.entryID] != nil || micTracksArriving[row.entryID] != nil { return .keep }
-        if libraryEntry(id: row.entryID) == nil || entryAudioIsBusy(row.entryID) || entryAudioIsPlaying(row.entryID) { return .wait }
+        if libraryEntry(id: row.entryID) == nil || entryAudioIsBusy(row.entryID) || entryAudioIsPlaying(row.entryID)
+            || hasUnsavedEdit(of: row.entryID) { return .wait }
         return .remove
+    }
+
+    private func hasUnsavedEdit(of id: LibraryEntry.ID) -> Bool {
+        selectedEntryID == id && pendingTranscriptSaveTask != nil
     }
 }

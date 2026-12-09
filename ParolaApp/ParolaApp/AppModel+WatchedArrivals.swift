@@ -472,7 +472,7 @@ extension AppModel {
                 guard let self else { return }
                 let processed = await postProcessDetached(result)
                 try Task.checkCancellation()
-                landBackgroundArrival(arrival, processed)
+                landBackgroundArrival(arrival, processed, transcribed: options.task == .transcribe)
             } catch {
                 // A run the foreground took the session from stays at the head of the line.
                 guard let self, !Task.isCancelled else { return }
@@ -547,23 +547,23 @@ extension AppModel {
     }
 
     /// The window's run of an arrival finished after the user moved on: it lands like one out of sight.
-    func landVisibleArrivalOutOfSight(_ arrival: WatchedArrival, _ transcript: Transcript) {
+    func landVisibleArrivalOutOfSight(_ arrival: WatchedArrival, _ transcript: Transcript, transcribed: Bool) {
         guard visibleArrivalID == arrival.id else { return }
         visibleArrivalID = nil
         let landing = RunLanding(
             kind: .backgroundArrival, transcript: transcript, audioSource: arrival.url,
-            sourceDigest: arrival.sourceDigest, watchedOptions: watchedOptions(for: arrival), mayRemoveAudio: true
+            sourceDigest: arrival.sourceDigest, watchedOptions: watchedOptions(for: arrival), mayRemoveAudio: transcribed
         )
         holdUntilSaved(arrival, landing, landWatched(landing), ringsWhenDry: true)
     }
 
-    private func landBackgroundArrival(_ arrival: WatchedArrival, _ transcript: Transcript) {
+    private func landBackgroundArrival(_ arrival: WatchedArrival, _ transcript: Transcript, transcribed: Bool) {
         watchedLaneTask = nil
         backgroundArrivalID = nil
         runningArrivalNotice = nil
         let landing = RunLanding(
             kind: .backgroundArrival, transcript: transcript, audioSource: arrival.url,
-            sourceDigest: arrival.sourceDigest, watchedOptions: watchedOptions(for: arrival), mayRemoveAudio: true
+            sourceDigest: arrival.sourceDigest, watchedOptions: watchedOptions(for: arrival), mayRemoveAudio: transcribed
         )
         holdUntilSaved(arrival, landing, landWatched(landing), ringsWhenDry: true)
         pumpWatchedLane()
