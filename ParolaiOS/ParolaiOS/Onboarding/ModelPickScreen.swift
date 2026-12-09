@@ -51,7 +51,7 @@ struct ModelPickScreen: View {
             VStack(spacing: 18) {
                 ForEach(groups, id: \.0) { category, variants in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(category.displayName)
+                        Text(category.title)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 4)
@@ -165,7 +165,8 @@ struct ModelVariantRow: View {
     }
 
     private var meta: String {
-        let size = variant.sizeBytes > 0 ? AppFormat.byteSize(Int64(variant.sizeBytes)) : String(localized: "Built in")
-        return "\(variant.tagline) · \(size)"
+        let tagline = String(localized: String.LocalizationValue(variant.tagline))
+        guard variant.sizeBytes > 0 else { return tagline }
+        return "\(tagline) · \(AppFormat.byteSize(Int64(variant.sizeBytes)))"
     }
 }

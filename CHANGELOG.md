@@ -38,6 +38,7 @@
 - Opening the app no longer flashes a green screen first: the launch screen is white, or black in Dark Mode, like the page that follows.
 - The introduction's pages scroll when larger text makes them taller than the screen, and the main button stays in view.
 - The introduction's model page opens on the selected model, and lists only models that can record on iPhone and iPad.
+- The model page's headings and descriptions follow the interface language, and on an iPad the welcome page says iPad instead of iPhone.
 
 ### Recording and meetings
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
