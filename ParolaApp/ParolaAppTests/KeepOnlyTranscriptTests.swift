@@ -620,6 +620,40 @@ struct KeepOnlyTranscriptTests {
         withExtendedLifetime(first) {}
     }
 
+    @Test("a list that can't be read at launch is deleted, so no later launch reads it back, and every audio stays",
+          arguments: [false, true])
+    func unreadableListIsDropped(corrupt: Bool) async throws {
+        let clock = WallClock()
+        let library = makeTempLibraryURL("kot-unreadable")
+        let defaults = temporaryDefaults()
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let first = makeModel("unreadable", clock: clock, library: library, defaults: defaults)
+        first.removesTranscribedAudio = true
+        let entry = try await land(first, audio: audio)
+        let list = first.audioRemovalsFileURL
+        if corrupt {
+            try Data("not a list".utf8).write(to: list)
+        } else {
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: list.path)
+        }
+
+        let unreadable = makeModel("unreadable", clock: clock, library: library, defaults: defaults)
+        let readThere = unreadable.pendingAudioRemovals
+        let leftThere = FileManager.default.fileExists(atPath: list.path)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: list.path)
+        let next = makeModel("unreadable", clock: clock, library: library, defaults: defaults)
+        await next.refreshLibraryAndWait()
+        await sweep(next, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
+
+        #expect(readThere.isEmpty)
+        #expect(!leftThere)
+        #expect(next.pendingAudioRemovals.isEmpty)
+        #expect(audioFiles(in: entry) == ["audio.m4a"])
+        #expect(!defaults.bool(forKey: AppModel.audioRemovalsUnsureKey))
+        withExtendedLifetime([first, unreadable]) {}
+    }
+
     @Test("an edit not yet saved makes a due removal wait, so nothing suspends between the last look and the delete")
     func unsavedEditMakesTheRemovalWait() async throws {
         let clock = WallClock()

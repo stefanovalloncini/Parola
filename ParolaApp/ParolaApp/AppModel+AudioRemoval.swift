@@ -157,15 +157,19 @@ extension AppModel {
 
     // MARK: - Across a quit
 
-    /// With the switch off, or a list an earlier launch couldn't bring up to date, what it left waiting is dropped and its audio stays.
+    /// With the switch off, a list an earlier launch couldn't bring up to date or one that can't be read, what it left waiting is dropped and its audio stays.
     func loadPendingAudioRemovals() {
         let unsure = defaults.bool(forKey: Self.audioRemovalsUnsureKey)
         guard removesTranscribedAudio, !unsure else {
             if dropAudioRemovalsFile(), unsure { defaults.removeObject(forKey: Self.audioRemovalsUnsureKey) }
             return
         }
-        guard let data = try? Data(contentsOf: audioRemovalsFileURL) else { return }
-        let rows = (try? JSONDecoder().decode([PendingAudioRemoval].self, from: data)) ?? []
+        guard FileManager.default.fileExists(atPath: audioRemovalsFileURL.path) else { return }
+        guard let data = try? Data(contentsOf: audioRemovalsFileURL),
+              let rows = try? JSONDecoder().decode([PendingAudioRemoval].self, from: data) else {
+            if !dropAudioRemovalsFile() { defaults.set(true, forKey: Self.audioRemovalsUnsureKey) }
+            return
+        }
         pendingAudioRemovals = Dictionary(rows.map { ($0.entryID, $0) }, uniquingKeysWith: { _, later in later })
     }
 
