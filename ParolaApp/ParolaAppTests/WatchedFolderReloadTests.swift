@@ -172,4 +172,28 @@ struct WatchedFolderOptionsBridgeTests {
         #expect(model.watchedFolders.options(for: id) == .default)
         await model.watchedFolders.stopWatching()
     }
+    @Test("a service that transcribes is set and cleared by id, and any other id is INVALID_ARGS")
+    func transcriptionService() async throws {
+        let (model, context, command, id, root) = try makeRig(buildStore: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let openAI = AIServiceConfig(kind: .openAI, name: "Work OpenAI", model: "gpt-4o-mini")
+        let ollama = AIServiceConfig(kind: .ollama, name: "Local", model: "llama3.2:3b")
+        model.aiServices = [openAI, ollama]
+
+        _ = try await command.handler(try command.validate(AutomationArgs([
+            "id": .string(id.uuidString), "transcriptionServiceID": .string(openAI.id.uuidString),
+        ])), context)
+        #expect(model.watchedFolders.options(for: id).transcriptionServiceID == openAI.id)
+
+        let refused = await failure(command, ["id": .string(id.uuidString), "transcriptionServiceID": .string(ollama.id.uuidString)], context)
+        guard case .invalidArgs(let field, _)? = refused else { Issue.record("expected INVALID_ARGS for a service that doesn't transcribe"); return }
+        #expect(field == "transcriptionServiceID")
+        #expect(model.watchedFolders.options(for: id).transcriptionServiceID == openAI.id)
+
+        _ = try await command.handler(try command.validate(AutomationArgs([
+            "id": .string(id.uuidString), "transcriptionServiceID": .null,
+        ])), context)
+        #expect(model.watchedFolders.options(for: id).transcriptionServiceID == nil)
+        await model.watchedFolders.stopWatching()
+    }
 }

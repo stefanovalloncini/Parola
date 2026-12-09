@@ -90,12 +90,50 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "addRecordingMarker",
                 area: .test,
-                summary: "Marks this moment of the take, as ⌘B on the Stage does. Test-mode only.",
+                summary: "Marks this moment of the take, as ⌘B on the Stage does, or as a pick from its marker menu with label. Test-mode only.",
                 kind: .mutating,
-                handler: { _, ctx in
-                    let marker = ctx.model.addTakeMarker()
+                args: [
+                    .init(name: "label", kind: .string(), required: false, summary: "The marker's label, as one picked from the marker menu"),
+                ],
+                handler: { args, ctx in
+                    let marker = ctx.model.addTakeMarker(label: try args.optionalString("label"))
                     return .object([
                         "marker": marker.map { .double($0) } ?? .null,
+                        "recording": ParolaAutomationServer.recordingState(of: ctx.model, now: Date()),
+                    ])
+                }
+            ),
+
+            AutomationCommand(
+                name: "setRecordingMicMuted",
+                area: .test,
+                summary: "Mutes or unmutes the take's microphone, as Mute Microphone does on the Stage, the pill and the menu bar item. Replies {changed, recording}; changed is false for a take with no microphone or nothing to change. Test-mode only.",
+                kind: .mutating,
+                args: [
+                    .init(name: "on", kind: .boolean, required: true, summary: "True mutes, false unmutes"),
+                ],
+                handler: { args, ctx in
+                    let changed = ctx.model.setTakeMicMuted(try args.bool("on"))
+                    return .object([
+                        "changed": .bool(changed),
+                        "recording": ParolaAutomationServer.recordingState(of: ctx.model, now: Date()),
+                    ])
+                }
+            ),
+
+            AutomationCommand(
+                name: "switchRecordingMicrophone",
+                area: .test,
+                summary: "Moves the take's microphone to an input, as a pick in the Stage's device menu or the menu bar item's Microphone menu does: before capture it changes the saved microphone, during capture it switches this take only. Replies {accepted, recording}; recording.warning carries the switch's line. Test-mode only.",
+                kind: .mutating,
+                args: [
+                    .init(name: "uid", kind: .string(), required: false, summary: "Input device UID; empty or absent for System Default"),
+                    .init(name: "name", kind: .string(), required: false, summary: "The input's name as the menu shows it"),
+                ],
+                handler: { args, ctx in
+                    let accepted = ctx.model.chooseTakeInput(try args.optionalString("uid") ?? "", name: try args.optionalString("name"))
+                    return .object([
+                        "accepted": .bool(accepted),
                         "recording": ParolaAutomationServer.recordingState(of: ctx.model, now: Date()),
                     ])
                 }

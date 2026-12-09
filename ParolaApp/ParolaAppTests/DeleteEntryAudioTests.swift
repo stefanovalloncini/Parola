@@ -248,6 +248,44 @@ struct DeleteEntryAudioTests {
         #expect(model.pendingBulkAudioDeletion == nil)
     }
 
+    @Test("the bridge asks for a selection as the row menu does, then Delete Audio deletes and reports in one notice")
+    func bridgeAsksAndAnswersForASelection() async throws {
+        let model = makeModel("bulk-bridge")
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let first = try await seed(model, transcribed("first"), audio: audio)
+        let textOnly = try await seed(model, transcribed("text only"), audio: nil)
+        let second = try await seed(model, transcribed("second"), audio: audio)
+        let server = try ParolaAutomationServer(model: model)
+        let context = AutomationContext(model: model, server: server)
+        let commands = Dictionary(uniqueKeysWithValues: server.libraryCommands().map { ($0.name, $0) })
+        func run(_ name: String, _ args: [String: AutomationValue]) async throws -> [String: AutomationValue] {
+            let command = try #require(commands[name])
+            guard case .object(let fields) = try await command.handler(try command.validate(AutomationArgs(args)), context) else {
+                throw AutomationError.precondition("\(name) did not reply with an object")
+            }
+            return fields
+        }
+
+        let asked = try await run("askToDeleteEntriesAudio", ["ids": .array([.string(first.id), .string(textOnly.id), .string(second.id)])])
+        guard case .object(let bulk)? = asked["bulk"] else { Issue.record("no bulk ask in \(asked)"); return }
+        #expect(bulk["entryIDs"] == .array([.string(first.id), .string(second.id)]))
+        #expect(bulk["skipped"] == .int(1))
+        #expect(bulk["title"] == .string("Delete the audio of 2 transcripts?"))
+        #expect(audioFiles(in: first) == ["audio.m4a"], "nothing goes before the alert is answered")
+
+        let answered = try await run("answerBulkAudioDeletion", ["choice": .string("delete")])
+        #expect(answered["answered"] == .bool(true))
+        guard case .object(let notice)? = answered["notice"] else { Issue.record("no notice in \(answered)"); return }
+        #expect(notice["message"] == .string("Deleted the audio of 2 transcripts"))
+        #expect(audioFiles(in: first).isEmpty)
+        #expect(audioFiles(in: second).isEmpty)
+
+        let again = try await run("answerBulkAudioDeletion", ["choice": .string("delete")])
+        #expect(again["answered"] == .bool(false))
+        withExtendedLifetime(server) {}
+    }
+
     @Test("a failure on one entry of a selection leaves the others deleted, and one notice counts both")
     func failureInTheMiddleLeavesTheRestDeleted() async throws {
         let model = makeModel("bulk-failure")

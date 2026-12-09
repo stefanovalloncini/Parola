@@ -115,6 +115,10 @@ extension AppModel {
         copyTime(of: keyWindowPlayback)
     }
 
+    func copyTimestamp(of segment: TranscriptSegment, pasteboard: NSPasteboard = .general) {
+        TranscriptPasteboard.write(Timecode.format(segment.start), to: pasteboard)
+    }
+
     // MARK: - Chapters
 
     /// Chapters live on the transcript, so the main window can mark them on anything it shows; a saved entry keeps them.

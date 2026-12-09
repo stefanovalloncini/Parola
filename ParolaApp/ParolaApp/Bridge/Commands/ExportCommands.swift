@@ -154,6 +154,7 @@ extension ParolaAutomationServer {
                     .init(name: "exportPresetIDs", kind: .stringArray, required: false, summary: "Export preset ids, in order; replaces the list"),
                     .init(name: "exportTo", kind: .string(), required: false, summary: "nextToFile or autoExportFolder"),
                     .init(name: "libraryFolderID", kind: .string(), required: false, summary: "Folder id from listFolders that new transcripts are filed in; null clears it"),
+                    .init(name: "transcriptionServiceID", kind: .string(), required: false, summary: "Id of an AI service that transcribes, from getState aiServices, that new files are sent to; null keeps them on this Mac"),
                 ],
                 handler: { args, ctx in
                     guard let store = ctx.model.watchedFoldersIfWatching else {
@@ -190,6 +191,17 @@ extension ParolaAutomationServer {
                         options.libraryFolderID = raw == .null
                             ? nil
                             : try Self.folderID(args, "libraryFolderID", in: ctx.model)
+                    }
+                    if let raw = args.rawValue("transcriptionServiceID") {
+                        if raw == .null {
+                            options.transcriptionServiceID = nil
+                        } else {
+                            let service = UUID(uuidString: try args.string("transcriptionServiceID"))
+                            guard let service, ctx.model.aiServices.contains(where: { $0.id == service && $0.transcriptionService != nil }) else {
+                                throw AutomationError.invalidArgs(field: "transcriptionServiceID", reason: "no AI service that transcribes has this id")
+                            }
+                            options.transcriptionServiceID = service
+                        }
                     }
                     store.setOptions(options, for: id)
                     return .object([

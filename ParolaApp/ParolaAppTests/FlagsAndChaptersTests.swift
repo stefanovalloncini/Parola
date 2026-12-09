@@ -356,6 +356,34 @@ struct FlagsAndChaptersTests {
         #expect(copied == "00:00 Hello\n00:01 The budget comes first\n00:02 Launch")
     }
 
+    @Test("the bridge adds a flag at the playhead and copies the playhead, the flags and a line's time from a pasteboard of its own")
+    func bridgeFlagsAndCopies() async throws {
+        let (model, _) = try await openModel("flags-bridge")
+        model.player = AVPlayer()
+        let server = try ParolaAutomationServer(model: model)
+        let context = AutomationContext(model: model, server: server)
+        let commands = Dictionary(uniqueKeysWithValues: server.windowCommands().map { ($0.name, $0) })
+        func run(_ name: String, _ args: [String: AutomationValue] = [:]) async throws -> [String: AutomationValue] {
+            let command = try #require(commands[name])
+            guard case .object(let fields) = try await command.handler(try command.validate(AutomationArgs(args)), context) else {
+                throw AutomationError.precondition("\(name) did not reply with an object")
+            }
+            return fields
+        }
+
+        let none = try await run("copyTimestamp", ["what": .string("flags")])
+        #expect(none["text"] == .null)
+        let flagged = try await run("addFlagAtPlayhead")
+        #expect(flagged["flags"] == .array([.double(0)]))
+        let flags = try await run("copyTimestamp", ["what": .string("flags")])
+        #expect(flags["text"] == .string("00:00 Welcome to the call"))
+        let line = try await run("copyTimestamp", ["what": .string("segment"), "segmentID": .int(1)])
+        #expect(line["text"] == .string("00:01"))
+        let playhead = try await run("copyTimestamp", ["what": .string("playhead")])
+        #expect(playhead["text"] == .string("00:00"))
+        withExtendedLifetime(server) {}
+    }
+
     @Test("holding M adds one flag: its repeats are swallowed")
     func mRepeatIsSwallowed() {
         let held = PlaybackKeyMonitor.action(

@@ -2,6 +2,21 @@ import Foundation
 import ParolaCore
 
 extension ParolaAutomationServer {
+    static func audioDeletionAsks(_ model: AppModel) -> AutomationValue {
+        .object([
+            "bulk": model.pendingBulkAudioDeletion.map { ask in
+                .object([
+                    "entryIDs": .array(ask.entryIDs.map { .string($0) }),
+                    "bytes": .int(Int(ask.bytes)),
+                    "skipped": .int(ask.skipped),
+                    "title": .string(LibrarySelectionAlerts.audioDeletionTitle(for: ask)),
+                    "message": .string(LibrarySelectionAlerts.audioDeletionMessage(for: ask)),
+                ])
+            } ?? .null,
+            "single": model.pendingAudioDeletion.map { .string($0.entryID) } ?? .null,
+        ])
+    }
+
     func libraryCommands() -> [AutomationCommand] {
         [
             AutomationCommand(
@@ -109,6 +124,7 @@ extension ParolaAutomationServer {
                     .init(name: "entryID", kind: .string(), required: true, summary: "Library entry ID"),
                     .init(name: "model", kind: .string(), required: false, summary: "Catalog model id to run instead"),
                     .init(name: "language", kind: .string(), required: false, summary: "Two-letter language code, or an empty string for Auto"),
+                    .init(name: "service", kind: .string(), required: false, summary: "Test mode: id of an online service Transcribe Again offers for this entry, to send its audio there"),
                 ],
                 followsWith: ["waitForPhase"],
                 handler: { args, ctx in
@@ -137,7 +153,15 @@ extension ParolaAutomationServer {
                     } else {
                         language = entry.language.isEmpty ? nil : entry.language
                     }
-                    ctx.model.retranscribeCurrentEntry(model: modelName, language: language)
+                    var service: UUID?
+                    if let raw = try args.optionalString("service") {
+                        guard ctx.model.mode == .test else { throw AutomationError.precondition("test mode only: an online service for a re-run") }
+                        guard let id = UUID(uuidString: raw), ctx.model.transcribeAgainServices.contains(where: { $0.id == id }) else {
+                            throw AutomationError.invalidArgs(field: "service", reason: "Transcribe Again offers no online service with this id for this entry")
+                        }
+                        service = id
+                    }
+                    ctx.model.retranscribeCurrentEntry(model: modelName, language: language, service: service)
                     guard let request = ctx.model.retranscribeRequest else {
                         throw AutomationError.precondition(
                             ctx.model.retranscribeUnavailableReason ?? "a re-transcription is already running"
@@ -186,6 +210,41 @@ extension ParolaAutomationServer {
                     return .object([
                         "entryID": .string(id),
                         "audioDeletedAt": ctx.model.libraryEntry(id: id)?.audioDeletedAt.map { .double($0.timeIntervalSince1970) } ?? .null,
+                    ])
+                }
+            ),
+
+            AutomationCommand(
+                name: "askToDeleteEntriesAudio",
+                area: .test,
+                summary: "Test mode: Delete Audio… from the row menu of a selection: several entries raise one alert for those whose audio can go, with the bytes it frees, and one entry raises the single alert. Replies {bulk, single}: bulk is {entryIDs, bytes, skipped, title, message} while that alert is up, single the entry id of the single alert.",
+                kind: .mutating,
+                args: [
+                    .init(name: "ids", kind: .stringArray, required: true, summary: "The selected library entry ids, in order"),
+                ],
+                handler: { args, ctx in
+                    await ctx.model.askToDeleteAudio(ofEntries: try args.stringArray("ids"))
+                    return Self.audioDeletionAsks(ctx.model)
+                }
+            ),
+
+            AutomationCommand(
+                name: "answerBulkAudioDeletion",
+                area: .test,
+                summary: "Test mode: presses Delete Audio or Cancel on the alert askToDeleteEntriesAudio raised for several entries, and waits for the deletes. Replies {answered, notice}; answered is false when no such alert is up.",
+                kind: .mutating,
+                args: [
+                    .init(name: "choice", kind: .string(enum: ["delete", "cancel"]), required: true, summary: "The button to press"),
+                ],
+                handler: { args, ctx in
+                    guard let ask = ctx.model.pendingBulkAudioDeletion else {
+                        return .object(["answered": .bool(false), "notice": .null])
+                    }
+                    ctx.model.pendingBulkAudioDeletion = nil
+                    if try args.string("choice") == "delete" { await ctx.model.deleteAudio(ofEntries: ask.entryIDs) }
+                    return .object([
+                        "answered": .bool(true),
+                        "notice": ParolaAutomationServer.exportNoticeState(ctx.model.exportNotice),
                     ])
                 }
             ),

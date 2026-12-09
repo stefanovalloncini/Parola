@@ -9,11 +9,13 @@ extension TranscriberMockSuites {
     @MainActor
     @Suite("Stage bridge commands", .serialized)
     struct StageBridgeCommandsTests {
-        private func run(_ server: ParolaAutomationServer, _ model: AppModel, _ name: String) async throws -> [String: AutomationValue] {
+        private func run(
+            _ server: ParolaAutomationServer, _ model: AppModel, _ name: String, _ args: [String: AutomationValue] = [:]
+        ) async throws -> [String: AutomationValue] {
             let commands = Dictionary(uniqueKeysWithValues: server.recordingCommands().map { ($0.name, $0) })
             let command = try #require(commands[name])
             let context = AutomationContext(model: model, server: server)
-            let reply = try await command.handler(try command.validate(AutomationArgs([:])), context)
+            let reply = try await command.handler(try command.validate(AutomationArgs(args)), context)
             guard case .object(let fields) = reply else { throw AutomationError.precondition("\(name) did not reply with an object") }
             return fields
         }
@@ -44,6 +46,44 @@ extension TranscriberMockSuites {
                 #expect(model.recording == nil)
                 let saved = await model.library.list()
                 #expect(saved.isEmpty)
+                withExtendedLifetime(server) {}
+            }
+        }
+
+        @Test("the bridge mutes the take's microphone and labels a marker, and the take's state says both")
+        func muteAndLabel() async throws {
+            try await withMocksCleared(.audioSource) {
+                let model = makeRecordingModel("stage-bridge-mute-label")
+                let server = try ParolaAutomationServer(model: model)
+                try await startFixtureTake(model)
+
+                let muted = try await run(server, model, "setRecordingMicMuted", ["on": .bool(true)])
+                #expect(muted["changed"] == .bool(true))
+                #expect(model.takeMicMuted)
+                guard case .object(let mutedTake)? = muted["recording"] else { Issue.record("no recording in the reply"); return }
+                #expect(mutedTake["micMuted"] == .bool(true))
+
+                let marked = try await run(server, model, "addRecordingMarker", ["label": .string("Decision")])
+                guard case .object(let markedTake)? = marked["recording"] else { Issue.record("no recording in the reply"); return }
+                #expect(markedTake["markerLabels"] == .array([.string("Decision")]))
+
+                let unmuted = try await run(server, model, "setRecordingMicMuted", ["on": .bool(false)])
+                #expect(unmuted["changed"] == .bool(true))
+                #expect(!model.takeMicMuted)
+                let again = try await run(server, model, "setRecordingMicMuted", ["on": .bool(false)])
+                #expect(again["changed"] == .bool(false))
+
+                let still = model.takeMicDeviceName
+                let switched = try await run(server, model, "switchRecordingMicrophone", ["uid": .string("spare-mic"), "name": .string("Spare Mic")])
+                #expect(switched["accepted"] == .bool(true))
+                let settled = await waitUntil { model.takeMicSwitch == nil && model.takeMicSwitchNote != nil }
+                #expect(settled)
+                let line = AppModel.micSwitchFailedMessage(target: "Spare Mic", still: still)
+                let after = try await run(server, model, "setRecordingMicMuted", ["on": .bool(false)])
+                guard case .object(let take)? = after["recording"] else { Issue.record("no recording in the reply"); return }
+                #expect(take["warning"] == .string(line), "a fixture can't switch, so the take keeps its input and says so")
+
+                _ = try await run(server, model, "discardRecording")
                 withExtendedLifetime(server) {}
             }
         }

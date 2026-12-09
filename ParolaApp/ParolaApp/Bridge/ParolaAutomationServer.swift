@@ -471,6 +471,7 @@ final class ParolaAutomationServer {
             "exportPresetIDs": .array(options.exportPresetIDs.map { .string($0.uuidString) }),
             "exportTo": .string(options.exportsToAutoExportFolder ? "autoExportFolder" : "nextToFile"),
             "libraryFolderID": options.libraryFolderID.map { .string($0.uuidString) } ?? .null,
+            "transcriptionServiceID": options.transcriptionServiceID.map { .string($0.uuidString) } ?? .null,
         ])
     }
 
@@ -622,6 +623,7 @@ final class ParolaAutomationServer {
             "pendingLargeDropCount": .int(model.pendingLargeDrop?.count ?? 0),
             "meetingDetectedApp": model.meetingDetectedApp.map { .string($0) } ?? .null,
             "calls": Self.callsState(model),
+            "runsSlowedForCall": .bool(model.runsSlowedForCall),
             "introduction": Self.introductionState(model.introduction, currentModel: model.selectedModel),
             "favoriteSegments": .array(model.favoriteSegmentIDs.sorted().map { .int($0) }),
             "favoritesOnly": .bool(model.favoritesOnly),
@@ -779,6 +781,9 @@ final class ParolaAutomationServer {
             "startedAt": take.startedAt.map { .double($0.timeIntervalSince1970) } ?? .null,
             "paused": .bool(take.isPaused),
             "markers": .array(take.markers.map { .double($0) }),
+            "markerLabels": .array(take.markerLabels.map { $0.map { .string($0) } ?? .null }),
+            "micMuted": .bool(model.takeMicMuted),
+            "warning": TakeRemote.warning(for: take, in: model).map { .string($0.message) } ?? .null,
             "title": .string(take.title),
             "category": .string(take.category.rawValue),
             "source": .string(take.source.rawValue),

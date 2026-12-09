@@ -291,6 +291,50 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("the bridge's re-run sends to a service Transcribe Again offers for the entry, and names no other")
+        func bridgeRerunThroughAService() async throws {
+            try await withMocksCleared(.transcriber) {
+                let engines = await CloudRuns.installEngines()
+                let model = AppModel(bootstrap: AppBootstrap(
+                    mode: .test, library: makeTempLibraryURL("cloud-runs-rerun-bridge"), defaultsOverride: temporaryDefaults(),
+                    sideEffects: [], filePicker: TestFilePicker(), enabledFeaturesOverride: Set(ParolaFeature.allCases)
+                ))
+                model.selectedModel = CloudRuns.appleSpeech
+                model.cardMetadataOperation = { _ in nil }
+                model.completionSoundPlayer = {}
+                model.playSoundWhenFinished = false
+                model.setAIServices(CloudRuns.services)
+                let folder = try CloudRuns.folder("rerun-bridge")
+                defer { try? FileManager.default.removeItem(at: folder) }
+                let entry = try await seed(model, in: folder)
+                let server = try ParolaAutomationServer(model: model)
+                let context = AutomationContext(model: model, server: server)
+                let found = server.libraryCommands().first { $0.name == "retranscribeEntry" }
+                let command = try #require(found)
+
+                var refused: AutomationError?
+                do {
+                    _ = try await command.handler(try command.validate(AutomationArgs([
+                        "entryID": .string(entry.id), "service": .string(UUID().uuidString),
+                    ])), context)
+                } catch let error as AutomationError {
+                    refused = error
+                }
+                guard case .invalidArgs(let field, _)? = refused else { Issue.record("expected INVALID_ARGS, got \(String(describing: refused))"); return }
+                #expect(field == "service")
+
+                _ = try await command.handler(try command.validate(AutomationArgs([
+                    "entryID": .string(entry.id), "service": .string(CloudRuns.groq.id.uuidString),
+                ])), context)
+                await waitUntil(timeoutMs: 10_000) { model.retranscribeRequest == nil && model.phase == .ready }
+
+                let sent = await CloudRuns.sentTo(engines.online)
+                #expect(sent == ["Groq"])
+                #expect(model.transcript?.segments.first?.text == "from the service")
+                withExtendedLifetime(server) {}
+            }
+        }
+
         @Test("plain Transcribe Again goes back to the service a transcript came from, named before it runs, while it may")
         func plainRerunFollowsTheLastService() async throws {
             try await withMocksCleared(.transcriber) {

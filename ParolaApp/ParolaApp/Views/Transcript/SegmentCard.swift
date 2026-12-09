@@ -652,7 +652,7 @@ struct SegmentCard: View {
         return [
             MenuActionItem(id: "copy", title: Text("Copy Segment"), symbol: "doc.on.doc", leaf: "Card.MenuItem.Copy") { copySegment() },
             MenuActionItem(id: "copyTimestamp", title: Text("Copy Timestamp"), symbol: "clock", leaf: "Card.MenuItem.CopyTimestamp") {
-                TranscriptPasteboard.write(Timecode.format(segment.start))
+                model.copyTimestamp(of: segment)
             },
             MenuActionItem(
                 id: "copyLink", title: Text("Copy Link to This Segment"), symbol: "link", isEnabled: { hasEntry },

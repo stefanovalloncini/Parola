@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import ParolaCore
 
 enum WindowFrameRequest {
     static func resolve(current: CGRect, x: Double?, y: Double?, w: Double?, h: Double?) throws -> CGRect {
@@ -38,6 +39,7 @@ extension ParolaAutomationServer {
             "windowNumber": video.window.map { .int($0.windowNumber) } ?? .null,
             "controlsShown": .bool(video.chrome.controlsShown),
             "captionsShown": .bool(FullscreenVideoKeys.captionsShown),
+            "badge": video.badge.map { .string($0.text()) } ?? .null,
         ])
     }
 
@@ -146,6 +148,55 @@ extension ParolaAutomationServer {
                         if playing { playback.play() } else { playback.pauseIfPlaying() }
                     }
                     return .object(["playing": .bool(playback.isPlaying), "seconds": .double(playback.playerTime)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "addFlagAtPlayhead",
+                area: .test,
+                summary: "Test mode: adds a flag where the main window's player stands, as M and Playback ▸ Add Flag do; full screen shows its badge. Replies {flag, flags, fullscreenVideo}; flag is null when the open transcript can't take one.",
+                kind: .mutating,
+                handler: { _, ctx in
+                    let before = Set(ctx.model.selectedEntryFlags.map(\.id))
+                    ctx.model.addFlagAtPlayhead()
+                    let added = ctx.model.selectedEntryFlags.first { !before.contains($0.id) }
+                    return .object([
+                        "flag": added.map { .object(["time": .double($0.time)]) } ?? .null,
+                        "flags": .array(ctx.model.selectedEntryFlags.map { .double($0.time) }),
+                        "fullscreenVideo": Self.fullscreenVideoState(ctx.model),
+                    ])
+                }
+            ),
+
+            AutomationCommand(
+                name: "copyTimestamp",
+                area: .test,
+                summary: "Test mode: what Transcript ▸ Copy Time (playhead), Playback ▸ Copy Flags as Timestamps (flags) or a line's Copy Timestamp (segment, with segmentID) copies, written to a private pasteboard, never the general one. Replies {text, fullscreenVideo}; text is null when the command would copy nothing.",
+                kind: .mutating,
+                args: [
+                    .init(name: "what", kind: .string(enum: ["playhead", "flags", "segment"]), required: true, summary: "Which copy command"),
+                    .init(name: "segmentID", kind: .integer, required: false, summary: "The line, for segment"),
+                ],
+                handler: { args, ctx in
+                    let pasteboard = NSPasteboard.withUniqueName()
+                    defer { pasteboard.releaseGlobally() }
+                    switch try args.string("what") {
+                    case "playhead":
+                        guard ctx.model.playback.player != nil else { throw AutomationError.precondition("nothing loaded to play") }
+                        ctx.model.copyTime(of: ctx.model.playback, pasteboard: pasteboard)
+                    case "flags":
+                        ctx.model.copyFlagsAsTimestamps(pasteboard: pasteboard)
+                    default:
+                        let id = try args.int("segmentID")
+                        guard let segment = ctx.model.transcript?.segments.first(where: { $0.id == id }) else {
+                            throw AutomationError.invalidArgs(field: "segmentID", reason: "no line \(id) in the open transcript")
+                        }
+                        ctx.model.copyTimestamp(of: segment, pasteboard: pasteboard)
+                    }
+                    return .object([
+                        "text": pasteboard.string(forType: .string).map { .string($0) } ?? .null,
+                        "fullscreenVideo": Self.fullscreenVideoState(ctx.model),
+                    ])
                 }
             ),
 
