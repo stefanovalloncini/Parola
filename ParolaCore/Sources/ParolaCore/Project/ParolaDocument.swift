@@ -62,6 +62,11 @@ public struct ParolaDocument: Sendable {
         /// The guests of the calendar event the meeting was recorded during, offered first when its speakers are named.
         /// Kept only in the library: a copy of the bundle leaves them out.
         public var speakerCandidates: [SpeakerCandidate]?
+        /// When Transcribe Again made the transcript the entry holds; nil while it holds the one it was made with.
+        public var transcribedAt: Date?
+        /// The transcript the last Transcribe Again replaced, kept beside it until one of the two is kept.
+        /// Kept only in the library: a copy of the bundle leaves it out.
+        public var previousTranscript: PreviousTranscriptStamp?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -96,7 +101,9 @@ public struct ParolaDocument: Sendable {
             conversationSpeakers: [String]? = nil,
             flags: [EntryFlag]? = nil,
             audioDeletedAt: Date? = nil,
-            speakerCandidates: [SpeakerCandidate]? = nil
+            speakerCandidates: [SpeakerCandidate]? = nil,
+            transcribedAt: Date? = nil,
+            previousTranscript: PreviousTranscriptStamp? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -131,6 +138,8 @@ public struct ParolaDocument: Sendable {
             self.flags = flags
             self.audioDeletedAt = audioDeletedAt
             self.speakerCandidates = speakerCandidates
+            self.transcribedAt = transcribedAt
+            self.previousTranscript = previousTranscript
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -172,6 +181,8 @@ public struct ParolaDocument: Sendable {
             case flags
             case audioDeletedAt
             case speakerCandidates
+            case transcribedAt
+            case previousTranscript
         }
 
         public init(from decoder: any Decoder) throws {
@@ -211,6 +222,8 @@ public struct ParolaDocument: Sendable {
                 ?? takeMarkers.flatMap { $0.isEmpty ? nil : EntryFlag.fromTakeMarkers($0) }
             audioDeletedAt = try c.decodeIfPresent(Date.self, forKey: .audioDeletedAt)
             speakerCandidates = try c.decodeIfPresent([SpeakerCandidate].self, forKey: .speakerCandidates)
+            transcribedAt = try c.decodeIfPresent(Date.self, forKey: .transcribedAt)
+            previousTranscript = try? c.decodeIfPresent(PreviousTranscriptStamp.self, forKey: .previousTranscript)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -262,6 +275,8 @@ public struct ParolaDocument: Sendable {
             if let speakerCandidates, !speakerCandidates.isEmpty {
                 try c.encode(speakerCandidates, forKey: .speakerCandidates)
             }
+            try c.encodeIfPresent(transcribedAt, forKey: .transcribedAt)
+            try c.encodeIfPresent(previousTranscript, forKey: .previousTranscript)
         }
     }
 

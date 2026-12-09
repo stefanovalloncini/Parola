@@ -1222,6 +1222,102 @@ public actor LibraryStore {
         return try Self.readStoredTranscript(at: bundleURL)
     }
 
+    // MARK: - Previous transcript
+
+    /// Writes `transcript` in place of the entry's with its model and language, as Transcribe Again does, and keeps the one
+    /// it replaces beside it with the model, language and date it was made with, until `restorePreviousTranscript` or `discardPreviousTranscript`.
+    /// Only the last one replaced is kept, and only if it has words.
+    public func replaceTranscriptKeepingPrevious(
+        _ transcript: Transcript, for id: LibraryEntry.ID, transcribedAt: Date = Date()
+    ) async throws {
+        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
+        await beginMutation(of: id)
+        defer { endMutation(of: id) }
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
+        let replaced = try await storedTranscript(id: id, at: bundleURL)
+        let manifest = try makeEntry(bundleURL: bundleURL).manifest
+        try await updateTranscript(transcript, for: id)
+        var stamp: PreviousTranscriptStamp?
+        if replaced.wordCount > 0 {
+            do {
+                try await offActorThrowingIO { try PreviousTranscriptFile.write(replaced, in: bundleURL) }
+                stamp = PreviousTranscriptStamp(
+                    modelName: manifest.modelName, language: manifest.language,
+                    transcribedAt: manifest.transcribedAt ?? manifest.createdAt
+                )
+            } catch {
+                ParolaLog.error(.library, "replaced transcript could not be kept", [.error: .error(error)])
+            }
+        }
+        if stamp == nil { PreviousTranscriptFile.remove(in: bundleURL) }
+        try ParolaDocument.updateManifest(at: bundleURL) { manifest in
+            manifest.modelName = transcript.modelName
+            manifest.language = transcript.language
+            manifest.transcribedAt = transcribedAt
+            manifest.previousTranscript = stamp
+        }
+        try recacheEntry(at: bundleURL)
+    }
+
+    /// The transcript the last Transcribe Again replaced, as it is kept; nil when none is.
+    public func previousTranscript(of id: LibraryEntry.ID) async throws -> Transcript? {
+        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
+        guard try makeEntry(bundleURL: bundleURL).manifest.previousTranscript != nil else { return nil }
+        return try await offActorThrowingIO { try PreviousTranscriptFile.read(in: bundleURL) }
+    }
+
+    /// Puts the kept transcript back in place of the one that replaced it, with its model, language and date, and stops
+    /// keeping it. Returns the transcript it took out and when that was made, or nil when none is kept.
+    @discardableResult
+    public func restorePreviousTranscript(of id: LibraryEntry.ID) async throws -> (replaced: Transcript, transcribedAt: Date)? {
+        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
+        await beginMutation(of: id)
+        defer { endMutation(of: id) }
+        let manifest = try makeEntry(bundleURL: bundleURL).manifest
+        guard let stamp = manifest.previousTranscript,
+              let kept = try await offActorThrowingIO({ try PreviousTranscriptFile.read(in: bundleURL) }) else { return nil }
+        let replaced = try await storedTranscript(id: id, at: bundleURL)
+        try await updateTranscript(kept, for: id)
+        try ParolaDocument.updateManifest(at: bundleURL) { manifest in
+            manifest.modelName = stamp.modelName
+            manifest.language = stamp.language
+            manifest.transcribedAt = stamp.transcribedAt == manifest.createdAt ? nil : stamp.transcribedAt
+            manifest.previousTranscript = nil
+        }
+        PreviousTranscriptFile.remove(in: bundleURL)
+        try recacheEntry(at: bundleURL)
+        return (replaced, manifest.transcribedAt ?? manifest.createdAt)
+    }
+
+    /// Stops keeping the replaced transcript. Returns it with its stamp, so the choice can be undone, or nil when none is kept.
+    @discardableResult
+    public func discardPreviousTranscript(of id: LibraryEntry.ID) async throws -> (transcript: Transcript, stamp: PreviousTranscriptStamp)? {
+        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
+        await beginMutation(of: id)
+        defer { endMutation(of: id) }
+        guard let stamp = try makeEntry(bundleURL: bundleURL).manifest.previousTranscript else { return nil }
+        let kept = try await offActorThrowingIO { try PreviousTranscriptFile.read(in: bundleURL) }
+        try ParolaDocument.updateManifest(at: bundleURL) { $0.previousTranscript = nil }
+        PreviousTranscriptFile.remove(in: bundleURL)
+        try recacheEntry(at: bundleURL)
+        return kept.map { ($0, stamp) }
+    }
+
+    /// Keeps `transcript` beside the entry again as the one its transcript replaced, as `discardPreviousTranscript` found it.
+    public func keepPreviousTranscript(_ transcript: Transcript, stamp: PreviousTranscriptStamp, for id: LibraryEntry.ID) async throws {
+        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
+        await beginMutation(of: id)
+        defer { endMutation(of: id) }
+        try await offActorThrowingIO { try PreviousTranscriptFile.write(transcript, in: bundleURL) }
+        try ParolaDocument.updateManifest(at: bundleURL) { $0.previousTranscript = stamp }
+        try recacheEntry(at: bundleURL)
+    }
+
     /// Re-stamps the engine and language on an entry the user transcribed again. `updateTranscript`
     /// leaves them alone, so without this the rows keep naming the model of the run that was replaced.
     public func setTranscriptionDetails(modelName: String, language: String, for id: LibraryEntry.ID) throws {
