@@ -84,7 +84,7 @@ struct GeneralPane: View {
 
             SettingsSection("Library") {
                 SettingRow("Keep only the transcript",
-                           description: "Deletes the audio of each new recording or file from your library a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.") {
+                           description: "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.") {
                     Toggle("", isOn: Binding(get: { model.removesTranscribedAudio }, set: { model.setRemovesTranscribedAudio($0) }))
                         .labelsHidden()
                         .axLeaf("General.Toggle.RemovesTranscribedAudio")

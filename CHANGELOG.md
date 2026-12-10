@@ -110,6 +110,7 @@
 - A warning alert is titled for what failed. "Parola kept the audio" no longer comes up as "Couldn't save to your library", and dictation, translation, favorites, flags, Compare with Previous and Delete Audio each get a title of their own.
 - A failed Transcribe Again says the earlier transcript was kept, where it said the file has no transcript, and names the transcript by the title the page shows.
 - Compare with Previous shows the title the page and the library show under its heading, not the stored file name.
+- Settings ▸ General ▸ Library, Keep only the transcript, reads "Deletes from your library the audio of each new recording or file", so it can't be taken for a file that came from the library.
 
 ## 1.0.0 — 2026-12-05
 

@@ -688,7 +688,7 @@
         }
       }
     },
-    "Deletes the audio of each new recording or file from your library a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.": {
+    "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
