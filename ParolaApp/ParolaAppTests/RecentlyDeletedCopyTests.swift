@@ -69,6 +69,19 @@ struct RecentlyDeletedCopyTests {
         }
     }
 
+    @Test("a copy a trim or a restore left says which version it holds, in English and in Italian")
+    func replacedNote() throws {
+        #expect(RecentlyDeletedCopy.replacedNote(.beforeTrim) == "Before trimming")
+        #expect(RecentlyDeletedCopy.replacedNote(.afterTrim) == "Trimmed version")
+        #expect(RecentlyDeletedCopy.replacedNote(nil) == nil)
+        #expect(RecentlyDeletedCopy.excerpt("Okay, we can start.", replaced: .beforeTrim) == "Before trimming · Okay, we can start.")
+        #expect(RecentlyDeletedCopy.excerpt(nil, replaced: .afterTrim) == "Trimmed version")
+        #expect(RecentlyDeletedCopy.excerpt("Okay.", replaced: nil) == "Okay.")
+        let it = try italianBundle()
+        #expect(RecentlyDeletedCopy.replacedNote(.beforeTrim, bundle: it) == "Prima del taglio")
+        #expect(RecentlyDeletedCopy.replacedNote(.afterTrim, bundle: it) == "Versione tagliata")
+    }
+
     @Test("the subtitle names the count and the retention window")
     func subtitleWording() {
         #expect(RecentlyDeletedCopy.subtitle(count: 1, retentionDays: 30) == "1 item · removed after 30 days")

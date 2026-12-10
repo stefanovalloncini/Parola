@@ -9,7 +9,7 @@ enum LibraryRowItem: Hashable {
     case export, exportFormats, exportAudio, share, sendTo
     case transcribeAgain, generateCards
     case askAbout, runPrompt
-    case deleteAudio, delete
+    case trimAudio, deleteAudio, delete
 
     /// The menu's groups for these entries, with a divider between two.
     @MainActor
@@ -22,7 +22,8 @@ enum LibraryRowItem: Hashable {
         if model.destinationsEnabled { send.append(.sendTo) }
         let linked = one && AppModel.sourceLink(of: entries[0]) != nil
         let open: [LibraryRowItem] = one ? [.open, .openInNewWindow, .reveal] + (linked ? [.copySourceLink] : []) : [.reveal]
-        return [open, organise, send, redoItems(model: model), askItems(model: model), [.deleteAudio, .delete]].filter { !$0.isEmpty }
+        let audio: [LibraryRowItem] = one ? [.trimAudio, .deleteAudio, .delete] : [.deleteAudio, .delete]
+        return [open, organise, send, redoItems(model: model), askItems(model: model), audio].filter { !$0.isEmpty }
     }
 
     /// What a page header's More offers for a selection.
@@ -70,6 +71,7 @@ enum LibraryRowItem: Hashable {
             entries.count == 1 ? String(localized: "Generate AI Title and Summary") : String(localized: "Generate AI Titles and Summaries")
         case .askAbout: entries.count == 1 ? String(localized: "Ask About This…") : String(localized: "Ask About These…")
         case .runPrompt: String(localized: "Run Prompt")
+        case .trimAudio: String(localized: "Trim Audio…")
         case .deleteAudio: String(localized: "Delete Audio…")
         case .delete: entries.count == 1 ? String(localized: "Delete") : RecentlyDeletedCopy.deleteSelection(entries.count)
         }
@@ -95,6 +97,7 @@ enum LibraryRowItem: Hashable {
         case .generateCards: "sparkles"
         case .askAbout: "bubble.left.and.text.bubble.right"
         case .runPrompt: "text.bubble"
+        case .trimAudio: "scissors"
         case .deleteAudio: "speaker.slash"
         case .delete: "trash"
         }
@@ -104,6 +107,7 @@ enum LibraryRowItem: Hashable {
     func isEnabled(for entries: [LibraryEntry], model: AppModel) -> Bool {
         switch self {
         case .exportAudio, .transcribeAgain: entries.contains(where: AppModel.hasStoredAudio)
+        case .trimAudio: entries.count == 1 && model.canTrimAudio(of: entries[0].id)
         case .deleteAudio: entries.contains { model.canDeleteAudio(of: $0.id) }
         case .generateCards: model.isAIAvailable(for: .cardMetadata)
         default: true
@@ -134,6 +138,7 @@ struct LibraryRowActions {
         case .transcribeAgain: model.askToTranscribeEntriesAgain(ids)
         case .generateCards: model.generateCardMetadata(for: ids)
         case .askAbout: model.askAboutEntries(ids)
+        case .trimAudio: if let id = ids.first { model.openTrimSheet(for: id) }
         case .deleteAudio: Task { await model.askToDeleteAudio(ofEntries: ids) }
         case .delete: delete(Set(ids))
         case .share: shareFromAccessibility()

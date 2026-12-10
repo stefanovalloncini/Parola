@@ -74,6 +74,7 @@ struct TranscriptTitleHeading: View {
             metaLine(state: parts.state)
             if let entryID = model.selectedEntryID { LivePassLine(entryID: entryID) }
             PreviousTranscriptLine()
+            TrimmedLine()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, DS.Layout.transcriptTop)

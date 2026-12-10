@@ -16,6 +16,7 @@ struct EntryTrims {
     /// The launch's settling of trims a quit or a crash cut short; the sweeps that read the library wait for it.
     var settling: Task<Void, Never>?
     var restoreAsk: OriginalRestoreAsk?
+    var sheet: TrimSheetRequest?
 
     func isTrimming(_ id: LibraryEntry.ID) -> Bool {
         running[id] != nil

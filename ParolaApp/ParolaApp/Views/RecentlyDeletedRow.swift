@@ -37,7 +37,7 @@ struct RecentlyDeletedRow: View {
         VStack(alignment: .leading, spacing: DS.Spacing.hair) {
             EntryRow(
                 display: display,
-                detail: .excerpt(display.excerpt),
+                detail: .excerpt(RecentlyDeletedCopy.excerpt(display.excerpt, replaced: entry.replacedBy?.kind)),
                 isSelected: isSelected,
                 help: helpText,
                 drawsHover: false,
@@ -139,7 +139,8 @@ struct RecentlyDeletedRow: View {
     }
 
     private var axLabel: String {
-        "\(display.title), \(timeLeft), \(categoryName)"
+        let note = RecentlyDeletedCopy.replacedNote(entry.replacedBy?.kind).map { ", \($0)" } ?? ""
+        return "\(display.title)\(note), \(timeLeft), \(categoryName)"
     }
 
     private var categoryName: String {

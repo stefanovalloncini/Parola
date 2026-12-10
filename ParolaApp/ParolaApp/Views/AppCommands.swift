@@ -692,6 +692,12 @@ struct TranscriptCommands: View {
         }
         .disabled(!model.mainTranscriptCommandsEnabled || !model.selectedEntryHasStoredAudio)
         .axLeaf("Menu.Transcript.ExportAudio")
+        Button("Trim Audio…") {
+            guard let id = model.selectedEntryID else { return }
+            model.openTrimSheet(for: id)
+        }
+        .disabled(!model.mainTranscriptCommandsEnabled || !model.canTrimSelectedEntryAudio)
+        .axLeaf("Menu.Transcript.TrimAudio")
         Button("Delete Audio…") {
             guard let id = model.selectedEntryID else { return }
             model.askToDeleteAudio(of: id)

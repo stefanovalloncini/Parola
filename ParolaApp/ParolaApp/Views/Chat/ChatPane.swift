@@ -216,6 +216,11 @@ struct ChatPane: View {
                         VStack(spacing: 0) {
                             toolRow
                             if isSearching { searchBar }
+                            if model.transcript?.isStaleAfterTrim(.chat) == true {
+                                TrimStaleNote(part: .chat)
+                                    .readingColumnFrame(textStep)
+                                    .padding(.bottom, DS.Spacing.small)
+                            }
                         }
                     }
                 }

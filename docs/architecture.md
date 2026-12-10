@@ -96,6 +96,10 @@ Code that works without a window goes in the package: engines, storage, formats,
 - Errors thrown by the core carry English text, which the CLI and the MCP server show as they are. The app words them for people in `Shared/FailureText.swift`.
 - The engine seams have mocks in the core, such as `MockTranscriberRegistry`, `MockLanguageModelStore` and `MockAudioSourceRegistry`. Tests install them directly; a test-mode app installs them through the bridge's mock commands.
 
+## Trimming an entry's audio
+
+Trim Audio rewrites an entry's audio and every time stored with it, so it never edits a bundle in place. `LibraryStore.trim` (`Library/LibraryStore+Trim.swift`) renders the new audio into `<library>/.trim/<run>/`, outside any `.parola` bundle, and then, in the entry's mutation turn and without suspending: clones the bundle into Recently Deleted with `replacedBy` set and not yet committed, builds the trimmed bundle in `.trim/`, and swaps it with the live one in a single `renamex_np(RENAME_SWAP)`. The live bundle is always wholly old or wholly new, and the original is in Recently Deleted before the live one changes. At launch the owner calls `finishInterruptedReplacements()` before anything else reads the library: a pending copy whose entry now carries a different `contentID` is dropped, any other is kept and committed, and `.trim/` is emptied. Undo, redo and Restore Original go through the same steps in `restoreReplacedContent`. The time map and what follows it (words, lines, flags, chapters, translations) are pure functions in `Transcript/TrimPlan.swift` and `Transcript/TranscriptTrim.swift`, and `Audio/AudioTrim.swift` cuts the file: PCM stays PCM, FLAC and ALAC become ALAC, and compressed audio is encoded once as AAC.
+
 ## Shared/
 
 `Shared/` holds app-side code that sits between the core and the views, such as the app's wording for core failures (`FailureText.swift`), library row and date formatting, language names, the brand palette, the waveform history and the model residency coordinator.

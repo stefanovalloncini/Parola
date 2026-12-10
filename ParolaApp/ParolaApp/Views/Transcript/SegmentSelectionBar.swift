@@ -46,6 +46,12 @@ struct SegmentSelectionBar: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .axLeaf("Selection.Menu.Assign")
+            Button("Cut from Recording…", systemImage: "scissors") {
+                model.openTrimSheetForSelection(cuttingLines: ids)
+            }
+            .disabled(!model.canTrimSelectedEntryAudio)
+            .help("Cut the selected lines out of the recording")
+            .axLeaf("Selection.Button.CutFromRecording")
             Button("Delete", systemImage: "trash", role: .destructive) {
                 model.deleteSegments(ids: ids)
                 onClear()

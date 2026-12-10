@@ -70,12 +70,14 @@ struct OverviewActionItems: View {
                     ActionItemRow(assignee: item.assignee, task: item.task, due: item.dueDate)
                 }
                 failureNote
+                TrimStaleNote(part: .actionItems)
             } else if !summaryItems.isEmpty {
                 ForEach(Array(summaryItems.enumerated()), id: \.offset) { _, line in
                     let parts = Self.split(line)
                     ActionItemRow(assignee: parts.assignee, task: parts.task, due: nil)
                 }
                 failureNote
+                TrimStaleNote(part: .actionItems)
             } else {
                 emptyRows
             }

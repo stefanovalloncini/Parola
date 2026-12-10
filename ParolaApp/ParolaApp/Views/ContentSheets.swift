@@ -37,6 +37,24 @@ struct ContentSheetsModifier: ViewModifier {
             .sheet(isPresented: $model.showingPeopleSheet) { ManagePeopleSheet() }
             .sheet(isPresented: $model.exportSheetOpen) { ExportSheet() }
             .sheet(isPresented: $model.burnSheetOpen) { BurnStyleSheet() }
+            .sheet(item: $model.entryTrims.sheet) { request in
+                TrimSheet(request: request)
+            }
+            .alert(
+                AppModel.restoreOriginalTitle(),
+                isPresented: Binding(
+                    get: { model.entryTrims.restoreAsk != nil },
+                    set: { if !$0 { model.entryTrims.restoreAsk = nil } }
+                ),
+                presenting: model.entryTrims.restoreAsk
+            ) { _ in
+                Button("Cancel", role: .cancel) { model.entryTrims.restoreAsk = nil }
+                    .axLeaf("Alert.Button.RestoreOriginalCancel")
+                Button("Restore Original") { model.confirmRestoreOriginal() }
+                    .axLeaf("Alert.Button.RestoreOriginalConfirm")
+            } message: { ask in
+                Text(verbatim: AppModel.restoreOriginalMessage(title: ask.title))
+            }
             .sheet(item: $model.newFolderPrompt) { prompt in
                 NewFolderSheet(prompt: prompt)
             }

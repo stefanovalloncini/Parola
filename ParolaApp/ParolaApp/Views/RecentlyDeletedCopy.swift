@@ -1,4 +1,5 @@
 import Foundation
+import ParolaCore
 
 enum RecentlyDeletedCopy {
     static let urgentDaysLeft = 3
@@ -84,6 +85,22 @@ enum RecentlyDeletedCopy {
     static func deletedOn(_ deletedAt: Date?, bundle: Bundle = .main) -> String? {
         guard let deletedAt else { return nil }
         return String(localized: "Deleted \(AppFormat.dayAndMonth(deletedAt))", bundle: bundle)
+    }
+
+    /// What a copy a trim or a restore left here holds, beside its title.
+    static func replacedNote(_ kind: ReplacedContent.Kind?, bundle: Bundle = .main) -> String? {
+        switch kind {
+        case .beforeTrim: String(localized: "Before trimming", bundle: bundle)
+        case .afterTrim: String(localized: "Trimmed version", bundle: bundle)
+        case nil: nil
+        }
+    }
+
+    /// The row's line under the title, led by what a trim's copy holds so it reads apart from the entry it came from.
+    static func excerpt(_ excerpt: String?, replaced kind: ReplacedContent.Kind?, bundle: Bundle = .main) -> String? {
+        guard let note = replacedNote(kind, bundle: bundle) else { return excerpt }
+        guard let excerpt, !excerpt.isEmpty else { return note }
+        return note + " · " + excerpt
     }
 
     static func deadline(deletedAt: Date, retentionDays: Int) -> Date {

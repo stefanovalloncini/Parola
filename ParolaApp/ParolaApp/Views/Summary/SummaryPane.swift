@@ -20,6 +20,10 @@ struct SummaryPane: View {
                 VStack(alignment: .leading, spacing: 0) {
                     TranscriptTitleHeading()
                     SummaryRow(summary: summary)
+                    if model.transcript?.isStaleAfterTrim(.summary) == true {
+                        TrimStaleNote(part: .summary)
+                            .padding(.bottom, DS.Spacing.regular)
+                    }
                     SummaryBody(summary: summary)
                 }
                 .readingColumnFrame(textStep)

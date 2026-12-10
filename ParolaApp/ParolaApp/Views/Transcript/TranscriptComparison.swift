@@ -148,6 +148,7 @@ struct ComparisonSelectionWatch: View {
     var body: some View {
         Color.clear
             .onChange(of: model.selectedEntryID) { _, _ in comparison.close() }
+            .onChange(of: model.entryTrims.swaps) { _, _ in comparison.close() }
             .onReceive(NotificationCenter.default.publisher(for: .parolaOpenComparison)) { _ in comparison.open(model) }
             .accessibilityHidden(true)
     }

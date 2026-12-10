@@ -123,7 +123,7 @@ struct TranscriptMenuTests {
                 #"Button("Copy as SRT")"#, #"Button("Copy Favorites")"#, #"Button("Copy Source Link")"#,
             ],
             [
-                #"Button("Export…")"#, #"Menu("Export As")"#, #"Button("Export Audio…")"#, #"Button("Delete Audio…")"#,
+                #"Button("Export…")"#, #"Menu("Export As")"#, #"Button("Export Audio…")"#, #"Button("Trim Audio…")"#, #"Button("Delete Audio…")"#,
                 #"Button("Export Segment Notes…")"#, #"Button("Burn Subtitles into Video…")"#,
             ],
             [#"Button("Share…")"#, #"Button("Send via Mail…")"#, "SendToMenu(", #"Button("Print Transcript…")"#],
