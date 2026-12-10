@@ -366,3 +366,31 @@ struct ManifestDurationTests {
         #expect(try ParolaDocument.read(at: url).manifest.durationSeconds == nil)
     }
 }
+
+extension ParolaDocumentTests {
+    @Test("the trim fields round-trip, are left out when unset, and a kind a later release adds reads as none")
+    func trimFields() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let content = UUID()
+        var manifest = ParolaDocument.Manifest(originalAudioName: "a.wav", modelName: "m", language: "it")
+        let plain = String(decoding: try encoder.encode(manifest), as: UTF8.self)
+        #expect(!plain.contains("contentID") && !plain.contains("trimmed") && !plain.contains("replacedBy"))
+        manifest.contentID = content
+        manifest.trimmed = TrimStamp(at: Date(timeIntervalSince1970: 1_800_000_000), removedSeconds: 2.5, originalEntryID: "orig")
+        manifest.replacedBy = ReplacedContent(entryID: "live", contentID: content, kind: .afterTrim, committed: true)
+
+        let decoded = try decoder.decode(ParolaDocument.Manifest.self, from: encoder.encode(manifest))
+
+        #expect(decoded.contentID == content)
+        #expect(decoded.trimmed == manifest.trimmed)
+        #expect(decoded.replacedBy == manifest.replacedBy)
+        var json = String(decoding: try encoder.encode(manifest), as: UTF8.self)
+        json = json.replacingOccurrences(of: "afterTrim", with: "duringTrim")
+        let lenient = try decoder.decode(ParolaDocument.Manifest.self, from: Data(json.utf8))
+        #expect(lenient.replacedBy == nil)
+        #expect(lenient.contentID == content)
+    }
+}

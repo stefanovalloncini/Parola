@@ -2380,6 +2380,35 @@
         }
       }
     },
+    "This transcript changed while the edit was waiting to be saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Transkript hat sich geändert, während die Änderung auf das Sichern wartete."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta transcripción cambió mientras la edición esperaba a guardarse."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette transcription a changé pendant que la modification attendait d'être enregistrée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa trascrizione è cambiata mentre la modifica aspettava di essere salvata."
+          }
+        }
+      }
+    },
     "The %@ engine is disabled by a managed policy.": {
       "extractionState": "manual",
       "localizations": {

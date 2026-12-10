@@ -6,17 +6,20 @@ public actor LibraryStore {
     public enum LibraryError: Error, LocalizedError {
         case notFound(String)
         case inTrash(String)
+        /// A write made from content the entry no longer holds, because a trim or a restore swapped it meanwhile.
+        case staleContent(String)
 
         public var errorDescription: String? {
             switch self {
             case .notFound(let id): return "Library entry \(id) not found."
             case .inTrash: return "This transcript is in Recently Deleted. Restore it to open it."
+            case .staleContent: return "This transcript changed while the edit was waiting to be saved."
             }
         }
     }
 
     /// A few slots, most recently used last: back-and-forth navigation stays free without pinning several multi-megabyte transcripts in memory.
-    private struct LoadedEntryCache {
+    struct LoadedEntryCache {
         private var slots: [(id: LibraryEntry.ID, value: LoadedEntry)] = []
         private let capacity: Int
 
@@ -103,7 +106,7 @@ public actor LibraryStore {
     private let extraIndexer: LibraryIndexer?
     private var cachedActive: [LibraryEntry]?
     private var cachedDeleted: [LibraryEntry]?
-    private var cachedLoaded = LoadedEntryCache(capacity: 3)
+    var cachedLoaded = LoadedEntryCache(capacity: 3)
     private var listCacheEpoch = 0
     private nonisolated let listingFailureLogged = OSAllocatedUnfairLock(initialState: false)
     /// Moves with a write to one bundle, so a decode of another entry isn't thrown away; `storeGeneration` moves with a write that names no entry.
@@ -114,7 +117,7 @@ public actor LibraryStore {
     /// The library folder's modification date as of the last scan or this store's own last add or removal; a reader's change signal.
     private var folderStamp: Date?
     /// The bundle names of the last scan, kept current with this store's own adds and removals; nil until a scan.
-    private var bundleNames: Set<String>?
+    var bundleNames: Set<String>?
     /// The folder's date when `bundleNames` last matched the disk, so a check that finds it unmoved needs no listing.
     private var bundleNamesStamp: Date?
     /// A reader's view of the owner's index snapshot as of its last `reloadIfChangedElsewhere`.
@@ -129,6 +132,8 @@ public actor LibraryStore {
     private nonisolated let didWriteBundle: (@Sendable () -> Void)?
     private nonisolated let didRemoveMedia: (@Sendable (URL) -> Void)?
     private nonisolated let willCatchUpSearchIndex: (@Sendable () async -> Void)?
+    nonisolated let trimStep: (@Sendable (TrimStep) throws -> Void)?
+    nonisolated let trimRendered: (@Sendable () async -> Void)?
 
     /// `mirrorsToSpotlight` is how a sandbox or a test keeps its entries out of the user's Spotlight results.
     public init(libraryURL: URL = LibraryStore.defaultLibraryURL, mirrorsToSpotlight: Bool = true) {
@@ -146,17 +151,25 @@ public actor LibraryStore {
         var didWriteBundle: (@Sendable () -> Void)?
         var willCatchUpSearchIndex: (@Sendable () async -> Void)?
         var didRemoveMedia: (@Sendable (URL) -> Void)?
+        /// Runs after each step of a trim or a restore; a throw there stops it as an error would, or as a crash does for ``TrimCrash``.
+        var trimStep: (@Sendable (TrimStep) throws -> Void)?
+        /// Runs once a trim's audio is rendered, before it takes the entry's turn.
+        var trimRendered: (@Sendable () async -> Void)?
 
         init(
             didDecodeDocument: (@Sendable () -> Void)? = nil,
             didWriteBundle: (@Sendable () -> Void)? = nil,
             willCatchUpSearchIndex: (@Sendable () async -> Void)? = nil,
-            didRemoveMedia: (@Sendable (URL) -> Void)? = nil
+            didRemoveMedia: (@Sendable (URL) -> Void)? = nil,
+            trimStep: (@Sendable (TrimStep) throws -> Void)? = nil,
+            trimRendered: (@Sendable () async -> Void)? = nil
         ) {
             self.didDecodeDocument = didDecodeDocument
             self.didWriteBundle = didWriteBundle
             self.willCatchUpSearchIndex = willCatchUpSearchIndex
             self.didRemoveMedia = didRemoveMedia
+            self.trimStep = trimStep
+            self.trimRendered = trimRendered
         }
     }
 
@@ -173,6 +186,8 @@ public actor LibraryStore {
         self.didWriteBundle = seams.didWriteBundle
         self.willCatchUpSearchIndex = seams.willCatchUpSearchIndex
         self.didRemoveMedia = seams.didRemoveMedia
+        self.trimStep = seams.trimStep
+        self.trimRendered = seams.trimRendered
         // Extra-indexer calls drain FIFO on one background worker: CoreSpotlight's XPC can
         // stall indefinitely (observed on ad-hoc dev builds), and a best-effort mirror index
         // must never block the library write path.
@@ -633,7 +648,7 @@ public actor LibraryStore {
     }
 
     /// Read before the scan it belongs to, so a write landing during the scan still reads as a change.
-    private nonisolated static func folderStamp(of url: URL) -> Date? {
+    nonisolated static func folderStamp(of url: URL) -> Date? {
         modificationDate(of: url)
     }
 
@@ -703,7 +718,7 @@ public actor LibraryStore {
     }
 
     /// After this store adds or removes a bundle, the folder's new date is its own, unless it had already moved before.
-    private func adoptFolderStamp(ifUnchangedFrom before: Date?) {
+    func adoptFolderStamp(ifUnchangedFrom before: Date?) {
         guard folderStamp != nil, folderStamp == before else { return }
         folderStamp = Self.folderStamp(of: libraryURL)
     }
@@ -789,7 +804,7 @@ public actor LibraryStore {
 
     /// For a write that starts from disk: `setDurationSeconds` corrects the manifest alone, and
     /// `updateTranscript` would copy transcript.json's old length back over it.
-    private nonisolated static func readStoredTranscript(at bundleURL: URL) throws -> Transcript {
+    nonisolated static func readStoredTranscript(at bundleURL: URL) throws -> Transcript {
         let document = try readCleanedDocument(at: bundleURL)
         var transcript = document.transcript
         if let measured = document.manifest.durationSeconds, measured > 0 {
@@ -966,7 +981,7 @@ public actor LibraryStore {
     }
 
     /// A trashed entry stays out of search and Spotlight, even when a late write lands in its bundle.
-    private func indexEntry(_ entry: LibraryEntry, transcript: Transcript) async {
+    func indexEntry(_ entry: LibraryEntry, transcript: Transcript) async {
         guard entry.deletedAt == nil else { return }
         if role == .owner, Self.stampSourceLink(of: entry, from: transcript) {
             _ = try? recacheEntry(at: entry.bundleURL)
@@ -1073,7 +1088,7 @@ public actor LibraryStore {
         entry.manifest.source == .file ? entry.manifest.originalAudioName : nil
     }
 
-    private func deindexEntry(id: String) async {
+    func deindexEntry(id: String) async {
         if keepsSearchIndexCurrent {
             await readySearchIndex().remove(id)
         }
@@ -1087,17 +1102,22 @@ public actor LibraryStore {
     /// and (when `reindex` is true) re-indexes the entry so search and Spotlight reflect the edited text.
     /// Pass `reindex: false` for timing-only nudges where segment text is unchanged — saves the index hop.
     /// `favorites` and `notes`, keyed by segment id, replace the manifest's in the same update, for an edit that renumbered the segments they hang off.
+    /// `expectingContent`, when given, is the content the transcript was loaded from; a write made from other content throws ``LibraryError/staleContent(_:)``.
     public func updateTranscript(
         _ transcript: Transcript,
         for id: LibraryEntry.ID,
         at now: Date = Date(),
         reindex: Bool = true,
         favorites: Set<Int>? = nil,
-        notes: [Int: String]? = nil
+        notes: [Int: String]? = nil,
+        expectingContent: ContentStamp? = nil
     ) async throws {
         let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
+        }
+        if let expectingContent, try makeEntry(bundleURL: bundleURL).manifest.contentID != expectingContent.id {
+            throw LibraryError.staleContent(id)
         }
         let transcriptURL = bundleURL.appendingPathComponent("transcript.json")
         cachedLoaded.remove(id)
@@ -1185,7 +1205,7 @@ public actor LibraryStore {
     }
 
     /// The decode happens off the actor, so mutations of one bundle queue here to apply in the order they were issued.
-    private func beginMutation(of id: LibraryEntry.ID) async {
+    func beginMutation(of id: LibraryEntry.ID) async {
         guard mutationTurns[id] != nil else {
             mutationTurns[id] = []
             return
@@ -1193,7 +1213,7 @@ public actor LibraryStore {
         await withCheckedContinuation { mutationTurns[id, default: []].append($0) }
     }
 
-    private func endMutation(of id: LibraryEntry.ID) {
+    func endMutation(of id: LibraryEntry.ID) {
         guard var waiting = mutationTurns[id], !waiting.isEmpty else {
             mutationTurns[id] = nil
             return
@@ -1208,7 +1228,7 @@ public actor LibraryStore {
     var queuedMutationCount: Int { mutationTurns.values.reduce(0) { $0 + $1.count } }
 
     /// Not cancellable, so a write the caller asked for still lands; reads again when this bundle was written meanwhile.
-    private func storedTranscript(id: LibraryEntry.ID, at bundleURL: URL) async throws -> Transcript {
+    func storedTranscript(id: LibraryEntry.ID, at bundleURL: URL) async throws -> Transcript {
         for _ in 0..<8 {
             let generation = (storeGeneration, bundleGenerations[id, default: 0])
             let stored = await offActorIO { [didDecodeDocument] in
@@ -1442,7 +1462,10 @@ public actor LibraryStore {
 
     /// Replaces the entry's chat. Chat is not searchable, so this write skips the index.
     public func setChatHistory(_ history: [ChatMessage]?, for id: LibraryEntry.ID) async throws {
-        try await mutateTranscript(for: id, reindex: false) { $0.chatHistory = history }
+        try await mutateTranscript(for: id, reindex: false) { transcript in
+            transcript.chatHistory = history
+            transcript.clearStaleAfterTrim(.chat)
+        }
     }
 
     /// Replaces the entry's chapters, and the copy its summary keeps, or clears them when `chapters` is nil.
@@ -1455,7 +1478,10 @@ public actor LibraryStore {
 
     /// Replaces the action items found on their own, or clears them when `items` is nil.
     public func setActionItems(_ items: [ActionItem]?, for id: LibraryEntry.ID) async throws {
-        try await mutateTranscript(for: id, reindex: false) { $0.actionItems = items }
+        try await mutateTranscript(for: id, reindex: false) { transcript in
+            transcript.actionItems = items
+            transcript.clearStaleAfterTrim(.actionItems)
+        }
     }
 
     /// Replaces the entry's summary, or clears it when `summary` is nil, and re-indexes: summary text is searchable.
@@ -1479,6 +1505,7 @@ public actor LibraryStore {
         }
         transcript.summary = summary
         transcript.chapters = keptChapters
+        transcript.clearStaleAfterTrim(.summary)
         try await updateTranscript(transcript, for: id, reindex: true)
     }
 
@@ -1636,7 +1663,7 @@ public actor LibraryStore {
 
     /// A manifest edit leaves transcript.json alone, so an open document is still current; fall back
     /// to disk — off the actor, word timings and all — only when it isn't cached.
-    private func transcriptForReindex(_ id: LibraryEntry.ID, at bundleURL: URL) async -> Transcript? {
+    func transcriptForReindex(_ id: LibraryEntry.ID, at bundleURL: URL) async -> Transcript? {
         if let cached = cachedLoaded.value(for: id) { return cached.document.transcript }
         return await offActorIO { try? ParolaDocument.read(at: bundleURL).transcript }
     }
@@ -1791,7 +1818,7 @@ public actor LibraryStore {
     /// Re-reads the one manifest a mutation touched and folds it into the caches, so a single-entry
     /// edit doesn't force the next read to re-decode every bundle in the library.
     @discardableResult
-    private func recacheEntry(at bundleURL: URL, announcing: Bool = true) throws -> LibraryEntry {
+    func recacheEntry(at bundleURL: URL, announcing: Bool = true) throws -> LibraryEntry {
         do {
             let entry = try makeEntry(bundleURL: bundleURL)
             patchCaches(with: entry)
@@ -1842,7 +1869,7 @@ public actor LibraryStore {
         return list
     }
 
-    private func removeFromCaches(id: LibraryEntry.ID) {
+    func removeFromCaches(id: LibraryEntry.ID) {
         cachedActive?.removeAll { $0.id == id }
         cachedDeleted?.removeAll { $0.id == id }
         cachedLoaded.remove(id)
@@ -1872,6 +1899,7 @@ public actor LibraryStore {
         }
         try ParolaDocument.updateManifest(at: bundleURL) { manifest in
             manifest.deletedAt = nil
+            manifest.replacedBy = nil
         }
         if let entry = try? recacheEntry(at: bundleURL),
            let transcript = await transcriptForReindex(id, at: bundleURL) {
@@ -2031,7 +2059,7 @@ public actor LibraryStore {
         return PurgeResult(purgedIDs: purgedIDs, failed: failed)
     }
 
-    private func invalidateListCaches() {
+    func invalidateListCaches() {
         cachedActive = nil
         cachedDeleted = nil
         listCacheEpoch &+= 1
@@ -2053,7 +2081,7 @@ public actor LibraryStore {
         searchIndexNeedsCheck = true
     }
 
-    private nonisolated func makeEntry(bundleURL: URL) throws -> LibraryEntry {
+    nonisolated func makeEntry(bundleURL: URL) throws -> LibraryEntry {
         try makeEntry(bundleURL: bundleURL, decoder: Self.manifestDecoder())
     }
 
@@ -2081,7 +2109,7 @@ public actor LibraryStore {
         return decoder
     }
 
-    private func uniqueEntryName(at date: Date) -> String {
+    func uniqueEntryName(at date: Date) -> String {
         // Full UUID (122 bits), not a truncated prefix — a collision would overwrite an existing bundle.
         let prefix = isoBasic(date)
         let short = UUID().uuidString.lowercased()

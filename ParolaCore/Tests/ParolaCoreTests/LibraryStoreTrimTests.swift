@@ -1,0 +1,491 @@
+import AVFoundation
+import Foundation
+import os
+import Testing
+@testable import ParolaCore
+
+@Suite("Trimming an entry's recording", .tags(.fileSystem))
+struct LibraryStoreTrimTests {
+    private static let rate = 16_000.0
+    private static let trimmedOn = Date(timeIntervalSince1970: 1_800_000_000)
+
+    /// Holds the store for a seam made before it.
+    private typealias StoreBox = OSAllocatedUnfairLock<LibraryStore?>
+
+    private struct Library {
+        let folder: URL
+        let store: LibraryStore
+
+        var trimFolder: URL { folder.appendingPathComponent(LibraryStore.trimFolderName, isDirectory: true) }
+
+        func bundleNames() throws -> Set<String> {
+            Set(try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".parola") })
+        }
+
+        func scratchIsEmpty() -> Bool {
+            ((try? FileManager.default.contentsOfDirectory(atPath: trimFolder.path)) ?? []).isEmpty
+        }
+    }
+
+    private func library(_ seams: LibraryStore.TestSeams = LibraryStore.TestSeams(), box: StoreBox? = nil) throws -> Library {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-trim-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let store = LibraryStore(storeAt: folder, extraIndexer: nil, seams: seams)
+        box?.withLock { $0 = store }
+        return Library(folder: folder, store: store)
+    }
+
+    private func relaunched(_ library: Library) -> LibraryStore {
+        LibraryStore(storeAt: library.folder, extraIndexer: nil, seams: LibraryStore.TestSeams())
+    }
+
+    /// Ten seconds of quiet with a loud sample at 7.25 s.
+    private static func audio(seconds: Double = 10) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-trim-audio-\(UUID().uuidString).wav")
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Self.rate, channels: 1, interleaved: false))
+        let frames = AVAudioFrameCount(seconds * Self.rate)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+        buffer.frameLength = frames
+        let samples = try #require(buffer.floatChannelData?[0])
+        for index in 0..<Int(frames) { samples[index] = Float(index % 50) / 5_000 }
+        let click = Int(7.25 * Self.rate)
+        if click < Int(frames) { samples[click] = 0.9 }
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Self.rate, AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false,
+        ]
+        do {
+            let writer = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+            try writer.write(from: buffer)
+        }
+        return url
+    }
+
+    private static func words(_ segment: Int, _ tokens: [(String, Double, Double)]) -> [WordTiming] {
+        tokens.enumerated().map { index, token in
+            WordTiming(id: "\(segment)-\(index)", word: token.0, start: token.1, end: token.2, probability: 1)
+        }
+    }
+
+    private static let transcript = Transcript(
+        segments: [
+            TranscriptSegment(id: 0, start: 0.5, end: 1.5, text: "uno due", words: words(0, [("uno", 0.5, 0.9), ("due", 1.0, 1.4)])),
+            TranscriptSegment(id: 1, start: 2.2, end: 3.8, text: "zebra", words: words(1, [("zebra", 2.4, 3.6)])),
+            TranscriptSegment(id: 2, start: 6, end: 8, text: "tre quattro", words: words(2, [("tre", 6.2, 6.8), ("quattro", 7, 7.8)])),
+        ],
+        language: "it", modelName: "tiny", durationSeconds: 10
+    )
+
+    private func add(to library: Library, flags: [EntryFlag] = [EntryFlag(time: 3), EntryFlag(time: 7.5)]) async throws -> LibraryEntry {
+        let source = try Self.audio()
+        defer { try? FileManager.default.removeItem(at: source) }
+        let entry = try await library.store.add(transcript: Self.transcript, audioSource: source, title: "Riunione")
+        return try await library.store.setFlags(flags, for: entry.id)
+    }
+
+    private func audioBytes(_ bundle: URL) throws -> Data {
+        let name = try #require(try FileManager.default.contentsOfDirectory(atPath: bundle.path).first { $0.hasPrefix("audio.") })
+        return try Data(contentsOf: bundle.appendingPathComponent(name))
+    }
+
+    private func files(_ bundle: URL) throws -> [String: Data] {
+        var out: [String: Data] = [:]
+        for name in try FileManager.default.contentsOfDirectory(atPath: bundle.path) {
+            out[name] = try Data(contentsOf: bundle.appendingPathComponent(name))
+        }
+        return out
+    }
+
+    @Test("a trim cuts the audio and moves every time with it, and keeps the entry as it was in Recently Deleted")
+    func trims() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        let before = try audioBytes(entry.bundleURL)
+
+        let outcome = try await library.store.trim(entry.id, removing: [2..<4], at: Self.trimmedOn)
+
+        let loaded = try await library.store.load(entry.id)
+        #expect(loaded.document.transcript.segments.map(\.id) == [0, 2])
+        #expect(loaded.document.transcript.segments.last?.start == 4)
+        #expect(abs((loaded.entry.durationSeconds ?? 0) - 8) < 0.001)
+        #expect(loaded.entry.flags.map(\.time) == [5.5])
+        #expect(loaded.entry.manifest.contentID != nil)
+        #expect(loaded.entry.trimmed == TrimStamp(at: Self.trimmedOn, removedSeconds: 2, originalEntryID: outcome.original.id))
+        #expect(loaded.entry.title == "Riunione")
+        #expect(outcome.droppedSegments == [1])
+        #expect(outcome.droppedFlags == 1)
+        let file = try AVAudioFile(forReading: try #require(loaded.document.audioURL))
+        #expect(file.length == 128_000)
+
+        let deleted = await library.store.listDeleted()
+        #expect(deleted.map(\.id) == [outcome.original.id])
+        let original = try #require(deleted.first)
+        #expect(original.deletedAt == Self.trimmedOn)
+        #expect(original.replacedBy == ReplacedContent(
+            entryID: entry.id, contentID: try #require(loaded.entry.manifest.contentID), kind: .beforeTrim, committed: true
+        ))
+        #expect(try audioBytes(original.bundleURL) == before)
+        #expect(original.flags.map(\.time) == [3, 7.5])
+        #expect(library.scratchIsEmpty())
+        #expect(await relaunched(library).finishInterruptedReplacements() == false)
+    }
+
+    @Test("the staged bundle holds one audio file, the one its manifest names")
+    func stagedBundleHoldsOneAudio() async throws {
+        let seen = OSAllocatedUnfairLock<[String]?>(initialState: nil)
+        let box = StoreBox(initialState: nil)
+        let library = try library(LibraryStore.TestSeams(trimStep: { step in
+            guard step == .newStaged, let folder = box.withLock({ $0 })?.libraryURL else { return }
+            let scratch = folder.appendingPathComponent(LibraryStore.trimFolderName)
+            let run = try FileManager.default.contentsOfDirectory(atPath: scratch.path).first ?? ""
+            let staged = scratch.appendingPathComponent(run).appendingPathComponent("new.parola")
+            let names = try FileManager.default.contentsOfDirectory(atPath: staged.path)
+            let manifest = try ParolaDocument.read(at: staged).manifest
+            seen.withLock { $0 = names.filter { $0.hasPrefix("audio.") } + [manifest.audioFilename ?? "-"] }
+        }), box: box)
+        let entry = try await add(to: library)
+        try Data("x".utf8).write(to: entry.bundleURL.appendingPathComponent("audio.zzz"))
+
+        _ = try await library.store.trim(entry.id, removing: [0..<1])
+
+        #expect(seen.withLock { $0 } == ["audio.wav", "audio.wav"])
+    }
+
+    @Test("a crash during the render leaves the entry as it was, and the next launch clears the scratch")
+    func crashDuringRender() async throws {
+        let library = try library(LibraryStore.TestSeams(trimStep: { step in
+            if case .rendering(let fraction) = step, fraction > 0.5 { throw TrimCrash() }
+        }))
+        let entry = try await add(to: library)
+        let before = try files(entry.bundleURL)
+
+        await #expect(throws: TrimCrash.self) { _ = try await library.store.trim(entry.id, removing: [2..<4]) }
+        #expect(!library.scratchIsEmpty())
+
+        let store = relaunched(library)
+        #expect(await store.finishInterruptedReplacements())
+        #expect(try files(entry.bundleURL) == before)
+        #expect(!FileManager.default.fileExists(atPath: library.trimFolder.path))
+        #expect(await store.listDeleted().isEmpty)
+    }
+
+    @Test("a crash after the original is listed and before the swap: the next launch drops the copy")
+    func crashBeforeSwap() async throws {
+        let library = try library(LibraryStore.TestSeams(trimStep: { if $0 == .originalListed { throw TrimCrash() } }))
+        let entry = try await add(to: library)
+        let before = try files(entry.bundleURL)
+        await #expect(throws: TrimCrash.self) { _ = try await library.store.trim(entry.id, removing: [2..<4]) }
+        #expect(try library.bundleNames().count == 2)
+
+        let store = relaunched(library)
+        await store.finishInterruptedReplacements()
+
+        #expect(try library.bundleNames() == [entry.bundleURL.lastPathComponent])
+        #expect(try files(entry.bundleURL) == before)
+        #expect(await store.listDeleted().isEmpty)
+    }
+
+    @Test("a crash after the swap: the next launch keeps the copy and marks it")
+    func crashAfterSwap() async throws {
+        let library = try library(LibraryStore.TestSeams(trimStep: { if $0 == .swapped { throw TrimCrash() } }))
+        let entry = try await add(to: library)
+        let before = try audioBytes(entry.bundleURL)
+        await #expect(throws: TrimCrash.self) { _ = try await library.store.trim(entry.id, removing: [2..<4]) }
+
+        let store = relaunched(library)
+        await store.finishInterruptedReplacements()
+
+        let copy = try #require(await store.listDeleted().first)
+        #expect(copy.replacedBy?.committed == true)
+        #expect(copy.replacedBy?.kind == .beforeTrim)
+        #expect(try audioBytes(copy.bundleURL) == before)
+        let live = try await store.load(entry.id)
+        #expect(live.entry.manifest.contentID == copy.replacedBy?.contentID)
+        #expect(!FileManager.default.fileExists(atPath: library.trimFolder.path))
+    }
+
+    @Test("a pending copy whose entry is gone is kept, never purged as a duplicate")
+    func keepsTheOnlyOriginal() async throws {
+        let library = try library(LibraryStore.TestSeams(trimStep: { if $0 == .originalListed { throw TrimCrash() } }))
+        let entry = try await add(to: library)
+        await #expect(throws: TrimCrash.self) { _ = try await library.store.trim(entry.id, removing: [2..<4]) }
+        try FileManager.default.removeItem(at: entry.bundleURL)
+
+        let store = relaunched(library)
+        await store.finishInterruptedReplacements()
+
+        let copy = try #require(await store.listDeleted().first)
+        #expect(copy.replacedBy?.committed == true)
+        #expect(try library.bundleNames() == [copy.bundleURL.lastPathComponent])
+    }
+
+    @Test("a save made from the content before a trim is refused; one made from the trimmed content lands")
+    func staleSaveIsRefused() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        var old = Self.transcript
+        old.segments[0].text = "edited before the trim"
+
+        let outcome = try await library.store.trim(entry.id, removing: [2..<4])
+
+        await #expect(throws: LibraryStore.LibraryError.self) {
+            try await library.store.updateTranscript(old, for: entry.id, expectingContent: ContentStamp(nil))
+        }
+        #expect(try await library.store.load(entry.id).document.transcript == outcome.transcript)
+        var fresh = outcome.transcript
+        fresh.segments[0].text = "edited after"
+        try await library.store.updateTranscript(
+            fresh, for: entry.id, expectingContent: ContentStamp(outcome.entry.manifest.contentID)
+        )
+        #expect(try await library.store.load(entry.id).document.transcript.segments[0].text == "edited after")
+    }
+
+    @Test("edits that reach the store during the render end up in the original and, mapped, in the result")
+    func editsDuringTheRender() async throws {
+        let box = StoreBox(initialState: nil)
+        let id = OSAllocatedUnfairLock<String?>(initialState: nil)
+        let library = try library(LibraryStore.TestSeams(trimRendered: {
+            guard let store = box.withLock({ $0 }), let entryID = id.withLock({ $0 }) else { return }
+            _ = try? await store.setFlags([EntryFlag(time: 9)], for: entryID)
+            _ = try? await store.mutateTranscript(for: entryID) { $0.segments[2].text = "tre quattro!" }
+        }), box: box)
+        let entry = try await add(to: library)
+        id.withLock { $0 = entry.id }
+
+        let outcome = try await library.store.trim(entry.id, removing: [2..<4])
+
+        let live = try await library.store.load(entry.id)
+        #expect(live.entry.flags.map(\.time) == [7])
+        #expect(live.document.transcript.segments.last?.text == "tre quattro!")
+        let original = try ParolaDocument.read(at: outcome.original.bundleURL)
+        #expect(original.manifest.flags?.map(\.time) == [9])
+        #expect(original.transcript.segments.last?.text == "tre quattro!")
+    }
+
+    @Test("audio replaced during the render stops the trim with nothing changed")
+    func audioChangedDuringTheRender() async throws {
+        let box = StoreBox(initialState: nil)
+        let id = OSAllocatedUnfairLock<String?>(initialState: nil)
+        let library = try library(LibraryStore.TestSeams(trimRendered: {
+            guard let store = box.withLock({ $0 }), let entryID = id.withLock({ $0 }),
+                  let other = try? Self.audio(seconds: 10) else { return }
+            try? await store.replaceAudio(of: entryID, with: other)
+        }), box: box)
+        let entry = try await add(to: library)
+        id.withLock { $0 = entry.id }
+        let transcriptBefore = try Data(contentsOf: entry.bundleURL.appendingPathComponent("transcript.json"))
+
+        await #expect(throws: TrimRefusal.audioChanged) { _ = try await library.store.trim(entry.id, removing: [2..<4]) }
+
+        #expect(try Data(contentsOf: entry.bundleURL.appendingPathComponent("transcript.json")) == transcriptBefore)
+        #expect(try library.bundleNames().count == 1)
+        #expect(library.scratchIsEmpty())
+        #expect(await library.store.listDeleted().isEmpty)
+    }
+
+    @Test("a rendered file of the wrong length is refused and changes nothing")
+    func wrongLengthIsRefused() async throws {
+        let box = StoreBox(initialState: nil)
+        let library = try library(LibraryStore.TestSeams(trimRendered: {
+            guard let folder = box.withLock({ $0 })?.libraryURL else { return }
+            let scratch = folder.appendingPathComponent(LibraryStore.trimFolderName)
+            guard let run = try? FileManager.default.contentsOfDirectory(atPath: scratch.path).first,
+                  let short = try? Self.audio(seconds: 5) else { return }
+            let rendered = scratch.appendingPathComponent(run).appendingPathComponent("audio.wav")
+            try? FileManager.default.removeItem(at: rendered)
+            try? FileManager.default.moveItem(at: short, to: rendered)
+        }), box: box)
+        let entry = try await add(to: library)
+        let before = try files(entry.bundleURL)
+
+        await #expect(throws: TrimRefusal.wrongLength) { _ = try await library.store.trim(entry.id, removing: [2..<4]) }
+
+        #expect(try files(entry.bundleURL) == before)
+        #expect(try library.bundleNames().count == 1)
+        #expect(library.scratchIsEmpty())
+    }
+
+    @Test("a write that fails before the swap leaves the entry, no copy and no scratch")
+    func diskFull() async throws {
+        let library = try library(LibraryStore.TestSeams(trimStep: { step in
+            if step == .newStaged { throw POSIXError(.ENOSPC) }
+        }))
+        let entry = try await add(to: library)
+        let before = try files(entry.bundleURL)
+
+        await #expect(throws: POSIXError.self) { _ = try await library.store.trim(entry.id, removing: [2..<4]) }
+
+        #expect(try files(entry.bundleURL) == before)
+        #expect(try library.bundleNames() == [entry.bundleURL.lastPathComponent])
+        #expect(await library.store.listDeleted().isEmpty)
+        #expect(library.scratchIsEmpty())
+    }
+
+    @Test("no room for the trimmed file refuses before anything is written")
+    func noRoom() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+
+        await #expect(throws: TrimRefusal.notEnoughRoom) {
+            _ = try await library.store.trim(entry.id, removing: [2..<4], hasRoom: { _ in false })
+        }
+        #expect(!FileManager.default.fileExists(atPath: library.trimFolder.path))
+    }
+
+    @Test("a word only in the cut is no longer found")
+    func cutWordsLeaveSearch() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        #expect(await library.store.search("zebra").map(\.entryID) == [entry.id])
+
+        _ = try await library.store.trim(entry.id, removing: [2..<4])
+
+        #expect(await library.store.search("zebra").isEmpty)
+        #expect(await library.store.search("quattro").map(\.entryID) == [entry.id])
+    }
+
+    @Test("undo puts the original back and moves the trimmed version aside; redo trims it again")
+    func restoresBothWays() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        let originalAudio = try audioBytes(entry.bundleURL)
+        let trim = try await library.store.trim(entry.id, removing: [2..<4], at: Self.trimmedOn)
+        let trimmedAudio = try audioBytes(entry.bundleURL)
+        try await library.store.setSummary(Summary(text: "Scritto dopo."), for: entry.id)
+
+        let undo = try await library.store.restoreReplacedContent(of: entry.id, from: trim.original.id)
+
+        let back = try await library.store.load(entry.id)
+        #expect(try audioBytes(entry.bundleURL) == originalAudio)
+        #expect(back.document.transcript.segments.map(\.id) == [0, 1, 2])
+        #expect(back.entry.trimmed == nil)
+        #expect(back.entry.replacedBy == nil)
+        #expect(undo.replaced.replacedBy?.kind == .afterTrim)
+        #expect(try ParolaDocument.read(at: undo.replaced.bundleURL).transcript.summary?.text == "Scritto dopo.")
+        #expect(await library.store.listDeleted().map(\.id) == [undo.replaced.id])
+
+        let redo = try await library.store.restoreReplacedContent(of: entry.id, from: undo.replaced.id)
+
+        let again = try await library.store.load(entry.id)
+        #expect(try audioBytes(entry.bundleURL) == trimmedAudio)
+        #expect(again.document.transcript.summary?.text == "Scritto dopo.")
+        #expect(redo.replaced.replacedBy?.kind == .beforeTrim)
+        #expect(again.entry.trimmed?.originalEntryID == redo.replaced.id)
+        #expect(try audioBytes(redo.replaced.bundleURL) == originalAudio)
+        #expect(await library.store.listDeleted().map(\.id) == [redo.replaced.id])
+    }
+
+    @Test("a restore keeps the entry's filing and takes everything else from the copy")
+    func restoreKeepsFiling() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        let trim = try await library.store.trim(entry.id, removing: [2..<4])
+        let folder = UUID()
+        try await library.store.renameEntry(entry.id, to: "Nuovo titolo")
+        try await library.store.setLabels(["lavoro"], for: entry.id)
+        try await library.store.setPinned(true, for: entry.id)
+        _ = try await library.store.setFolder(folder, for: [entry.id])
+
+        let restored = try await library.store.restoreReplacedContent(of: entry.id, from: trim.original.id).entry
+
+        #expect(restored.title == "Nuovo titolo")
+        #expect(restored.labels == ["lavoro"])
+        #expect(restored.pinned)
+        #expect(restored.folderID == folder)
+        #expect(restored.createdAt == entry.createdAt)
+        #expect(restored.flags.map(\.time) == [3, 7.5])
+        #expect(abs((restored.durationSeconds ?? 0) - 10) < 0.001)
+    }
+
+    @Test("a copy put back is no longer linked, so it can't be restored from")
+    func putBackUnlinks() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        let trim = try await library.store.trim(entry.id, removing: [2..<4])
+
+        try await library.store.restore(trim.original.id)
+
+        let putBack = try #require(await library.store.list().first { $0.id == trim.original.id })
+        #expect(putBack.replacedBy == nil)
+        await #expect(throws: TrimRefusal.originalGone) {
+            _ = try await library.store.restoreReplacedContent(of: entry.id, from: trim.original.id)
+        }
+    }
+
+    @Test("deleting the entry's audio deletes it from the copies the trim made")
+    func deletesAudioOfCopies() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        let trim = try await library.store.trim(entry.id, removing: [2..<4])
+
+        let done = await library.store.deleteAudioOfReplacedCopies(of: entry.id, at: Self.trimmedOn)
+
+        #expect(done == [trim.original.id])
+        let copy = try #require(await library.store.listDeleted().first)
+        #expect(copy.audioDeletedAt == Self.trimmedOn)
+        #expect(!(try FileManager.default.contentsOfDirectory(atPath: copy.bundleURL.path)).contains { $0.hasPrefix("audio.") })
+    }
+
+    @Test("the transcript Transcribe Again replaced moves with the trim")
+    func previousTranscriptMoves() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        var newer = Self.transcript
+        newer.modelName = "large"
+        try await library.store.replaceTranscriptKeepingPrevious(newer, for: entry.id)
+
+        _ = try await library.store.trim(entry.id, removing: [2..<4])
+
+        let previous = try #require(try await library.store.previousTranscript(of: entry.id))
+        #expect(previous.segments.map(\.id) == [0, 2])
+        #expect(previous.segments.last?.start == 4)
+    }
+
+    @Test("audio that reads shorter than the entry says is refused and nothing changes")
+    func readsShortIsRefused() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        let short = try Self.audio(seconds: 5)
+        let audio = entry.bundleURL.appendingPathComponent("audio.wav")
+        try FileManager.default.removeItem(at: audio)
+        try FileManager.default.moveItem(at: short, to: audio)
+        let before = try files(entry.bundleURL)
+
+        await #expect(throws: TrimRefusal.readsShort) { _ = try await library.store.trim(entry.id, removing: [2..<4]) }
+
+        #expect(try files(entry.bundleURL) == before)
+        #expect(try library.bundleNames().count == 1)
+        #expect(library.scratchIsEmpty())
+    }
+
+    @Test("a cut of words marks the summary, action items and chat; writing one again clears its mark")
+    func rewritingClearsStaleMarks() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        try await library.store.setSummary(Summary(text: "Prima."), for: entry.id)
+        try await library.store.setActionItems([ActionItem(task: "Chiamare Anna")], for: entry.id)
+        try await library.store.setChatHistory([ChatMessage(role: .user, text: "Ciao?")], for: entry.id)
+
+        _ = try await library.store.trim(entry.id, removing: [2..<4])
+
+        let marked = try await library.store.load(entry.id).document.transcript
+        #expect(marked.staleAfterTrim == [.summary, .actionItems, .chat])
+        #expect(marked.summary?.text == "Prima.")
+        try await library.store.setSummary(Summary(text: "Dopo."), for: entry.id)
+        try await library.store.setChatHistory([], for: entry.id)
+        let rewritten = try await library.store.load(entry.id).document.transcript
+        #expect(rewritten.staleAfterTrim == [.actionItems])
+    }
+
+    @Test("nothing to remove, an entry in Recently Deleted and one without audio are refused")
+    func refusals() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        await #expect(throws: TrimRefusal.nothingToRemove) { _ = try await library.store.trim(entry.id, removing: [12..<14]) }
+        let bare = try await library.store.add(transcript: Self.transcript, audioSource: nil)
+        await #expect(throws: TrimRefusal.noAudio) { _ = try await library.store.trim(bare.id, removing: [2..<4]) }
+        try await library.store.delete(entry.id)
+        await #expect(throws: TrimRefusal.inRecentlyDeleted) { _ = try await library.store.trim(entry.id, removing: [2..<4]) }
+    }
+}

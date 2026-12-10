@@ -67,6 +67,13 @@ public struct ParolaDocument: Sendable {
         /// The transcript the last Transcribe Again replaced, kept beside it until one of the two is kept.
         /// Kept only in the library: a copy of the bundle leaves it out.
         public var previousTranscript: PreviousTranscriptStamp?
+        /// Stamped by every trim or restore that swaps the entry's content in one step; nil while it holds what it was made with.
+        public var contentID: UUID?
+        /// When the recording the entry holds was trimmed; nil when it holds an untrimmed one.
+        public var trimmed: TrimStamp?
+        /// On a Recently Deleted copy a trim or a restore made: the entry it came from. Kept only in the library: a copy
+        /// of the bundle leaves it out, and Put Back clears it.
+        public var replacedBy: ReplacedContent?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -103,7 +110,10 @@ public struct ParolaDocument: Sendable {
             audioDeletedAt: Date? = nil,
             speakerCandidates: [SpeakerCandidate]? = nil,
             transcribedAt: Date? = nil,
-            previousTranscript: PreviousTranscriptStamp? = nil
+            previousTranscript: PreviousTranscriptStamp? = nil,
+            contentID: UUID? = nil,
+            trimmed: TrimStamp? = nil,
+            replacedBy: ReplacedContent? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -140,6 +150,9 @@ public struct ParolaDocument: Sendable {
             self.speakerCandidates = speakerCandidates
             self.transcribedAt = transcribedAt
             self.previousTranscript = previousTranscript
+            self.contentID = contentID
+            self.trimmed = trimmed
+            self.replacedBy = replacedBy
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -183,6 +196,9 @@ public struct ParolaDocument: Sendable {
             case speakerCandidates
             case transcribedAt
             case previousTranscript
+            case contentID
+            case trimmed
+            case replacedBy
         }
 
         public init(from decoder: any Decoder) throws {
@@ -224,6 +240,9 @@ public struct ParolaDocument: Sendable {
             speakerCandidates = try c.decodeIfPresent([SpeakerCandidate].self, forKey: .speakerCandidates)
             transcribedAt = try c.decodeIfPresent(Date.self, forKey: .transcribedAt)
             previousTranscript = try? c.decodeIfPresent(PreviousTranscriptStamp.self, forKey: .previousTranscript)
+            contentID = try? c.decodeIfPresent(UUID.self, forKey: .contentID)
+            trimmed = try? c.decodeIfPresent(TrimStamp.self, forKey: .trimmed)
+            replacedBy = try? c.decodeIfPresent(ReplacedContent.self, forKey: .replacedBy)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -277,6 +296,9 @@ public struct ParolaDocument: Sendable {
             }
             try c.encodeIfPresent(transcribedAt, forKey: .transcribedAt)
             try c.encodeIfPresent(previousTranscript, forKey: .previousTranscript)
+            try c.encodeIfPresent(contentID, forKey: .contentID)
+            try c.encodeIfPresent(trimmed, forKey: .trimmed)
+            try c.encodeIfPresent(replacedBy, forKey: .replacedBy)
         }
     }
 
