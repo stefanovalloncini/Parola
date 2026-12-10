@@ -1,0 +1,65 @@
+import Foundation
+import Testing
+@testable import Parola
+import ParolaCore
+
+extension TranscriberMockSuites {
+    @MainActor
+    @Suite("The test host never opens the real microphone", .serialized)
+    struct UnmockedMicrophoneTests {
+        @Test("a take with no mock microphone fails at once and names what is missing")
+        func takeWithoutMockFails() async throws {
+            try await withMocksCleared([.audioSource, .streaming]) {
+                await MockAudioSourceRegistry.shared.clear()
+                let model = makeRecordingModel("unmocked-microphone")
+                model.useStreaming = false
+
+                model.startRecording(source: .microphone)
+
+                let failed = await waitUntil(timeoutMs: 5_000) {
+                    if case .failed = model.recording?.state { return true }
+                    return false
+                }
+                #expect(failed)
+                guard case .failed(let message) = model.recording?.state else { return }
+                #expect(message.contains("no mock microphone"), "\(message)")
+            }
+        }
+
+        @Test("with a fixture installed the microphone is the fixture, not the refusal")
+        func fixtureWins() async throws {
+            let fixture = try makeTakeWAV("unmocked-fixture", seconds: 1)
+            defer { try? FileManager.default.removeItem(at: fixture) }
+            try await withMocksCleared(.audioSource) {
+                await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
+
+                let source = await LiveAudioSourceFactory.makeMicrophone()
+
+                #expect(source is FixtureAudioSource)
+            }
+        }
+    }
+}
+
+@Suite("Trash in a test host and a sandbox")
+struct SandboxTrashTests {
+    @Test("a move to the Trash in the test host lands in the host's own folder, not the real Trash")
+    func hostTrashIsItsOwn() throws {
+        let item = FileManager.default.temporaryDirectory.appendingPathComponent("parola-trash-probe-\(UUID().uuidString).txt")
+        try Data("probe".utf8).write(to: item)
+
+        let landed = try #require(try Trash.move(item))
+        defer { try? FileManager.default.removeItem(at: landed) }
+
+        #expect(landed.path.contains(TestHostSandbox.namePrefix))
+        #expect(!landed.path.contains("/.Trash/"))
+    }
+
+    @Test("a --test-mode launch keeps its Trash under --cache-dir, and a normal launch has none")
+    func cacheDirHoldsTheTrash() throws {
+        let bootstrap = try #require(AppBootstrap.test(from: ["Parola", "--test-mode", "--cache-dir=/tmp/parola-cache"], environment: [:]))
+
+        #expect(bootstrap.trashFolder?.path == "/tmp/parola-cache/Trash")
+        #expect(AppBootstrap.normal.trashFolder == nil)
+    }
+}

@@ -1,4 +1,5 @@
 import Foundation
+import ParolaCore
 
 /// Puts a Parola bundle into an Applications folder without ever leaving less than it found: the copy already there goes to the Trash only once the new one is whole.
 struct ApplicationMover: Sendable {
@@ -7,11 +8,7 @@ struct ApplicationMover: Sendable {
 
     var trash: @Sendable (URL) throws -> URL?
 
-    static let system = ApplicationMover { url in
-        var trashed: NSURL?
-        try FileManager.default.trashItem(at: url, resultingItemURL: &trashed)
-        return trashed as URL?
-    }
+    static let system = ApplicationMover { try Trash.move($0) }
 
     /// The copy is whole beside the old one before the old one goes to the Trash; a failure up to the rename leaves the folder as it was.
     func install(_ bundle: URL, into folder: URL) throws -> URL {

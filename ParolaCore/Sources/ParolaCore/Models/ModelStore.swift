@@ -99,7 +99,7 @@ public final class ModelStore: Sendable {
         managedConfiguration: ManagedConfiguration = .shared,
         diskSpace: @escaping @Sendable (URL) -> DiskSpace? = DiskSpace.reading,
         publishesAddedModels: Bool = false,
-        moveToTrash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+        moveToTrash: @escaping @Sendable (URL) throws -> Void = { try Trash.move($0) }
     ) {
         self.managedConfiguration = managedConfiguration
         self.readDiskSpace = diskSpace

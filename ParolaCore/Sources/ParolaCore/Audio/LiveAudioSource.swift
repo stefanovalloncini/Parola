@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Audio source that captures live input (microphone or system audio) into a
 /// temporary file. Distinct from ``AudioSource`` in that it can be started
@@ -48,7 +49,22 @@ public extension LiveAudioSource {
     func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {}
 }
 
+struct UnmockedMicrophone: LiveAudioSource {
+    static let reason = "no mock microphone: MockAudioSourceRegistry has no .mic fixture and the test set no capture override"
+
+    func start() async throws { throw ParolaError.captureUnavailable(Self.reason) }
+    func prepare() async throws -> URL { throw ParolaError.captureUnavailable(Self.reason) }
+    func cancel() async {}
+}
+
 public enum LiveAudioSourceFactory {
+    private static let refusesRealMicrophone = OSAllocatedUnfairLock(initialState: false)
+
+    /// Test seam: with no fixture installed the microphone is a source that fails every start, so a test never reaches CoreAudio.
+    public static func refuseRealMicrophone(_ on: Bool) {
+        refusesRealMicrophone.withLock { $0 = on }
+    }
+
     public static func makeMicrophone(
         deviceUID: String? = nil,
         clock: any Clock<Duration> = ContinuousClock(),
@@ -58,6 +74,7 @@ public enum LiveAudioSourceFactory {
         if let fixtureURL = await MockAudioSourceRegistry.shared.resolve(for: .mic) {
             return FixtureAudioSource.make(fixtureURL: fixtureURL, clock: clock)
         }
+        if refusesRealMicrophone.withLock({ $0 }) { return UnmockedMicrophone() }
         return MicAudioSource(deviceUID: deviceUID, filePrefix: filePrefix, captureMute: captureMute)
     }
 

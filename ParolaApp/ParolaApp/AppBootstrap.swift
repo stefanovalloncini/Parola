@@ -37,6 +37,8 @@ struct AppBootstrap: @unchecked Sendable {
     let keyboardLanguage: String?
     /// Test mode only: Read Aloud renders with the Mac's own voices and the voices in `--models`, into the silent output.
     let readsWithRealVoices: Bool
+    /// Test mode and the test host only: where a move to the Trash lands, since the system call ignores a sandboxed home.
+    let trashFolder: URL?
 
     init(
         mode: Mode,
@@ -59,7 +61,8 @@ struct AppBootstrap: @unchecked Sendable {
         freeSpace: Int64? = nil,
         physicalMemory: UInt64? = nil,
         keyboardLanguage: String? = nil,
-        readsWithRealVoices: Bool = false
+        readsWithRealVoices: Bool = false,
+        trashFolder: URL? = nil
     ) {
         self.mode = mode
         self.library = library
@@ -82,6 +85,7 @@ struct AppBootstrap: @unchecked Sendable {
         self.physicalMemory = physicalMemory
         self.keyboardLanguage = keyboardLanguage
         self.readsWithRealVoices = readsWithRealVoices
+        self.trashFolder = trashFolder
     }
 
     static let normal: AppBootstrap = AppBootstrap(
@@ -119,7 +123,8 @@ struct AppBootstrap: @unchecked Sendable {
             freeSpace: map["--test-free-space"].flatMap { Int64($0) },
             physicalMemory: map["--test-memory"].flatMap { UInt64($0) },
             keyboardLanguage: map["--test-keyboard-language"],
-            readsWithRealVoices: args.contains("--real-voices")
+            readsWithRealVoices: args.contains("--real-voices"),
+            trashFolder: map["--cache-dir"].map { URL(fileURLWithPath: $0).appending(path: "Trash", directoryHint: .isDirectory) }
         )
         #else
         return nil
@@ -141,7 +146,8 @@ struct AppBootstrap: @unchecked Sendable {
             deliverySecrets: InMemorySecretStore(),
             linkToolsFolder: LinkToolsFolder(
                 root: sandbox.library.deletingLastPathComponent().appending(path: "Tools", directoryHint: .isDirectory)
-            )
+            ),
+            trashFolder: sandbox.library.deletingLastPathComponent().appending(path: "Trash", directoryHint: .isDirectory)
         )
     }
 
