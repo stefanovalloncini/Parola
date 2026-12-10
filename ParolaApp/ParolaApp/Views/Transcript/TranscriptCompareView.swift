@@ -118,7 +118,7 @@ private struct CompareHeader: View {
     }
 
     private var meta: String {
-        let title = model.selectedEntryID.flatMap { model.libraryEntry(id: $0) }.map(LibraryEntryDisplay.title(for:))
+        let title = model.selectedEntryID == nil ? nil : model.transcriptHeaderTitle
         let count = comparison.diff.map { CompareCopy.changes($0.changes.count) }
         return [title, count].compactMap { $0 }.joined(separator: " · ")
     }

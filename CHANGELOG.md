@@ -109,6 +109,7 @@
 - A tip that was due as the introduction closed no longer counts as seen when it never appeared. A tip is used up only once its popover is on screen.
 - A warning alert is titled for what failed. "Parola kept the audio" no longer comes up as "Couldn't save to your library", and dictation, translation, favorites, flags, Compare with Previous and Delete Audio each get a title of their own.
 - A failed Transcribe Again says the earlier transcript was kept, where it said the file has no transcript, and names the transcript by the title the page shows.
+- Compare with Previous shows the title the page and the library show under its heading, not the stored file name.
 
 ## 1.0.0 — 2026-12-05
 
