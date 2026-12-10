@@ -395,11 +395,40 @@ extension AppModel {
     private func noteRetranscriptionFailure(_ error: any Error, of entryID: LibraryEntry.ID) {
         let cancelled = error is CancellationError || Task.isCancelled
         guard !cancelled, selectedEntryID == entryID, transcript != nil, Self.modelThatFailedToLoad(error) == nil,
-              let entry = libraryEntry(id: entryID) else {
+              libraryEntry(id: entryID) != nil else {
             applyTranscriptionError(error)
             return
         }
         phase = .ready
-        reportRunFailure(error, name: LibraryEntryDisplay.title(for: entry), retry: nil)
+        reportRunFailure(error, name: transcriptHeaderTitle, retry: nil, keepsEarlierTranscript: true)
+    }
+
+    nonisolated static func keptTranscriptDetail(for error: any Error, bundle: Bundle = .main) -> String {
+        let kept = String(localized: "The earlier transcript was kept.", bundle: bundle)
+        let why = (error as? CloudTranscriptionError).map { cloudFailureWithoutVerdict($0, bundle: bundle) }
+            ?? errorDetail(from: transcriptionFailureMessage(for: error, bundle: bundle), bundle: bundle)
+        return why + " " + kept
+    }
+
+    private nonisolated static func cloudFailureWithoutVerdict(_ error: CloudTranscriptionError, bundle: Bundle) -> String {
+        switch error {
+        case .rejected(let service, let part, let count, let status, let message):
+            let line = count > 1
+                ? String(localized: "\(service) couldn't transcribe part \(part) of \(count) (HTTP \(status)).", bundle: bundle)
+                : String(localized: "\(service) couldn't transcribe the audio (HTTP \(status)).", bundle: bundle)
+            return [line, message].compactMap { $0 }.joined(separator: " ")
+        case .unreachable(let service, let part, let count) where count > 1:
+            return String(localized: "\(service) couldn't be reached while sending part \(part) of \(count).", bundle: bundle)
+        case .unreachable(let service, _, _):
+            return String(localized: "\(service) couldn't be reached.", bundle: bundle)
+        case .unreadableAnswer(let service, let part, let count) where count > 1:
+            return String(localized: "\(service) answered part \(part) of \(count) in a way Parola can't read.", bundle: bundle)
+        case .unreadableAnswer(let service, _, _):
+            return String(localized: "\(service) answered in a way Parola can't read.", bundle: bundle)
+        case .partTooLarge(let service):
+            return String(localized: "Part of the audio came out larger than \(service) accepts.", bundle: bundle)
+        case .missingKey, .refusedKey:
+            return FailureText.message(for: error, bundle: bundle)
+        }
     }
 }

@@ -265,4 +265,22 @@ struct CloudTranscriptionChoiceTests {
         #expect(FailureText.message(for: error, bundle: italian) == "Groq non è riuscito a trascrivere la parte 2 di 3 (HTTP 500), quindi il file non ha una trascrizione.")
         #expect(FailureText.message(for: CloudTranscriptionError.missingKey(service: "Groq")) == "There's no API key for Groq. Add it in Settings › AI Services.")
     }
+
+    @Test("a failed Transcribe Again says the earlier transcript was kept, where a first run says the file has none")
+    func failureWordingOverAnExistingTranscript() throws {
+        let italian = try #require(Bundle.main.path(forResource: "it", ofType: "lproj").flatMap(Bundle.init(path:)))
+        let error = CloudTranscriptionError.rejected(service: "Groq", part: 1, of: 1, status: 400, message: "No such file.")
+        #expect(AppModel.keptTranscriptDetail(for: error) == "Groq couldn't transcribe the audio (HTTP 400). No such file. The earlier transcript was kept.")
+        #expect(AppModel.keptTranscriptDetail(for: error, bundle: italian) == "Groq non è riuscito a trascrivere l'audio (HTTP 400). No such file. La trascrizione precedente è stata mantenuta.")
+        for error in [
+            CloudTranscriptionError.rejected(service: "Groq", part: 2, of: 3, status: 500, message: nil),
+            .unreachable(service: "Groq", part: 1, of: 1), .unreachable(service: "Groq", part: 2, of: 3),
+            .unreadableAnswer(service: "Groq", part: 1, of: 1), .unreadableAnswer(service: "Groq", part: 2, of: 3),
+            .partTooLarge(service: "Groq"), .missingKey(service: "Groq"), .refusedKey(service: "Groq"),
+        ] {
+            let kept = AppModel.keptTranscriptDetail(for: error)
+            #expect(!kept.contains("has no transcript"), "\(kept)")
+            #expect(kept.hasSuffix("The earlier transcript was kept."))
+        }
+    }
 }

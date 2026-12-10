@@ -4345,14 +4345,16 @@ final class AppModel {
         reportRunFailure(error, name: fileURL.lastPathComponent, retry: exists ? retry : nil)
     }
 
-    func reportRunFailure(_ error: any Error, name: String, retry: RunRetry?) {
+    func reportRunFailure(_ error: any Error, name: String, retry: RunRetry?, keepsEarlierTranscript: Bool = false) {
         guard !(error is CancellationError) else { return }
         var retry = retry
         if case ParolaError.linkDownloadFailed(let failure) = error {
             noteYtDlp(from: failure)
             if !failure.isWorthRetrying { retry = nil }
         }
-        let detail = Self.errorDetail(from: Self.transcriptionFailureMessage(for: error))
+        let detail = keepsEarlierTranscript
+            ? Self.keptTranscriptDetail(for: error)
+            : Self.errorDetail(from: Self.transcriptionFailureMessage(for: error))
         let covered = exportNotice
         exportNotice = ExportNotice(
             message: String(localized: "Couldn't transcribe \(name)") + ". " + detail, failures: [], folder: nil, tone: .failure,
