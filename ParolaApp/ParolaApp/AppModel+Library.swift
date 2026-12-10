@@ -562,7 +562,7 @@ extension AppModel {
             do {
                 try await setSegmentFavorite(id, isFavorite: isFavorite)
             } catch {
-                nonFatalWarning = FailureText.message(for: error)
+                warn(FailureText.message(for: error), title: .favoriteNotSaved)
             }
         }
     }

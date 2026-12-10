@@ -69,7 +69,7 @@ struct ContentView: View {
             }
         }
         .alert(
-            "Couldn't save to your library",
+            model.nonFatalWarningTitleText,
             isPresented: Binding(
                 get: { model.nonFatalWarning != nil },
                 set: { if !$0 { model.nonFatalWarning = nil } }

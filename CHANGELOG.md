@@ -107,6 +107,7 @@
 - Retry on a watched-folder file that failed runs it where its folder sends files, on this Mac or the folder's online service, and no longer on the service picked for files you open.
 - A meeting's full transcription now writes its Auto-Export files, the copy of the recording included. Before, they were written only when the full transcription didn't replace the live one.
 - A tip that was due as the introduction closed no longer counts as seen when it never appeared. A tip is used up only once its popover is on screen.
+- A warning alert is titled for what failed. "Parola kept the audio" no longer comes up as "Couldn't save to your library", and dictation, translation, favorites, flags, Compare with Previous and Delete Audio each get a title of their own.
 
 ## 1.0.0 — 2026-12-05
 

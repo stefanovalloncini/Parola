@@ -3608,7 +3608,10 @@ final class AppModel {
     }
 
     /// A non-fatal warning (e.g. a failed library save) shown without replacing the open transcript.
-    var nonFatalWarning: String?
+    var nonFatalWarning: String? {
+        didSet { if nonFatalWarning == nil { nonFatalWarningTitle = nil } }
+    }
+    var nonFatalWarningTitle: WarningTitle?
 
     /// One transcription, one batch run or one re-run has landed in the library.
     func playCompletionSound() {
@@ -7672,7 +7675,7 @@ final class AppModel {
             } catch {
                 await MainActor.run { [weak self] in
                     if pending.reindex { self?.pendingSaveTextChanged = true }
-                    if pending.maps != nil { self?.nonFatalWarning = FailureText.message(for: error) }
+                    if pending.maps != nil { self?.warn(FailureText.message(for: error), title: .libraryNotSaved) }
                 }
                 return
             }
@@ -7708,7 +7711,7 @@ final class AppModel {
             transcriptSaved(carrying: maps)
             return true
         } catch {
-            if maps != nil { nonFatalWarning = FailureText.message(for: error) }
+            if maps != nil { warn(FailureText.message(for: error), title: .libraryNotSaved) }
             return false
         }
     }

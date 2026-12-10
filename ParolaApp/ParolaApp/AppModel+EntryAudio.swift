@@ -75,7 +75,7 @@ extension AppModel {
     func askToDeleteAudio(of id: LibraryEntry.ID) {
         guard let entry = libraryEntry(id: id) else { return }
         if let reason = audioDeletionBlocker(for: id) {
-            nonFatalWarning = reason
+            warn(reason, title: .audioNotDeleted)
             return
         }
         pendingAudioDeletion = AudioDeletionAsk(
@@ -93,7 +93,7 @@ extension AppModel {
     @discardableResult
     func deleteAudio(of id: LibraryEntry.ID) async -> Bool {
         guard let reason = await removeAudio(of: id) else { return true }
-        nonFatalWarning = reason
+        warn(reason, title: .audioNotDeleted)
         return false
     }
 

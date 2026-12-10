@@ -250,6 +250,7 @@ struct FlagsAndChaptersTests {
         #expect(model.selectedEntryFlags.map(\.time) == [1])
         await model.flagWrites?.value
         #expect(model.nonFatalWarning != nil)
+        #expect(model.nonFatalWarningTitle == .flagNotSaved)
         #expect(model.selectedEntryFlags.isEmpty)
         #expect(!undo.canUndo, "the flag never landed, so there is nothing to undo")
     }

@@ -462,7 +462,7 @@ extension AppModel {
         let message: LogMessage = landing.rerunEntryID != nil
             ? "re-transcription could not be saved" : "transcript could not be saved to the library"
         ParolaLog.error(.library, message, [.error: .error(error)])
-        nonFatalWarning = Self.landingFailureMessage(landing, reason: FailureText.message(for: error))
+        warn(Self.landingFailureMessage(landing, reason: FailureText.message(for: error)), title: .libraryNotSaved)
     }
 
     nonisolated static func landingFailureMessage(

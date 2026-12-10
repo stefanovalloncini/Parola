@@ -409,6 +409,7 @@ extension TranscriberMockSuites {
                 await settle(for: .milliseconds(500))
 
                 #expect(model.nonFatalWarning?.contains("couldn't save it to your library") == true)
+                #expect(model.nonFatalWarningTitle == .libraryNotSaved)
                 let folder = try #require(fetcher.workingFolders.first)
                 defer { try? FileManager.default.removeItem(at: folder) }
                 let left = try FileManager.default.contentsOfDirectory(atPath: folder.path)

@@ -161,7 +161,7 @@ extension AppModel {
         for player in ownPlayers() where player.isPlaying() { player.pause() }
         readAloud.mediaStartedPlaying()
         if !dictationAudio.play(id, url: url) {
-            nonFatalWarning = String(localized: "Couldn't play the dictation's audio.")
+            warn(String(localized: "Couldn't play the dictation's audio."), title: .dictationAudioNotPlayed)
         }
     }
 
@@ -248,7 +248,7 @@ extension AppModel {
             dictationHistory.change(id) { $0.outcome = .inserted }
             return true
         } catch {
-            nonFatalWarning = String(localized: "Couldn't insert it. The text is on the clipboard.")
+            warn(String(localized: "Couldn't insert it. The text is on the clipboard."), title: .dictationNotInserted)
             return false
         }
     }
@@ -273,7 +273,7 @@ extension AppModel {
         do {
             try await insertDictationText(record.finalText, into: app, url: nil)
         } catch {
-            nonFatalWarning = String(localized: "Couldn't insert it. The text is on the clipboard.")
+            warn(String(localized: "Couldn't insert it. The text is on the clipboard."), title: .dictationNotInserted)
         }
     }
 
@@ -298,7 +298,7 @@ extension AppModel {
             return entry.id
         } catch {
             ParolaLog.error(.library, "a dictation could not be saved to the library", [.error: .error(error)])
-            nonFatalWarning = String(localized: "Couldn't save the dictation to the library.")
+            warn(String(localized: "Couldn't save the dictation to the library."), title: .libraryNotSaved)
             return nil
         }
     }
@@ -344,7 +344,7 @@ extension AppModel {
             modelResidency.retryPendingUnloads()
             ParolaLog.error(.dictation, "a dictation could not be transcribed again", [.error: .error(error)])
             let message = String(localized: "Couldn't transcribe it again. \(FailureText.presented(error).localizedDescription)")
-            if let failure { failure(message) } else { nonFatalWarning = message }
+            if let failure { failure(message) } else { warn(message, title: .dictationNotTranscribed) }
             return false
         }
     }

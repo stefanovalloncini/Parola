@@ -58,7 +58,7 @@ extension AppModel {
             do {
                 try await library.setFlags(after, for: entryID)
             } catch {
-                nonFatalWarning = FailureText.message(for: error)
+                warn(FailureText.message(for: error), title: .flagNotSaved)
                 flagWriteFailed = true
             }
             segmentMarkWritesInFlight -= 1

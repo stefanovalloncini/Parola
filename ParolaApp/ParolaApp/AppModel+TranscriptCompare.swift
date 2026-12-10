@@ -73,7 +73,7 @@ extension AppModel {
             registerUndoOfKeepingCurrent(dropped.transcript, stamp: dropped.stamp, entryID: entryID)
             return true
         } catch {
-            nonFatalWarning = FailureText.message(for: error)
+            warn(FailureText.message(for: error), title: .transcriptNotKept)
             return false
         }
     }
@@ -95,7 +95,7 @@ extension AppModel {
             registerUndoOfKeepingPrevious(replaced, entryID: entryID)
             return true
         } catch {
-            nonFatalWarning = FailureText.message(for: error)
+            warn(FailureText.message(for: error), title: .previousNotKept)
             return false
         }
     }
@@ -132,7 +132,7 @@ extension AppModel {
             try await library.mutateSpeakerAssignments(for: entryID) { $0 = replaced.assignments }
             _ = try await library.setCardMetadata(aiTitle: replaced.aiTitle, shortSummary: replaced.shortSummary, for: entryID)
         } catch {
-            nonFatalWarning = FailureText.message(for: error)
+            warn(FailureText.message(for: error), title: .undoFailed)
         }
         await installKept(replaced.transcript, in: entryID, keepingUndo: true)
     }
@@ -164,7 +164,7 @@ extension AppModel {
                 do {
                     try await model.library.keepPreviousTranscript(previous, stamp: stamp, for: entryID)
                 } catch {
-                    model.nonFatalWarning = FailureText.message(for: error)
+                    model.warn(FailureText.message(for: error), title: .undoFailed)
                 }
                 await model.refreshLibraryAndWait()
             }
@@ -195,7 +195,7 @@ extension AppModel {
                 do {
                     _ = try await model.restorePrevious(of: entryID, keepingUndo: true)
                 } catch {
-                    model.nonFatalWarning = FailureText.message(for: error)
+                    model.warn(FailureText.message(for: error), title: .previousNotKept)
                 }
             }
         }

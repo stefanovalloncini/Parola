@@ -89,6 +89,7 @@ struct DeleteEntryAudioTests {
 
         #expect(!refused)
         #expect(model.nonFatalWarning == busyReason)
+        #expect(model.nonFatalWarningTitle == .audioNotDeleted)
         #expect(audioFiles(in: busy) == ["audio.m4a"])
         #expect(!model.canDeleteAudio(of: untranscribed.id))
         #expect(model.audioDeletionBlocker(for: untranscribed.id) == wordless)
@@ -173,6 +174,7 @@ struct DeleteEntryAudioTests {
 
         #expect(!deleted)
         #expect(model.nonFatalWarning == "Parola couldn't save your last change, so the audio was kept.")
+        #expect(model.nonFatalWarningTitle == .audioNotDeleted)
         #expect(audioFiles(in: entry) == ["audio.m4a"])
         #expect(model.selectedEntryAudioDeletedAt == nil)
     }
