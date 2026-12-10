@@ -590,7 +590,8 @@ extension AppModel {
         if let pending {
             Task { [library] in
                 try? await library.updateTranscript(
-                    pending.transcript, for: pending.id, favorites: pending.favorites, notes: pending.notes
+                    pending.transcript, for: pending.id, favorites: pending.favorites, notes: pending.notes,
+                    expectingContent: pending.content
                 )
             }
         }

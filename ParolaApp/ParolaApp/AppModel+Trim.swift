@@ -1,0 +1,279 @@
+import Foundation
+import ParolaCore
+
+/// A Restore Original waiting on its alert.
+struct OriginalRestoreAsk: Equatable, Sendable {
+    let entryID: LibraryEntry.ID
+    let title: String
+}
+
+extension AppModel {
+    nonisolated static func trimActionName(bundle: Bundle = .main) -> String {
+        String(localized: "Trim Audio", bundle: bundle)
+    }
+
+    nonisolated static func restoreOriginalActionName(bundle: Bundle = .main) -> String {
+        String(localized: "Restore Original", bundle: bundle)
+    }
+
+    nonisolated static func trimBusyNote(bundle: Bundle = .main) -> String {
+        String(localized: "Parola is still working on this recording. Try again when it finishes.", bundle: bundle)
+    }
+
+    // MARK: - Whether it can run
+
+    /// Why Trim Audio can't run on this entry now, or nil when it can. Playing is no reason: the trim stops it first.
+    func trimBlocker(for id: LibraryEntry.ID) -> String? {
+        guard let entry = libraryEntry(id: id) else {
+            return deletedEntries.contains { $0.id == id }
+                ? String(localized: "This transcript is in Recently Deleted.")
+                : String(localized: "That transcript isn't in the library.")
+        }
+        if let deleted = entry.audioDeletedAt { return Self.audioDeletedNote(on: deleted) }
+        guard Self.hasStoredAudio(entry) else { return String(localized: "This transcript came in without its audio.") }
+        return swapBlocker(for: id)
+    }
+
+    /// Why the entry's content can't be swapped now: something still reads or writes it.
+    private func swapBlocker(for id: LibraryEntry.ID) -> String? {
+        if entryAudioIsBusy(id) { return Self.trimBusyNote() }
+        if aiIsRunning(for: id) { return String(localized: "Wait for Parola to finish with this transcript, then trim.") }
+        return nil
+    }
+
+    func canTrimAudio(of id: LibraryEntry.ID) -> Bool {
+        trimBlocker(for: id) == nil
+    }
+
+    var canTrimSelectedEntryAudio: Bool {
+        guard let id = selectedEntryID else { return false }
+        return canTrimAudio(of: id)
+    }
+
+    /// A result landing after the swap would carry no stale mark, so an AI run for the entry holds it off.
+    private func aiIsRunning(for id: LibraryEntry.ID) -> Bool {
+        [AIJobRegistry.Kind.summary, .chapters, .actionItems, .prompt].contains { aiJobs.isRunning($0, for: id) }
+    }
+
+    nonisolated static func trimFailure(_ error: any Error, bundle: Bundle = .main) -> String {
+        switch error as? TrimRefusal {
+        case .noAudio:
+            String(localized: "This transcript came in without its audio.", bundle: bundle)
+        case .notAFile:
+            String(localized: "This recording's audio isn't a plain file, so it can't be trimmed.", bundle: bundle)
+        case .video:
+            String(localized: "Parola trims audio only, and this recording has video.", bundle: bundle)
+        case .handPickedTrack:
+            String(localized: "This transcript was made from an audio track picked by hand, so it can't be trimmed.", bundle: bundle)
+        case .skippedAudio:
+            String(localized: "Parts of this recording couldn't be read, so it can't be trimmed.", bundle: bundle)
+        case .unreadable:
+            String(localized: "Parola can't read this recording's audio to the end, so it can't be trimmed.", bundle: bundle)
+        case .tooManyChannels:
+            String(localized: "Parola trims compressed audio with one or two channels, and this recording has more.", bundle: bundle)
+        case .readsShort:
+            String(localized: "The audio file isn't as long as this transcript says, so it can't be trimmed.", bundle: bundle)
+        case .wrongLength:
+            String(localized: "The trimmed audio came out the wrong length, so the recording was left as it was.", bundle: bundle)
+        case .nothingToRemove:
+            String(localized: "Nothing would be cut, or less than a second would be left.", bundle: bundle)
+        case .inRecentlyDeleted:
+            String(localized: "This transcript is in Recently Deleted.", bundle: bundle)
+        case .audioChanged:
+            String(localized: "The recording changed while it was being trimmed, so it was left as it was.", bundle: bundle)
+        case .notEnoughRoom:
+            String(localized: "There isn't enough free space on this Mac to trim this recording.", bundle: bundle)
+        case .volumeCannotSwap:
+            String(localized: "The disk the library is on can't swap folders in one step, so its recordings can't be trimmed.", bundle: bundle)
+        case .originalGone:
+            String(localized: "The original recording is no longer in Recently Deleted.", bundle: bundle)
+        case nil:
+            error is CancellationError
+                ? String(localized: "The trim was cancelled. The recording is as it was.", bundle: bundle)
+                : String(localized: "The recording wasn't trimmed. \(FailureText.message(for: error))", bundle: bundle)
+        }
+    }
+
+    // MARK: - Trimming
+
+    /// Cuts `ranges` out of the entry's recording, in seconds of the recording as it is now. An unsaved edit is saved
+    /// first, playback of the entry stops, and the entry can't be edited until the trim lands or stops.
+    @discardableResult
+    func trimAudio(of id: LibraryEntry.ID, removing ranges: [Range<Double>]) async throws -> LibraryStore.TrimOutcome {
+        if selectedEntryID == id, !(await flushPendingTranscriptSave()) {
+            throw TrimNotDone(reason: String(localized: "Parola couldn't save your last change, so the recording wasn't trimmed."))
+        }
+        if let reason = trimBlocker(for: id) { throw TrimNotDone(reason: reason) }
+        let position = selectedEntryID == id ? currentTimeSeconds : nil
+        stopShowing(id)
+        let stop = AudioTrim.Stop()
+        entryTrims.swapping[id] = loadedContent(of: id) ?? ContentStamp(nil)
+        entryTrims.running[id] = EntryTrims.Running(stop: stop, progress: 0)
+        defer {
+            entryTrims.running[id] = nil
+            entryTrims.swapping[id] = nil
+        }
+        let outcome: LibraryStore.TrimOutcome
+        do {
+            outcome = try await library.trim(
+                id, removing: ranges, stop: stop,
+                hasRoom: { [weak self] bytes in await self?.hasRoom(for: bytes) ?? true },
+                progress: { [weak self] fraction in
+                    Task { @MainActor in self?.noteTrimProgress(fraction, of: id) }
+                }
+            )
+        } catch {
+            ParolaLog.error(.library, "a recording was not trimmed", [.error: .error(error)])
+            refreshLibrary()
+            throw TrimNotDone(reason: Self.trimFailure(error))
+        }
+        keepAudio(of: id)
+        await adoptSwappedContent(outcome.entry, transcript: outcome.transcript, position: position.map(outcome.plan.time(of:)))
+        registerSwapUndo(of: id, to: .beforeTrim, actionName: Self.trimActionName())
+        return outcome
+    }
+
+    private func noteTrimProgress(_ fraction: Double, of id: LibraryEntry.ID) {
+        guard let running = entryTrims.running[id], fraction - running.progress >= 0.01 || fraction >= 1 else { return }
+        entryTrims.running[id]?.progress = min(1, fraction)
+    }
+
+    /// Stops a trim that hasn't reached its swap; the entry stays as it was.
+    func cancelTrim(of id: LibraryEntry.ID) {
+        entryTrims.running[id]?.stop.stop()
+    }
+
+    /// Playback and Read Aloud of the entry stop before its content changes under them.
+    private func stopShowing(_ id: LibraryEntry.ID) {
+        if entryAudioIsPlaying(id) {
+            if selectedEntryID == id { playback.pauseIfPlaying() }
+            entryWindows.existingSession(for: id)?.playback.pauseIfPlaying()
+        }
+        readAloud.entryRemoved(id)
+    }
+
+    /// Everything on screen that showed the entry's old content takes the new one: its row and the open transcript at
+    /// once, then its player, at `position` when given, and an entry window.
+    private func adoptSwappedContent(_ entry: LibraryEntry, transcript: Transcript?, position: Double?) async {
+        let id = entry.id
+        var installed = transcript
+        if installed == nil, selectedEntryID == id {
+            installed = try? await library.load(id).document.transcript
+        }
+        landLibraryEntry(entry)
+        libraryBundleSizes[id] = nil
+        entryTrims.swaps &+= 1
+        let shown = selectedEntryID == id
+        if shown, let installed { installStoredTranscript(installed, keepingUndo: true) }
+        entryTrims.swapping[id] = nil
+        if shown {
+            let audio = try? Self.storedAudioURL(of: entry)
+            sourceFileURL = audio
+            if let audio {
+                installPlayer(for: audio)
+                adoptLoadedMediaDuration()
+                if let position { seekPlayer(to: position) }
+            } else {
+                tearDownPlayer()
+            }
+        }
+        entryWindows.existingSession(for: id)?.reload()
+        await refreshLibraryAndWait()
+    }
+
+    // MARK: - Undo, redo and Restore Original
+
+    /// A step that swaps the entry back to its copy of `kind`, registering the opposite swap as it runs. Each looks the
+    /// copy up when it runs, so a redo finds the copy its undo made.
+    private func registerSwapUndo(of entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String) {
+        registerUndoStep(actionName: actionName) { model in
+            model.registerSwapUndo(of: entryID, to: kind.opposite, actionName: actionName)
+            Task { await model.swapBack(entryID, to: kind) }
+        }
+    }
+
+    /// An undo or redo whose copy is gone changes nothing, and the steps under it go too: they were made for content the entry no longer holds.
+    private func swapBack(_ entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind) async {
+        do {
+            try await restoreCopy(of: entryID, kind: kind)
+        } catch {
+            undoManager?.removeAllActions()
+            warn((error as? TrimNotDone)?.reason ?? Self.trimFailure(error), title: .undoFailed)
+        }
+    }
+
+    /// The Recently Deleted copy that holds the entry as it was before it was trimmed, while it is there.
+    func originalCopy(of id: LibraryEntry.ID) -> LibraryEntry? {
+        guard let originalID = libraryEntry(id: id)?.trimmed?.originalEntryID else { return nil }
+        return deletedEntries.first {
+            $0.id == originalID && $0.replacedBy?.entryID == id && $0.replacedBy?.kind == .beforeTrim
+        }
+    }
+
+    /// The copy a swap back to `kind` restores: for the original, the one the entry's trim names; for the trimmed version, the newest.
+    private func replacedCopy(of entryID: LibraryEntry.ID, kind: ReplacedContent.Kind) async -> LibraryEntry? {
+        let copies = await library.replacedCopies(of: entryID).filter { $0.replacedBy?.kind == kind && $0.replacedBy?.committed == true }
+        guard kind == .beforeTrim else { return copies.first }
+        guard let originalID = libraryEntry(id: entryID)?.trimmed?.originalEntryID else { return nil }
+        return copies.first { $0.id == originalID }
+    }
+
+    private func restoreCopy(of entryID: LibraryEntry.ID, kind: ReplacedContent.Kind) async throws {
+        if selectedEntryID == entryID, !(await flushPendingTranscriptSave()) {
+            throw TrimNotDone(reason: String(localized: "Parola couldn't save your last change, so the recording wasn't changed."))
+        }
+        guard let copy = await replacedCopy(of: entryID, kind: kind) else { throw TrimRefusal.originalGone }
+        if let reason = swapBlocker(for: entryID) { throw TrimNotDone(reason: reason) }
+        stopShowing(entryID)
+        entryTrims.swapping[entryID] = loadedContent(of: entryID) ?? ContentStamp(nil)
+        defer { entryTrims.swapping[entryID] = nil }
+        let outcome = try await library.restoreReplacedContent(of: entryID, from: copy.id)
+        keepAudio(of: entryID)
+        await adoptSwappedContent(outcome.entry, transcript: nil, position: nil)
+    }
+
+    func askToRestoreOriginal(of id: LibraryEntry.ID) {
+        guard let entry = libraryEntry(id: id), originalCopy(of: id) != nil else { return }
+        entryTrims.restoreAsk = OriginalRestoreAsk(
+            entryID: id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles)
+        )
+    }
+
+    func confirmRestoreOriginal() {
+        guard let ask = entryTrims.restoreAsk else { return }
+        entryTrims.restoreAsk = nil
+        Task { await restoreOriginal(of: ask.entryID) }
+    }
+
+    /// Puts the recording back as it was before the trim; the trimmed version moves to Recently Deleted. Undo trims it again.
+    @discardableResult
+    func restoreOriginal(of id: LibraryEntry.ID) async -> Bool {
+        do {
+            try await restoreCopy(of: id, kind: .beforeTrim)
+        } catch {
+            warn((error as? TrimNotDone)?.reason ?? Self.trimFailure(error), title: .originalNotRestored)
+            return false
+        }
+        registerSwapUndo(of: id, to: .afterTrim, actionName: Self.restoreOriginalActionName())
+        return true
+    }
+
+    /// The content the open transcript was loaded from, so a save never lands on content a trim or a restore swapped in
+    /// since: while one runs, the content it started from.
+    func loadedContent(of id: LibraryEntry.ID) -> ContentStamp? {
+        entryTrims.swapping[id] ?? libraryEntry(id: id).map { ContentStamp($0.manifest.contentID) }
+    }
+
+    // MARK: - Across a quit
+
+    /// A trim or a restore a quit or a crash cut short is settled before anything else reads the library at launch.
+    func settleInterruptedTrims() {
+        entryTrims.settling = Task { [weak self, library] in
+            if await library.finishInterruptedReplacements() { self?.refreshLibrary() }
+        }
+    }
+
+    func awaitTrimSettling() async {
+        await entryTrims.settling?.value
+    }
+}

@@ -8,7 +8,9 @@ extension AppModel {
     }
 
     var transcriptEditLockReason: String? {
-        guard let entryID = selectedEntryID, retranscribeRequest?.entryID == entryID else { return nil }
+        guard let entryID = selectedEntryID else { return nil }
+        if entryTrims.isBusy(entryID) { return String(localized: "You can edit once the trim finishes.") }
+        guard retranscribeRequest?.entryID == entryID else { return nil }
         return String(localized: "You can edit once Transcribe Again finishes.")
     }
 

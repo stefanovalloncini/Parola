@@ -592,6 +592,24 @@ struct KeepOnlyTranscriptTests {
         #expect(audioFiles(in: entry).isEmpty)
     }
 
+    @Test("a trim keeps the audio: the trimmed recording and its original in Recently Deleted are both there when the day is over")
+    func trimKeepsAudio() async throws {
+        let clock = WallClock()
+        let model = makeModel("trim", clock: clock)
+        model.removesTranscribedAudio = true
+        let audio = try TrimEntryTests.wav()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let entry = try await land(model, audio: audio, transcript: TrimEntryTests.transcript)
+        let row = try #require(model.pendingAudioRemovals[entry.id])
+
+        let outcome = try await model.trimAudio(of: entry.id, removing: [2..<4])
+        #expect(model.pendingAudioRemovals[entry.id] == nil)
+        await sweep(model, at: row.dueAt.addingTimeInterval(Self.day), clock: clock)
+
+        #expect(audioFiles(in: entry) == ["audio.wav"])
+        #expect(audioFiles(in: outcome.original) == ["audio.wav"])
+    }
+
     @Test("a transcript moved to Recently Deleted keeps its audio, after it is restored too")
     func recentlyDeletedKeepsAudio() async throws {
         let clock = WallClock()

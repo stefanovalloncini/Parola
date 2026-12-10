@@ -657,6 +657,9 @@ final class ParolaAutomationServer {
             "notifyWhenFinishedMinutes": .int(model.notifyWhenFinishedMinutes),
             "models": .object(["resident": .array(residentModels.map { .string($0) })]),
             "readAloud": Self.readAloudState(model),
+            "trimming": .array(model.entryTrims.running.sorted { $0.key < $1.key }.map { id, running in
+                .object(["entryID": .string(id), "progress": .double(running.progress)])
+            }),
         ])
     }
 

@@ -8,6 +8,7 @@ extension AppModel {
         guard let entryID else { return }
         if entryID == selectedEntryID, var transcript = self.transcript {
             transcript.chatHistory = history
+            transcript.clearStaleAfterTrim(.chat)
             self.transcript = transcript
         }
         Task { [library] in

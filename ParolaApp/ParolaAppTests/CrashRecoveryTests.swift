@@ -668,5 +668,33 @@ extension TranscriberMockSuites {
                 #expect(settled)
             }
         }
+
+        @Test("a trim's scratch is never salvaged as an entry, and the next launch clears it")
+        func trimScratchIsNotSalvaged() async throws {
+            let library = makeTempLibraryURL("trim-scratch")
+            let staged = library
+                .appendingPathComponent(LibraryStore.trimFolderName, isDirectory: true)
+                .appendingPathComponent(UUID().uuidString, isDirectory: true)
+                .appendingPathComponent("new.parola", isDirectory: true)
+            try FileManager.default.createDirectory(at: staged, withIntermediateDirectories: true)
+            let audio = try makeSilentWAV(label: "trim-scratch")
+            defer { try? FileManager.default.removeItem(at: audio) }
+            try FileManager.default.copyItem(at: audio, to: staged.appendingPathComponent("audio.wav"))
+            let old = Date().addingTimeInterval(-3_600)
+            let run = staged.deletingLastPathComponent()
+            for folder in [staged, run, run.deletingLastPathComponent()] {
+                try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: folder.path)
+            }
+
+            #expect(AppModel.staleStagingFolders(in: library, now: Date()).isEmpty)
+            let model = makeModel(libraryURL: library)
+            await model.awaitTrimSettling()
+            await model.inflightSweep?.value
+            await model.refreshLibraryAndWait()
+
+            #expect(model.libraryEntries.isEmpty)
+            #expect(await model.library.list().isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: library.appendingPathComponent(LibraryStore.trimFolderName).path))
+        }
     }
 }

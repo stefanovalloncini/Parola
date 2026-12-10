@@ -14,6 +14,8 @@ enum WarningTitle: CaseIterable, Sendable {
     case undoFailed
     case audioNotDeleted
     case audioKept
+    case notTrimmed
+    case originalNotRestored
     case somethingWentWrong
 
     func text(bundle: Bundle = .main) -> String {
@@ -30,6 +32,8 @@ enum WarningTitle: CaseIterable, Sendable {
         case .undoFailed: String(localized: "Couldn't undo that", bundle: bundle)
         case .audioNotDeleted: String(localized: "Couldn't delete the audio", bundle: bundle)
         case .audioKept: String(localized: "Audio kept", bundle: bundle)
+        case .notTrimmed: String(localized: "Couldn't trim the recording", bundle: bundle)
+        case .originalNotRestored: String(localized: "Couldn't restore the original", bundle: bundle)
         case .somethingWentWrong: String(localized: "Something went wrong", bundle: bundle)
         }
     }

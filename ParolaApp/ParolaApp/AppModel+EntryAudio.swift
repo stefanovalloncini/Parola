@@ -28,6 +28,7 @@ extension AppModel {
         if retranscribeRequest?.entryID == id || deferredReruns.contains(id) { return true }
         if micTrackRecords[id] != nil || micTracksArriving[id] != nil || entriesFinishingLanding[id] != nil { return true }
         if selectedEntryID == id, relabelState == .running { return true }
+        if entryTrims.isBusy(id) { return true }
         switch livePassStates[id] {
         case .waiting, .running, .checkingSignOffs, .checkingLanguages: return true
         case .failed, nil: break
@@ -121,6 +122,7 @@ extension AppModel {
         landLibraryEntry(entry)
         forgetAudioRemoval(of: id)
         libraryBundleSizes[id] = 0
+        await library.deleteAudioOfReplacedCopies(of: id)
         if selectedEntryID == id {
             sourceFileURL = nil
             tearDownPlayer()

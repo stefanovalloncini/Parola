@@ -1,0 +1,37 @@
+import Foundation
+import ParolaCore
+
+/// The trims and restores running now, by entry, and what the app keeps around them.
+struct EntryTrims {
+    struct Running {
+        let stop: AudioTrim.Stop
+        var progress: Double
+    }
+
+    var running: [LibraryEntry.ID: Running] = [:]
+    /// The content each entry held when a trim or a restore of it started, until the content it swapped in is on screen.
+    var swapping: [LibraryEntry.ID: ContentStamp] = [:]
+    /// Moves with every trim or restore that lands, so a view showing an entry's old content lets it go.
+    var swaps = 0
+    /// The launch's settling of trims a quit or a crash cut short; the sweeps that read the library wait for it.
+    var settling: Task<Void, Never>?
+    var restoreAsk: OriginalRestoreAsk?
+
+    func isTrimming(_ id: LibraryEntry.ID) -> Bool {
+        running[id] != nil
+    }
+
+    /// A trim or a restore of the entry is under way: its transcript and audio are about to change.
+    func isBusy(_ id: LibraryEntry.ID) -> Bool {
+        running[id] != nil || swapping[id] != nil
+    }
+
+    func progress(of id: LibraryEntry.ID) -> Double? {
+        running[id]?.progress
+    }
+}
+
+/// Why a trim or a restore did not happen, in words for the person who asked.
+struct TrimNotDone: Error, Equatable {
+    let reason: String
+}

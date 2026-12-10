@@ -967,6 +967,7 @@ extension AppModel {
                 if let mixed { try? FileManager.default.removeItem(at: mixed) }
             }
             _ = try? await AppModel.offMainIO(qos: .utility) { AppModel.removeOrphanedMicNotes(in: dir) }
+            await self?.awaitTrimSettling()
             let staging = (try? await AppModel.offMainIO(qos: .utility) { AppModel.staleStagingFolders(in: root, now: Date()) }) ?? []
             for folder in staging where await AppModel.salvageStagingFolder(folder, into: library) {
                 recovered += 1

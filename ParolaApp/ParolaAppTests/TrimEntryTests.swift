@@ -1,0 +1,190 @@
+import AVFoundation
+import Foundation
+import Testing
+@testable import Parola
+import ParolaCore
+import ParolaTestSupport
+
+@MainActor
+@Suite("Trimming an entry's audio", .serialized)
+struct TrimEntryTests {
+
+    /// A 16 kHz mono WAV that AVFoundation reads to its end.
+    static func wav(seconds: Double = 10) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-trim-\(UUID().uuidString).wav")
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false))
+        let frames = AVAudioFrameCount(seconds * 16_000)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+        buffer.frameLength = frames
+        let samples = try #require(buffer.floatChannelData?[0])
+        for index in 0..<Int(frames) { samples[index] = Float(index % 40) / 4_000 }
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsNonInterleaved: false,
+        ]
+        do {
+            let writer = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+            try writer.write(from: buffer)
+        }
+        return url
+    }
+
+    private static func words(_ segment: Int, _ tokens: [(String, Double, Double)]) -> [WordTiming] {
+        tokens.enumerated().map { index, token in
+            WordTiming(id: "\(segment)-\(index)", word: token.0, start: token.1, end: token.2, probability: 1)
+        }
+    }
+
+    static let transcript = Transcript(
+        segments: [
+            TranscriptSegment(id: 0, start: 0.5, end: 1.5, text: "uno due", words: words(0, [("uno", 0.5, 0.9), ("due", 1.0, 1.4)])),
+            TranscriptSegment(id: 1, start: 2.2, end: 3.8, text: "zebra", words: words(1, [("zebra", 2.4, 3.6)])),
+            TranscriptSegment(id: 2, start: 6, end: 8, text: "tre quattro", words: words(2, [("tre", 6.2, 6.8), ("quattro", 7, 7.8)])),
+        ],
+        language: "it", modelName: "stub", durationSeconds: 10
+    )
+
+    private func makeModel(_ label: String) -> (AppModel, UndoManager) {
+        let model = AppModel(
+            skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("trim-\(label)"),
+            features: Set(ParolaFeature.allCases)
+        )
+        model.completionSoundPlayer = {}
+        model.playSoundWhenFinished = false
+        model.sweptFolders = { [] }
+        let undo = UndoManager()
+        // No run loop in tests, so the per-event group would never close; explicit groups keep each step one.
+        undo.groupsByEvent = false
+        model.undoManager = undo
+        return (model, undo)
+    }
+
+    private func seed(_ model: AppModel) async throws -> LibraryEntry {
+        let audio = try Self.wav()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let entry = try await model.library.add(transcript: Self.transcript, audioSource: audio, title: "Riunione")
+        await model.refreshLibraryAndWait()
+        return entry
+    }
+
+    @Test("a trim of the open transcript moves its lines and its player onto the new time; Undo and Redo swap it back and forth")
+    func trimsTheOpenTranscript() async throws {
+        let (model, undo) = makeModel("open")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        #expect(model.canTrimSelectedEntryAudio)
+
+        let outcome = try await model.trimAudio(of: entry.id, removing: [2..<4])
+
+        #expect(model.transcript?.segments.map(\.id) == [0, 2])
+        #expect(model.transcript?.segments.last?.start == 4)
+        #expect(abs((model.libraryEntry(id: entry.id)?.durationSeconds ?? 0) - 8) < 0.01)
+        #expect(model.sourceFileURL == entry.bundleURL.appendingPathComponent("audio.wav"))
+        #expect(model.player != nil)
+        #expect(model.deletedEntries.map(\.id) == [outcome.original.id])
+        #expect(model.originalCopy(of: entry.id)?.id == outcome.original.id)
+        #expect(!model.entryTrims.isTrimming(entry.id))
+        #expect(undo.undoActionName == AppModel.trimActionName())
+
+        undo.undo()
+        await waitUntil { model.transcript?.segments.count == 3 }
+        #expect(model.libraryEntry(id: entry.id)?.trimmed == nil)
+        #expect(model.originalCopy(of: entry.id) == nil)
+        #expect(undo.canRedo)
+
+        undo.redo()
+        await waitUntil { model.transcript?.segments.count == 2 }
+        #expect(abs((model.libraryEntry(id: entry.id)?.durationSeconds ?? 0) - 8) < 0.01)
+        #expect(model.originalCopy(of: entry.id) != nil)
+        #expect(undo.canUndo)
+    }
+
+    @Test("an edit made just before the trim is saved first, so what is stored is the edit moved onto the new time")
+    func editJustBeforeTheTrim() async throws {
+        let (model, _) = makeModel("edit")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        model.editSegment(id: 2, newText: "tre quattro cinque")
+
+        _ = try await model.trimAudio(of: entry.id, removing: [2..<4])
+        try await Task.sleep(for: .milliseconds(1_300))
+
+        let stored = try await model.library.load(entry.id).document.transcript
+        #expect(stored.segments.map(\.id) == [0, 2])
+        #expect(stored.segments.last?.text == "tre quattro cinque")
+        #expect(stored.segments.last?.start == 4)
+    }
+
+    @Test("Undo Trim with the original gone says so, changes nothing and clears the steps under it")
+    func undoWithTheOriginalGone() async throws {
+        let (model, undo) = makeModel("gone")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        model.editSegment(id: 0, newText: "uno due tre")
+        let outcome = try await model.trimAudio(of: entry.id, removing: [2..<4])
+        try await model.library.purge(outcome.original.id)
+        await model.refreshLibraryAndWait()
+        let before = model.transcript
+
+        undo.undo()
+        await waitUntil { model.nonFatalWarning != nil }
+
+        #expect(model.nonFatalWarning == AppModel.trimFailure(TrimRefusal.originalGone))
+        #expect(model.transcript == before)
+        #expect(!undo.canUndo)
+        #expect(!undo.canRedo)
+    }
+
+    @Test("a busy entry, one an AI request works on and one in Recently Deleted can't be trimmed, and a trim under way keeps it busy")
+    func blockers() async throws {
+        let (model, _) = makeModel("blockers")
+        let entry = try await seed(model)
+        let busy = AppModel.trimBusyNote()
+
+        model.beginLandingSteps(of: entry.id)
+        #expect(model.trimBlocker(for: entry.id) == busy)
+        model.endLandingSteps(of: entry.id)
+        #expect(model.trimBlocker(for: entry.id) == nil)
+        model.entryTrims.running[entry.id] = EntryTrims.Running(stop: AudioTrim.Stop(), progress: 0.4)
+        #expect(model.entryAudioIsBusy(entry.id))
+        #expect(model.audioDeletionBlocker(for: entry.id) == busy)
+        model.entryTrims.running[entry.id] = nil
+
+        var refused: String?
+        do {
+            try await model.trimAudio(of: "missing", removing: [0..<1])
+        } catch let notDone as TrimNotDone {
+            refused = notDone.reason
+        }
+        #expect(refused == "That transcript isn't in the library.")
+
+        model.deleteEntry(entry.id)
+        await waitUntil { model.deletedEntries.contains { $0.id == entry.id } }
+        #expect(model.trimBlocker(for: entry.id) == "This transcript is in Recently Deleted.")
+    }
+
+    @Test("the desktop widgets count a trimmed entry once, at its new length")
+    func widgetsCountItOnce() async throws {
+        let (model, _) = makeModel("widgets")
+        let entry = try await seed(model)
+
+        _ = try await model.trimAudio(of: entry.id, removing: [0..<2])
+
+        let snapshot = DesktopWidgetSnapshot.make(
+            entries: model.libraryEntries, latestText: nil, showsTitles: false, showsDictation: false, canRecord: true, take: nil,
+            now: entry.createdAt
+        )
+        #expect(snapshot.latest?.id == entry.id)
+        #expect(abs((snapshot.latest?.durationSeconds ?? 0) - 8) < 0.01)
+        #expect(model.libraryEntries.filter { $0.id == entry.id }.count == 1)
+        #expect(model.libraryEntries.count == 1)
+    }
+
+    @Test("the bridge reads the parts to cut as pairs of seconds and refuses anything else")
+    func bridgeRanges() throws {
+        let ranges = try ParolaAutomationServer.trimRanges(.array([.array([.int(0), .double(1.5)]), .array([.double(8), .int(10)])]))
+        #expect(ranges == [0..<1.5, 8..<10])
+        #expect(throws: AutomationError.self) { try ParolaAutomationServer.trimRanges(.array([.array([.int(3), .int(2)])])) }
+        #expect(throws: AutomationError.self) { try ParolaAutomationServer.trimRanges(.string("0-1")) }
+    }
+}

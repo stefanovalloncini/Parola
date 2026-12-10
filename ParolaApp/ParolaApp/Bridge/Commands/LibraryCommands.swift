@@ -34,6 +34,27 @@ extension ParolaAutomationServer {
         ])
     }
 
+    static func trimRanges(_ value: AutomationValue?) throws -> [Range<Double>] {
+        func seconds(_ value: AutomationValue) -> Double? {
+            switch value {
+            case .int(let int): Double(int)
+            case .double(let double) where double.isFinite: double
+            default: nil
+            }
+        }
+        guard case .array(let pairs) = value, !pairs.isEmpty else {
+            throw AutomationError.invalidArgs(field: "remove", reason: "expected a list of [start, end] pairs in seconds")
+        }
+        return try pairs.map { pair in
+            guard case .array(let bounds) = pair, bounds.count == 2,
+                  let start = seconds(bounds[0]), let end = seconds(bounds[1]), start >= 0, end > start
+            else {
+                throw AutomationError.invalidArgs(field: "remove", reason: "each part is [start, end] with 0 ≤ start < end")
+            }
+            return start..<end
+        }
+    }
+
     func libraryCommands() -> [AutomationCommand] {
         [
             AutomationCommand(
@@ -210,7 +231,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "deleteEntryAudio",
                 area: .library,
-                summary: "Deletes a library entry's audio and keeps its transcript, the way Transcript ▸ Delete Audio… does once its alert is confirmed; playback of it stops first. Refused, with the reason the menu item is dimmed for, for an entry with no audio, one not yet transcribed, or one a run or a take still uses. Cannot be undone.",
+                summary: "Deletes a library entry's audio and keeps its transcript, the way Transcript ▸ Delete Audio… does once its alert is confirmed; playback of it stops first. Refused, with the reason the menu item is dimmed for, for an entry with no audio, one not yet transcribed, or one a run or a take still uses. The audio of the copies a trim left in Recently Deleted goes too. Cannot be undone.",
                 kind: .mutating,
                 args: [
                     .init(name: "id", kind: .string(), required: true, summary: "Library entry ID"),
@@ -227,6 +248,61 @@ extension ParolaAutomationServer {
                     return .object([
                         "entryID": .string(id),
                         "audioDeletedAt": ctx.model.libraryEntry(id: id)?.audioDeletedAt.map { .double($0.timeIntervalSince1970) } ?? .null,
+                    ])
+                }
+            ),
+
+            AutomationCommand(
+                name: "trimEntry",
+                area: .library,
+                summary: "Cuts parts out of a library entry's recording, the way Trim Audio… does once Trim is pressed. `remove` lists [start, end] pairs in seconds of the recording as it is; a pair that reaches the end runs to the end of the file. The entry as it was moves to Recently Deleted, and playback of it stops first. Replies {entryID, originalEntryID, duration, removedSeconds, droppedSegments, droppedFlags}. Refused, with the reason the menu item is dimmed for or the trim stopped for, for an entry with no audio, video, a hand-picked track, unreadable parts, or one a run or a take still uses.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Library entry ID"),
+                    .init(name: "remove", kind: .any, required: true, summary: "The parts to cut, as [[start, end], …] in seconds"),
+                ],
+                handler: { args, ctx in
+                    let id = try args.string("id")
+                    guard ctx.model.libraryEntry(id: id) != nil else {
+                        throw AutomationError.invalidArgs(field: "id", reason: "no library entry with id \(id)")
+                    }
+                    let ranges = try Self.trimRanges(args.rawValue("remove"))
+                    let outcome: LibraryStore.TrimOutcome
+                    do {
+                        outcome = try await ctx.model.trimAudio(of: id, removing: ranges)
+                    } catch let notDone as TrimNotDone {
+                        throw AutomationError.precondition(notDone.reason)
+                    }
+                    return .object([
+                        "entryID": .string(id),
+                        "originalEntryID": .string(outcome.original.id),
+                        "duration": .double(outcome.entry.durationSeconds ?? 0),
+                        "removedSeconds": .double(outcome.plan.removedSeconds),
+                        "droppedSegments": .array(outcome.droppedSegments.sorted().map { .int($0) }),
+                        "droppedFlags": .int(outcome.droppedFlags),
+                    ])
+                }
+            ),
+
+            AutomationCommand(
+                name: "restoreTrimmedOriginal",
+                area: .library,
+                summary: "Puts a trimmed entry's recording back as it was before the trim, the way Restore Original under its title does once its alert is confirmed; the trimmed version moves to Recently Deleted. Replies {entryID, duration}. PRECONDITION when the original is no longer in Recently Deleted or the entry is busy.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Library entry ID"),
+                ],
+                handler: { args, ctx in
+                    let id = try args.string("id")
+                    guard ctx.model.libraryEntry(id: id) != nil else {
+                        throw AutomationError.invalidArgs(field: "id", reason: "no library entry with id \(id)")
+                    }
+                    guard await ctx.model.restoreOriginal(of: id) else {
+                        throw AutomationError.precondition(ctx.model.nonFatalWarning ?? "the original was not restored")
+                    }
+                    return .object([
+                        "entryID": .string(id),
+                        "duration": .double(ctx.model.libraryEntry(id: id)?.durationSeconds ?? 0),
                     ])
                 }
             ),

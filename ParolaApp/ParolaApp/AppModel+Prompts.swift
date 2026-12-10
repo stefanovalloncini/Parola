@@ -132,6 +132,7 @@ extension AppModel {
         let before = aiResultsSnapshot
         actionItems = items
         transcript?.actionItems = items
+        transcript?.clearStaleAfterTrim(.actionItems)
         if let before, !(before.actionItems ?? []).isEmpty {
             registerAIResultsUndo(String(localized: "Find Action Items"), fields: [.actionItems], before: before)
         }
@@ -142,6 +143,7 @@ extension AppModel {
         actionItems = []
         guard let before = aiResultsSnapshot, before.actionItems != nil else { return }
         transcript?.actionItems = nil
+        transcript?.clearStaleAfterTrim(.actionItems)
         if !(before.actionItems ?? []).isEmpty {
             registerAIResultsUndo(String(localized: "Clear Action Items"), fields: [.actionItems], before: before)
         }

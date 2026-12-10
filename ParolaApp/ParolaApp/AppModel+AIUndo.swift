@@ -10,11 +10,19 @@ struct AIResultsSnapshot: Sendable {
     let summary: Summary?
     let chapters: [Chapter]?
     let actionItems: [ActionItem]?
+    let stale: Set<TrimStalePart>
 
     init(_ transcript: Transcript) {
         summary = transcript.summary
         chapters = transcript.chapters ?? transcript.summary?.chapters
         actionItems = transcript.actionItems
+        stale = Set(transcript.staleAfterTrim ?? [])
+    }
+
+    /// Puts back the marks of the parts `fields` restores, as they were.
+    func restoreStaleMarks(_ fields: Set<Field>, in transcript: inout Transcript) {
+        if fields.contains(.summary) { transcript.setStaleAfterTrim(.summary, stale.contains(.summary)) }
+        if fields.contains(.actionItems) { transcript.setStaleAfterTrim(.actionItems, stale.contains(.actionItems)) }
     }
 }
 
@@ -40,6 +48,7 @@ extension AppModel {
         if fields.contains(.chapters) { restored.chapters = snapshot.chapters }
         if fields.contains(.actionItems) { restored.actionItems = snapshot.actionItems }
         if let chapters = restored.chapters { restored.summary?.chapters = chapters }
+        snapshot.restoreStaleMarks(fields, in: &restored)
         transcript = restored
         actionItems = restored.actionItems ?? []
         adoptSavedChapters()
@@ -52,6 +61,7 @@ extension AppModel {
                     if fields.contains(.chapters) { stored.chapters = saved.chapters }
                     if fields.contains(.actionItems) { stored.actionItems = saved.actionItems }
                     if let chapters = stored.chapters { stored.summary?.chapters = chapters }
+                    snapshot.restoreStaleMarks(fields, in: &stored)
                 }
             } catch {
                 ParolaLog.error(.library, "restored AI results could not be saved to the library", [.error: .error(error)])

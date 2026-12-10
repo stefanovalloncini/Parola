@@ -63128,6 +63128,673 @@
         }
       }
     },
+    "Trim Audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio kürzen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recortar audio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couper l'audio"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taglia audio"
+          }
+        }
+      }
+    },
+    "Restore Original": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original wiederherstellen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar original"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurer l'original"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ripristina originale"
+          }
+        }
+      }
+    },
+    "Couldn't trim the recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme konnte nicht gekürzt werden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha podido recortar la grabación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de couper l'enregistrement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile tagliare la registrazione"
+          }
+        }
+      }
+    },
+    "Couldn't restore the original": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Original konnte nicht wiederhergestellt werden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha podido restaurar el original"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de restaurer l'original"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile ripristinare l'originale"
+          }
+        }
+      }
+    },
+    "Wait for Parola to finish with this transcript, then trim.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warte, bis Parola mit diesem Transkript fertig ist, und kürze es dann."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espera a que Parola termine con esta transcripción y luego recórtala."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attendez que Parola ait fini avec cette transcription, puis coupez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspetta che Parola finisca con questa trascrizione, poi tagliala."
+          }
+        }
+      }
+    },
+    "This recording's audio isn't a plain file, so it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Audio dieser Aufnahme ist keine normale Datei und kann daher nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El audio de esta grabación no es un archivo normal, así que no se puede recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio de cet enregistrement n'est pas un simple fichier : il ne peut pas être coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio di questa registrazione non è un file normale, quindi non si può tagliare."
+          }
+        }
+      }
+    },
+    "Parola trims audio only, and this recording has video.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola kürzt nur Audio, und diese Aufnahme enthält Video."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola solo recorta audio, y esta grabación tiene vídeo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ne coupe que l'audio, et cet enregistrement contient une vidéo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola taglia solo l'audio, e questa registrazione ha un video."
+          }
+        }
+      }
+    },
+    "This transcript was made from an audio track picked by hand, so it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Transkript stammt aus einer von Hand gewählten Tonspur und kann daher nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta transcripción se hizo con una pista de audio elegida a mano, así que no se puede recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette transcription vient d'une piste audio choisie à la main : elle ne peut pas être coupée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa trascrizione viene da una traccia audio scelta a mano, quindi non si può tagliare."
+          }
+        }
+      }
+    },
+    "Parts of this recording couldn't be read, so it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile dieser Aufnahme konnten nicht gelesen werden, daher kann sie nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunas partes de esta grabación no se pudieron leer, así que no se puede recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certaines parties de cet enregistrement n'ont pas pu être lues : il ne peut pas être coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alcune parti di questa registrazione non si sono potute leggere, quindi non si può tagliare."
+          }
+        }
+      }
+    },
+    "Parola can't read this recording's audio to the end, so it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola kann das Audio dieser Aufnahme nicht bis zum Ende lesen, daher kann sie nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no puede leer el audio de esta grabación hasta el final, así que no se puede recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ne peut pas lire l'audio de cet enregistrement jusqu'au bout : il ne peut pas être coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non riesce a leggere l'audio di questa registrazione fino in fondo, quindi non si può tagliare."
+          }
+        }
+      }
+    },
+    "Parola trims compressed audio with one or two channels, and this recording has more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola kürzt komprimiertes Audio mit ein oder zwei Kanälen, und diese Aufnahme hat mehr."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola recorta audio comprimido de uno o dos canales, y esta grabación tiene más."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola coupe l'audio compressé à un ou deux canaux, et cet enregistrement en a davantage."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola taglia audio compresso con uno o due canali, e questa registrazione ne ha di più."
+          }
+        }
+      }
+    },
+    "The audio file isn't as long as this transcript says, so it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Audiodatei ist nicht so lang, wie dieses Transkript angibt, daher kann sie nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo de audio no dura lo que indica esta transcripción, así que no se puede recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier audio n'a pas la durée qu'indique cette transcription : il ne peut pas être coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file audio non è lungo quanto dice questa trascrizione, quindi non si può tagliare."
+          }
+        }
+      }
+    },
+    "The trimmed audio came out the wrong length, so the recording was left as it was.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das gekürzte Audio hatte die falsche Länge, daher blieb die Aufnahme, wie sie war."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El audio recortado salió con una duración incorrecta, así que la grabación se ha quedado como estaba."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio coupé n'avait pas la bonne durée : l'enregistrement est resté tel quel."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio tagliato è venuto della lunghezza sbagliata, quindi la registrazione è rimasta com'era."
+          }
+        }
+      }
+    },
+    "Nothing would be cut, or less than a second would be left.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es würde nichts herausgeschnitten, oder es bliebe weniger als eine Sekunde übrig."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se quitaría nada, o quedaría menos de un segundo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien ne serait coupé, ou il resterait moins d'une seconde."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non verrebbe tolto niente, oppure resterebbe meno di un secondo."
+          }
+        }
+      }
+    },
+    "The recording changed while it was being trimmed, so it was left as it was.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme hat sich beim Kürzen verändert, daher blieb sie, wie sie war."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación cambió mientras se recortaba, así que se ha quedado como estaba."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'enregistrement a changé pendant la coupe : il est resté tel quel."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione è cambiata mentre veniva tagliata, quindi è rimasta com'era."
+          }
+        }
+      }
+    },
+    "There isn't enough free space on this Mac to trim this recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Mac ist nicht genug freier Speicher, um diese Aufnahme zu kürzen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay espacio libre suficiente en este Mac para recortar esta grabación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n'y a pas assez d'espace libre sur ce Mac pour couper cet enregistrement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su questo Mac non c'è abbastanza spazio libero per tagliare questa registrazione."
+          }
+        }
+      }
+    },
+    "The disk the library is on can't swap folders in one step, so its recordings can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Laufwerk der Mediathek kann Ordner nicht in einem Schritt tauschen, daher können ihre Aufnahmen nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El disco donde está la biblioteca no puede intercambiar carpetas en un solo paso, así que sus grabaciones no se pueden recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le disque de la bibliothèque ne peut pas échanger deux dossiers en une seule étape : ses enregistrements ne peuvent pas être coupés."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il disco su cui si trova la libreria non può scambiare due cartelle in un passo solo, quindi le sue registrazioni non si possono tagliare."
+          }
+        }
+      }
+    },
+    "The original recording is no longer in Recently Deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die ursprüngliche Aufnahme ist nicht mehr in „Zuletzt gelöscht“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación original ya no está en Eliminado recientemente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'enregistrement original n'est plus dans Suppressions récentes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione originale non è più in Eliminati di recente."
+          }
+        }
+      }
+    },
+    "The trim was cancelled. The recording is as it was.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Kürzen wurde abgebrochen. Die Aufnahme ist, wie sie war."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se ha cancelado el recorte. La grabación está como estaba."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La coupe a été annulée. L'enregistrement est tel qu'il était."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il taglio è stato annullato. La registrazione è com'era."
+          }
+        }
+      }
+    },
+    "The recording wasn't trimmed. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme wurde nicht gekürzt. %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha recortado la grabación. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'enregistrement n'a pas été coupé. %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione non è stata tagliata. %@"
+          }
+        }
+      }
+    },
+    "Parola couldn't save your last change, so the recording wasn't trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte deine letzte Änderung nicht sichern, daher wurde die Aufnahme nicht gekürzt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no pudo guardar tu último cambio, así que la grabación no se ha recortado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu enregistrer votre dernière modification : l'enregistrement n'a pas été coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a salvare l'ultima modifica, quindi la registrazione non è stata tagliata."
+          }
+        }
+      }
+    },
+    "Parola couldn't save your last change, so the recording wasn't changed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte deine letzte Änderung nicht sichern, daher wurde die Aufnahme nicht geändert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no pudo guardar tu último cambio, así que la grabación no se ha cambiado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu enregistrer votre dernière modification : l'enregistrement n'a pas été modifié."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a salvare l'ultima modifica, quindi la registrazione non è stata cambiata."
+          }
+        }
+      }
+    },
+    "You can edit once the trim finishes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst bearbeiten, sobald das Kürzen fertig ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podrás editar cuando termine el recorte."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous pourrez modifier une fois la coupe terminée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potrai modificare quando il taglio sarà finito."
+          }
+        }
+      }
+    },
     "That transcript was deleted, so there is nothing to send.": {
       "extractionState": "manual",
       "localizations": {

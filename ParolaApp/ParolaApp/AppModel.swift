@@ -2783,6 +2783,7 @@ final class AppModel {
         didSet { undoManager?.levelsOfUndo = Self.undoLevels }
     }
     static let trashRetentionDays = 30
+    var entryTrims = EntryTrims()
 
     // MARK: - Engine
 
@@ -3485,6 +3486,7 @@ final class AppModel {
         restoreBatchQueue()
         restoreWatchedArrivals()
         loadPendingRecovery()
+        settleInterruptedTrims()
         loadPendingAudioRemovals()
         sweepInflightRecordings()
         Task { _ = try? await AppModel.offMainIO(qos: .utility) { ReceivedFiles.sweep() } }
@@ -7658,6 +7660,7 @@ final class AppModel {
         pendingTranscriptSaveTask?.cancel()
         let clock = clock
         let waitsForQuiet = maps == nil
+        let content = loadedContent(of: id)
         pendingTranscriptSaveTask = Task { [weak self, library] in
             if waitsForQuiet { try? await Task.sleep(for: .seconds(1), clock: clock) }
             guard !Task.isCancelled else { return }
@@ -7672,7 +7675,7 @@ final class AppModel {
             do {
                 try await library.updateTranscript(
                     pending.transcript, for: id, reindex: pending.reindex,
-                    favorites: pending.maps?.favorites, notes: pending.maps?.notes
+                    favorites: pending.maps?.favorites, notes: pending.maps?.notes, expectingContent: content
                 )
             } catch {
                 await MainActor.run { [weak self] in
@@ -7709,7 +7712,10 @@ final class AppModel {
         guard hadEdit, let id = selectedEntryID, let transcript else { return true }
         let maps = pendingSaveMaps?.entryID == id ? pendingSaveMaps : nil
         do {
-            try await library.updateTranscript(transcript, for: id, reindex: reindex, favorites: maps?.favorites, notes: maps?.notes)
+            try await library.updateTranscript(
+                transcript, for: id, reindex: reindex, favorites: maps?.favorites, notes: maps?.notes,
+                expectingContent: loadedContent(of: id)
+            )
             transcriptSaved(carrying: maps)
             return true
         } catch {
@@ -7720,7 +7726,7 @@ final class AppModel {
 
     /// Synchronously cancels a pending save and returns the snapshot to write, with the stars and notes it carries.
     func cancelAndDrainPendingTranscriptSave() -> (
-        id: LibraryEntry.ID, transcript: Transcript, favorites: Set<Int>?, notes: [Int: String]?
+        id: LibraryEntry.ID, transcript: Transcript, favorites: Set<Int>?, notes: [Int: String]?, content: ContentStamp?
     )? {
         let hadEdit = pendingTranscriptSaveTask != nil
         pendingTranscriptSaveTask?.cancel()
@@ -7730,7 +7736,7 @@ final class AppModel {
         pendingSaveMaps = nil
         guard hadEdit, let id = selectedEntryID, let transcript else { return nil }
         let carried = maps?.entryID == id ? maps : nil
-        return (id, transcript, carried?.favorites, carried?.notes)
+        return (id, transcript, carried?.favorites, carried?.notes, loadedContent(of: id))
     }
 
     // MARK: - Find & replace
@@ -7789,7 +7795,8 @@ final class AppModel {
             if let pending {
                 Task { [library] in
                     try? await library.updateTranscript(
-                        pending.transcript, for: pending.id, favorites: pending.favorites, notes: pending.notes
+                        pending.transcript, for: pending.id, favorites: pending.favorites, notes: pending.notes,
+                        expectingContent: pending.content
                     )
                 }
             }

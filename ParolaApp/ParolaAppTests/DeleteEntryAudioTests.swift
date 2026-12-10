@@ -354,6 +354,22 @@ struct DeleteEntryAudioTests {
         #expect(document.transcript.text == "kept words")
         #expect(document.manifest.audioDeletedAt == entry.audioDeletedAt)
     }
+
+    @Test("deleting a trimmed entry's audio deletes it from the original in Recently Deleted too")
+    func deletesTheAudioOfTheOriginal() async throws {
+        let model = makeModel("trimmed")
+        let audio = try TrimEntryTests.wav()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let entry = try await seed(model, TrimEntryTests.transcript, audio: audio)
+        let outcome = try await model.trimAudio(of: entry.id, removing: [2..<4])
+
+        #expect(await model.deleteAudio(of: entry.id))
+
+        let copy = try #require(await model.library.listDeleted().first { $0.id == outcome.original.id })
+        #expect(copy.audioDeletedAt != nil)
+        #expect(audioFiles(in: copy).isEmpty)
+        #expect(audioFiles(in: entry).isEmpty)
+    }
 }
 
 @MainActor

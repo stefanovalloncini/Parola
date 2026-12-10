@@ -193,11 +193,13 @@ extension Transcript {
         }
         chapters = summary.chapters
         self.summary = summary
+        clearStaleAfterTrim(.summary)
     }
 
     /// The chapters outlive the summary, so the inspector's Chapters keeps showing them.
     mutating func removeSummary() {
         if chapters == nil { chapters = summary?.chapters }
         summary = nil
+        clearStaleAfterTrim(.summary)
     }
 }

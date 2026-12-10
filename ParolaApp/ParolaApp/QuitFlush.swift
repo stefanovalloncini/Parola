@@ -25,7 +25,8 @@ struct QuitFlush: Sendable {
             if let pending = model.cancelAndDrainPendingTranscriptSave() {
                 steps.append((.transcriptSave, {
                     try? await library.updateTranscript(
-                        pending.transcript, for: pending.id, favorites: pending.favorites, notes: pending.notes
+                        pending.transcript, for: pending.id, favorites: pending.favorites, notes: pending.notes,
+                        expectingContent: pending.content
                     )
                 }))
             }

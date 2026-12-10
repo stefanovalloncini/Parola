@@ -227,6 +227,7 @@ extension AppModel {
 
     /// Deletes the audio whose day is over; one in use or playing waits, and one that changed or lost its words keeps its audio.
     func sweepAudioRemovals() async {
+        await awaitTrimSettling()
         guard !isSweepingAudioRemovals else { return }
         guard removesTranscribedAudio else {
             cancelAudioRemovals()

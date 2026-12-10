@@ -15,6 +15,7 @@ extension AppModel {
         undoable: Bool = true
     ) {
         guard let old = transcript, old != new else { return }
+        if let id = selectedEntryID, entryTrims.isBusy(id) { return }
         let resolvedFavorites = favorites ?? (favoriteSegmentIDs, favoriteSegmentIDs)
         let resolvedNotes = notes ?? (segmentNotesByID, segmentNotesByID)
         // Read before the edit lands: the inverse has to restore what the map held a moment ago.
@@ -336,6 +337,7 @@ extension Transcript {
         restored.chapters = live.chapters
         restored.chatHistory = live.chatHistory
         restored.actionItems = live.actionItems
+        restored.staleAfterTrim = live.staleAfterTrim
         if live.translations != translationsAfterEdit {
             restored.translation = live.translation
             restored.otherTranslations = live.otherTranslations
