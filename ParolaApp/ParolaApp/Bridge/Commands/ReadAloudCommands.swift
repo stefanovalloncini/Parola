@@ -1,9 +1,14 @@
+import AppKit
 import Foundation
 import MediaPlayer
 import ParolaCore
 import ParolaSpeech
 
 extension ParolaAutomationServer {
+    static let appWindowScenes = [
+        "about": AboutWindowScene.id, "acknowledgements": AcknowledgementsWindowScene.id, "miniPlayer": "mini-player",
+    ]
+
     func readAloudCommands() -> [AutomationCommand] {
         [
             AutomationCommand(
@@ -335,18 +340,38 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "openAppWindow",
                 area: .test,
-                summary: "Test mode: opens the About or the Acknowledgements window. Replies {opened}.",
+                summary: "Test mode: opens the About, the Acknowledgements or the Mini Player window (as View ▸ Show Mini Player does). Replies {opened}.",
                 kind: .mutating,
                 args: [
-                    .init(name: "window", kind: .string(enum: ["about", "acknowledgements"]), required: true, summary: "Which window"),
+                    .init(name: "window", kind: .string(enum: Array(Self.appWindowScenes.keys).sorted()), required: true, summary: "Which window"),
                 ],
                 handler: { args, ctx in
-                    let id = try args.string("window") == "about" ? AboutWindowScene.id : AcknowledgementsWindowScene.id
+                    guard let id = Self.appWindowScenes[try args.string("window")] else {
+                        throw AutomationError.invalidArgs(field: "window", reason: "unknown window")
+                    }
                     guard let open = ctx.model.openSceneWindowAction else {
                         throw AutomationError.precondition("no window scene has handed over its opener yet")
                     }
                     open(id)
                     return .object(["opened": .bool(true)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "closeAppWindow",
+                area: .test,
+                summary: "Test mode: closes the About, the Acknowledgements or the Mini Player window, as its close button does. Replies {closed}, the number of windows closed.",
+                kind: .mutating,
+                args: [
+                    .init(name: "window", kind: .string(enum: Array(Self.appWindowScenes.keys).sorted()), required: true, summary: "Which window"),
+                ],
+                handler: { args, ctx in
+                    guard let id = Self.appWindowScenes[try args.string("window")] else {
+                        throw AutomationError.invalidArgs(field: "window", reason: "unknown window")
+                    }
+                    let windows = NSApp.windows.filter { $0.identifier?.rawValue == id && $0.isVisible }
+                    windows.forEach { $0.close() }
+                    return .object(["closed": .int(windows.count)])
                 }
             ),
 

@@ -71,6 +71,57 @@ extension ParolaAutomationServer {
                     return .object(["deleted": .string(name)])
                 }
             ),
+
+            AutomationCommand(
+                name: "addModelFolder",
+                area: .test,
+                summary: "Test mode: Settings ▸ Models ▸ Add Model… with the folder panel answered by path: checks the folder, copies it into Added Models and waits for the copy. Replies {problem, addedFolders}: problem is the sentence the pane shows when the folder is refused, else null; addedFolders lists each folder in Added Models as {name, problem}.",
+                kind: .mutating,
+                args: [
+                    .init(name: "path", kind: .string(), required: true, summary: "Absolute path of a WhisperKit model folder"),
+                ],
+                handler: { args, ctx in
+                    let folder = URL(fileURLWithPath: try args.string("path"))
+                    guard let adding = ctx.model.addModel(from: folder) else {
+                        throw AutomationError.precondition("a model is being added already")
+                    }
+                    await adding.value
+                    await ctx.model.awaitModelListRefresh()
+                    return Self.addedModels(ctx.model)
+                }
+            ),
+
+            AutomationCommand(
+                name: "removeAddedModel",
+                area: .test,
+                summary: "Test mode: Remove on a model you added in Settings ▸ Models, which moves its folder to the Trash, and waits for it. Replies {problem, addedFolders, error}; error is the line the pane shows when the folder couldn't go.",
+                kind: .mutating,
+                args: [
+                    .init(name: "name", kind: .string(), required: true, summary: "The added model's name, its folder's name"),
+                ],
+                handler: { args, ctx in
+                    guard let removing = ctx.model.removeAddedModel(try args.string("name")) else {
+                        throw AutomationError.precondition("that model is being removed already")
+                    }
+                    await removing.value
+                    await ctx.model.awaitModelListRefresh()
+                    guard case .object(var fields) = Self.addedModels(ctx.model) else { return .null }
+                    fields["error"] = ctx.model.modelActionError.map { .string($0) } ?? .null
+                    return .object(fields)
+                }
+            ),
         ]
+    }
+
+    static func addedModels(_ model: AppModel) -> AutomationValue {
+        .object([
+            "problem": model.addModelProblem.map { .string($0) } ?? .null,
+            "addedFolders": .array(model.addedModelFolders.map { folder in
+                .object([
+                    "name": .string(folder.name),
+                    "problem": folder.problem.map { .string(AppModel.addedModelText($0)) } ?? .null,
+                ])
+            }),
+        ])
     }
 }

@@ -211,6 +211,39 @@ struct TipsTests {
         #expect(defaults.bool(.showTips))
     }
 
+    @Test("the bridge reads the ledger and presses Show Tips Again")
+    func bridgeReadsTheLedgerAndShowsTipsAgain() async throws {
+        let defaults = temporaryDefaults()
+        let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("tips-bridge"))
+        let first = Self.morning.addingTimeInterval(-86_400)
+        DefaultsTipStore(defaults: defaults).save(TipLedger(seen: [.libraryGrid, .copyTime], lastShown: Self.morning, firstDay: first))
+        defaults.set(false, for: .showTips)
+        let server = try ParolaAutomationServer(model: model)
+        let context = AutomationContext(model: model, server: server)
+        let commands = Dictionary(uniqueKeysWithValues: server.settingsCommands().map { ($0.name, $0) })
+        func run(_ name: String) async throws -> [String: AutomationValue] {
+            let command = try #require(commands[name])
+            guard case .object(let fields) = try await command.handler(try command.validate(AutomationArgs([:])), context) else {
+                throw AutomationError.precondition("\(name) did not reply with an object")
+            }
+            return fields
+        }
+
+        let before = try await run("getTips")
+        #expect(before["seen"] == .array([.string("copyTime"), .string("libraryGrid")]))
+        #expect(before["showTips"] == .bool(false))
+        #expect(before["suppressed"] == .bool(true), "this process is a test host")
+        #expect(before["lastShown"] == .double(Self.morning.timeIntervalSince1970))
+        #expect(before["firstDay"] == .double(first.timeIntervalSince1970))
+
+        let after = try await run("showTipsAgain")
+        #expect(after["seen"] == .array([]))
+        #expect(after["lastShown"] == .null)
+        #expect(after["firstDay"] == .double(first.timeIntervalSince1970))
+        #expect(after["showTips"] == .bool(true))
+        withExtendedLifetime(server) {}
+    }
+
     @Test("using a feature settles its tip: one that is up closes, one not shown yet never comes")
     func usingTheFeature() {
         let store = Self.pastTheFirstDay()

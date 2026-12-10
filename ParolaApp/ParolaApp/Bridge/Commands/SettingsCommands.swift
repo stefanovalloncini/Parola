@@ -220,6 +220,36 @@ extension ParolaAutomationServer {
                     ])
                 }
             ),
+
+            AutomationCommand(
+                name: "getTips",
+                area: .test,
+                summary: "Test mode: the one-time tips' ledger, {showTips, suppressed, seen, lastShown, firstDay}: the Show tips switch, whether this launch shows none (a test-mode launch without --show-tips), the tips shown or settled, and when the last came up and the first window opened (seconds since 1970, or null).",
+                kind: .sync,
+                handler: { _, ctx in Self.tipsState(ctx.model) }
+            ),
+
+            AutomationCommand(
+                name: "showTipsAgain",
+                area: .test,
+                summary: "Test mode: Settings ▸ General ▸ Show Tips Again: every tip can come back, one a day, and Show tips goes on. Replies getTips' state.",
+                kind: .mutating,
+                handler: { _, ctx in
+                    ctx.model.showTipsAgain()
+                    return Self.tipsState(ctx.model)
+                }
+            ),
         ]
+    }
+
+    static func tipsState(_ model: AppModel) -> AutomationValue {
+        let ledger = DefaultsTipStore(defaults: model.defaults).load()
+        return .object([
+            "showTips": .bool(model.defaults.bool(.showTips)),
+            "suppressed": .bool(TipCenter.suppressesTips(mode: model.mode)),
+            "seen": .array(ledger.seen.map(\.rawValue).sorted().map { .string($0) }),
+            "lastShown": ledger.lastShown.map { .double($0.timeIntervalSince1970) } ?? .null,
+            "firstDay": ledger.firstDay.map { .double($0.timeIntervalSince1970) } ?? .null,
+        ])
     }
 }

@@ -162,6 +162,59 @@ struct KeepOnlyTranscriptTests {
         #expect(model.retranscribeUnavailableReason == note)
     }
 
+    @Test("the bridge turns the switch on through its question, reads what waits, presses Keep Audio and looks as if the day were over")
+    func bridgeDrivesTheSwitchAndTheDay() async throws {
+        let clock = WallClock()
+        let model = makeModel("bridge", clock: clock)
+        let server = try ParolaAutomationServer(model: model)
+        let context = AutomationContext(model: model, server: server)
+        let commands = Dictionary(uniqueKeysWithValues: server.libraryCommands().map { ($0.name, $0) })
+        func run(_ name: String, _ args: [String: AutomationValue] = [:]) async throws -> [String: AutomationValue] {
+            let command = try #require(commands[name])
+            guard case .object(let fields) = try await command.handler(try command.validate(AutomationArgs(args)), context) else {
+                throw AutomationError.precondition("\(name) did not reply with an object")
+            }
+            return fields
+        }
+        let keptAudio = try makeAudio()
+        let goneAudio = try makeAudio()
+        defer {
+            try? FileManager.default.removeItem(at: keptAudio)
+            try? FileManager.default.removeItem(at: goneAudio)
+        }
+
+        let asked = try await run("setKeepOnlyTranscript", ["on": .bool(true)])
+        #expect(asked["asking"] == .bool(true))
+        #expect(asked["on"] == .bool(false), "nothing changes before the answer")
+        let cancelled = try await run("answerKeepOnlyTranscript", ["choice": .string("cancel")])
+        #expect(cancelled["answered"] == .bool(true))
+        #expect(!model.removesTranscribedAudio)
+        _ = try await run("setKeepOnlyTranscript", ["on": .bool(true)])
+        _ = try await run("answerKeepOnlyTranscript", ["choice": .string("confirm")])
+        #expect(model.removesTranscribedAudio)
+        let unasked = try await run("answerKeepOnlyTranscript", ["choice": .string("confirm")])
+        #expect(unasked["answered"] == .bool(false))
+
+        let kept = try await land(model, audio: keptAudio)
+        let gone = try await land(model, audio: goneAudio)
+        let listed = try await run("getAudioRemovals")
+        guard case .array(let waiting)? = listed["waiting"] else { Issue.record("no waiting list in \(listed)"); return }
+        #expect(waiting.count == 2)
+        let keeping = try await run("keepEntryAudio", ["entryID": .string(kept.id)])
+        #expect(keeping["keeping"] == .array([.string(kept.id)]))
+
+        _ = try await run("sweepAudioRemovals", ["aheadSeconds": .double(Self.day - 60)])
+        #expect(audioFiles(in: gone) == ["audio.m4a"], "a minute before the day is over the audio stays")
+        let swept = try await run("sweepAudioRemovals", ["aheadSeconds": .double(Self.day)])
+        #expect(audioFiles(in: gone).isEmpty)
+        #expect(audioFiles(in: kept) == ["audio.m4a"])
+        #expect(swept["waiting"] == .array([]))
+        #expect(model.audioRemovalNow() == clock.now, "the look leaves the clock as it was")
+        let off = try await run("setKeepOnlyTranscript", ["on": .bool(false)])
+        #expect(off["on"] == .bool(false))
+        withExtendedLifetime(server) {}
+    }
+
     @Test("a quit during the day keeps the removal waiting, and the next launch deletes the audio only once the day is over")
     func quitDuringTheDay() async throws {
         let clock = WallClock()

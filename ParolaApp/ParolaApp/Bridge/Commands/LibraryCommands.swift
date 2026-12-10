@@ -17,6 +17,23 @@ extension ParolaAutomationServer {
         ])
     }
 
+    static func audioRemovals(_ model: AppModel) -> AutomationValue {
+        .object([
+            "on": .bool(model.removesTranscribedAudio),
+            "asking": .bool(model.askingToRemoveTranscribedAudio),
+            "question": .string(model.removingAudioQuestion),
+            "waiting": .array(model.pendingAudioRemovals.values.sorted { $0.dueAt < $1.dueAt }.map { row in
+                .object([
+                    "entryID": .string(row.entryID),
+                    "dueAt": .double(row.dueAt.timeIntervalSince1970),
+                    "audioFilename": .string(row.audioFilename),
+                    "audioBytes": .int(Int(row.audioBytes)),
+                ])
+            }),
+            "keeping": .array(model.entriesKeepingAudio.sorted().map { .string($0) }),
+        ])
+    }
+
     func libraryCommands() -> [AutomationCommand] {
         [
             AutomationCommand(
@@ -246,6 +263,81 @@ extension ParolaAutomationServer {
                         "answered": .bool(true),
                         "notice": ParolaAutomationServer.exportNoticeState(ctx.model.exportNotice),
                     ])
+                }
+            ),
+
+            AutomationCommand(
+                name: "setKeepOnlyTranscript",
+                area: .test,
+                summary: "Test mode: flips Settings ▸ General ▸ Keep only the transcript as its switch does: off at once, dropping every waiting removal; on only once its question is answered with answerKeepOnlyTranscript. Replies getAudioRemovals' state.",
+                kind: .mutating,
+                args: [
+                    .init(name: "on", kind: .boolean, required: true, summary: "The switch's new position"),
+                ],
+                handler: { args, ctx in
+                    ctx.model.setRemovesTranscribedAudio(try args.bool("on"))
+                    return Self.audioRemovals(ctx.model)
+                }
+            ),
+
+            AutomationCommand(
+                name: "answerKeepOnlyTranscript",
+                area: .test,
+                summary: "Test mode: presses Delete Audio After a Day or Cancel on the question setKeepOnlyTranscript raised. Replies {answered, audioRemovals}; answered is false when no question is up.",
+                kind: .mutating,
+                args: [
+                    .init(name: "choice", kind: .string(enum: ["confirm", "cancel"]), required: true, summary: "The button to press"),
+                ],
+                handler: { args, ctx in
+                    guard ctx.model.askingToRemoveTranscribedAudio else {
+                        return .object(["answered": .bool(false), "audioRemovals": Self.audioRemovals(ctx.model)])
+                    }
+                    if try args.string("choice") == "confirm" {
+                        ctx.model.confirmRemovingTranscribedAudio()
+                    } else {
+                        ctx.model.askingToRemoveTranscribedAudio = false
+                    }
+                    return .object(["answered": .bool(true), "audioRemovals": Self.audioRemovals(ctx.model)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "getAudioRemovals",
+                area: .test,
+                summary: "Test mode: Keep only the transcript's state: {on, asking, question, waiting, keeping}. waiting lists each audio due to go, {entryID, dueAt (seconds since 1970), audioFilename, audioBytes}; keeping the entries whose audio stays for good this launch.",
+                kind: .sync,
+                handler: { _, ctx in Self.audioRemovals(ctx.model) }
+            ),
+
+            AutomationCommand(
+                name: "keepEntryAudio",
+                area: .test,
+                summary: "Test mode: presses Keep Audio in an entry's Details while its audio waits to be deleted. Replies getAudioRemovals' state.",
+                kind: .mutating,
+                args: [
+                    .init(name: "entryID", kind: .string(), required: true, summary: "Library entry ID"),
+                ],
+                handler: { args, ctx in
+                    ctx.model.keepAudio(of: try args.string("entryID"))
+                    return Self.audioRemovals(ctx.model)
+                }
+            ),
+
+            AutomationCommand(
+                name: "sweepAudioRemovals",
+                area: .test,
+                summary: "Test mode: runs the look the launch and the hourly timer take at the audio waiting to be deleted, as if aheadSeconds more had passed on the wall clock (the timer only runs in a normal launch). Replies getAudioRemovals' state.",
+                kind: .mutating,
+                args: [
+                    .init(name: "aheadSeconds", kind: .double, required: false, summary: "How far past now the look happens", defaultValue: .double(0)),
+                ],
+                handler: { args, ctx in
+                    let ahead = try args.optionalDouble("aheadSeconds") ?? 0
+                    let wallClock = ctx.model.audioRemovalNow
+                    ctx.model.audioRemovalNow = { wallClock().addingTimeInterval(ahead) }
+                    await ctx.model.sweepAudioRemovals()
+                    ctx.model.audioRemovalNow = wallClock
+                    return Self.audioRemovals(ctx.model)
                 }
             ),
 

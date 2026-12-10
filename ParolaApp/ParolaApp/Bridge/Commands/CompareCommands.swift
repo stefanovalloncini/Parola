@@ -36,6 +36,25 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "openComparison",
+                area: .test,
+                summary: "Test mode: opens Compare with Previous in the main window on an entry, as Transcript ▸ Compare with Previous does, opening the entry first if it isn't the one showing. Replies {entryID, opened}; PRECONDITION when the entry keeps no previous transcript.",
+                kind: .mutating,
+                args: [
+                    .init(name: "entryID", kind: .string(), required: true, summary: "Library entry ID"),
+                ],
+                handler: { args, ctx in
+                    let id = try args.string("entryID")
+                    try await Self.openToCompare(id, model: ctx.model)
+                    guard ctx.model.openEntryPreviousTranscript != nil else {
+                        throw AutomationError.precondition("entry \(id) keeps no previous transcript")
+                    }
+                    NotificationCenter.default.post(name: .parolaOpenComparison, object: nil)
+                    return .object(["entryID": .string(id), "opened": .bool(true)])
+                }
+            ),
+
+            AutomationCommand(
                 name: "keepTranscript",
                 area: .library,
                 summary: "Presses Keep This One in Compare with Previous, opening the entry first if it isn't the one showing. `previous` puts back the transcript the last Transcribe Again replaced, landing as a Transcribe Again does (favorites go back to the take's markers, notes and the speaker map are cleared, flags stay); `current` keeps the transcript the entry shows and stops keeping the other. Edit ▸ Undo takes either back. Replies {entryID, kept}; PRECONDITION when the entry keeps no previous transcript.",

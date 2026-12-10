@@ -148,8 +148,14 @@ struct ComparisonSelectionWatch: View {
     var body: some View {
         Color.clear
             .onChange(of: model.selectedEntryID) { _, _ in comparison.close() }
+            .onReceive(NotificationCenter.default.publisher(for: .parolaOpenComparison)) { _ in comparison.open(model) }
             .accessibilityHidden(true)
     }
+}
+
+extension Notification.Name {
+    /// The bridge's Compare with Previous, which only the main window's comparison can answer.
+    static let parolaOpenComparison = Notification.Name("app.parola.openComparison")
 }
 
 /// Transcript ▸ Compare with Previous, which the main window's comparison answers.

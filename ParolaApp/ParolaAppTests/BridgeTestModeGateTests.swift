@@ -91,4 +91,31 @@ struct BridgeTestModeGateTests {
         #expect(normal.server.commandNames() == test.server.commandNames(), "the catalog itself stays whole in every mode")
         withExtendedLifetime((normal.model, test.model)) {}
     }
+
+    @Test("a sandbox reaches the mini player, the comparison and Add Model…, and each says what it can't do")
+    func sandboxWindowComparisonAndModelCommands() async throws {
+        let rig = try makeRig(mode: .test)
+        func dispatch(_ cmd: String, _ args: [String: AutomationValue]) async -> AutomationResponse {
+            await rig.server.dispatch(id: cmd, cmd: cmd, args: AutomationArgs(args))
+        }
+
+        let open = await dispatch("openAppWindow", ["window": .string("miniPlayer")])
+        #expect(open.error?.code == "PRECONDITION", "a model with no window scene has no opener")
+        let close = await dispatch("closeAppWindow", ["window": .string("miniPlayer")])
+        #expect(close.result == .object(["closed": .int(0)]))
+        #expect(ParolaAutomationServer.appWindowScenes["miniPlayer"] == "mini-player")
+
+        let compare = await dispatch("openComparison", ["entryID": .string("no-such-entry")])
+        #expect(compare.error?.code == "INVALID_ARGS")
+
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent("parola-no-model-\(UUID().uuidString)")
+        let added = await dispatch("addModelFolder", ["path": .string(missing.path)])
+        guard case .object(let fields)? = added.result else {
+            Issue.record("addModelFolder replied \(String(describing: added.error))")
+            return
+        }
+        #expect(fields["problem"] == .string("Choose a folder that holds a WhisperKit model."))
+        #expect(!FileManager.default.fileExists(atPath: missing.path))
+        withExtendedLifetime(rig.model) {}
+    }
 }

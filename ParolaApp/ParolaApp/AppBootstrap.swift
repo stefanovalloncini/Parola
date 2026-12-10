@@ -104,7 +104,9 @@ struct AppBootstrap: @unchecked Sendable {
             models: map["--models"].map { URL(fileURLWithPath: $0) },
             defaultsSuite: map["--defaults-suite"],
             defaultsOverride: nil,
-            sideEffects: BootstrapSideEffect.testing.union(args.contains("--watch-calls") ? [.callYield] : []),
+            sideEffects: BootstrapSideEffect.testing
+                .union(args.contains("--watch-calls") ? [.callYield] : [])
+                .union(args.contains("--watch-meetings") ? [.meetingDetector] : []),
             filePicker: TestFilePicker(),
             clock: ContinuousClock(),
             enabledFeaturesOverride: map["--enabled-features"].map { raw in

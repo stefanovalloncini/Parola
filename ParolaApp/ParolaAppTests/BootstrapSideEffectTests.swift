@@ -123,6 +123,15 @@ struct BootstrapSideEffectTests {
         #expect(plain.sideEffects == BootstrapSideEffect.testing)
     }
 
+    @Test("--watch-meetings adds the meeting detector to a sandbox, and nothing else, so no notification is asked for")
+    func watchMeetingsFlag() throws {
+        let watching = try #require(AppBootstrap.test(from: ["Parola", "--test-mode", "--watch-meetings"]))
+        #expect(watching.sideEffects == BootstrapSideEffect.testing.union([.meetingDetector]))
+        #expect(!AppDelegate.postsMeetingNotifications(watching.sideEffects))
+        let both = try #require(AppBootstrap.test(from: ["Parola", "--test-mode", "--watch-calls", "--watch-meetings"]))
+        #expect(both.sideEffects == BootstrapSideEffect.testing.union([.callYield, .meetingDetector]))
+    }
+
     @Test("--show-introduction is a bare flag the sandbox can pass")
     func showIntroductionFlag() throws {
         let asked = try #require(AppBootstrap.test(from: ["Parola", "--test-mode", "--show-introduction"]))
