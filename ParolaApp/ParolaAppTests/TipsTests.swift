@@ -51,10 +51,12 @@ struct TipsTests {
         MemoryStore(TipLedger(firstDay: morning.addingTimeInterval(-86_400)))
     }
 
-    private func center(_ store: MemoryStore, _ moment: Moment, suppressed: Bool = false) -> TipCenter {
+    private func center(
+        _ store: MemoryStore, _ moment: Moment, suppressed: Bool = false, grace: Duration = .seconds(2)
+    ) -> TipCenter {
         let center = TipCenter(
             store: store, suppressed: suppressed, rules: TipRules(calendar: Self.calendar),
-            now: { moment.now }, situation: { _ in moment.situation }
+            now: { moment.now }, appearanceGrace: grace, situation: { _ in moment.situation }
         )
         center.windowActive(true)
         return center
@@ -73,6 +75,7 @@ struct TipsTests {
 
         #expect(tips.offer(.copyTime) == .show)
         #expect(tips.current == .copyTime)
+        tips.shown(.copyTime)
         #expect(store.ledger.seen == [.copyTime])
         #expect(store.ledger.lastShown == Self.morning)
 
@@ -105,6 +108,7 @@ struct TipsTests {
         let moment = Moment(Self.morning)
         let tips = center(store, moment)
         #expect(tips.offer(.libraryGrid) == .show)
+        tips.shown(.libraryGrid)
         tips.close(.libraryGrid)
 
         moment.advance(hours: 6)
@@ -115,6 +119,84 @@ struct TipsTests {
         moment.advance(hours: 17)
         nextVisit(tips)
         #expect(tips.offer(.copyTime) == .show, "9:00 the next day")
+    }
+
+    @Test("a tip counts as seen only once its popover is on screen")
+    func seenWhenShown() {
+        let store = Self.pastTheFirstDay()
+        let moment = Moment(Self.morning)
+        let tips = center(store, moment)
+
+        #expect(tips.offer(.libraryGrid) == .show)
+        #expect(store.ledger.seen.isEmpty, "asked for, not on screen")
+        #expect(store.ledger.lastShown == nil)
+        #expect(store.saves == 0)
+
+        tips.shown(.libraryGrid)
+        tips.shown(.libraryGrid)
+        #expect(store.ledger.seen == [.libraryGrid])
+        #expect(store.ledger.lastShown == Self.morning)
+        #expect(store.saves == 1)
+    }
+
+    @Test("a popover that never came up is taken back: the ledger is untouched and the tip can be asked for again")
+    func withdrawnWhenNeverShown() {
+        let store = Self.pastTheFirstDay()
+        let moment = Moment(Self.morning)
+        let tips = center(store, moment)
+        let before = store.ledger
+
+        #expect(tips.offer(.libraryGrid) == .show)
+        #expect(tips.offer(.copyTime) == .notNow, "one is waiting to appear")
+        #expect(tips.withdrawUnseen(.libraryGrid))
+        #expect(tips.current == nil)
+        #expect(store.ledger == before)
+
+        #expect(tips.offer(.libraryGrid) == .show)
+        tips.shown(.libraryGrid)
+        #expect(!tips.withdrawUnseen(.libraryGrid), "one that is on screen stays")
+        #expect(tips.current == .libraryGrid)
+    }
+
+    @Test("a tip closed before its popover came up leaves the ledger alone")
+    func closedUnseen() {
+        let store = Self.pastTheFirstDay()
+        let moment = Moment(Self.morning)
+        let tips = center(store, moment)
+        #expect(tips.offer(.copyTime) == .show)
+        tips.close(.copyTime)
+        tips.shown(.copyTime)
+        #expect(store.ledger.seen.isEmpty)
+        #expect(store.saves == 0)
+    }
+
+    @Test("watching asks again after a popover that stays away, and gives up after three tries without writing the ledger")
+    func watchRetriesThenStops() async {
+        let store = Self.pastTheFirstDay()
+        let moment = Moment(Self.morning)
+        let tips = center(store, moment, grace: .milliseconds(5))
+        let before = store.ledger
+
+        await tips.watch(.libraryGrid)
+        #expect(tips.current == nil)
+        #expect(store.ledger == before)
+        #expect(store.saves == 0)
+    }
+
+    @Test("watching leaves the tip up once its popover appears, and the ledger has it")
+    func watchKeepsAShownTip() async {
+        let store = Self.pastTheFirstDay()
+        let moment = Moment(Self.morning)
+        let tips = center(store, moment, grace: .milliseconds(200))
+
+        let appearance = Task { @MainActor in
+            while tips.current == nil { await Task.yield() }
+            tips.shown(.libraryGrid)
+        }
+        await tips.watch(.libraryGrid)
+        await appearance.value
+        #expect(tips.current == .libraryGrid)
+        #expect(store.ledger.seen == [.libraryGrid])
     }
 
     @Test("none on the first day: a new window records the day, and later ones keep it")

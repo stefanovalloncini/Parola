@@ -104,6 +104,7 @@ private struct TipAnchor: ViewModifier {
                     arrowEdge: arrowEdge
                 ) {
                     TipBubble(tip: tip) { center.close(tip) }
+                        .onAppear { center.shown(tip) }
                 }
                 .task(id: Ask(visit: center.visit, open: eligible && !used)) {
                     guard eligible, !used else { return }

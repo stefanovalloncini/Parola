@@ -67,12 +67,15 @@ final class TipCenter {
     @ObservationIgnored private let situation: @MainActor (Date) -> TipSituation
     @ObservationIgnored private var isActive = false
     @ObservationIgnored private var tippedVisit: Int?
+    @ObservationIgnored private var onScreen: TipID?
+    @ObservationIgnored private let appearanceGrace: Duration
 
     init(
         store: any TipStore,
         suppressed: Bool,
         rules: TipRules = TipRules(),
         now: @escaping @MainActor () -> Date = { Date() },
+        appearanceGrace: Duration = .seconds(2),
         situation: @escaping @MainActor (Date) -> TipSituation
     ) {
         self.store = store
@@ -80,6 +83,7 @@ final class TipCenter {
         self.rules = rules
         self.now = now
         self.situation = situation
+        self.appearanceGrace = appearanceGrace
         guard !suppressed else { return }
         var ledger = store.load()
         guard ledger.firstDay == nil else { return }
@@ -102,11 +106,11 @@ final class TipCenter {
         isActive = active
     }
 
-    /// Puts the tip up when the rules allow it, and records it as seen.
+    /// Asks for the tip's popover when the rules allow it; the ledger waits for `shown`.
     @discardableResult
     func offer(_ tip: TipID) -> TipVerdict {
         let moment = now()
-        var ledger = store.load()
+        let ledger = store.load()
         var around = situation(moment)
         around.windowActive = around.windowActive && isActive
         let verdict = rules.verdict(
@@ -114,21 +118,47 @@ final class TipCenter {
             visitHadTip: tippedVisit == visit || current != nil, suppressed: isSuppressed
         )
         guard verdict == .show else { return verdict }
-        ledger.noteShown(tip, at: moment)
-        store.save(ledger)
         tippedVisit = visit
         current = tip
         return .show
     }
 
-    /// Offers the tip until it shows or has to wait for the next visit; a recording's first seconds are waited out.
+    /// The tip's popover is on screen: only now does it count as seen and use the day's tip.
+    func shown(_ tip: TipID) {
+        guard current == tip, onScreen != tip else { return }
+        var ledger = store.load()
+        ledger.noteShown(tip, at: now())
+        store.save(ledger)
+        onScreen = tip
+    }
+
+    /// Takes back a tip whose popover never came up, so it can be asked for again; true when it did.
+    @discardableResult
+    func withdrawUnseen(_ tip: TipID) -> Bool {
+        guard current == tip, onScreen != tip else { return false }
+        current = nil
+        tippedVisit = nil
+        return true
+    }
+
+    /// Offers the tip until its popover is up or it has to wait for the next visit; a recording's first seconds are waited out.
     func watch(_ tip: TipID) async {
+        var attempts = 0
         while !Task.isCancelled {
-            guard case .after(let wait) = offer(tip) else { return }
-            let delay = Duration.seconds(wait) + Self.stagger(tip)
-            try? await Task.sleep(for: delay)
+            switch offer(tip) {
+            case .show:
+                try? await Task.sleep(for: appearanceGrace)
+                attempts += 1
+                guard withdrawUnseen(tip), attempts < Self.maxAttempts else { return }
+            case .after(let wait):
+                try? await Task.sleep(for: Duration.seconds(wait) + Self.stagger(tip))
+            case .never, .notNow:
+                return
+            }
         }
     }
+
+    nonisolated static let maxAttempts = 3
 
     /// Tips held by the same wait come up in their order, so a recording's three never race.
     nonisolated static func stagger(_ tip: TipID) -> Duration {
@@ -136,7 +166,9 @@ final class TipCenter {
     }
 
     func close(_ tip: TipID) {
-        if current == tip { current = nil }
+        guard current == tip else { return }
+        current = nil
+        if onScreen == tip { onScreen = nil }
     }
 
     func noteUsed(_ tip: TipID) {
