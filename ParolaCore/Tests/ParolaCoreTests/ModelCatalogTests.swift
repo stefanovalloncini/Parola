@@ -278,6 +278,21 @@ struct ModelCatalogLookupTests {
         #expect(ModelCatalog.canStream(id: "openai_whisper-custom-finetune", for: .dictation))
     }
 
+    @Test("a take shows its words beside its capture only on Parakeet, in a language the model speaks")
+    func takePreviewTable() throws {
+        let apple = try #require(ModelCatalog.all.first { $0.engineID == .appleSpeech }).id
+        let v2 = "nvidia_parakeet-tdt-0.6b-v2"
+        let v3 = "nvidia_parakeet-tdt-0.6b-v3"
+        let rows: [(String, String?, Bool)] = [
+            (v3, nil, true), (v3, "it", true), (v3, "de", true), (v3, "ja", false),
+            (v2, nil, true), (v2, "en", true), (v2, "it", false),
+            ("openai_whisper-large-v3_turbo", nil, false), ("openai_whisper-custom-finetune", "en", false), (apple, "en", false),
+        ]
+        for (id, language, previews) in rows {
+            #expect(ModelCatalog.canPreviewTake(id: id, language: language) == previews, "\(id) \(language ?? "auto")")
+        }
+    }
+
     @Test("a Parakeet pick keeps its language, falls back to the recommended installed Whisper otherwise")
     func dictationModelFallback() {
         let v2 = "nvidia_parakeet-tdt-0.6b-v2"

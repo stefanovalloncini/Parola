@@ -240,6 +240,13 @@ public enum ModelCatalog {
         }
     }
 
+    /// Whether a take on this model can show its words as it records, from a live session beside its capture, while the
+    /// full pass at Stop still writes its transcript: Parakeet, in a language the model speaks. A Whisper take streams
+    /// through its own session instead (`canStream(id:for: .take)`).
+    public static func canPreviewTake(id: String, language: String?) -> Bool {
+        variant(id: id)?.engineID == .parakeet && ParakeetTranscriber.accepts(language: language, forModel: id)
+    }
+
     /// The model a dictation take runs on: the picked one, or the recommended installed Whisper when the picked
     /// Parakeet can't speak `language`. With no Whisper installed the pick stays, and the session rejects the language.
     /// Auto (nil) is accepted: v3 transcribes whichever of its 25 languages it hears, v2 only English.
