@@ -8,6 +8,8 @@ final class LiveMeetingTake {
     let feed: LiveTakeFeed
     let model: String
     let meLabel: String
+    /// A Mac take's lines become its entry at Stop; a mic take's preview only shows while it records.
+    let landsLive: Bool
     var speakers: LiveMeetingSpeakers?
     var session: (any StreamingTranscriber)?
     var starter: Task<Void, Never>?
@@ -24,11 +26,12 @@ final class LiveMeetingTake {
     var isStopping = false
     var stopTask: Task<Void, Never>?
 
-    init(takeID: Int, feed: LiveTakeFeed, model: String, meLabel: String) {
+    init(takeID: Int, feed: LiveTakeFeed, model: String, meLabel: String, landsLive: Bool = true) {
         self.takeID = takeID
         self.feed = feed
         self.model = model
         self.meLabel = meLabel
+        self.landsLive = landsLive
     }
 
     var engine: EngineID { ModelCatalog.variant(id: model)?.engineID ?? .whisperKit }
@@ -98,23 +101,25 @@ extension AppModel {
         await source.setTee(live.feed.mac)
     }
 
-    /// Once the Mac capture is adopted: the session starts on its own task and never holds up, fails or cancels the take.
+    /// Once the take's capture is adopted: the session starts on its own task and never holds up, fails or cancels the take.
     func startLiveText(take: TakeContext) {
         guard let live = liveMeeting, live.takeID == take.id else { return }
         beginLiveText()
         updateSession(of: take.id) {
-            $0.hasLiveText = true
+            if live.landsLive { $0.hasLiveText = true } else { $0.livePreview = true }
             $0.liveTextNote = .loading
         }
-        let options = makeOptions(task: .transcribe, model: live.model, language: selectedLanguage, source: .systemAudio)
-        let source: CaptionSource = take.captureTargets.sorted().first.map { .app(bundleID: $0) } ?? .systemAudio
-        let labeler = liveSpeakerLabeler()
+        let options = makeOptions(task: .transcribe, model: live.model, language: selectedLanguage, source: take.source.entrySource)
+        let source: CaptionSource = take.source == .microphone
+            ? .microphone(deviceUID: nil)
+            : take.captureTargets.sorted().first.map { .app(bundleID: $0) } ?? .systemAudio
+        let labeler = live.landsLive ? liveSpeakerLabeler() : nil
         live.starter = Task { [weak self] in
             guard let self else { return }
             let session = liveTranscriberOverride?(live.feed)
                 ?? StreamingTranscriberFactory.make(feed: live.feed, source: source, model: live.model)
             live.session = session
-            live.speakers = LiveMeetingSpeakers(feed: live.feed, meLabel: live.meLabel, labeler: labeler)
+            if live.landsLive { live.speakers = LiveMeetingSpeakers(feed: live.feed, meLabel: live.meLabel, labeler: labeler) }
             do {
                 let events = try await session.start(options: options, speakerLabeler: nil, downloadProgress: nil)
                 guard liveMeeting === live, !Task.isCancelled else {
@@ -130,7 +135,12 @@ extension AppModel {
                 ParolaLog.error(.streaming, "a take's live text did not start", [.error: .error(error)])
                 guard liveMeeting === live, !live.isStopping else { return }
                 live.failed = true
+                live.feed.detach()
                 updateSession(of: take.id) {
+                    guard live.landsLive else {
+                        $0.liveTextNote = .stopped
+                        return
+                    }
                     $0.hasLiveText = false
                     $0.liveTextNote = .unavailable(String(localized: "Live text stopped."))
                 }
@@ -213,12 +223,16 @@ extension AppModel {
         if behind != current.liveBehind { updateSession(of: take.id) { $0.liveBehind = behind } }
     }
 
-    /// Stop: the session's own stop starts now, beside the take's prepare and fold, which never wait for it.
+    /// Stop: the session's own stop starts now, beside the take's prepare and fold, which never wait for it; a preview's is cancelled, leaving the Mac to the full pass.
     func beginLiveMeetingStop(of takeID: Int?) -> LiveMeetingTake? {
         guard let live = liveMeeting, live.takeID == takeID, !live.isStopping else { return nil }
         live.isStopping = true
         endLiveNaming()
         updateSession(of: takeID) { if $0.liveTextNote == .loading { $0.liveTextNote = nil } }
+        guard live.landsLive else {
+            cancelSession(of: live)
+            return live
+        }
         live.stopTask = Task { @MainActor in
             await live.starter?.value
             await live.session?.stop()
@@ -241,13 +255,18 @@ extension AppModel {
             Task { await session?.cancel() }
         }
         live.feed.detach()
-        let usable = finished && !live.failed && !live.droppedAudio && !live.segments.isEmpty
+        let usable = live.landsLive && finished && !live.failed && !live.droppedAudio && !live.segments.isEmpty
         evictLiveModelIfNeeded(live)
         return usable ? live.segments : nil
     }
 
     /// The take ended some way other than a live landing: its session stops without a wait and its words go.
     func abandonLiveMeeting(_ live: LiveMeetingTake) {
+        cancelSession(of: live)
+        releaseLiveMeeting(live)
+    }
+
+    private func cancelSession(of live: LiveMeetingTake) {
         live.starter?.cancel()
         live.consumer?.cancel()
         live.labels?.cancel()
@@ -255,7 +274,6 @@ extension AppModel {
         live.feed.detach()
         let session = live.session
         Task { await session?.cancel() }
-        releaseLiveMeeting(live)
     }
 
     func releaseLiveMeeting(_ live: LiveMeetingTake) {
@@ -271,13 +289,7 @@ extension AppModel {
         guard let live = liveMeeting, includingStopping || !live.isStopping else { return }
         liveMeeting = nil
         endLiveNaming()
-        live.starter?.cancel()
-        live.consumer?.cancel()
-        live.labels?.cancel()
-        live.labelQueue?.finish()
-        live.feed.detach()
-        let session = live.session
-        Task { await session?.cancel() }
+        cancelSession(of: live)
         liveSegments = []
         livePartialText = ""
     }
@@ -286,9 +298,9 @@ extension AppModel {
         dictationEnabled && ModelCatalog.dictationModel(picked: dictationPickedModel, language: selectedLanguage).model == id
     }
 
-    /// A Whisper live model is dropped once the session ends, since the full pass loads its own copy; dictation and Live Captions keep theirs.
+    /// A Whisper live model, or a preview's, is dropped once the session ends, since the full pass loads its own copy; dictation and Live Captions keep theirs.
     private func evictLiveModelIfNeeded(_ live: LiveMeetingTake) {
-        guard live.engine == .whisperKit, !(liveCaptions?.isActive ?? false), !dictationUsesModel(live.model) else { return }
+        guard live.engine == .whisperKit || !live.landsLive, !(liveCaptions?.isActive ?? false), !dictationUsesModel(live.model) else { return }
         let model = live.model
         Task { await StreamingTranscriberFactory.evict(modelName: model) }
     }

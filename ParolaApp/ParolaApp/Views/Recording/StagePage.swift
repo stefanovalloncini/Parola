@@ -52,7 +52,7 @@ struct StagePage: View {
             Spacer(minLength: DS.Spacing.large)
                 .frame(maxHeight: 44)
             stageBand
-                .frame(height: StageBand.height(streaming: take.isStreaming))
+                .frame(height: StageBand.height(streaming: take.wordsShowLive))
                 .stageLanding(.band, from: take)
             Spacer(minLength: DS.Spacing.large)
                 .frame(maxHeight: textGap)
@@ -107,11 +107,11 @@ struct StagePage: View {
 
     /// The gap under the band: 44 pt above live words, 24 above a file take's quiet line and a failure's card, the same in every state so the clock never moves when a take fails.
     private var textGap: CGFloat {
-        take.isStreaming ? 44 : DS.Spacing.large
+        take.wordsShowLive ? 44 : DS.Spacing.large
     }
 
     private var bandHeight: CGFloat {
-        StageBand.height(streaming: take.isStreaming)
+        StageBand.height(streaming: take.wordsShowLive)
     }
 
     nonisolated static func showsOverview(_ mode: StageMode) -> Bool {
@@ -132,7 +132,7 @@ struct StagePage: View {
                 .padding(.horizontal, DS.Spacing.large)
                 .frame(maxHeight: .infinity, alignment: .top)
         default:
-            if take.isStreaming || take.hasLiveText || take.liveTextNote == .stopped {
+            if take.wordsShowLive || take.hasLiveText || take.liveTextNote == .stopped {
                 StageLiveText(isOnScreen: isOnScreen)
                     .overlay(alignment: .bottom) { StageLiveNote(note: take.liveTextNote, download: take.modelDownload) }
                     .overlay(alignment: .top) { CatchMeUpCard() }
@@ -335,7 +335,7 @@ struct StageFacts: View {
                     separator
                     StageMarkerCount(count: take.markers.count, newestLabel: take.newestMarkerLabel)
                 }
-                if showsMode, let modeLine = Self.modeLine(isStreaming: take.isStreaming || take.hasLiveText) {
+                if showsMode, let modeLine = Self.modeLine(isStreaming: take.wordsShowLive || take.hasLiveText) {
                     separator
                     if take.hasLiveText {
                         Menu {

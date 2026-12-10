@@ -80,6 +80,8 @@ struct RecordingSession: Equatable, Sendable {
     var savesAudioOnly = false
     /// A Mac take shows its words as it records; its own flag, so `isStreaming` keeps meaning a take that streams from the mic.
     var hasLiveText = false
+    /// A mic take on a model that can't stream shows its words from a session beside its capture; the full pass at Stop writes its transcript.
+    var livePreview = false
     var liveTextNote: LiveTextNote?
     var modelDownload: ModelDownload?
     /// The live session has more than 20 s of heard audio it hasn't decoded yet.
@@ -186,6 +188,9 @@ struct RecordingSession: Equatable, Sendable {
         }
         return max(0, now.timeIntervalSince(startedAt) - pausedTotal - runningPause)
     }
+
+    /// The Stage lays the take out for words coming in as it records, whichever session brings them.
+    var wordsShowLive: Bool { isStreaming || livePreview }
 
     /// Finishing counts as recording while a take's file is still closing; a live take finishes its words then, so a failure there is its transcription's.
     private var failurePoint: FailedWhile {

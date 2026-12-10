@@ -15,7 +15,7 @@ struct GeneralPane: View {
 
     static func streamDescription(recordingStopAction: RecordingStopAction, bundle: Bundle = .main) -> String {
         let base = String(
-            localized: "Transcript appears as you speak — Whisper models only; other engines record the take first. Off always records first, then transcribes.",
+            localized: "On Whisper models the transcript appears as you speak. On Parakeet the words show as you speak and the full transcript comes when you stop. Other engines record the take first. Off always records first, then transcribes.",
             bundle: bundle
         )
         guard recordingStopAction == .saveAudioOnly else { return base }

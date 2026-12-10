@@ -5166,6 +5166,7 @@ final class AppModel {
             titleDate: stamp
         )
         session.savesAudioOnly = savesAudioOnly
+        session.livePreview = predictsLivePreview(source, savesAudioOnly: savesAudioOnly)
         beginSession(session)
         showStage()
         let clock = clock
@@ -5475,6 +5476,7 @@ final class AppModel {
             titleDate: stamp
         )
         session.savesAudioOnly = take.savesAudioOnly
+        session.livePreview = predictsLivePreview(source, savesAudioOnly: take.savesAudioOnly)
         if let countIn, countIn.titleSource == .user { session.rename(countIn.title) }
         session.sourceAppBundleID = take.sourceAppBundleID
         session.folderID = request.folderID
@@ -5548,11 +5550,13 @@ final class AppModel {
                 switch source {
                 case .microphone:
                     let mic = await makeTakeCapture(.microphone, take: take)
+                    await prepareTakePreview(on: mic, take: take)
                     await mic.whenCaptureEnds(micCaptureEndHandler(take: take.id))
                     await mic.whenWriteFails(takeWriteFailedHandler(take: take.id))
                     await mic.whenInputChanges(micInputHandler(take: take.id))
                     try await mic.start(within: MicDeadline.start)
                     guard await adoptLiveSource(mic, take: take) else { return }
+                    startLiveText(take: take)
                 case .systemAudio:
                     let sys = await makeTakeCapture(.systemAudio, take: take)
                     tapsApps = sys is ProcessTapAudioSource

@@ -793,6 +793,7 @@ final class ParolaAutomationServer {
             "source": .string(take.source.rawValue),
             "isStreaming": .bool(take.isStreaming),
             "hasLiveText": .bool(take.hasLiveText),
+            "livePreview": .bool(take.livePreview),
             "liveBehind": .bool(take.liveBehind),
             "device": take.device.map { .string($0) } ?? .null,
             "progress": run.fraction.map { .double($0) } ?? .null,

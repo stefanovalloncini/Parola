@@ -82638,31 +82638,31 @@
         }
       }
     },
-    "Transcript appears as you speak — Whisper models only; other engines record the take first. Off always records first, then transcribes.": {
+    "On Whisper models the transcript appears as you speak. On Parakeet the words show as you speak and the full transcript comes when you stop. Other engines record the take first. Off always records first, then transcribes.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Transkript erscheint beim Sprechen – nur mit Whisper-Modellen; andere Engines nehmen zuerst auf. Wenn aus, wird immer zuerst aufgenommen und dann transkribiert."
+            "value": "Mit Whisper-Modellen erscheint das Transkript beim Sprechen. Mit Parakeet erscheinen die Wörter beim Sprechen, das vollständige Transkript folgt nach dem Stoppen. Andere Engines nehmen zuerst auf. Wenn aus, wird immer zuerst aufgenommen und dann transkribiert."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La transcripción aparece mientras hablas — solo con modelos Whisper; los demás motores graban primero. Si está desactivado, siempre graba primero y luego transcribe."
+            "value": "Con los modelos Whisper, la transcripción aparece mientras hablas. Con Parakeet, las palabras aparecen mientras hablas y la transcripción completa llega cuando detengas la grabación. Los demás motores graban primero. Si está desactivado, siempre graba primero y luego transcribe."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La transcription s'affiche pendant que vous parlez — modèles Whisper uniquement ; les autres moteurs enregistrent d'abord. Si l'option est désactivée, Parola enregistre toujours d'abord, puis transcrit."
+            "value": "Avec les modèles Whisper, la transcription s'affiche pendant que vous parlez. Avec Parakeet, les mots s'affichent pendant que vous parlez et la transcription complète arrive à l'arrêt. Les autres moteurs enregistrent d'abord. Si l'option est désactivée, Parola enregistre toujours d'abord, puis transcrit."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La trascrizione compare mentre parli, solo con i modelli Whisper: gli altri motori registrano prima la ripresa. Se disattivato, registra sempre prima e poi trascrive."
+            "value": "Con i modelli Whisper la trascrizione compare mentre parli. Con Parakeet le parole compaiono mentre parli e la trascrizione completa arriva quando ti fermi. Gli altri motori registrano prima la ripresa. Se disattivato, registra sempre prima e poi trascrive."
           }
         }
       }

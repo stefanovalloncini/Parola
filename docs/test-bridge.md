@@ -203,7 +203,7 @@ Every `parola_app_*` tool fails with a clean error when the bridge isn't reachab
 The five introduction commands and `getState.introduction` all reply `{visible, step, steps, engine, engineChoices}`.
 
 `getState.recording` is the take the window shows, from its count-in until the next take starts, or `null` when there is none:
-`{state, elapsed, startedAt, paused, markers, title, category, source, isStreaming, hasLiveText, liveBehind, device, progress, stage, hasPartialText, macAudioStopped, failure, failedWhile}`.
+`{state, elapsed, startedAt, paused, markers, title, category, source, isStreaming, hasLiveText, livePreview, liveBehind, device, progress, stage, hasPartialText, macAudioStopped, failure, failedWhile}`.
 `state` is one of `arming` / `recording` / `paused` / `finishing` / `transcribing` / `done` / `failed`; `elapsed` and
 `markers` are seconds of the take; `startedAt` is seconds since 1970, `null` until the first audio; `device` names the
 input a mic take listens on. While a file take transcribes, `progress` is its 0–1 fraction (`null` until the engine
@@ -214,8 +214,9 @@ short, a file take reads `failed` with Retry and a live take reads `done`; both 
 `macAudioStopped` turns true once the take's Mac audio capture ends by itself: a meeting recording your microphone
 goes on with it, and a take with nothing else recording stops and lands as Stop lands it.
 `pillHidden` turns true once the pill's × puts it away for the take; the next take starts with it false.
-`hasLiveText` is true while a Mac take shows its live transcript (system audio, a meeting or one app) and `liveBehind`
-while that session has more than 20 s of heard audio it hasn't decoded. `getLiveTranscript` replies
+`hasLiveText` is true while a Mac take shows its live transcript (system audio, a meeting or one app), `livePreview` for
+a mic take on Parakeet that shows its words from a session beside its capture (the full pass at Stop still writes its
+transcript), and `liveBehind` while that session has more than 20 s of heard audio it hasn't decoded. `getLiveTranscript` replies
 `{lines: [{id, speaker, text, start, end}], partial, behind, panelShown, keepOnTop, pinned, desktopInFront, passes: [{entryID, state, fraction}]}`: the
 live lines with the speakers they carry, the unsettled tail, and the full passes (`waiting`, `running` with a 0–1
 `fraction`, `failed`) that will replace a landed take's live transcript. `panelShown` is true while the panel can be seen
