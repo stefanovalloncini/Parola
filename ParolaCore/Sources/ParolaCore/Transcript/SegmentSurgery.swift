@@ -117,11 +117,11 @@ public enum SegmentSurgery {
         return best
     }
 
-    private static func joinWords(_ tokens: [String]) -> String {
+    static func joinWords(_ tokens: [String]) -> String {
         DiarizationService.joinWordTexts(tokens).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func reindex(_ words: [WordTiming], segmentID: Int) -> [WordTiming] {
+    static func reindex(_ words: [WordTiming], segmentID: Int) -> [WordTiming] {
         words.enumerated().map { index, word in
             var word = word
             word.id = "\(segmentID)-\(index)"

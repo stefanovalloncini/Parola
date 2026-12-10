@@ -123,6 +123,9 @@ public struct Transcript: Codable, Hashable, Sendable {
     /// or the transcript was saved before it was read.
     public var mediaTimecode: Double?
 
+    /// What was written from words a trim later cut out of the recording, until it is written again; nil when nothing is.
+    public var staleAfterTrim: [TrimStalePart]?
+
     public init(
         schemaVersion: Int = Transcript.currentSchemaVersion,
         segments: [TranscriptSegment],
@@ -188,6 +191,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         hasUnsureTrack = try? c.decodeIfPresent(Bool.self, forKey: .hasUnsureTrack)
         audioTrack = try? c.decodeIfPresent(Int32.self, forKey: .audioTrack)
         mediaTimecode = try c.decodeIfPresent(Double.self, forKey: .mediaTimecode)
+        staleAfterTrim = try? c.decodeIfPresent([TrimStalePart].self, forKey: .staleAfterTrim)
     }
 
     public var text: String {
