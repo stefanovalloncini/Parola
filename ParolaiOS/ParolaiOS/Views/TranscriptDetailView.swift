@@ -20,6 +20,7 @@ struct TranscriptDetailView: View {
     @State private var find = TranscriptFindState()
     @State private var selectedSpeaker: String?
     @State private var speakers: [String] = []
+    @State private var speakerSpans: [SpeakerSpan] = []
     @State private var filtered: [TranscriptSegment] = []
     @State private var transcriptIsEmpty = false
     @State private var shareText = ""
@@ -185,7 +186,9 @@ struct TranscriptDetailView: View {
             } else if playback.hasAudio {
                 PlayerBar(
                     audioURL: loaded.document.audioURL,
-                    favoriteTimes: loaded.document.transcript.segments.filter { favorites.contains($0.id) }.map(\.start)
+                    favoriteTimes: loaded.document.transcript.segments.filter { favorites.contains($0.id) }.map(\.start),
+                    speakerSpans: speakerSpans,
+                    speakerSlots: DS.speakerSlots(labels: speakers)
                 )
             }
         }
@@ -346,6 +349,8 @@ struct TranscriptDetailView: View {
         loaded = entry
         title = LibraryEntryDisplay.listTitle(for: entry.entry, showsAITitle: true)
         let transcript = entry.document.transcript
+        let spans = SpeakerTimeline.spans(of: transcript.segments)
+        if spans != speakerSpans { speakerSpans = spans }
         shareTextTask?.cancel()
         shareTextTask = Task {
             let text = await Task.detached(priority: .userInitiated) { TranscriptParagraphRule.plainText(of: transcript) }.value

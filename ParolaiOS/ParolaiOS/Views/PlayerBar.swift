@@ -4,6 +4,8 @@ import ParolaCore
 struct PlayerBar: View {
     var audioURL: URL?
     var favoriteTimes: [Double] = []
+    var speakerSpans: [SpeakerSpan] = []
+    var speakerSlots: [String: Int] = [:]
     @Environment(PlaybackController.self) private var playback
     @State private var scrubValue: Double = 0
     @State private var isScrubbing = false
@@ -31,6 +33,13 @@ struct PlayerBar: View {
                 }
             )
             .frame(height: 28)
+            .overlay(alignment: .bottom) {
+                if !speakerSpans.isEmpty, playback.duration > 0 {
+                    SpeakerBandStrip(spans: speakerSpans, duration: playback.duration, slots: speakerSlots)
+                        .equatable()
+                        .frame(height: 3)
+                }
+            }
             .accessibilityElement()
             .accessibilityLabel(Text("Playback position"))
             .accessibilityValue(Text("\(ClockTime.string(shownTime)) of \(ClockTime.string(playback.duration))"))

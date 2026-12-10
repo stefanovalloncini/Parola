@@ -38,8 +38,7 @@ struct SpeakerBand: View, Equatable {
 
     @Environment(AppModel.self) private var model
 
-    /// The cut between two speakers' spans that touch.
-    static let seam: CGFloat = 1
+    static let seam = SpeakerBandGeometry.seam
     /// How far a filtered-out speaker's colour goes toward the band behind it; opaque, so Reduce Transparency changes nothing.
     static let dimming = 0.72
 
@@ -48,17 +47,8 @@ struct SpeakerBand: View, Equatable {
             && lhs.paint == rhs.paint && lhs.increasedContrast == rhs.increasedContrast
     }
 
-    /// Each drawn span's left and right edge along a track `width` wide, a seam short of a next speaker's span it touches
-    /// unless that would leave it under two points.
     static func edges(_ drawn: [SpeakerSpan], duration: Double, width: CGFloat, inset: CGFloat) -> [ClosedRange<CGFloat>] {
-        let lefts = drawn.map { ScrubberTrack.knobCentre(ratio: $0.start / duration, width: width, inset: inset) }
-        return drawn.indices.map { index in
-            var right = ScrubberTrack.knobCentre(ratio: drawn[index].end / duration, width: width, inset: inset)
-            if index + 1 < drawn.count, lefts[index + 1] - right < seam {
-                right = max(min(right, lefts[index + 1] - seam), min(right, lefts[index] + 2))
-            }
-            return lefts[index]...max(lefts[index] + 1, right)
-        }
+        SpeakerBandGeometry.edges(drawn, duration: duration, width: width, inset: inset)
     }
 
     var body: some View {
