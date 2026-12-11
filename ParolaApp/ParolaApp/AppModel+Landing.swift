@@ -317,7 +317,7 @@ extension AppModel {
             endLandingSteps(of: entry.id)
             let exportsWrote = !skippedForNoFolder && recorded && documented
                 && (exported.map(Self.wroteEverything) ?? true) && besideFile.allSatisfy { $0.error == nil }
-            await settleAudio(of: entry, after: landing, exportsWrote: exportsWrote)
+            await audioRemoval.settleAudio(of: entry, after: landing, exportsWrote: exportsWrote)
         }
     }
 
@@ -326,9 +326,24 @@ extension AppModel {
         await landingSteps?.value
     }
 
+    nonisolated static func wroteEverything(_ batch: ExportBatch) -> Bool {
+        batch.problem == nil && batch.results.allSatisfy { $0.error == nil }
+    }
+
+    /// Rules that would write a landing's transcript into an Auto-Export folder that isn't chosen: `exportTranscript` skips them and returns nothing.
+    func autoExportRulesNeedMissingFolder(_ landing: RunLanding) -> Bool {
+        guard settings.autoExportFolder == nil, sidecarRoute(audioSource: landing.audioSource, source: landing.source) == .autoExportFolder else {
+            return false
+        }
+        let planned = AutoExportEngine.plannedPresets(
+            rules: autoExportRules, sourceExtension: landing.audioSource?.pathExtension ?? "vtt", presets: exportPresets
+        )
+        return !planned.isEmpty
+    }
+
     private func saveLanding(_ landing: RunLanding, navigation: Int) -> Task<LibraryEntry, any Error> {
         if let entryID = landing.rerunEntryID {
-            if !landing.mayRemoveAudio { keepAudio(of: entryID) }
+            if !landing.mayRemoveAudio { audioRemoval.keepAudio(of: entryID) }
             voiceTranscriptReplacing(entryID)
             return replaceEntry(entryID, with: landing)
         }
@@ -353,7 +368,7 @@ extension AppModel {
                     conversationSpeakers: landing.conversationSpeakers,
                     speakerCandidates: landing.speakerCandidates
                 )
-                self?.entriesLandedThisLaunch.insert(entry.id)
+                self?.audioRemoval.entryLanded(entry.id)
                 self?.place(entry, landing, navigation: navigation)
                 return entry
             } catch {

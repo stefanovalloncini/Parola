@@ -639,7 +639,7 @@ extension AppModel {
         dropTakeAfterRecording(id)
         do {
             try await library.delete(id)
-            keepAudio(of: id)
+            audioRemoval.keepAudio(of: id)
             readAloud.entryRemoved(id)
             if selectedEntryID == id { clearLoadedEntry() }
             if destinationsEnabled { await deliveryEngine.cancel(entryID: id) }
@@ -654,7 +654,7 @@ extension AppModel {
             aiJobs.cancelAll(for: id)
             do {
                 try await library.purge(id)
-                forgetAudioRemoval(of: id)
+                audioRemoval.forgetAudioRemoval(of: id)
                 voiceEntryPurged(id)
                 readAloud.entryRemoved(id)
                 if selectedEntryID == id { clearLoadedEntry() }

@@ -630,7 +630,6 @@ final class AppModel {
     /// A headless launch has no UI to show, so neither half of the mode is applied to it.
     @ObservationIgnored var isHeadless = CommandLine.arguments.contains("--headless")
 
-    var askingToRemoveTranscribedAudio = false
     /// What the finished sound actually is. Test mode clears it; a test stubs it to count the plays.
     @ObservationIgnored var completionSoundPlayer: (@MainActor () -> Void)? = {
         NSSound(named: NSSound.Name("Glass"))?.play()
@@ -1419,7 +1418,7 @@ final class AppModel {
 
         isReloadingSettings = true
         readPersistedSettings()
-        if !settings.removesTranscribedAudio { cancelAudioRemovals() }
+        if !settings.removesTranscribedAudio { audioRemoval.cancelAudioRemovals() }
         loadAutoExportRules()
         loadAIServices()
         loadDestinations()
@@ -2198,17 +2197,7 @@ final class AppModel {
     @ObservationIgnored var landingSteps: Task<Void, Never>?
     /// Saved entries whose landing steps (exports, voice naming, sends) haven't all returned, counted: one entry can land twice at once.
     @ObservationIgnored var entriesFinishingLanding: [LibraryEntry.ID: Int] = [:]
-    /// Entries whose audio goes when their day is over, by entry; the file in the library keeps them across a quit.
-    var pendingAudioRemovals: [LibraryEntry.ID: PendingAudioRemoval] = [:]
-    /// New entries this launch's landings added: the only ones whose audio a landing may schedule for removal.
-    @ObservationIgnored var entriesLandedThisLaunch: Set<LibraryEntry.ID> = []
-    /// Entries something decided keep their audio: a run again, Keep Audio, a mic track, a step that failed, Recently Deleted.
-    @ObservationIgnored var entriesKeepingAudio: Set<LibraryEntry.ID> = []
-    /// The wall clock the removals are due by. A test seam.
-    @ObservationIgnored var audioRemovalNow: @MainActor () -> Date = { Date() }
-    @ObservationIgnored var audioRemovalTimer: Task<Void, Never>?
-    @ObservationIgnored var sweepsAudioRemovalsOnItsOwn = false
-    @ObservationIgnored var isSweepingAudioRemovals = false
+    @ObservationIgnored let audioRemoval: AudioRemovalController
     /// Test seam: runs before a landing's library add, and a throw fails the save.
     @ObservationIgnored var beforeLandingSave: (@Sendable () async throws -> Void)?
     @ObservationIgnored let fileReadDeadline: Duration
@@ -2731,6 +2720,7 @@ final class AppModel {
             libraryURL: bootstrap.library ?? LibraryStore.defaultLibraryURL,
             mirrorsToSpotlight: Self.mirrorsToSpotlight(bootstrap)
         )
+        self.audioRemoval = AudioRemovalController.make(for: bootstrap, library: library, settings: settings, defaults: defaults)
         self.dictationHistory = DictationHistoryModel(store: Self.dictationHistoryStore(for: bootstrap))
         self.dictationAudio = DictationAudioPlayer(makeClip: DictationAudioPlayer.clipMaker(for: bootstrap))
         self.capturePermissions = SystemCapturePermissions.forLaunch(sideEffects: bootstrap.sideEffects)
@@ -2767,6 +2757,7 @@ final class AppModel {
         }
         Self.keepF5DictationKey(in: defaults)
         settings.reportChanges { [weak self] in self?.settingChanged($0) }
+        audioRemoval.connect(to: self)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.
@@ -2803,7 +2794,7 @@ final class AppModel {
         restoreWatchedArrivals()
         loadPendingRecovery()
         settleInterruptedTrims()
-        loadPendingAudioRemovals()
+        audioRemoval.loadPendingAudioRemovals()
         sweepInflightRecordings()
         Task { _ = try? await OffMain.io(qos: .utility) { ReceivedFiles.sweep() } }
         if Self.sweepsConversationScratch(bootstrap) { Task { await sweepConversationScratch() } }
@@ -2875,7 +2866,7 @@ final class AppModel {
                 self?.refreshLibrary()
             }
             pruneVoicesAtLaunch()
-            startAudioRemovalSweeps()
+            audioRemoval.startAudioRemovalSweeps()
         }
         if sideEffects.contains(.modelsPathSync),
            let override = UserDefaults.standard.string(forKey: ModelStore.storageOverrideKey),

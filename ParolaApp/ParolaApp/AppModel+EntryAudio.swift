@@ -120,7 +120,7 @@ extension AppModel {
             return Self.audioDeletionFailure(error)
         }
         landLibraryEntry(entry)
-        forgetAudioRemoval(of: id)
+        audioRemoval.forgetAudioRemoval(of: id)
         libraryBundleSizes[id] = 0
         await library.deleteAudioOfReplacedCopies(of: id)
         if selectedEntryID == id {

@@ -168,11 +168,11 @@ extension TranscriberMockSuites {
                 #expect(stored.document.audioURL != nil)
                 if folderTakesIt {
                     #expect(copies.count == 1, "the recording's copy")
-                    #expect(model.pendingAudioRemovals[entry.id] != nil)
+                    #expect(model.audioRemoval.pendingAudioRemovals[entry.id] != nil)
                 } else {
                     #expect(copies.isEmpty)
-                    #expect(model.pendingAudioRemovals[entry.id] == nil)
-                    #expect(model.nonFatalWarning == AppModel.audioKeptForExportsNote(title: LibraryEntryDisplay.title(for: stored.entry)))
+                    #expect(model.audioRemoval.pendingAudioRemovals[entry.id] == nil)
+                    #expect(model.nonFatalWarning == AudioRemovalController.audioKeptForExportsNote(title: LibraryEntryDisplay.title(for: stored.entry)))
                 }
             }
         }

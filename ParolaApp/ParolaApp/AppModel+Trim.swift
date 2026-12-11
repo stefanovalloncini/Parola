@@ -157,7 +157,7 @@ extension AppModel {
             refreshLibrary()
             throw TrimNotDone(reason: Self.trimFailure(error))
         }
-        keepAudio(of: id)
+        audioRemoval.keepAudio(of: id)
         await adoptSwappedContent(outcome.entry, transcript: outcome.transcript, position: position.map(outcome.plan.time(of:)))
         if selectedEntryID == id { registerSwapUndo(of: id, to: .beforeTrim, actionName: Self.trimActionName()) }
         return outcome
@@ -302,7 +302,7 @@ extension AppModel {
         if let reason = swapBlocker(for: entryID, holdingSwap: true) { throw TrimNotDone(reason: reason) }
         stopShowing(entryID)
         let outcome = try await library.restoreReplacedContent(of: entryID, from: copy.id)
-        keepAudio(of: entryID)
+        audioRemoval.keepAudio(of: entryID)
         await adoptSwappedContent(outcome.entry, transcript: nil, position: nil)
     }
 

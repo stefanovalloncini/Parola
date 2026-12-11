@@ -31,6 +31,8 @@ struct AppBootstrap: @unchecked Sendable {
     let parolaOnlyLinkTools: Bool
     /// Tests only: what link tools use in place of the real yt-dlp lookup, GitHub and Homebrew's deadline.
     let linkToolsStandIns: LinkToolsController.StandIns?
+    /// Tests only: the wall clock audio removal is due by.
+    let audioRemovalStandIns: AudioRemovalController.StandIns?
     /// Test mode only: stands in for the free bytes on the models folder's disk.
     let freeSpace: Int64?
     /// Test mode only: stands in for the Mac's memory.
@@ -61,6 +63,7 @@ struct AppBootstrap: @unchecked Sendable {
         linkToolsFolder: LinkToolsFolder = .standard,
         parolaOnlyLinkTools: Bool = false,
         linkToolsStandIns: LinkToolsController.StandIns? = nil,
+        audioRemovalStandIns: AudioRemovalController.StandIns? = nil,
         freeSpace: Int64? = nil,
         physicalMemory: UInt64? = nil,
         keyboardLanguage: String? = nil,
@@ -85,6 +88,7 @@ struct AppBootstrap: @unchecked Sendable {
         self.linkToolsFolder = linkToolsFolder
         self.parolaOnlyLinkTools = parolaOnlyLinkTools
         self.linkToolsStandIns = linkToolsStandIns
+        self.audioRemovalStandIns = audioRemovalStandIns
         self.freeSpace = freeSpace
         self.physicalMemory = physicalMemory
         self.keyboardLanguage = keyboardLanguage

@@ -274,7 +274,7 @@ extension AppModel {
     @discardableResult
     func keepMicTrack(_ mic: StoppedMicTrack, forEntry entryID: LibraryEntry.ID) async -> Bool {
         // The mic's side was never transcribed: the entry's audio is its only copy.
-        keepAudio(of: entryID)
+        audioRemoval.keepAudio(of: entryID)
         micTracksArriving[entryID, default: 0] += 1
         defer {
             let left = (micTracksArriving[entryID] ?? 1) - 1

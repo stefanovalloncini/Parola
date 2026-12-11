@@ -307,7 +307,7 @@ extension AppModel {
             noteRunWaitsForTake()
             return
         }
-        keepAudio(of: entryID)
+        audioRemoval.keepAudio(of: entryID)
         // Always transcribe: translating to English would ignore the language the menu just picked.
         let source = libraryEntry(id: entryID)?.manifest.source ?? .file
         var options = makeOptions(task: .transcribe, model: modelName, language: language, source: source, cloud: cloud)

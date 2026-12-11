@@ -23,7 +23,7 @@ struct GeneralPane: View {
     }
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var audioRemoval = model.audioRemoval
         @Bindable var settings = model.settings
         return SettingsForm {
             SettingsSection("Startup") {
@@ -86,18 +86,18 @@ struct GeneralPane: View {
             SettingsSection("Library") {
                 SettingRow("Keep only the transcript",
                            description: "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.") {
-                    Toggle("", isOn: Binding(get: { model.settings.removesTranscribedAudio }, set: { model.setRemovesTranscribedAudio($0) }))
+                    Toggle("", isOn: Binding(get: { model.settings.removesTranscribedAudio }, set: { model.audioRemoval.setRemovesTranscribedAudio($0) }))
                         .labelsHidden()
                         .axLeaf("General.Toggle.RemovesTranscribedAudio")
-                        .alert("Keep only the transcript?", isPresented: $model.askingToRemoveTranscribedAudio) {
+                        .alert("Keep only the transcript?", isPresented: $audioRemoval.askingToRemoveTranscribedAudio) {
                             // Return leaves the audio alone: only a deliberate click turns this on.
                             Button("Cancel", role: .cancel) {}
                                 .keyboardShortcut(.defaultAction)
                                 .axLeaf("Alert.Button.KeepOnlyTranscriptCancel")
-                            Button("Delete Audio After a Day", role: .destructive) { model.confirmRemovingTranscribedAudio() }
+                            Button("Delete Audio After a Day", role: .destructive) { model.audioRemoval.confirmRemovingTranscribedAudio() }
                                 .axLeaf("Alert.Button.KeepOnlyTranscriptConfirm")
                         } message: {
-                            Text(model.removingAudioQuestion)
+                            Text(model.audioRemoval.removingAudioQuestion)
                         }
                 }
             }
