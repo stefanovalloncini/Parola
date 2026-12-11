@@ -275,9 +275,9 @@ extension LibraryStore {
         removeFromCaches(id: copyID)
         cachedLoaded.remove(id)
         adoptFolderStamp(ifUnchangedFrom: stampBefore)
-        await deindexEntry(id: copyID)
         let entry = try recacheEntry(at: live)
         let moved = try recacheEntry(at: replaced)
+        await deindexEntry(id: copyID)
         if let transcript = await transcriptForReindex(id, at: live) {
             await indexEntry(entry, transcript: transcript)
         }

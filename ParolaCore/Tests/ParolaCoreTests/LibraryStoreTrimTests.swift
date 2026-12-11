@@ -489,3 +489,44 @@ struct LibraryStoreTrimTests {
         await #expect(throws: TrimRefusal.inRecentlyDeleted) { _ = try await library.store.trim(entry.id, removing: [2..<4]) }
     }
 }
+
+extension LibraryStoreTrimTests {
+    private static func wait(for semaphore: DispatchSemaphore) async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                _ = semaphore.wait(timeout: .now() + 10)
+                continuation.resume()
+            }
+        }
+    }
+
+    @Test("a load that decodes across a restore's swap doesn't leave the swapped-out transcript in the cache")
+    func restoreMovesTheCacheBeforeItSuspends() async throws {
+        let armed = OSAllocatedUnfairLock(initialState: false)
+        let holding = OSAllocatedUnfairLock(initialState: false)
+        let decoding = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let library = try library(LibraryStore.TestSeams(
+            didDecodeDocument: {
+                guard armed.withLock({ let was = $0; $0 = false; return was }) else { return }
+                holding.withLock { $0 = true }
+                decoding.signal()
+                _ = release.wait(timeout: .now() + 10)
+            },
+            trimStep: { step in
+                if step == .swapped, holding.withLock({ let was = $0; $0 = false; return was }) { release.signal() }
+            }
+        ))
+        let entry = try await add(to: library)
+        let trim = try await library.store.trim(entry.id, removing: [2..<4])
+
+        armed.withLock { $0 = true }
+        let loading = Task { try await library.store.load(entry.id) }
+        await Self.wait(for: decoding)
+        _ = try await library.store.restoreReplacedContent(of: entry.id, from: trim.original.id)
+        _ = try await loading.value
+
+        let cached = try await library.store.load(entry.id)
+        #expect(cached.document.transcript.segments.map(\.id) == [0, 1, 2])
+    }
+}
