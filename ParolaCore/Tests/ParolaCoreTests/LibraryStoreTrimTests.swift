@@ -601,3 +601,32 @@ extension LibraryStoreTrimTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: putBack.bundleURL.path).contains("audio.wav"))
     }
 }
+
+extension LibraryStoreTrimTests {
+    @Test("a failure before the swap keeps the scratch while the listed copy won't go, so the next launch settles it")
+    func scratchOutlivesACopyThatWontGo() async throws {
+        let box = StoreBox(initialState: nil)
+        let locked = OSAllocatedUnfairLock<URL?>(initialState: nil)
+        let library = try library(LibraryStore.TestSeams(trimStep: { step in
+            guard let folder = box.withLock({ $0 })?.libraryURL else { return }
+            if step == .originalListed {
+                for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) where name.hasSuffix(".parola") {
+                    let manifest = folder.appendingPathComponent(name).appendingPathComponent("manifest.json")
+                    guard String(decoding: try Data(contentsOf: manifest), as: UTF8.self).contains("replacedBy") else { continue }
+                    try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: manifest.path)
+                    locked.withLock { $0 = manifest }
+                }
+            }
+            if step == .newStaged { throw POSIXError(.ENOSPC) }
+        }), box: box)
+        let entry = try await add(to: library)
+
+        await #expect(throws: POSIXError.self) { _ = try await library.store.trim(entry.id, removing: [2..<4]) }
+
+        let manifest = try #require(locked.withLock { $0 })
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: manifest.path)
+        #expect(!library.scratchIsEmpty())
+        #expect(await relaunched(library).finishInterruptedReplacements())
+        #expect(try library.bundleNames() == [entry.bundleURL.lastPathComponent])
+    }
+}

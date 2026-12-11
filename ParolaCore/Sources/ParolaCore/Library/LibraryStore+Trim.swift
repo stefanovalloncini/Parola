@@ -238,11 +238,13 @@ extension LibraryStore {
         } catch {}
     }
 
+    /// The scratch goes only once the listed copy has, so a copy that won't go is settled at the next launch.
     private func discard(listed: URL?, scratch: URL) {
         if let listed {
-            try? FileManager.default.removeItem(at: listed)
+            let gone = (try? FileManager.default.removeItem(at: listed)) != nil
             bundleNames?.remove(listed.lastPathComponent)
             invalidateListCaches()
+            guard gone else { return }
         }
         try? FileManager.default.removeItem(at: scratch)
     }
