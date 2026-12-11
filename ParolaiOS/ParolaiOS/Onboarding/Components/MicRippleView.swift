@@ -21,7 +21,7 @@ struct MicRippleView: View {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 52, weight: .medium))
                     .foregroundStyle(DS.Color.brand)
-                    .symbolEffect(.breathe, isActive: !reduceMotion)
+                    .symbolEffect(.breathe, isActive: isActive && !reduceMotion)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
