@@ -492,7 +492,7 @@ final class UserSettings {
             report(.selectedModel)
         }
     }
-    var selectedLanguageRaw: String = SettingKey.selectedLanguageRaw.defaultString {
+    private var selectedLanguageRaw: String = SettingKey.selectedLanguageRaw.defaultString {
         didSet {
             defaults.set(selectedLanguageRaw, for: .selectedLanguageRaw)
             report(.selectedLanguageRaw)

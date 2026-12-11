@@ -82,7 +82,7 @@ struct UserSettingsTests {
         case .selectedModel:
             Row(key: .selectedModel, write: { $0.selectedModel = ModelCatalog.defaultModelID() + "x" }, storedWhenReported: true, reportsARepeat: true)
         case .selectedLanguageRaw:
-            Row(key: .selectedLanguageRaw, write: { $0.selectedLanguageRaw = SettingKey.selectedLanguageRaw.defaultString + "x" }, storedWhenReported: true, reportsARepeat: true)
+            Row(key: .selectedLanguageRaw, write: { $0.selectedLanguage = SettingKey.selectedLanguageRaw.defaultString + "x" }, storedWhenReported: true, reportsARepeat: true)
         case .dictationHistoryEnabled:
             Row(key: .dictationHistoryEnabled, write: { $0.dictationHistoryEnabled = !SettingKey.dictationHistoryEnabled.defaultBool }, storedWhenReported: true, reportsARepeat: false)
         case .dictationHistoryRetentionRaw:
