@@ -15,19 +15,10 @@ struct OnboardingFlow: View {
                     .padding(.top, OnboardingTopBar.topPadding)
             }
         }
-        .background { backgroundWash.ignoresSafeArea() }
+        .background { OnboardingBackground().ignoresSafeArea() }
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: step)
         .cellularDownloadPrompt(model.downloadGate)
         .sensoryFeedback(.success, trigger: finishToken)
-    }
-
-    private var backgroundWash: some View {
-        LinearGradient(
-            colors: [DS.Color.brand.opacity(0.12), Color(.systemBackground)],
-            startPoint: .top,
-            endPoint: .center
-        )
-        .background(Color(.systemBackground))
     }
 
     /// Pages move only by Continue, Back and Skip: the model page's question and the microphone prompt can't be swiped past.
@@ -78,5 +69,19 @@ struct OnboardingFlow: View {
         finishToken &+= 1
         model.settings.onboardingComplete = true
         onFinish()
+    }
+}
+
+/// A still wash of the accent from the top, strong enough to read on black.
+private struct OnboardingBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        LinearGradient(
+            colors: [DS.Color.brand.opacity(colorScheme == .dark ? 0.24 : 0.12), DS.Color.brand.opacity(0)],
+            startPoint: .top,
+            endPoint: .center
+        )
+        .background(Color(.systemBackground))
     }
 }

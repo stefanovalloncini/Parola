@@ -41,6 +41,7 @@
 - The model page's headings and descriptions follow the interface language, and on an iPad the welcome page says iPad instead of iPhone.
 - The introduction asks for the language before the model.
 - Introduction pages move with Continue, Back and Skip, not by swiping, so the model page's download question and the microphone prompt can't be passed by accident.
+- The introduction's green wash shows in Dark Mode too.
 
 ### Recording and meetings
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
