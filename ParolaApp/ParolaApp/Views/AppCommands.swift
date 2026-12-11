@@ -391,7 +391,7 @@ struct EditCommands: View {
 }
 
 struct PlaybackCommands: View {
-    @Bindable var model: AppModel
+    let model: AppModel
 
     var body: some View {
         @Bindable var settings = model.settings
