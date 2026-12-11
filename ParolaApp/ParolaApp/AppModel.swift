@@ -3934,7 +3934,7 @@ final class AppModel {
         fileTranscribeFraction = nil
         fileTranscribeStage = nil
 
-        let task: TranscriptionTask = (translateOverride ?? settings.translate) ? .translate : .transcribe
+        let task: TranscriptionTask = (translateOverride ?? self.settings.translate) ? .translate : .transcribe
         let settings = choices?.settings
             ?? TranscribeFileRequest.Settings(model: self.settings.selectedModel, language: self.settings.selectedLanguage, detectsSpeakers: detectsSpeakers(in: .files))
         let cloud: CloudTranscriptionTarget? = if let watched = arrival ?? watchedRetry {
