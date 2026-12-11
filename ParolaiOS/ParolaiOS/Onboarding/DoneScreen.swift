@@ -120,9 +120,9 @@ private struct DownloadCard: View {
                 Text(AppFormat.percent(fraction))
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             .padding(.top, 6)
-            .accessibilityElement(children: .combine)
         case .ready:
             Text("onboarding.done.download.ready")
                 .font(.subheadline)
@@ -156,6 +156,7 @@ private struct RecordAnywhereCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("onboarding.done.anywhere")
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             FlowLayout(spacing: 8) {
                 ForEach(RecordAnywherePlace.places(for: UIDevice.current.userInterfaceIdiom)) { place in
                     Button {

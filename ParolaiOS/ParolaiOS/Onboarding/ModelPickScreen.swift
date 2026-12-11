@@ -180,6 +180,7 @@ private struct ModelChoiceCard: View {
                         Text(ModelCategory.recommended.title).onboardingPill()
                     }
                 }
+                .accessibilityHidden(true)
                 Text(variant.displayName)
                     .font(.headline)
                     .padding(.top, 10)
@@ -202,6 +203,7 @@ private struct ModelChoiceCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(isRecommended ? ModelCategory.recommended.title : "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
