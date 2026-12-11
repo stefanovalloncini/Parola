@@ -107,6 +107,7 @@ extension AppModel {
     /// first, playback of the entry stops, and the entry can't be edited until the trim lands or stops.
     @discardableResult
     func trimAudio(of id: LibraryEntry.ID, removing ranges: [Range<Double>]) async throws -> LibraryStore.TrimOutcome {
+        await awaitTrimSettling()
         if selectedEntryID == id, !(await flushPendingTranscriptSave()) {
             throw TrimNotDone(reason: String(localized: "Parola couldn't save your last change, so the recording wasn't trimmed."))
         }
@@ -231,6 +232,7 @@ extension AppModel {
     }
 
     private func restoreCopy(of entryID: LibraryEntry.ID, kind: ReplacedContent.Kind) async throws {
+        await awaitTrimSettling()
         if selectedEntryID == entryID, !(await flushPendingTranscriptSave()) {
             throw TrimNotDone(reason: String(localized: "Parola couldn't save your last change, so the recording wasn't changed."))
         }

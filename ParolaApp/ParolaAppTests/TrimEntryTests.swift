@@ -261,3 +261,39 @@ extension TrimEntryTests {
         #expect(model.transcript?.segments.count == 3)
     }
 }
+
+/// Holds whatever waits on it until it is opened.
+private actor TrimTestGate {
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var isOpen = false
+
+    func wait() async {
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        waiters.forEach { $0.resume() }
+        waiters = []
+    }
+}
+
+extension TrimEntryTests {
+    @Test("a trim waits for the launch's settling of interrupted trims before it starts")
+    func trimWaitsForTheLaunchSweep() async throws {
+        let (model, _) = makeModel("settling")
+        let entry = try await seed(model)
+        let gate = TrimTestGate()
+        model.entryTrims.settling = Task { await gate.wait() }
+
+        let trimming = Task { try await model.trimAudio(of: entry.id, removing: [2..<4]) }
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(!model.entryTrims.isBusy(entry.id))
+        #expect(model.libraryEntry(id: entry.id)?.trimmed == nil)
+        await gate.open()
+        _ = try await trimming.value
+        #expect(model.libraryEntry(id: entry.id)?.trimmed != nil)
+    }
+}
