@@ -108,7 +108,7 @@ extension AppModel {
         readAloud.refreshVoices()
         refreshVoicesOnDisk()
         guard isStillWanted else { return }
-        readAloudVoices[key] = voice
+        settings.readAloudVoices[key] = voice
         if let parked, readAloud.voicePrompt?.id == parked.promptID {
             readAloud.dismissVoicePrompt()
             await readAloud(parked.request, using: voice, origin: parked.origin)

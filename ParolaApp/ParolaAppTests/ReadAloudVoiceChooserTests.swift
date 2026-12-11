@@ -40,7 +40,7 @@ struct ReadAloudVoiceChooserTests {
         #expect(refusal == nil)
         #expect(model.readAloud.voicePrompt == nil)
         #expect(model.readAloud.item?.voice == .appleAutomatic)
-        #expect(model.readAloudVoices.isEmpty)
+        #expect(model.settings.readAloudVoices.isEmpty)
         await model.stopReading()
     }
 
@@ -60,7 +60,7 @@ struct ReadAloudVoiceChooserTests {
         await waitUntil { model.readAloud.state == .reading }
 
         #expect(model.readAloud.voicePrompt == nil)
-        #expect(model.readAloudVoices["en"] == premium)
+        #expect(model.settings.readAloudVoices["en"] == premium)
         #expect(model.readAloud.item?.voice == premium)
         #expect(defaults.string(forKey: "readAloudVoices") == #"{"en":"apple:com.parola.mock.en.premium"}"#)
 
@@ -72,7 +72,7 @@ struct ReadAloudVoiceChooserTests {
         await model.stopReading()
 
         let reloaded = makeModel(defaults: defaults)
-        #expect(reloaded.readAloudVoices["en"] == premium)
+        #expect(reloaded.settings.readAloudVoices["en"] == premium)
     }
 
     @Test("Use on the chooser of a reading in progress switches its voice from where it is, and keeps its source")
@@ -95,7 +95,7 @@ struct ReadAloudVoiceChooserTests {
         #expect(model.readAloud.voicePrompt == nil)
         #expect(model.readAloud.item?.unitIndex == 3)
         #expect(model.readAloud.item?.source == .transcript(fromSegment: nil))
-        #expect(model.readAloudVoices["en"] == premium)
+        #expect(model.settings.readAloudVoices["en"] == premium)
         await model.stopReading()
     }
 
@@ -151,7 +151,7 @@ struct ReadAloudVoiceChooserTests {
         model.dismissVoicePrompt()
 
         #expect(model.readAloud.voicePrompt == nil)
-        #expect(model.readAloudVoices.isEmpty)
+        #expect(model.settings.readAloudVoices.isEmpty)
         #expect(model.readAloud.state == .idle)
     }
 
@@ -165,7 +165,7 @@ struct ReadAloudVoiceChooserTests {
         await waitUntil { model.readAloud.state == .reading }
 
         #expect(model.readAloud.voicePrompt == nil)
-        #expect(model.readAloudVoices.isEmpty)
+        #expect(model.settings.readAloudVoices.isEmpty)
         #expect(model.readAloud.item?.voice == .appleAutomatic)
         await model.stopReading()
     }
@@ -189,7 +189,7 @@ struct ReadAloudVoiceChooserTests {
     func goneVoiceLeadsToChooser() async {
         let model = makeModel()
         load(model)
-        model.readAloudVoices["en"] = VoiceID.apple(identifier: "com.parola.mock.en.removed")
+        model.settings.readAloudVoices["en"] = VoiceID.apple(identifier: "com.parola.mock.en.removed")
 
         let refusal = await model.readAloud(ReadAloudRequest(kind: .transcript))
 
@@ -203,7 +203,7 @@ struct ReadAloudVoiceChooserTests {
     func unusableVoiceLeadsToChooser() async {
         let model = makeModel()
         load(model)
-        model.readAloudVoices["en"] = premium
+        model.settings.readAloudVoices["en"] = premium
         model.readAloud.mockVoice?.unusableVoices = [premium.rawValue.replacingOccurrences(of: "apple:", with: "")]
 
         #expect(await model.readAloud(ReadAloudRequest(kind: .transcript)) == .needsVoice)
@@ -294,7 +294,7 @@ struct ReadAloudVoiceChooserTests {
     func failureReason() async throws {
         let model = makeModel()
         load(model)
-        model.readAloudVoices["en"] = premium
+        model.settings.readAloudVoices["en"] = premium
         model.readAloud.mockVoice?.install(msPerUnit: 20, failAtUnit: 1)
 
         await model.readAloud(ReadAloudRequest(kind: .transcript))
@@ -339,9 +339,9 @@ struct ReadAloudVoiceChooserTests {
     @Test("a language row appears for the interface language, the library, the saved choices and the open translation")
     func settingsRows() {
         let model = makeModel()
-        model.readAloudVoices["fr"] = .appleAutomatic
+        model.settings.readAloudVoices["fr"] = .appleAutomatic
         let rows = ReadAloudVoices.rows(
-            known: model.knownLanguages(in: nil), saved: Array(model.readAloudVoices.keys),
+            known: model.knownLanguages(in: nil), saved: Array(model.settings.readAloudVoices.keys),
             interface: "en", translations: []
         )
         #expect(rows.contains("fr"))
@@ -368,15 +368,15 @@ struct ReadAloudVoiceChooserTests {
     func settingsReset() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults: defaults)
-        model.readAloudVoices["it"] = .appleAutomatic
+        model.settings.readAloudVoices["it"] = .appleAutomatic
         model.setReadingSpeed(1.5)
         #expect(defaults.string(forKey: "readAloudVoices") != nil)
 
         for key in SettingsPaneScope.readAloud.resetKeys(features: .all) { defaults.removeObject(forKey: key) }
         model.reloadSettings()
 
-        #expect(model.readAloudVoices.isEmpty)
-        #expect(model.readAloudRate == 1)
+        #expect(model.settings.readAloudVoices.isEmpty)
+        #expect(model.settings.readAloudRate == 1)
     }
 
     @Test("the bridge can write the saved voices and the speed")

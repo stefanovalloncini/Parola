@@ -27,33 +27,33 @@ struct TranscriptTimestampsTests {
     func persistsAndReloads() {
         let defaults = temporaryDefaults()
         let first = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("timestamps"))
-        #expect(first.transcriptTimestamps == TranscriptTimestamps(shown: true, milliseconds: false))
+        #expect(first.settings.transcriptTimestamps == TranscriptTimestamps(shown: true, milliseconds: false))
 
-        first.showTranscriptTimestamps = false
-        first.showTimestampMilliseconds = true
+        first.settings.showTranscriptTimestamps = false
+        first.settings.showTimestampMilliseconds = true
         #expect(defaults.bool(forKey: "showTranscriptTimestamps") == false)
         #expect(defaults.bool(forKey: "showTimestampMilliseconds"))
 
         let second = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("timestamps"))
-        #expect(second.transcriptTimestamps == TranscriptTimestamps(shown: false, milliseconds: true))
+        #expect(second.settings.transcriptTimestamps == TranscriptTimestamps(shown: false, milliseconds: true))
 
         defaults.set(true, forKey: "showTranscriptTimestamps")
         second.reloadSettings()
-        #expect(second.transcriptTimestamps.shown)
+        #expect(second.settings.transcriptTimestamps.shown)
     }
 
     @Test("both switches sit in the View menu, the Format menu and Customization, milliseconds greyed while times are hidden")
     func switchesAreOffered() throws {
         let commands = try source("Views/AppCommands")
-        #expect(commands.contains(#"Toggle("Show Timestamps", isOn: $model.showTranscriptTimestamps)"#))
-        #expect(commands.contains(#"Toggle("Show Milliseconds", isOn: $model.showTimestampMilliseconds)"#))
+        #expect(commands.contains(#"Toggle("Show Timestamps", isOn: $settings.showTranscriptTimestamps)"#))
+        #expect(commands.contains(#"Toggle("Show Milliseconds", isOn: $settings.showTimestampMilliseconds)"#))
         let format = try source("Views/Transcript/TranscriptToolbar")
-        #expect(format.contains("$model.showTranscriptTimestamps"))
-        #expect(format.contains("$model.showTimestampMilliseconds"))
-        #expect(format.contains(".disabled(!model.showTranscriptTimestamps)"))
+        #expect(format.contains("$settings.showTranscriptTimestamps"))
+        #expect(format.contains("$settings.showTimestampMilliseconds"))
+        #expect(format.contains(".disabled(!model.settings.showTranscriptTimestamps)"))
         let pane = try source("Views/Settings/CustomizationPane")
-        #expect(pane.contains("$model.showTranscriptTimestamps"))
-        #expect(pane.contains("$model.showTimestampMilliseconds"))
+        #expect(pane.contains("$settings.showTranscriptTimestamps"))
+        #expect(pane.contains("$settings.showTimestampMilliseconds"))
     }
 
     private func source(_ path: String) throws -> String {

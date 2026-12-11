@@ -265,7 +265,7 @@ struct ReadAloudModelTests {
         #expect(model.readAloud.speed == 1.5)
 
         let reloaded = makeModel(defaults: defaults)
-        #expect(reloaded.readAloudRate == 1.5)
+        #expect(reloaded.settings.readAloudRate == 1.5)
         #expect(reloaded.readAloud.speed == 1.5)
     }
 
@@ -369,12 +369,12 @@ struct ReadAloudModelTests {
         let defaults = temporaryDefaults()
         defaults.set(3.0, forKey: "readAloudRate")
         let model = makeModel(defaults: defaults)
-        #expect(model.readAloudRate == 1)
+        #expect(model.settings.readAloudRate == 1)
 
-        model.readAloudRate = 0.5
-        #expect(model.readAloudRate == 1)
-        model.readAloudRate = 1.25
-        #expect(model.readAloudRate == 1.25)
+        model.settings.readAloudRate = 0.5
+        #expect(model.settings.readAloudRate == 1)
+        model.settings.readAloudRate = 1.25
+        #expect(model.settings.readAloudRate == 1.25)
     }
 
     private struct StubSource: AudioSource {

@@ -192,7 +192,7 @@ struct EntryWindowSessionTests {
         let player = try #require(session.playback.player)
         let revisionBefore = model.themeRevision
 
-        defaults.set(AppAccent.allCases.first { $0 != model.appAccent }?.rawValue, forKey: AppAccent.storageKey)
+        defaults.set(AppAccent.allCases.first { $0 != model.settings.appAccent }?.rawValue, forKey: AppAccent.storageKey)
         model.reloadSettings()
 
         #expect(model.themeRevision != revisionBefore)

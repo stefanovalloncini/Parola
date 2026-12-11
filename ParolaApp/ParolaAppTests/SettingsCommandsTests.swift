@@ -185,7 +185,7 @@ struct SettingsCommandsTests {
 
         #expect(model.dictationKeyCode == 54)
         #expect(model.appVisibilityMode == .dockAndMenuBar)
-        #expect(model.readAloudRate == 1)
+        #expect(model.settings.readAloudRate == 1)
         #expect(model.automationBridgeEnabled == AppModel.defaultBridgeEnabled)
         #expect(attempts.map { AutomationValue(model.defaults.object(forKey: $0.key)) } == storedBefore)
     }
@@ -238,7 +238,7 @@ struct SettingsCommandsTests {
 
         let revision = model.themeRevision
         _ = try await run(commands, "setSetting", ["key": .string("appAccentColor"), "value": .string("teal")], context)
-        #expect(model.appAccentRaw == "teal")
+        #expect(model.settings.appAccentRaw == "teal")
         #expect(model.themeRevision == revision + 1)
 
         _ = try await run(commands, "setSetting", ["key": .string("selectedModel"), "value": .string("totally-uninstalled-model")], context)

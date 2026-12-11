@@ -180,7 +180,7 @@ extension ParolaAutomationServer {
                 ],
                 handler: { args, ctx in
                     if let theme = try args.optionalString("theme") {
-                        ctx.model.appTheme = theme
+                        ctx.model.settings.appTheme = theme
                     }
                     if let preset = try args.optionalString("preset") {
                         guard ThemePreset(rawValue: preset) != nil else {
@@ -192,9 +192,9 @@ extension ParolaAutomationServer {
                         ctx.model.applyCustomPalette(buildCustomPalette(obj))
                     }
                     return .object([
-                        "appTheme": .string(ctx.model.appTheme),
-                        "themePreset": .string(ctx.model.appAccentRaw),
-                        "themeIsCustom": .bool(ctx.model.themeIsCustom),
+                        "appTheme": .string(ctx.model.settings.appTheme),
+                        "themePreset": .string(ctx.model.settings.appAccentRaw),
+                        "themeIsCustom": .bool(ctx.model.settings.themeIsCustom),
                     ])
                 }
             ),

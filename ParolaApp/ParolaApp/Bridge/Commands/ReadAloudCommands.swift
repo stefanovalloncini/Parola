@@ -585,7 +585,7 @@ extension ParolaAutomationServer {
         return .object([
             "language": .string(ReadAloudVoices.key(for: language)),
             "voices": .array(voices),
-            "saved": model.readAloudVoices[ReadAloudVoices.key(for: language)].map { .string($0.rawValue) } ?? .null,
+            "saved": model.settings.readAloudVoices[ReadAloudVoices.key(for: language)].map { .string($0.rawValue) } ?? .null,
             "neural": Self.voiceOffers(for: language, model: model),
         ])
     }
@@ -642,7 +642,7 @@ extension ParolaAutomationServer {
     private static func offerLanguages(_ model: AppModel) -> [String] {
         let controller = model.readAloud
         let codes = [controller.voicePrompt?.language, controller.item?.language].compactMap { $0 }
-            + Array(model.readAloudVoices.keys) + Array(controller.pendingVoices.keys)
+            + Array(model.settings.readAloudVoices.keys) + Array(controller.pendingVoices.keys)
         return Array(Set(codes.map(ReadAloudVoices.key(for:)))).sorted()
     }
 

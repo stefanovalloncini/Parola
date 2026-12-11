@@ -74,7 +74,7 @@ struct ChapterHeading: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .onTapGesture(count: 2) { if host.isEditable { model.renamingChapterID = chapter.id } }
             }
-            if let time = model.transcriptTimestamps.text(chapter.start) { timeButton(time) }
+            if let time = model.settings.transcriptTimestamps.text(chapter.start) { timeButton(time) }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, inset)
@@ -82,7 +82,7 @@ struct ChapterHeading: View {
         .padding(.bottom, DS.Spacing.tight)
         .contextMenu { MenuActionGroups(groups: [menu.items]).menuIcons() }
         .accessibilityElement(children: isRenaming ? .contain : .ignore)
-        .accessibilityLabel(model.transcriptTimestamps.text(chapter.start).map { Text("Chapter: \(chapter.title), \($0)") }
+        .accessibilityLabel(model.settings.transcriptTimestamps.text(chapter.start).map { Text("Chapter: \(chapter.title), \($0)") }
             ?? Text("Chapter: \(chapter.title)"))
         .accessibilityAddTraits(.isHeader)
         .menuAccessibility([menu.items])
@@ -100,7 +100,7 @@ struct ChapterHeading: View {
     private func timeButton(_ time: String) -> some View {
         Button { host.playback.seekAndPlay(seconds: chapter.start) } label: {
             Text(verbatim: time)
-                .font(DS.Font.transcriptTimestamp(step: textStep, monospaced: model.monospacedTimestamps))
+                .font(DS.Font.transcriptTimestamp(step: textStep, monospaced: model.settings.monospacedTimestamps))
                 .foregroundStyle(hoveringTime ? DS.Color.primaryText : DS.Color.secondaryText)
                 .underline(hoveringTime)
         }

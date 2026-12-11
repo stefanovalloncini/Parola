@@ -166,7 +166,7 @@ private struct QuickSearchSection: View {
         VStack(alignment: .leading, spacing: 0) {
             if section.group != .results { header }
             ForEach(section.rows) { row in
-                PaletteRowView(row: row, selected: row.id == palette.selectedID, serif: model.serifTranscript)
+                PaletteRowView(row: row, selected: row.id == palette.selectedID, serif: model.settings.serifTranscript)
                     .id(row.id)
                     .onTapGesture {
                         palette.select(row.id)

@@ -239,7 +239,7 @@ struct ReadAloudPreviewTests {
         )
         model.phase = .ready
         let saved = VoiceID.apple(identifier: "com.parola.mock.en.premium")!
-        model.readAloudVoices["en"] = saved
+        model.settings.readAloudVoices["en"] = saved
         model.readAloud.mockVoice?.install(msPerUnit: 20, failAtUnit: 2)
         await model.readAloud(ReadAloudRequest(kind: .transcript))
         await waitUntil { if case .failed = model.readAloud.state { true } else { false } }
@@ -248,7 +248,7 @@ struct ReadAloudPreviewTests {
         await model.retryReading()
 
         #expect(model.readAloud.voicePrompt?.mode == .choose)
-        #expect(model.readAloudVoices["en"] == saved)
+        #expect(model.settings.readAloudVoices["en"] == saved)
         #expect(model.readAloud.voicePrompt?.request == ReadAloudRequest(kind: .transcript, fromSegment: 2))
         #expect(model.readAloud.state != .reading)
     }
@@ -282,7 +282,7 @@ struct ReadAloudPreviewTests {
             language: "en", modelName: "stub"
         )
         model.phase = .ready
-        model.readAloudVoices["en"] = VoiceID.apple(identifier: "com.parola.mock.en.premium")
+        model.settings.readAloudVoices["en"] = VoiceID.apple(identifier: "com.parola.mock.en.premium")
         model.readAloud.mockVoice?.install(msPerUnit: 20, failAtUnit: 2)
         await model.readAloud(ReadAloudRequest(kind: .transcript))
         await waitUntil { if case .failed = model.readAloud.state { true } else { false } }

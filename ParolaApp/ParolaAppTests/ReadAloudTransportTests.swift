@@ -101,8 +101,8 @@ struct ReadAloudTransportTests {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("builtin-retry"))
         model.transcript = EntryWindowTestSupport.transcript(texts: ["One two three four.", "Five six seven eight."], speakers: [])
         model.phase = .ready
-        model.readAloudVoices = ["en": try #require(VoiceID.apple(identifier: "com.parola.mock.en.premium"))]
-        let saved = model.readAloudVoices
+        model.settings.readAloudVoices = ["en": try #require(VoiceID.apple(identifier: "com.parola.mock.en.premium"))]
+        let saved = model.settings.readAloudVoices
         model.readAloud.mockVoice?.install(msPerUnit: 20, failAtUnit: 1)
         await model.readAloud(ReadAloudRequest(kind: .transcript))
         await waitUntil { model.readAloud.state.name == "failed" }
@@ -112,7 +112,7 @@ struct ReadAloudTransportTests {
         await model.retryReadingWithBuiltInVoice()
         await waitUntil { model.readAloud.state == .reading }
 
-        #expect(model.readAloudVoices == saved)
+        #expect(model.settings.readAloudVoices == saved)
         #expect(model.readAloud.item?.voice == .appleAutomatic)
         #expect(model.readAloud.item?.unitIndex == 1)
         await model.stopReading()
@@ -233,7 +233,7 @@ struct ReadAloudPlaybackMenuTests {
         let (model, entry) = try await seeded("pm-viewer-chooser")
         _ = await EntryWindowTestSupport.openSession(model, entry)
         model.entryWindowKeyChanged(entry.id, isKey: true)
-        model.readAloudVoices = ["en": try #require(VoiceID.apple(identifier: "com.example.gone"))]
+        model.settings.readAloudVoices = ["en": try #require(VoiceID.apple(identifier: "com.example.gone"))]
 
         await model.readAloudFromMenu()
 

@@ -269,6 +269,7 @@ struct ViewCommands: View {
     }
 
     var body: some View {
+        @Bindable var settings = model.settings
         Button("Show Transcript") { model.setTranscriptPaneMode(.transcript) }
             .keyboardShortcut("1", modifiers: [.command, .option])
             .disabled(!model.canShow(.transcript) || model.keyWindowIsViewer)
@@ -303,10 +304,10 @@ struct ViewCommands: View {
             .keyboardShortcut("0", modifiers: [.command])
             .disabled(!model.transcriptTextSizeCommandsEnabled || model.transcriptTextSizeStep == 0)
             .axLeaf("Menu.View.ActualSize")
-        Toggle("Show Timestamps", isOn: $model.showTranscriptTimestamps)
+        Toggle("Show Timestamps", isOn: $settings.showTranscriptTimestamps)
             .axLeaf("Menu.View.ShowTimestamps")
-        Toggle("Show Milliseconds", isOn: $model.showTimestampMilliseconds)
-            .disabled(!model.showTranscriptTimestamps)
+        Toggle("Show Milliseconds", isOn: $settings.showTimestampMilliseconds)
+            .disabled(!model.settings.showTranscriptTimestamps)
             .axLeaf("Menu.View.ShowMilliseconds")
         Toggle("Show Favorites Only", isOn: $model.favoritesOnly)
             .disabled(!model.mainTranscriptCommandsEnabled || (!model.favoritesOnly && !model.selectedEntryHasFavorites))

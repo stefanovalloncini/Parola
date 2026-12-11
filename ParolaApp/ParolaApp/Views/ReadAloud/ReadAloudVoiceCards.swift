@@ -71,7 +71,7 @@ private struct BuiltInVoiceCard: View {
     @Environment(AppModel.self) private var model
     @State private var selection: VoiceID = .appleAutomatic
 
-    private var saved: VoiceID? { model.readAloudVoices[ReadAloudVoices.key(for: language)] }
+    private var saved: VoiceID? { model.settings.readAloudVoices[ReadAloudVoices.key(for: language)] }
 
     private var entries: [VoiceMenuEntry] {
         ReadAloudVoices.menuEntries(for: language, in: model.readAloud.appleInventory)
@@ -158,7 +158,7 @@ private struct NeuralVoiceCard: View {
         if isDownloading, let job = board.job { return job.voice }
         return selection ?? options.first { $0.isDefault }?.id ?? options.first?.id
     }
-    private var saved: VoiceID? { model.readAloudVoices[key] }
+    private var saved: VoiceID? { model.settings.readAloudVoices[key] }
     private var isTooSlow: Bool { isInstalled && board.isTooSlow(pack) }
     private var isTesting: Bool { board.testing.contains(pack.id) }
 

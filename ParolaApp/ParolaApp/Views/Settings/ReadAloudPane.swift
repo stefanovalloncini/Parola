@@ -8,13 +8,13 @@ struct ReadAloudPane: View {
     @State private var pendingDeletion: VoiceDownloadBoard.Installed?
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             voicesSection
             personalVoiceSection
             SettingsSection("Playback") {
                 SettingRow("Speed", description: "How fast Parola reads. The reading toolbar menu changes the same setting.") {
-                    Picker("Speed", selection: $model.readAloudRate) {
+                    Picker("Speed", selection: $settings.readAloudRate) {
                         ForEach(ReadAloudController.speeds, id: \.self) { rate in
                             Text(Self.speedLabel(rate)).tag(rate)
                         }
@@ -112,7 +112,7 @@ struct ReadAloudPane: View {
         let translations = [model.transcript?.translation?.targetLanguage].compactMap { $0 } + (model.translate ? ["en"] : [])
         return ReadAloudVoices.rows(
             known: model.knownLanguages(in: nil),
-            saved: Array(model.readAloudVoices.keys),
+            saved: Array(model.settings.readAloudVoices.keys),
             interface: Bundle.main.preferredLocalizations.first ?? "en",
             translations: translations
         )
@@ -195,7 +195,7 @@ private struct ReadAloudVoiceRow: View {
             let name = ReadAloudVoices.displayName(of: job.voice, language: language, in: inventory)
             return String(localized: "Downloading \(name), \(AppFormat.percent(model.voiceDownloads.progress))")
         }
-        if let saved = model.readAloudVoices[key] {
+        if let saved = model.settings.readAloudVoices[key] {
             guard ReadAloudVoices.isUsable(saved, for: language, in: inventory) else {
                 return String(localized: "Voice not installed")
             }

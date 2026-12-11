@@ -155,7 +155,7 @@ struct ReadAloudCommandsTests {
         let rig = try makeRig()
         let set = try await run(rig, "setReadingSpeed", ["rate": .double(1.25)])
         #expect(try field(set, "speed") == .double(1.25))
-        #expect(rig.model.readAloudRate == 1.25)
+        #expect(rig.model.settings.readAloudRate == 1.25)
         #expect(ParolaAutomationServer.writableSettingKeys.contains("readAloudRate"))
 
         await #expect(throws: AutomationError.self) {
@@ -217,13 +217,13 @@ struct ReadAloudCommandsTests {
 
         let saved = try await run(rig, "chooseVoice", ["language": .string("en"), "voiceID": .string(id)])
         #expect(try field(saved, "saved") == .bool(true))
-        #expect(rig.model.readAloudVoices["en"]?.rawValue == id)
+        #expect(rig.model.settings.readAloudVoices["en"]?.rawValue == id)
         let listed = try await run(rig, "listVoices", ["language": .string("en")])
         #expect(try field(listed, "saved") == .string(id))
 
         let missing = try await run(rig, "chooseVoice", ["language": .string("en"), "voiceID": .string("apple:nope")])
         #expect(try field(missing, "saved") == .bool(false))
-        #expect(rig.model.readAloudVoices["en"]?.rawValue == id)
+        #expect(rig.model.settings.readAloudVoices["en"]?.rawValue == id)
 
         await #expect(throws: AutomationError.self) {
             _ = try await self.run(rig, "chooseVoice", ["language": .string("en"), "voiceID": .string("not a voice id/ ")])

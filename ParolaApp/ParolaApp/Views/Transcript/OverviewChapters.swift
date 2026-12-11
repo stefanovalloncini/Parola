@@ -285,7 +285,7 @@ private struct ChapterRow: View {
         Button(action: onJump) {
             HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
                 Text(Timecode.format(start))
-                    .font(model.monospacedTimestamps ? DS.Font.mono : DS.Font.secondaryDigits)
+                    .font(model.settings.monospacedTimestamps ? DS.Font.mono : DS.Font.secondaryDigits)
                     .foregroundStyle(isCurrent ? DS.Color.accentInk : DS.Color.secondaryText)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
@@ -339,7 +339,7 @@ private struct FlagRow: View {
         Button(action: onJump) {
             HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
                 Text(Timecode.format(flag.time))
-                    .font(model.monospacedTimestamps ? DS.Font.mono : DS.Font.secondaryDigits)
+                    .font(model.settings.monospacedTimestamps ? DS.Font.mono : DS.Font.secondaryDigits)
                     .foregroundStyle(isCurrent ? DS.Color.accentInk : DS.Color.secondaryText)
                 Image(systemName: "flag.fill")
                     .font(.system(size: 10))

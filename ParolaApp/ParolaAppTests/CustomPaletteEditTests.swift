@@ -25,7 +25,7 @@ struct CustomPaletteEditTests {
         defaults.set("light", forKey: "appTheme")
         model.reloadSettings()
 
-        #expect(model.appTheme == "light")
+        #expect(model.settings.appTheme == "light")
         #expect(model.themeRevision == revision)
     }
 
@@ -45,7 +45,7 @@ struct CustomPaletteEditTests {
         #expect(DS.theme == applied)
         #expect(model.themeRevision == revision)
         #expect(model.editablePalette == palette)
-        let saved = try JSONDecoder().decode(ThemePalette.self, from: Data(model.themeCustomPaletteJSON.utf8))
+        let saved = try JSONDecoder().decode(ThemePalette.self, from: Data(model.settings.themeCustomPaletteJSON.utf8))
         #expect(saved == palette)
 
         model.commitPaletteDraft()

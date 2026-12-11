@@ -309,18 +309,18 @@ extension SettingKey {
         case .removesTranscribedAudio: .bool(false, .pane(.general))
         case .showTitlesInWidgets: .bool(true, .pane(.general))
 
-        case .appTheme: .string("system", .pane(.customization)) { $0.appTheme = try $1.settingString(oneOf: ["system", "light", "dark"]) }
-        case .monospacedTimestamps: .bool(true, .pane(.customization)) { $0.monospacedTimestamps = try $1.settingBool() }
-        case .serifTranscript: .bool(false, .pane(.customization)) { $0.serifTranscript = try $1.settingBool() }
-        case .showTranscriptTimestamps: .bool(true, .pane(.customization)) { $0.showTranscriptTimestamps = try $1.settingBool() }
-        case .showTimestampMilliseconds: .bool(false, .pane(.customization)) { $0.showTimestampMilliseconds = try $1.settingBool() }
+        case .appTheme: .string("system", .pane(.customization)) { $0.settings.appTheme = try $1.settingString(oneOf: ["system", "light", "dark"]) }
+        case .monospacedTimestamps: .bool(true, .pane(.customization)) { $0.settings.monospacedTimestamps = try $1.settingBool() }
+        case .serifTranscript: .bool(false, .pane(.customization)) { $0.settings.serifTranscript = try $1.settingBool() }
+        case .showTranscriptTimestamps: .bool(true, .pane(.customization)) { $0.settings.showTranscriptTimestamps = try $1.settingBool() }
+        case .showTimestampMilliseconds: .bool(false, .pane(.customization)) { $0.settings.showTimestampMilliseconds = try $1.settingBool() }
         case .videoCaptionSize: .string(VideoCaptionSize.medium.rawValue, .pane(.customization)) {
             $0.defaults.set(try $1.settingChoice(VideoCaptionSize.self).rawValue, for: .videoCaptionSize)
         }
         case .videoCaptionSpeakerNames: .bool(false, .pane(.customization)) { $0.defaults.set(try $1.settingBool(), for: .videoCaptionSpeakerNames) }
         case .appAccentColor: .string(ThemePreset.defaultPreset.rawValue, .pane(.customization)) { model, value in
             let preset = try value.settingChoice(ThemePreset.self)
-            model.repaintThemeIfPaletteMoved { model.appAccentRaw = preset.rawValue }
+            model.repaintThemeIfPaletteMoved { model.settings.appAccentRaw = preset.rawValue }
         }
         case .themeIsCustom: .bool(false, .pane(.customization))
         case .themeCustomPaletteJSON: .string("", .pane(.customization))
@@ -437,7 +437,7 @@ extension SettingKey {
         case .readAloudVoices: .owner(.pane(.readAloud)) { model, value in
             let saved = try value.settingString()
             model.defaults.set(saved, for: .readAloudVoices)
-            model.readAloudVoices = ReadAloudVoices.decodeSaved(saved)
+            model.settings.readAloudVoices = ReadAloudVoices.decodeSaved(saved)
         }
         case .readAloudRate: .double(1, .pane(.readAloud)) { model, value in
             let rate = try value.settingDouble()
@@ -445,7 +445,7 @@ extension SettingKey {
                 let speeds = ReadAloudController.speeds.map { String(format: "%g", $0) }.joined(separator: ", ")
                 throw AutomationError.invalidArgs(field: "value", reason: "must be one of: \(speeds)")
             }
-            model.readAloudRate = rate
+            model.settings.readAloudRate = rate
         }
         case .showMostUsedPeople: .bool(true, .pane(.people)) { $0.showMostUsedPeople = try $1.settingBool() }
         case .voiceRecognitionEnabled: .bool(false, .pane(.people)) { $0.voiceRecognitionEnabled = try $1.settingBool() }

@@ -16,7 +16,7 @@ struct TurnHeader: View {
     @State private var hoveringName = false
     @State private var hoveringTime = false
 
-    private var timeText: String? { model.transcriptTimestamps.text(heading.start) }
+    private var timeText: String? { model.settings.transcriptTimestamps.text(heading.start) }
 
     /// A one-voice paragraph's header holds only its time, so with times hidden there is no header at all.
     static func isShown(_ heading: ContinuousChunks.Heading, timestamps: TranscriptTimestamps) -> Bool {
@@ -85,7 +85,7 @@ struct TurnHeader: View {
     private func timeButton(_ time: String) -> some View {
         Button(action: playFromHere) {
             Text(verbatim: time)
-                .font(DS.Font.transcriptTimestamp(step: textStep, monospaced: model.monospacedTimestamps))
+                .font(DS.Font.transcriptTimestamp(step: textStep, monospaced: model.settings.monospacedTimestamps))
                 .foregroundStyle(hoveringTime ? DS.Color.primaryText : DS.Color.secondaryText)
                 .underline(hoveringTime)
         }

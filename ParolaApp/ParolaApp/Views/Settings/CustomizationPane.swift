@@ -8,12 +8,12 @@ struct CustomizationPane: View {
     @AppStorage(VideoCaptionsSetting.speakerNamesKey, store: DefaultsStore.current) private var captionSpeakerNames = false
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             SettingsSection("Theme and colors") {
                 SettingRow("Appearance",
                            description: "Follows the system unless you pick light or dark.") {
-                    Picker("", selection: $model.appTheme) {
+                    Picker("", selection: $settings.appTheme) {
                         Text("Match system").tag("system")
                         Text("Light").tag("light")
                         Text("Dark").tag("dark")
@@ -30,7 +30,7 @@ struct CustomizationPane: View {
                 SettingRow("Custom colors",
                            description: "Pick your own palette instead of a preset.") {
                     Toggle("", isOn: Binding(
-                        get: { model.themeIsCustom },
+                        get: { model.settings.themeIsCustom },
                         set: { on in
                             if !on {
                                 model.resetToPresetTheme()
@@ -44,30 +44,30 @@ struct CustomizationPane: View {
                 }
             }
 
-            if model.themeIsCustom {
+            if model.settings.themeIsCustom {
                 SettingsSection("Palette") { CustomThemeEditor() }
             }
 
             SettingsSection("Text") {
                 SettingRow("Monospaced timestamps",
                            description: "Use a fixed-width font for timestamps in the transcript.") {
-                    Toggle("", isOn: $model.monospacedTimestamps).labelsHidden()
+                    Toggle("", isOn: $settings.monospacedTimestamps).labelsHidden()
                         .axLeaf("Customization.Toggle.MonospacedTimestamps")
                 }
                 SettingRow("Show timestamps",
                            description: "Show when each paragraph and segment starts.") {
-                    Toggle("", isOn: $model.showTranscriptTimestamps).labelsHidden()
+                    Toggle("", isOn: $settings.showTranscriptTimestamps).labelsHidden()
                         .axLeaf("Customization.Toggle.ShowTimestamps")
                 }
                 SettingRow("Show milliseconds",
                            description: "Add milliseconds to the transcript's timestamps.") {
-                    Toggle("", isOn: $model.showTimestampMilliseconds).labelsHidden()
-                        .disabled(!model.showTranscriptTimestamps)
+                    Toggle("", isOn: $settings.showTimestampMilliseconds).labelsHidden()
+                        .disabled(!model.settings.showTranscriptTimestamps)
                         .axLeaf("Customization.Toggle.ShowMilliseconds")
                 }
                 SettingRow("Serif font for transcripts",
                            description: "Shows transcripts in New York, a serif typeface.") {
-                    Toggle("", isOn: $model.serifTranscript).labelsHidden()
+                    Toggle("", isOn: $settings.serifTranscript).labelsHidden()
                         .axLeaf("Customization.Toggle.SerifTranscript")
                 }
             }
@@ -116,7 +116,7 @@ private struct ThemePresetGallery: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(ThemePreset.allCases) { preset in
-                let isActive = !model.themeIsCustom && model.appAccentRaw == preset.rawValue
+                let isActive = !model.settings.themeIsCustom && model.settings.appAccentRaw == preset.rawValue
                 Button {
                     model.selectThemePreset(preset.rawValue)
                 } label: {

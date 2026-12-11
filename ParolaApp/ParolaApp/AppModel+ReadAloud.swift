@@ -63,7 +63,7 @@ extension AppModel {
             players: { [weak self] in self.map { $0.ownPlayers() + [$0.dictationAudio.handle] } ?? [] }
         )
         readAloud.bindSpeedFactor { [weak self] pack in self?.voiceDownloads.speeds[pack] }
-        readAloud.setSpeed(readAloudRate)
+        readAloud.setSpeed(settings.readAloudRate)
     }
 
     @discardableResult
@@ -140,7 +140,7 @@ extension AppModel {
 
     func voiceDecision(for language: String) -> ReadAloudVoiceDecision {
         let inventory = readAloud.appleInventory
-        let saved = readAloudVoices[ReadAloudVoices.key(for: language)]
+        let saved = settings.readAloudVoices[ReadAloudVoices.key(for: language)]
         return ReadAloudVoices.decide(
             saved: saved,
             savedIsUsable: saved.map { ReadAloudVoices.isUsable($0, for: language, in: inventory) } ?? false,
@@ -176,7 +176,7 @@ extension AppModel {
 
     func chooseVoice(_ voice: VoiceID, for language: String) async {
         let key = ReadAloudVoices.key(for: language)
-        readAloudVoices[key] = voice
+        settings.readAloudVoices[key] = voice
         readAloud.clearPending(key)
         guard let prompt = readAloud.voicePrompt, ReadAloudVoices.key(for: prompt.language) == key else {
             await applyVoiceToReading(voice, key: key)
@@ -342,7 +342,7 @@ extension AppModel {
 
     func setReadingSpeed(_ rate: Double) {
         guard ReadAloudController.speeds.contains(rate) else { return }
-        readAloudRate = rate
+        settings.readAloudRate = rate
     }
 }
 

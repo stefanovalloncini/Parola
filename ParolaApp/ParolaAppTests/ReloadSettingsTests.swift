@@ -24,7 +24,7 @@ struct ReloadSettingsTests {
         model.reloadSettings()
 
         #expect(model.useStreaming == false)
-        #expect(model.appTheme == "dark")
+        #expect(model.settings.appTheme == "dark")
         #expect(model.diarize == true)
     }
 
@@ -32,15 +32,15 @@ struct ReloadSettingsTests {
     func serifTranscriptReload() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        #expect(model.serifTranscript == false)
+        #expect(model.settings.serifTranscript == false)
 
         defaults.set(true, forKey: "serifTranscript")
         model.reloadSettings()
-        #expect(model.serifTranscript == true)
+        #expect(model.settings.serifTranscript == true)
 
         defaults.removeObject(forKey: "serifTranscript")
         model.reloadSettings()
-        #expect(model.serifTranscript == false)
+        #expect(model.settings.serifTranscript == false)
     }
 
     @Test("picks up appAccentColor via its storage key (which maps to appAccentRaw)")
@@ -51,7 +51,7 @@ struct ReloadSettingsTests {
         defaults.set("ocean", forKey: AppAccent.storageKey)
         model.reloadSettings()
 
-        #expect(model.appAccentRaw == "ocean")
+        #expect(model.settings.appAccentRaw == "ocean")
     }
 
     @Test("a library with no stored accent opens on the default preset")
@@ -62,7 +62,7 @@ struct ReloadSettingsTests {
         #expect(defaults.string(forKey: AppAccent.storageKey) == nil)
         let model = makeModel(defaults)
 
-        #expect(model.appAccentRaw == ThemePreset.defaultPreset.rawValue)
+        #expect(model.settings.appAccentRaw == ThemePreset.defaultPreset.rawValue)
         #expect(model.themeSelection == .preset(ThemePreset.defaultPreset))
         #expect(model.themeSelection.palette.accent == ThemePreset.defaultPreset.accent)
     }
@@ -75,13 +75,13 @@ struct ReloadSettingsTests {
         defaults.set(ThemePreset.slate.rawValue, forKey: AppAccent.storageKey)
 
         let migrated = makeModel(defaults)
-        #expect(migrated.appAccentRaw == ThemePreset.sage.rawValue)
+        #expect(migrated.settings.appAccentRaw == ThemePreset.sage.rawValue)
         #expect(defaults.bool(forKey: "didMigrateSlateAccentToSage"))
 
         // A user who explicitly picks Slate again afterwards keeps it: the flag stops a second migration.
         defaults.set(ThemePreset.slate.rawValue, forKey: AppAccent.storageKey)
         let afterChoosingSlateAgain = makeModel(defaults)
-        #expect(afterChoosingSlateAgain.appAccentRaw == ThemePreset.slate.rawValue)
+        #expect(afterChoosingSlateAgain.settings.appAccentRaw == ThemePreset.slate.rawValue)
     }
 
     /// Excludes `.slate`, migrated instead of surviving untouched — see `slateMigratesToSageOnce`.
@@ -93,7 +93,7 @@ struct ReloadSettingsTests {
         defaults.set(preset.rawValue, forKey: AppAccent.storageKey)
         let model = makeModel(defaults)
 
-        #expect(model.appAccentRaw == preset.rawValue)
+        #expect(model.settings.appAccentRaw == preset.rawValue)
         #expect(model.themeSelection == .preset(preset))
         #expect(model.themeSelection.palette.accent == preset.accent)
     }

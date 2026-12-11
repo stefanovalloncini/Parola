@@ -236,6 +236,7 @@ struct TranscriptFormatItems: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var settings = model.settings
         Group {
             Picker("Layout", selection: layoutBinding) {
                 Text("Paragraphs").tag(TranscriptDisplayMode.transcript)
@@ -255,10 +256,10 @@ struct TranscriptFormatItems: View {
             }
             .pickerStyle(.inline)
             .axLeaf("Toolbar.Transcript.Picker.TextSize")
-            Toggle(isOn: $model.showTranscriptTimestamps) { Label("Show Timestamps", systemImage: "clock") }
+            Toggle(isOn: $settings.showTranscriptTimestamps) { Label("Show Timestamps", systemImage: "clock") }
                 .axLeaf("Toolbar.Transcript.MenuItem.ShowTimestamps")
-            Toggle(isOn: $model.showTimestampMilliseconds) { Label("Show Milliseconds", systemImage: "timer") }
-                .disabled(!model.showTranscriptTimestamps)
+            Toggle(isOn: $settings.showTimestampMilliseconds) { Label("Show Milliseconds", systemImage: "timer") }
+                .disabled(!model.settings.showTranscriptTimestamps)
                 .axLeaf("Toolbar.Transcript.MenuItem.ShowMilliseconds")
             Toggle(isOn: $model.favoritesOnly) { Label("Show Favorites Only", systemImage: "star") }
                 .disabled(!model.favoritesOnly && !model.selectedEntryHasFavorites)

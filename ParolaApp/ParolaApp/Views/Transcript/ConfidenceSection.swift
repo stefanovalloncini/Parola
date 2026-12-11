@@ -67,7 +67,7 @@ struct ConfidenceSection: View {
         } label: {
             HStack(spacing: DS.Spacing.tight) {
                 Text(Timecode.format(seg.start))
-                    .font(model.monospacedTimestamps ? DS.Font.mono : DS.Font.secondaryDigits)
+                    .font(model.settings.monospacedTimestamps ? DS.Font.mono : DS.Font.secondaryDigits)
                     .foregroundStyle(DS.Color.accentInk)
                     .frame(width: 50, alignment: .leading)
                 Text(seg.text)

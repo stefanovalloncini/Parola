@@ -1129,8 +1129,8 @@ struct TranscriptEditorPane: View {
             textColor: TranscriptTextConversion.nsColor(DS.Color.primaryText),
             labelFont: .systemFont(ofSize: textStep.scaled(13), weight: .medium),
             chapterFont: .systemFont(ofSize: textStep.scaled(20), weight: .semibold),
-            timeFont: model.monospacedTimestamps ? .monospacedSystemFont(ofSize: timeSize, weight: .regular) : .systemFont(ofSize: timeSize),
-            timestampsShown: model.transcriptTimestamps.shown
+            timeFont: model.settings.monospacedTimestamps ? .monospacedSystemFont(ofSize: timeSize, weight: .regular) : .systemFont(ofSize: timeSize),
+            timestampsShown: model.settings.transcriptTimestamps.shown
         )
     }
 
@@ -1140,7 +1140,7 @@ struct TranscriptEditorPane: View {
         return TranscriptEditorDecorInputs(
             favorites: host.favorites,
             chapters: host.chapters,
-            timestamps: model.transcriptTimestamps,
+            timestamps: model.settings.transcriptTimestamps,
             speakerColorIndices: host.speakerColorIndices,
             look: TranscriptEditorDecor.Look(
                 style: style,

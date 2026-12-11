@@ -44,7 +44,7 @@ struct ReadAloudVoiceDownloadTests {
 
         await model.awaitVoiceDownload()
         #expect(model.readAloud.pendingVoices.isEmpty)
-        #expect(model.readAloudVoices["en"] == supertonic)
+        #expect(model.settings.readAloudVoices["en"] == supertonic)
         await waitUntil { model.readAloud.item?.voice == supertonic }
         #expect(model.readAloud.activeEngine == .supertonic)
         await model.stopReading()
@@ -63,7 +63,7 @@ struct ReadAloudVoiceDownloadTests {
 
         #expect(model.readAloud.pendingVoices.isEmpty)
         #expect(model.voiceDownloads.failures["supertonic-3"] == .failed)
-        #expect(model.readAloudVoices.isEmpty)
+        #expect(model.settings.readAloudVoices.isEmpty)
         #expect(model.readAloud.item?.voice == .appleAutomatic)
         #expect(model.readAloud.state == .reading)
         await model.stopReading()
@@ -83,7 +83,7 @@ struct ReadAloudVoiceDownloadTests {
         #expect(model.readAloud.pendingVoices.isEmpty)
         #expect(model.voiceDownloads.failures["supertonic-3"] == .cancelled)
         #expect(!model.voiceDownloads.isBusy)
-        #expect(model.readAloudVoices.isEmpty)
+        #expect(model.settings.readAloudVoices.isEmpty)
     }
 
     @Test("a refusal for space shows as its own failure")
@@ -117,7 +117,7 @@ struct ReadAloudVoiceDownloadTests {
 
         #expect(model.readAloud.voicePrompt == nil)
         #expect(model.readAloud.item?.voice == supertonic)
-        #expect(model.readAloudVoices["ko"] == supertonic)
+        #expect(model.settings.readAloudVoices["ko"] == supertonic)
         await model.stopReading()
     }
 
@@ -248,7 +248,7 @@ struct ReadAloudVoiceDownloadTests {
 
         #expect(model.readAloud.appleInventory.installedPacks.contains(french.id))
         #expect(model.voiceDownloads.isTooSlow(french))
-        #expect(model.readAloudVoices.isEmpty)
+        #expect(model.settings.readAloudVoices.isEmpty)
         #expect(model.readAloud.pendingVoices.isEmpty)
 
         model.readAloud.mockVoice?.configureDownload(durationMs: 20, mode: .succeed, speedFactor: 0.5)
@@ -271,7 +271,7 @@ struct ReadAloudVoiceDownloadTests {
         model.downloadVoice(estelle, for: "fr")
         await model.awaitVoiceDownload()
 
-        #expect(model.readAloudVoices["fr"] == estelle)
+        #expect(model.settings.readAloudVoices["fr"] == estelle)
         #expect(!model.voiceDownloads.isTooSlow(VoiceCatalog.pocketPacks[5]))
     }
 

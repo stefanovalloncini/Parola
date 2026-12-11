@@ -576,26 +576,6 @@ final class AppModel {
     @ObservationIgnored var fileWorkProfile: VoicedProfile?
     var useStreaming: Bool = SettingKey.useStreaming.defaultBool { didSet { defaults.set(useStreaming, for: .useStreaming); if !isReloadingSettings { applyDictationModelChange() } } }
     var wordTimestamps: Bool = SettingKey.wordTimestamps.defaultBool { didSet { defaults.set(wordTimestamps, for: .wordTimestamps) } }
-    var readAloudRate: Double = SettingKey.readAloudRate.defaultDouble {
-        didSet {
-            guard ReadAloudController.speeds.contains(readAloudRate) else {
-                readAloudRate = 1
-                return
-            }
-            defaults.set(readAloudRate, for: .readAloudRate)
-            readAloud.setSpeed(readAloudRate)
-        }
-    }
-    var readAloudVoices: [String: VoiceID] = [:] {
-        didSet {
-            guard readAloudVoices != oldValue else { return }
-            if let json = ReadAloudVoices.encodeSaved(readAloudVoices) {
-                defaults.set(json, for: .readAloudVoices)
-            } else {
-                defaults.removeObject(for: .readAloudVoices)
-            }
-        }
-    }
     var karaokeHighlight: Bool = SettingKey.karaokeHighlight.defaultBool { didSet { defaults.set(karaokeHighlight, for: .karaokeHighlight) } }
     var seeksOnDoubleClick: Bool = SettingKey.seekOnDoubleClick.defaultBool { didSet { defaults.set(seeksOnDoubleClick, for: .seekOnDoubleClick) } }
     var initialPrompt: String = SettingKey.initialPrompt.defaultString { didSet { defaults.set(initialPrompt, for: .initialPrompt) } }
@@ -1765,21 +1745,6 @@ final class AppModel {
         DictationIndicatorStyle(rawValue: dictationIndicatorStyleRaw) ?? .nearField
     }
 
-    // MARK: - Customization
-
-    var appTheme: String = SettingKey.appTheme.defaultString { didSet { defaults.set(appTheme, for: .appTheme) } }  // "system" | "light" | "dark"
-    var monospacedTimestamps: Bool = SettingKey.monospacedTimestamps.defaultBool { didSet { defaults.set(monospacedTimestamps, for: .monospacedTimestamps) } }
-    var serifTranscript: Bool = SettingKey.serifTranscript.defaultBool { didSet { defaults.set(serifTranscript, for: .serifTranscript) } }
-    var showTranscriptTimestamps: Bool = SettingKey.showTranscriptTimestamps.defaultBool {
-        didSet { defaults.set(showTranscriptTimestamps, for: .showTranscriptTimestamps) }
-    }
-    var showTimestampMilliseconds: Bool = SettingKey.showTimestampMilliseconds.defaultBool {
-        didSet { defaults.set(showTimestampMilliseconds, for: .showTimestampMilliseconds) }
-    }
-    var transcriptTimestamps: TranscriptTimestamps {
-        TranscriptTimestamps(shown: showTranscriptTimestamps, milliseconds: showTimestampMilliseconds)
-    }
-
     var transcriptDisplayModeRaw: String = SettingKey.transcriptDisplayMode.defaultString {
         didSet {
             defaults.set(transcriptDisplayModeRaw, for: .transcriptDisplayMode)
@@ -1800,13 +1765,14 @@ final class AppModel {
     @ObservationIgnored lazy var launchAtLogin: LaunchAtLogin = activeSideEffects.contains(.launchAtLogin) ? .system() : .inMemory()
     @ObservationIgnored let features: FeatureSet
     @ObservationIgnored let introduction: IntroductionController
+    @ObservationIgnored let settings: UserSettings
     @ObservationIgnored let readAloud: ReadAloudController
     @ObservationIgnored let nowPlayingOwner: NowPlayingOwner
     @ObservationIgnored let voiceDownloads = VoiceDownloadBoard()
 
     /// The palette's keys only: Light and Dark are NSApp.appearance's, and need no repaint.
     private func themeKeySnapshot() -> [String] {
-        [appAccentRaw, String(themeIsCustom), themeCustomPaletteJSON]
+        [settings.appAccentRaw, String(settings.themeIsCustom), settings.themeCustomPaletteJSON]
     }
 
     /// Repaints the app if `change` moved the palette; a write that leaves it where it was costs no repaint.
@@ -1841,8 +1807,8 @@ final class AppModel {
         self.karaokeHighlight = defaults.bool(.karaokeHighlight)
         self.seeksOnDoubleClick = defaults.bool(.seekOnDoubleClick)
         let storedRate = defaults.double(.readAloudRate)
-        self.readAloudRate = ReadAloudController.speeds.contains(storedRate) ? storedRate : SettingKey.readAloudRate.defaultDouble
-        self.readAloudVoices = ReadAloudVoices.decodeSaved(defaults.string(forKey: SettingKey.readAloudVoices.rawValue))
+        self.settings.readAloudRate = ReadAloudController.speeds.contains(storedRate) ? storedRate : SettingKey.readAloudRate.defaultDouble
+        self.settings.readAloudVoices = ReadAloudVoices.decodeSaved(defaults.string(forKey: SettingKey.readAloudVoices.rawValue))
         self.voiceDownloads.setSpeeds(Self.storedVoiceSpeeds(in: defaults))
         self.initialPrompt = defaults.string(.initialPrompt)
         self.diarize = defaults.bool(.diarize)
@@ -1971,14 +1937,14 @@ final class AppModel {
         self.selectedModel = defaults.string(forKey: SettingKey.selectedModel.rawValue) ?? ModelCatalog.defaultModelID()
         self.selectedLanguageRaw = defaults.string(.selectedLanguageRaw)
         self.translate = defaults.bool(.translate)
-        self.appTheme = defaults.string(.appTheme)
-        self.monospacedTimestamps = defaults.bool(.monospacedTimestamps)
-        self.serifTranscript = defaults.bool(.serifTranscript)
-        self.showTranscriptTimestamps = defaults.bool(.showTranscriptTimestamps)
-        self.showTimestampMilliseconds = defaults.bool(.showTimestampMilliseconds)
-        self.appAccentRaw = Self.migratedAccentRaw(from: defaults)
-        self.themeIsCustom = defaults.bool(.themeIsCustom)
-        self.themeCustomPaletteJSON = defaults.string(.themeCustomPaletteJSON)
+        self.settings.appTheme = defaults.string(.appTheme)
+        self.settings.monospacedTimestamps = defaults.bool(.monospacedTimestamps)
+        self.settings.serifTranscript = defaults.bool(.serifTranscript)
+        self.settings.showTranscriptTimestamps = defaults.bool(.showTranscriptTimestamps)
+        self.settings.showTimestampMilliseconds = defaults.bool(.showTimestampMilliseconds)
+        self.settings.appAccentRaw = Self.migratedAccentRaw(from: defaults)
+        self.settings.themeIsCustom = defaults.bool(.themeIsCustom)
+        self.settings.themeCustomPaletteJSON = defaults.string(.themeCustomPaletteJSON)
         self.automationBridgeEnabled = defaults.bool(.automationBridgeEnabled)
         self.sparkleAutomatic = defaults.bool(.sparkleAutomatic)
         self.liveCaptionsTranslateTarget = CaptionTranslateTarget.migrated(from: defaults)
@@ -1993,6 +1959,13 @@ final class AppModel {
         self.lastRecordSource = RecordSource(rawValue: defaults.string(.lastRecordSource)) ?? .microphone
         self.queueSaveToFolder = UUID(uuidString: defaults.string(.queueSaveToFolder))
         introduction.reloadFromDefaults()
+    }
+
+    private func settingChanged(_ change: UserSettings.Change) {
+        switch change {
+        case .readAloudRate:
+            readAloud.setSpeed(settings.readAloudRate)
+        }
     }
 
     func reloadSettings() {
@@ -2048,7 +2021,6 @@ final class AppModel {
             store.pruneExportPresets(keeping: Set(exportPresets.map(\.id)))
         }
     }
-    var appAccentRaw: String = SettingKey.appAccentColor.defaultString { didSet { defaults.set(appAccentRaw, for: .appAccentColor) } }
 
     /// Every pre-Sage install wrote "slate" back on each launch, so nil-means-unset would never surface Sage; migrates that one value once, behind a flag a later explicit pick of Slate won't retrigger.
     private static func migratedAccentRaw(from defaults: UserDefaults) -> String {
@@ -2064,14 +2036,6 @@ final class AppModel {
         return ThemePreset.sage.rawValue
     }
 
-    var appAccent: AppAccent {
-        get { AppAccent(rawValue: appAccentRaw) ?? .defaultAccent }
-        set { appAccentRaw = newValue.rawValue }
-    }
-
-    var themeIsCustom: Bool = SettingKey.themeIsCustom.defaultBool { didSet { defaults.set(themeIsCustom, for: .themeIsCustom) } }
-    var themeCustomPaletteJSON: String = SettingKey.themeCustomPaletteJSON.defaultString { didSet { defaults.set(themeCustomPaletteJSON, for: .themeCustomPaletteJSON) } }
-
     /// Bumped on every theme change. The window root keys `.id` off it so the whole tree repaints —
     /// most leaf views read DS.Color.* statically and would not otherwise re-render on a palette swap.
     private(set) var themeRevision: Int = 0
@@ -2083,10 +2047,10 @@ final class AppModel {
     var editablePalette: ThemePalette { paletteDraft ?? DS.theme }
 
     var themeSelection: ThemeSelection {
-        if themeIsCustom, let palette = decodedCustomPalette() {
+        if settings.themeIsCustom, let palette = decodedCustomPalette() {
             return .custom(palette)
         }
-        return .preset(ThemePreset(rawValue: appAccentRaw) ?? .defaultPreset)
+        return .preset(ThemePreset(rawValue: settings.appAccentRaw) ?? .defaultPreset)
     }
 
     @discardableResult
@@ -2097,21 +2061,21 @@ final class AppModel {
     }
 
     func selectThemePreset(_ raw: String) {
-        appAccentRaw = raw
-        themeIsCustom = false
+        settings.appAccentRaw = raw
+        settings.themeIsCustom = false
         repaintTheme()
     }
 
     func applyCustomPalette(_ palette: ThemePalette) {
         guard let data = try? AppModel.sharedJSONEncoder.encode(palette),
               let json = String(data: data, encoding: .utf8) else { return }
-        themeCustomPaletteJSON = json
-        themeIsCustom = true
+        settings.themeCustomPaletteJSON = json
+        settings.themeIsCustom = true
         repaintTheme()
     }
 
     func resetToPresetTheme() {
-        themeIsCustom = false
+        settings.themeIsCustom = false
         repaintTheme()
     }
 
@@ -2119,7 +2083,7 @@ final class AppModel {
     /// saved decodes, so the caller can seed a fresh palette instead.
     func resumeCustomPalette() -> Bool {
         guard decodedCustomPalette() != nil else { return false }
-        themeIsCustom = true
+        settings.themeIsCustom = true
         repaintTheme()
         return true
     }
@@ -2128,8 +2092,8 @@ final class AppModel {
     func previewCustomPalette(_ palette: ThemePalette) {
         guard let data = try? AppModel.sharedJSONEncoder.encode(palette),
               let json = String(data: data, encoding: .utf8) else { return }
-        themeCustomPaletteJSON = json
-        themeIsCustom = true
+        settings.themeCustomPaletteJSON = json
+        settings.themeIsCustom = true
         paletteDraft = palette
         paletteDraftTask?.cancel()
         paletteDraftTask = Task { [weak self] in
@@ -2163,16 +2127,8 @@ final class AppModel {
     }
 
     private func decodedCustomPalette() -> ThemePalette? {
-        guard let data = themeCustomPaletteJSON.data(using: .utf8), !data.isEmpty else { return nil }
+        guard let data = settings.themeCustomPaletteJSON.data(using: .utf8), !data.isEmpty else { return nil }
         return try? JSONDecoder().decode(ThemePalette.self, from: data)
-    }
-
-    var preferredColorScheme: ColorScheme? {
-        switch appTheme {
-        case "light": return .light
-        case "dark": return .dark
-        default: return nil
-        }
     }
 
     var dictationCleanupPromptID: String = SettingKey.dictationCleanupPromptID.defaultString {
@@ -3368,6 +3324,7 @@ final class AppModel {
     init(bootstrap: AppBootstrap) {
         let defaults = bootstrap.defaults
         self.defaults = defaults
+        self.settings = UserSettings(defaults: defaults)
         self.mainSidebar = MainSidebar(defaults: defaults)
         let managed = ManagedConfiguration(storage: defaults)
         self.managedConfiguration = managed
@@ -3453,6 +3410,7 @@ final class AppModel {
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.
+        settings.reportChanges { [weak self] in self?.settingChanged($0) }
         isReloadingSettings = true
         readPersistedSettings()
         isReloadingSettings = false

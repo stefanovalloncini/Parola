@@ -107,7 +107,7 @@ struct ParolaApp: App {
                 .demoPlayback()
                 .tint(DS.Color.accent)
                 .environment(model)
-                .serifTranscript(model.serifTranscript)
+                .serifTranscript(model.settings.serifTranscript)
                 .transcriptTextStep(model.transcriptTextSizeStep)
                 .environment(liveCaptions)
                 .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
@@ -116,10 +116,10 @@ struct ParolaApp: App {
                 .onAppear {
                     model.liveCaptions = liveCaptions
                     appDelegate.bind(model: model)
-                    applyAppAppearance(model.appTheme)
+                    applyAppAppearance(model.settings.appTheme)
                     systemShortcuts.forEach { $0.bind(model) }
                 }
-                .onChange(of: model.appTheme) { _, newValue in
+                .onChange(of: model.settings.appTheme) { _, newValue in
                     applyAppAppearance(newValue)
                 }
         }
@@ -188,7 +188,7 @@ struct ParolaApp: App {
                 .environment(model)
                 .environment(liveCaptions)
                 .frame(minWidth: 880, idealWidth: 900, maxWidth: .infinity, minHeight: 600, idealHeight: 640, maxHeight: .infinity)
-                .preferredColorScheme(model.preferredColorScheme)
+                .preferredColorScheme(model.settings.preferredColorScheme)
                 .bindsMainWindowOpening(to: model)
                 .background(SettingsWindowMarker())
         }
@@ -199,9 +199,9 @@ struct ParolaApp: App {
                 .tipsWindow(model)
                 .tint(DS.Color.accent)
                 .environment(model)
-                .serifTranscript(model.serifTranscript)
+                .serifTranscript(model.settings.serifTranscript)
                 .transcriptTextStep(model.transcriptTextSizeStep)
-                .preferredColorScheme(model.preferredColorScheme)
+                .preferredColorScheme(model.settings.preferredColorScheme)
                 .bindsMainWindowOpening(to: model)
         }
         .defaultSize(width: 900, height: 640)
@@ -211,7 +211,7 @@ struct ParolaApp: App {
             AboutWindow()
                 .tint(DS.Color.accent)
                 .environment(model)
-                .preferredColorScheme(model.preferredColorScheme)
+                .preferredColorScheme(model.settings.preferredColorScheme)
                 .windowMinimizeBehavior(.disabled)
         }
         .windowStyle(.hiddenTitleBar)
@@ -224,7 +224,7 @@ struct ParolaApp: App {
             AcknowledgementsWindow()
                 .tint(DS.Color.accent)
                 .environment(model)
-                .preferredColorScheme(model.preferredColorScheme)
+                .preferredColorScheme(model.settings.preferredColorScheme)
         }
         .defaultSize(width: 620, height: 640)
         .restorationBehavior(.disabled)
@@ -235,7 +235,7 @@ struct ParolaApp: App {
             ShortcutsWindow()
                 .tint(DS.Color.accent)
                 .environment(model)
-                .preferredColorScheme(model.preferredColorScheme)
+                .preferredColorScheme(model.settings.preferredColorScheme)
         }
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
@@ -246,7 +246,7 @@ struct ParolaApp: App {
             AskLibraryWindow()
                 .tint(DS.Color.accent)
                 .environment(model)
-                .preferredColorScheme(model.preferredColorScheme)
+                .preferredColorScheme(model.settings.preferredColorScheme)
                 .bindsMainWindowOpening(to: model)
         }
         .defaultSize(width: 640, height: 620)
