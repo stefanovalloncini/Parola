@@ -6,20 +6,15 @@ struct DoneScreen: View {
     let onTryIt: () -> Void
 
     var body: some View {
-        OnboardingScreen(
-            headline: "onboarding.done.headline",
-            body: ["onboarding.done.body"],
-            primaryTitle: "onboarding.done.cta",
-            primaryAction: onFinish,
-            compactHero: true,
-            hero: { DoneHero(isActive: isActive) },
-            footer: {
-                VStack(alignment: .leading, spacing: DS.Spacing.medium) {
-                    TryItRow(action: onTryIt)
-                    RecordAnywhereSteps()
-                }
+        OnboardingScreen(primaryTitle: "onboarding.done.cta", primaryAction: onFinish) {
+            OnboardingHeader(headline: "onboarding.done.headline", lines: ["onboarding.done.body"], isActive: isActive)
+            VStack(alignment: .leading, spacing: DS.Spacing.medium) {
+                TryItRow(action: onTryIt)
+                RecordAnywhereSteps()
             }
-        )
+            .padding(.top, 24)
+            .onboardingEntrance(order: 2, isActive: isActive)
+        }
     }
 }
 
@@ -87,28 +82,5 @@ private struct RecordAnywhereSteps: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct DoneHero: View {
-    let isActive: Bool
-    @State private var bounced = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ZStack {
-            if isActive && !reduceMotion {
-                ConfettiBurstView()
-            }
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 88, weight: .regular))
-                .foregroundStyle(DS.Color.onAccent, DS.Color.accentFill)
-                .symbolEffect(.bounce, value: bounced)
-                .shadow(color: DS.Color.brand.opacity(0.3), radius: 24, x: 0, y: 8)
-        }
-        .accessibilityHidden(true)
-        .onChange(of: isActive) { _, active in
-            if active && !reduceMotion { bounced.toggle() }
-        }
     }
 }

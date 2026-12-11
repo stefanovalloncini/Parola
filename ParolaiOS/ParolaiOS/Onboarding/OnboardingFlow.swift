@@ -8,11 +8,16 @@ struct OnboardingFlow: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let isWide = OnboardingLayout.isWide(width: geometry.size.width)
             ZStack(alignment: .top) {
                 pages(width: geometry.size.width)
 
                 OnboardingTopBar(step: $step)
+                    .frame(width: OnboardingLayout.columnWidth(for: geometry.size.width))
                     .padding(.top, OnboardingTopBar.topPadding)
+            }
+            .transformEnvironment(\.dynamicTypeSize) { size in
+                if isWide { size = size.oneStepLarger }
             }
         }
         .background { OnboardingBackground().ignoresSafeArea() }

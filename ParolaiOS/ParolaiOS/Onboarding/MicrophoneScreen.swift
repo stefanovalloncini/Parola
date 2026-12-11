@@ -9,24 +9,25 @@ struct MicrophoneScreen: View {
     @State private var showsSettingsNote = false
 
     var body: some View {
-        OnboardingScreen(
-            headline: "onboarding.mic.headline",
-            body: [
-                "onboarding.mic.body",
-                "onboarding.mic.privacy"
-            ],
-            primaryTitle: "onboarding.cta.continue",
-            primaryAction: { Task { await next() } },
-            hero: { MicRippleView(isActive: isActive) },
-            footer: {
-                if showsSettingsNote {
-                    Label("onboarding.mic.denied", systemImage: "mic.slash")
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(DS.Color.accentInk)
-                        .transition(.opacity)
-                }
+        OnboardingScreen(primaryTitle: "onboarding.cta.continue", primaryAction: { Task { await next() } }) {
+            OnboardingHeader(
+                headline: "onboarding.mic.headline",
+                lines: ["onboarding.mic.body", "onboarding.mic.privacy"],
+                isActive: isActive
+            )
+            if showsSettingsNote {
+                Label("onboarding.mic.denied", systemImage: "mic.slash")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(DS.Color.accentInk)
+                    .padding(.top, 16)
+                    .transition(.opacity)
             }
-        )
+            MicRippleView(isActive: isActive)
+                .frame(maxWidth: .infinity)
+                .frame(height: 240)
+                .padding(.top, 20)
+                .onboardingEntrance(order: 2, isActive: isActive)
+        }
         .animation(.smooth, value: showsSettingsNote)
     }
 

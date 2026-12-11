@@ -15,7 +15,6 @@ struct OnboardingTopBar: View {
             Spacer(minLength: 0)
             skipButton
         }
-        .padding(.horizontal, 20)
         .frame(height: Self.height)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
@@ -29,7 +28,7 @@ struct OnboardingTopBar: View {
                 Image(systemName: "chevron.left")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 44, height: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(Text("Back", bundle: .main))
@@ -47,7 +46,7 @@ struct OnboardingTopBar: View {
                 Text("Skip")
                     .font(.body)
                     .foregroundStyle(DS.Color.accentInk)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(Text("Skip"))

@@ -9,43 +9,21 @@ struct LanguagePickScreen: View {
 
     var body: some View {
         @Bindable var settings = model.settings
-        return OnboardingScreen(
-            headline: "onboarding.language.headline",
-            body: ["onboarding.language.subhead"],
-            primaryTitle: "onboarding.cta.continue",
-            primaryAction: onContinue,
-            hero: { RotatingGlobeView(isActive: isActive) },
-            footer: {
-                Button {
-                    showingFullList = true
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "globe")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(DS.Color.accentInk)
-                        Text(LanguageCatalog.label(for: settings.language))
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 14)
-                    .padding(.horizontal, 16)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color(.secondarySystemBackground))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(DS.Color.brand.opacity(0.18), lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 8)
-            }
-        )
+        return OnboardingScreen(primaryTitle: "onboarding.cta.continue", primaryAction: onContinue) {
+            OnboardingHeader(
+                headline: "onboarding.language.headline",
+                lines: ["onboarding.language.subhead"],
+                isActive: isActive
+            )
+            languageRow(settings.language)
+                .padding(.top, 24)
+                .onboardingEntrance(order: 2, isActive: isActive)
+            RotatingGlobeView(isActive: isActive)
+                .frame(maxWidth: .infinity)
+                .frame(height: 210)
+                .padding(.top, 28)
+                .onboardingEntrance(order: 3, isActive: isActive)
+        }
         .sheet(isPresented: $showingFullList) {
             NavigationStack {
                 LanguagePicker(selection: $settings.language, compact: false)
@@ -62,5 +40,26 @@ struct LanguagePickScreen: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
+    }
+
+    private func languageRow(_ language: String?) -> some View {
+        Button {
+            showingFullList = true
+        } label: {
+            HStack(spacing: 12) {
+                OnboardingIconChip(symbol: "globe")
+                Text(LanguageCatalog.label(for: language))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 14)
+            .onboardingCard()
+        }
+        .buttonStyle(.plain)
     }
 }

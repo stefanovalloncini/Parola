@@ -19,18 +19,22 @@ struct ModelPickScreen: View {
     }
 
     var body: some View {
-        OnboardingScreen(
-            headline: "onboarding.model.headline",
-            body: ["onboarding.model.subhead"],
-            primaryTitle: "onboarding.cta.continue",
-            primaryAction: confirm,
-            hero: { modelGroups },
-            footer: {
-                Text("onboarding.model.footer")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        )
+        OnboardingScreen(primaryTitle: "onboarding.cta.continue", primaryAction: confirm) {
+            OnboardingHeader(
+                headline: "onboarding.model.headline",
+                lines: ["onboarding.model.subhead"],
+                isActive: isActive
+            )
+            modelGroups
+                .frame(height: 320)
+                .padding(.top, 20)
+                .onboardingEntrance(order: 2, isActive: isActive)
+            Text("onboarding.model.footer")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .onboardingEntrance(order: 3, isActive: isActive)
+        }
     }
 
     private var modelGroups: some View {

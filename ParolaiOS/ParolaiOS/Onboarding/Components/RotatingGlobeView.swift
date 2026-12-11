@@ -2,14 +2,14 @@ import SwiftUI
 
 struct RotatingGlobeView: View {
     var isActive: Bool = true
-    @State private var animateColor = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let greetings: [Greeting] = [
-        Greeting(text: "ciao", offsetX: -110, offsetY: -60, phase: 0),
-        Greeting(text: "hello", offsetX: 110, offsetY: -40, phase: 1.3),
-        Greeting(text: "hola", offsetX: -90, offsetY: 80, phase: 2.6),
-        Greeting(text: "salut", offsetX: 90, offsetY: 90, phase: 3.9)
+        Greeting(text: "ciao", offsetX: -112, offsetY: -58, phase: 0),
+        Greeting(text: "hello", offsetX: 108, offsetY: -66, phase: 1.3),
+        Greeting(text: "hola", offsetX: -124, offsetY: 30, phase: 2.6),
+        Greeting(text: "salut", offsetX: 116, offsetY: 26, phase: 3.9),
+        Greeting(text: "hallo", offsetX: -6, offsetY: 92, phase: 5.2)
     ]
 
     var body: some View {
@@ -18,7 +18,6 @@ struct RotatingGlobeView: View {
             content(time: t)
         }
         .accessibilityHidden(true)
-        .onAppear { if !reduceMotion { animateColor = true } }
     }
 
     @ViewBuilder
@@ -29,25 +28,24 @@ struct RotatingGlobeView: View {
             }
 
             Image(systemName: "globe")
-                .font(.system(size: 110, weight: .light))
+                .font(.system(size: 76, weight: .light))
                 .foregroundStyle(DS.Color.brand)
-                .symbolEffect(.variableColor.iterative.reversing, options: .repeating, value: animateColor)
-                .shadow(color: DS.Color.brand.opacity(0.2), radius: 18, x: 0, y: 6)
+                .shadow(color: DS.Color.brand.opacity(0.2), radius: 14, x: 0, y: 5)
         }
     }
 
     private func greetingBubble(_ greeting: Greeting, time: TimeInterval) -> some View {
-        let floatY = CGFloat(sin(time * 0.9 + greeting.phase) * 6)
-        return Text(greeting.text)
-            .font(.body.weight(.medium))
+        let floatY = CGFloat(sin(time * 0.9 + greeting.phase) * 5)
+        return Text(verbatim: greeting.text)
+            .font(.subheadline.weight(.medium))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(
-                Capsule().fill(Color(.tertiarySystemBackground))
+                Capsule().fill(Color(.secondarySystemGroupedBackground))
             )
             .overlay(
-                Capsule().stroke(DS.Color.brand.opacity(0.18), lineWidth: 0.5)
+                Capsule().stroke(DS.Color.brand.opacity(0.22), lineWidth: 0.5)
             )
             .offset(x: greeting.offsetX, y: greeting.offsetY + floatY)
     }
