@@ -351,16 +351,16 @@ extension SettingKey {
         case .pauseHotkeyEnabled, .markerHotkeyEnabled, .muteHotkeyEnabled: .bool(false, .pane(.shortcuts))
         case .pauseHotkeyKeyCode, .markerHotkeyKeyCode, .muteHotkeyKeyCode: .int(SystemShortcut.noKey, .pane(.shortcuts))
         case .pauseHotkeyModifiers, .markerHotkeyModifiers, .muteHotkeyModifiers: .int(0, .pane(.shortcuts))
-        case .dictationEnabled: .bool(false, .pane(.dictation)) { $0.dictationEnabled = try $1.settingBool() }
-        case .dictationModeRaw: .string(DictationMode.pushToTalk.rawValue, .pane(.dictation)) { $0.dictationModeRaw = try $1.settingChoice(DictationMode.self).rawValue }
-        case .dictationModel: .string("", .pane(.dictation)) { $0.dictationModelRaw = try $1.settingString() }
+        case .dictationEnabled: .bool(false, .pane(.dictation)) { $0.settings.dictationEnabled = try $1.settingBool() }
+        case .dictationModeRaw: .string(DictationMode.pushToTalk.rawValue, .pane(.dictation)) { $0.settings.dictationModeRaw = try $1.settingChoice(DictationMode.self).rawValue }
+        case .dictationModel: .string("", .pane(.dictation)) { $0.settings.dictationModelRaw = try $1.settingString() }
         case .dictationKeyCode: .int(54, .pane(.dictation, also: .shortcuts)) { model, value in
             let code = try value.settingInt()
             guard (0...Int(UInt16.max)).contains(code) else {
                 throw AutomationError.invalidArgs(field: "value", reason: "must be a key code from 0 to \(UInt16.max)")
             }
             model.defaults.set(code, for: .dictationKeyCode)
-            model.dictationKeyCode = code
+            model.settings.dictationKeyCode = code
         }
         case .dictationKeyModifiers: .int(0, .pane(.dictation, also: .shortcuts))
         case .dictationMouseButton: .int(0, .pane(.shortcuts))
@@ -369,18 +369,18 @@ extension SettingKey {
         case .dictationEditKeyCode: .int(DictationEditTrigger.noKey, .pane(.shortcuts))
         case .dictationEditKeyModifiers: .int(0, .pane(.shortcuts))
         case .dictationIndicatorStyleRaw:
-            .string(DictationIndicatorStyle.nearField.rawValue, .pane(.dictation)) { $0.dictationIndicatorStyleRaw = try $1.settingChoice(DictationIndicatorStyle.self).rawValue }
-        case .dictationCleanupPromptID: .string("", .pane(.dictation)) { $0.dictationCleanupPromptID = try $1.settingString() }
+            .string(DictationIndicatorStyle.nearField.rawValue, .pane(.dictation)) { $0.settings.dictationIndicatorStyleRaw = try $1.settingChoice(DictationIndicatorStyle.self).rawValue }
+        case .dictationCleanupPromptID: .string("", .pane(.dictation)) { $0.settings.dictationCleanupPromptID = try $1.settingString() }
         case .dictationPerAppOverridesJSON:
-            .string("{}", .pane(.dictation), survives: true) { $0.dictationPerAppOverridesJSON = try $1.settingString() }
+            .string("{}", .pane(.dictation), survives: true) { $0.settings.dictationPerAppOverridesJSON = try $1.settingString() }
         case .dictationHudOpacity: .double(1, .pane(.dictation))
         case .dictationStripSelfCorrections: .bool(false, .pane(.dictation))
         case .dictationSpokenPunctuation:
-            .string("", .pane(.dictation)) { $0.dictationSpokenPunctuationRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
+            .string("", .pane(.dictation)) { $0.settings.dictationSpokenPunctuationRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
         case .dictationPasteDelayMs: .int(0, .pane(.dictation))
         case .dictationMatchesKeyboardLanguage:
-            .bool(false, .pane(.dictation)) { $0.dictationMatchesKeyboardLanguage = try $1.settingBool() }
-        case .dictationSounds: .bool(false, .pane(.dictation)) { $0.dictationSounds = try $1.settingBool() }
+            .bool(false, .pane(.dictation)) { $0.settings.dictationMatchesKeyboardLanguage = try $1.settingBool() }
+        case .dictationSounds: .bool(false, .pane(.dictation)) { $0.settings.dictationSounds = try $1.settingBool() }
         case .dictationPressesReturn: .bool(false, .pane(.dictation))
         case .dictationEndWordSends: .bool(false, .pane(.dictation))
         case .dictationContextSelection: .bool(false, .pane(.dictation))
@@ -388,12 +388,12 @@ extension SettingKey {
         case .dictationContextScreen: .bool(false, .pane(.dictation))
         case .dictationContextField: .bool(true, .pane(.dictation))
         case .dictationContextFieldOnline: .bool(false, .pane(.dictation))
-        case .dictationHistoryEnabled: .bool(true, .pane(.dictation)) { $0.dictationHistoryEnabled = try $1.settingBool() }
+        case .dictationHistoryEnabled: .bool(true, .pane(.dictation)) { $0.settings.dictationHistoryEnabled = try $1.settingBool() }
         case .dictationHistoryRetentionRaw:
             .string(DictationHistoryRetention.thirtyDays.rawValue, .pane(.dictation)) {
-                $0.dictationHistoryRetentionRaw = try $1.settingChoice(DictationHistoryRetention.self).rawValue
+                $0.settings.dictationHistoryRetentionRaw = try $1.settingChoice(DictationHistoryRetention.self).rawValue
             }
-        case .dictationHistoryKeepsAudio: .bool(true, .pane(.dictation)) { $0.dictationHistoryKeepsAudio = try $1.settingBool() }
+        case .dictationHistoryKeepsAudio: .bool(true, .pane(.dictation)) { $0.settings.dictationHistoryKeepsAudio = try $1.settingBool() }
         case .libraryShortcuts: .owner(.pane(.shortcuts))
         case .shortcutsInSidebar: .bool(true, .pane(.shortcuts))
         case .shortcutsOnLibraryPage: .string(LibraryPageShortcuts.whenSidebarHidden.rawValue, .pane(.shortcuts))

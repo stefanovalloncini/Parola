@@ -183,7 +183,7 @@ struct SettingsCommandsTests {
         }
         withExtendedLifetime(server) {}
 
-        #expect(model.dictationKeyCode == 54)
+        #expect(model.settings.dictationKeyCode == 54)
         #expect(model.settings.appVisibilityMode == .dockAndMenuBar)
         #expect(model.settings.readAloudRate == 1)
         #expect(model.settings.automationBridgeEnabled == AppModel.defaultBridgeEnabled)
@@ -219,7 +219,7 @@ struct SettingsCommandsTests {
         _ = try await run(commands, "setSetting", ["key": .string("dictationKeyCode"), "value": .double(97)], context)
         withExtendedLifetime(server) {}
 
-        #expect(model.dictationKeyCode == 97)
+        #expect(model.settings.dictationKeyCode == 97)
         #expect(model.defaults.integer(forKey: "dictationKeyCode") == 97)
     }
 

@@ -6,8 +6,8 @@ struct ShortcutsPane: View {
 
     private var shortcutNeedsAccessibility: Bool {
         let health = CarbonHotkeyRegistry.shared.health
-        let dictation = health.refusal(keyCode: model.dictationKeyCode, modifiers: model.dictationModifierFlags)
-            ?? health.refusal(keyCode: model.dictationEditKeyCode, modifiers: model.dictationEditModifierFlags)
+        let dictation = health.refusal(keyCode: model.settings.dictationKeyCode, modifiers: model.settings.dictationModifierFlags)
+            ?? health.refusal(keyCode: model.settings.dictationEditKeyCode, modifiers: model.settings.dictationEditModifierFlags)
         let system = SystemShortcut.allCases.contains { shortcut in
             let setting = shortcut.setting(in: model)
             return setting.enabled && health.refusal(keyCode: setting.keyCode, modifiers: setting.modifiers)?.needsAccessibility == true
@@ -22,7 +22,7 @@ struct ShortcutsPane: View {
     }
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             ShortcutButtonsSection()
             SettingsSection("Anywhere on your Mac") {
@@ -30,8 +30,8 @@ struct ShortcutsPane: View {
                     SettingRow("Dictation shortcut",
                                description: "Starts dictation from any app. The Dictation pane shows the same shortcut.") {
                         HotkeyRecorder(
-                            keyCode: $model.dictationKeyCode,
-                            modifierRawValue: $model.dictationKeyModifiers,
+                            keyCode: $settings.dictationKeyCode,
+                            modifierRawValue: $settings.dictationKeyModifiers,
                             allowsLoneModifier: true,
                             otherShortcuts: model.storedShortcuts(besides: nil),
                             checksShiftedCombination: true,
@@ -42,7 +42,7 @@ struct ShortcutsPane: View {
                     SettingRow("Dictation mouse button",
                                description: "Click, then press a mouse button other than the left and right ones. It starts dictation the way the shortcut does.") {
                         MouseButtonRecorder(
-                            buttonNumber: $model.dictationMouseButton,
+                            buttonNumber: $settings.dictationMouseButton,
                             onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                         )
                     }
@@ -50,12 +50,12 @@ struct ShortcutsPane: View {
                     SettingRow("Cancel dictation key",
                                description: "Stops a dictation and drops what it heard, in any app. Escape until you record another key.") {
                         HotkeyRecorder(
-                            keyCode: $model.dictationCancelKeyCode,
-                            modifierRawValue: $model.dictationCancelKeyModifiers,
+                            keyCode: $settings.dictationCancelKeyCode,
+                            modifierRawValue: $settings.dictationCancelKeyModifiers,
                             acceptsAnyKey: true,
                             otherShortcuts: [StoredShortcut(
                                 name: String(localized: "Dictation shortcut"),
-                                keyCode: model.dictationKeyCode, modifiers: model.dictationModifierFlags
+                                keyCode: model.settings.dictationKeyCode, modifiers: model.settings.dictationModifierFlags
                             )],
                             onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                         )
@@ -119,18 +119,18 @@ private struct EditByVoiceRow: View {
     private func others(editTitle: String) -> [StoredShortcut] {
         var others = model.storedShortcuts(besides: nil).filter { $0.name != editTitle }
         others.append(StoredShortcut(
-            name: String(localized: "Dictation shortcut"), keyCode: model.dictationKeyCode, modifiers: model.dictationModifierFlags
+            name: String(localized: "Dictation shortcut"), keyCode: model.settings.dictationKeyCode, modifiers: model.settings.dictationModifierFlags
         ))
-        if let shifted = DictationEditTrigger.shiftedCombination(keyCode: model.dictationKeyCode, modifiers: model.dictationModifierFlags) {
-            others.append(StoredShortcut(name: editTitle, keyCode: model.dictationKeyCode, modifiers: shifted))
+        if let shifted = DictationEditTrigger.shiftedCombination(keyCode: model.settings.dictationKeyCode, modifiers: model.settings.dictationModifierFlags) {
+            others.append(StoredShortcut(name: editTitle, keyCode: model.settings.dictationKeyCode, modifiers: shifted))
         }
         return others
     }
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         let editTitle = String(localized: "Edit by voice")
-        let shiftEdits = DictationEditTrigger.shiftEdits(dictationModifiers: model.dictationModifierFlags)
+        let shiftEdits = DictationEditTrigger.shiftEdits(dictationModifiers: model.settings.dictationModifierFlags)
         SettingRow(
             "Edit by voice",
             descriptionVerbatim: shiftEdits
@@ -139,15 +139,15 @@ private struct EditByVoiceRow: View {
         ) {
             HStack(spacing: 6) {
                 HotkeyRecorder(
-                    keyCode: $model.dictationEditKeyCode,
-                    modifierRawValue: $model.dictationEditKeyModifiers,
+                    keyCode: $settings.dictationEditKeyCode,
+                    modifierRawValue: $settings.dictationEditKeyModifiers,
                     otherShortcuts: others(editTitle: editTitle),
                     onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                 )
-                if model.dictationEditKeyCode != DictationEditTrigger.noKey {
+                if model.settings.dictationEditKeyCode != DictationEditTrigger.noKey {
                     Button {
-                        model.dictationEditKeyModifiers = 0
-                        model.dictationEditKeyCode = DictationEditTrigger.noKey
+                        model.settings.dictationEditKeyModifiers = 0
+                        model.settings.dictationEditKeyCode = DictationEditTrigger.noKey
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                     }
@@ -169,16 +169,16 @@ private struct SystemShortcutControl: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return HStack(spacing: 8) {
-            Toggle("", isOn: $model[dynamicMember: shortcut.enabledPath]).labelsHidden()
+            Toggle("", isOn: $settings[dynamicMember: shortcut.enabledPath]).labelsHidden()
                 .axLeaf(switchLeaf)
             HotkeyRecorder(
-                keyCode: $model[dynamicMember: shortcut.keyCodePath],
-                modifierRawValue: $model[dynamicMember: shortcut.modifiersPath],
+                keyCode: $settings[dynamicMember: shortcut.keyCodePath],
+                modifierRawValue: $settings[dynamicMember: shortcut.modifiersPath],
                 otherShortcuts: model.storedShortcuts(besides: shortcut)
             )
-            .disabled(!model[keyPath: shortcut.enabledPath])
+            .disabled(!settings[keyPath: shortcut.enabledPath])
         }
     }
 }

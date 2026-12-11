@@ -91,7 +91,7 @@ extension TranscriberMockSuites {
         @Test("a take whose audio wasn't kept offers no Try Again")
         func noAudioNoTryAgain() async {
             let model = makeRecordingModel("dictation-retry-no-audio")
-            model.dictationHistoryKeepsAudio = false
+            model.settings.dictationHistoryKeepsAudio = false
             let report = DictationTakeReport(
                 endedAt: Date(), duration: 1, target: nil, rawText: "", finalText: "", outcome: .notInserted(reason: failure),
                 details: DictationTakeDetails()

@@ -125,11 +125,11 @@ final class MenuBarController: NSObject {
         withObservationTracking {
             _ = model.showMenuBarExtra
             _ = model.libraryVersion
-            _ = model.dictationEnabled
+            _ = model.settings.dictationEnabled
             _ = model.dictationState
             _ = model.dictationController.lastOutcome
             _ = model.dictationHistory.revision
-            _ = model.dictationHistoryEnabled
+            _ = model.settings.dictationHistoryEnabled
             _ = model.libraryEntries
             _ = model.inputDeviceUID
             _ = model.readAloud.state
@@ -151,7 +151,7 @@ final class MenuBarController: NSObject {
     }
 
     static func snapshot(for model: AppModel, mode: Mode? = nil) -> MenuSnapshot {
-        let mode = mode ?? Mode(showExtra: model.showMenuBarExtra, dictationEnabled: model.dictationEnabled, features: model.features)
+        let mode = mode ?? Mode(showExtra: model.showMenuBarExtra, dictationEnabled: model.settings.dictationEnabled, features: model.features)
         var snapshot = MenuSnapshot(
             mode: mode,
             dictateTitle: dictationMenuItem(for: model.dictationState).title,
@@ -160,7 +160,7 @@ final class MenuBarController: NSObject {
             showsSystemAudio: model.features.isEnabled(.meetings)
         )
         snapshot.reading = reading(of: model)
-        snapshot.showsDictationMenu = snapshot.showsDictation && model.dictationEnabled
+        snapshot.showsDictationMenu = snapshot.showsDictation && model.settings.dictationEnabled
         snapshot.showsRecentDictations = snapshot.showsDictation && model.dictationHistoryIsOn
         if snapshot.showsRecentDictations {
             snapshot.recentDictations = model.dictationHistory.visibleRecords().lazy.filter(\.hasText).prefix(10).map(Self.recentItem)
@@ -338,7 +338,7 @@ final class MenuBarController: NSObject {
             button.setAccessibilityValue(nil)
             return
         }
-        let dictationEnabled = model.dictationEnabled && model.features.isEnabled(.dictation)
+        let dictationEnabled = model.settings.dictationEnabled && model.features.isEnabled(.dictation)
         let icon = Icon(
             symbol: Self.symbolName(
                 dictationEnabled: dictationEnabled, state: model.dictationState, onClipboard: model.dictationController.failureIsOnClipboard

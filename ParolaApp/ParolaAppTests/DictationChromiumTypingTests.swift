@@ -12,7 +12,7 @@ struct DictationChromiumTypingTests {
 
     private func makeModel() -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-chromium"))
-        model.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationPerAppOverridesJSON = "{}"
         return model
     }
 

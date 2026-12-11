@@ -42,10 +42,10 @@ struct TakeShortcutTests {
         }
         let stored = model.storedShortcuts(besides: nil).map(\.keyCode)
         #expect(!stored.contains(SystemShortcut.noKey), "no recorder clashes with a key nobody set")
-        model.muteHotkeyEnabled = true
+        model.settings.muteHotkeyEnabled = true
         #expect(!model.systemWideShortcutEntries().map(\.label).contains("Mute or Unmute Microphone"), "switched on but with no key, it lists nothing")
-        model.muteHotkeyKeyCode = 46
-        model.muteHotkeyModifiers = Int(NSEvent.ModifierFlags([.control, .option]).rawValue)
+        model.settings.muteHotkeyKeyCode = 46
+        model.settings.muteHotkeyModifiers = Int(NSEvent.ModifierFlags([.control, .option]).rawValue)
         let entry = model.systemWideShortcutEntries().first { $0.label == "Mute or Unmute Microphone" }
         #expect(entry?.keys == "⌃⌥M")
     }
@@ -55,9 +55,9 @@ struct TakeShortcutTests {
         let model = makeModel("take-shortcuts-register")
         let flags = Int(NSEvent.ModifierFlags([.control, .option]).rawValue)
         for (offset, shortcut) in Self.takeShortcuts.enumerated() {
-            model[keyPath: shortcut.enabledPath] = true
-            model[keyPath: shortcut.keyCodePath] = 35 + offset
-            model[keyPath: shortcut.modifiersPath] = flags
+            model.settings[keyPath: shortcut.enabledPath] = true
+            model.settings[keyPath: shortcut.keyCodePath] = 35 + offset
+            model.settings[keyPath: shortcut.modifiersPath] = flags
         }
         let controllers = bound(model)
         await settle()
@@ -78,7 +78,7 @@ struct TakeShortcutTests {
     @Test("a take shortcut switched on with no key holds nothing, even during a take")
     func switchedOnWithoutAKeyHoldsNothing() async throws {
         let model = makeModel("take-shortcuts-no-key")
-        model.pauseHotkeyEnabled = true
+        model.settings.pauseHotkeyEnabled = true
         let controllers = bound(model)
         try await startMeteredTake(model)
         await settle()

@@ -36,7 +36,7 @@ struct ScratchpadSaveToHistoryTests {
     func savesNothing() {
         let model = makeModel()
         #expect(model.saveScratchpadToHistory(" \n ") == nil)
-        model.dictationHistoryEnabled = false
+        model.settings.dictationHistoryEnabled = false
         #expect(!model.canSaveScratchpadToHistory)
         #expect(model.saveScratchpadToHistory("Notes") == nil)
         #expect(model.dictationHistory.records.isEmpty)

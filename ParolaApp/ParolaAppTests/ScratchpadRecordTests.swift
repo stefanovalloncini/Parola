@@ -29,8 +29,8 @@ struct ScratchpadRecordTests {
     @Test("Record and Copy dictates into the Scratchpad and copies the take; the next press goes to the app as before", .timeLimit(.minutes(1)))
     func recordsIntoTheScratchpad() async {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("scratchpad-record"))
-        model.dictationPerAppOverridesJSON = "{}"
-        model.dictationModelRaw = "openai_whisper-tiny"
+        model.settings.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationModelRaw = "openai_whisper-tiny"
         model.useStreaming = false
         let scratchpad = ScratchpadController(autosaveName: nil)
         scratchpad.pasteboard = NSPasteboard(name: NSPasteboard.Name("app.parola.test.scratchpad.\(UUID().uuidString)"))
@@ -46,7 +46,7 @@ struct ScratchpadRecordTests {
         defer { model.abortDictation() }
 
         scratchpad.toggleRecording()
-        #expect(model.dictationEnabled)
+        #expect(model.settings.dictationEnabled)
         await waitUntil { controller.state == .listening }
         #expect(scratchpad.isRecording)
         scratchpad.toggleRecording()

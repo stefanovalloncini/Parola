@@ -35,7 +35,7 @@ extension ParolaAutomationServer {
                     case "dictation.stop":
                         ctx.model.stopDictationFromIntent()
                     case "dictation.toggle":
-                        if ctx.model.dictationEnabled {
+                        if ctx.model.settings.dictationEnabled {
                             ctx.model.stopDictationFromIntent()
                         } else {
                             ctx.model.startDictationFromIntent()

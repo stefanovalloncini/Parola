@@ -876,7 +876,7 @@ final class DictationController {
 
     /// Every sound arms the mute, since one take's finish can play while the next take is already capturing.
     func playSound(_ sound: DictationSound) {
-        guard let model = appModel, model.dictationSounds, let play = model.dictationSoundPlayer else { return }
+        guard let model = appModel, model.settings.dictationSounds, let play = model.dictationSoundPlayer else { return }
         let started = ContinuousClock.now
         let length = play(sound)
         captureMute.mute(for: min(.seconds(length), Self.soundMuteCap), from: started)

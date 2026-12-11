@@ -195,7 +195,7 @@ extension ParolaAutomationServer {
                             [
                                 "state": .string("\(ctx.model.dictationState)"),
                                 "running": .bool(ctx.model.dictationController.isRunning),
-                                "dictationEnabled": .bool(ctx.model.dictationEnabled),
+                                "dictationEnabled": .bool(ctx.model.settings.dictationEnabled),
                             ]
                         },
                         predicate: {

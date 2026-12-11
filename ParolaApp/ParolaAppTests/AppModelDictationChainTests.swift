@@ -10,7 +10,7 @@ import ParolaTestSupport
 struct AppModelDictationChainTests {
     private func makeModel() -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-chain"))
-        model.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationPerAppOverridesJSON = "{}"
         return model
     }
 

@@ -67,12 +67,12 @@ struct DictationHiddenIndicatorTests {
 
         let defaults = temporaryDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("hidden-indicator"))
-        model.dictationIndicatorStyleRaw = hidden.rawValue
+        model.settings.dictationIndicatorStyleRaw = hidden.rawValue
         #expect(model.dictationController.indicatorStyle == hidden)
-        #expect(AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("hidden-indicator-2")).dictationIndicatorStyle == hidden)
+        #expect(AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("hidden-indicator-2")).settings.dictationIndicatorStyle == hidden)
         #expect(SettingsExportService.exportPayload(defaults: defaults)["dictationIndicatorStyleRaw"] as? String == "hidden")
 
         defaults.set("sparkles", forKey: "dictationIndicatorStyleRaw")
-        #expect(AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("hidden-indicator-3")).dictationIndicatorStyle == .nearField)
+        #expect(AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("hidden-indicator-3")).settings.dictationIndicatorStyle == .nearField)
     }
 }

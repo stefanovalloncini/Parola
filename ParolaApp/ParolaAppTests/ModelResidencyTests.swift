@@ -156,7 +156,7 @@ struct ModelResidencyTests {
 
     private func makeModel() -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("residency"))
-        model.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationPerAppOverridesJSON = "{}"
         return model
     }
 
@@ -196,7 +196,7 @@ struct ModelResidencyTests {
         let rig = makeRig()
         let model = rig.model
         model.dictationController.recorderFactory = { [log = rig.log] _ in ListeningRecorder(log: log) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         await model.dictationController.monitorWork?.value
         model.dictationController.simulatePress()
         await waitUntil { model.dictationState == .listening }
@@ -215,7 +215,7 @@ struct ModelResidencyTests {
         model.useStreaming = false
         model.dictationController.recorderFactory = { [log = rig.log] _ in ListeningRecorder(log: log) }
 
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         await model.dictationController.monitorWork?.value
 
         #expect(rig.log.events == ["release"])
@@ -273,11 +273,11 @@ struct ModelResidencyTests {
         model.modelResidency.isInstalled = { _ in true }
         await model.pinModel(Self.turbo)
         model.useStreaming = true
-        model.dictationModeRaw = mode.rawValue
+        model.settings.dictationModeRaw = mode.rawValue
         controller.hotkeyFactory = { _, _ in key }
         controller.recorderFactory = { _ in recorder }
         controller.inserterFactory = { CapturingTextInserter(store: pasted) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         await controller.monitorWork?.value
         model.modelResidency.requestWarm(Self.turbo, start: true)
         return rig
@@ -605,12 +605,12 @@ struct ModelResidencyTests {
         await model.pinModel("openai_whisper-tiny")
         model.modelResidency.isInstalled = { _ in true }
         model.dictationController.recorderFactory = { [log = rig.log] _ in ListeningRecorder(log: log) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         await model.dictationController.monitorWork?.value
         rig.log.clear()
 
-        model.dictationEnabled = false
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = false
+        model.settings.dictationEnabled = true
         await model.dictationController.monitorWork?.value
 
         #expect(!rig.log.events.contains("release"), "the release was queued before the arm that wants the model")
@@ -623,7 +623,7 @@ struct ModelResidencyTests {
         let rig = makeRig(dictationLoaded: "fallback-model", dictationBusy: true)
         let model = rig.model
         model.dictationController.recorderFactory = { _ in SlowFinalRecorder(gate: gate) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         await model.dictationController.monitorWork?.value
         model.dictationController.simulatePress()
         await waitUntil { model.dictationState == .listening }
@@ -649,7 +649,7 @@ struct ModelResidencyTests {
         let rig = makeRig()
         let model = rig.model
         model.dictationController.recorderFactory = { _ in SlowFinalRecorder(gate: gate) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         await model.dictationController.monitorWork?.value
         model.dictationController.simulatePress()
         await waitUntil { model.dictationState == .listening }
@@ -669,7 +669,7 @@ struct ModelResidencyTests {
         let rig = makeRig(dictationLoaded: "fallback-model", dictationBusy: true)
         let model = rig.model
         model.dictationController.recorderFactory = { _ in SlowFinalRecorder(gate: gate) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         await model.dictationController.monitorWork?.value
         model.dictationController.simulatePress()
         await waitUntil { model.dictationState == .listening }
@@ -679,7 +679,7 @@ struct ModelResidencyTests {
         await model.dictationController.monitorWork?.value
         #expect(model.modelResidency.pendingUnloadCount == 1)
 
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
 
         #expect(model.modelResidency.pendingUnloadCount == 0)
         model.abortDictation()
@@ -691,7 +691,7 @@ struct ModelResidencyTests {
         let rig = makeRig(dictationLoaded: "fallback-model")
         let model = rig.model
         model.dictationController.recorderFactory = { [log = rig.log] _ in ListeningRecorder(log: log) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         await model.dictationController.monitorWork?.value
         rig.log.clear()
 

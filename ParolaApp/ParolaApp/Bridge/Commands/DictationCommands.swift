@@ -38,7 +38,7 @@ extension ParolaAutomationServer {
                 ],
                 handler: { args, ctx in
                     let id = try args.optionalString("id") ?? ""
-                    ctx.model.dictationCleanupPromptID = id
+                    ctx.model.settings.dictationCleanupPromptID = id
                     return .object(["promptID": .string(id)])
                 }
             ),

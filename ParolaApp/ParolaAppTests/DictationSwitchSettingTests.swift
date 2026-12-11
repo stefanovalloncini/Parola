@@ -8,7 +8,7 @@ import ParolaTestSupport
 @MainActor
 private func makeSwitchModel(_ name: String) -> AppModel {
     let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(name))
-    model.dictationPerAppOverridesJSON = "{}"
+    model.settings.dictationPerAppOverridesJSON = "{}"
     model.settings.selectedLanguage = "en"
     return model
 }
@@ -20,7 +20,7 @@ struct DictationSwitchSettingTests {
     func defaults() {
         let model = makeSwitchModel("dictation-switch-defaults")
         #expect(model.settings.dictationCorrectionsEnabled)
-        #expect(model.dictationSpokenPunctuation == nil)
+        #expect(model.settings.dictationSpokenPunctuation == nil)
         #expect(model.spokenPunctuationIsOn(withCleanup: true))
         #expect(!model.spokenPunctuationIsOn(withCleanup: false))
     }
@@ -49,9 +49,9 @@ struct DictationSwitchSettingTests {
     func spokenPunctuationOnVoice() async {
         let model = makeSwitchModel("dictation-switch-voice")
         let untouched = await model.dictationPipelineConfiguration().postProcessor.process("hello new line world")
-        model.dictationSpokenPunctuation = true
+        model.settings.dictationSpokenPunctuation = true
         let punctuated = await model.dictationPipelineConfiguration().postProcessor.process("hello new line world")
-        model.dictationSpokenPunctuation = false
+        model.settings.dictationSpokenPunctuation = false
         let off = await model.dictationPipelineConfiguration().postProcessor.process("hello new line world")
 
         #expect(untouched == "hello new line world")

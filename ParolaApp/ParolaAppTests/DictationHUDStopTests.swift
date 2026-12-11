@@ -11,7 +11,7 @@ struct DictationHUDStopTests {
     @Test("every HUD style offers Stop while listening, and a click on it stops dictation", arguments: DictationIndicatorStyle.allCases)
     func stopInEveryStyle(style: DictationIndicatorStyle) {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("hudstop"))
-        model.dictationIndicatorStyleRaw = style.rawValue
+        model.settings.dictationIndicatorStyleRaw = style.rawValue
         let controller = DictationController()
         controller.handleStateChange(.listening, generation: controller.coordinatorGeneration)
         var stops = 0

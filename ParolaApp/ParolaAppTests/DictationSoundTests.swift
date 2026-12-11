@@ -44,7 +44,7 @@ struct DictationSoundTests {
 
     private func rig(mode: DictationMode = .pushToTalk, recorder: any DictationRecorder, sounds: Bool) async -> Rig {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-sounds"))
-        model.dictationSounds = sounds
+        model.settings.dictationSounds = sounds
         let plays = Plays()
         model.dictationSoundPlayer = { sound in
             plays.sounds.append(sound)
@@ -78,7 +78,7 @@ struct DictationSoundTests {
     @Test("sounds stay off until the switch is on")
     func offByDefault() async {
         let fresh = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-sounds-default"))
-        #expect(!fresh.dictationSounds)
+        #expect(!fresh.settings.dictationSounds)
 
         let silent = await rig(recorder: HearingRecorder(), sounds: false)
         await dictate(silent, mode: .pushToTalk)

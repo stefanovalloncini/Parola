@@ -45,7 +45,7 @@ enum SystemShortcut: CaseIterable {
         }
     }
 
-    @MainActor var enabledPath: ReferenceWritableKeyPath<AppModel, Bool> {
+    @MainActor var enabledPath: ReferenceWritableKeyPath<UserSettings, Bool> {
         switch self {
         case .recording: \.micHotkeyEnabled
         case .liveCaptions: \.captionsHotkeyEnabled
@@ -56,7 +56,7 @@ enum SystemShortcut: CaseIterable {
         }
     }
 
-    @MainActor var keyCodePath: ReferenceWritableKeyPath<AppModel, Int> {
+    @MainActor var keyCodePath: ReferenceWritableKeyPath<UserSettings, Int> {
         switch self {
         case .recording: \.micHotkeyKeyCode
         case .liveCaptions: \.captionsHotkeyKeyCode
@@ -67,7 +67,7 @@ enum SystemShortcut: CaseIterable {
         }
     }
 
-    @MainActor var modifiersPath: ReferenceWritableKeyPath<AppModel, Int> {
+    @MainActor var modifiersPath: ReferenceWritableKeyPath<UserSettings, Int> {
         switch self {
         case .recording: \.micHotkeyModifiers
         case .liveCaptions: \.captionsHotkeyModifiers
@@ -105,9 +105,9 @@ enum SystemShortcut: CaseIterable {
     @MainActor
     func setting(in model: AppModel) -> Setting {
         Setting(
-            enabled: model[keyPath: enabledPath],
-            keyCode: model[keyPath: keyCodePath],
-            modifiers: Self.flags(model[keyPath: modifiersPath])
+            enabled: model.settings[keyPath: enabledPath],
+            keyCode: model.settings[keyPath: keyCodePath],
+            modifiers: Self.flags(model.settings[keyPath: modifiersPath])
         )
     }
 

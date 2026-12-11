@@ -64,8 +64,8 @@ struct FeaturesScene: View {
     private var grid: some View {
         let items = Self.rows(features: model.features)
         let hotkeyName = HotkeyDisplay.description(
-            keyCode: model.dictationKeyCode,
-            modifiers: model.dictationModifierFlags
+            keyCode: model.settings.dictationKeyCode,
+            modifiers: model.settings.dictationModifierFlags
         )
         return VStack(alignment: .leading, spacing: DS.Spacing.medium) {
             ForEach(Self.arrangement(count: items.count), id: \.self) { indices in

@@ -22,7 +22,7 @@ struct DictationCleanupNoteTests {
         )
         let model = AppModel(bootstrap: bootstrap)
         if let cleanup = Prompt.builtIns.first(where: { $0.name == "Cleanup" }) {
-            model.dictationCleanupPromptID = cleanup.id.uuidString
+            model.settings.dictationCleanupPromptID = cleanup.id.uuidString
         }
         return model
     }
@@ -186,7 +186,7 @@ struct DictationCleanupNoteTests {
     func cleanUpAgainWithoutAStyle() async throws {
         try await withMocks([.foundation: MockLanguageModelResponse(text: "unused")]) {
             let model = makeModel()
-            model.dictationCleanupPromptID = ""
+            model.settings.dictationCleanupPromptID = ""
             let record = uncleanedRecord()
             await seeded(model, record)
             let sentinel = sentinelOnPasteboard()
@@ -308,7 +308,7 @@ extension TranscriberMockSuites {
                     do {
                         let model = makeRecordingModel("transcribe-again-note")
                         if let cleanup = Prompt.builtIns.first(where: { $0.name == "Cleanup" }) {
-                            model.dictationCleanupPromptID = cleanup.id.uuidString
+                            model.settings.dictationCleanupPromptID = cleanup.id.uuidString
                         }
                         let undo = UndoManager()
                         undo.groupsByEvent = false

@@ -19,7 +19,7 @@ struct DictationPaneLayoutTests {
         let defaults = temporaryDefaults()
         defaults.set(enabled, forKey: "dictationEnabled")
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("dictation-pane"))
-        model.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationPerAppOverridesJSON = "{}"
         return model
     }
 

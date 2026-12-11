@@ -9,14 +9,14 @@ extension AppModel {
         let editTitle = String(localized: "Edit by voice")
         if own != nil {
             stored.append(StoredShortcut(
-                name: String(localized: "Dictation shortcut"), keyCode: dictationKeyCode, modifiers: dictationModifierFlags
+                name: String(localized: "Dictation shortcut"), keyCode: settings.dictationKeyCode, modifiers: settings.dictationModifierFlags
             ))
-            if let shifted = DictationEditTrigger.shiftedCombination(keyCode: dictationKeyCode, modifiers: dictationModifierFlags) {
-                stored.append(StoredShortcut(name: editTitle, keyCode: dictationKeyCode, modifiers: shifted))
+            if let shifted = DictationEditTrigger.shiftedCombination(keyCode: settings.dictationKeyCode, modifiers: settings.dictationModifierFlags) {
+                stored.append(StoredShortcut(name: editTitle, keyCode: settings.dictationKeyCode, modifiers: shifted))
             }
         }
-        if dictationEditKeyCode != DictationEditTrigger.noKey {
-            stored.append(StoredShortcut(name: editTitle, keyCode: dictationEditKeyCode, modifiers: dictationEditModifierFlags))
+        if settings.dictationEditKeyCode != DictationEditTrigger.noKey {
+            stored.append(StoredShortcut(name: editTitle, keyCode: settings.dictationEditKeyCode, modifiers: settings.dictationEditModifierFlags))
         }
         for shortcut in SystemShortcut.allCases where shortcut != own {
             let setting = shortcut.setting(in: self)
@@ -29,11 +29,11 @@ extension AppModel {
     /// The system-wide shortcuts that are switched on and that this build can run, as the Keyboard Shortcuts window lists them.
     func systemWideShortcutEntries(bundle: Bundle = .main) -> [ShortcutCatalog.Entry] {
         var entries: [ShortcutCatalog.Entry] = []
-        if dictationEnabled, features.isEnabled(.dictation) {
+        if settings.dictationEnabled, features.isEnabled(.dictation) {
             entries += Self.dictationShortcutEntries(
-                keyCode: dictationKeyCode, modifiers: dictationModifierFlags, mouseButton: dictationMouseButton,
-                cancelKeyCode: dictationCancelKeyCode, cancelModifiers: dictationCancelModifierFlags,
-                editKeyCode: dictationEditKeyCode, editModifiers: dictationEditModifierFlags, bundle: bundle
+                keyCode: settings.dictationKeyCode, modifiers: settings.dictationModifierFlags, mouseButton: settings.dictationMouseButton,
+                cancelKeyCode: settings.dictationCancelKeyCode, cancelModifiers: settings.dictationCancelModifierFlags,
+                editKeyCode: settings.dictationEditKeyCode, editModifiers: settings.dictationEditModifierFlags, bundle: bundle
             )
         }
         for shortcut in SystemShortcut.allCases where shortcut.isAvailable(in: features) {

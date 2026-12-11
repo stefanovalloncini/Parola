@@ -239,7 +239,7 @@ struct ReadAloudModelTests {
     func dictationHook() async {
         let model = makeModel()
         model.dictationController.recorderFactory = { _ in StubRecorder() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.startDictation()
         load(model, transcript())
         await model.readAloud(ReadAloudRequest(kind: .transcript))

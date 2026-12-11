@@ -85,8 +85,8 @@ extension AppModel {
         case .defaultStyle:
             break
         }
-        guard dictationPrompt(id: dictationCleanupPromptID) != nil else { return DictationModePreset.voiceID }
-        return dictationCleanupPromptID
+        guard dictationPrompt(id: settings.dictationCleanupPromptID) != nil else { return DictationModePreset.voiceID }
+        return settings.dictationCleanupPromptID
     }
 
     func dictationStyleName(id: String, bundle: Bundle = .main) -> String {
@@ -157,7 +157,7 @@ extension AppModel {
             corrections: settings.dictationCorrectionsEnabled,
             spokenPunctuation: canPunctuate && dictationSpokenPunctuationIsOn(for: app),
             spokenPunctuationAvailable: canPunctuate,
-            screenText: dictationContextScreen,
+            screenText: settings.dictationContextScreen,
             selectionPrompts: (Prompt.builtIns + cachedDictationUserPrompts).map {
                 DictationMenuContent.Style(id: $0.id.uuidString, title: $0.displayName(bundle: bundle), checked: false)
             }
@@ -172,12 +172,12 @@ extension AppModel {
         case .app:
             if let app { setDictationOverridePromptID(id, for: app.bundleID) }
         case .defaultStyle:
-            dictationCleanupPromptID = id == DictationModePreset.voiceID ? "" : id
+            settings.dictationCleanupPromptID = id == DictationModePreset.voiceID ? "" : id
         }
     }
 
     func toggleDictationSpokenPunctuation(for app: DictationMenuApp?) {
-        dictationSpokenPunctuation = !dictationSpokenPunctuationIsOn(for: app)
+        settings.dictationSpokenPunctuation = !dictationSpokenPunctuationIsOn(for: app)
     }
 }
 
@@ -277,7 +277,7 @@ final class DictationMenuActions: NSObject {
     }
 
     @objc func toggleScreenText(_ sender: NSMenuItem) {
-        model?.dictationContextScreen.toggle()
+        model?.settings.dictationContextScreen.toggle()
     }
 
     @objc func applyPrompt(_ sender: NSMenuItem) {

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import ParolaCore
+import ParolaDictation
 import SwiftUI
 
 @MainActor
@@ -18,6 +19,21 @@ final class UserSettings {
         case appVisibilityMode
         case selectedModel
         case selectedLanguageRaw
+        case dictationHistoryEnabled
+        case dictationHistoryRetentionRaw
+        case dictationHistoryKeepsAudio
+        case dictationEnabled
+        case dictationModeRaw
+        case dictationModel
+        case dictationIndicatorStyleRaw
+        case dictationPerAppOverridesJSON
+        case dictationKeyCode
+        case dictationKeyModifiers
+        case dictationMouseButton
+        case dictationCancelKeyCode
+        case dictationCancelKeyModifiers
+        case dictationEditKeyCode
+        case dictationEditKeyModifiers
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -290,5 +306,226 @@ final class UserSettings {
     var autoTranslateRules: [AutoTranslateRule] {
         get { AutoTranslateRule.parse(autoTranslateRulesJSON) }
         set { autoTranslateRulesJSON = AutoTranslateRule.json(newValue) }
+    }
+
+    // MARK: - Dictation
+
+    var dictationHudOpacity: Double = SettingKey.dictationHudOpacity.defaultDouble { didSet { defaults.set(dictationHudOpacity, for: .dictationHudOpacity) } }
+    var dictationStripSelfCorrections: Bool = SettingKey.dictationStripSelfCorrections.defaultBool {
+        didSet {
+            defaults.set(dictationStripSelfCorrections, for: .dictationStripSelfCorrections)
+        }
+    }
+    /// "on", "off", or empty for each style's own default.
+    var dictationSpokenPunctuationRaw: String = SettingKey.dictationSpokenPunctuation.defaultString {
+        didSet {
+            defaults.set(dictationSpokenPunctuationRaw, for: .dictationSpokenPunctuation)
+        }
+    }
+    /// Nil until the user flips the switch: clean-up styles then keep spoken punctuation and Voice goes without.
+    var dictationSpokenPunctuation: Bool? {
+        get {
+            switch dictationSpokenPunctuationRaw {
+            case "on": true
+            case "off": false
+            default: nil
+            }
+        }
+        set { dictationSpokenPunctuationRaw = newValue.map { $0 ? "on" : "off" } ?? "" }
+    }
+    var dictationPasteDelayMs: Int = SettingKey.dictationPasteDelayMs.defaultInt {
+        didSet {
+            defaults.set(dictationPasteDelayMs, for: .dictationPasteDelayMs)
+        }
+    }
+    var dictationMatchesKeyboardLanguage: Bool = SettingKey.dictationMatchesKeyboardLanguage.defaultBool {
+        didSet {
+            defaults.set(dictationMatchesKeyboardLanguage, for: .dictationMatchesKeyboardLanguage)
+        }
+    }
+    var dictationSounds: Bool = SettingKey.dictationSounds.defaultBool {
+        didSet {
+            defaults.set(dictationSounds, for: .dictationSounds)
+        }
+    }
+    var dictationPressesReturn: Bool = SettingKey.dictationPressesReturn.defaultBool {
+        didSet {
+            defaults.set(dictationPressesReturn, for: .dictationPressesReturn)
+        }
+    }
+    var dictationEndWordSends: Bool = SettingKey.dictationEndWordSends.defaultBool {
+        didSet {
+            defaults.set(dictationEndWordSends, for: .dictationEndWordSends)
+        }
+    }
+    var dictationContextSelection: Bool = SettingKey.dictationContextSelection.defaultBool {
+        didSet {
+            defaults.set(dictationContextSelection, for: .dictationContextSelection)
+        }
+    }
+    var dictationContextClipboard: Bool = SettingKey.dictationContextClipboard.defaultBool {
+        didSet {
+            defaults.set(dictationContextClipboard, for: .dictationContextClipboard)
+        }
+    }
+    var dictationContextScreen: Bool = SettingKey.dictationContextScreen.defaultBool {
+        didSet {
+            defaults.set(dictationContextScreen, for: .dictationContextScreen)
+        }
+    }
+    var dictationContextField: Bool = SettingKey.dictationContextField.defaultBool {
+        didSet {
+            defaults.set(dictationContextField, for: .dictationContextField)
+        }
+    }
+    var dictationContextFieldOnline: Bool = SettingKey.dictationContextFieldOnline.defaultBool {
+        didSet {
+            defaults.set(dictationContextFieldOnline, for: .dictationContextFieldOnline)
+        }
+    }
+    var dictationHistoryEnabled: Bool = SettingKey.dictationHistoryEnabled.defaultBool {
+        didSet {
+            defaults.set(dictationHistoryEnabled, for: .dictationHistoryEnabled)
+            report(.dictationHistoryEnabled, differs: oldValue != dictationHistoryEnabled)
+        }
+    }
+    var dictationHistoryRetentionRaw: String = SettingKey.dictationHistoryRetentionRaw.defaultString {
+        didSet {
+            defaults.set(dictationHistoryRetentionRaw, for: .dictationHistoryRetentionRaw)
+            report(.dictationHistoryRetentionRaw, differs: oldValue != dictationHistoryRetentionRaw)
+        }
+    }
+    var dictationHistoryRetention: DictationHistoryRetention {
+        get { DictationHistoryRetention(rawValue: dictationHistoryRetentionRaw) ?? .thirtyDays }
+        set { dictationHistoryRetentionRaw = newValue.rawValue }
+    }
+    var dictationHistoryKeepsAudio: Bool = SettingKey.dictationHistoryKeepsAudio.defaultBool {
+        didSet {
+            defaults.set(dictationHistoryKeepsAudio, for: .dictationHistoryKeepsAudio)
+            report(.dictationHistoryKeepsAudio, differs: oldValue != dictationHistoryKeepsAudio)
+        }
+    }
+    var dictationEnabled: Bool = SettingKey.dictationEnabled.defaultBool {
+        didSet {
+            defaults.set(dictationEnabled, for: .dictationEnabled)
+            report(.dictationEnabled)
+        }
+    }
+    var dictationModeRaw: String = SettingKey.dictationModeRaw.defaultString {
+        didSet {
+            defaults.set(dictationModeRaw, for: .dictationModeRaw)
+            report(.dictationModeRaw)
+        }
+    }
+    var dictationModelRaw: String = SettingKey.dictationModel.defaultString {
+        didSet {
+            defaults.set(dictationModelRaw, for: .dictationModel)
+            report(.dictationModel)
+        }
+    }
+    var dictationIndicatorStyleRaw: String = SettingKey.dictationIndicatorStyleRaw.defaultString {
+        didSet {
+            defaults.set(dictationIndicatorStyleRaw, for: .dictationIndicatorStyleRaw)
+            report(.dictationIndicatorStyleRaw)
+        }
+    }
+    var dictationMode: DictationMode {
+        DictationMode(rawValue: dictationModeRaw) ?? .pushToTalk
+    }
+    var dictationIndicatorStyle: DictationIndicatorStyle {
+        DictationIndicatorStyle(rawValue: dictationIndicatorStyleRaw) ?? .nearField
+    }
+    var dictationCleanupPromptID: String = SettingKey.dictationCleanupPromptID.defaultString {
+        didSet {
+            defaults.set(dictationCleanupPromptID, for: .dictationCleanupPromptID)
+        }
+    }
+    var dictationPerAppOverridesJSON: String = SettingKey.dictationPerAppOverridesJSON.defaultString {
+        didSet {
+            defaults.set(dictationPerAppOverridesJSON, for: .dictationPerAppOverridesJSON)
+            report(.dictationPerAppOverridesJSON)
+        }
+    }
+
+    // MARK: - Shortcuts
+
+    var micHotkeyKeyCode: Int = SettingKey.micHotkeyKeyCode.defaultInt { didSet { defaults.set(micHotkeyKeyCode, for: .micHotkeyKeyCode) } } // kVK_ANSI_R
+    var micHotkeyModifiers: Int = SettingKey.micHotkeyModifiers.defaultInt { didSet { defaults.set(micHotkeyModifiers, for: .micHotkeyModifiers) } } // ⌃⌥
+    var micHotkeyEnabled: Bool = SettingKey.micHotkeyEnabled.defaultBool { didSet { defaults.set(micHotkeyEnabled, for: .micHotkeyEnabled) } }
+    var captionsHotkeyKeyCode: Int = SettingKey.captionsHotkeyKeyCode.defaultInt { didSet { defaults.set(captionsHotkeyKeyCode, for: .captionsHotkeyKeyCode) } }
+    var captionsHotkeyModifiers: Int = SettingKey.captionsHotkeyModifiers.defaultInt { didSet { defaults.set(captionsHotkeyModifiers, for: .captionsHotkeyModifiers) } }
+    var captionsHotkeyEnabled: Bool = SettingKey.captionsHotkeyEnabled.defaultBool { didSet { defaults.set(captionsHotkeyEnabled, for: .captionsHotkeyEnabled) } }
+    var scratchpadHotkeyKeyCode: Int = SettingKey.scratchpadHotkeyKeyCode.defaultInt { didSet { defaults.set(scratchpadHotkeyKeyCode, for: .scratchpadHotkeyKeyCode) } }
+    var scratchpadHotkeyModifiers: Int = SettingKey.scratchpadHotkeyModifiers.defaultInt { didSet { defaults.set(scratchpadHotkeyModifiers, for: .scratchpadHotkeyModifiers) } }
+    var scratchpadHotkeyEnabled: Bool = SettingKey.scratchpadHotkeyEnabled.defaultBool { didSet { defaults.set(scratchpadHotkeyEnabled, for: .scratchpadHotkeyEnabled) } }
+    var pauseHotkeyKeyCode: Int = SettingKey.pauseHotkeyKeyCode.defaultInt { didSet { defaults.set(pauseHotkeyKeyCode, for: .pauseHotkeyKeyCode) } }
+    var pauseHotkeyModifiers: Int = SettingKey.pauseHotkeyModifiers.defaultInt { didSet { defaults.set(pauseHotkeyModifiers, for: .pauseHotkeyModifiers) } }
+    var pauseHotkeyEnabled: Bool = SettingKey.pauseHotkeyEnabled.defaultBool { didSet { defaults.set(pauseHotkeyEnabled, for: .pauseHotkeyEnabled) } }
+    var markerHotkeyKeyCode: Int = SettingKey.markerHotkeyKeyCode.defaultInt { didSet { defaults.set(markerHotkeyKeyCode, for: .markerHotkeyKeyCode) } }
+    var markerHotkeyModifiers: Int = SettingKey.markerHotkeyModifiers.defaultInt { didSet { defaults.set(markerHotkeyModifiers, for: .markerHotkeyModifiers) } }
+    var markerHotkeyEnabled: Bool = SettingKey.markerHotkeyEnabled.defaultBool { didSet { defaults.set(markerHotkeyEnabled, for: .markerHotkeyEnabled) } }
+    var muteHotkeyKeyCode: Int = SettingKey.muteHotkeyKeyCode.defaultInt { didSet { defaults.set(muteHotkeyKeyCode, for: .muteHotkeyKeyCode) } }
+    var muteHotkeyModifiers: Int = SettingKey.muteHotkeyModifiers.defaultInt { didSet { defaults.set(muteHotkeyModifiers, for: .muteHotkeyModifiers) } }
+    var muteHotkeyEnabled: Bool = SettingKey.muteHotkeyEnabled.defaultBool { didSet { defaults.set(muteHotkeyEnabled, for: .muteHotkeyEnabled) } }
+    var dictationKeyCode: Int = SettingKey.dictationKeyCode.defaultInt {
+        didSet {
+            guard oldValue != dictationKeyCode else { return }
+            defaults.set(dictationKeyCode, for: .dictationKeyCode)
+            report(.dictationKeyCode)
+        }
+    }
+    var dictationKeyModifiers: Int = SettingKey.dictationKeyModifiers.defaultInt {
+        didSet {
+            guard oldValue != dictationKeyModifiers else { return }
+            defaults.set(dictationKeyModifiers, for: .dictationKeyModifiers)
+            report(.dictationKeyModifiers)
+        }
+    }
+    /// The other mouse button that also works as the dictation key, by `NSEvent.buttonNumber`; 0 when none is set.
+    var dictationMouseButton: Int = SettingKey.dictationMouseButton.defaultInt {
+        didSet {
+            guard oldValue != dictationMouseButton else { return }
+            defaults.set(dictationMouseButton, for: .dictationMouseButton)
+            report(.dictationMouseButton)
+        }
+    }
+    var dictationCancelKeyCode: Int = SettingKey.dictationCancelKeyCode.defaultInt {
+        didSet {
+            guard oldValue != dictationCancelKeyCode else { return }
+            defaults.set(dictationCancelKeyCode, for: .dictationCancelKeyCode)
+            report(.dictationCancelKeyCode)
+        }
+    }
+    var dictationCancelKeyModifiers: Int = SettingKey.dictationCancelKeyModifiers.defaultInt {
+        didSet {
+            guard oldValue != dictationCancelKeyModifiers else { return }
+            defaults.set(dictationCancelKeyModifiers, for: .dictationCancelKeyModifiers)
+            report(.dictationCancelKeyModifiers)
+        }
+    }
+    /// The Edit by Voice key, `DictationEditTrigger.noKey` until one is recorded.
+    var dictationEditKeyCode: Int = SettingKey.dictationEditKeyCode.defaultInt {
+        didSet {
+            guard oldValue != dictationEditKeyCode else { return }
+            defaults.set(dictationEditKeyCode, for: .dictationEditKeyCode)
+            report(.dictationEditKeyCode)
+        }
+    }
+    var dictationEditKeyModifiers: Int = SettingKey.dictationEditKeyModifiers.defaultInt {
+        didSet {
+            guard oldValue != dictationEditKeyModifiers else { return }
+            defaults.set(dictationEditKeyModifiers, for: .dictationEditKeyModifiers)
+            report(.dictationEditKeyModifiers)
+        }
+    }
+    var dictationEditModifierFlags: NSEvent.ModifierFlags {
+        NSEvent.ModifierFlags(rawValue: UInt(dictationEditKeyModifiers)).intersection([.command, .option, .control, .shift])
+    }
+    var dictationCancelModifierFlags: NSEvent.ModifierFlags {
+        NSEvent.ModifierFlags(rawValue: UInt(dictationCancelKeyModifiers)).intersection([.command, .option, .control, .shift])
+    }
+    var dictationModifierFlags: NSEvent.ModifierFlags {
+        NSEvent.ModifierFlags(rawValue: UInt(dictationKeyModifiers))
+            .intersection(.deviceIndependentFlagsMask)
     }
 }

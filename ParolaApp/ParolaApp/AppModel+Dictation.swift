@@ -8,7 +8,7 @@ import ParolaDictation
 extension AppModel {
 
     func dictationWorkflows() -> [String: [DictationWorkflow]] {
-        let json = dictationPerAppOverridesJSON
+        let json = settings.dictationPerAppOverridesJSON
         if let cached = cachedDictationWorkflows, cached.json == json {
             return cached.map
         }
@@ -32,7 +32,7 @@ extension AppModel {
 
     private func writeDictationWorkflows(_ map: [String: [DictationWorkflow]]) {
         let data = DictationWorkflowMap.encode(map)
-        dictationPerAppOverridesJSON = String(decoding: data, as: UTF8.self)
+        settings.dictationPerAppOverridesJSON = String(decoding: data, as: UTF8.self)
     }
 
     func setDefaultDictationWorkflow(_ workflow: DictationWorkflow, for bundleID: String) {
@@ -254,14 +254,14 @@ extension AppModel {
 
     /// The activation key when it is one of the keys that work on their own.
     var dictationLoneKey: LoneModifierKey? {
-        LoneModifierKey(keyCode: dictationKeyCode, modifiers: dictationModifierFlags)
+        LoneModifierKey(keyCode: settings.dictationKeyCode, modifiers: settings.dictationModifierFlags)
     }
 
     /// A take already running would be torn down mid-flight by the rebind, and a half-recorded key must not arm.
     func dictationKeyRecordingChanged(_ recording: Bool) {
         if recording {
             abortDictation()
-        } else if dictationEnabled {
+        } else if settings.dictationEnabled {
             startDictation()
         }
     }
@@ -286,10 +286,10 @@ extension AppModel {
                 await DictationController.readTarget(workflows: workflows, isSecure: { false })
             }
         }
-        dictationController.indicatorStyle = dictationIndicatorStyle
+        dictationController.indicatorStyle = settings.dictationIndicatorStyle
         dictationController.inputName = { [weak self] uid in await self?.inputDeviceName(uid) }
         dictationPermissions.onAccessibilityGranted = { [weak self] in
-            guard let self, self.dictationEnabled, self.dictationController.isRunning else { return }
+            guard let self, self.settings.dictationEnabled, self.dictationController.isRunning else { return }
             self.restartDictation()
         }
     }
@@ -306,32 +306,32 @@ extension AppModel {
     }
 
     func restartDictation() {
-        guard dictationEnabled, dictationController.isRunning else { return }
+        guard settings.dictationEnabled, dictationController.isRunning else { return }
         stopDictation()
         startDictation()
     }
 
     /// The model picked for dictation, else the transcription model; the Parakeet language swap comes after, in `ModelCatalog.dictationModel`.
     var dictationPickedModel: String {
-        dictationModelRaw.isEmpty ? settings.selectedModel : dictationModelRaw
+        settings.dictationModelRaw.isEmpty ? settings.selectedModel : settings.dictationModelRaw
     }
 
     func applyDictationModelChange() {
-        guard dictationEnabled, dictationController.isRunning else { return }
+        guard settings.dictationEnabled, dictationController.isRunning else { return }
         prewarmDictationModel()
     }
 
     func reapplyDictationAfterReload() {
         let running = dictationController.configuration
         guard dictationController.isRunning,
-              running?.hotkeyKeyCode == dictationKeyCode,
-              running?.hotkeyModifiers == dictationModifierFlags,
-              running?.mouseButton == dictationMouseButton,
-              running?.cancelKeyCode == dictationCancelKeyCode,
-              running?.cancelKeyModifiers == dictationCancelModifierFlags,
-              running?.editKeyCode == dictationEditKeyCode,
-              running?.editKeyModifiers == dictationEditModifierFlags,
-              running?.mode == dictationMode
+              running?.hotkeyKeyCode == settings.dictationKeyCode,
+              running?.hotkeyModifiers == settings.dictationModifierFlags,
+              running?.mouseButton == settings.dictationMouseButton,
+              running?.cancelKeyCode == settings.dictationCancelKeyCode,
+              running?.cancelKeyModifiers == settings.dictationCancelModifierFlags,
+              running?.editKeyCode == settings.dictationEditKeyCode,
+              running?.editKeyModifiers == settings.dictationEditModifierFlags,
+              running?.mode == settings.dictationMode
         else {
             stopDictation()
             startDictation()
@@ -344,7 +344,7 @@ extension AppModel {
 
     func applyDictationEnabledChange() {
         guard features.isEnabled(.dictation) else { return }
-        if dictationEnabled {
+        if settings.dictationEnabled {
             dictationPermissions.refresh()
             // Gated to real launches, like prewarmDictationModel(): an ungated prompt is a modal system dialog that hangs xcodebuild test.
             if !dictationPermissions.accessibilityGranted, activeSideEffects.contains(.dictationHotkey) {
@@ -383,15 +383,15 @@ extension AppModel {
             pipelineProvider: { [weak self] in
                 await self?.pressedPipelineOnChosenInput() ?? DictationPipelineConfiguration(postProcessor: DictationNoProcessing())
             },
-            hotkeyKeyCode: dictationKeyCode,
-            hotkeyModifiers: dictationModifierFlags,
-            mouseButton: dictationMouseButton,
-            cancelKeyCode: dictationCancelKeyCode,
-            cancelKeyModifiers: dictationCancelModifierFlags,
-            editKeyCode: dictationEditKeyCode,
-            editKeyModifiers: dictationEditModifierFlags,
+            hotkeyKeyCode: settings.dictationKeyCode,
+            hotkeyModifiers: settings.dictationModifierFlags,
+            mouseButton: settings.dictationMouseButton,
+            cancelKeyCode: settings.dictationCancelKeyCode,
+            cancelKeyModifiers: settings.dictationCancelModifierFlags,
+            editKeyCode: settings.dictationEditKeyCode,
+            editKeyModifiers: settings.dictationEditModifierFlags,
             listensForHotkey: activeSideEffects.contains(.dictationHotkey),
-            mode: dictationMode,
+            mode: settings.dictationMode,
             mediaSession: mediaSession,
             mediaConfigProvider: { [weak self] in
                 await MainActor.run { self?.mediaSessionConfig(allowMute: true) ?? .none }
@@ -402,7 +402,7 @@ extension AppModel {
                 await self?.readAloud.yield(to: .dictation)
             }
         )
-        dictationController.indicatorStyle = dictationIndicatorStyle
+        dictationController.indicatorStyle = settings.dictationIndicatorStyle
         dictationController.start(configuration: configuration)
         modelResidency.dictationArmed()
         prewarmDictationModel()
@@ -497,7 +497,7 @@ extension AppModel {
 
 
     private func currentDictationCleanupPrompt() -> Prompt? {
-        dictationPrompt(id: dictationCleanupPromptID)
+        dictationPrompt(id: settings.dictationCleanupPromptID)
     }
 
     nonisolated static func dictationProcessor(for target: DictationTarget?, pieces: DictationProcessorPieces) -> any TextPostProcessor {
@@ -514,11 +514,11 @@ extension AppModel {
 
     func dictationProcessorPieces(withContext: Bool = true) -> DictationProcessorPieces {
         let contextConfig = DictationContextConfig(
-            selectionEnabled: withContext && dictationContextSelection,
-            clipboardEnabled: withContext && dictationContextClipboard,
-            screenEnabled: withContext && dictationContextScreen,
+            selectionEnabled: withContext && settings.dictationContextSelection,
+            clipboardEnabled: withContext && settings.dictationContextClipboard,
+            screenEnabled: withContext && settings.dictationContextScreen,
             fieldEnabled: withContext && DictationContextConfig.sendsField(
-                useField: dictationContextField, toOnlineServices: dictationContextFieldOnline,
+                useField: settings.dictationContextField, toOnlineServices: settings.dictationContextFieldOnline,
                 cleanupIsOnline: resolvedLanguageModelChoice(for: .dictationCleanup).isRemote
             )
         )
@@ -533,13 +533,13 @@ extension AppModel {
             contextConfig: contextConfig,
             contextBudget: contextConfig.isAllDisabled ? nil : tokenBudget(for: .dictationCleanup),
             language: settings.selectedLanguage,
-            spokenPunctuation: dictationSpokenPunctuation,
+            spokenPunctuation: settings.dictationSpokenPunctuation,
             promptLookup: { [userPrompts = cachedDictationUserPrompts] in Self.dictationPrompt(id: $0, userPrompts: userPrompts) },
             cleanupRunner: dictationCleanupRunner()
         )
         prompt.scopedContext = { DictationContextProvider(source: MacContextSource(targetProcessID: $0)) }
         var before: [any TextPostProcessor] = []
-        if dictationStripSelfCorrections {
+        if settings.dictationStripSelfCorrections {
             before.append(SelfCorrectionCleaner())
         }
         let words = FindReplacePostProcessor(rules: dictationWordRules, hits: wordRuleHits)
@@ -553,9 +553,9 @@ extension AppModel {
     func dictationPipelineConfiguration() -> DictationPipelineConfiguration {
         let pieces = dictationProcessorPieces()
         let workflows = dictationWorkflows()
-        let pasteDelay = max(0, min(2000, dictationPasteDelayMs))
+        let pasteDelay = max(0, min(2000, settings.dictationPasteDelayMs))
         let keepsHistory = dictationHistoryIsOn
-        let send = DictationSend(pressesReturn: dictationPressesReturn, endWordSends: dictationEndWordSends)
+        let send = DictationSend(pressesReturn: settings.dictationPressesReturn, endWordSends: settings.dictationEndWordSends)
         return DictationPipelineConfiguration(
             modelName: dictationPickedModel,
             language: settings.selectedLanguage,
@@ -592,7 +592,7 @@ extension AppModel {
 
     /// The press waits on this before it records, so a slow app costs at most the timeout.
     private func pressedFieldText() async -> DictationFieldText? {
-        guard dictationContextField, !scratchpadTakeArmed else { return nil }
+        guard settings.dictationContextField, !scratchpadTakeArmed else { return nil }
         let source = fieldTextSource
         return await AsyncTimeout.run(.milliseconds(150)) { await source.fieldText() } ?? nil
     }
@@ -638,7 +638,7 @@ extension AppModel {
 
     /// Where a take's language starts. A rule for the app or website replaces it later, when the take resolves its target.
     func dictationBaseLanguage() -> String? {
-        guard dictationMatchesKeyboardLanguage, let keyboard = keyboardLanguageReader() else { return settings.selectedLanguage }
+        guard settings.dictationMatchesKeyboardLanguage, let keyboard = keyboardLanguageReader() else { return settings.selectedLanguage }
         return keyboard
     }
 
@@ -661,8 +661,8 @@ extension AppModel {
 
     func startDictationFromIntent() {
         guard features.isEnabled(.dictation) else { return }
-        if !dictationEnabled {
-            dictationEnabled = true
+        if !settings.dictationEnabled {
+            settings.dictationEnabled = true
         } else if !dictationController.isRunning {
             startDictation()
         }
@@ -687,24 +687,12 @@ extension AppModel {
         dictationController.abort()
     }
 
-    /// Nil until the user flips the switch: clean-up styles then keep spoken punctuation and Voice goes without.
-    var dictationSpokenPunctuation: Bool? {
-        get {
-            switch dictationSpokenPunctuationRaw {
-            case "on": true
-            case "off": false
-            default: nil
-            }
-        }
-        set { dictationSpokenPunctuationRaw = newValue.map { $0 ? "on" : "off" } ?? "" }
-    }
-
     func spokenPunctuationIsOn(withCleanup cleanup: Bool) -> Bool {
-        dictationSpokenPunctuation ?? cleanup
+        settings.dictationSpokenPunctuation ?? cleanup
     }
 
     func applyIndicatorStyleChange() {
-        dictationController.indicatorStyle = dictationIndicatorStyle
+        dictationController.indicatorStyle = settings.dictationIndicatorStyle
     }
 }
 

@@ -232,7 +232,7 @@ struct DictationHistoryPage: View {
         if history.hasUnsavedRecords {
             return String(localized: "Parola couldn't save some of these dictations to disk, so they'll be gone when it quits.")
         }
-        guard let span = model.dictationHistoryRetention.span else {
+        guard let span = model.settings.dictationHistoryRetention.span else {
             return String(localized: "Kept on this Mac · \(keptCount) dictations")
         }
         return String(localized: "Kept on this Mac for \(span) · \(keptCount) dictations")
@@ -285,7 +285,7 @@ struct DictationHistoryPage: View {
     }
 
     private var nothingRecentTitle: LocalizedStringKey {
-        switch model.dictationHistoryRetention {
+        switch model.settings.dictationHistoryRetention {
         case .oneDay: "Nothing Dictated in the Last Day"
         case .sevenDays: "Nothing Dictated in the Last 7 Days"
         case .thirtyDays: "Nothing Dictated in the Last 30 Days"
@@ -298,9 +298,9 @@ struct DictationHistoryPage: View {
         return EmptyStateView(
             systemImage: "keyboard",
             title: "No Dictations Yet",
-            message: model.dictationHistoryRetention == .forever
+            message: model.settings.dictationHistoryRetention == .forever
                 ? "Dictations you make anywhere on this Mac appear here."
-                : "Dictations you make anywhere on this Mac appear here for \(model.dictationHistoryRetention.span ?? "")."
+                : "Dictations you make anywhere on this Mac appear here for \(model.settings.dictationHistoryRetention.span ?? "")."
         ) {
             ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
                 Button {

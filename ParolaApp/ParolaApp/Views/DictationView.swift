@@ -17,14 +17,14 @@ struct DictationView: View {
 
     var body: some View {
         DictationHUDFace(
-            style: model.dictationIndicatorStyle.drawn,
+            style: model.settings.dictationIndicatorStyle.drawn,
             phase: phase,
             words: phase == .editing ? controller.editInstruction ?? "" : controller.recentDictation,
             note: controller.hudNote,
             modeName: controller.styleName ?? model.dictationStyleName(id: model.dictationStyleID(for: nil)),
             meter: controller.levelMeter,
             clock: .running(since: startedAt),
-            opacity: model.dictationHudOpacity,
+            opacity: model.settings.dictationHudOpacity,
             onStop: onStop,
             onCancel: cancelOffered || controller.modelDownloadProgress != nil || controller.preparingModel || phase == .editing ? onCancel : nil,
             onDismiss: onDismiss,
@@ -105,7 +105,7 @@ struct DictationView: View {
 
     /// The edge each style grows from, so the face scales in from it.
     private var growthEdge: UnitPoint {
-        switch model.dictationIndicatorStyle.drawn {
+        switch model.settings.dictationIndicatorStyle.drawn {
         case .nearField, .notch, .hidden: .top
         case .overlay: .bottom
         case .minimal: .bottomTrailing

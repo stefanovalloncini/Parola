@@ -113,7 +113,7 @@ struct FeatureGatesTests {
     @Test func intentDictationStartDoesNotEnableWhenGated() {
         let model = makeModel(features: [.batch])
         model.startDictationFromIntent()
-        #expect(model.dictationEnabled == false)
+        #expect(model.settings.dictationEnabled == false)
     }
 
     @Test func fullFeatureModelKeepsBatchWorking() {

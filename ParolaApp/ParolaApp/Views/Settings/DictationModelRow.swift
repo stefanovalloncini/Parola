@@ -5,18 +5,18 @@ struct DictationModelRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         let groups = installedGroups
         LabeledContent {
-            Picker("", selection: $model.dictationModelRaw) {
+            Picker("", selection: $settings.dictationModelRaw) {
                 Text("Same as transcription: \(AppModel.modelLabel(model.settings.selectedModel))").tag("")
                 ForEach(groups, id: \.0) { category, variants in
                     Section(category.title) {
                         ForEach(variants, id: \.id) { Text(verbatim: $0.displayName).tag($0.id) }
                     }
                 }
-                if !model.dictationModelRaw.isEmpty, !groups.contains(where: { $0.1.contains { $0.id == model.dictationModelRaw } }) {
-                    Text(verbatim: AppModel.modelLabel(model.dictationModelRaw)).tag(model.dictationModelRaw)
+                if !model.settings.dictationModelRaw.isEmpty, !groups.contains(where: { $0.1.contains { $0.id == model.settings.dictationModelRaw } }) {
+                    Text(verbatim: AppModel.modelLabel(model.settings.dictationModelRaw)).tag(model.settings.dictationModelRaw)
                 }
             }
             .labelsHidden()

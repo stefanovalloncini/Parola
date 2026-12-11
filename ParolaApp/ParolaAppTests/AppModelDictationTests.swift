@@ -18,7 +18,7 @@ struct AppModelDictationTests {
 
     private func makeModel() -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: makeIsolatedDefaults(), libraryURL: makeTempLibraryURL("dictation"))
-        model.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationPerAppOverridesJSON = "{}"
         model.secureInputIsOn = { false }
         model.dictationController.targetReader = { await DictationController.readTarget(workflows: $0, isSecure: { false }) }
         return model
@@ -32,7 +32,7 @@ struct AppModelDictationTests {
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("dictation-init"))
 
         // The setting itself loads…
-        #expect(model.dictationEnabled == true)
+        #expect(model.settings.dictationEnabled == true)
         // …but the controller must NOT have started during the bulk settings read. Auto-starting
         // there builds the coordinator before wireDictationController sets appModel, so in test mode
         // it wrongly selects the real inserter (PerAppTextInserter) over CapturingTextInserter and
@@ -82,7 +82,7 @@ struct AppModelDictationTests {
             "com.apple.mail": [DictationWorkflow(promptID: "p-1", language: "en")],
         ]
         let data = DictationWorkflowMap.encode(payload)
-        model.dictationPerAppOverridesJSON = String(decoding: data, as: UTF8.self)
+        model.settings.dictationPerAppOverridesJSON = String(decoding: data, as: UTF8.self)
 
         let map = model.dictationWorkflows()
 
@@ -108,7 +108,7 @@ struct AppModelDictationTests {
         model.setDictationOverridePromptID("first", for: "com.apple.mail")
         _ = model.dictationWorkflows()
 
-        model.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationPerAppOverridesJSON = "{}"
         let after = model.dictationWorkflows()
 
         #expect(after.isEmpty)
@@ -169,7 +169,7 @@ struct AppModelDictationTests {
 
     private func seed(model: AppModel, bundleID: String, workflows: [DictationWorkflow]) {
         let data = DictationWorkflowMap.encode([bundleID: workflows])
-        model.dictationPerAppOverridesJSON = String(decoding: data, as: UTF8.self)
+        model.settings.dictationPerAppOverridesJSON = String(decoding: data, as: UTF8.self)
     }
 
     @Test("addDictationURLRule preserves existing non-empty entries for the bundle")
@@ -288,9 +288,9 @@ struct AppModelDictationTests {
         let model = makeModel()
         model.wordRules = [FindReplaceRule(find: "q three", replace: "Q3", wholeWord: true, appliesTo: .dictation)]
         model.snippets = [Snippet(trigger: "omw", replacement: "on my way")]
-        model.dictationStripSelfCorrections = true
-        model.dictationContextSelection = true
-        model.dictationPasteDelayMs = 250
+        model.settings.dictationStripSelfCorrections = true
+        model.settings.dictationContextSelection = true
+        model.settings.dictationPasteDelayMs = 250
         model.settings.initialPrompt = "Parola"
         model.inputDeviceUID = "usb"
 
@@ -337,7 +337,7 @@ struct AppModelDictationTests {
         }
         model.dictationController.recorderFactory = { _ in ConfigurationRecorder(log: log) }
         model.dictationController.inserterFactory = { CapturingTextInserter(store: CapturedInsertionStore()) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         _ = await waitUntil { log.configurations.count == 1 }
         model.dictationController.simulateRelease()
@@ -366,7 +366,7 @@ struct AppModelDictationTests {
         model.dictationController.hotkeyFactory = { _, _ in CountedHotkey() }
         model.dictationController.recorderFactory = { _ in ConfigurationRecorder(log: log) }
         model.dictationController.inserterFactory = { CapturingTextInserter(store: CapturedInsertionStore()) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         let pressed = await waitUntil { log.configurations.count == 1 && model.dictationController.state == .listening }
         #expect(pressed)
@@ -392,15 +392,15 @@ struct AppModelDictationTests {
             case "streaming": model.useStreaming = false
             case "prompt": model.settings.initialPrompt = "Parola"
             case "device": model.inputDeviceUID = "usb"
-            case "pasteDelay": model.dictationPasteDelayMs = 300
+            case "pasteDelay": model.settings.dictationPasteDelayMs = 300
             case "workflows": model.setDictationOverrideLanguage("it", for: "com.apple.mail")
             case "rules": model.wordRules = [FindReplaceRule(find: "teh", replace: "the", wholeWord: true, appliesTo: .dictation)]
             case "snippets": model.snippets = [Snippet(trigger: "omw", replacement: "on my way")]
-            case "selfCorrection": model.dictationStripSelfCorrections = true
-            case "contextSelection": model.dictationContextSelection = true
-            case "contextClipboard": model.dictationContextClipboard = true
-            case "contextScreen": model.dictationContextScreen = true
-            default: model.dictationCleanupPromptID = Prompt.builtIns[0].id.uuidString
+            case "selfCorrection": model.settings.dictationStripSelfCorrections = true
+            case "contextSelection": model.settings.dictationContextSelection = true
+            case "contextClipboard": model.settings.dictationContextClipboard = true
+            case "contextScreen": model.settings.dictationContextScreen = true
+            default: model.settings.dictationCleanupPromptID = Prompt.builtIns[0].id.uuidString
             }
         }
         let first = log.configurations[0]
@@ -446,17 +446,17 @@ struct AppModelDictationTests {
         }
         model.dictationController.recorderFactory = { _ in ConfigurationRecorder(log: log) }
         model.dictationController.inserterFactory = { CapturingTextInserter(store: CapturedInsertionStore()) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         #expect(log.monitorCount == 1)
 
         switch setting {
-        case "key": model.dictationKeyCode = 97
-        case "modifiers": model.dictationKeyModifiers = Int(NSEvent.ModifierFlags.command.rawValue)
-        case "mode": model.dictationModeRaw = DictationMode.toggle.rawValue
+        case "key": model.settings.dictationKeyCode = 97
+        case "modifiers": model.settings.dictationKeyModifiers = Int(NSEvent.ModifierFlags.command.rawValue)
+        case "mode": model.settings.dictationModeRaw = DictationMode.toggle.rawValue
         default:
-            model.dictationEnabled = false
+            model.settings.dictationEnabled = false
             #expect(!model.dictationController.isRunning)
-            model.dictationEnabled = true
+            model.settings.dictationEnabled = true
         }
 
         #expect(log.monitorCount == 2)
@@ -466,11 +466,11 @@ struct AppModelDictationTests {
     @Test("changing the dictation keycode rebinds a running session to the new key")
     func keyCodeChangeRebindsRunningSession() {
         let model = makeModel()
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         #expect(model.dictationController.isRunning)
         #expect(model.dictationController.configuration?.hotkeyKeyCode == 54)  // default right ⌘
 
-        model.dictationKeyCode = 97  // F6
+        model.settings.dictationKeyCode = 97  // F6
 
         #expect(model.dictationController.isRunning)
         #expect(model.dictationController.configuration?.hotkeyKeyCode == 97)
@@ -481,11 +481,11 @@ struct AppModelDictationTests {
     @Test("changing the dictation modifiers rebinds a running session with the new mask")
     func keyModifiersChangeRebindRunningSession() {
         let model = makeModel()
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         #expect(model.dictationController.isRunning)
         #expect(model.dictationController.configuration?.hotkeyModifiers == [])
 
-        model.dictationKeyModifiers = Int(NSEvent.ModifierFlags.command.rawValue)
+        model.settings.dictationKeyModifiers = Int(NSEvent.ModifierFlags.command.rawValue)
 
         #expect(model.dictationController.configuration?.hotkeyModifiers == .command)
 
@@ -586,7 +586,7 @@ struct AppModelDictationTests {
     func downloadProgressShowsAndClears() {
         let model = makeModel()
         model.dictationController.recorderFactory = { _ in IntentStubRecorder() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         let controller = model.dictationController
 
         controller.noteModelDownloadProgress(0.421)
@@ -604,7 +604,7 @@ struct AppModelDictationTests {
     func stopClearsDownloadProgress() {
         let model = makeModel()
         model.dictationController.recorderFactory = { _ in IntentStubRecorder() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         let controller = model.dictationController
         controller.noteModelDownloadProgress(0.5)
         #expect(controller.modelDownloadProgress == 0.5)
@@ -619,17 +619,17 @@ struct AppModelDictationTests {
         let defaults = makeIsolatedDefaults()
         defaults.set(true, forKey: "dictationEnabled")
         let kept = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("dictation-f5"))
-        #expect(kept.dictationKeyCode == 96)
+        #expect(kept.settings.dictationKeyCode == 96)
         #expect(defaults.integer(forKey: "dictationKeyCode") == 96)
 
         defaults.removeObject(forKey: "dictationKeyCode")
         let afterReset = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("dictation-f5-reset"))
-        #expect(afterReset.dictationKeyCode == 54)
+        #expect(afterReset.settings.dictationKeyCode == 54)
         #expect(defaults.object(forKey: "dictationKeyCode") == nil)
 
         let fresh = makeIsolatedDefaults()
         let model = AppModel(skipBootstrap: true, defaults: fresh, libraryURL: makeTempLibraryURL("dictation-f5-fresh"))
-        #expect(model.dictationKeyCode == 54)
+        #expect(model.settings.dictationKeyCode == 54)
         #expect(fresh.object(forKey: "dictationKeyCode") == nil)
     }
 
@@ -640,13 +640,13 @@ struct AppModelDictationTests {
         defaults.removeObject(forKey: "dictationKeyCode")
         defaults.removeObject(forKey: "dictationKeyModifiers")
 
-        model.dictationKeyCode = model.dictationKeyCode
-        model.dictationKeyModifiers = model.dictationKeyModifiers
+        model.settings.dictationKeyCode = model.settings.dictationKeyCode
+        model.settings.dictationKeyModifiers = model.settings.dictationKeyModifiers
 
         #expect(defaults.object(forKey: "dictationKeyCode") == nil)
         #expect(defaults.object(forKey: "dictationKeyModifiers") == nil)
 
-        model.dictationKeyCode = 105
+        model.settings.dictationKeyCode = 105
         #expect(defaults.integer(forKey: "dictationKeyCode") == 105)
     }
 
@@ -655,11 +655,11 @@ struct AppModelDictationTests {
         let model = makeModel()
         model.dictationController.recorderFactory = { _ in IntentStubRecorder() }
 
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         #expect(model.dictationController.isRunning)
         #expect(model.dictationController.configuration?.listensForHotkey == false)
 
-        model.dictationKeyCode = 105
+        model.settings.dictationKeyCode = 105
         #expect(model.dictationController.configuration?.listensForHotkey == false)
         model.abortDictation()
     }
@@ -712,12 +712,12 @@ struct AppModelDictationTests {
     func cancelKeyReachesTheController() {
         let model = makeModel()
         model.dictationController.recorderFactory = { _ in IntentStubRecorder() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         #expect(model.dictationController.configuration?.cancelKeyCode == kVK_Escape)
         #expect(model.dictationController.configuration?.cancelKeyModifiers == [])
 
-        model.dictationCancelKeyCode = kVK_ANSI_Q
-        model.dictationCancelKeyModifiers = Int(NSEvent.ModifierFlags.option.rawValue)
+        model.settings.dictationCancelKeyCode = kVK_ANSI_Q
+        model.settings.dictationCancelKeyModifiers = Int(NSEvent.ModifierFlags.option.rawValue)
         #expect(model.dictationController.configuration?.cancelKeyCode == kVK_ANSI_Q)
         #expect(model.dictationController.configuration?.cancelKeyModifiers == .option)
         model.abortDictation()
@@ -765,9 +765,9 @@ struct AppModelDictationTests {
     @Test("without their side effect, no system-wide shortcut installs a key monitor")
     func systemShortcutsStayOffWithoutTheSideEffect() async {
         let model = makeModel()
-        model.micHotkeyEnabled = true
-        model.captionsHotkeyEnabled = true
-        model.scratchpadHotkeyEnabled = true
+        model.settings.micHotkeyEnabled = true
+        model.settings.captionsHotkeyEnabled = true
+        model.settings.scratchpadHotkeyEnabled = true
         let controllers = SystemShortcut.allCases.map { SystemShortcutController($0) }
         for controller in controllers {
             controller.monitorFactory = { _, _ in SilentHotkeyMonitor() }
@@ -784,7 +784,7 @@ struct AppModelDictationTests {
     func stopResetsTheModelState() {
         let model = makeModel()
         model.dictationController.recorderFactory = { _ in IntentStubRecorder() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationState = .transcribing
 
         model.stopDictation()
@@ -797,15 +797,15 @@ struct AppModelDictationTests {
     func reloadStopsDisabledDictation() {
         let defaults = makeIsolatedDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("dictation-reload"))
-        model.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationPerAppOverridesJSON = "{}"
         model.dictationController.recorderFactory = { _ in IntentStubRecorder() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         #expect(model.dictationController.isRunning)
 
         defaults.set(false, forKey: "dictationEnabled")
         model.reloadSettings()
 
-        #expect(!model.dictationEnabled)
+        #expect(!model.settings.dictationEnabled)
         #expect(!model.dictationController.isRunning)
     }
 
@@ -815,7 +815,7 @@ struct AppModelDictationTests {
         let recorders = RecorderTally()
         model.dictationController.recorderFactory = { _ in recorders.make() }
         model.dictationController.transcriptionStopGrace = .milliseconds(50)
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         let listening = await waitUntil { model.dictationState == .listening }
         #expect(listening)
@@ -844,7 +844,7 @@ struct AppModelDictationTests {
         let recorders = RecorderTally()
         model.dictationController.recorderFactory = { _ in recorders.make() }
         model.dictationController.transcriptionStopGrace = .milliseconds(50)
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         let listening = await waitUntil { model.dictationState == .listening }
         #expect(listening)
@@ -869,7 +869,7 @@ struct AppModelDictationTests {
         let recorders = RecorderTally()
         model.dictationController.recorderFactory = { _ in recorders.make() }
         model.dictationController.transcriptionStopGrace = .seconds(60)
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         let listening = await waitUntil { model.dictationState == .listening }
         #expect(listening)
@@ -896,7 +896,7 @@ struct AppModelDictationTests {
         let armed = ArmedMonitors()
         model.dictationController.hotkeyFactory = { _, _ in ArmedMonitor(armed) }
         model.dictationController.recorderFactory = { _ in recorders.make() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         _ = await waitUntil { armed.started == 1 }
         model.dictationController.simulatePress()
         _ = await waitUntil { model.dictationState == .listening }
@@ -904,7 +904,7 @@ struct AppModelDictationTests {
         let transcribing = await waitUntil { model.dictationState == .transcribing }
         #expect(transcribing)
 
-        model.dictationKeyCode = 97
+        model.settings.dictationKeyCode = 97
         let rearmed = await waitUntil { armed.started == 2 }
         #expect(rearmed, "the new monitor armed without waiting for the stuck take")
         model.dictationController.simulatePress()
@@ -923,7 +923,7 @@ struct AppModelDictationTests {
         model.modelResidency.attach(fileSession: UnloadSpy()) { holder }
         model.dictationController.recorderFactory = { _ in recorders.make() }
         await model.pinModel("openai_whisper-tiny")
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         _ = await waitUntil { model.dictationState == .listening }
         model.stopDictationFromIntent()
@@ -931,7 +931,7 @@ struct AppModelDictationTests {
         #expect(transcribing)
         model.settings.selectedModel = "openai_whisper-base"
 
-        model.dictationEnabled = false
+        model.settings.dictationEnabled = false
 
         let asked = await waitUntil { await holder.unloads == ["openai_whisper-tiny"] }
         #expect(asked)
@@ -943,14 +943,14 @@ struct AppModelDictationTests {
         let model = makeModel()
         let recorders = RecorderTally()
         model.dictationController.recorderFactory = { _ in recorders.make() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         _ = await waitUntil { model.dictationState == .listening }
         model.stopDictationFromIntent()
         let transcribing = await waitUntil { model.dictationState == .transcribing }
         #expect(transcribing)
 
-        model.dictationEnabled = false
+        model.settings.dictationEnabled = false
 
         let discarded = await waitUntil { await recorders.made.first?.discards == 1 }
         #expect(discarded)
@@ -960,7 +960,7 @@ struct AppModelDictationTests {
     @Test("the pipeline hands every take a processor whose context is scoped to its own app")
     func pipelineScopesContext() {
         let model = makeModel()
-        model.dictationContextSelection = true
+        model.settings.dictationContextSelection = true
 
         let processor = model.dictationPipelineConfiguration().postProcessor as? PromptDictationProcessor
 
@@ -974,7 +974,7 @@ struct AppModelDictationTests {
         let pasted = CapturedInsertionStore()
         model.dictationController.recorderFactory = { _ in recorders.make() }
         model.dictationController.inserterFactory = { CapturingTextInserter(store: pasted) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         let listening = await waitUntil { model.dictationState == .listening }
         #expect(listening)
@@ -988,7 +988,7 @@ struct AppModelDictationTests {
     func turningOffDropsThePendingFinal() async throws {
         let (model, recorders, pasted) = await modelHoldingAFinal()
 
-        model.dictationEnabled = false
+        model.settings.dictationEnabled = false
         #expect(model.dictationState == .idle)
         #expect(!model.dictationController.isRunning)
 
@@ -1003,7 +1003,7 @@ struct AppModelDictationTests {
     func restartKeepsThePendingFinal() async throws {
         let (model, recorders, pasted) = await modelHoldingAFinal()
 
-        model.dictationKeyCode = 97
+        model.settings.dictationKeyCode = 97
         #expect(model.dictationController.isRunning)
 
         for recorder in recorders.made { await recorder.release() }
@@ -1016,7 +1016,7 @@ struct AppModelDictationTests {
     func intentStartsStoppedController() {
         let model = makeModel()
         model.dictationController.recorderFactory = { _ in IntentStubRecorder() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         #expect(model.dictationController.isRunning)
         model.stopDictation()
         #expect(model.dictationController.isRunning == false)
@@ -1040,7 +1040,7 @@ struct AppModelDictationTests {
         let model = makeModel()
         let recorders = RecorderTally(text: "said before quitting")
         model.dictationController.recorderFactory = { _ in recorders.make() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         #expect(await waitUntil { model.dictationState == .listening })
 
@@ -1064,7 +1064,7 @@ struct AppModelDictationTests {
         let model = makeModel()
         let recorders = RecorderTally(text: "never reached History in time")
         model.dictationController.recorderFactory = { _ in recorders.make() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         #expect(await waitUntil { model.dictationState == .listening })
         model.dictationQuitLimit = .zero
@@ -1092,8 +1092,8 @@ struct AppModelDictationTests {
         model.dictationController.recorderFactory = { _ in recorders.make() }
         var beeps = 0
         model.refusalBeep = { beeps += 1 }
-        model.dictationModeRaw = DictationMode.pushToTalk.rawValue
-        model.dictationEnabled = true
+        model.settings.dictationModeRaw = DictationMode.pushToTalk.rawValue
+        model.settings.dictationEnabled = true
         model.quitPending = true
 
         model.dictationController.simulatePress()
@@ -1116,7 +1116,7 @@ struct AppModelDictationTests {
         let model = makeModel()
         let recorders = RecorderTally(text: "said as the backstop fired")
         model.dictationController.recorderFactory = { _ in recorders.make() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         #expect(await waitUntil { model.dictationState == .listening })
         let probe = QuitBackstopProbe()
@@ -1150,7 +1150,7 @@ struct AppModelDictationTests {
     func backstopCoversATakeStillStarting() async throws {
         let model = makeModel()
         model.dictationController.recorderFactory = { _ in IntentStubRecorder() }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         try #require(model.dictationController.isRunning)
         try #require(!model.dictationController.hasTakeInFlight)
         let probe = QuitBackstopProbe()
@@ -1182,7 +1182,7 @@ struct AppModelDictationTests {
         let observer = SystemSleepObserver()
         observer.bind(model, to: workspace, locks: locks)
         let center = event == SystemSleepObserver.screenLocked ? locks : workspace
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
 
         await model.dictationController.holdTake()?.value
         #expect(model.dictationState == .idle, "with no take under way there is nothing to end")
@@ -1223,11 +1223,11 @@ struct AppModelDictationTests {
     @Test("with History off, a take the lock ended keeps its text for the HUD's Copy")
     func heldTakeWithoutHistoryKeepsItsText() async {
         let model = makeModel()
-        model.dictationHistoryEnabled = false
+        model.settings.dictationHistoryEnabled = false
         let pasted = CapturedInsertionStore()
         model.dictationController.recorderFactory = { _ in SaysRecorder(text: "said before the lock") }
         model.dictationController.inserterFactory = { CapturingTextInserter(store: pasted) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         model.dictationController.simulatePress()
         #expect(await waitUntil { model.dictationState == .listening })
 

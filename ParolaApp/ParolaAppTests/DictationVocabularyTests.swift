@@ -10,7 +10,7 @@ import ParolaTestSupport
 struct DictationVocabularyTests {
     private func makeModel(_ dictationModel: String) -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-vocabulary"))
-        model.dictationModelRaw = dictationModel
+        model.settings.dictationModelRaw = dictationModel
         model.settings.initialPrompt = "Marco"
         model.wordRules = [
             FindReplaceRule(find: "q three", replace: "Q3", wholeWord: true, appliesTo: .dictation),
@@ -43,7 +43,7 @@ struct DictationVocabularyTests {
         model.settings.dictationCorrectionsEnabled = false
         model.fieldTextSource = FieldSource(field: DictationFieldText(before: "Lunch with Giulia and marco at ", after: ""))
         #expect(await model.pressedPipelineOnChosenInput().initialPrompt == "Marco, Giulia")
-        model.dictationContextField = false
+        model.settings.dictationContextField = false
         #expect(await model.pressedPipelineOnChosenInput().initialPrompt == "Marco")
     }
 }

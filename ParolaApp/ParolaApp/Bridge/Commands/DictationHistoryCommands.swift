@@ -15,10 +15,10 @@ extension ParolaAutomationServer {
                     let model = ctx.model
                     let history = model.dictationHistory
                     return .object([
-                        "enabled": .bool(model.dictationHistoryEnabled),
+                        "enabled": .bool(model.settings.dictationHistoryEnabled),
                         "on": .bool(model.dictationHistoryIsOn),
-                        "retention": .string(model.dictationHistoryRetentionRaw),
-                        "keepsAudio": .bool(model.dictationHistoryKeepsAudio),
+                        "retention": .string(model.settings.dictationHistoryRetentionRaw),
+                        "keepsAudio": .bool(model.settings.dictationHistoryKeepsAudio),
                         "page": .string(model.dictationsPage == .history ? "history" : "saved"),
                         "records": .array(history.records.map { Self.historyValue($0, history: history) }),
                     ])

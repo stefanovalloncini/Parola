@@ -632,7 +632,6 @@ final class AppModel {
     @ObservationIgnored var sweptFolders: @MainActor () -> [URL] = {
         [FileManager.default.temporaryDirectory, RecordingScratch.directory]
     }
-    var dictationHudOpacity: Double = SettingKey.dictationHudOpacity.defaultDouble { didSet { defaults.set(dictationHudOpacity, for: .dictationHudOpacity) } }
     var lastFindQuery: String = SettingKey.lastFindQuery.defaultString { didSet { defaults.set(lastFindQuery, for: .lastFindQuery) } }
     var pinnedModel: String = SettingKey.pinnedModel.defaultString { didSet { defaults.set(pinnedModel, for: .pinnedModel) } }
 
@@ -653,60 +652,6 @@ final class AppModel {
     @ObservationIgnored var liveComputeApplied: Task<Void, Never>?
     var mainWindowAlwaysOnTop: Bool = SettingKey.mainWindowAlwaysOnTop.defaultBool { didSet { defaults.set(mainWindowAlwaysOnTop, for: .mainWindowAlwaysOnTop) } }
     var recentFilesRaw: String = SettingKey.recentFiles.defaultString { didSet { defaults.set(recentFilesRaw, for: .recentFiles); cachedRecentFiles = nil } }
-    var micHotkeyKeyCode: Int = SettingKey.micHotkeyKeyCode.defaultInt { didSet { defaults.set(micHotkeyKeyCode, for: .micHotkeyKeyCode) } } // kVK_ANSI_R
-    var micHotkeyModifiers: Int = SettingKey.micHotkeyModifiers.defaultInt { didSet { defaults.set(micHotkeyModifiers, for: .micHotkeyModifiers) } } // ⌃⌥
-    var micHotkeyEnabled: Bool = SettingKey.micHotkeyEnabled.defaultBool { didSet { defaults.set(micHotkeyEnabled, for: .micHotkeyEnabled) } }
-    var captionsHotkeyKeyCode: Int = SettingKey.captionsHotkeyKeyCode.defaultInt { didSet { defaults.set(captionsHotkeyKeyCode, for: .captionsHotkeyKeyCode) } }
-    var captionsHotkeyModifiers: Int = SettingKey.captionsHotkeyModifiers.defaultInt { didSet { defaults.set(captionsHotkeyModifiers, for: .captionsHotkeyModifiers) } }
-    var captionsHotkeyEnabled: Bool = SettingKey.captionsHotkeyEnabled.defaultBool { didSet { defaults.set(captionsHotkeyEnabled, for: .captionsHotkeyEnabled) } }
-    var scratchpadHotkeyKeyCode: Int = SettingKey.scratchpadHotkeyKeyCode.defaultInt { didSet { defaults.set(scratchpadHotkeyKeyCode, for: .scratchpadHotkeyKeyCode) } }
-    var scratchpadHotkeyModifiers: Int = SettingKey.scratchpadHotkeyModifiers.defaultInt { didSet { defaults.set(scratchpadHotkeyModifiers, for: .scratchpadHotkeyModifiers) } }
-    var scratchpadHotkeyEnabled: Bool = SettingKey.scratchpadHotkeyEnabled.defaultBool { didSet { defaults.set(scratchpadHotkeyEnabled, for: .scratchpadHotkeyEnabled) } }
-    var pauseHotkeyKeyCode: Int = SettingKey.pauseHotkeyKeyCode.defaultInt { didSet { defaults.set(pauseHotkeyKeyCode, for: .pauseHotkeyKeyCode) } }
-    var pauseHotkeyModifiers: Int = SettingKey.pauseHotkeyModifiers.defaultInt { didSet { defaults.set(pauseHotkeyModifiers, for: .pauseHotkeyModifiers) } }
-    var pauseHotkeyEnabled: Bool = SettingKey.pauseHotkeyEnabled.defaultBool { didSet { defaults.set(pauseHotkeyEnabled, for: .pauseHotkeyEnabled) } }
-    var markerHotkeyKeyCode: Int = SettingKey.markerHotkeyKeyCode.defaultInt { didSet { defaults.set(markerHotkeyKeyCode, for: .markerHotkeyKeyCode) } }
-    var markerHotkeyModifiers: Int = SettingKey.markerHotkeyModifiers.defaultInt { didSet { defaults.set(markerHotkeyModifiers, for: .markerHotkeyModifiers) } }
-    var markerHotkeyEnabled: Bool = SettingKey.markerHotkeyEnabled.defaultBool { didSet { defaults.set(markerHotkeyEnabled, for: .markerHotkeyEnabled) } }
-    var muteHotkeyKeyCode: Int = SettingKey.muteHotkeyKeyCode.defaultInt { didSet { defaults.set(muteHotkeyKeyCode, for: .muteHotkeyKeyCode) } }
-    var muteHotkeyModifiers: Int = SettingKey.muteHotkeyModifiers.defaultInt { didSet { defaults.set(muteHotkeyModifiers, for: .muteHotkeyModifiers) } }
-    var muteHotkeyEnabled: Bool = SettingKey.muteHotkeyEnabled.defaultBool { didSet { defaults.set(muteHotkeyEnabled, for: .muteHotkeyEnabled) } }
-    var dictationStripSelfCorrections: Bool = SettingKey.dictationStripSelfCorrections.defaultBool {
-        didSet {
-            defaults.set(dictationStripSelfCorrections, for: .dictationStripSelfCorrections)
-        }
-    }
-    /// "on", "off", or empty for each style's own default.
-    var dictationSpokenPunctuationRaw: String = SettingKey.dictationSpokenPunctuation.defaultString {
-        didSet {
-            defaults.set(dictationSpokenPunctuationRaw, for: .dictationSpokenPunctuation)
-        }
-    }
-    var dictationPasteDelayMs: Int = SettingKey.dictationPasteDelayMs.defaultInt {
-        didSet {
-            defaults.set(dictationPasteDelayMs, for: .dictationPasteDelayMs)
-        }
-    }
-    var dictationMatchesKeyboardLanguage: Bool = SettingKey.dictationMatchesKeyboardLanguage.defaultBool {
-        didSet {
-            defaults.set(dictationMatchesKeyboardLanguage, for: .dictationMatchesKeyboardLanguage)
-        }
-    }
-    var dictationSounds: Bool = SettingKey.dictationSounds.defaultBool {
-        didSet {
-            defaults.set(dictationSounds, for: .dictationSounds)
-        }
-    }
-    var dictationPressesReturn: Bool = SettingKey.dictationPressesReturn.defaultBool {
-        didSet {
-            defaults.set(dictationPressesReturn, for: .dictationPressesReturn)
-        }
-    }
-    var dictationEndWordSends: Bool = SettingKey.dictationEndWordSends.defaultBool {
-        didSet {
-            defaults.set(dictationEndWordSends, for: .dictationEndWordSends)
-        }
-    }
     /// Plays one of the dictation sounds and says how long it lasts. Test mode clears it; a test stubs it to count the plays.
     @ObservationIgnored var dictationSoundPlayer: (@MainActor (DictationSound) -> TimeInterval)? = { sound in
         guard let played = NSSound(named: sound.systemName) else { return 0 }
@@ -729,49 +674,6 @@ final class AppModel {
     @ObservationIgnored var editSelectionReader: @Sendable (Int32?) async -> EditSelection = { await EditSelectionReader(targetProcessID: $0).read() }
     /// What Accessibility says is selected now, asked again just before an edit's text goes in.
     @ObservationIgnored var editSelectionCheck: @Sendable (Int32?) async -> AXSelection = { await MacContextSource(targetProcessID: $0).editSelection() }
-    var dictationContextSelection: Bool = SettingKey.dictationContextSelection.defaultBool {
-        didSet {
-            defaults.set(dictationContextSelection, for: .dictationContextSelection)
-        }
-    }
-    var dictationContextClipboard: Bool = SettingKey.dictationContextClipboard.defaultBool {
-        didSet {
-            defaults.set(dictationContextClipboard, for: .dictationContextClipboard)
-        }
-    }
-    var dictationContextScreen: Bool = SettingKey.dictationContextScreen.defaultBool {
-        didSet {
-            defaults.set(dictationContextScreen, for: .dictationContextScreen)
-        }
-    }
-    var dictationContextField: Bool = SettingKey.dictationContextField.defaultBool {
-        didSet {
-            defaults.set(dictationContextField, for: .dictationContextField)
-        }
-    }
-    var dictationContextFieldOnline: Bool = SettingKey.dictationContextFieldOnline.defaultBool {
-        didSet {
-            defaults.set(dictationContextFieldOnline, for: .dictationContextFieldOnline)
-        }
-    }
-    var dictationHistoryEnabled: Bool = SettingKey.dictationHistoryEnabled.defaultBool {
-        didSet {
-            defaults.set(dictationHistoryEnabled, for: .dictationHistoryEnabled)
-            if !isReloadingSettings, oldValue != dictationHistoryEnabled { applyDictationHistoryEnabledChange() }
-        }
-    }
-    var dictationHistoryRetentionRaw: String = SettingKey.dictationHistoryRetentionRaw.defaultString {
-        didSet {
-            defaults.set(dictationHistoryRetentionRaw, for: .dictationHistoryRetentionRaw)
-            if !isReloadingSettings, oldValue != dictationHistoryRetentionRaw { applyDictationHistoryRetentionChange() }
-        }
-    }
-    var dictationHistoryKeepsAudio: Bool = SettingKey.dictationHistoryKeepsAudio.defaultBool {
-        didSet {
-            defaults.set(dictationHistoryKeepsAudio, for: .dictationHistoryKeepsAudio)
-            if !isReloadingSettings, oldValue != dictationHistoryKeepsAudio { applyDictationHistoryAudioChange() }
-        }
-    }
     @ObservationIgnored let dictationHistory: DictationHistoryModel
     @ObservationIgnored let dictationAudio: DictationAudioPlayer
     @ObservationIgnored var dictationHistoryDayTask: Task<Void, Never>?
@@ -1493,113 +1395,6 @@ final class AppModel {
 
     // MARK: - Dictation
 
-    var dictationEnabled: Bool = SettingKey.dictationEnabled.defaultBool {
-        didSet {
-            defaults.set(dictationEnabled, for: .dictationEnabled)
-            if !isReloadingSettings { applyDictationEnabledChange() }
-        }
-    }
-
-    var dictationModeRaw: String = SettingKey.dictationModeRaw.defaultString {
-        didSet {
-            defaults.set(dictationModeRaw, for: .dictationModeRaw)
-            if !isReloadingSettings { restartDictation() }
-        }
-    }
-
-    var dictationModelRaw: String = SettingKey.dictationModel.defaultString {
-        didSet {
-            defaults.set(dictationModelRaw, for: .dictationModel)
-            if !isReloadingSettings { applyDictationModelChange() }
-        }
-    }
-
-    var dictationKeyCode: Int = SettingKey.dictationKeyCode.defaultInt {
-        didSet {
-            guard oldValue != dictationKeyCode else { return }
-            defaults.set(dictationKeyCode, for: .dictationKeyCode)
-            if !isReloadingSettings { restartDictation() }
-        }
-    }
-
-    var dictationKeyModifiers: Int = SettingKey.dictationKeyModifiers.defaultInt {
-        didSet {
-            guard oldValue != dictationKeyModifiers else { return }
-            defaults.set(dictationKeyModifiers, for: .dictationKeyModifiers)
-            if !isReloadingSettings { restartDictation() }
-        }
-    }
-
-    /// The other mouse button that also works as the dictation key, by `NSEvent.buttonNumber`; 0 when none is set.
-    var dictationMouseButton: Int = SettingKey.dictationMouseButton.defaultInt {
-        didSet {
-            guard oldValue != dictationMouseButton else { return }
-            defaults.set(dictationMouseButton, for: .dictationMouseButton)
-            if !isReloadingSettings { restartDictation() }
-        }
-    }
-
-    var dictationCancelKeyCode: Int = SettingKey.dictationCancelKeyCode.defaultInt {
-        didSet {
-            guard oldValue != dictationCancelKeyCode else { return }
-            defaults.set(dictationCancelKeyCode, for: .dictationCancelKeyCode)
-            if !isReloadingSettings { restartDictation() }
-        }
-    }
-
-    var dictationCancelKeyModifiers: Int = SettingKey.dictationCancelKeyModifiers.defaultInt {
-        didSet {
-            guard oldValue != dictationCancelKeyModifiers else { return }
-            defaults.set(dictationCancelKeyModifiers, for: .dictationCancelKeyModifiers)
-            if !isReloadingSettings { restartDictation() }
-        }
-    }
-
-    /// The Edit by Voice key, `DictationEditTrigger.noKey` until one is recorded.
-    var dictationEditKeyCode: Int = SettingKey.dictationEditKeyCode.defaultInt {
-        didSet {
-            guard oldValue != dictationEditKeyCode else { return }
-            defaults.set(dictationEditKeyCode, for: .dictationEditKeyCode)
-            if !isReloadingSettings { restartDictation() }
-        }
-    }
-
-    var dictationEditKeyModifiers: Int = SettingKey.dictationEditKeyModifiers.defaultInt {
-        didSet {
-            guard oldValue != dictationEditKeyModifiers else { return }
-            defaults.set(dictationEditKeyModifiers, for: .dictationEditKeyModifiers)
-            if !isReloadingSettings { restartDictation() }
-        }
-    }
-
-    var dictationEditModifierFlags: NSEvent.ModifierFlags {
-        NSEvent.ModifierFlags(rawValue: UInt(dictationEditKeyModifiers)).intersection([.command, .option, .control, .shift])
-    }
-
-    var dictationCancelModifierFlags: NSEvent.ModifierFlags {
-        NSEvent.ModifierFlags(rawValue: UInt(dictationCancelKeyModifiers)).intersection([.command, .option, .control, .shift])
-    }
-
-    var dictationModifierFlags: NSEvent.ModifierFlags {
-        NSEvent.ModifierFlags(rawValue: UInt(dictationKeyModifiers))
-            .intersection(.deviceIndependentFlagsMask)
-    }
-
-    var dictationIndicatorStyleRaw: String = SettingKey.dictationIndicatorStyleRaw.defaultString {
-        didSet {
-            defaults.set(dictationIndicatorStyleRaw, for: .dictationIndicatorStyleRaw)
-            if !isReloadingSettings { applyIndicatorStyleChange() }
-        }
-    }
-
-    var dictationMode: DictationMode {
-        DictationMode(rawValue: dictationModeRaw) ?? .pushToTalk
-    }
-
-    var dictationIndicatorStyle: DictationIndicatorStyle {
-        DictationIndicatorStyle(rawValue: dictationIndicatorStyleRaw) ?? .nearField
-    }
-
     var transcriptDisplayModeRaw: String = SettingKey.transcriptDisplayMode.defaultString {
         didSet {
             defaults.set(transcriptDisplayModeRaw, for: .transcriptDisplayMode)
@@ -1643,19 +1438,19 @@ final class AppModel {
     /// Both init and reloadSettings call this inside an isReloadingSettings bracket,
     /// so a key added here is automatically covered by Reset and Import.
     private func readPersistedSettings() {
-        self.dictationEnabled = defaults.bool(.dictationEnabled)
-        self.dictationModeRaw = defaults.string(.dictationModeRaw)
-        self.dictationModelRaw = defaults.string(.dictationModel)
-        self.dictationKeyCode = defaults.int(.dictationKeyCode)
-        self.dictationKeyModifiers = defaults.int(.dictationKeyModifiers)
-        self.dictationMouseButton = defaults.int(.dictationMouseButton)
-        self.dictationCancelKeyCode = defaults.int(.dictationCancelKeyCode)
-        self.dictationCancelKeyModifiers = defaults.int(.dictationCancelKeyModifiers)
-        self.dictationEditKeyCode = defaults.int(.dictationEditKeyCode)
-        self.dictationEditKeyModifiers = defaults.int(.dictationEditKeyModifiers)
-        self.dictationIndicatorStyleRaw = defaults.string(.dictationIndicatorStyleRaw)
-        self.dictationCleanupPromptID = defaults.string(.dictationCleanupPromptID)
-        self.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)
+        self.settings.dictationEnabled = defaults.bool(.dictationEnabled)
+        self.settings.dictationModeRaw = defaults.string(.dictationModeRaw)
+        self.settings.dictationModelRaw = defaults.string(.dictationModel)
+        self.settings.dictationKeyCode = defaults.int(.dictationKeyCode)
+        self.settings.dictationKeyModifiers = defaults.int(.dictationKeyModifiers)
+        self.settings.dictationMouseButton = defaults.int(.dictationMouseButton)
+        self.settings.dictationCancelKeyCode = defaults.int(.dictationCancelKeyCode)
+        self.settings.dictationCancelKeyModifiers = defaults.int(.dictationCancelKeyModifiers)
+        self.settings.dictationEditKeyCode = defaults.int(.dictationEditKeyCode)
+        self.settings.dictationEditKeyModifiers = defaults.int(.dictationEditKeyModifiers)
+        self.settings.dictationIndicatorStyleRaw = defaults.string(.dictationIndicatorStyleRaw)
+        self.settings.dictationCleanupPromptID = defaults.string(.dictationCleanupPromptID)
+        self.settings.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)
         self.transcriptDisplayModeRaw = defaults.string(.transcriptDisplayMode)
         self.useStreaming = defaults.bool(.useStreaming)
         self.settings.wordTimestamps = defaults.bool(.wordTimestamps)
@@ -1723,7 +1518,7 @@ final class AppModel {
         self.autoExportRecording = defaults.bool(.autoExportRecording)
         self.autoExportSummary = defaults.bool(.autoExportSummary)
         self.autoExportDocument = defaults.bool(.autoExportDocument)
-        self.dictationHudOpacity = defaults.double(.dictationHudOpacity)
+        self.settings.dictationHudOpacity = defaults.double(.dictationHudOpacity)
         self.lastFindQuery = defaults.string(.lastFindQuery)
         self.settings.userPrivacyMode = defaults.bool(.userPrivacyMode)
         self.pinnedModel = defaults.string(.pinnedModel)
@@ -1731,41 +1526,41 @@ final class AppModel {
         self.liveComputeUnitsRaw = defaults.string(.liveComputeUnits)
         self.mainWindowAlwaysOnTop = defaults.bool(.mainWindowAlwaysOnTop)
         self.recentFilesRaw = defaults.string(.recentFiles)
-        self.micHotkeyKeyCode = defaults.int(.micHotkeyKeyCode)
-        self.micHotkeyModifiers = defaults.int(.micHotkeyModifiers)
-        self.micHotkeyEnabled = defaults.bool(.micHotkeyEnabled)
-        self.captionsHotkeyKeyCode = defaults.int(.captionsHotkeyKeyCode)
-        self.captionsHotkeyModifiers = defaults.int(.captionsHotkeyModifiers)
-        self.captionsHotkeyEnabled = defaults.bool(.captionsHotkeyEnabled)
-        self.scratchpadHotkeyKeyCode = defaults.int(.scratchpadHotkeyKeyCode)
-        self.scratchpadHotkeyModifiers = defaults.int(.scratchpadHotkeyModifiers)
-        self.scratchpadHotkeyEnabled = defaults.bool(.scratchpadHotkeyEnabled)
-        self.pauseHotkeyKeyCode = defaults.int(.pauseHotkeyKeyCode)
-        self.pauseHotkeyModifiers = defaults.int(.pauseHotkeyModifiers)
-        self.pauseHotkeyEnabled = defaults.bool(.pauseHotkeyEnabled)
-        self.markerHotkeyKeyCode = defaults.int(.markerHotkeyKeyCode)
-        self.markerHotkeyModifiers = defaults.int(.markerHotkeyModifiers)
-        self.markerHotkeyEnabled = defaults.bool(.markerHotkeyEnabled)
-        self.muteHotkeyKeyCode = defaults.int(.muteHotkeyKeyCode)
-        self.muteHotkeyModifiers = defaults.int(.muteHotkeyModifiers)
-        self.muteHotkeyEnabled = defaults.bool(.muteHotkeyEnabled)
-        self.dictationStripSelfCorrections = defaults.bool(.dictationStripSelfCorrections)
-        self.dictationSpokenPunctuationRaw = defaults.string(.dictationSpokenPunctuation)
+        self.settings.micHotkeyKeyCode = defaults.int(.micHotkeyKeyCode)
+        self.settings.micHotkeyModifiers = defaults.int(.micHotkeyModifiers)
+        self.settings.micHotkeyEnabled = defaults.bool(.micHotkeyEnabled)
+        self.settings.captionsHotkeyKeyCode = defaults.int(.captionsHotkeyKeyCode)
+        self.settings.captionsHotkeyModifiers = defaults.int(.captionsHotkeyModifiers)
+        self.settings.captionsHotkeyEnabled = defaults.bool(.captionsHotkeyEnabled)
+        self.settings.scratchpadHotkeyKeyCode = defaults.int(.scratchpadHotkeyKeyCode)
+        self.settings.scratchpadHotkeyModifiers = defaults.int(.scratchpadHotkeyModifiers)
+        self.settings.scratchpadHotkeyEnabled = defaults.bool(.scratchpadHotkeyEnabled)
+        self.settings.pauseHotkeyKeyCode = defaults.int(.pauseHotkeyKeyCode)
+        self.settings.pauseHotkeyModifiers = defaults.int(.pauseHotkeyModifiers)
+        self.settings.pauseHotkeyEnabled = defaults.bool(.pauseHotkeyEnabled)
+        self.settings.markerHotkeyKeyCode = defaults.int(.markerHotkeyKeyCode)
+        self.settings.markerHotkeyModifiers = defaults.int(.markerHotkeyModifiers)
+        self.settings.markerHotkeyEnabled = defaults.bool(.markerHotkeyEnabled)
+        self.settings.muteHotkeyKeyCode = defaults.int(.muteHotkeyKeyCode)
+        self.settings.muteHotkeyModifiers = defaults.int(.muteHotkeyModifiers)
+        self.settings.muteHotkeyEnabled = defaults.bool(.muteHotkeyEnabled)
+        self.settings.dictationStripSelfCorrections = defaults.bool(.dictationStripSelfCorrections)
+        self.settings.dictationSpokenPunctuationRaw = defaults.string(.dictationSpokenPunctuation)
         self.settings.dictationCorrectionsEnabled = defaults.bool(.dictationCorrectionsEnabled)
         self.settings.learnsFromFixes = defaults.bool(.learnsFromFixes)
-        self.dictationPasteDelayMs = defaults.int(.dictationPasteDelayMs)
-        self.dictationMatchesKeyboardLanguage = defaults.bool(.dictationMatchesKeyboardLanguage)
-        self.dictationSounds = defaults.bool(.dictationSounds)
-        self.dictationPressesReturn = defaults.bool(.dictationPressesReturn)
-        self.dictationEndWordSends = defaults.bool(.dictationEndWordSends)
-        self.dictationContextSelection = defaults.bool(.dictationContextSelection)
-        self.dictationContextClipboard = defaults.bool(.dictationContextClipboard)
-        self.dictationContextScreen = defaults.bool(.dictationContextScreen)
-        self.dictationContextField = defaults.bool(.dictationContextField)
-        self.dictationContextFieldOnline = defaults.bool(.dictationContextFieldOnline)
-        self.dictationHistoryEnabled = defaults.bool(.dictationHistoryEnabled)
-        self.dictationHistoryRetentionRaw = defaults.string(.dictationHistoryRetentionRaw)
-        self.dictationHistoryKeepsAudio = defaults.bool(.dictationHistoryKeepsAudio)
+        self.settings.dictationPasteDelayMs = defaults.int(.dictationPasteDelayMs)
+        self.settings.dictationMatchesKeyboardLanguage = defaults.bool(.dictationMatchesKeyboardLanguage)
+        self.settings.dictationSounds = defaults.bool(.dictationSounds)
+        self.settings.dictationPressesReturn = defaults.bool(.dictationPressesReturn)
+        self.settings.dictationEndWordSends = defaults.bool(.dictationEndWordSends)
+        self.settings.dictationContextSelection = defaults.bool(.dictationContextSelection)
+        self.settings.dictationContextClipboard = defaults.bool(.dictationContextClipboard)
+        self.settings.dictationContextScreen = defaults.bool(.dictationContextScreen)
+        self.settings.dictationContextField = defaults.bool(.dictationContextField)
+        self.settings.dictationContextFieldOnline = defaults.bool(.dictationContextFieldOnline)
+        self.settings.dictationHistoryEnabled = defaults.bool(.dictationHistoryEnabled)
+        self.settings.dictationHistoryRetentionRaw = defaults.string(.dictationHistoryRetentionRaw)
+        self.settings.dictationHistoryKeepsAudio = defaults.bool(.dictationHistoryKeepsAudio)
         self.recordingMaxMinutes = defaults.int(.recordingMaxMinutes)
         let visibility = AppModel.storedVisibilityMode(in: defaults)
         defaults.set(visibility.rawValue, for: .appVisibilityMode)
@@ -1851,6 +1646,36 @@ final class AppModel {
                 Task { await refreshCaptionTranslateLanguages() }
                 if !choosingCaptionLanguage { Task { await liveCaptions?.setLanguage(settings.selectedLanguage) } }
             }
+        case .dictationHistoryEnabled:
+            if !isReloadingSettings { applyDictationHistoryEnabledChange() }
+        case .dictationHistoryRetentionRaw:
+            if !isReloadingSettings { applyDictationHistoryRetentionChange() }
+        case .dictationHistoryKeepsAudio:
+            if !isReloadingSettings { applyDictationHistoryAudioChange() }
+        case .dictationEnabled:
+            if !isReloadingSettings { applyDictationEnabledChange() }
+        case .dictationModeRaw:
+            if !isReloadingSettings { restartDictation() }
+        case .dictationModel:
+            if !isReloadingSettings { applyDictationModelChange() }
+        case .dictationIndicatorStyleRaw:
+            if !isReloadingSettings { applyIndicatorStyleChange() }
+        case .dictationPerAppOverridesJSON:
+            cachedDictationWorkflows = nil
+        case .dictationKeyCode:
+            if !isReloadingSettings { restartDictation() }
+        case .dictationKeyModifiers:
+            if !isReloadingSettings { restartDictation() }
+        case .dictationMouseButton:
+            if !isReloadingSettings { restartDictation() }
+        case .dictationCancelKeyCode:
+            if !isReloadingSettings { restartDictation() }
+        case .dictationCancelKeyModifiers:
+            if !isReloadingSettings { restartDictation() }
+        case .dictationEditKeyCode:
+            if !isReloadingSettings { restartDictation() }
+        case .dictationEditKeyModifiers:
+            if !isReloadingSettings { restartDictation() }
         }
     }
 
@@ -1885,7 +1710,7 @@ final class AppModel {
         if modelKeepLoadedRaw != keepLoadedBefore { applyModelKeepLoaded() }
         if liveComputeUnitsRaw != liveComputeBefore { applyLiveComputeUnits() }
         // Re-apply only the side effects this launch actually wired (skipped under skipBootstrap tests).
-        if !dictationEnabled {
+        if !settings.dictationEnabled {
             turnOffDictation()
         } else if activeSideEffects.contains(.dictationHotkey) {
             reapplyDictationAfterReload()
@@ -2015,19 +1840,6 @@ final class AppModel {
     private func decodedCustomPalette() -> ThemePalette? {
         guard let data = settings.themeCustomPaletteJSON.data(using: .utf8), !data.isEmpty else { return nil }
         return try? JSONDecoder().decode(ThemePalette.self, from: data)
-    }
-
-    var dictationCleanupPromptID: String = SettingKey.dictationCleanupPromptID.defaultString {
-        didSet {
-            defaults.set(dictationCleanupPromptID, for: .dictationCleanupPromptID)
-        }
-    }
-
-    var dictationPerAppOverridesJSON: String = SettingKey.dictationPerAppOverridesJSON.defaultString {
-        didSet {
-            defaults.set(dictationPerAppOverridesJSON, for: .dictationPerAppOverridesJSON)
-            cachedDictationWorkflows = nil
-        }
     }
 
     @ObservationIgnored var cachedDictationWorkflows: (json: String, map: [String: [DictationWorkflow]])?
@@ -3339,7 +3151,7 @@ final class AppModel {
             meetingDetector.beginWatching()
         }
         beginCallYield(listens: sideEffects.contains(.callYield))
-        if sideEffects.contains(.dictationHotkey), dictationEnabled {
+        if sideEffects.contains(.dictationHotkey), settings.dictationEnabled {
             startDictation()
             dictationPermissions.beginWatchingForGrant()
         }

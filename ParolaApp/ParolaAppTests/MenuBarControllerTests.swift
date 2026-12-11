@@ -587,7 +587,7 @@ struct ReadingMenuTests {
         model.transcript = EntryWindowTestSupport.transcript(texts: ["One two three four.", "Five six seven eight."], speakers: [])
         model.phase = .ready
         model.showMenuBarExtra = false
-        model.dictationEnabled = false
+        model.settings.dictationEnabled = false
         model.readAloud.mockVoice?.install(msPerUnit: 60_000, failAtUnit: nil)
         let controller = MenuBarController()
         controller.bind(model)

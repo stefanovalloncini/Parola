@@ -180,7 +180,7 @@ extension AppModel {
         var configuration = configuration
         configuration.keepsAudio = false
         let workflows = configuration.workflows
-        let pasteDelay = max(0, min(2000, dictationPasteDelayMs))
+        let pasteDelay = max(0, min(2000, settings.dictationPasteDelayMs))
         let keepsHistory = dictationHistoryIsOn
         let run = dictationEditRunner()
         let reader = editSelectionReader
@@ -236,7 +236,7 @@ extension AppModel {
         let inserter: any TextInserter = mode == .test
             ? CapturingTextInserter()
             : Self.dictationInserter(
-                for: target, workflows: dictationWorkflows(), pasteDelay: max(0, min(2000, dictationPasteDelayMs)),
+                for: target, workflows: dictationWorkflows(), pasteDelay: max(0, min(2000, settings.dictationPasteDelayMs)),
                 keepsHistory: dictationHistoryIsOn
             )
         let outcome: DictationOutcome

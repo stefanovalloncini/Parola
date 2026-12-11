@@ -18,8 +18,8 @@ private func promptID(_ preset: String) -> String {
 private func makeSiteModel(_ name: String, siteLanguage: String? = nil) -> AppModel {
     let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(name))
     let rules = [safari: [DictationWorkflow(promptID: promptID("Email"), language: siteLanguage, urlPattern: "mail.google.com")]]
-    model.dictationPerAppOverridesJSON = String(decoding: DictationWorkflowMap.encode(rules), as: UTF8.self)
-    model.dictationModelRaw = "openai_whisper-large-v3_turbo"
+    model.settings.dictationPerAppOverridesJSON = String(decoding: DictationWorkflowMap.encode(rules), as: UTF8.self)
+    model.settings.dictationModelRaw = "openai_whisper-large-v3_turbo"
     model.settings.selectedLanguage = "en"
     return model
 }
@@ -83,7 +83,7 @@ struct DictationMenuSiteRuleTests {
     func unknownLanguage() {
         let model = makeSiteModel("dictation-site-language", siteLanguage: "it")
         model.settings.selectedLanguage = nil
-        model.dictationSpokenPunctuation = true
+        model.settings.dictationSpokenPunctuation = true
         #expect(titles(menu(model, for: nil)).contains("(Spoken Punctuation)"))
         #expect(titles(menu(model, for: onGmail)).contains("✓ Spoken Punctuation"))
     }
@@ -188,7 +188,7 @@ struct DictationMenuCloseTests {
     private let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-close"))
 
     private func makeController(presenter: ClosingPresenter, log: OSAllocatedUnfairLock<[String]>) -> DictationController {
-        model.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationPerAppOverridesJSON = "{}"
         let controller = DictationController()
         controller.appModel = model
         controller.indicatorStyle = .overlay
@@ -291,8 +291,8 @@ struct DictationStylePillTests {
     @Test("the pill names the style in force for the app in front, and a pick shows from the next take")
     func pillFollowsTheTarget() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-pill"))
-        model.dictationPerAppOverridesJSON = "{}"
-        model.dictationCleanupPromptID = promptID("Email")
+        model.settings.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationCleanupPromptID = promptID("Email")
         model.setDictationOverridePromptID(promptID("Note"), for: "com.apple.mail")
         let controller = DictationController()
         controller.appModel = model
@@ -314,10 +314,10 @@ struct DictationStylePillTests {
     @Test("one of the user's prompts as the default style still has a pill")
     func userPromptPill() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-pill-prompt"))
-        model.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationPerAppOverridesJSON = "{}"
         let pirate = Prompt(name: "Pirate", instructions: "arr")
         model.cachedDictationUserPrompts = [pirate]
-        model.dictationCleanupPromptID = pirate.id.uuidString
+        model.settings.dictationCleanupPromptID = pirate.id.uuidString
         let controller = DictationController()
         controller.appModel = model
         controller.indicatorStyle = .overlay

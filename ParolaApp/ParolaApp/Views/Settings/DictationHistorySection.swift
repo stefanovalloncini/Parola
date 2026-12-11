@@ -11,7 +11,7 @@ struct DictationHistorySection: View {
     private var count: Int { model.dictationHistory.records.count }
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return Group {
             SettingsSection("History") {
                 SettingRow(
@@ -22,7 +22,7 @@ struct DictationHistorySection: View {
                         .axLeaf("Dictation.Toggle.KeepHistory")
                 }
                 SettingRow("Keep for", description: "Older dictations are deleted.") {
-                    Picker("", selection: $model.dictationHistoryRetentionRaw) {
+                    Picker("", selection: $settings.dictationHistoryRetentionRaw) {
                         ForEach(DictationHistoryRetention.allCases, id: \.rawValue) { retention in
                             Text(verbatim: retention.pickerTitle).tag(retention.rawValue)
                         }
@@ -30,18 +30,18 @@ struct DictationHistorySection: View {
                     .labelsHidden()
                     .pickerStyle(.menu)
                     .frame(width: 200, alignment: .trailing)
-                    .disabled(!model.dictationHistoryEnabled)
+                    .disabled(!model.settings.dictationHistoryEnabled)
                     .axLeaf("Dictation.Picker.KeepFor")
                 }
                 SettingRow("Keep audio", description: "Keeps each recording for 7 days so you can transcribe it again.") {
-                    Toggle("", isOn: $model.dictationHistoryKeepsAudio).labelsHidden()
-                        .disabled(!model.dictationHistoryEnabled)
+                    Toggle("", isOn: $settings.dictationHistoryKeepsAudio).labelsHidden()
+                        .disabled(!model.settings.dictationHistoryEnabled)
                         .axLeaf("Dictation.Toggle.KeepAudio")
                 }
                 SettingRow("Dictations") {
                     HStack(spacing: DS.Spacing.small) {
                         Button("Show Dictations") { model.openDictationHistory() }
-                            .disabled(!model.dictationHistoryEnabled)
+                            .disabled(!model.settings.dictationHistoryEnabled)
                             .axLeaf("Dictation.Button.ShowDictations")
                         Button("Clear History…") { confirmingClear = true }
                             .disabled(count == 0)
@@ -55,7 +55,7 @@ struct DictationHistorySection: View {
             }
         }
         .confirmationDialog("Turn off dictation history?", isPresented: $confirmingOff) {
-            Button("Turn Off", role: .destructive) { model.dictationHistoryEnabled = false }
+            Button("Turn Off", role: .destructive) { model.settings.dictationHistoryEnabled = false }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The \(count) dictations on this Mac are deleted, and new ones aren't kept.")
@@ -70,12 +70,12 @@ struct DictationHistorySection: View {
 
     private var enabledBinding: Binding<Bool> {
         Binding(
-            get: { model.dictationHistoryEnabled && !managedOff },
+            get: { model.settings.dictationHistoryEnabled && !managedOff },
             set: { on in
                 if !on, count > 0 {
                     confirmingOff = true
                 } else {
-                    model.dictationHistoryEnabled = on
+                    model.settings.dictationHistoryEnabled = on
                 }
             }
         )

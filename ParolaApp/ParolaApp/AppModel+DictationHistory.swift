@@ -13,12 +13,7 @@ extension AppModel {
         features.isEnabled(.dictation) && !managedConfiguration.disableDictationHistory
     }
 
-    var dictationHistoryIsOn: Bool { dictationHistoryAllowed && dictationHistoryEnabled }
-
-    var dictationHistoryRetention: DictationHistoryRetention {
-        get { DictationHistoryRetention(rawValue: dictationHistoryRetentionRaw) ?? .thirtyDays }
-        set { dictationHistoryRetentionRaw = newValue.rawValue }
-    }
+    var dictationHistoryIsOn: Bool { dictationHistoryAllowed && settings.dictationHistoryEnabled }
 
     /// The Dictations page is showing its History part.
     var showsDictationHistory: Bool {
@@ -29,7 +24,7 @@ extension AppModel {
         showsDictationHistory ? String(localized: "Search Dictations") : route.searchTitle()
     }
 
-    var dictationHistoryKeepsAudioNow: Bool { dictationHistoryIsOn && dictationHistoryKeepsAudio }
+    var dictationHistoryKeepsAudioNow: Bool { dictationHistoryIsOn && settings.dictationHistoryKeepsAudio }
 
     /// Where the history lives: next to a named library, else in Application Support. A model with neither keeps it in memory only.
     nonisolated static func dictationHistoryStore(for bootstrap: AppBootstrap) -> DictationHistoryStore? {
@@ -45,7 +40,7 @@ extension AppModel {
     }
 
     func applyDictationHistoryEnabledChange() {
-        if dictationHistoryEnabled {
+        if settings.dictationHistoryEnabled {
             dictationsPage = .history
         } else {
             dictationHistory.clear()
@@ -54,18 +49,18 @@ extension AppModel {
     }
 
     func applyDictationHistoryRetentionChange() {
-        dictationHistory.retention = dictationHistoryRetention
+        dictationHistory.retention = settings.dictationHistoryRetention
         dictationHistory.sweep()
     }
 
     func applyDictationHistoryAudioChange() {
-        if !dictationHistoryKeepsAudio { dictationHistory.removeAllAudio() }
+        if !settings.dictationHistoryKeepsAudio { dictationHistory.removeAllAudio() }
         stopDictationAudioIfGone()
     }
 
     /// Run once after settings are read in bulk, at launch and after an import or a reset. The deleting and sweeping belong to launches that own the history.
     func applyDictationHistoryAfterReload(launching: Bool = false) {
-        dictationHistory.retention = dictationHistoryRetention
+        dictationHistory.retention = settings.dictationHistoryRetention
         if launching, dictationHistoryIsOn { dictationHistory.load() }
         guard activeSideEffects.contains(.dictationHistorySweep) else { return }
         guard dictationHistoryIsOn else {
@@ -73,7 +68,7 @@ extension AppModel {
             dictationsPage = .saved
             return
         }
-        if !dictationHistoryKeepsAudio { dictationHistory.removeAllAudio() }
+        if !settings.dictationHistoryKeepsAudio { dictationHistory.removeAllAudio() }
         dictationHistory.sweep()
     }
 
@@ -215,7 +210,7 @@ extension AppModel {
     }
 
     func openDictationHistory(selecting id: UUID? = nil) {
-        guard dictationHistoryAllowed, dictationHistoryEnabled else { return }
+        guard dictationHistoryAllowed, settings.dictationHistoryEnabled else { return }
         dictationsPage = .history
         dictationHistorySelection = id.map { [$0] } ?? []
         browseCategory(.dictation)
@@ -242,7 +237,7 @@ extension AppModel {
         }
         guard let app = insertAgainTarget(for: record) else { return false }
         _ = await AppActivationWaiter().bringForward(app, timeout: .milliseconds(1_500))
-        try? await Task.sleep(for: .milliseconds(max(150, dictationPasteDelayMs)))
+        try? await Task.sleep(for: .milliseconds(max(150, settings.dictationPasteDelayMs)))
         do {
             try await insertDictationText(record.finalText, into: app, url: record.host.flatMap { URL(string: "https://\($0)") })
             dictationHistory.change(id) { $0.outcome = .inserted }

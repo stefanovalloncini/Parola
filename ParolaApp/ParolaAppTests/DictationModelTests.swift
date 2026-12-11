@@ -14,7 +14,7 @@ struct DictationModelTests {
     private func makeModel(toolbar: String, dictation: String = "") -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-model"))
         model.settings.selectedModel = toolbar
-        model.dictationModelRaw = dictation
+        model.settings.dictationModelRaw = dictation
         model.modelResidency.isInstalled = { [turbo = Self.turbo, v2 = Self.v2, v3 = Self.v3] in [turbo, v2, v3].contains($0) }
         return model
     }
@@ -46,10 +46,10 @@ struct DictationModelTests {
         #expect(model.dictationPrewarmCandidate() == Self.turbo)
         #expect(model.dictationModelToRelease() == Self.turbo)
 
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         #expect(model.dictationController.isRunning)
         let epoch = model.modelResidency.warmEpoch
-        model.dictationModelRaw = Self.v3
+        model.settings.dictationModelRaw = Self.v3
         #expect(model.modelResidency.warmEpoch == epoch + 1, "changing the dictation model warms the new one")
         #expect(model.dictationPrewarmCandidate() == Self.v3)
         model.stopDictation()

@@ -332,9 +332,9 @@ struct DictationTargetTests {
     @Test("a take's binding takes its insertion mode and delay from its own target")
     func bindingFollowsTheTargetWorkflow() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("target"))
-        model.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationPerAppOverridesJSON = "{}"
         model.setDictationOverrideInsertion(.keystroke, for: "com.typed")
-        model.dictationPasteDelayMs = 300
+        model.settings.dictationPasteDelayMs = 300
         let bind = model.dictationPipelineConfiguration().bind
 
         let typed = (bind?(DictationTarget(processID: 1, bundleID: "com.typed")).inserter as? TargetedTextInserter)
@@ -503,13 +503,13 @@ struct DictationReloadTests {
 
     private func armedModel(_ defaults: UserDefaults, monitors: Monitors) -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("reload"))
-        model.dictationPerAppOverridesJSON = "{}"
+        model.settings.dictationPerAppOverridesJSON = "{}"
         model.dictationController.hotkeyFactory = { _, _ in
             monitors.note()
             return QuietMonitor()
         }
         model.dictationController.inserterFactory = { CapturingTextInserter(store: CapturedInsertionStore()) }
-        model.dictationEnabled = true
+        model.settings.dictationEnabled = true
         return model
     }
 
@@ -561,7 +561,7 @@ struct DictationReloadTests {
         let defaults = temporaryDefaults()
         let monitors = Monitors()
         let model = armedModel(defaults, monitors: monitors)
-        let other = DictationIndicatorStyle.allCases.first { $0 != model.dictationIndicatorStyle }
+        let other = DictationIndicatorStyle.allCases.first { $0 != model.settings.dictationIndicatorStyle }
 
         defaults.set(other?.rawValue, forKey: "dictationIndicatorStyleRaw")
         model.reloadSettings()

@@ -54,32 +54,63 @@ struct UserSettingsTests {
         let key: SettingKey
         let write: @MainActor (UserSettings) -> Void
         let storedWhenReported: Bool
+        let reportsARepeat: Bool
     }
 
     private func row(for change: UserSettings.Change) -> Row {
         switch change {
         case .readAloudRate:
-            Row(key: .readAloudRate, write: { $0.readAloudRate = 1.5 }, storedWhenReported: true)
+            Row(key: .readAloudRate, write: { $0.readAloudRate = 1.5 }, storedWhenReported: true, reportsARepeat: true)
         case .learnsFromFixes:
-            Row(key: .learnsFromFixes, write: { $0.learnsFromFixes = !SettingKey.learnsFromFixes.defaultBool }, storedWhenReported: true)
+            Row(key: .learnsFromFixes, write: { $0.learnsFromFixes = !SettingKey.learnsFromFixes.defaultBool }, storedWhenReported: true, reportsARepeat: true)
         case .voiceRecognitionEnabled:
-            Row(key: .voiceRecognitionEnabled, write: { $0.voiceRecognitionEnabled = !SettingKey.voiceRecognitionEnabled.defaultBool }, storedWhenReported: true)
+            Row(key: .voiceRecognitionEnabled, write: { $0.voiceRecognitionEnabled = !SettingKey.voiceRecognitionEnabled.defaultBool }, storedWhenReported: true, reportsARepeat: true)
         case .sparkleAutomatic:
-            Row(key: .sparkleAutomatic, write: { $0.sparkleAutomatic = !SettingKey.sparkleAutomatic.defaultBool }, storedWhenReported: false)
+            Row(key: .sparkleAutomatic, write: { $0.sparkleAutomatic = !SettingKey.sparkleAutomatic.defaultBool }, storedWhenReported: false, reportsARepeat: true)
         case .liveCaptionsSource:
-            Row(key: .liveCaptionsSource, write: { $0.liveCaptionsSourceRaw = SettingKey.liveCaptionsSource.defaultString + "x" }, storedWhenReported: true)
+            Row(key: .liveCaptionsSource, write: { $0.liveCaptionsSourceRaw = SettingKey.liveCaptionsSource.defaultString + "x" }, storedWhenReported: true, reportsARepeat: true)
         case .liveCaptionsTranslateTarget:
-            Row(key: .liveCaptionsTranslateTarget, write: { $0.liveCaptionsTranslateTarget = SettingKey.liveCaptionsTranslateTarget.defaultString + "x" }, storedWhenReported: true)
+            Row(key: .liveCaptionsTranslateTarget, write: { $0.liveCaptionsTranslateTarget = SettingKey.liveCaptionsTranslateTarget.defaultString + "x" }, storedWhenReported: true, reportsARepeat: true)
         case .showAITitles:
-            Row(key: .showAITitles, write: { $0.showAITitles = !SettingKey.showAITitles.defaultBool }, storedWhenReported: true)
+            Row(key: .showAITitles, write: { $0.showAITitles = !SettingKey.showAITitles.defaultBool }, storedWhenReported: true, reportsARepeat: true)
         case .showAISummaries:
-            Row(key: .showAISummaries, write: { $0.showAISummaries = !SettingKey.showAISummaries.defaultBool }, storedWhenReported: true)
+            Row(key: .showAISummaries, write: { $0.showAISummaries = !SettingKey.showAISummaries.defaultBool }, storedWhenReported: true, reportsARepeat: true)
         case .appVisibilityMode:
-            Row(key: .appVisibilityMode, write: { $0.appVisibilityModeRaw = SettingKey.appVisibilityMode.defaultString + "x" }, storedWhenReported: true)
+            Row(key: .appVisibilityMode, write: { $0.appVisibilityModeRaw = SettingKey.appVisibilityMode.defaultString + "x" }, storedWhenReported: true, reportsARepeat: true)
         case .selectedModel:
-            Row(key: .selectedModel, write: { $0.selectedModel = ModelCatalog.defaultModelID() + "x" }, storedWhenReported: true)
+            Row(key: .selectedModel, write: { $0.selectedModel = ModelCatalog.defaultModelID() + "x" }, storedWhenReported: true, reportsARepeat: true)
         case .selectedLanguageRaw:
-            Row(key: .selectedLanguageRaw, write: { $0.selectedLanguageRaw = SettingKey.selectedLanguageRaw.defaultString + "x" }, storedWhenReported: true)
+            Row(key: .selectedLanguageRaw, write: { $0.selectedLanguageRaw = SettingKey.selectedLanguageRaw.defaultString + "x" }, storedWhenReported: true, reportsARepeat: true)
+        case .dictationHistoryEnabled:
+            Row(key: .dictationHistoryEnabled, write: { $0.dictationHistoryEnabled = !SettingKey.dictationHistoryEnabled.defaultBool }, storedWhenReported: true, reportsARepeat: false)
+        case .dictationHistoryRetentionRaw:
+            Row(key: .dictationHistoryRetentionRaw, write: { $0.dictationHistoryRetentionRaw = SettingKey.dictationHistoryRetentionRaw.defaultString + "x" }, storedWhenReported: true, reportsARepeat: false)
+        case .dictationHistoryKeepsAudio:
+            Row(key: .dictationHistoryKeepsAudio, write: { $0.dictationHistoryKeepsAudio = !SettingKey.dictationHistoryKeepsAudio.defaultBool }, storedWhenReported: true, reportsARepeat: false)
+        case .dictationEnabled:
+            Row(key: .dictationEnabled, write: { $0.dictationEnabled = !SettingKey.dictationEnabled.defaultBool }, storedWhenReported: true, reportsARepeat: true)
+        case .dictationModeRaw:
+            Row(key: .dictationModeRaw, write: { $0.dictationModeRaw = SettingKey.dictationModeRaw.defaultString + "x" }, storedWhenReported: true, reportsARepeat: true)
+        case .dictationModel:
+            Row(key: .dictationModel, write: { $0.dictationModelRaw = SettingKey.dictationModel.defaultString + "x" }, storedWhenReported: true, reportsARepeat: true)
+        case .dictationIndicatorStyleRaw:
+            Row(key: .dictationIndicatorStyleRaw, write: { $0.dictationIndicatorStyleRaw = SettingKey.dictationIndicatorStyleRaw.defaultString + "x" }, storedWhenReported: true, reportsARepeat: true)
+        case .dictationPerAppOverridesJSON:
+            Row(key: .dictationPerAppOverridesJSON, write: { $0.dictationPerAppOverridesJSON = SettingKey.dictationPerAppOverridesJSON.defaultString + "x" }, storedWhenReported: true, reportsARepeat: true)
+        case .dictationKeyCode:
+            Row(key: .dictationKeyCode, write: { $0.dictationKeyCode = SettingKey.dictationKeyCode.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
+        case .dictationKeyModifiers:
+            Row(key: .dictationKeyModifiers, write: { $0.dictationKeyModifiers = SettingKey.dictationKeyModifiers.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
+        case .dictationMouseButton:
+            Row(key: .dictationMouseButton, write: { $0.dictationMouseButton = SettingKey.dictationMouseButton.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
+        case .dictationCancelKeyCode:
+            Row(key: .dictationCancelKeyCode, write: { $0.dictationCancelKeyCode = SettingKey.dictationCancelKeyCode.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
+        case .dictationCancelKeyModifiers:
+            Row(key: .dictationCancelKeyModifiers, write: { $0.dictationCancelKeyModifiers = SettingKey.dictationCancelKeyModifiers.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
+        case .dictationEditKeyCode:
+            Row(key: .dictationEditKeyCode, write: { $0.dictationEditKeyCode = SettingKey.dictationEditKeyCode.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
+        case .dictationEditKeyModifiers:
+            Row(key: .dictationEditKeyModifiers, write: { $0.dictationEditKeyModifiers = SettingKey.dictationEditKeyModifiers.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
         }
     }
 
@@ -98,6 +129,10 @@ struct UserSettingsTests {
         #expect(reports.map(\.change) == [change])
         #expect(reports.map(\.stored) == [row.storedWhenReported])
         #expect(defaults.object(forKey: row.key.rawValue) != nil)
+
+        row.write(settings)
+
+        #expect(reports.count == (row.reportsARepeat ? 2 : 1))
     }
 
     @Test("with no handler registered a change is stored and nothing else happens")

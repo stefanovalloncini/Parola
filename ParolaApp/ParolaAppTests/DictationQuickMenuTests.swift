@@ -10,8 +10,8 @@ import ParolaTestSupport
 @MainActor
 private func makeMenuModel(_ name: String) -> AppModel {
     let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(name))
-    model.dictationPerAppOverridesJSON = "{}"
-    model.dictationModelRaw = "openai_whisper-large-v3_turbo"
+    model.settings.dictationPerAppOverridesJSON = "{}"
+    model.settings.dictationModelRaw = "openai_whisper-large-v3_turbo"
     model.settings.selectedLanguage = "en"
     return model
 }
@@ -62,8 +62,8 @@ struct DictationMenuContentTests {
     @Test("a clean-up style on this Mac names Apple Intelligence, with spoken punctuation on")
     func onDeviceCleanup() {
         let model = makeMenuModel("dictation-menu-on-device")
-        model.dictationCleanupPromptID = presetPromptID("Email")
-        model.dictationContextScreen = true
+        model.settings.dictationCleanupPromptID = presetPromptID("Email")
+        model.settings.dictationContextScreen = true
         #expect(titles(model, for: mail) == [modelLine, "(Clean-up: Email, with Apple Intelligence)", "—", "# Style in Mail"]
             + styles(checking: "Email")
             + ["—", "✓ Words", "✓ Spoken Punctuation", "✓ Use On-Screen Text", "—", "Apply Prompt to Selection", "—", "Dictation Settings…"])
@@ -72,7 +72,7 @@ struct DictationMenuContentTests {
     @Test("a clean-up style on a service names the service as the user called it")
     func namedService() {
         let model = makeMenuModel("dictation-menu-service")
-        model.dictationCleanupPromptID = presetPromptID("Message")
+        model.settings.dictationCleanupPromptID = presetPromptID("Message")
         let service = AIServiceConfig(kind: .openAI, name: "Team Server", model: "gpt-4o-mini")
         model.setAIServices([service])
         model.setLanguageModel(service.choice, for: .dictationCleanup)
@@ -83,7 +83,7 @@ struct DictationMenuContentTests {
     @Test("an app with its own rule shows that style checked, the user's prompts after the styles")
     func appRule() {
         let model = makeMenuModel("dictation-menu-app-rule")
-        model.dictationCleanupPromptID = presetPromptID("Email")
+        model.settings.dictationCleanupPromptID = presetPromptID("Email")
         model.setDictationOverridePromptID(presetPromptID("Note"), for: mail.bundleID)
         let pirate = Prompt(name: "Pirate", instructions: "arr")
         model.cachedDictationUserPrompts = [pirate]
@@ -100,7 +100,7 @@ struct DictationMenuContentTests {
     @Test("with no app in front, the menu shows and sets the default style")
     func noAppContext() {
         let model = makeMenuModel("dictation-menu-no-app")
-        model.dictationCleanupPromptID = presetPromptID("Code")
+        model.settings.dictationCleanupPromptID = presetPromptID("Code")
         model.setDictationOverridePromptID(presetPromptID("Note"), for: mail.bundleID)
         #expect(titles(model, for: nil) == [modelLine, "(Clean-up: Code, with Apple Intelligence)", "—", "# Default Style"]
             + styles(checking: "Code")
@@ -111,7 +111,7 @@ struct DictationMenuContentTests {
     func unlistedStyle() throws {
         let model = makeMenuModel("dictation-menu-unlisted")
         let bullets = try #require(Prompt.builtIns.first { $0.name == "Bullet points" })
-        model.dictationCleanupPromptID = bullets.id.uuidString
+        model.settings.dictationCleanupPromptID = bullets.id.uuidString
         let items = titles(model, for: nil)
         #expect(items.contains("✓ Bullet points"))
         #expect(items.filter { $0.hasPrefix("✓ ") }.count == 3)
@@ -121,7 +121,7 @@ struct DictationMenuContentTests {
     func italian() throws {
         let bundle = try #require(Bundle.main.path(forResource: "it", ofType: "lproj").flatMap(Bundle.init(path:)))
         let model = makeMenuModel("dictation-menu-italian")
-        model.dictationCleanupPromptID = presetPromptID("Email")
+        model.settings.dictationCleanupPromptID = presetPromptID("Email")
         let content = model.dictationMenuContent(for: mail, bundle: bundle)
         #expect(content.cleanupLine == "Pulizia: Email, con Apple Intelligence")
         #expect(content.styleHeader == "Stile per Mail")
@@ -146,13 +146,13 @@ struct DictationMenuPickTests {
     @Test("picking a style writes the app's rule; the next take uses it and the take in flight keeps its own")
     func pickForApp() throws {
         let model = makeMenuModel("dictation-pick-app")
-        model.dictationCleanupPromptID = presetPromptID("Email")
+        model.settings.dictationCleanupPromptID = presetPromptID("Email")
         let inFlight = model.dictationPipelineConfiguration()
 
         try pick("Note", in: model, for: mail)
 
         #expect(model.dictationOverridePromptID(for: mail.bundleID) == presetPromptID("Note"))
-        #expect(model.dictationCleanupPromptID == presetPromptID("Email"))
+        #expect(model.settings.dictationCleanupPromptID == presetPromptID("Email"))
         #expect(stylePrompt(inFlight, for: target)?.id.uuidString == presetPromptID("Email"))
         #expect(stylePrompt(model.dictationPipelineConfiguration(), for: target)?.id.uuidString == presetPromptID("Note"))
 
@@ -165,10 +165,10 @@ struct DictationMenuPickTests {
     func pickDefault() throws {
         let model = makeMenuModel("dictation-pick-default")
         try pick("Message", in: model, for: nil)
-        #expect(model.dictationCleanupPromptID == presetPromptID("Message"))
+        #expect(model.settings.dictationCleanupPromptID == presetPromptID("Message"))
         #expect(model.dictationWorkflows().isEmpty)
         try pick("Voice", in: model, for: nil)
-        #expect(model.dictationCleanupPromptID == "")
+        #expect(model.settings.dictationCleanupPromptID == "")
     }
 
     @Test("the switches flip their settings; spoken punctuation flips from what the style in front runs")
@@ -177,14 +177,14 @@ struct DictationMenuPickTests {
         try pick("Words", in: model, for: mail)
         #expect(!model.settings.dictationCorrectionsEnabled)
         try pick("Use On-Screen Text", in: model, for: mail)
-        #expect(model.dictationContextScreen)
+        #expect(model.settings.dictationContextScreen)
         try pick("Spoken Punctuation", in: model, for: mail)
-        #expect(model.dictationSpokenPunctuation == true)
+        #expect(model.settings.dictationSpokenPunctuation == true)
 
         let cleaning = makeMenuModel("dictation-pick-switches-cleanup")
-        cleaning.dictationCleanupPromptID = presetPromptID("Email")
+        cleaning.settings.dictationCleanupPromptID = presetPromptID("Email")
         try pick("Spoken Punctuation", in: cleaning, for: mail)
-        #expect(cleaning.dictationSpokenPunctuation == false)
+        #expect(cleaning.settings.dictationSpokenPunctuation == false)
     }
 
     @Test("the menu bar offers the same menu as a Dictation submenu above Recent Dictations")
@@ -316,7 +316,7 @@ struct DictationOverlayMenuTests {
     )
     func secondaryClickKeepsFocus(style: DictationIndicatorStyle, state: DictationCoordinator.State) throws {
         let model = makeMenuModel("dictation-overlay-menu")
-        model.dictationIndicatorStyleRaw = style.rawValue
+        model.settings.dictationIndicatorStyleRaw = style.rawValue
         let presenter = HeldMenuPresenter()
         let controller = makeController(model, presenter: presenter)
         controller.indicatorStyle = style
@@ -350,7 +350,7 @@ struct DictationOverlayMenuTests {
     ])
     func styleLabelOpensTheMenu(state: DictationCoordinator.State) {
         let model = makeMenuModel("dictation-overlay-label")
-        model.dictationIndicatorStyleRaw = DictationIndicatorStyle.overlay.rawValue
+        model.settings.dictationIndicatorStyleRaw = DictationIndicatorStyle.overlay.rawValue
         let presenter = HeldMenuPresenter()
         let controller = makeController(model, presenter: presenter)
         controller.handleStateChange(state, generation: controller.coordinatorGeneration)
@@ -373,7 +373,7 @@ struct DictationOverlayMenuTests {
     func noLabelWithoutRoom() {
         for style in [DictationIndicatorStyle.minimal, .nearField] {
             let model = makeMenuModel("dictation-overlay-nolabel")
-            model.dictationIndicatorStyleRaw = style.rawValue
+            model.settings.dictationIndicatorStyleRaw = style.rawValue
             let controller = DictationController()
             controller.handleStateChange(.listening, generation: controller.coordinatorGeneration)
             let hosted = HostedWindow(
