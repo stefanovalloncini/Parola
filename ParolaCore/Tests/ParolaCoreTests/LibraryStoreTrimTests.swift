@@ -558,3 +558,26 @@ extension LibraryStoreTrimTests {
         #expect(restore.replaced.replacedBy?.kind == .afterTrim)
     }
 }
+
+extension LibraryStoreTrimTests {
+    @Test("without clones, every file of the copied original is flushed to disk before the copy is listed")
+    func copiedOriginalIsFlushed() async throws {
+        let flushed = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let atListing = OSAllocatedUnfairLock<Set<String>?>(initialState: nil)
+        let library = try library(LibraryStore.TestSeams(
+            trimStep: { step in
+                guard step == .originalStaged else { return }
+                let names = Set(flushed.withLock { $0 })
+                atListing.withLock { $0 = names }
+            },
+            copiesBundles: true,
+            didFlush: { url in flushed.withLock { $0.append(url.pathComponents.suffix(2).joined(separator: "/")) } }
+        ))
+        let entry = try await add(to: library)
+
+        _ = try await library.store.trim(entry.id, removing: [2..<4])
+
+        let names = try #require(atListing.withLock { $0 })
+        #expect(names.isSuperset(of: ["original.parola/audio.wav", "original.parola/transcript.json", "original.parola/manifest.json"]))
+    }
+}

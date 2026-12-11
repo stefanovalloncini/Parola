@@ -134,6 +134,8 @@ public actor LibraryStore {
     private nonisolated let willCatchUpSearchIndex: (@Sendable () async -> Void)?
     nonisolated let trimStep: (@Sendable (TrimStep) throws -> Void)?
     nonisolated let trimRendered: (@Sendable () async -> Void)?
+    nonisolated let copiesBundles: Bool
+    nonisolated let didFlush: (@Sendable (URL) -> Void)?
 
     /// `mirrorsToSpotlight` is how a sandbox or a test keeps its entries out of the user's Spotlight results.
     public init(libraryURL: URL = LibraryStore.defaultLibraryURL, mirrorsToSpotlight: Bool = true) {
@@ -155,6 +157,10 @@ public actor LibraryStore {
         var trimStep: (@Sendable (TrimStep) throws -> Void)?
         /// Runs once a trim's audio is rendered, before it takes the entry's turn.
         var trimRendered: (@Sendable () async -> Void)?
+        /// Stages bundles by copying, as on a volume that can't clone.
+        var copiesBundles = false
+        /// Runs before each file a trim or a restore flushes to disk.
+        var didFlush: (@Sendable (URL) -> Void)?
 
         init(
             didDecodeDocument: (@Sendable () -> Void)? = nil,
@@ -162,7 +168,9 @@ public actor LibraryStore {
             willCatchUpSearchIndex: (@Sendable () async -> Void)? = nil,
             didRemoveMedia: (@Sendable (URL) -> Void)? = nil,
             trimStep: (@Sendable (TrimStep) throws -> Void)? = nil,
-            trimRendered: (@Sendable () async -> Void)? = nil
+            trimRendered: (@Sendable () async -> Void)? = nil,
+            copiesBundles: Bool = false,
+            didFlush: (@Sendable (URL) -> Void)? = nil
         ) {
             self.didDecodeDocument = didDecodeDocument
             self.didWriteBundle = didWriteBundle
@@ -170,6 +178,8 @@ public actor LibraryStore {
             self.didRemoveMedia = didRemoveMedia
             self.trimStep = trimStep
             self.trimRendered = trimRendered
+            self.copiesBundles = copiesBundles
+            self.didFlush = didFlush
         }
     }
 
@@ -188,6 +198,8 @@ public actor LibraryStore {
         self.didRemoveMedia = seams.didRemoveMedia
         self.trimStep = seams.trimStep
         self.trimRendered = seams.trimRendered
+        self.copiesBundles = seams.copiesBundles
+        self.didFlush = seams.didFlush
         // Extra-indexer calls drain FIFO on one background worker: CoreSpotlight's XPC can
         // stall indefinitely (observed on ad-hoc dev builds), and a best-effort mirror index
         // must never block the library write path.

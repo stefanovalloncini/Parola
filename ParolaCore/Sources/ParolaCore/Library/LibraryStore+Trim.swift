@@ -170,12 +170,12 @@ extension LibraryStore {
         let name = uniqueEntryName(at: now)
 
         let staged = scratch.appendingPathComponent("original.parola", isDirectory: true)
-        try Self.clone(live, to: staged)
+        try stage(live, to: staged)
         try ParolaDocument.updateManifest(at: staged) { manifest in
             manifest.deletedAt = now
             manifest.replacedBy = ReplacedContent(entryID: id, contentID: contentID, kind: .beforeTrim, committed: false)
         }
-        try DiskFlush.flush(staged.appendingPathComponent("manifest.json"))
+        try flush(staged.appendingPathComponent("manifest.json"))
         try trimStep?(.originalStaged)
 
         let original = libraryURL.appendingPathComponent("\(name).parola", isDirectory: true)
@@ -185,7 +185,7 @@ extension LibraryStore {
         try trimStep?(.originalListed)
 
         let next = scratch.appendingPathComponent("new.parola", isDirectory: true)
-        try Self.clone(live, to: next)
+        try stage(live, to: next)
         Self.removeMedia(in: next)
         let audioName = "audio.\(source.output.fileExtension)"
         let audio = next.appendingPathComponent(audioName)
@@ -208,7 +208,7 @@ extension LibraryStore {
         stamped.replacedBy = nil
         try ParolaDocument.updateManifest(at: next) { $0 = stamped }
         written.append(next.appendingPathComponent("manifest.json"))
-        for file in written { try DiskFlush.flush(file) }
+        for file in written { try flush(file) }
         try trimStep?(.newStaged)
 
         try Self.swap(next, live)
@@ -311,12 +311,12 @@ extension LibraryStore {
         let name = uniqueEntryName(at: now)
 
         let staged = scratch.appendingPathComponent("original.parola", isDirectory: true)
-        try Self.clone(live, to: staged)
+        try stage(live, to: staged)
         try ParolaDocument.updateManifest(at: staged) { manifest in
             manifest.deletedAt = now
             manifest.replacedBy = ReplacedContent(entryID: id, contentID: contentID, kind: link.kind.opposite, committed: false)
         }
-        try DiskFlush.flush(staged.appendingPathComponent("manifest.json"))
+        try flush(staged.appendingPathComponent("manifest.json"))
         try trimStep?(.originalStaged)
 
         let moved = libraryURL.appendingPathComponent("\(name).parola", isDirectory: true)
@@ -326,7 +326,7 @@ extension LibraryStore {
         try trimStep?(.originalListed)
 
         let next = scratch.appendingPathComponent("new.parola", isDirectory: true)
-        try Self.clone(copy, to: next)
+        try stage(copy, to: next)
         var restored = copyManifest
         restored.title = manifest.title
         restored.titleSource = manifest.titleSource
@@ -343,7 +343,7 @@ extension LibraryStore {
         restored.contentID = contentID
         if link.kind == .afterTrim { restored.trimmed?.originalEntryID = name }
         try ParolaDocument.updateManifest(at: next) { $0 = restored }
-        try DiskFlush.flush(next.appendingPathComponent("manifest.json"))
+        try flush(next.appendingPathComponent("manifest.json"))
         try trimStep?(.newStaged)
 
         try Self.swap(next, live)
@@ -437,11 +437,23 @@ extension LibraryStore {
     }
 
     /// A clone shares its blocks with the bundle until either changes; a volume that can't clone gets a copy.
-    private nonisolated static func clone(_ bundle: URL, to target: URL) throws {
-        if clonefile(bundle.path, target.path, 0) != 0 {
-            try? FileManager.default.removeItem(at: target)
-            try FileManager.default.copyItem(at: bundle, to: target)
+    private func stage(_ bundle: URL, to target: URL) throws {
+        if !copiesBundles, clonefile(bundle.path, target.path, 0) == 0 { return }
+        try? FileManager.default.removeItem(at: target)
+        try FileManager.default.copyItem(at: bundle, to: target)
+        for file in Self.files(in: target) { try flush(file) }
+    }
+
+    private nonisolated static func files(in folder: URL) -> [URL] {
+        let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey])
+        return (walker?.allObjects ?? []).compactMap { $0 as? URL }.filter {
+            (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
         }
+    }
+
+    private func flush(_ file: URL) throws {
+        didFlush?(file)
+        try DiskFlush.flush(file)
     }
 
     private nonisolated static func swap(_ staged: URL, _ live: URL) throws {
