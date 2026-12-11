@@ -4,7 +4,7 @@ import ParolaTestSupport
 import Testing
 @testable import ParolaCore
 
-@Suite("Reading a video for a trim")
+@Suite("Reading a video for a trim", .serialized)
 struct VideoTrimCheckTests {
     private let folder: URL = {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-video-check-\(UUID().uuidString)")
@@ -144,14 +144,26 @@ struct VideoTrimCheckTests {
         await #expect(throws: TrimRefusal.soundAndPictureApart) { _ = try await check(url, seconds: 3.3) }
     }
 
-    @Test("HLG whose colour set the writer won't take is refused through the check, not written untagged")
+    /// A writer that takes the picture's settings only without colour tags.
+    private static func refusingTags(_ settings: [String: Any], _ type: AVMediaType, _ fileType: AVFileType) -> Bool {
+        settings[AVVideoColorPropertiesKey] == nil && VideoTrim.canWrite(settings, type, as: fileType)
+    }
+
+    @Test("through the check, HLG whose tags the writer won't take is refused, not written untagged")
     func hdrTagsTheWriterRefuses() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         var spec = TestVideo.Spec(seconds: 1)
         spec.codec = .hevc10HLG
         let url = try await movie("hdr.mov", spec)
-        try TestVideo.retagColourPrimaries(in: url, code: 22)
-        await #expect(throws: TrimRefusal.videoCodec) { _ = try await check(url, seconds: 1) }
+        let asset = AVURLAsset(url: url)
+        let video = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let sound = try #require(try await asset.loadTracks(withMediaType: .audio).first)
+        let tagged = try await VideoTrim.check(url, asset: asset, video: video, sound: sound)
+        #expect(tagged.colour?.transfer == AVVideoTransferFunction_ITU_R_2100_HLG)
+
+        await #expect(throws: TrimRefusal.videoCodec) {
+            _ = try await VideoTrim.check(url, asset: asset, video: video, sound: sound, writes: Self.refusingTags)
+        }
     }
 
     @Test("a picture that runs 0.7 s past its sound is refused as sound and picture apart, not as a short file")

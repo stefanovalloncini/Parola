@@ -48,20 +48,6 @@ extension TestVideo {
         try Data(bytes).write(to: url)
     }
 
-    /// Rewrites the colour primaries code of the picture's `colr` box, as files from other writers can carry.
-    public static func retagColourPrimaries(in url: URL, code: UInt16) throws {
-        var bytes = [UInt8](try Data(contentsOf: url))
-        var found = false
-        boxes(in: bytes, from: 0, to: bytes.count) { type, start, _ in
-            guard type == "colr", ["nclx", "nclc"].contains(String(bytes: bytes[start + 8..<start + 12], encoding: .ascii) ?? "") else { return }
-            bytes[start + 12] = UInt8(code >> 8)
-            bytes[start + 13] = UInt8(code & 0xFF)
-            found = true
-        }
-        guard found else { throw Failure.writer("no colour box") }
-        try Data(bytes).write(to: url)
-    }
-
     private static func word(_ bytes: [UInt8], _ at: Int) -> Int {
         Int(bytes[at]) << 24 | Int(bytes[at + 1]) << 16 | Int(bytes[at + 2]) << 8 | Int(bytes[at + 3])
     }
@@ -70,7 +56,7 @@ extension TestVideo {
         for index in 0..<4 { bytes[at + index] = UInt8((value >> (24 - 8 * index)) & 0xFF) }
     }
 
-    /// Walks the boxes between `from` and `to` and into the ones that hold others, down to a picture's sample entry.
+    /// Walks the boxes between `from` and `to` and into the ones that hold others.
     private static func boxes(in bytes: [UInt8], from: Int, to: Int, _ visit: (String, Int, Int) -> Void) {
         var at = from
         while at + 8 <= to {
@@ -80,8 +66,6 @@ extension TestVideo {
             visit(type, at, size)
             switch type {
             case "moov", "trak", "edts", "mdia", "minf", "stbl": boxes(in: bytes, from: at + 8, to: at + size, visit)
-            case "stsd": boxes(in: bytes, from: at + 16, to: at + size, visit)
-            case "avc1", "hvc1": boxes(in: bytes, from: at + 86, to: at + size, visit)
             default: break
             }
             at += size

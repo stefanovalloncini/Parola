@@ -5,7 +5,7 @@ import ParolaTestSupport
 import Testing
 @testable import ParolaCore
 
-@Suite("Cutting video files")
+@Suite("Cutting video files", .serialized)
 struct VideoTrimTests {
     private let folder: URL = {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-video-trim-\(UUID().uuidString)")

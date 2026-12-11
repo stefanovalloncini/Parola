@@ -90,7 +90,10 @@ public enum VideoTrim {
     }
 
     /// What a trim of the picture needs, or the first rule it breaks; a track or format that won't load is refused, not taken for no picture.
-    static func check(_ media: URL, asset: AVURLAsset, video: AVAssetTrack, sound: AVAssetTrack) async throws -> Source {
+    static func check(
+        _ media: URL, asset: AVURLAsset, video: AVAssetTrack, sound: AVAssetTrack,
+        writes: ([String: Any], AVMediaType, AVFileType) -> Bool = canWrite
+    ) async throws -> Source {
         let read: (Facts, Source?)
         do {
             read = try await load(media, asset: asset, video: video, sound: sound)
@@ -101,9 +104,9 @@ public enum VideoTrim {
         }
         if let refusal = refusal(read.0) { throw refusal }
         guard let source = read.1, source.frames.count > 0 else { throw TrimRefusal.unreadable }
-        if source.colour != nil, canWrite(pictureSettings(source), .video, as: source.fileType) { return source }
+        if source.colour != nil, writes(pictureSettings(source), .video, source.fileType) { return source }
         let fallback = source.with(colour: try source.colour.flatMap(colourFallback))
-        guard canWrite(pictureSettings(fallback), .video, as: source.fileType) else { throw TrimRefusal.videoCodec }
+        guard writes(pictureSettings(fallback), .video, source.fileType) else { throw TrimRefusal.videoCodec }
         return fallback
     }
 

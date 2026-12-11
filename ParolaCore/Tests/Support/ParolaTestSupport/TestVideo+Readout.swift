@@ -32,13 +32,13 @@ extension TestVideo {
         let audio: [AVAssetTrack]
     }
 
-    /// The decoding runs on a dispatch thread, for the same reason `write` does.
+    /// The decoding runs on a thread of its own, for the same reason `write`'s waits do.
     public static func read(_ url: URL) async throws -> Readout {
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let tracks = Tracks(video: try await asset.loadTracks(withMediaType: .video), audio: try await asset.loadTracks(withMediaType: .audio))
         let soundStart = try await tracks.audio.first?.load(.timeRange).start.seconds ?? 0
         return try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
+            Thread {
                 continuation.resume(with: Result {
                     var out = Readout()
                     out.videoTracks = tracks.video.count
@@ -53,7 +53,7 @@ extension TestVideo {
                     }
                     return out
                 })
-            }
+            }.start()
         }
     }
 

@@ -84,13 +84,11 @@ public enum TestVideo {
         case writer(String)
     }
 
-    /// Writes `spec` to `url`, a `.mov`, `.mp4`, `.m4v` or `.3gp` by its extension. The writer's waits run on a
-    /// dispatch thread: blocking the Swift pool with them hangs every test that writes at the same time.
+    /// Writes `spec` to `url`, a `.mov`, `.mp4`, `.m4v` or `.3gp` by its extension. The writer's waits run on a thread of
+    /// their own: on the Swift pool they hang every test that writes at once, and on dispatch's they starve its other work.
     public static func write(_ spec: Spec, to url: URL) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(with: Result { try writeNow(spec, to: url) })
-            }
+            Thread { continuation.resume(with: Result { try writeNow(spec, to: url) }) }.start()
         }
     }
 
