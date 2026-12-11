@@ -1784,7 +1784,7 @@ public actor LibraryStore {
         }
     }
 
-    private nonisolated static func isMediaFileName(_ name: String) -> Bool {
+    nonisolated static func isMediaFileName(_ name: String) -> Bool {
         if name.hasPrefix("audio.") || name.hasPrefix(replacingPrefix) || name == LoudnessSidecar.fileName { return true }
         #if os(macOS)
         if PlaybackCopy.isBundleCopyName(name) { return true }

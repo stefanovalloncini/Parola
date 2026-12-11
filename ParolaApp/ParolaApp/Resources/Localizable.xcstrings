@@ -63302,35 +63302,6 @@
         }
       }
     },
-    "Parola trims audio only, and this recording has video.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parola kürzt nur Audio, und diese Aufnahme enthält Video."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parola solo recorta audio, y esta grabación tiene vídeo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parola ne coupe que l'audio, et cet enregistrement contient une vidéo."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parola taglia solo l'audio, e questa registrazione ha un video."
-          }
-        }
-      }
-    },
     "Parola trims recordings with one audio track, and this one has more.": {
       "extractionState": "manual",
       "localizations": {

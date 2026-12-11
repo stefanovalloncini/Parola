@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import os
+import ParolaTestSupport
 import Testing
 @testable import ParolaCore
 
@@ -630,3 +631,245 @@ extension LibraryStoreTrimTests {
         #expect(try library.bundleNames() == [entry.bundleURL.lastPathComponent])
     }
 }
+
+extension LibraryStoreTrimTests {
+    private static func videoTranscript(seconds: Double) -> Transcript {
+        Transcript(
+            segments: [
+                TranscriptSegment(id: 0, start: 0.5, end: 0.9, text: "uno", words: words(0, [("uno", 0.5, 0.9)])),
+                TranscriptSegment(id: 1, start: 1.05, end: 1.2, text: "zebra", words: words(1, [("zebra", 1.05, 1.2)])),
+                TranscriptSegment(id: 2, start: 2.0, end: 3.2, text: "tre quattro", words: words(2, [("tre", 2.0, 2.5), ("quattro", 2.7, 3.2)])),
+            ],
+            language: "it", modelName: "tiny", durationSeconds: seconds
+        )
+    }
+
+    private func addVideo(
+        to library: Library, _ spec: TestVideo.Spec = TestVideo.Spec(seconds: 4), damaged: Int? = nil, name: String = "talk.mp4"
+    ) async throws -> LibraryEntry {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-trim-video-\(UUID().uuidString)-\(name)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try await TestVideo.write(spec, to: url)
+        if let damaged { try await TestVideo.damageFrame(in: url, from: damaged) }
+        return try await library.store.add(transcript: Self.videoTranscript(seconds: spec.seconds), audioSource: url, title: "Video")
+    }
+
+    private final class Holds: Sendable {
+        private let counts = OSAllocatedUnfairLock(initialState: (taken: 0, ended: 0))
+
+        var keepAwake: KeepAwake {
+            KeepAwake { _ in
+                self.counts.withLock { $0.taken += 1 }
+                return { self.counts.withLock { $0.ended += 1 } }
+            }
+        }
+
+        var taken: Int { counts.withLock { $0.taken } }
+        var ended: Int { counts.withLock { $0.ended } }
+    }
+
+    @Test("a video is cut where frames start: the kept frames and clicks land where the plan puts them, and the length comes from the file")
+    func trimsAVideo() async throws {
+        let library = try library()
+        let entry = try await addVideo(to: library)
+        let before = try audioBytes(entry.bundleURL)
+
+        let outcome = try await library.store.trim(entry.id, removing: [0..<0.41, 1.0..<1.26, 3.5..<4], at: Self.trimmedOn)
+
+        #expect(abs(outcome.plan.removedSeconds - (0.4 + 8.0 / 30 + 0.5)) < 1e-6)
+        let loaded = try await library.store.load(entry.id)
+        let media = try #require(loaded.document.audioURL)
+        #expect(media.lastPathComponent == "audio.mp4")
+        let readout = try await TestVideo.read(media)
+        #expect(readout.videoTracks == 1)
+        #expect(readout.storedFrames == readout.frames.count)
+        let numbers = readout.frames.map(\.number)
+        #expect(numbers == Array(12..<30) + Array(38..<105))
+        #expect(readout.clicks.count == 5)
+        let duration = try await AVURLAsset(url: media).load(.duration).seconds
+        #expect(abs((loaded.entry.durationSeconds ?? 0) - duration) < 1e-9)
+        #expect(abs((loaded.document.transcript.durationSeconds ?? 0) - duration) < 1e-9)
+        #expect(loaded.document.transcript.segments.map(\.id) == [0, 2])
+        #expect(try audioBytes(outcome.original.bundleURL) == before)
+        #expect(library.scratchIsEmpty())
+    }
+
+    @Test("a crash while the picture renders leaves the entry as it was, and the next launch clears the scratch")
+    func videoCrashDuringRender() async throws {
+        let library = try library(LibraryStore.TestSeams(trimStep: { step in
+            if case .rendering(let fraction) = step, fraction > 0.5 { throw TrimCrash() }
+        }))
+        let entry = try await addVideo(to: library)
+        let before = try files(entry.bundleURL)
+
+        await #expect(throws: TrimCrash.self) { _ = try await library.store.trim(entry.id, removing: [1..<2]) }
+        #expect(!library.scratchIsEmpty())
+
+        let store = relaunched(library)
+        #expect(await store.finishInterruptedReplacements())
+        #expect(try files(entry.bundleURL) == before)
+        #expect(!FileManager.default.fileExists(atPath: library.trimFolder.path))
+        #expect(await store.listDeleted().isEmpty)
+    }
+
+    @Test("a rendered movie that hides cut frames behind its edits is refused and changes nothing")
+    func hiddenFramesAreRefused() async throws {
+        let box = StoreBox(initialState: nil)
+        let live = OSAllocatedUnfairLock<URL?>(initialState: nil)
+        let library = try library(LibraryStore.TestSeams(trimRendered: {
+            guard let folder = box.withLock({ $0 })?.libraryURL, let source = live.withLock({ $0 }) else { return }
+            let scratch = folder.appendingPathComponent(LibraryStore.trimFolderName)
+            guard let run = try? FileManager.default.contentsOfDirectory(atPath: scratch.path).first else { return }
+            let rendered = scratch.appendingPathComponent(run).appendingPathComponent("audio.mp4")
+            try? await Self.passThrough(source, keeping: [0..<1.0, 1.2666666666666666..<4], sound: rendered)
+        }), box: box)
+        let entry = try await addVideo(to: library)
+        live.withLock { $0 = entry.bundleURL.appendingPathComponent("audio.mp4") }
+        let before = try files(entry.bundleURL)
+
+        await #expect(throws: TrimRefusal.wrongLength) { _ = try await library.store.trim(entry.id, removing: [1.0..<1.26]) }
+
+        #expect(try files(entry.bundleURL) == before)
+        #expect(try library.bundleNames().count == 1)
+        #expect(library.scratchIsEmpty())
+    }
+
+    /// Lays the kept stretches of `source`'s picture end to end without encoding them, over `sound`'s whole sound track,
+    /// and puts the result where `sound` was: every frame shown is right, but the cut frames stay stored behind the edits.
+    private static func passThrough(_ source: URL, keeping kept: [Range<Double>], sound: URL) async throws {
+        let picture = AVURLAsset(url: source)
+        let heard = AVURLAsset(url: sound)
+        let composition = AVMutableComposition()
+        let videoTrack = try #require(try await picture.loadTracks(withMediaType: .video).first)
+        let soundTrack = try #require(try await heard.loadTracks(withMediaType: .audio).first)
+        let video = try #require(composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid))
+        var at = CMTime.zero
+        for range in kept {
+            let span = CMTimeRange(start: CMTime(seconds: range.lowerBound, preferredTimescale: 3_000), end: CMTime(seconds: range.upperBound, preferredTimescale: 3_000))
+            try video.insertTimeRange(span, of: videoTrack, at: at)
+            at = CMTimeAdd(at, span.duration)
+        }
+        let audio = try #require(composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid))
+        try audio.insertTimeRange(CMTimeRange(start: .zero, duration: try await heard.load(.duration)), of: soundTrack, at: .zero)
+        let out = sound.deletingLastPathComponent().appendingPathComponent("passthrough.mp4")
+        let session = try #require(AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough))
+        try await session.export(to: out, as: .mp4)
+        let stored = try #require(try await AVURLAsset(url: out).loadTracks(withMediaType: .video).first)
+        let shown = try await VideoFrames.load(stored)
+        try #require(shown.stored > shown.count, "the export hid no frames")
+        try FileManager.default.removeItem(at: sound)
+        try FileManager.default.moveItem(at: out, to: sound)
+    }
+
+    @Test("a frame that won't decode stops the trim: the entry, the library and the scratch are as they were")
+    func damagedPictureIsRefused() async throws {
+        let library = try library()
+        let entry = try await addVideo(to: library, damaged: 45)
+        let before = try files(entry.bundleURL)
+
+        await #expect(throws: TrimRefusal.unreadablePicture) { _ = try await library.store.trim(entry.id, removing: [3.5..<4]) }
+
+        #expect(try files(entry.bundleURL) == before)
+        #expect(try library.bundleNames().count == 1)
+        #expect(await library.store.listDeleted().isEmpty)
+        #expect(library.scratchIsEmpty())
+    }
+
+    @Test("the room asked for counts the picture, and no room refuses before anything is written")
+    func roomCountsThePicture() async throws {
+        let library = try library()
+        var spec = TestVideo.Spec(seconds: 4)
+        spec.noise = true
+        let entry = try await addVideo(to: library, spec)
+        let media = entry.bundleURL.appendingPathComponent("audio.mp4")
+        let picture = try #require(try await AVURLAsset(url: media).loadTracks(withMediaType: .video).first)
+        let pictureRate = try await picture.load(.estimatedDataRate)
+        let asked = OSAllocatedUnfairLock<Int64>(initialState: 0)
+
+        await #expect(throws: TrimRefusal.notEnoughRoom) {
+            _ = try await library.store.trim(entry.id, removing: [0..<1], hasRoom: { bytes in
+                asked.withLock { $0 = bytes }
+                return false
+            })
+        }
+
+        #expect(asked.withLock { $0 } >= Int64(Double(pictureRate) / 8 * 3))
+        #expect(!FileManager.default.fileExists(atPath: library.trimFolder.path))
+    }
+
+    @Test("a video on a volume that can't clone is refused before anything is read or written; audio there still trims")
+    func videoNeedsClones() async throws {
+        let library = try library(LibraryStore.TestSeams(copiesBundles: true))
+        let video = try await addVideo(to: library)
+        let before = try files(video.bundleURL)
+
+        await #expect(throws: TrimRefusal.volumeCannotClone) { _ = try await library.store.trim(video.id, removing: [1..<2]) }
+
+        #expect(try files(video.bundleURL) == before)
+        #expect(!FileManager.default.fileExists(atPath: library.trimFolder.path))
+        let audio = try await add(to: library)
+        _ = try await library.store.trim(audio.id, removing: [2..<4])
+    }
+
+    @Test("idle sleep is held off from the render's start until it ends, whether it lands, is refused or is cancelled")
+    func holdsOffSleep() async throws {
+        let stop = AudioTrim.Stop()
+        let stopping = OSAllocatedUnfairLock(initialState: false)
+        let library = try library(LibraryStore.TestSeams(trimStep: { step in
+            if case .rendering(let fraction) = step, fraction > 0.3, stopping.withLock({ $0 }) { stop.stop() }
+        }))
+        let landed = Holds()
+        let entry = try await addVideo(to: library)
+        _ = try await library.store.trim(entry.id, removing: [1..<2], keepAwake: landed.keepAwake)
+        #expect(landed.taken == 1 && landed.ended == 1)
+
+        let refused = Holds()
+        let damaged = try await addVideo(to: library, damaged: 45)
+        await #expect(throws: TrimRefusal.unreadablePicture) {
+            _ = try await library.store.trim(damaged.id, removing: [3.5..<4], keepAwake: refused.keepAwake)
+        }
+        #expect(refused.taken == 1 && refused.ended == 1)
+
+        let cancelled = Holds()
+        let other = try await addVideo(to: library)
+        stopping.withLock { $0 = true }
+        await #expect(throws: CancellationError.self) {
+            _ = try await library.store.trim(other.id, removing: [1..<2], stop: stop, keepAwake: cancelled.keepAwake)
+        }
+        #expect(cancelled.taken == 1 && cancelled.ended == 1)
+    }
+
+    @Test("without clones, the trimmed bundle is copied without the media it is about to drop")
+    func copyLeavesTheOldMedia() async throws {
+        let flushed = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let library = try library(LibraryStore.TestSeams(
+            copiesBundles: true,
+            didFlush: { url in flushed.withLock { $0.append(url.pathComponents.suffix(2).joined(separator: "/")) } }
+        ))
+        let entry = try await add(to: library)
+
+        _ = try await library.store.trim(entry.id, removing: [2..<4])
+
+        #expect(flushed.withLock { $0 }.filter { $0 == "new.parola/audio.wav" }.count == 1)
+    }
+
+    @Test("the checks a trim makes on the files alone run on their own and refuse what no cut could trim, writing nothing")
+    func checksUpFront() async throws {
+        let library = try library()
+        var twoSounds = TestVideo.Spec(seconds: 4)
+        twoSounds.secondSoundTrack = true
+        let doubled = try await addVideo(to: library, twoSounds)
+        var master = TestVideo.Spec(seconds: 4)
+        master.codec = .proRes
+        let prores = try await addVideo(to: library, master, name: "master.mov")
+        let fine = try await addVideo(to: library)
+
+        await #expect(throws: TrimRefusal.severalTracks) { try await library.store.checkTrim(doubled.id) }
+        await #expect(throws: TrimRefusal.videoCodec) { try await library.store.checkTrim(prores.id) }
+        try await library.store.checkTrim(fine.id)
+
+        #expect(!FileManager.default.fileExists(atPath: library.trimFolder.path))
+        #expect(await library.store.listDeleted().isEmpty)
+    }
+}
+

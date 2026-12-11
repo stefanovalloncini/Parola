@@ -1,3 +1,4 @@
+import AVFoundation
 import Darwin
 import Foundation
 
@@ -49,18 +50,20 @@ extension LibraryStore {
 
     /// Cuts `ranges` out of the entry's recording, in seconds of the recording as it is. A range that reaches the
     /// entry's end runs to the end of the file. The entry as it was becomes its own copy in Recently Deleted before the
-    /// entry changes, and the audio and everything timed by it change together in one rename. `stop` ends it until the
-    /// swap starts; so does cancelling the task.
+    /// entry changes, and the audio and everything timed by it change together in one rename. A recording with a picture
+    /// is cut where frames start and its picture is encoded again, which takes minutes for an hour; `keepAwake` holds off
+    /// idle sleep while it renders. `stop` ends it until the swap starts; so does cancelling the task.
     public func trim(
         _ id: LibraryEntry.ID,
         removing ranges: [Range<Double>],
         at now: Date = Date(),
         stop: AudioTrim.Stop = AudioTrim.Stop(),
         hasRoom: @Sendable (Int64) async -> Bool = { _ in true },
+        keepAwake: KeepAwake = .system,
         progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> TrimOutcome {
         try await withTaskCancellationHandler {
-            try await runTrim(id, removing: ranges, at: now, stop: stop, hasRoom: hasRoom, progress: progress)
+            try await runTrim(id, removing: ranges, at: now, stop: stop, hasRoom: hasRoom, keepAwake: keepAwake, progress: progress)
         } onCancel: {
             stop.stop()
         }
@@ -72,27 +75,21 @@ extension LibraryStore {
         at now: Date,
         stop: AudioTrim.Stop,
         hasRoom: @Sendable (Int64) async -> Bool,
+        keepAwake: KeepAwake,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> TrimOutcome {
         let live = bundle(id)
-        guard FileManager.default.fileExists(atPath: live.path) else { throw LibraryError.notFound(id) }
-        let manifest = try makeEntry(bundleURL: live).manifest
-        guard manifest.deletedAt == nil else { throw TrimRefusal.inRecentlyDeleted }
-        guard let media = ParolaDocument.audioURL(in: live, manifest: manifest) else { throw TrimRefusal.noAudio }
-        let volume = Self.volumeSupport(at: libraryURL)
-        guard volume.swap else { throw TrimRefusal.volumeCannotSwap }
-        let transcript = try await storedTranscript(id: id, at: live)
-        let source = try await AudioTrim.check(
-            media: media, transcript: transcript, duration: manifest.durationSeconds, stop: stop
-        ) { progress(0.3 * $0) }
-        guard source.video == nil else { throw TrimRefusal.video }
-        let length = manifest.durationSeconds ?? transcript.durationSeconds ?? source.seconds
-        let reaching = ranges.map { $0.upperBound >= length ? $0.lowerBound..<Double.infinity : $0 }
+        let read = try await readForTrim(id, stop: stop, progress: progress)
+        let source = read.source
+        let length = read.manifest.durationSeconds ?? read.transcript.durationSeconds ?? source.seconds
+        let reaching = source.video?.frames.snap(ranges, length: length)
+            ?? ranges.map { $0.upperBound >= length ? $0.lowerBound..<Double.infinity : $0 }
         guard let plan = TrimPlan(removing: reaching, duration: source.seconds, sampleRate: source.sampleRate) else {
             throw TrimRefusal.nothingToRemove
         }
+        let reading = read.reading
         var needed = source.bytes(keeping: plan.keptDuration)
-        if !volume.clone { needed += 2 * Self.bytes(of: live) }
+        if !read.clones { needed += 2 * Self.bytes(of: live) }
         guard await hasRoom(needed) else { throw TrimRefusal.notEnoughRoom }
 
         let scratch = libraryURL
@@ -102,14 +99,13 @@ extension LibraryStore {
         var swapped = false
         do {
             try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-            let rendered = try await offActorThrowingIO(qos: .utility) { [trimStep] in
-                try AudioTrim.render(source, plan: plan, into: scratch, stop: stop) { fraction in
-                    try trimStep?(.rendering(fraction))
-                    progress(0.3 + 0.7 * fraction)
-                }
+            let rendered = try await render(source, plan: plan, into: scratch, stop: stop, keepAwake: keepAwake) { fraction in
+                progress(reading + (1 - reading) * fraction)
             }
             await trimRendered?()
-            let checked = try AudioTrim.measured(rendered.url, source: source, plan: plan)
+            let checked = source.video == nil
+                ? try AudioTrim.measured(rendered.url, source: source, plan: plan)
+                : try await VideoTrim.measured(rendered.url, source: source, plan: plan)
             if stop.isStopped { throw CancellationError() }
             await beginMutation(of: id)
             defer { endMutation(of: id) }
@@ -133,6 +129,72 @@ extension LibraryStore {
             if !swapped { discard(listed: listed, scratch: scratch) }
             throw error
         }
+    }
+
+    /// Runs the checks a trim makes before it renders, all of them on the files, and throws the first refusal: the sheet
+    /// asks when it opens, so a recording no cut can trim says so before any cut is drawn.
+    public func checkTrim(_ id: LibraryEntry.ID) async throws {
+        let stop = AudioTrim.Stop()
+        _ = try await withTaskCancellationHandler {
+            try await readForTrim(id, stop: stop) { _ in }
+        } onCancel: {
+            stop.stop()
+        }
+    }
+
+    private struct TrimReading {
+        let manifest: ParolaDocument.Manifest
+        let transcript: Transcript
+        let source: AudioTrim.Source
+        let clones: Bool
+        /// The share of the progress the reading takes: a picture's render takes far longer than reading its sound.
+        let reading: Double
+    }
+
+    private func readForTrim(
+        _ id: LibraryEntry.ID, stop: AudioTrim.Stop, progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> TrimReading {
+        let live = bundle(id)
+        guard FileManager.default.fileExists(atPath: live.path) else { throw LibraryError.notFound(id) }
+        let manifest = try makeEntry(bundleURL: live).manifest
+        guard manifest.deletedAt == nil else { throw TrimRefusal.inRecentlyDeleted }
+        guard let media = ParolaDocument.audioURL(in: live, manifest: manifest) else { throw TrimRefusal.noAudio }
+        let volume = Self.volumeSupport(at: libraryURL)
+        guard volume.swap else { throw TrimRefusal.volumeCannotSwap }
+        let transcript = try await storedTranscript(id: id, at: live)
+        let picture = await Self.hasPicture(media)
+        let cloning = volume.clone && !copiesBundles
+        if picture, !cloning { throw TrimRefusal.volumeCannotClone }
+        let reading = picture ? 0.02 : 0.3
+        let source = try await AudioTrim.check(
+            media: media, transcript: transcript, duration: manifest.durationSeconds, stop: stop
+        ) { progress(reading * $0) }
+        if source.video != nil, !cloning { throw TrimRefusal.volumeCannotClone }
+        return TrimReading(manifest: manifest, transcript: transcript, source: source, clones: volume.clone, reading: reading)
+    }
+
+    /// The render holds off idle sleep from its first frame until it ends, however it ends.
+    private func render(
+        _ source: AudioTrim.Source, plan: TrimPlan, into scratch: URL, stop: AudioTrim.Stop, keepAwake: KeepAwake,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> AudioTrim.Rendered {
+        let hold = keepAwake.hold("Trimming a recording")
+        defer { hold.end() }
+        let report: @Sendable (Double) throws -> Void = { [trimStep] fraction in
+            try trimStep?(.rendering(fraction))
+            progress(fraction)
+        }
+        if source.video != nil {
+            return try await VideoTrim.render(source, plan: plan, into: scratch, stop: stop, progress: report)
+        }
+        return try await offActorThrowingIO(qos: .utility) {
+            try AudioTrim.render(source, plan: plan, into: scratch, stop: stop, progress: report)
+        }
+    }
+
+    /// A first look, for the early refusal and the progress split; the check itself fails closed on a track it can't load.
+    private nonisolated static func hasPicture(_ media: URL) async -> Bool {
+        (try? await AVURLAsset(url: media).loadTracks(withMediaType: .video).isEmpty == false) ?? false
     }
 
     private struct CommittedTrim {
@@ -186,9 +248,9 @@ extension LibraryStore {
         try trimStep?(.originalListed)
 
         let next = scratch.appendingPathComponent("new.parola", isDirectory: true)
-        try stage(live, to: next)
+        try stage(live, to: next, leavingMedia: true)
         Self.removeMedia(in: next)
-        let audioName = "audio.\(source.output.fileExtension)"
+        let audioName = "audio.\(rendered.url.pathExtension)"
         let audio = next.appendingPathComponent(audioName)
         try fm.moveItem(at: rendered.url, to: audio)
         var transcript = result.transcript
@@ -441,11 +503,20 @@ extension LibraryStore {
         return (values?.volumeSupportsSwapRenaming == true, values?.volumeSupportsFileCloning == true)
     }
 
-    /// A clone shares its blocks with the bundle until either changes; a volume that can't clone gets a copy.
-    private func stage(_ bundle: URL, to target: URL) throws {
+    /// A clone shares its blocks with the bundle until either changes; a volume that can't clone gets a copy, which
+    /// leaves out the media when `leavingMedia`, since the media is about to go.
+    private func stage(_ bundle: URL, to target: URL, leavingMedia: Bool = false) throws {
         if !copiesBundles, clonefile(bundle.path, target.path, 0) == 0 { return }
-        try? FileManager.default.removeItem(at: target)
-        try FileManager.default.copyItem(at: bundle, to: target)
+        let fm = FileManager.default
+        try? fm.removeItem(at: target)
+        if leavingMedia {
+            try fm.createDirectory(at: target, withIntermediateDirectories: false)
+            for name in try fm.contentsOfDirectory(atPath: bundle.path) where !Self.isMediaFileName(name) {
+                try fm.copyItem(at: bundle.appendingPathComponent(name), to: target.appendingPathComponent(name))
+            }
+        } else {
+            try fm.copyItem(at: bundle, to: target)
+        }
         for file in Self.files(in: target) { try flush(file) }
     }
 

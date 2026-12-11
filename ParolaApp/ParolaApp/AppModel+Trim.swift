@@ -69,8 +69,6 @@ extension AppModel {
             String(localized: "This transcript came in without its audio.", bundle: bundle)
         case .notAFile:
             String(localized: "This recording's audio isn't a plain file, so it can't be trimmed.", bundle: bundle)
-        case .video:
-            String(localized: "Parola trims audio only, and this recording has video.", bundle: bundle)
         case .severalTracks:
             String(localized: "Parola trims recordings with one audio track, and this one has more.", bundle: bundle)
         case .videoCodec:

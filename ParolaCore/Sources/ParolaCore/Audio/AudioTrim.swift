@@ -7,8 +7,6 @@ public enum TrimRefusal: Error, Equatable, Sendable {
     case noAudio
     /// The audio is a link or something else that isn't a plain file.
     case notAFile
-    /// Not yet: the store doesn't render a picture.
-    case video
     /// More than one audio track, or one muxed with others: the render reads only the first.
     case severalTracks
     /// A picture in a codec other than H.264 or HEVC, or one the encoder can't write back as it was.

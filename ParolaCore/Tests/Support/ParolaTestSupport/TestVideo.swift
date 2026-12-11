@@ -23,6 +23,8 @@ public enum TestVideo {
         /// The first frame's number in a timecode track at 30 frames a second, QuickTime files only.
         public var timecodeStart: Int32?
         public var secondVideoTrack = false
+        /// The same sound twice, on two tracks.
+        public var secondSoundTrack = false
         public var closedCaptions = false
         /// Where the sound starts in the movie; nil writes no sound.
         public var soundStart: Double? = 0
@@ -99,8 +101,8 @@ public enum TestVideo {
             writer.add(second.0)
             extra = second
         }
-        let sound = spec.soundStart.map { _ in soundInput() }
-        if let sound { writer.add(sound) }
+        let sounds = spec.soundStart.map { _ in (spec.secondSoundTrack ? [soundInput(), soundInput()] : [soundInput()]) } ?? []
+        for sound in sounds { writer.add(sound) }
         let timecode = spec.timecodeStart.map { _ in timecodeInput() }
         if let timecode {
             writer.add(timecode)
@@ -125,7 +127,7 @@ public enum TestVideo {
         let soundStartFrame = Int(((spec.soundStart ?? 0) * soundRate).rounded())
         let soundTotal = Int((spec.seconds * soundRate).rounded()) - soundStartFrame
         var videoDone = spec.frameTimes.isEmpty
-        var soundDone = sound == nil
+        var soundDone = sounds.isEmpty
         while !videoDone || !soundDone {
             var moved = false
             if !videoDone, video.isReadyForMoreMediaData, extra.map({ $0.0.isReadyForMoreMediaData }) ?? true {
@@ -140,16 +142,18 @@ public enum TestVideo {
                 videoDone = frame == spec.frameTimes.count
                 moved = true
             }
-            if !soundDone, let sound, sound.isReadyForMoreMediaData {
+            if !soundDone, sounds.allSatisfy(\.isReadyForMoreMediaData) {
                 let count = min(4_096, soundTotal - soundFrames)
                 if count > 0 {
-                    guard let sample = soundSample(from: soundStartFrame + soundFrames, count: count), sound.append(sample) else {
-                        throw Failure.writer("sound: \(String(describing: writer.error))")
+                    for sound in sounds {
+                        guard let sample = soundSample(from: soundStartFrame + soundFrames, count: count), sound.append(sample) else {
+                            throw Failure.writer("sound: \(String(describing: writer.error))")
+                        }
                     }
                     soundFrames += count
                 }
                 if soundFrames >= soundTotal {
-                    sound.markAsFinished()
+                    for sound in sounds { sound.markAsFinished() }
                     soundDone = true
                 }
                 moved = true

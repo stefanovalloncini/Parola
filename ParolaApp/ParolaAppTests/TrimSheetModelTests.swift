@@ -130,3 +130,22 @@ struct TrimSheetModelTests {
         #expect(TrimStaleNote.text(for: .summary, bundle: italian) != TrimStaleNote.text(for: .summary))
     }
 }
+
+extension TrimSheetModelTests {
+    @Test("every refusal of a video reads in Italian, Spanish, French and German")
+    func videoRefusalsAreTranslated() throws {
+        let refusals: [TrimRefusal] = [
+            .videoCodec, .videoContainer, .protectedMedia, .severalVideoTracks, .transparency, .textTracks, .soundStartsLate,
+            .volumeCannotClone, .unreadablePicture, .unreadable, .severalTracks, .notEnoughRoom, .wrongLength,
+        ]
+        for language in ["it", "es", "fr", "de"] {
+            let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try #require(Bundle(path: path))
+            for refusal in refusals {
+                let english = AppModel.trimFailure(refusal)
+                let translated = AppModel.trimFailure(refusal, bundle: bundle)
+                #expect(translated != english, "\(language) \(refusal)")
+            }
+        }
+    }
+}
