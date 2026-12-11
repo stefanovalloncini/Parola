@@ -25,7 +25,7 @@ extension AppModel {
         let environment = await diagnosticsEnvironment()
         let crashReportsDirectory = systemCrashReportsDirectory
         do {
-            try await Self.offMainIO {
+            try await OffMain.io {
                 let crashReports = crashReportsDirectory.map { SystemCrashReports.read(from: $0) }
                 let text = DiagnosticsExport.render(directory: directory, environment: environment, crashReports: crashReports)
                 try text.write(to: destination, atomically: true, encoding: .utf8)
@@ -45,7 +45,7 @@ extension AppModel {
     }
 
     func revealDiagnostics(directory: URL = AppModel.diagnosticsDirectory) async {
-        try? await Self.offMainIO {
+        try? await OffMain.io {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
         NSWorkspace.shared.activateFileViewerSelecting([directory])
@@ -53,7 +53,7 @@ extension AppModel {
 
     func deleteDiagnostics(directory: URL = AppModel.diagnosticsDirectory) async {
         await DiagnosticsInstaller.current?.startNewFile()
-        try? await Self.offMainIO {
+        try? await OffMain.io {
             for url in Self.diagnosticsFiles(in: directory) {
                 try? FileManager.default.removeItem(at: url)
             }
@@ -61,7 +61,7 @@ extension AppModel {
     }
 
     func diagnosticsRecordsExist(directory: URL = AppModel.diagnosticsDirectory) async -> Bool {
-        (try? await Self.offMainIO { !Self.diagnosticsFiles(in: directory).isEmpty }) ?? false
+        (try? await OffMain.io { !Self.diagnosticsFiles(in: directory).isEmpty }) ?? false
     }
 
     private nonisolated static func diagnosticsFiles(in directory: URL) -> [URL] {
@@ -85,7 +85,7 @@ extension AppModel {
         await ParolaCoreBootstrap.registerBuiltInEngines()
         let engines = await Self.diagnosticsEngines(registry: .shared)
 
-        let models = try? await Self.offMainIO {
+        let models = try? await OffMain.io {
             let store = ModelStore.shared
             return store.scan().installed.map { info in
                 DiagnosticsEnvironment.InstalledModel(

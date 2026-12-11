@@ -2,7 +2,7 @@ import Foundation
 import ParolaCore
 
 func readTranscriptText(at bundleURL: URL) async -> String {
-    let text = try? await AppModel.offMainIO(qos: .utility) {
+    let text = try? await OffMain.io(qos: .utility) {
         try ParolaDocument.readTranscriptText(at: bundleURL)
     }
     return text ?? ""

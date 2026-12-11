@@ -39,7 +39,7 @@ extension AppModel {
         for file in found.empty { try? FileManager.default.removeItem(at: file) }
         for (file, modified) in found.offered {
             handled.insert(file)
-            let duration = try? await Self.offMainIO(qos: .utility) { Self.readableDictationDuration(file) }
+            let duration = try? await OffMain.io(qos: .utility) { Self.readableDictationDuration(file) }
             guard let duration, duration > 0 else {
                 try? FileManager.default.removeItem(at: file)
                 continue

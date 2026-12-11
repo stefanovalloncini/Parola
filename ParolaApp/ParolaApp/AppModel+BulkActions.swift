@@ -162,7 +162,7 @@ extension AppModel {
         let ready = chosen.filter { canDeleteAudio(of: $0.id) }
         guard !ready.isEmpty else { return }
         let bundles = ready.map(\.bundleURL)
-        let bytes = (try? await Self.offMainIO { bundles.reduce(Int64(0)) { $0 + LibraryStore.mediaBytes(in: $1) } }) ?? 0
+        let bytes = (try? await OffMain.io { bundles.reduce(Int64(0)) { $0 + LibraryStore.mediaBytes(in: $1) } }) ?? 0
         pendingBulkAudioDeletion = BulkAudioDeletionAsk(entryIDs: ready.map(\.id), bytes: bytes, skipped: chosen.count - ready.count)
     }
 

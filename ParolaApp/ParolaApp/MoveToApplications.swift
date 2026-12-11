@@ -59,7 +59,7 @@ enum MoveToApplications {
     private static func move(_ original: URL, into folder: URL) async {
         do {
             let mover = ApplicationMover.system
-            let installed = try await AppModel.offMainIO(qos: .userInitiated) {
+            let installed = try await OffMain.io(qos: .userInitiated) {
                 let installed = try mover.install(original, into: folder)
                 mover.trashOriginal(original)
                 return installed

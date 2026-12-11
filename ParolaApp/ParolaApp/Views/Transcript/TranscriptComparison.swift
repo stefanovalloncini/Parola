@@ -72,7 +72,7 @@ final class TranscriptComparison {
         let asked = generation
         let options: TranscriptDiff.Options = ignoresPunctuationAndCase ? .tolerant : .exact
         work = Task { [weak self] in
-            let diff = try? await AppModel.offMainIO {
+            let diff = try? await OffMain.io {
                 TranscriptDiff(previous: pair.previous.transcript, current: pair.current.transcript, options: options)
             }
             guard let self, generation == asked, let diff else { return }

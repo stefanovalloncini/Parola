@@ -39,7 +39,7 @@ extension AppModel {
 
     /// The query counts purgeable space and takes 17–34 ms, so it never runs on the main thread.
     nonisolated static func freeDiskSpace(_ provider: @escaping @Sendable () -> Int64?) async -> Int64? {
-        (try? await offMainIO(qos: .userInitiated) { provider() }) ?? nil
+        (try? await OffMain.io(qos: .userInitiated) { provider() }) ?? nil
     }
 
     nonisolated static func diskSpaceRefusalMessage(bundle: Bundle = .main) -> String {

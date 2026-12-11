@@ -303,7 +303,7 @@ extension AppModel {
     private func noteMicTrackStart(_ track: MicTrack) {
         guard let file = track.file, isInflightFile(file), let offset = track.offset else { return }
         let note = MicTrackNote(offset: offset, stoppedEarly: track.stoppedEarly)
-        Task { _ = try? await Self.offMainIO { try JSONEncoder().encode(note).write(to: MicTrackNote.url(for: file), options: .atomic) } }
+        Task { _ = try? await OffMain.io { try JSONEncoder().encode(note).write(to: MicTrackNote.url(for: file), options: .atomic) } }
     }
 
     /// Where a moment sits in the take's own audio, pauses left out; earlier than the take's first sample is negative.
@@ -512,7 +512,7 @@ extension AppModel {
             defer { meetingScratchInUse.remove(scratch) }
             let folder = inflightRecordingsURL
             do {
-                try await Self.offMainIO { [offset = record.mic.offset, micFile = record.mic.file, stoppedEarly = record.mic.stoppedEarly] in
+                try await OffMain.io { [offset = record.mic.offset, micFile = record.mic.file, stoppedEarly = record.mic.stoppedEarly] in
                     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                     WAVHeaderRepair.makeReadable(micFile)
                     let start = Date(timeIntervalSinceReferenceDate: 0)
@@ -575,7 +575,7 @@ extension AppModel {
               !loaded.document.transcript.segments.isEmpty else { return }
         let segments = loaded.document.transcript.segments
         let label = meetingMeLabel
-        guard let labelled = try? await Self.offMainIO({
+        guard let labelled = try? await OffMain.io({
             try SpeakerSideAttribution.label(segments: segments, stereo: stereo, meLabel: label)
         }) else { return }
         let sides = Dictionary(labelled.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -616,7 +616,7 @@ extension AppModel {
             defer { meetingScratchInUse.remove(scratch) }
             let folder = inflightRecordingsURL
             do {
-                try await Self.offMainIO { [offset = mic.offset, micFile = mic.file, stoppedEarly = mic.stoppedEarly] in
+                try await OffMain.io { [offset = mic.offset, micFile = mic.file, stoppedEarly = mic.stoppedEarly] in
                     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                     WAVHeaderRepair.makeReadable(mac)
                     WAVHeaderRepair.makeReadable(micFile)
@@ -634,7 +634,7 @@ extension AppModel {
             guard await foldStepHook?(.mixed) ?? true else { return .stopped }
             let inPlace = isInflightFile(mac)
             do {
-                audio = try await Self.offMainIO { try Self.handOver(scratch, to: mac, inPlace: inPlace) }
+                audio = try await OffMain.io { try Self.handOver(scratch, to: mac, inPlace: inPlace) }
             } catch {
                 ParolaLog.error(.audioRecording, "a meeting's mix could not take its take's place", [.error: .error(error)])
                 discardMeetingScratch([scratch, mono])
@@ -675,7 +675,7 @@ extension AppModel {
     ) async throws -> URL {
         let mixed = folder.appendingPathComponent("\(RecordingScratch.meetingMixPrefix)-\(UUID().uuidString).wav")
         do {
-            try await offMainIO {
+            try await OffMain.io {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 WAVHeaderRepair.makeReadable(mac)
                 WAVHeaderRepair.makeReadable(mic)
@@ -705,7 +705,7 @@ extension AppModel {
     }
 
     nonisolated static func fileBytes(_ file: URL) async -> Int64 {
-        (try? await offMainIO { Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }) ?? 0
+        (try? await OffMain.io { Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }) ?? 0
     }
 
     /// The room a meeting recording its mic keeps free for its fold, so the guard stops the take while the fold still fits.
@@ -755,13 +755,13 @@ extension AppModel {
     }
 
     nonisolated static func isStereoFile(_ url: URL) async -> Bool {
-        (try? await offMainIO { MeetingTakeMixer.isStereo(url) }) ?? false
+        (try? await OffMain.io { MeetingTakeMixer.isStereo(url) }) ?? false
     }
 
     /// A Mac-audio take with two channels is a meeting with your microphone on the right.
     func isMeetingStereo(_ audio: URL, source: EntrySource) async -> Bool {
         guard source == .systemAudio else { return false }
-        return (try? await Self.offMainIO { MeetingTakeMixer.isStereo(audio) }) ?? false
+        return (try? await OffMain.io { MeetingTakeMixer.isStereo(audio) }) ?? false
     }
 
     /// The mono mix an engine that hears one channel reads for a meeting's stereo take; no room throws `MeetingMixUnavailable`, a failed downmix its own error.
@@ -774,7 +774,7 @@ extension AppModel {
         meetingScratchInUse.insert(mono)
         let folder = inflightRecordingsURL
         do {
-            try await Self.offMainIO {
+            try await OffMain.io {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try MeetingTakeMixer.downmix(stereo: stereo, into: mono)
             }
@@ -794,7 +794,7 @@ extension AppModel {
         meetingScratchInUse.insert(mono)
         let folder = inflightRecordingsURL
         do {
-            let made = try await Self.offMainIO {
+            let made = try await OffMain.io {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 return try MeetingTakeMixer.echolessDownmix(stereo: stereo, into: mono)
             }

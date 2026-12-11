@@ -23,7 +23,7 @@ struct PasteboardSnapshot: Sendable {
 
     /// Lazy providers (Office, browsers) can take long to render; this keeps that wait off the main actor.
     static func capture(named name: NSPasteboard.Name, byteBudget: Int = defaultByteBudget) async -> PasteboardSnapshot {
-        (try? await AppModel.offMainIO { capture(from: NSPasteboard(name: name), byteBudget: byteBudget) }) ?? PasteboardSnapshot(items: [])
+        (try? await OffMain.io { capture(from: NSPasteboard(name: name), byteBudget: byteBudget) }) ?? PasteboardSnapshot(items: [])
     }
 
     /// A concealed item (a copied password) is never captured or put back: the restore would defeat the manager's timed clear.

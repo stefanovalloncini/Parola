@@ -270,7 +270,7 @@ final class ParolaAutomationServer {
     func handle(line: Data, watching input: BridgeConnectionInput? = nil) async -> Data {
         let start = ContinuousClock.now
         let token = authToken
-        let parsed = try? await AppModel.offMainIO { Self.parse(line: line, token: token) }
+        let parsed = try? await OffMain.io { Self.parse(line: line, token: token) }
 
         switch parsed {
         case .request(let id, let cmd, let args):

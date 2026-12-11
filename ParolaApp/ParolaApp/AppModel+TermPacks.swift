@@ -24,7 +24,7 @@ extension AppModel {
             return
         }
         do {
-            let list = try await Self.offMainIO {
+            let list = try await OffMain.io {
                 let data = try Data(contentsOf: url)
                 guard let text = String(data: data, encoding: .utf8) else {
                     throw CocoaError(.fileReadInapplicableStringEncoding)
@@ -51,7 +51,7 @@ extension AppModel {
 
     func importTermPack(from url: URL) async {
         do {
-            let pack = try await Self.offMainIO {
+            let pack = try await OffMain.io {
                 let data = try Data(contentsOf: url)
                 return try TermPackIO.decode(data)
             }

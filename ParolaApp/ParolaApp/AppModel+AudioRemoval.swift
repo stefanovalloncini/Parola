@@ -96,7 +96,7 @@ extension AppModel {
     }
 
     nonisolated static func audioFileStamp(_ file: URL) async -> AudioFileStamp? {
-        try? await offMainIO {
+        try? await OffMain.io {
             let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
             guard let bytes = (attributes[.size] as? NSNumber)?.int64Value, bytes > 0,
                   let number = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value else { return nil }

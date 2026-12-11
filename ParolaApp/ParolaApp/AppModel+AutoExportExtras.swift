@@ -53,7 +53,7 @@ extension AppModel {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let document = loaded.document
             do {
-                try await Self.offMainIO {
+                try await OffMain.io {
                     try Self.writingDocument(document, into: url, named: title, owner: "\(entryID).document")
                 }
                 return true
@@ -141,7 +141,7 @@ extension AppModel {
     }
 
     nonisolated static func copyOwned(_ source: URL, into folder: URL, named title: String, tail: String, owner: String) async throws {
-        try await offMainIO { try copyingOwned(source, into: folder, named: title, tail: tail, owner: owner) }
+        try await OffMain.io { try copyingOwned(source, into: folder, named: title, tail: tail, owner: owner) }
     }
 
     nonisolated private static func copyingOwned(
@@ -166,7 +166,7 @@ extension AppModel {
     nonisolated static func summaryOwnerPrefix(_ entryID: String) -> String { "\(entryID).summary:" }
 
     nonisolated static func writeSummaryFile(_ data: Data, into folder: URL, named title: String, entryID: String) async throws {
-        try await offMainIO { try writingSummaryFile(data, into: folder, named: title, entryID: entryID) }
+        try await OffMain.io { try writingSummaryFile(data, into: folder, named: title, entryID: entryID) }
     }
 
     /// The mark carries the hash and the name written, so a file the user edited, renamed or duplicated stays.

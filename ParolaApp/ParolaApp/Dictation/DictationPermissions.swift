@@ -108,7 +108,7 @@ final class DictationPermissions {
     private func readInBackground(since started: Int) async {
         let trust = trustCheck
         let status = microphoneStatus
-        guard let answer = try? await AppModel.offMainIO(qos: .utility, { (trust(), status()) }) else { return }
+        guard let answer = try? await OffMain.io(qos: .utility, { (trust(), status()) }) else { return }
         guard reads == started else { return }
         apply(trusted: answer.0, microphone: answer.1)
     }

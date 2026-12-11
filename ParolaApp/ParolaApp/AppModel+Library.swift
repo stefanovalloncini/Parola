@@ -272,7 +272,7 @@ extension AppModel {
         guard !needsScan.isEmpty || knownSizes.keys.contains(where: { !activeIDs.contains($0) }) else { return }
         let bundles = needsScan.map { (id: $0.id, url: $0.bundleURL, audioFilename: $0.manifest.audioFilename) }
         Task { [weak self] in
-            guard let newSizes = try? await AppModel.offMainIO(qos: .utility, {
+            guard let newSizes = try? await OffMain.io(qos: .utility, {
                 var sizes: [String: Int64] = [:]
                 for bundle in bundles {
                     sizes[bundle.id] = AppModel.audioSize(inBundle: bundle.url, named: bundle.audioFilename)
@@ -718,7 +718,7 @@ extension AppModel {
                 }
                 usedNames.insert(name)
                 let url = folder.appendingPathComponent("\(name).\(format.fileExtension)")
-                try await AppModel.offMainIO {
+                try await OffMain.io {
                     let data = try exporter.render(transcript)
                     try data.write(to: url, options: .atomic)
                     OutputMarker.mark(url)

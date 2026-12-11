@@ -48,7 +48,7 @@ extension AppModel {
 
     /// Off main, since resolving can wait on the folder's volume; a stale bookmark comes back re-minted.
     nonisolated static func resolve(_ folder: AutoExportFolder) async -> AutoExportFolderResolution {
-        (try? await offMainIO { resolving(folder) }) ?? .unavailable
+        (try? await OffMain.io { resolving(folder) }) ?? .unavailable
     }
 
     nonisolated private static func resolving(_ folder: AutoExportFolder) -> AutoExportFolderResolution {

@@ -89,7 +89,7 @@ struct QueueView: View {
     private func refreshFileSizes() async {
         let files = Self.sizedFiles(of: model.batchBuckets.allRows)
         guard sortOption == .largestFirst, Set(files.keys) != Set(fileSizes.keys) else { return }
-        let sizes = try? await AppModel.offMainIO(qos: .utility) { Self.sizes(of: files) }
+        let sizes = try? await OffMain.io(qos: .utility) { Self.sizes(of: files) }
         fileSizes = sizes ?? [:]
     }
 

@@ -19,7 +19,7 @@ extension AppModel {
         return Task { [weak self] in
             var failure: (any Error)?
             do {
-                _ = try await AppModel.offMainIO { try store.addModel(from: folder) }
+                _ = try await OffMain.io { try store.addModel(from: folder) }
             } catch {
                 failure = error
             }
@@ -39,7 +39,7 @@ extension AppModel {
             await self?.modelResidency.free(name)
             var failure: (any Error)?
             do {
-                try await AppModel.offMainIO { try store.removeAddedModel(named: name) }
+                try await OffMain.io { try store.removeAddedModel(named: name) }
             } catch {
                 failure = error
             }

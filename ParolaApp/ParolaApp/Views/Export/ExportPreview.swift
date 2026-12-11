@@ -101,7 +101,7 @@ struct ExportPreview: View {
         if let limit { prefix.segments = Array(transcript.segments.prefix(limit)) }
         let slice = prefix
         let cap = characterCap
-        return try await AppModel.offMainIO {
+        return try await OffMain.io {
             let text = try exporter.renderText(slice)
             guard let end = text.index(text.startIndex, offsetBy: cap, limitedBy: text.endIndex), end < text.endIndex else {
                 return (text, false)

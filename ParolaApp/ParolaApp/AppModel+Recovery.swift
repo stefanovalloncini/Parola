@@ -359,7 +359,7 @@ extension AppModel {
             await earlier?.value
             let data: Data
             do {
-                data = try await AppModel.offMainIO { try JSONEncoder().encode(checkpoint) }
+                data = try await OffMain.io { try JSONEncoder().encode(checkpoint) }
             } catch {
                 ParolaLog.error(.appRecovery, "recovery checkpoint could not be encoded", [.error: .error(error)])
                 return false
@@ -737,7 +737,7 @@ extension AppModel {
     /// A crash can leave the in-flight WAV with a stale header, so a take's audio is attached only when it still opens; probed off-main, since AVAudioFile can block.
     private nonisolated static func probedRecordingURL(_ candidate: URL?) async -> URL? {
         guard let candidate else { return nil }
-        return (try? await AppModel.offMainIO { Self.readableRecordingURL(candidate) }) ?? nil
+        return (try? await OffMain.io { Self.readableRecordingURL(candidate) }) ?? nil
     }
 
     /// What a recording checkpoint holds as a transcript, not transcribed when no words came through; nil when it holds nothing at all.
@@ -896,7 +896,7 @@ extension AppModel {
         )
         let cutoff = takeImportCutoff()
         inflightSweep = Task { [weak self, library] in
-            let listed = (try? await AppModel.offMainIO(qos: .utility) { AppModel.inflightFiles(in: dir) }) ?? []
+            let listed = (try? await OffMain.io(qos: .utility) { AppModel.inflightFiles(in: dir) }) ?? []
             let picked = await self?.pickUpInterruptedDictations(in: listed) ?? []
             let found = listed.filter { !picked.contains($0.url) }
             var recovered = 0
@@ -914,7 +914,7 @@ extension AppModel {
                     continue
                 }
                 // A take cut off by a crash may still carry the sizes its writer opened with.
-                _ = try? await AppModel.offMainIO(qos: .utility) { WAVHeaderRepair.makeReadable(file) }
+                _ = try? await OffMain.io(qos: .utility) { WAVHeaderRepair.makeReadable(file) }
                 let digest = await SourceDigest.digest(of: file)
                 if let digest, await library.hasEntry(digest: digest) {
                     // A crash after the take reached its entry, before its mic was settled: the copy stays until a record names the mic.
@@ -966,9 +966,9 @@ extension AppModel {
                 }
                 if let mixed { try? FileManager.default.removeItem(at: mixed) }
             }
-            _ = try? await AppModel.offMainIO(qos: .utility) { AppModel.removeOrphanedMicNotes(in: dir) }
+            _ = try? await OffMain.io(qos: .utility) { AppModel.removeOrphanedMicNotes(in: dir) }
             await self?.awaitTrimSettling()
-            let staging = (try? await AppModel.offMainIO(qos: .utility) { AppModel.staleStagingFolders(in: root, now: Date()) }) ?? []
+            let staging = (try? await OffMain.io(qos: .utility) { AppModel.staleStagingFolders(in: root, now: Date()) }) ?? []
             for folder in staging where await AppModel.salvageStagingFolder(folder, into: library) {
                 recovered += 1
             }

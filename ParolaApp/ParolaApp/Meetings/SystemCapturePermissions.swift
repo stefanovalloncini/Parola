@@ -62,7 +62,7 @@ final class SystemCapturePermissions {
         let screen = screenCheck
         let audio = audioCheck
         Task { [weak self] in
-            guard let answer = try? await AppModel.offMainIO(qos: .utility, { (screen(), audio()) }) else { return }
+            guard let answer = try? await OffMain.io(qos: .utility, { (screen(), audio()) }) else { return }
             guard let self, self.reads == started else { return }
             self.apply(screen: answer.0, audio: answer.1)
         }

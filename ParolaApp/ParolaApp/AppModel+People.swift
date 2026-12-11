@@ -524,7 +524,7 @@ extension AppModel {
     }
 
     func setPersonPhoto(from url: URL, for id: UUID) async {
-        guard let data = try? await Self.offMainIO({ try Data(contentsOf: url) }),
+        guard let data = try? await OffMain.io({ try Data(contentsOf: url) }),
               let stored = await peopleStore.setPhoto(data, for: id) else { return }
         personPhotos[id] = NSImage(data: stored)
     }

@@ -59,7 +59,7 @@ extension AppModel {
         let previous = supersededCopiesTask
         supersededCopiesTask = Task { [weak self] in
             _ = await previous?.value
-            guard let copies = try? await AppModel.offMainIO(qos: .utility, {
+            guard let copies = try? await OffMain.io(qos: .utility, {
                 AppModel.supersededCopies(in: store)
             }) else { return }
             self?.supersededCopies = copies
@@ -87,7 +87,7 @@ extension AppModel {
 
     func refreshSpeakerModelsSize(in store: ModelStore = .shared) {
         Task { [weak self] in
-            guard let bytes = try? await AppModel.offMainIO(qos: .utility, { store.speakerModelsSize() }) else { return }
+            guard let bytes = try? await OffMain.io(qos: .utility, { store.speakerModelsSize() }) else { return }
             self?.speakerModelsBytes = bytes
         }
     }
@@ -101,7 +101,7 @@ extension AppModel {
         return Task { [weak self] in
             let failure: (any Error)?
             do {
-                try await AppModel.offMainIO { try store.deleteSpeakerModels() }
+                try await OffMain.io { try store.deleteSpeakerModels() }
                 failure = nil
             } catch ParolaError.modelNotFound {
                 failure = nil
@@ -144,7 +144,7 @@ extension AppModel {
         return Task { [weak self] in
             let failure: (any Error)?
             do {
-                try await AppModel.offMainIO { try store.deleteLeftovers(variant: variantID) }
+                try await OffMain.io { try store.deleteLeftovers(variant: variantID) }
                 failure = nil
             } catch ParolaError.modelNotFound {
                 // Already gone: a model delete or the CLI cleared it first.

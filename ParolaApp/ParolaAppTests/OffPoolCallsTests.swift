@@ -38,7 +38,7 @@ struct OffPoolCallsTests {
         }
 
         #expect(scanned > 0, "no sources found under \(sources.path)")
-        #expect(offenders.isEmpty, "run these through AppModel.offMainIO: \(offenders.joined(separator: ", "))")
+        #expect(offenders.isEmpty, "run these through OffMain.io: \(offenders.joined(separator: ", "))")
     }
 
     /// The first balanced braces after `index`: a detached task's closure, or a @concurrent function's body.

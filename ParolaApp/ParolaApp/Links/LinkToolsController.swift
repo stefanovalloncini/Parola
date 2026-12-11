@@ -150,7 +150,7 @@ final class LinkToolsController {
         let folder = folder
         folderStatusTask?.cancel()
         let task = Task { [weak self] in
-            let status = try? await AppModel.offMainIO(qos: .utility) { folder.status() }
+            let status = try? await OffMain.io(qos: .utility) { folder.status() }
             guard !Task.isCancelled, let self, let status else { return }
             if status != self.status { self.status = status }
         }

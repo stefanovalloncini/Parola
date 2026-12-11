@@ -3488,7 +3488,7 @@ final class AppModel {
         settleInterruptedTrims()
         loadPendingAudioRemovals()
         sweepInflightRecordings()
-        Task { _ = try? await AppModel.offMainIO(qos: .utility) { ReceivedFiles.sweep() } }
+        Task { _ = try? await OffMain.io(qos: .utility) { ReceivedFiles.sweep() } }
         if Self.sweepsConversationScratch(bootstrap) { Task { await sweepConversationScratch() } }
         if bootstrap.mode != .test { startTakeFileHeartbeat() }
         wireReadAloud()
@@ -3514,7 +3514,7 @@ final class AppModel {
         )
         if sideEffects.contains(.refreshYtDlp) {
             linkTools.refreshYtDlpAvailability()
-            Task { try? await AppModel.offMainIO(qos: .utility) { LinkDownloadFolders.removeStale() } }
+            Task { try? await OffMain.io(qos: .utility) { LinkDownloadFolders.removeStale() } }
         }
         linkTools.updateIfDue()
         if sideEffects.contains(.watchedFolders) {
@@ -3654,7 +3654,7 @@ final class AppModel {
         let previous = modelScanTask
         modelScanTask = Task { [weak self] in
             _ = await previous?.value
-            guard let scan = try? await AppModel.offMainIO({ store.scan() }) else { return }
+            guard let scan = try? await OffMain.io({ store.scan() }) else { return }
             self?.applyModelScan(scan)
         }
     }
@@ -3724,7 +3724,7 @@ final class AppModel {
     func refreshModelsDiskSpace() {
         let store = self.store
         Task { [weak self] in
-            guard let space = try? await AppModel.offMainIO(qos: .utility, { store.diskSpace() }) else { return }
+            guard let space = try? await OffMain.io(qos: .utility, { store.diskSpace() }) else { return }
             self?.modelsDiskSpace = space
         }
     }
@@ -3735,7 +3735,7 @@ final class AppModel {
         }
         let store = self.store
         Task { [weak self] in
-            guard let sizes = try? await AppModel.offMainIO(qos: .utility, {
+            guard let sizes = try? await OffMain.io(qos: .utility, {
                 var sizes: [String: Int64] = [:]
                 for (name, url) in installed {
                     if let size = store.sizeOnDisk(at: url) {
@@ -3763,7 +3763,7 @@ final class AppModel {
             let failure: (any Error)?
             do {
                 // Delete frees everything the model owns, earlier downloads included; the dialog counts them.
-                try await AppModel.offMainIO {
+                try await OffMain.io {
                     try AppModel.removeModelCopies(name, using: store)
                 }
                 failure = nil
@@ -6115,7 +6115,7 @@ final class AppModel {
         let saysWhyItStopped = takeStoppedOnItsOwn && take != nil && recording?.takeID == take?.id
         let processed = await postProcessDetached(transcript)
         if cutShort, let audio = processed.sourceURL {
-            _ = try? await AppModel.offMainIO { WAVHeaderRepair.makeReadable(audio) }
+            _ = try? await OffMain.io { WAVHeaderRepair.makeReadable(audio) }
         }
         let hasContent = !processed.segments.isEmpty || processed.sourceURL != nil
         // A take no model ran on (its stop gave up waiting for one) keeps its audio as not transcribed, not as no speech.
@@ -6375,7 +6375,7 @@ final class AppModel {
         let message = String(localized: "Parola couldn't keep writing the recording to disk.")
             + " " + String(localized: "The recording up to this point was saved to your library.")
         updateSession(of: take) { $0.fail(message) }
-        _ = try? await AppModel.offMainIO { WAVHeaderRepair.makeReadable(cut.url) }
+        _ = try? await OffMain.io { WAVHeaderRepair.makeReadable(cut.url) }
         let saving = saveTake(
             Self.untranscribedTranscript(of: cut.url, language: currentOptions.language),
             audio: cut.url,
@@ -6487,7 +6487,7 @@ final class AppModel {
 
     /// A WAV header and next to nothing after it, by the rule the launch sweep uses.
     nonisolated static func holdsNoAudio(_ file: URL) async -> Bool {
-        let bytes = (try? await offMainIO { try file.resourceValues(forKeys: [.fileSizeKey]).fileSize }) ?? nil
+        let bytes = (try? await OffMain.io { try file.resourceValues(forKeys: [.fileSizeKey]).fileSize }) ?? nil
         return (bytes ?? 0) <= emptyTakeBytes
     }
 
@@ -7256,7 +7256,7 @@ final class AppModel {
             releaseTakeFile(prepared)
             return
         }
-        if cutShort { _ = try? await AppModel.offMainIO { WAVHeaderRepair.makeReadable(prepared) } }
+        if cutShort { _ = try? await OffMain.io { WAVHeaderRepair.makeReadable(prepared) } }
         let folded = await foldMicTrack(
             micFile, into: prepared, take: take, recovery: recovery, wantsEngineInput: false, trimsOverrun: !cutShort
         )
@@ -7633,20 +7633,6 @@ final class AppModel {
 
     // MARK: - Project document
 
-    /// Continuation + GCD, not Task.detached: a detached job resuming a main-actor task
-    /// around NSURL-bridging Foundation calls has crashed with EXC_ARM_DA_ALIGN before
-    /// (same class as the watched-folder bookmark and duration-probe fixes).
-    nonisolated static func offMainIO<T: Sendable>(
-        qos: DispatchQoS.QoSClass = .userInitiated,
-        _ work: @escaping @Sendable () throws -> T
-    ) async throws -> T {
-        try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: qos).async {
-                continuation.resume(with: Result { try work() })
-            }
-        }
-    }
-
     nonisolated private static let coreAudioQueue = DispatchQueue(label: "app.parola.core-audio", qos: .userInitiated)
 
     /// CoreAudio can take 30 s to answer a call; on one serial queue a stall holds one thread, never the shared pool a take's start waits on.
@@ -7658,7 +7644,7 @@ final class AppModel {
 
     func openProjectDocument(at url: URL) async {
         do {
-            let doc = try await Self.offMainIO { try ParolaDocument.read(at: url) }
+            let doc = try await OffMain.io { try ParolaDocument.read(at: url) }
             leaveFinishedStage()
             // Like every other transcript-install path: drop the library selection first, or
             // the debounced save pairs the stale entry id with this document's transcript.
@@ -7710,7 +7696,7 @@ final class AppModel {
             guard let self else { return }
             guard let dest = await self.filePicker.chooseSaveDestination(suggestedName: suggested, allowedTypes: []) else { return }
             do {
-                try await AppModel.offMainIO {
+                try await OffMain.io {
                     let written = try ParolaDocument.write(
                         transcript: transcript, audioURL: audio, to: dest, entrySource: entrySource,
                         audioDeletedAt: audioDeletedAt

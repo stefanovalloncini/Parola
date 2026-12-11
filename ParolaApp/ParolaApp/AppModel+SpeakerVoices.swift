@@ -898,7 +898,7 @@ extension AppModel {
             }
             guard !known.isEmpty else { return }
             let libraryURL = library.libraryURL
-            guard let onDisk = try? await Self.offMainIO(qos: .utility, { try Self.bundleIDs(in: libraryURL) }) else { return }
+            guard let onDisk = try? await OffMain.io(qos: .utility, { try Self.bundleIDs(in: libraryURL) }) else { return }
             let listed = await library.list() + library.listDeleted()
             let gone = known.subtracting(onDisk).subtracting(listed.map(\.id))
             guard !gone.isEmpty else { return }

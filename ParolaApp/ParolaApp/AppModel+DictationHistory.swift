@@ -184,7 +184,7 @@ extension AppModel {
             suggestedName: Self.dictationAudioName(for: record, fileExtension: source.pathExtension), allowedTypes: types
         ) else { return }
         do {
-            try await Self.offMainIO {
+            try await OffMain.io {
                 let fileManager = FileManager.default
                 guard source.resolvingSymlinksInPath().path != destination.resolvingSymlinksInPath().path else { return }
                 if fileManager.fileExists(atPath: destination.path) { try fileManager.removeItem(at: destination) }

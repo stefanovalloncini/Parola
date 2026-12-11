@@ -205,7 +205,7 @@ extension AppModel {
         guard job.tracks != nil else { return }
         let folder = job.url.deletingLastPathComponent()
         guard folder.lastPathComponent.hasPrefix(ConversationScratch.appPrefix) else { return }
-        Task { _ = try? await Self.offMainIO { try FileManager.default.removeItem(at: folder) } }
+        Task { _ = try? await OffMain.io { try FileManager.default.removeItem(at: folder) } }
     }
 
     func discardConversationFolder(_ id: BatchJob.ID) {
@@ -238,7 +238,7 @@ extension AppModel {
         let folder = job.url.deletingLastPathComponent()
         conversationScratchCleanup = Task {
             _ = try? await saving.value
-            _ = try? await Self.offMainIO { try FileManager.default.removeItem(at: folder) }
+            _ = try? await OffMain.io { try FileManager.default.removeItem(at: folder) }
         }
     }
 

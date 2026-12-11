@@ -39,7 +39,7 @@ extension AppModel {
 
     func exportAudio(of id: LibraryEntry.ID, to url: URL) async throws {
         guard let entry = libraryEntry(id: id) else { throw ParolaError.ioError(String(localized: "That transcript isn't in the library.")) }
-        try await Self.offMainIO {
+        try await OffMain.io {
             try Self.copyStoredAudio(of: entry, to: url)
             OutputMarker.mark(url)
         }

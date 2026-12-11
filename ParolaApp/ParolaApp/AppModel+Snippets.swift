@@ -19,7 +19,7 @@ extension AppModel {
         guard let url = await filePicker.chooseSaveDestination(suggestedName: "parola-snippets.json", allowedTypes: [.json]) else { return }
         let items = snippets
         do {
-            try await AppModel.offMainIO {
+            try await OffMain.io {
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
                 try encoder.encode(items).write(to: url, options: .atomic)
@@ -33,7 +33,7 @@ extension AppModel {
     func importSnippetsFromFile() async {
         guard let url = await filePicker.chooseInputFiles(allowedTypes: [.json], allowsMultiple: false).first else { return }
         do {
-            let imported = try await AppModel.offMainIO {
+            let imported = try await OffMain.io {
                 try JSONDecoder().decode([Snippet].self, from: Data(contentsOf: url))
             }
             let existing = Set(snippets.map { $0.trigger.lowercased() })

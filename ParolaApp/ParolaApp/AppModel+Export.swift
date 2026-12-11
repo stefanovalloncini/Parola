@@ -62,7 +62,7 @@ extension AppModel {
         let spec = titled
         return Task { [weak self] in
             do {
-                let text = try await AppModel.offMainIO { try Exporters.exporter(for: spec).renderText(transcript) }
+                let text = try await OffMain.io { try Exporters.exporter(for: spec).renderText(transcript) }
                 pasteboard.clearContents()
                 pasteboard.setString(text, forType: .string)
                 return true
@@ -85,7 +85,7 @@ extension AppModel {
         var spec = spec
         spec.options.documentTitle = currentTranscriptTitle
         let titled = spec
-        try await AppModel.offMainIO {
+        try await OffMain.io {
             let data = try Exporters.exporter(for: titled).render(transcript)
             try data.write(to: url, options: .atomic)
             OutputMarker.mark(url)
@@ -110,7 +110,7 @@ extension AppModel {
             ) else { return }
             let body = NotesMarkdownRenderer.render(transcript: transcript, notes: notes, title: title)
             do {
-                try await AppModel.offMainIO {
+                try await OffMain.io {
                     try Data(body.utf8).write(to: url, options: .atomic)
                     OutputMarker.mark(url)
                 }
@@ -366,7 +366,7 @@ extension AppModel {
         let favorites = favoriteSegmentIDs
         Task {
             do {
-                let text = try await AppModel.offMainIO({
+                let text = try await OffMain.io({
                     var source = transcript
                     if favoritesOnly {
                         source.segments = source.segments.filter { favorites.contains($0.id) }
@@ -387,7 +387,7 @@ extension AppModel {
         let exporter = makeExporter(for: format, documentTitle: currentTranscriptTitle)
         Task {
             do {
-                let data = try await AppModel.offMainIO({ try exporter.render(transcript) })
+                let data = try await OffMain.io({ try exporter.render(transcript) })
                 guard let text = String(data: data, encoding: .utf8) else { return }
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
