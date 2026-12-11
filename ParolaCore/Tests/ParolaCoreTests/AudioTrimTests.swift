@@ -112,8 +112,8 @@ struct AudioTrimTests {
 
         let before = try samples(of: url).channels[0]
         let after = try samples(of: rendered.url).channels[0]
-        #expect(Array(after[0..<32_000]) == Array(before[0..<32_000]))
-        #expect(Array(after[32_000...]) == Array(before[48_000...]))
+        #expect(Array(after[0..<31_920]) == Array(before[0..<31_920]))
+        #expect(Array(after[32_080...]) == Array(before[48_080...]))
     }
 
     @Test("a compressed file is encoded once as AAC, its click within one packet of the exact place")
@@ -155,8 +155,8 @@ struct AudioTrimTests {
         #expect(format.streamDescription.pointee.mFormatID == kAudioFormatAppleLossless)
         let before = try samples(of: url).channels[0]
         let after = try samples(of: rendered.url).channels[0]
-        #expect(Array(after[0..<48_000]) == Array(before[0..<48_000]))
-        #expect(Array(after[48_000..<100_000]) == Array(before[64_000..<116_000]))
+        #expect(Array(after[0..<47_920]) == Array(before[0..<47_920]))
+        #expect(Array(after[48_080..<100_000]) == Array(before[64_080..<116_000]))
     }
 
     @Test("at 16 kHz mono the bit rate is the offered one nearest the source's")
@@ -290,6 +290,78 @@ extension AudioTrimTests {
 
         await #expect(throws: TrimRefusal.severalTracks) {
             _ = try await AudioTrim.check(media: url, transcript: Self.transcript(), duration: 10)
+        }
+    }
+}
+
+extension AudioTrimTests {
+    /// Ten seconds of a 440 Hz tone at half scale in every channel.
+    private func toneFile(named name: String, settings: [String: Any], channels: AVAudioChannelCount = 1) throws -> URL {
+        let url = folder.appendingPathComponent(name)
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Self.rate, channels: channels, interleaved: false))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160_000))
+        buffer.frameLength = 160_000
+        for channel in 0..<Int(channels) {
+            let samples = try #require(buffer.floatChannelData?[channel])
+            for index in 0..<160_000 { samples[index] = Float(sin(Double(index) * 2 * .pi * 440 / Self.rate) * 0.5) }
+        }
+        do {
+            let writer = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+            try writer.write(from: buffer)
+        }
+        return url
+    }
+
+    private func peak(_ samples: [Float], _ range: Range<Int>) -> Float {
+        samples[range].map(abs).max() ?? 0
+    }
+
+    @Test("a middle join fades out and back in over 5 ms; the length, the frame map and the outer edges stay as they were")
+    func middleJoinFades() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = try toneFile(named: "tone.wav", settings: Self.float32Mono)
+        let source = try await AudioTrim.check(media: url, transcript: Self.transcript(), duration: 10)
+        let plan = try #require(TrimPlan(removing: [0..<1, 4..<5, 9..<10], duration: source.seconds, sampleRate: source.sampleRate))
+        let before = try samples(of: url).channels[0]
+
+        let rendered = try AudioTrim.render(source, plan: plan, into: folder)
+
+        let after = try samples(of: rendered.url).channels[0]
+        #expect(rendered.frames == 112_000)
+        let join = 48_000
+        let tail = after.count - join - 80
+        try #require(tail > 10_000 && before.count > 80_080 + tail)
+        #expect(abs(after[join - 1]) < 0.01)
+        #expect(abs(after[join]) < 0.01)
+        #expect(peak(after, join - 20..<join + 20) < 0.15)
+        let untouchedBefore = after[0..<join - 80].elementsEqual(before[16_000..<64_000 - 80])
+        let untouchedAfter = after[join + 80..<after.count].elementsEqual(before[80_080..<80_080 + tail])
+        #expect(untouchedBefore)
+        #expect(untouchedAfter)
+    }
+
+    @Test("16-bit stereo and the AAC path fade at a middle join too")
+    func everyOutputFades() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (name, settings, channels) in [
+            ("meeting.wav", Self.int16Stereo, AVAudioChannelCount(2)),
+            ("voice.m4a", [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: Self.rate, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 32_000] as [String: Any], AVAudioChannelCount(1)),
+        ] {
+            let url = try toneFile(named: name, settings: settings, channels: channels)
+            let source = try await AudioTrim.check(media: url, transcript: Self.transcript(), duration: 10)
+            let plan = try #require(TrimPlan(removing: [4..<5], duration: source.seconds, sampleRate: source.sampleRate))
+            let out = folder.appendingPathComponent("out-\(name)", isDirectory: true)
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+
+            let rendered = try AudioTrim.render(source, plan: plan, into: out)
+
+            let after = try samples(of: rendered.url).channels
+            let join = 64_000
+            for channel in after {
+                try #require(channel.count > join + 10, "\(name)")
+                #expect(peak(channel, join - 10..<join + 10) < 0.15, "\(name)")
+                #expect(peak(channel, join - 2_000..<join - 1_000) > 0.4, "\(name)")
+            }
         }
     }
 }

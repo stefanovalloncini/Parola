@@ -113,6 +113,8 @@ public enum AudioTrim {
     }
 
     static let chunkFrames = MeetingTakeMixer.chunkFrames
+    /// How long the audio fades out before a middle join and back in after it, so the join doesn't click.
+    static let fadeSeconds = 0.005
     /// CarbonCore's `eofErr`, which the iOS SDK doesn't declare.
     private static let endOfFile = -39
     /// How far the file's length may be from what the entry says it is.
@@ -292,6 +294,9 @@ public enum AudioTrim {
         guard let chunk = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(chunkFrames)),
               let kept = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(chunkFrames))
         else { throw TrimRefusal.unreadable }
+        let joins = Self.joins(removing: removed, frames: source.frames)
+        let width = max(1, Int((fadeSeconds * source.sampleRate).rounded()))
+        var written = 0
         var position = 0
         var next = 0
         while try read(file, into: chunk) {
@@ -309,7 +314,11 @@ public enum AudioTrim {
                 append(chunk, from: cursor - position, count: until - cursor, to: kept)
                 cursor = until
             }
-            if kept.frameLength > 0 { try writer.write(from: kept) }
+            if kept.frameLength > 0 {
+                fade(kept, from: written, joins: joins, width: width)
+                try writer.write(from: kept)
+                written += Int(kept.frameLength)
+            }
             position = end
             try progress(min(1, Double(position) / Double(max(1, source.frames))))
         }
@@ -346,6 +355,53 @@ public enum AudioTrim {
             ]
         }
         return try AVAudioFile(forWriting: target, settings: settings, commonFormat: format.commonFormat, interleaved: format.isInterleaved)
+    }
+
+    /// Where kept audio meets kept audio, in frames of the trimmed file; a cut at either end leaves no join.
+    static func joins(removing removed: [Range<Int>], frames: Int) -> [Int] {
+        var cut = 0
+        var out: [Int] = []
+        for range in removed {
+            if range.lowerBound > 0, range.upperBound < frames { out.append(range.lowerBound - cut) }
+            cut += range.count
+        }
+        return out
+    }
+
+    /// Takes the gain down to nothing over `width` frames before each join and back up over `width` after it.
+    private static func fade(_ buffer: AVAudioPCMBuffer, from start: Int, joins: [Int], width: Int) {
+        let count = Int(buffer.frameLength)
+        for join in joins where join + width > start && join - width < start + count {
+            for frame in max(start, join - width)..<min(start + count, join + width) {
+                let gain = frame < join ? Double(join - 1 - frame) / Double(width) : Double(frame - join) / Double(width)
+                scale(buffer, frame: frame - start, by: gain)
+            }
+        }
+    }
+
+    private static func scale(_ buffer: AVAudioPCMBuffer, frame: Int, by gain: Double) {
+        let format = buffer.format
+        let perFrame = format.isInterleaved ? Int(format.channelCount) : 1
+        let first = frame * perFrame
+        for audio in UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList) {
+            guard let data = audio.mData else { continue }
+            switch format.commonFormat {
+            case .pcmFormatFloat32:
+                let samples = data.assumingMemoryBound(to: Float.self)
+                for index in first..<first + perFrame { samples[index] *= Float(gain) }
+            case .pcmFormatFloat64:
+                let samples = data.assumingMemoryBound(to: Double.self)
+                for index in first..<first + perFrame { samples[index] *= gain }
+            case .pcmFormatInt16:
+                let samples = data.assumingMemoryBound(to: Int16.self)
+                for index in first..<first + perFrame { samples[index] = Int16((Double(samples[index]) * gain).rounded()) }
+            case .pcmFormatInt32:
+                let samples = data.assumingMemoryBound(to: Int32.self)
+                for index in first..<first + perFrame { samples[index] = Int32((Double(samples[index]) * gain).rounded()) }
+            default:
+                return
+            }
+        }
     }
 
     private static func append(_ source: AVAudioPCMBuffer, from start: Int, count: Int, to target: AVAudioPCMBuffer) {
