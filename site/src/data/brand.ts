@@ -1,4 +1,4 @@
-// Mirrors AppIconArtwork.swift so the site's mark is the Dock icon, bar for bar.
+// Mirrors Shared/BrandMark.swift so the site's mark is the Dock icon, bar for bar.
 export const barFractions = [0.32, 0.62, 0.84, 0.5, 0.92, 0.5, 0.84, 0.62, 0.32] as const;
 
 export type Mark = "pennino" | "waveform";

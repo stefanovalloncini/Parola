@@ -1,4 +1,4 @@
-// The icon's drawing on the 1024 full-bleed grid AppIconArtwork.Layout(side: 1024) gives.
+// The icon's drawing on the 1024 full-bleed grid BrandMark.Layout(side: 1024) gives.
 const bar = 35.4;
 const gap = 31.86;
 const height = 737.28;
