@@ -93,9 +93,14 @@ struct OnboardingPagesTests {
         #expect(cards(selected: turbo, firstRunPick: base) == [base, turbo])
     }
 
-    @Test("a selection that can't record a take leaves card one to the first-run pick")
-    func unrecordableSelection() {
-        #expect(cards(selected: "apple-speech-analyzer", firstRunPick: "apple-speech-analyzer") == [tiny, turbo])
+    @Test(
+        "a replayed pick that can't record stays card one and stays selected",
+        arguments: ["apple-speech-analyzer", "nvidia_parakeet-tdt-0.6b-v3"]
+    )
+    func unrecordableSelection(pick: String) {
+        let shown = cards(selected: pick, firstRunPick: pick)
+        #expect(shown == [pick, turbo])
+        #expect(shown.first == pick)
     }
 
     @Test("an English-only pick sets English, and the next pick puts back the language chosen before")

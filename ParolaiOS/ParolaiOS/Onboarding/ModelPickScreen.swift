@@ -183,10 +183,12 @@ private struct ModelChoiceCard: View {
                 Text(variant.displayName)
                     .font(.headline)
                     .padding(.top, 10)
-                Text(String(localized: String.LocalizationValue(variant.tagline)))
-                    .font(.subheadline)
-                    .foregroundStyle(lineColor)
-                    .padding(.top, 2)
+                if ModelCatalog.canStream(id: variant.id, for: .take) {
+                    Text(String(localized: String.LocalizationValue(variant.tagline)))
+                        .font(.subheadline)
+                        .foregroundStyle(lineColor)
+                        .padding(.top, 2)
+                }
                 sizeLine
                     .font(.subheadline)
             }
@@ -210,7 +212,7 @@ private struct ModelChoiceCard: View {
     private var sizeLine: some View {
         if isInstalled {
             Text("onboarding.model.card.installed").foregroundStyle(lineColor)
-        } else {
+        } else if variant.sizeBytes > 0 {
             Text("onboarding.model.card.size \(AppFormat.byteSize(Int64(variant.sizeBytes)))").foregroundStyle(lineColor)
         }
     }
