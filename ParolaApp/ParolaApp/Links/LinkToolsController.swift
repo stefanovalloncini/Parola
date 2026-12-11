@@ -82,12 +82,15 @@ final class LinkToolsController {
     }
 
     /// Availability plus `yt-dlp --version`, which costs a Python start-up, so only the Links pane asks for it.
-    func refreshYtDlpStatus() async {
+    @discardableResult
+    func refreshYtDlpStatus() -> Task<Void, Never> {
         refreshYtDlpAvailability()
         let folderRead = readFolderStatus()
         let versionCheck = checkYtDlpVersion()
-        await folderRead.value
-        await versionCheck?.value
+        return Task {
+            await folderRead.value
+            await versionCheck?.value
+        }
     }
 
     private func checkYtDlpVersion() -> Task<Void, Never>? {
@@ -166,16 +169,18 @@ final class LinkToolsController {
     // MARK: - Updating yt-dlp
 
     /// Update yt-dlp the way its copy updates: with Homebrew, or in Settings › Links for Parola's own.
-    func updateYtDlp() async {
+    @discardableResult
+    func updateYtDlp() -> Task<Void, Never>? {
         switch ytDlpUpdateRoute {
-        case .homebrew?: await updateYtDlpViaBrew()
-        case .parola?: await update()
-        case .command?, .manual?, nil: break
+        case .homebrew?: return updateYtDlpViaBrew()
+        case .parola?: return update()
+        case .command?, .manual?, nil: return nil
         }
     }
 
-    func updateYtDlpViaBrew() async {
-        guard !ytDlpUpdating, case .homebrew(let brew)? = ytDlpUpdateRoute else { return }
+    @discardableResult
+    func updateYtDlpViaBrew() -> Task<Void, Never>? {
+        guard !ytDlpUpdating, case .homebrew(let brew)? = ytDlpUpdateRoute else { return nil }
         ytDlpUpdating = true
         ytDlpUpdateError = nil
         versionTask?.cancel()
@@ -186,7 +191,7 @@ final class LinkToolsController {
             guard outcome != .cancelled else {
                 self.brewTask = nil
                 self.ytDlpUpdating = false
-                await self.refreshYtDlpStatus()
+                await self.refreshYtDlpStatus().value
                 return
             }
             self.refreshYtDlpAvailability()
@@ -198,7 +203,7 @@ final class LinkToolsController {
             self.ytDlpUpdateError = self.ytDlpUpdateProblem(after: outcome, deadline: deadline)
         }
         brewTask = task
-        await task.value
+        return task
     }
 
     private func ytDlpUpdateProblem(after outcome: YtDlpInstaller.Outcome, deadline: Duration) -> String? {
@@ -230,23 +235,26 @@ final class LinkToolsController {
 
     // MARK: - Set up, update and remove
 
-    func setUp() async {
-        guard activity == .idle else { return }
-        await run(.settingUp) { installer, progress in
+    @discardableResult
+    func setUp() -> Task<Void, Never>? {
+        guard activity == .idle else { return nil }
+        return run(.settingUp) { installer, progress in
             try await installer.setUp(progress: progress)
         }
     }
 
-    func update() async {
-        guard activity == .idle else { return }
-        await run(.updating) { installer, progress in
+    @discardableResult
+    func update() -> Task<Void, Never>? {
+        guard activity == .idle else { return nil }
+        return run(.updating) { installer, progress in
             _ = try await installer.update(progress: progress)
         }
     }
 
-    func remove() async {
-        guard activity == .idle else { return }
-        await run(.removing) { installer, _ in
+    @discardableResult
+    func remove() -> Task<Void, Never>? {
+        guard activity == .idle else { return nil }
+        return run(.removing) { installer, _ in
             try await installer.remove()
         }
     }
@@ -263,7 +271,7 @@ final class LinkToolsController {
     private func run(
         _ activity: Activity,
         _ work: @escaping @Sendable (LinkToolsInstaller, @escaping @Sendable (LinkToolsProgress) -> Void) async throws -> Void
-    ) async {
+    ) -> Task<Void, Never> {
         let background = dailyTask
         background?.cancel()
         dailyTask = nil
@@ -291,7 +299,7 @@ final class LinkToolsController {
             await self?.finish(activity, failure: failure)
         }
         runTask = task
-        await task.value
+        return task
     }
 
     private func finish(_ activity: Activity, failure: LinkToolsFailure?) async {
@@ -312,17 +320,13 @@ final class LinkToolsController {
                 break
             }
         }
-        await refreshYtDlpStatus()
+        await refreshYtDlpStatus().value
     }
 
     // MARK: - Looking for updates
 
-    func checkForUpdates() async {
-        await startUpdateCheck()?.value
-    }
-
     @discardableResult
-    private func startUpdateCheck() -> Task<Void, Never>? {
+    func checkForUpdates() -> Task<Void, Never>? {
         guard activity == .idle, !checking else { return nil }
         checking = true
         failure = nil
@@ -357,7 +361,7 @@ final class LinkToolsController {
         guard case .parola? = ytDlpUpdateRoute, Self.mightBeFixedByNewerYtDlp(failure) else { return }
         if let last = lastFailureUpdateCheck, now.timeIntervalSince(last) < Self.failureUpdateCheckInterval { return }
         lastFailureUpdateCheck = now
-        startUpdateCheck()
+        checkForUpdates()
     }
 
     private nonisolated static let failureUpdateCheckInterval: TimeInterval = 600
@@ -370,15 +374,18 @@ final class LinkToolsController {
     }
 
     /// Once a day, with the app's launch and each link run: a newer release of either tool is installed in the background, never over a hotspot or Low Data Mode.
-    func updateIfDue() {
-        guard dailyUpdates, features.isEnabled(.youtube), activity == .idle, dailyTask == nil else { return }
+    @discardableResult
+    func updateIfDue() -> Task<Void, Never>? {
+        guard dailyUpdates, features.isEnabled(.youtube), activity == .idle, dailyTask == nil else { return nil }
         let installer = makeInstaller(allowsCostlyNetwork: false)
-        dailyTask = Task(priority: .utility) { [weak self] in
+        let task = Task(priority: .utility) { [weak self] in
             let updated = await installer.updateIfDue()
             guard let self, !Task.isCancelled else { return }
             self.dailyTask = nil
-            if let updated, !updated.isEmpty { await self.refreshYtDlpStatus() }
+            if let updated, !updated.isEmpty { await self.refreshYtDlpStatus().value }
         }
+        dailyTask = task
+        return task
     }
 
     // MARK: - What the views say

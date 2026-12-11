@@ -163,7 +163,7 @@ struct ErrorBanner: View {
     }
 
     private func updateButton(updating: Bool) -> some View {
-        Button { Task.immediate { await model?.linkTools.updateYtDlp() } } label: {
+        Button { model?.linkTools.updateYtDlp() } label: {
             if updating {
                 HStack(spacing: DS.Spacing.snug) {
                     ProgressView().controlSize(.small)

@@ -125,7 +125,7 @@ extension TranscriberMockSuites {
             model.linkTools.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
             #expect(model.ytDlpUpdateOffer == .update)
 
-            let update = Task.immediate { await model.linkTools.updateYtDlpViaBrew() }
+            let update = try #require(model.linkTools.updateYtDlpViaBrew())
 
             #expect(model.ytDlpUpdateOffer == .updating)
             await awaitGuarded("the yt-dlp update") { await update.value }
@@ -148,7 +148,7 @@ extension TranscriberMockSuites {
             await waitUntil { model.phase == .failed(message: staleRefusalMessage) }
             model.linkTools.ytDlpPath = ytDlp.path
             model.linkTools.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
-            let update = Task.immediate { await model.linkTools.updateYtDlpViaBrew() }
+            let update = try #require(model.linkTools.updateYtDlpViaBrew())
             #expect(model.ytDlpUpdateOffer == .updating)
 
             model.dismissError()

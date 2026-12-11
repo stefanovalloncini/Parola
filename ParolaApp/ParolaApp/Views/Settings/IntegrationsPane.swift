@@ -22,12 +22,12 @@ struct IntegrationsPane: View {
             "Remove yt-dlp and Deno?",
             isPresented: $confirmingRemoval
         ) {
-            Button("Remove from Disk", role: .destructive) { Task.immediate { await model.linkTools.remove() } }
+            Button("Remove from Disk", role: .destructive) { model.linkTools.remove() }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This frees \(AppFormat.byteSize(model.linkTools.status?.bytesOnDisk ?? 0)). Links from YouTube and other sites won't download until you set them up again. Links to audio and video files keep working.")
         }
-        .onAppear { Task.immediate { await model.linkTools.refreshYtDlpStatus() } }
+        .onAppear { model.linkTools.refreshYtDlpStatus() }
     }
 
     // MARK: - Parola's copy in use
@@ -74,7 +74,7 @@ struct IntegrationsPane: View {
                 Button("Cancel") { model.linkTools.cancel() }
                     .axLeaf("Integrations.Button.CancelUpdate")
             } else if let tag = model.linkTools.updateLabel {
-                Button("Update to \(tag)") { Task.immediate { await model.linkTools.update() } }
+                Button("Update to \(tag)") { model.linkTools.update() }
                     .disabled(busy)
                     .axLeaf("Integrations.Button.Update")
             } else {
@@ -85,7 +85,7 @@ struct IntegrationsPane: View {
                         .axLeaf("Integrations.Text.UpToDate")
                 }
                 Button {
-                    Task.immediate { await model.linkTools.checkForUpdates() }
+                    model.linkTools.checkForUpdates()
                 } label: {
                     if model.linkTools.checking {
                         Text("Checking…")
@@ -151,7 +151,7 @@ struct IntegrationsPane: View {
 
     @ViewBuilder private var systemUpdateButton: some View {
         if model.linkTools.ytDlpIsStale, case .homebrew? = model.linkTools.ytDlpUpdateRoute {
-            Button(action: { Task.immediate { await model.linkTools.updateYtDlp() } }) {
+            Button(action: { model.linkTools.updateYtDlp() }) {
                 if model.linkTools.ytDlpUpdating {
                     HStack(spacing: DS.Spacing.snug) {
                         ProgressView().controlSize(.small)

@@ -60,11 +60,11 @@ struct LinkToolsSetupCard: View {
                     .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
                     .axLeaf("LinkTools.Button.Cancel")
             } else if model.linkTools.setupFailureMessage != nil {
-                Button("Try Again") { Task.immediate { await model.linkTools.setUp() } }
+                Button("Try Again") { model.linkTools.setUp() }
                     .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
                     .axLeaf("LinkTools.Button.TryAgain")
             } else {
-                Button("Set Up Link Downloads") { Task.immediate { await model.linkTools.setUp() } }
+                Button("Set Up Link Downloads") { model.linkTools.setUp() }
                     .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
                     .disabled(model.linkTools.activity != .idle)
                     .axLeaf("LinkTools.Button.SetUp")

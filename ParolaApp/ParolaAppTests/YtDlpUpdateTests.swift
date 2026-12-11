@@ -70,7 +70,9 @@ struct YtDlpUpdateTests {
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
 
-        await awaitGuarded("the yt-dlp update") { await model.updateYtDlpViaBrew() }
+        let update = try #require(model.updateYtDlpViaBrew())
+
+        await awaitGuarded("the yt-dlp update") { await update.value }
         #expect(!model.ytDlpUpdating)
         #expect(model.ytDlpUpdateError == LinkToolsController.ytDlpUpdateTimedOutMessage(.milliseconds(200)))
     }
@@ -89,7 +91,7 @@ struct YtDlpUpdateTests {
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
 
-        let update = Task.immediate { await model.updateYtDlpViaBrew() }
+        let update = try #require(model.updateYtDlpViaBrew())
         #expect(model.ytDlpUpdating)
         model.cancelYtDlpUpdate()
 
@@ -242,7 +244,7 @@ struct YtDlpUpdateTests {
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
         #expect(model.ytDlpIsStale)
 
-        let update = Task.immediate { await model.updateYtDlpViaBrew() }
+        let update = try #require(model.updateYtDlpViaBrew())
 
         #expect(model.ytDlpUpdating)
         await awaitGuarded("the yt-dlp update") { await update.value }
@@ -268,7 +270,9 @@ struct YtDlpUpdateTests {
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
 
-        await awaitGuarded("the yt-dlp update") { await model.updateYtDlpViaBrew() }
+        let update = try #require(model.updateYtDlpViaBrew())
+
+        await awaitGuarded("the yt-dlp update") { await update.value }
         #expect(!model.ytDlpUpdating)
         #expect(!model.ytDlpAvailable)
         #expect(model.ytDlpVersion == nil)
@@ -289,7 +293,9 @@ struct YtDlpUpdateTests {
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
 
-        await awaitGuarded("the yt-dlp update") { await model.updateYtDlpViaBrew() }
+        let update = try #require(model.updateYtDlpViaBrew())
+
+        await awaitGuarded("the yt-dlp update") { await update.value }
         #expect(!model.ytDlpUpdating)
         #expect(model.ytDlpVersion == nil)
         #expect(model.ytDlpUpdateError == "Homebrew finished, but Parola couldn't read yt-dlp's version.")
@@ -309,7 +315,9 @@ struct YtDlpUpdateTests {
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
 
-        await awaitGuarded("the yt-dlp update") { await model.updateYtDlpViaBrew() }
+        let update = try #require(model.updateYtDlpViaBrew())
+
+        await awaitGuarded("the yt-dlp update") { await update.value }
         #expect(!model.ytDlpUpdating)
         #expect(model.ytDlpIsStale)
         #expect(model.ytDlpUpdateError == "Homebrew finished, but yt-dlp is still out of date.")
@@ -323,7 +331,9 @@ struct YtDlpUpdateTests {
         let model = makeModel(ytDlp: { ytDlp.path })
         model.ytDlpUpdateError = "yt-dlp: Failed to download resource"
 
-        await awaitGuarded("the version check") { await model.refreshYtDlpStatus() }
+        let refresh = model.refreshYtDlpStatus()
+
+        await awaitGuarded("the version check") { await refresh.value }
         #expect(model.ytDlpVersion?.text == "2099.01.01")
         #expect(model.ytDlpUpdateError == nil)
     }
@@ -336,20 +346,22 @@ struct YtDlpUpdateTests {
         let model = makeModel(ytDlp: { ytDlp.path })
         model.ytDlpUpdateError = "yt-dlp: Failed to download resource"
 
-        await awaitGuarded("the version check") { await model.refreshYtDlpStatus() }
+        let refresh = model.refreshYtDlpStatus()
+
+        await awaitGuarded("the version check") { await refresh.value }
         #expect(model.ytDlpVersion?.text == "2026.03.17")
         #expect(model.ytDlpUpdateError == "yt-dlp: Failed to download resource")
     }
 
     @MainActor
     @Test("a yt-dlp Homebrew doesn't own is never handed to brew")
-    func commandRouteHasNoButtonAction() async {
+    func commandRouteHasNoButtonAction() {
         let model = makeModel()
         model.ytDlpPath = "/usr/local/bin/yt-dlp"
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .command("/usr/local/bin/yt-dlp -U")
 
-        await model.updateYtDlpViaBrew()
+        model.updateYtDlpViaBrew()
 
         #expect(!model.ytDlpUpdating)
     }
