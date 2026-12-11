@@ -74,8 +74,7 @@ final class FloatingPanel: NSPanel {
         }
         presence.isMovable = isMovableByWindowBackground
         if let autosaveName {
-            let restored = setFrameUsingName(autosaveName)
-            setFrameAutosaveName(autosaveName)
+            let restored = WindowFrameMemory.restoreAndKeep(self, as: autosaveName)
             if !restored && kind == .utility { center() }
         }
     }
@@ -191,5 +190,32 @@ private struct FloatingFace: ViewModifier {
         content
             .scaleEffect(reduceMotion || shown ? 1 : 0.94, anchor: anchor)
             .animation(reduceMotion ? nil : DS.Motion.floatIn, value: shown)
+    }
+}
+
+/// Window frames AppKit remembers in the app's defaults domain; a unit-test host and a `--test-mode` sandbox share that domain with the real app, so they neither read nor write it.
+@MainActor
+enum WindowFrameMemory {
+    static let disabled = isOff(
+        environment: ProcessInfo.processInfo.environment, arguments: CommandLine.arguments
+    )
+
+    nonisolated static func isOff(environment: [String: String], arguments: [String]) -> Bool {
+        #if DEBUG
+        TestHostSandbox.isTestHost(environment) || arguments.contains("--test-mode")
+        #else
+        TestHostSandbox.isTestHost(environment)
+        #endif
+    }
+
+    static func restoreAndKeep(_ window: NSWindow, as name: String) -> Bool {
+        guard !disabled else { return false }
+        let restored = window.setFrameUsingName(name)
+        window.setFrameAutosaveName(name)
+        return restored
+    }
+
+    static func hasSavedFrame(named name: String) -> Bool {
+        !disabled && UserDefaults.standard.string(forKey: "NSWindow Frame \(name)") != nil
     }
 }

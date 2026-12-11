@@ -41,6 +41,36 @@ struct TestHostSandboxTests {
         #expect(DefaultsStore.current !== UserDefaults.standard)
     }
 
+    @Test("the host's floating windows leave no saved frame in the app's own defaults domain")
+    func windowsKeepNoFrameInTheAppDomain() {
+        let defaults = UserDefaults.standard
+        for name in ["LiveCaptions", "Scratchpad"] {
+            let key = "NSWindow Frame \(name)"
+            let before = defaults.object(forKey: key)
+            defaults.removeObject(forKey: key)
+            defer { if let before { defaults.set(before, forKey: key) } else { defaults.removeObject(forKey: key) } }
+
+            let panel: FloatingPanel
+            if name == "LiveCaptions" {
+                panel = LiveCaptionsController().makePanel()
+            } else {
+                panel = FloatingPanel(kind: .utility, contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), autosaveName: name)
+            }
+            panel.setFrame(NSRect(x: 40, y: 40, width: 333, height: 222), display: false)
+
+            #expect(panel.frameAutosaveName.isEmpty, "\(name)")
+            #expect(defaults.object(forKey: key) == nil, "\(name)")
+            panel.orderOut(nil)
+        }
+    }
+
+    @Test("a --test-mode sandbox and a test host remember no window frames; a normal launch does")
+    func framesAreRememberedOnlyInANormalLaunch() {
+        #expect(WindowFrameMemory.isOff(environment: ["XCTestConfigurationFilePath": ""], arguments: ["Parola"]))
+        #expect(WindowFrameMemory.isOff(environment: [:], arguments: ["Parola", "--test-mode"]))
+        #expect(!WindowFrameMemory.isOff(environment: [:], arguments: ["Parola"]))
+    }
+
     @Test("a finished host's suite and folder are swept, a running host's and anything else stay")
     func sweepsOnlyFinishedHosts() throws {
         let root = FileManager.default.temporaryDirectory

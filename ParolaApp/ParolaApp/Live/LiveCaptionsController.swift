@@ -314,7 +314,7 @@ final class LiveCaptionsController {
         panel.show()
     }
 
-    private func makePanel() -> FloatingPanel {
+    func makePanel() -> FloatingPanel {
         let made = LiveCaptionsWindow.make { [weak self] in
             if let self {
                 LiveCaptionsView(controller: self)
@@ -332,8 +332,7 @@ final class LiveCaptionsController {
             }
         }
         if showsPanel {
-            if !made.setFrameUsingName(Self.frameName) { made.center() }
-            made.setFrameAutosaveName(Self.frameName)
+            if !WindowFrameMemory.restoreAndKeep(made, as: Self.frameName) { made.center() }
         }
         panel = made
         return made

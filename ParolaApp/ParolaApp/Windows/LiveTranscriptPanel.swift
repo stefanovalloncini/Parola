@@ -223,7 +223,7 @@ final class LiveTranscriptPanel {
     }
 
     private func makePanel(_ model: AppModel) -> FloatingPanel {
-        let remembered = UserDefaults.standard.string(forKey: "NSWindow Frame \(Self.autosaveName)") != nil
+        let remembered = WindowFrameMemory.hasSavedFrame(named: Self.autosaveName)
         let panel = FloatingPanel(
             kind: .utility, contentRect: NSRect(x: 0, y: 0, width: 400, height: 520),
             title: String(localized: "Live Transcript"), autosaveName: Self.autosaveName
