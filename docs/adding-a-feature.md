@@ -51,8 +51,10 @@ If the feature plugs into `Transcriber`, `LanguageModel`, or `AudioSource`, the 
 
 ## Adding a setting
 
-Every persisted setting is a case of `SettingKey` in `ParolaApp/ParolaApp/SettingKey.swift`.
+Every persisted setting is a case of `SettingKey` in `ParolaApp/ParolaApp/Settings/SettingKey.swift`; its value lives on `UserSettings` beside it, reached as `model.settings`.
 
-1. Add the case in its pane's place, and its line in `descriptor`: the value an absent key reads as, the pane that shows it (or `.noPane`, `.dragSpot`, `.notBackedUp`), whether the pane's Reset leaves it alone, and a bridge write when `setSetting` should reach it. The backup, the Reset lists and the bridge's key list follow from that line.
-2. Start the property from `SettingKey.key.defaultBool` (or `defaultInt`, `defaultDouble`, `defaultString`), read it with `defaults.bool(.key)` and its siblings, and store it in the didSet with `defaults.set(value, for: .key)`.
-3. Add the key to the golden lists in `SettingsTableTests`: its pane's keys, the writable keys when it has a bridge write, and the launch defaults.
+1. Add the case in its pane's place and its line in `descriptor`: the value an absent key reads as, the pane that shows it (or `.noPane`, `.dragSpot`, `.notBackedUp`), whether the pane's Reset leaves it alone, and a bridge write (`$0.settings.key = …`) when `setSetting` should reach it. The backup, the Reset lists and the bridge's key list follow from that line.
+2. Add the property to `UserSettings`: start it from `SettingKey.key.defaultBool` (or `defaultInt`, `defaultDouble`, `defaultString`), store it in the didSet with `defaults.set(value, for: .key)`, and read it at launch with `defaults.bool(.key)` and its siblings, in its pane's place. For now that read is a line in `AppModel.readPersistedSettings()`: `settings.key = defaults.bool(.key)`.
+3. If a change must do something elsewhere, the didSet calls `report(.key)` where that work belongs (with `differs: oldValue != value` when only a real change counts), and the work goes in the owner's case of `settingChanged(_:)`. Check `isReloadingSettings` there when it must wait for a reload; `reloadSettings()` applies it once afterwards.
+4. Views read `model.settings.key` and bind with `@Bindable var settings = model.settings`.
+5. Add the key to the golden lists in `SettingsTableTests`: its pane's keys, the writable keys when it has a bridge write, and the launch defaults.

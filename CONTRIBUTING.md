@@ -20,7 +20,7 @@ Read [docs/architecture.md](docs/architecture.md) for how the package and the ap
 | An MCP tool | `ParolaCore/Sources/ParolaMCP/` ([docs/mcp.md](docs/mcp.md)) |
 | A view | `ParolaApp/ParolaApp/Views/` |
 | App state and actions | `ParolaApp/ParolaApp/AppModel+<Area>.swift` |
-| A setting | `ParolaApp/ParolaApp/SettingKey.swift` |
+| A setting | `ParolaApp/ParolaApp/Settings/SettingKey.swift` |
 | A bridge command | `ParolaApp/ParolaApp/Bridge/Commands/` ([docs/test-bridge.md](docs/test-bridge.md)) |
 | The app's wording for a core error | `Shared/FailureText.swift` |
 | The iPhone and iPad app | `ParolaiOS/` ([docs/architecture.md](docs/architecture.md#the-iphone-and-ipad-app)) |

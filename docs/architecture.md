@@ -57,7 +57,7 @@ Inside `ParolaApp/ParolaApp/`:
 | `AppBootstrap.swift` | Decides between a normal launch, a `--test-mode` launch and the unit-test host, and which library, models folder and defaults suite each one gets |
 | `AppModel.swift`, `AppModel+*.swift` | `AppModel`, a `@MainActor @Observable final class` that wires the app together and still holds most of the state and actions the views and the bridge call. New features keep their own state in their own types, which `AppModel` holds by reference: `ReadAloudController`, `DictationController`, `LinkToolsController` and `WatchedFoldersStore` are examples. The older areas in the `AppModel+*.swift` extensions move out one at a time |
 | `OffMain.swift` | `OffMain.io`, which runs blocking Foundation work on a GCD queue and not on the Swift pool |
-| `SettingKey.swift` | Every persisted setting, with its default and the pane that shows it |
+| `Settings/` | `SettingKey`, every persisted setting with its default and the pane that shows it, and `UserSettings`, which holds the values and which `AppModel` reaches as `settings` |
 | `DesignSystem*.swift`, `Theme.swift` | Spacing, type and colour tokens (`DS`) |
 | `Bridge/` | The automation bridge: `ParolaAutomationServer.swift` listens, `Commands/` holds the commands in one file per area, and `AutomationConsent.swift` asks the person at the Mac before a command records audio or uses a file the caller names |
 | `Views/` | SwiftUI views, in subfolders by area (`Transcript/`, `Library/`, `Settings/`, `Sidebar/`, `Recording/`, `Export/` and others) plus files at the top level |
