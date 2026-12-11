@@ -16,7 +16,7 @@ extension AppModel {
     var canDetectSpeakersAgain: Bool {
         guard mainTranscriptCommandsEnabled, let transcript, !transcript.segments.isEmpty else { return false }
         return !transcriptIsUntranscribed && canRetranscribeSelectedEntry
-            && !takeIsRunning && !transcriptionRunIsActive && !isDetectingSpeakers
+            && !takeIsRunning && !transcriptionRunIsActive && !isDetectingSpeakers && !selectedEntryIsSwapping
     }
 
     private var transcriptionRunIsActive: Bool {

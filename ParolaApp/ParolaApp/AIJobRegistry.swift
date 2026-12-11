@@ -21,6 +21,9 @@ final class AIJobRegistry {
     @ObservationIgnored private var runs: [UUID: any Sendable] = [:]
     @ObservationIgnored private var cancels: [UUID: @MainActor () -> Void] = [:]
 
+    /// Entries a trim or a restore is swapping: a result started now would land on the other content.
+    var held: Set<LibraryEntry.ID> = []
+
     func isRunning(_ kind: Kind, for entryID: LibraryEntry.ID?) -> Bool {
         keys.values.contains(Key(entryID: entryID, kind: kind))
     }
@@ -35,6 +38,10 @@ final class AIJobRegistry {
         fail: @escaping @MainActor (any Error, LibraryEntry.ID?) -> Void
     ) -> Task<Output, any Error>? {
         guard !isRunning(kind, for: entryID) else { return nil }
+        if let entryID, held.contains(entryID) {
+            fail(TrimNotDone(reason: AppModel.trimBusyNote()), entryID)
+            return nil
+        }
         let id = UUID()
         let run = Task { try await work() }
         keys[id] = Key(entryID: entryID, kind: kind)

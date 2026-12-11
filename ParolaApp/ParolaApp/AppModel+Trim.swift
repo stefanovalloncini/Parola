@@ -45,6 +45,11 @@ extension AppModel {
         trimBlocker(for: id) == nil
     }
 
+    /// A trim or a restore of the open entry is under way, so nothing else may start on its audio or transcript.
+    var selectedEntryIsSwapping: Bool {
+        selectedEntryID.map(entryTrims.isBusy) ?? false
+    }
+
     var canTrimSelectedEntryAudio: Bool {
         guard let id = selectedEntryID else { return false }
         return canTrimAudio(of: id)

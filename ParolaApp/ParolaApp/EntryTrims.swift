@@ -27,12 +27,18 @@ struct EntryTrims {
         running[id] != nil || swapping[id] != nil
     }
 
+    var busyIDs: Set<LibraryEntry.ID> {
+        Set(running.keys).union(swapping.keys)
+    }
+
     func progress(of id: LibraryEntry.ID) -> Double? {
         running[id]?.progress
     }
 }
 
 /// Why a trim or a restore did not happen, in words for the person who asked.
-struct TrimNotDone: Error, Equatable {
+struct TrimNotDone: LocalizedError, Equatable {
     let reason: String
+
+    var errorDescription: String? { reason }
 }

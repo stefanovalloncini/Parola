@@ -188,3 +188,39 @@ struct TrimEntryTests {
         #expect(throws: AutomationError.self) { try ParolaAutomationServer.trimRanges(.string("0-1")) }
     }
 }
+
+extension TrimEntryTests {
+    @Test("while a trim or a restore runs, Transcribe Again, the bulk re-run, the bridge's re-run and AI runs on the entry are held off")
+    func swapHoldsOffReruns() async throws {
+        let (model, _) = makeModel("rerun-gates")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        #expect(model.canTranscribeAgain)
+        let couldDetect = model.canDetectSpeakersAgain
+
+        model.entryTrims.swapping[entry.id] = ContentStamp(nil)
+
+        #expect(!model.canTranscribeAgain)
+        if couldDetect { #expect(!model.canDetectSpeakersAgain) }
+        model.retranscribeCurrentEntry(model: "stub", language: nil)
+        #expect(model.retranscribeRequest == nil)
+        model.askToTranscribeEntriesAgain([entry.id])
+        #expect(model.pendingBulkRetranscribe == nil)
+        model.extractActionItems()
+        #expect(!model.aiJobs.isRunning(.actionItems, for: entry.id))
+        #expect(model.actionItemsError?.contains(AppModel.trimBusyNote()) == true)
+        let server = try ParolaAutomationServer(model: model)
+        let context = AutomationContext(model: model, server: server)
+        let commands = Dictionary(uniqueKeysWithValues: server.libraryCommands().map { ($0.name, $0) })
+        let rerun = try #require(commands["retranscribeEntry"])
+        var refusal: String?
+        do {
+            _ = try await rerun.handler(try rerun.validate(AutomationArgs(["entryID": .string(entry.id)])), context)
+        } catch AutomationError.precondition(let reason) {
+            refusal = reason
+        }
+        withExtendedLifetime(server) {}
+        #expect(refusal == AppModel.trimBusyNote())
+        model.entryTrims.swapping[entry.id] = nil
+    }
+}

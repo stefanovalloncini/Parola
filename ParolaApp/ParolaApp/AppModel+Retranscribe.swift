@@ -103,6 +103,7 @@ extension AppModel {
     /// A transcribed entry with its audio and no re-run going: what Transcribe Again needs.
     var canTranscribeAgain: Bool {
         transcript != nil && !transcriptIsUntranscribed && canRetranscribeSelectedEntry && retranscribeRequest == nil
+            && !selectedEntryIsSwapping
     }
 
     /// The models a re-run can use without a download.
@@ -297,7 +298,8 @@ extension AppModel {
         model modelName: String, language: String?, audioTrack: Int32? = nil, landingAs requested: RunLanding.Kind? = nil,
         service: UUID? = nil
     ) {
-        guard let entryID = selectedEntryID, canRetranscribeSelectedEntry, retranscribeRequest == nil else { return }
+        guard let entryID = selectedEntryID, canRetranscribeSelectedEntry, retranscribeRequest == nil,
+              !entryTrims.isBusy(entryID) else { return }
         let cloud = service.flatMap { id in transcribeAgainServices.contains { $0.id == id } ? cloudTarget(forService: id) : nil }
         guard service == nil || cloud != nil else { return }
         let kind = requested ?? (transcriptIsUntranscribed ? .retriedTake : .rerun)

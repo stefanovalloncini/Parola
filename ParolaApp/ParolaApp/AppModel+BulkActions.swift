@@ -36,7 +36,7 @@ extension AppModel {
     func askToTranscribeEntriesAgain(_ ids: [LibraryEntry.ID]) {
         guard features.isEnabled(.batch) else { return }
         let chosen = entries(ids)
-        let ready = chosen.filter(Self.hasStoredAudio).map(\.id)
+        let ready = chosen.filter { Self.hasStoredAudio($0) && !entryTrims.isBusy($0.id) }.map(\.id)
         guard !ready.isEmpty else { return }
         pendingBulkRetranscribe = BulkRetranscribeAsk(
             entryIDs: ready, skipped: chosen.count - ready.count, modelLabel: Self.modelLabel(selectedModel),
@@ -53,7 +53,7 @@ extension AppModel {
     /// Queues each entry's own audio as a batch job, in the order given; each result replaces the entry's transcript, as Transcribe Again does.
     func transcribeEntriesAgain(_ ids: [LibraryEntry.ID]) {
         guard features.isEnabled(.batch) else { return }
-        let chosen = entries(ids).filter(Self.hasStoredAudio)
+        let chosen = entries(ids).filter { Self.hasStoredAudio($0) && !entryTrims.isBusy($0.id) }
         guard !chosen.isEmpty else { return }
         if takeIsRunning {
             noteRunWaitsForTake()

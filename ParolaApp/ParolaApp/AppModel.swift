@@ -2783,7 +2783,9 @@ final class AppModel {
         didSet { undoManager?.levelsOfUndo = Self.undoLevels }
     }
     static let trashRetentionDays = 30
-    var entryTrims = EntryTrims()
+    var entryTrims = EntryTrims() {
+        didSet { aiJobs.held = entryTrims.busyIDs }
+    }
 
     // MARK: - Engine
 

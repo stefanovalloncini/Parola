@@ -170,6 +170,9 @@ extension ParolaAutomationServer {
                     guard let entry = ctx.model.libraryEntry(id: id) else {
                         throw AutomationError.invalidArgs(field: "entryID", reason: "no library entry with id \(id)")
                     }
+                    if ctx.model.entryTrims.isBusy(id) {
+                        throw AutomationError.precondition(AppModel.trimBusyNote())
+                    }
                     // A re-run is a transcription, which waits for a take like any other.
                     if ctx.model.takeIsRunning {
                         throw AutomationError.precondition(IntentActionError.recordingInProgress.localizedDescription)
