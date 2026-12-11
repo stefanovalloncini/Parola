@@ -16,7 +16,7 @@ extension TranscriberMockSuites {
                 sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock(),
                 enabledFeaturesOverride: features
             ))
-            model.recordingCountInSeconds = 0
+            model.settings.recordingCountInSeconds = 0
             model.freeDiskSpaceProvider = { 50_000_000_000 }
             return model
         }

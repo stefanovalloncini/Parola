@@ -59,7 +59,7 @@ struct DictationModelTests {
         #expect(idle.dictationPrewarmCandidate() == Self.turbo, "an English-only pick warms the Whisper that will run")
         #expect(idle.dictationModelToRelease() == Self.v2)
         let expected = AppModel.dictationModelWarnings(
-            model: Self.v2, useStreaming: idle.useStreaming, language: "it", isInstalled: false, whisperFallbackInstalled: true
+            model: Self.v2, useStreaming: idle.settings.useStreaming, language: "it", isInstalled: false, whisperFallbackInstalled: true
         )
         #expect(idle.dictationModelWarnings == expected)
     }

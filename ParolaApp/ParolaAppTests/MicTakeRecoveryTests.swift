@@ -53,7 +53,7 @@ struct MicTakeRecoveryTests {
     @Test("a mic whose input macOS hands over at 0 Hz fails with the reason and a way to the Microphone pane")
     func unusableInputOffersThePane() async throws {
         let model = makeRecordingModel("mic-no-signal")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         let file = try makeTakeWAV("no-signal", in: FileManager.default.temporaryDirectory, prefix: "parola-test")
         defer { try? FileManager.default.removeItem(at: file) }
         model.takeCaptureOverride = { _ in LosingCapture(file: file, startFailure: MicrophoneUnavailable(.noSignal)) }
@@ -85,7 +85,7 @@ struct MicTakeRecoveryTests {
     @Test("a mic with no input at all fails without offering to reset the permission")
     func missingInputOffersNoReset() async throws {
         let model = makeRecordingModel("mic-no-input")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         let file = try makeTakeWAV("no-input", in: FileManager.default.temporaryDirectory, prefix: "parola-test")
         defer { try? FileManager.default.removeItem(at: file) }
         model.takeCaptureOverride = { _ in LosingCapture(file: file, startFailure: MicrophoneUnavailable(.noInput)) }
@@ -105,7 +105,7 @@ struct MicTakeRecoveryTests {
         try await withMocksCleared([.audioSource, .transcriber]) {
             await installMockTranscriber(segments: [(0, 1, "what was said before")])
             let model = makeRecordingModel("mic-lost")
-            model.useStreaming = false
+            model.settings.useStreaming = false
             try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
             let file = try makeTakeWAV("lost", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-mic")
             let capture = LosingCapture(file: file)
@@ -128,7 +128,7 @@ struct MicTakeRecoveryTests {
 
     /// A take on a metered capture the test holds, once its clock runs.
     private func startTake(_ model: AppModel, label: String, restartHangs: Bool = false) async throws -> LosingCapture {
-        model.useStreaming = false
+        model.settings.useStreaming = false
         try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
         let file = try makeTakeWAV(label, seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-mic")
         let capture = LosingCapture(file: file, restartHangs: restartHangs)

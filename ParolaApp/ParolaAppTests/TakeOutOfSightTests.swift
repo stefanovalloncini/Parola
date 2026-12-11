@@ -185,7 +185,7 @@ struct TakeFailsOutOfSightTests {
     @Test("a count-in that fails with Parola in the background stays on the pill and in the menu bar as stopped, until Parola is in front")
     func countInFailureStays() async throws {
         let model = makeRecordingModel("out-of-sight-count-in")
-        model.recordingCountInSeconds = 60
+        model.settings.recordingCountInSeconds = 60
         let pill = RecordingPill(makesPanel: false, appIsActive: { false })
         pill.bind(model, appActive: false)
         let item = RecordingStatusItem(statusBar: nil, appIsActive: { false })
@@ -214,7 +214,7 @@ struct TakeFailsOutOfSightTests {
     @Test("a failure dismissed on its Stage takes the stopped pill and menu bar item with it")
     func dismissedFailureGoes() async throws {
         let model = makeRecordingModel("out-of-sight-dismissed")
-        model.recordingCountInSeconds = 60
+        model.settings.recordingCountInSeconds = 60
         let pill = RecordingPill(makesPanel: false, appIsActive: { false })
         pill.bind(model, appActive: false)
         let item = RecordingStatusItem(statusBar: nil, appIsActive: { false })
@@ -235,7 +235,7 @@ struct TakeFailsOutOfSightTests {
     @Test("a take that fails with Parola in front leaves the menu bar as before")
     func failureInFrontLeaves() async throws {
         let model = makeRecordingModel("out-of-sight-in-front")
-        model.recordingCountInSeconds = 60
+        model.settings.recordingCountInSeconds = 60
         let item = RecordingStatusItem(statusBar: nil, appIsActive: { true })
         item.bind(model)
         model.startRecording(source: .microphone)
@@ -253,7 +253,7 @@ struct TakeFailsOutOfSightTests {
     func dockBounce() async throws {
         for active in [false, true] {
             let model = makeRecordingModel("out-of-sight-dock-\(active)")
-            model.recordingCountInSeconds = 60
+            model.settings.recordingCountInSeconds = 60
             let calls = Calls()
             let badge = DockBadge(show: { _ in }, appIsActive: { active }, requestAttention: { calls.count += 1 })
             badge.bind(model)
@@ -280,7 +280,7 @@ struct TakeFailsOutOfSightTests {
     @Test("the pill weighs a failure by whether Parola is in front, as the menu bar item and the Dock do, not by its own last word on it")
     func pillWeighsLikeTheOthers() async throws {
         let model = makeRecordingModel("out-of-sight-pill-source")
-        model.recordingCountInSeconds = 60
+        model.settings.recordingCountInSeconds = 60
         let pill = RecordingPill(makesPanel: false, appIsActive: { true })
         pill.bind(model, appActive: false)
         let item = RecordingStatusItem(statusBar: nil, appIsActive: { true })
@@ -352,7 +352,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "the Mac side")])
                 let model = makeRecordingModel("out-of-sight-on-its-own")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let pill = RecordingPill(makesPanel: false, appIsActive: { false })
                 pill.bind(model, appActive: false)
                 let item = RecordingStatusItem(statusBar: nil, appIsActive: { false })
@@ -399,7 +399,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "the Mac side")])
                 let model = makeRecordingModel("out-of-sight-on-its-own-front")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let item = RecordingStatusItem(statusBar: nil, appIsActive: { true })
                 item.bind(model)
                 let bounces = Calls()
@@ -433,7 +433,7 @@ extension TranscriberMockSuites {
                     failure: MockTranscriberFailure(code: .transcriptionFailed, message: "The microphone stopped.")
                 ))
                 let model = makeRecordingModel("out-of-sight-live")
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 await model.pinModel("openai_whisper-tiny")
                 let pill = RecordingPill(makesPanel: false, appIsActive: { false })
                 pill.bind(model, appActive: false)
@@ -679,7 +679,7 @@ extension TranscriberMockSuites {
                     gate: gate
                 ))
                 let model = makeRecordingModel("later-failure-\(stop.rawValue)-\(failure.rawValue)")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let front = Front()
                 let pill = RecordingPill(makesPanel: false, appIsActive: { front.active })
                 pill.bind(model, appActive: true)
@@ -736,7 +736,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: audio) }
             try await withMocksCleared(.transcriber) {
                 let model = makeRecordingModel("later-failure-seen-between")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let front = Front()
                 front.active = false
                 let bounces = Calls()
@@ -767,7 +767,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: audio) }
             try await withMocksCleared(.transcriber) {
                 let model = makeRecordingModel("later-failure-unseen")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let bounces = Calls()
                 let badge = DockBadge(show: { _ in }, appIsActive: { false }, requestAttention: { bounces.count += 1 })
                 badge.bind(model)
@@ -803,7 +803,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "the Mac side")])
                 let model = makeRecordingModel("covered-notice")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let unfoldable = unfoldableNotice()
                 model.exportNotice = unfoldable
                 model.installTestTake(source: .systemAudio, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -1))
@@ -914,7 +914,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "the Mac side")])
                 let model = makeRecordingModel("covered-notice-not")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 model.installTestTake(source: .systemAudio, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -1))
                 let take = try #require(model.recording?.takeID)
                 model.exportNotice = ExportNotice(message: "Finish the recording first.", failures: [], folder: nil, tone: .info)

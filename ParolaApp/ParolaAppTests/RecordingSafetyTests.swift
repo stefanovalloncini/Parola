@@ -273,7 +273,7 @@ extension TranscriberMockSuites {
             ))
             defer { MockStreamingTranscriberRegistry.shared.clear() }
             let model = makeModel()
-            model.useStreaming = true
+            model.settings.useStreaming = true
             await model.pinModel("openai_whisper-tiny")
 
             model.startRecording(source: .microphone)

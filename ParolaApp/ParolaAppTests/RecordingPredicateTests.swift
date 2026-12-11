@@ -77,7 +77,7 @@ struct RecordingPredicateTests {
             model.fileTranscribeTask?.cancel()
             model.fileTranscribeTask = nil
         }
-        model.recordingCountInSeconds = 60
+        model.settings.recordingCountInSeconds = 60
         model.startRecording(source: .microphone)
         #expect(model.recordingCountdown == 60)
         #expect(model.takeIsRunning)

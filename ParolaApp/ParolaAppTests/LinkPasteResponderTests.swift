@@ -257,7 +257,7 @@ struct LinkPasteResponderTests {
         withPasteboard { pasteboard in
             pasteboard.setString("https://youtu.be/abc123", forType: .string)
             let model = makeModel(pasteboard: pasteboard)
-            model.recordingCountInSeconds = 3
+            model.settings.recordingCountInSeconds = 3
             model.startRecording(source: .microphone)
             #expect(model.recordingCountdown != nil)
             #expect(!offers(model), "the count-in is the take's first arming")

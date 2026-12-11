@@ -282,7 +282,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .transcriber]) {
                 await installMockTranscriber(segments: [(0, 0.3, "Welcome.")])
                 let model = makeRecordingModel("meeting-lane-stop")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 await model.pinModel("openai_whisper-tiny")
                 let macFile = try makeTakeWAV("meeting-lane-stop-mac")
                 defer { try? FileManager.default.removeItem(at: macFile) }
@@ -316,7 +316,7 @@ extension TranscriberMockSuites {
         /// A meeting whose Mac audio keeps coming every 50 ms while your microphone sends `micReadings` and then nothing.
         private func meetingWithAQuietMic(_ label: String, micReadings: Int) async throws -> (model: AppModel, files: [URL]) {
             let model = makeRecordingModel(label)
-            model.useStreaming = false
+            model.settings.useStreaming = false
             model.micTrackStallTicks = 3
             let macFile = try makeTakeWAV("\(label)-mac")
             let micFile = try makeTakeWAV("\(label)-mic")
@@ -358,7 +358,7 @@ extension TranscriberMockSuites {
             _ label: String, status: AVAuthorizationStatus, answers: Bool, asked: MicPrompts
         ) async throws -> (model: AppModel, files: [URL]) {
             let model = makeRecordingModel(label)
-            model.useStreaming = false
+            model.settings.useStreaming = false
             let macFile = try makeTakeWAV("\(label)-mac")
             let micFile = try makeTakeWAV("\(label)-mic")
             model.takeCaptureOverride = { _ in MeteredCapture(file: macFile) }
@@ -472,7 +472,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .transcriber]) {
                 await installMockTranscriber(segments: [(0, 0.3, "Welcome.")])
                 let model = makeRecordingModel("count-in-note")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 await model.pinModel("openai_whisper-tiny")
                 let macFile = try makeTakeWAV("count-in-note-mac")
                 let micFile = try makeTakeWAV("count-in-note-mic")
@@ -483,7 +483,7 @@ extension TranscriberMockSuites {
                 let mac = MeteredCapture(file: macFile)
                 model.takeCaptureOverride = { _ in mac }
                 model.micTrackCaptureOverride = { MeteredCapture(file: micFile) }
-                model.recordingCountInSeconds = 1
+                model.settings.recordingCountInSeconds = 1
 
                 model.startRecording(source: .systemAudio)
                 let countIn = try #require(model.recording)
@@ -513,11 +513,11 @@ extension TranscriberMockSuites {
         func countInMeetingSticks() async throws {
             try await withMocksCleared(.audioSource) {
                 let model = makeRecordingModel("count-in-meeting")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let audio = try makeTakeWAV("count-in-meeting")
                 defer { try? FileManager.default.removeItem(at: audio) }
                 model.takeCaptureOverride = { _ in StubSource(url: audio) }
-                model.recordingCountInSeconds = 1
+                model.settings.recordingCountInSeconds = 1
 
                 model.startRecording(source: .microphone)
                 let countIn = try #require(model.recording)
@@ -539,7 +539,7 @@ extension TranscriberMockSuites {
         @Test("a cancelled count-in lets its choice go, so the next take files by its source")
         func cancelledCountInForgetsItsChoice() {
             let model = makeRecordingModel("count-in-cancel")
-            model.recordingCountInSeconds = 60
+            model.settings.recordingCountInSeconds = 60
             model.startRecording(source: .systemAudio)
             let takeID = model.recording?.takeID ?? -1
             TakeCategoryPicker.choose(.transcription, for: takeID, model: model)
@@ -557,9 +557,9 @@ extension TranscriberMockSuites {
         @Test("a second Record turned away during a count-in changes nothing about the take: it keeps the category and the apps it was given")
         func refusedRecordDuringCountIn() async throws {
             let model = makeRecordingModel("count-in-second-record")
-            model.recordingCountInSeconds = 1
-            model.meetingRecordsMicrophone = false
-            model.meetingCaptureAppOnly = true
+            model.settings.recordingCountInSeconds = 1
+            model.settings.meetingRecordsMicrophone = false
+            model.settings.meetingCaptureAppOnly = true
             model.pendingCaptureBundleIDs = ["us.zoom.xos"]
             model.pendingRecordingCategory = .meeting
             try armMeteredTake(model, source: .systemAudio)
@@ -586,7 +586,7 @@ extension TranscriberMockSuites {
         func countInPicksTheMicrophone() async throws {
             try await withMocksCleared(.audioSource) {
                 let model = makeRecordingModel("device-count-in")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let audio = try makeTakeWAV("device-count-in")
                 defer { try? FileManager.default.removeItem(at: audio) }
                 var openedOn: [String?] = []
@@ -595,7 +595,7 @@ extension TranscriberMockSuites {
                     return StubSource(url: audio)
                 }
                 model.inputDeviceUID = "built-in"
-                model.recordingCountInSeconds = 1
+                model.settings.recordingCountInSeconds = 1
 
                 model.startRecording(source: .microphone)
                 #expect(model.recording?.isCountingIn == true)
@@ -621,7 +621,7 @@ extension TranscriberMockSuites {
         func countInPicksSystemDefault() async throws {
             try await withMocksCleared(.audioSource) {
                 let model = makeRecordingModel("device-count-in-default")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let audio = try makeTakeWAV("device-count-in-default")
                 defer { try? FileManager.default.removeItem(at: audio) }
                 var openedOn: [String?] = []
@@ -630,7 +630,7 @@ extension TranscriberMockSuites {
                     return StubSource(url: audio)
                 }
                 model.inputDeviceUID = "usb"
-                model.recordingCountInSeconds = 1
+                model.settings.recordingCountInSeconds = 1
 
                 model.startRecording(source: .microphone)
                 #expect(model.chooseTakeInput(""))
@@ -691,7 +691,7 @@ extension TranscriberMockSuites {
     struct MeetingDefaultsTakeTests {
         private func makeModel(_ label: String) throws -> (model: AppModel, audio: URL) {
             let model = makeRecordingModel(label)
-            model.useStreaming = false
+            model.settings.useStreaming = false
             let audio = try makeTakeWAV(label)
             model.takeCaptureOverride = { _ in StubSource(url: audio) }
             return (model, audio)
@@ -744,7 +744,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.audioSource) {
                 let (model, audio) = try makeModel("meeting-default-count-in")
                 defer { try? FileManager.default.removeItem(at: audio) }
-                model.recordingCountInSeconds = 1
+                model.settings.recordingCountInSeconds = 1
 
                 model.startRecording(source: .systemAudio)
                 #expect(model.recordingCountdown != nil)
@@ -850,7 +850,7 @@ extension TranscriberMockSuites {
         func meetingSilenceCountsBothSides() async throws {
             try await withMocksCleared(.audioSource) {
                 let model = makeRecordingModel("meeting-silence")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 model.silenceRule = AppModel.SilenceRule(microphone: 0.5, macAudioBeforeSound: 0.5, macAudioAfterSound: 0.5)
                 let macFile = try makeTakeWAV("meeting-silence-mac")
                 let micFile = try makeTakeWAV("meeting-silence-mic")

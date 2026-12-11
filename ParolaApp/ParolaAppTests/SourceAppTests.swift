@@ -43,7 +43,7 @@ extension TranscriberMockSuites {
         func appOnlyMeeting() async throws {
             try await withSilentFixture { _ in
                 let model = makeModel()
-                model.meetingCaptureAppOnly = true
+                model.settings.meetingCaptureAppOnly = true
 
                 model.startMeetingRecording(appName: "Zoom")
 
@@ -58,7 +58,7 @@ extension TranscriberMockSuites {
         func wholeSystemMeeting() async throws {
             try await withSilentFixture { _ in
                 let model = makeModel()
-                model.meetingCaptureAppOnly = false
+                model.settings.meetingCaptureAppOnly = false
 
                 model.startMeetingRecording(appName: "Zoom")
 
@@ -73,7 +73,7 @@ extension TranscriberMockSuites {
         func installedOneWins() async throws {
             try await withSilentFixture { _ in
                 let model = makeModel(installed: "com.microsoft.teams2")
-                model.meetingCaptureAppOnly = true
+                model.settings.meetingCaptureAppOnly = true
 
                 model.startMeetingRecording(appName: "Microsoft Teams")
 

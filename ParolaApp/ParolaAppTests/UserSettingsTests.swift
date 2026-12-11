@@ -111,6 +111,8 @@ struct UserSettingsTests {
             Row(key: .dictationEditKeyCode, write: { $0.dictationEditKeyCode = SettingKey.dictationEditKeyCode.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
         case .dictationEditKeyModifiers:
             Row(key: .dictationEditKeyModifiers, write: { $0.dictationEditKeyModifiers = SettingKey.dictationEditKeyModifiers.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
+        case .useStreaming:
+            Row(key: .useStreaming, write: { $0.useStreaming = !SettingKey.useStreaming.defaultBool }, storedWhenReported: true, reportsARepeat: true)
         }
     }
 

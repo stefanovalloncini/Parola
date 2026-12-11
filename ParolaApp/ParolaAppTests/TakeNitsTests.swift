@@ -36,7 +36,7 @@ struct CancelRecordingActionTests {
     @Test("the capsule and the pill name their button Cancel Recording while the take starts")
     func spokenWhileStarting() async throws {
         let model = makeRecordingModel("cancel-words-hosted")
-        model.recordingCountInSeconds = 60
+        model.settings.recordingCountInSeconds = 60
         model.startRecording(source: .microphone)
         let counting = await waitUntil { model.recording?.isCountingIn == true }
         #expect(counting)
@@ -69,7 +69,7 @@ struct CancelRecordingActionTests {
         #expect(model.recording?.state == .recording, "the Cancel it showed never becomes a Stop")
         model.endTestTake()
 
-        model.recordingCountInSeconds = 60
+        model.settings.recordingCountInSeconds = 60
         model.startRecording(source: .microphone)
         let counting = await waitUntil { model.recordingCountdown != nil }
         #expect(counting)
@@ -81,7 +81,7 @@ struct CancelRecordingActionTests {
     @Test("the menu bar item's Cancel Recording ends a count-in, with no word")
     func statusItemCancels() async throws {
         let model = makeRecordingModel("cancel-status-item")
-        model.recordingCountInSeconds = 60
+        model.settings.recordingCountInSeconds = 60
         let item = RecordingStatusItem(statusBar: nil, appIsActive: { true })
         item.bind(model)
         model.startRecording(source: .microphone)

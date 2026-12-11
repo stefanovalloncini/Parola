@@ -12,7 +12,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .streaming]) {
                 await MockAudioSourceRegistry.shared.clear()
                 let model = makeRecordingModel("unmocked-microphone")
-                model.useStreaming = false
+                model.settings.useStreaming = false
 
                 model.startRecording(source: .microphone)
 

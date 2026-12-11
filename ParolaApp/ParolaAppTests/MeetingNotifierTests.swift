@@ -82,8 +82,8 @@ struct MeetingNotifierTests {
         _ label: String, center: FakeNotificationCenter = FakeNotificationCenter(), inView: Bool = false, stageInView: Bool = false
     ) -> Rig {
         let model = makeRecordingModel("meeting-notifier-\(label)")
-        model.useStreaming = false
-        model.meetingRecordsMicrophone = false
+        model.settings.useStreaming = false
+        model.settings.meetingRecordsMicrophone = false
         model.takeCaptureOverride = { _ in StubSource(url: URL(fileURLWithPath: "/dev/null")) }
         model.meetingDetector.isEnabled = true
         let flag = Flag(inView)
@@ -404,7 +404,7 @@ struct MeetingNotifierTests {
     func autoStartedTakeIsAnnounced() async throws {
         let rig = rig("auto-start")
         try meteredCapture(rig.model)
-        rig.model.meetingAutoRecord = true
+        rig.model.settings.meetingAutoRecord = true
 
         rig.model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
         let posted = await waitUntil { rig.center.posted.contains { $0.identifier == MeetingNotifier.startedRequestID } }
@@ -431,7 +431,7 @@ struct MeetingNotifierTests {
     func startedNoticeWordsAndWindow() async throws {
         let rig = rig("auto-start-browser")
         try meteredCapture(rig.model)
-        rig.model.meetingAutoRecord = true
+        rig.model.settings.meetingAutoRecord = true
         rig.model.meetingDetector.simulateStart(bundleID: "com.google.Chrome", host: nil)
         let posted = await waitUntil { rig.center.posted.contains { $0.identifier == MeetingNotifier.startedRequestID } }
         #expect(posted)
@@ -441,7 +441,7 @@ struct MeetingNotifierTests {
 
         let seen = self.rig("auto-start-seen", inView: true)
         try meteredCapture(seen.model)
-        seen.model.meetingAutoRecord = true
+        seen.model.settings.meetingAutoRecord = true
         seen.model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
         await waitUntil { seen.model.recording?.state == .recording }
         await settle()
@@ -454,7 +454,7 @@ struct MeetingNotifierTests {
     func failedStartIsAnnounced() async {
         let rig = rig("auto-start-failed")
         rig.model.takeCaptureOverride = { _ in FailingCapture() }
-        rig.model.meetingAutoRecord = true
+        rig.model.settings.meetingAutoRecord = true
 
         rig.model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
         let posted = await waitUntil { rig.center.posted.contains { $0.identifier == MeetingNotifier.failedRequestID } }

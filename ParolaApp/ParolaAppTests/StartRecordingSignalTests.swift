@@ -17,7 +17,7 @@ extension TranscriberMockSuites {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let fixture = try makeTakeWAV("signal", in: folder, prefix: "parola-test")
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let center = NotificationCenter()
                 let token = AppDelegate.observeStartRecording(for: model, on: center)
                 defer { center.removeObserver(token) }

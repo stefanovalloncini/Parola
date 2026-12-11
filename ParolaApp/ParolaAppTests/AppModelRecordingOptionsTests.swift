@@ -63,7 +63,7 @@ struct RecordingMediaSessionConfigTests {
     @Test("auto-mute mutes only when the source is the microphone")
     func muteGatedByMicSource() {
         let model = makeModel()
-        model.autoMuteWhileRecording = true
+        model.settings.autoMuteWhileRecording = true
 
         #expect(model.mediaSessionConfig(allowMute: true).muteSystemAudio == true)
         #expect(model.mediaSessionConfig(allowMute: false).muteSystemAudio == false)
@@ -72,7 +72,7 @@ struct RecordingMediaSessionConfigTests {
     @Test("auto-mute off never mutes")
     func muteOffNeverMutes() {
         let model = makeModel()
-        model.autoMuteWhileRecording = false
+        model.settings.autoMuteWhileRecording = false
 
         #expect(model.mediaSessionConfig(allowMute: true).muteSystemAudio == false)
         #expect(model.mediaSessionConfig(allowMute: false).muteSystemAudio == false)
@@ -81,19 +81,19 @@ struct RecordingMediaSessionConfigTests {
     @Test("auto-pause-media drives pausePlayback in mic-style configs")
     func pauseFollowsToggle() {
         let model = makeModel()
-        model.autoPauseMediaWhileRecording = true
+        model.settings.autoPauseMediaWhileRecording = true
 
         #expect(model.mediaSessionConfig(allowMute: true).pausePlayback == true)
 
-        model.autoPauseMediaWhileRecording = false
+        model.settings.autoPauseMediaWhileRecording = false
         #expect(model.mediaSessionConfig(allowMute: true).pausePlayback == false)
     }
 
     @Test("system-audio recordings never pause or mute the media they capture")
     func systemAudioLeavesMediaAlone() {
         let model = makeModel()
-        model.autoPauseMediaWhileRecording = true
-        model.autoMuteWhileRecording = true
+        model.settings.autoPauseMediaWhileRecording = true
+        model.settings.autoMuteWhileRecording = true
 
         #expect(model.recordingMediaConfig(for: .systemAudio) == .none)
         #expect(model.recordingMediaConfig(for: .microphone).pausePlayback == true)
@@ -103,8 +103,8 @@ struct RecordingMediaSessionConfigTests {
     @Test("both toggles off yields an inert config")
     func bothOffIsInert() {
         let model = makeModel()
-        model.autoMuteWhileRecording = false
-        model.autoPauseMediaWhileRecording = false
+        model.settings.autoMuteWhileRecording = false
+        model.settings.autoPauseMediaWhileRecording = false
 
         #expect(model.mediaSessionConfig(allowMute: true) == MediaSessionConfig(muteSystemAudio: false, pausePlayback: false))
     }
@@ -121,8 +121,8 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
 
                 let model = makeRecordingModel()
-                model.useStreaming = false
-                model.recordingCountInSeconds = 3
+                model.settings.useStreaming = false
+                model.settings.recordingCountInSeconds = 3
 
                 model.startRecording(source: .microphone)
                 #expect(model.recordingCountdown == 3)
@@ -139,8 +139,8 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
 
                 let model = makeRecordingModel()
-                model.useStreaming = false
-                model.recordingCountInSeconds = 3
+                model.settings.useStreaming = false
+                model.settings.recordingCountInSeconds = 3
                 model.mainWindowPresenceOverride = .hidden
 
                 model.startRecording(source: .microphone)
@@ -157,8 +157,8 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
 
                 let model = makeRecordingModel()
-                model.useStreaming = false
-                model.recordingCountInSeconds = 0
+                model.settings.useStreaming = false
+                model.settings.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
                 #expect(model.recordingCountdown == nil)
@@ -174,8 +174,8 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
 
                 let model = makeRecordingModel()
-                model.useStreaming = false
-                model.recordingCountInSeconds = -5
+                model.settings.useStreaming = false
+                model.settings.recordingCountInSeconds = -5
 
                 model.startRecording(source: .microphone)
                 #expect(model.recordingCountdown == nil)
@@ -218,11 +218,11 @@ extension TranscriberMockSuites {
                 let appleSpeech = ModelCatalog.all.first { $0.engineID == .appleSpeech }
                 let apple = try #require(appleSpeech)
                 let model = makeRecordingModel(clock: ImmediateClock())
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 // Apple Speech reads as installed without a download, so the mock catches the transcription.
                 model.settings.selectedModel = apple.id
-                model.recordingCountInSeconds = 0
-                model.recordingMaxMinutes = 1
+                model.settings.recordingCountInSeconds = 0
+                model.settings.recordingMaxMinutes = 1
 
                 model.startRecording(source: .microphone)
 
@@ -242,9 +242,9 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
 
                 let model = makeRecordingModel(clock: ImmediateClock())
-                model.useStreaming = false
-                model.recordingCountInSeconds = 0
-                model.recordingMaxMinutes = 0
+                model.settings.useStreaming = false
+                model.settings.recordingCountInSeconds = 0
+                model.settings.recordingMaxMinutes = 0
 
                 model.startRecording(source: .microphone)
 
@@ -285,9 +285,9 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
 
                 let model = makeRecordingModel()
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 await model.pinModel("openai_whisper-tiny")
-                model.recordingCountInSeconds = 0
+                model.settings.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
                 #expect(model.recordingActive)
@@ -310,9 +310,9 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
 
                 let model = makeRecordingModel()
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 await model.pinModel("openai_whisper-tiny")
-                model.recordingCountInSeconds = 0
+                model.settings.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
                 model.stopRecordingAndTranscribe()
@@ -335,9 +335,9 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
 
                 let model = makeRecordingModel()
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 await model.pinModel("openai_whisper-tiny")
-                model.recordingCountInSeconds = 0
+                model.settings.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
                 model.cancelRecordingBeforeCapture()
@@ -358,9 +358,9 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
 
                 let model = makeRecordingModel()
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 await model.pinModel("openai_whisper-tiny")
-                model.recordingCountInSeconds = 0
+                model.settings.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
                 let take = model.recording?.takeID
@@ -388,9 +388,9 @@ extension TranscriberMockSuites {
             defer { MockStreamingTranscriberRegistry.shared.clear() }
 
             let model = makeRecordingModel()
-            model.useStreaming = true
+            model.settings.useStreaming = true
             await model.pinModel("openai_whisper-tiny")
-            model.recordingCountInSeconds = 0
+            model.settings.recordingCountInSeconds = 0
             #expect(await model.shouldUseStreamingMic(), "this test only covers the streaming branch")
 
             model.startRecording(source: .microphone)
@@ -427,9 +427,9 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.clear()
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["ciao"]))
                 let model = makeRecordingModel()
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 await model.pinModel("openai_whisper-tiny")
-                model.recordingCountInSeconds = 0
+                model.settings.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
 
@@ -447,9 +447,9 @@ extension TranscriberMockSuites {
                 let appleSpeech = ModelCatalog.all.first { $0.engineID == .appleSpeech }
                 let apple = try #require(appleSpeech)
                 let model = makeRecordingModel()
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 model.settings.selectedModel = apple.id
-                model.recordingCountInSeconds = 0
+                model.settings.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
 

@@ -87,7 +87,7 @@ final class LiveTranscriptPanel {
         guard let model else { return }
         let hasTake = model.liveTranscriptTakeIsOn
         let byHand = model.liveTranscriptOpenedByHand
-        let pillEnabled = model.showRecordingPill
+        let pillEnabled = model.settings.showRecordingPill
         let closedBefore = model.liveTranscriptPanelClosed
         let showsSaved = model.liveTranscriptShowsSaved
         let wanted = Self.shouldShow(

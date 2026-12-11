@@ -351,7 +351,7 @@ struct AppModelDictationTests {
     @Test("a press records from the first microphone in the order that is connected")
     func pressTakesFirstConnectedMicrophone() async {
         let model = makeModel()
-        model.inputDeviceOrder = [PreferredMicrophone(uid: "gone", name: "Old Mic"), PreferredMicrophone(uid: "usb", name: "USB Mic")]
+        model.settings.inputDeviceOrder = [PreferredMicrophone(uid: "gone", name: "Old Mic"), PreferredMicrophone(uid: "usb", name: "USB Mic")]
         model.inputDevicesLookup = { [AudioInputDevice(uid: "built-in", name: "Built-in", isDefault: true), AudioInputDevice(uid: "usb", name: "USB Mic", isDefault: false)] }
         let log = await pressTwice(model) {}
         #expect(log.configurations[0].deviceUID == "usb")
@@ -389,7 +389,7 @@ struct AppModelDictationTests {
             switch setting {
             case "language": model.settings.selectedLanguage = "it"
             case "model": model.settings.selectedModel = "openai_whisper-tiny"
-            case "streaming": model.useStreaming = false
+            case "streaming": model.settings.useStreaming = false
             case "prompt": model.settings.initialPrompt = "Parola"
             case "device": model.inputDeviceUID = "usb"
             case "pasteDelay": model.settings.dictationPasteDelayMs = 300
@@ -550,16 +550,16 @@ struct AppModelDictationTests {
     @Test("startDictation wires the shared media session into the configuration")
     func startDictationWiresMediaSession() async {
         let model = makeModel()
-        model.autoMuteWhileRecording = true
-        model.autoPauseMediaWhileRecording = false
+        model.settings.autoMuteWhileRecording = true
+        model.settings.autoPauseMediaWhileRecording = false
         model.startDictation()
 
         #expect(model.dictationController.configuration?.mediaSession === model.mediaSession)
         let config = await model.dictationController.configuration?.mediaConfigProvider?()
         #expect(config == MediaSessionConfig(muteSystemAudio: true, pausePlayback: false))
 
-        model.autoMuteWhileRecording = false
-        model.autoPauseMediaWhileRecording = true
+        model.settings.autoMuteWhileRecording = false
+        model.settings.autoPauseMediaWhileRecording = true
         let updated = await model.dictationController.configuration?.mediaConfigProvider?()
         #expect(updated == MediaSessionConfig(muteSystemAudio: false, pausePlayback: true))
 

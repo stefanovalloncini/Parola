@@ -170,7 +170,7 @@ struct TakeAnnouncerTests {
     @Test("a count-in that fails is announced with its reason, in its banner's words")
     func announcesAFailure() async throws {
         let model = makeRecordingModel("announcer-failure")
-        model.recordingCountInSeconds = 60
+        model.settings.recordingCountInSeconds = 60
         let heard = Heard()
         let announcer = TakeAnnouncer { heard.lines.append($0.text) }
         announcer.bind(model)

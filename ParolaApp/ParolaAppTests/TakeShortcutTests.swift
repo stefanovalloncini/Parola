@@ -17,7 +17,7 @@ struct TakeShortcutTests {
             mode: .test, library: makeTempLibraryURL(label), defaultsOverride: temporaryDefaults(),
             sideEffects: [.takeHotkeys], filePicker: TestFilePicker(), clock: ContinuousClock()
         ))
-        model.recordingCountInSeconds = 0
+        model.settings.recordingCountInSeconds = 0
         model.freeDiskSpaceProvider = { 50_000_000_000 }
         model.cardMetadataOperation = { _ in nil }
         return model

@@ -90,11 +90,11 @@ struct CalendarMeetingTitleTests {
 
     func meetingModel(_ label: String, calendar: FakeCalendar, on: Bool = true) throws -> AppModel {
         let model = makeRecordingModel("calendar-title-\(label)")
-        model.useStreaming = false
-        model.meetingRecordsMicrophone = false
-        model.meetingLiveTranscript = false
+        model.settings.useStreaming = false
+        model.settings.meetingRecordsMicrophone = false
+        model.settings.meetingLiveTranscript = false
         model.meetingCalendar = calendar
-        model.meetingTitlesFromCalendar = on
+        model.settings.meetingTitlesFromCalendar = on
         try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
         let file = try makeTakeWAV("calendar-title", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
         model.takeCaptureOverride = { _ in DeletingCapture(file: file) }
@@ -170,7 +170,7 @@ struct CalendarMeetingTitleTests {
 
         let called = FakeCalendar(events: [Self.underWay("Design review")])
         let call = try meetingModel("call", calendar: called)
-        call.meetingAutoRecord = true
+        call.settings.meetingAutoRecord = true
         call.meetingDetector.isEnabled = true
         call.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
         let named = await waitUntil(timeoutMs: 5_000) { call.recording?.title == "Design review" }
@@ -185,7 +185,7 @@ struct CalendarMeetingTitleTests {
         let model = makeRecordingModel("calendar-title-refused")
         model.meetingCalendar = refusing
         model.setMeetingTitlesFromCalendar(true)
-        let off = await waitUntil(timeoutMs: 5_000) { !model.meetingTitlesFromCalendar }
+        let off = await waitUntil(timeoutMs: 5_000) { !model.settings.meetingTitlesFromCalendar }
         #expect(off)
         #expect(refusing.requests == 1)
         #expect(model.calendarAccessNote == AppModel.calendarAccessOffMessage())
@@ -196,13 +196,13 @@ struct CalendarMeetingTitleTests {
         #expect(model.calendarAccessNote == nil)
         await waitUntil(timeoutMs: 5_000) { granting.requests == 1 }
         await settle()
-        #expect(model.meetingTitlesFromCalendar)
+        #expect(model.settings.meetingTitlesFromCalendar)
 
         let restricted = FakeCalendar(access: .refused)
-        model.meetingTitlesFromCalendar = false
+        model.settings.meetingTitlesFromCalendar = false
         model.meetingCalendar = restricted
         model.setMeetingTitlesFromCalendar(true)
-        await waitUntil(timeoutMs: 5_000) { !model.meetingTitlesFromCalendar }
+        await waitUntil(timeoutMs: 5_000) { !model.settings.meetingTitlesFromCalendar }
         #expect(restricted.requests == 0, "a refusal already given is not asked again")
     }
 
@@ -214,10 +214,10 @@ struct CalendarMeetingTitleTests {
         model.noteLostCalendarAccess()
         #expect(model.calendarAccessNote == nil, "a switch that is off says nothing")
 
-        model.meetingTitlesFromCalendar = true
+        model.settings.meetingTitlesFromCalendar = true
         model.noteLostCalendarAccess()
         #expect(model.calendarAccessNote == AppModel.calendarAccessOffMessage())
-        #expect(model.meetingTitlesFromCalendar)
+        #expect(model.settings.meetingTitlesFromCalendar)
         #expect(revoked.requests == 0)
 
         model.calendarAccessNote = nil
@@ -230,7 +230,7 @@ struct CalendarMeetingTitleTests {
     func testLaunchHasNoCalendar() {
         let model = makeRecordingModel("calendar-title-none")
         #expect(model.meetingCalendar is NoMeetingCalendar)
-        #expect(!model.meetingTitlesFromCalendar)
+        #expect(!model.settings.meetingTitlesFromCalendar)
     }
 }
 
@@ -296,7 +296,7 @@ struct CalendarSpeakerNameTests {
 
         let on = FakeCalendar(events: [CalendarMeetingTitleTests.underWay("Design review", attendees: attendees)])
         let onModel = try CalendarMeetingTitleTests().meetingModel("guests-on", calendar: on, on: false)
-        onModel.meetingSpeakersFromCalendar = true
+        onModel.settings.meetingSpeakersFromCalendar = true
         onModel.startMeetingRecording()
         let kept = await waitUntil(timeoutMs: 5_000) { onModel.recording?.speakerCandidates.isEmpty == false }
         #expect(kept)

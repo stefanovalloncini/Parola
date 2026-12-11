@@ -191,7 +191,7 @@ extension TranscriberMockSuites {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let fixture = try makeTakeWAV("widget", in: folder, prefix: "parola-test")
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let link = DesktopWidgetLink.record(scheme: AppVariant.current.urlScheme)
 
                 handleParolaOpen(link, model: model)

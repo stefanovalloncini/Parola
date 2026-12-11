@@ -13,31 +13,31 @@ extension AppModel {
         setCalendarSwitch(\.meetingSpeakersFromCalendar, on)
     }
 
-    private func setCalendarSwitch(_ toggle: ReferenceWritableKeyPath<AppModel, Bool>, _ on: Bool) {
+    private func setCalendarSwitch(_ toggle: ReferenceWritableKeyPath<UserSettings, Bool>, _ on: Bool) {
         calendarAccessNote = nil
-        self[keyPath: toggle] = on
+        settings[keyPath: toggle] = on
         guard on else { return }
         let calendar = meetingCalendar
         Task { [weak self] in
             var granted = calendar.access() == .granted
             if calendar.access() == .notDetermined { granted = await calendar.requestAccess() }
-            guard !granted, let self, self[keyPath: toggle] else { return }
+            guard !granted, let self, settings[keyPath: toggle] else { return }
             ParolaLog.notice(.appPermissions, "calendar access for meetings was refused")
-            self[keyPath: toggle] = false
+            settings[keyPath: toggle] = false
             self.calendarAccessNote = Self.calendarAccessOffMessage()
         }
     }
 
     /// A switch left on after access was taken back says so in the pane; it never asks from here.
     func noteLostCalendarAccess() {
-        guard meetingTitlesFromCalendar || meetingSpeakersFromCalendar else { return }
+        guard settings.meetingTitlesFromCalendar || settings.meetingSpeakersFromCalendar else { return }
         calendarAccessNote = meetingCalendar.access() == .refused ? Self.calendarAccessOffMessage() : nil
     }
 
     /// One lookup as a meeting take starts: the event's title unless the user typed one, before or after, and its guests when asked for.
     func nameMeetingFromCalendar(_ take: TakeContext, startedAt start: Date) {
-        let wantsTitle = meetingTitlesFromCalendar
-        let wantsGuests = meetingSpeakersFromCalendar
+        let wantsTitle = settings.meetingTitlesFromCalendar
+        let wantsGuests = settings.meetingSpeakersFromCalendar
         guard wantsTitle || wantsGuests, take.startedAsMeeting else { return }
         let calendar = meetingCalendar
         guard calendar.access() == .granted else { return }

@@ -212,7 +212,7 @@ struct ModelResidencyTests {
     func streamingOffReleases() async {
         let rig = makeRig()
         let model = rig.model
-        model.useStreaming = false
+        model.settings.useStreaming = false
         model.dictationController.recorderFactory = { [log = rig.log] _ in ListeningRecorder(log: log) }
 
         model.settings.dictationEnabled = true
@@ -272,7 +272,7 @@ struct ModelResidencyTests {
         let controller = model.dictationController
         model.modelResidency.isInstalled = { _ in true }
         await model.pinModel(Self.turbo)
-        model.useStreaming = true
+        model.settings.useStreaming = true
         model.settings.dictationModeRaw = mode.rawValue
         controller.hotkeyFactory = { _, _ in key }
         controller.recorderFactory = { _ in recorder }
@@ -601,7 +601,7 @@ struct ModelResidencyTests {
     func offThenOnKeepsTheWarm() async throws {
         let rig = makeRig()
         let model = rig.model
-        model.useStreaming = true
+        model.settings.useStreaming = true
         await model.pinModel("openai_whisper-tiny")
         model.modelResidency.isInstalled = { _ in true }
         model.dictationController.recorderFactory = { [log = rig.log] _ in ListeningRecorder(log: log) }

@@ -332,7 +332,7 @@ extension ParolaAutomationServer {
                 ],
                 handler: { args, ctx in
                     let on = try args.bool("on")
-                    ctx.model.useStreaming = on
+                    ctx.model.settings.useStreaming = on
                     return .object(["useStreaming": .bool(on)])
                 }
             ),

@@ -55,7 +55,7 @@ extension TranscriberMockSuites {
                 filePicker: TestFilePicker(),
                 clock: clock
             ))
-            model.recordingCountInSeconds = 0
+            model.settings.recordingCountInSeconds = 0
             model.freeDiskSpaceProvider = { 50_000_000_000 }
             model.cardMetadataOperation = { _ in nil }
             return model

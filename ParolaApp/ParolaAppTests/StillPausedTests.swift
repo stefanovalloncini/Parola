@@ -16,7 +16,7 @@ struct StillPausedTests {
     private func pausedTake(_ label: String) async throws -> Rig {
         let clock = TestClock()
         let model = makeRecordingModel("still-paused-\(label)", clock: clock)
-        model.recordingStopAction = .saveAudioOnly
+        model.settings.recordingStopAction = .saveAudioOnly
         try await startMeteredTake(model)
         let sleepers = clock.sleeperCount
         #expect(model.pauseTake())

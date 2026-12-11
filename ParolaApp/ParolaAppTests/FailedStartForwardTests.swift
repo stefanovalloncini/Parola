@@ -9,8 +9,8 @@ import ParolaTestSupport
 struct FailedStartForwardTests {
     private func makeModel(_ label: String, active: Bool, capture: @escaping @Sendable () -> any LiveAudioSource) -> (AppModel, Calls) {
         let model = makeRecordingModel("failed-start-\(label)")
-        model.useStreaming = false
-        model.meetingRecordsMicrophone = false
+        model.settings.useStreaming = false
+        model.settings.meetingRecordsMicrophone = false
         model.appIsActive = { active }
         model.takeCaptureOverride = { _ in capture() }
         let calls = Calls()

@@ -32,7 +32,7 @@ extension AppModel {
         } else {
             bundleIDs = MeetingDetector.bundleIDs(forAppName: appName)
         }
-        if meetingCaptureAppOnly { pendingCaptureBundleIDs = bundleIDs }
+        if settings.meetingCaptureAppOnly { pendingCaptureBundleIDs = bundleIDs }
         pendingSourceAppBundleID = installedBundleID(call.map { [$0.bundleID] } ?? bundleIDs)
         pendingCallApp = call?.bundleID
         pendingAutoRecordCall = automatically ? appName : nil
@@ -49,7 +49,7 @@ extension AppModel {
             if !takeRecords(meetingDetector.call(named: appName)) { callHeldByTake = appName }
             return
         }
-        if meetingAutoRecord {
+        if settings.meetingAutoRecord {
             if canRecordCallAutomatically { startMeetingRecording(appName: appName, automatically: true) }
             return
         }
@@ -73,7 +73,7 @@ extension AppModel {
             callHeldByTake = nil
             return
         }
-        let mayOffer = meetingAutoRecord ? canRecordCallAutomatically : meetingPromptMayShow && meetingDetectedApp == nil
+        let mayOffer = settings.meetingAutoRecord ? canRecordCallAutomatically : meetingPromptMayShow && meetingDetectedApp == nil
         guard mayOffer else { return }
         callHeldByTake = nil
         meetingDetector.fire(appName: held)

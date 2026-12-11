@@ -61,32 +61,32 @@ struct MarkerLabelsTests {
     func firstLaunchDefaults() throws {
         let defaults = temporaryDefaults()
         let model = makeModel("marker-labels-defaults", defaults: defaults)
-        #expect(model.markerLabels == ["Decision", "Action item", "Question"])
+        #expect(model.settings.markerLabels == ["Decision", "Action item", "Question"])
         #expect(defaults.data(forKey: "markerLabels") != nil)
         #expect(MarkerLabels.defaults(bundle: try bundle("it")) == ["Decisione", "Da fare", "Domanda"])
 
-        model.markerLabels = ["Ship it"]
-        #expect(makeModel("marker-labels-relaunch", defaults: defaults).markerLabels == ["Ship it"])
+        model.settings.markerLabels = ["Ship it"]
+        #expect(makeModel("marker-labels-relaunch", defaults: defaults).settings.markerLabels == ["Ship it"])
     }
 
     @Test("the list holds six labels of up to 24 characters on one line; it renames, moves and removes, and the menus skip blank ones")
     func editing() {
         let model = makeModel("marker-labels-edit")
-        model.markerLabels = []
+        model.settings.markerLabels = []
         for _ in 0..<7 { model.addMarkerLabel() }
-        #expect(model.markerLabels.count == 6)
+        #expect(model.settings.markerLabels.count == 6)
         #expect(!model.canAddMarkerLabel)
         #expect(model.offeredMarkerLabels.isEmpty)
 
         model.renameMarkerLabel(at: 0, to: "A very long label that runs past the limit")
-        #expect(model.markerLabels[0] == "A very long label that r")
+        #expect(model.settings.markerLabels[0] == "A very long label that r")
         model.renameMarkerLabel(at: 1, to: "Risk\n")
         model.moveMarkerLabel(at: 1, by: -1)
-        #expect(Array(model.markerLabels.prefix(2)) == ["Risk ", "A very long label that r"])
+        #expect(Array(model.settings.markerLabels.prefix(2)) == ["Risk ", "A very long label that r"])
         #expect(model.offeredMarkerLabels == ["Risk", "A very long label that r"])
         model.removeMarkerLabel(at: 0)
         #expect(model.offeredMarkerLabels == ["A very long label that r"])
-        #expect(model.markerLabels.count == 5)
+        #expect(model.settings.markerLabels.count == 5)
     }
 
     @Test("the list goes into a backup and comes back from one, outlives the pane's Reset, and a full reset brings back the defaults")
@@ -96,18 +96,18 @@ struct MarkerLabelsTests {
         DefaultsStore.current = defaults
         defer { DefaultsStore.current = previous }
         let model = makeModel("marker-labels-backup", defaults: defaults)
-        model.markerLabels = ["Risk", "Follow up"]
+        model.settings.markerLabels = ["Risk", "Follow up"]
 
         let payload = SettingsExportService.exportPayload(defaults: defaults)
         #expect(payload["markerLabels"] != nil)
         let restored = temporaryDefaults()
         SettingsExportService.apply(payload, defaults: restored)
-        #expect(makeModel("marker-labels-restored", defaults: restored).markerLabels == ["Risk", "Follow up"])
+        #expect(makeModel("marker-labels-restored", defaults: restored).settings.markerLabels == ["Risk", "Follow up"])
 
         SettingsResetService.reset(scope: .microphone)
-        #expect(makeModel("marker-labels-pane-reset", defaults: defaults).markerLabels == ["Risk", "Follow up"])
+        #expect(makeModel("marker-labels-pane-reset", defaults: defaults).settings.markerLabels == ["Risk", "Follow up"])
         SettingsResetService.resetAll()
-        #expect(makeModel("marker-labels-full-reset", defaults: defaults).markerLabels == ["Decision", "Action item", "Question"])
+        #expect(makeModel("marker-labels-full-reset", defaults: defaults).settings.markerLabels == ["Decision", "Action item", "Question"])
     }
 
     // MARK: - Menus
@@ -127,7 +127,7 @@ struct MarkerLabelsTests {
     @Test("the Recording menu has Add Marker with Label after Add Marker, holding the labels in order; no labels, no submenu")
     func recordingMenu() throws {
         let model = makeModel("marker-labels-menu")
-        model.markerLabels = ["Decision", " ", "Question"]
+        model.settings.markerLabels = ["Decision", " ", "Question"]
         let menu = NSHostingMenu(rootView: RecordingCommands(model: model))
         menu.update()
         let add = try #require(menu.items.firstIndex { $0.title == "Add Marker" })
@@ -136,7 +136,7 @@ struct MarkerLabelsTests {
         let submenu = try #require(labelled.submenu)
         #expect(titles(submenu) == ["Decision", "Question"])
 
-        model.markerLabels = []
+        model.settings.markerLabels = []
         let plain = NSHostingMenu(rootView: RecordingCommands(model: model))
         plain.update()
         #expect(!plain.items.contains { $0.title == "Add Marker with Label" || $0.hasSubmenu })

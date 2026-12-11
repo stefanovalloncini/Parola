@@ -431,7 +431,7 @@ extension AppModel {
         return AppModel.streamingPrewarmCandidate(
             model: dictationPickedModel,
             language: settings.selectedLanguage,
-            useStreaming: useStreaming,
+            useStreaming: settings.useStreaming,
             isInstalled: { residency.isInstalled($0) }
         )
     }
@@ -475,7 +475,7 @@ extension AppModel {
         let installed = availableModels.first(where: { $0.name == dictationPickedModel })?.isInstalled ?? false
         return AppModel.dictationModelWarnings(
             model: dictationPickedModel,
-            useStreaming: useStreaming,
+            useStreaming: settings.useStreaming,
             language: settings.selectedLanguage,
             isInstalled: installed,
             whisperFallbackInstalled: ModelCatalog.dictationModel(
@@ -561,7 +561,7 @@ extension AppModel {
             language: settings.selectedLanguage,
             initialPrompt: dictationInitialPrompt(language: settings.selectedLanguage),
             deviceUID: preferredInputDeviceUID,
-            streamingEnabled: useStreaming,
+            streamingEnabled: settings.useStreaming,
             workflows: workflows,
             postProcessor: Self.dictationProcessor(for: nil, pieces: pieces),
             pasteDelayMs: pasteDelay,

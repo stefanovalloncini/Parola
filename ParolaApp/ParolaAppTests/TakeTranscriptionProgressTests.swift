@@ -18,7 +18,7 @@ extension TranscriberMockSuites {
 
         private func makeModel(_ label: String) async -> AppModel {
             let model = makeRecordingModel(label)
-            model.useStreaming = false
+            model.settings.useStreaming = false
             await model.pinModel(Self.pinnedModel)
             return model
         }
@@ -288,7 +288,7 @@ extension TranscriberMockSuites {
                     sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock(), fileReadDeadline: .milliseconds(300)
                 ))
                 model.cardMetadataOperation = { _ in nil }
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 await model.pinModel(Self.pinnedModel)
                 model.beginFileTranscription(fileURL: wedged, translateOverride: nil)
                 await settle(for: .milliseconds(100))

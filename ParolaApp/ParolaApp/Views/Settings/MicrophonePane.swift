@@ -20,7 +20,7 @@ struct MicrophonePane: View {
     @State private var micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             Section {
                 if micStatus == .denied || micStatus == .restricted {
@@ -34,7 +34,7 @@ struct MicrophonePane: View {
                 }
                 SettingRow("Auto-stop after",
                            description: "Stops a microphone or system-audio recording once this many minutes pass.") {
-                    Picker("", selection: $model.recordingMaxMinutes) {
+                    Picker("", selection: $settings.recordingMaxMinutes) {
                         Text("Never").tag(0)
                         Text("5 min").tag(5)
                         Text("15 min").tag(15)
@@ -49,7 +49,7 @@ struct MicrophonePane: View {
                 }
                 SettingRow("Count-in",
                            description: "Counts down in the main window before recording starts. Press Esc to cancel.") {
-                    Picker("", selection: $model.recordingCountInSeconds) {
+                    Picker("", selection: $settings.recordingCountInSeconds) {
                         Text("Off").tag(0)
                         Text("3 seconds").tag(3)
                         Text("5 seconds").tag(5)
@@ -62,7 +62,7 @@ struct MicrophonePane: View {
                 }
                 SettingRow("When a recording stops",
                            description: "“Save the audio only” skips the transcript. Apple Shortcuts and MCP always transcribe.") {
-                    Picker("", selection: $model.recordingStopAction) {
+                    Picker("", selection: $settings.recordingStopAction) {
                         ForEach(RecordingStopAction.allCases) { action in
                             Text(action.label).tag(action)
                         }
@@ -81,12 +81,12 @@ struct MicrophonePane: View {
             SettingsSection("While recording") {
                 SettingRow("Mute your Mac's sound while recording",
                            description: "So playback doesn't end up in the transcript. The sound comes back when the recording stops.") {
-                    Toggle("", isOn: $model.autoMuteWhileRecording).labelsHidden()
+                    Toggle("", isOn: $settings.autoMuteWhileRecording).labelsHidden()
                         .axLeaf("Microphone.Toggle.AutoMute")
                 }
                 SettingRow("Pause Music, Spotify, YouTube",
                            description: "Sends a pause command to whatever app is playing media when a mic recording starts, and resumes when it stops. System-audio recordings never pause media.") {
-                    Toggle("", isOn: $model.autoPauseMediaWhileRecording).labelsHidden()
+                    Toggle("", isOn: $settings.autoPauseMediaWhileRecording).labelsHidden()
                         .axLeaf("Microphone.Toggle.AutoPauseMedia")
                 }
             }
@@ -124,7 +124,7 @@ struct MicrophonePane: View {
     /// The input a take would open: until CoreAudio answers, the first choice, as a take with one choice opens it.
     private var previewDeviceUID: String? {
         guard let devices else { return model.preferredInputDeviceUID }
-        return MicrophoneOrder.choice(order: model.inputDeviceOrder.map(\.uid), connected: devices)
+        return MicrophoneOrder.choice(order: model.settings.inputDeviceOrder.map(\.uid), connected: devices)
     }
 
     /// Until CoreAudio answers, nothing is known to be disconnected.
@@ -194,7 +194,7 @@ struct MicrophoneOrderRows: View {
             .fixedSize()
             .axLeaf("Microphone.Menu.AddMicrophone")
         }
-        ForEach(Array(model.inputDeviceOrder.enumerated()), id: \.element.uid) { index, mic in
+        ForEach(Array(model.settings.inputDeviceOrder.enumerated()), id: \.element.uid) { index, mic in
             LabeledContent {
                 HStack(spacing: DS.Spacing.small) {
                     Button { model.moveInputDevice(mic.uid, by: -1) } label: { Image(systemName: "arrow.up") }
@@ -203,7 +203,7 @@ struct MicrophoneOrderRows: View {
                         .accessibilityLabel("Move Up")
                         .axLeaf("Microphone.Button.MoveUp.\(index)")
                     Button { model.moveInputDevice(mic.uid, by: 1) } label: { Image(systemName: "arrow.down") }
-                        .disabled(index == model.inputDeviceOrder.count - 1)
+                        .disabled(index == model.settings.inputDeviceOrder.count - 1)
                         .help("Move Down")
                         .accessibilityLabel("Move Down")
                         .axLeaf("Microphone.Button.MoveDown.\(index)")
@@ -227,7 +227,7 @@ struct MicrophoneOrderRows: View {
     }
 
     private var addable: [AudioInputDevice] {
-        (devices ?? []).filter { device in !model.inputDeviceOrder.contains { $0.uid == device.uid } }
+        (devices ?? []).filter { device in !model.settings.inputDeviceOrder.contains { $0.uid == device.uid } }
     }
 
     private func status(of mic: PreferredMicrophone) -> LocalizedStringKey? {
@@ -363,18 +363,18 @@ struct RecordingControlsSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         SettingsSection("Recording controls") {
             SettingRow("Show the recording in the menu bar",
                        description: "The time stays in the menu bar while you record, with the recording's controls in its menu.") {
-                Toggle("", isOn: $model.showRecordingStatusItem).labelsHidden()
+                Toggle("", isOn: $settings.showRecordingStatusItem).labelsHidden()
                     .accessibilityLabel("Show the recording in the menu bar")
                     .axLeaf("\(pane).Toggle.ShowRecordingStatusItem")
             }
             SettingRow("Show a floating recording pill when Parola is in the background",
                        descriptionVerbatim: String(localized: "The time and a Stop button float over other apps. Drag the pill wherever you like.")
                            + " " + String(localized: "During a recording with a live transcript, it opens as the Live Transcript panel.")) {
-                Toggle("", isOn: $model.showRecordingPill).labelsHidden()
+                Toggle("", isOn: $settings.showRecordingPill).labelsHidden()
                     .accessibilityLabel("Show a floating recording pill when Parola is in the background")
                     .axLeaf("\(pane).Toggle.ShowRecordingPill")
             }
@@ -395,7 +395,7 @@ struct MarkerLabelRows: View {
                 .disabled(!model.canAddMarkerLabel)
                 .axLeaf("\(pane).Button.AddMarkerLabel")
         }
-        ForEach(Array(model.markerLabels.indices), id: \.self) { index in
+        ForEach(Array(model.settings.markerLabels.indices), id: \.self) { index in
             LabeledContent {
                 HStack(spacing: DS.Spacing.small) {
                     Button { model.moveMarkerLabel(at: index, by: -1) } label: { Image(systemName: "arrow.up") }
@@ -404,7 +404,7 @@ struct MarkerLabelRows: View {
                         .accessibilityLabel("Move Up")
                         .axLeaf("\(pane).Button.MarkerLabelUp.\(index)")
                     Button { model.moveMarkerLabel(at: index, by: 1) } label: { Image(systemName: "arrow.down") }
-                        .disabled(index == model.markerLabels.count - 1)
+                        .disabled(index == model.settings.markerLabels.count - 1)
                         .help("Move Down")
                         .accessibilityLabel("Move Down")
                         .axLeaf("\(pane).Button.MarkerLabelDown.\(index)")
@@ -426,7 +426,7 @@ struct MarkerLabelRows: View {
 
     private func text(at index: Int) -> Binding<String> {
         Binding(
-            get: { model.markerLabels.indices.contains(index) ? model.markerLabels[index] : "" },
+            get: { model.settings.markerLabels.indices.contains(index) ? model.settings.markerLabels[index] : "" },
             set: { model.renameMarkerLabel(at: index, to: $0) }
         )
     }

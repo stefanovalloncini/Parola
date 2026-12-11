@@ -64,7 +64,7 @@ final class RecordingPill {
     private func update() {
         guard let model else { return }
         let running = model.takeIsRunning
-        let enabled = model.showRecordingPill
+        let enabled = model.settings.showRecordingPill
         let held = failure.holds(model.recording, stoppedOnItsOwn: model.takeStoppedOnItsOwn, appActive: appIsActive())
         let hidden = model.recordingPillHiddenForTake
         let callEnded = model.recording.flatMap { TakeRemote.callEnd(for: $0, in: model) } != nil

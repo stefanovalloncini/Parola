@@ -21,9 +21,9 @@ struct RecordMeetingsPane: View {
     }
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         @Bindable var detector = model.meetingDetector
-        let needed = Self.neededPermissions(appOnly: model.meetingCaptureAppOnly)
+        let needed = Self.neededPermissions(appOnly: model.settings.meetingCaptureAppOnly)
         return SettingsForm {
             SettingsSection("Permissions") {
                 PermissionRow(
@@ -55,20 +55,20 @@ struct RecordMeetingsPane: View {
                 }
                 SettingRow("Start recording automatically when a call starts",
                            description: "Parola records without asking and tells you with a notification.") {
-                    Toggle("", isOn: $model.meetingAutoRecord).labelsHidden()
+                    Toggle("", isOn: $settings.meetingAutoRecord).labelsHidden()
                         .disabled(!detector.isEnabled)
                         .axLeaf("RecordMeetings.Toggle.AutoRecord")
                 }
                 SettingRow("Stop automatically when a call ends",
                            description: "After a call ends, Parola waits 10 seconds and then finishes the recording, unless you keep it going. If the app still plays sound, Parola asks instead.") {
-                    Toggle("", isOn: $model.meetingAutoStop).labelsHidden()
+                    Toggle("", isOn: $settings.meetingAutoStop).labelsHidden()
                         .disabled(!detector.isEnabled)
                         .axLeaf("RecordMeetings.Toggle.AutoStop")
                 }
                 SettingRow("Name meetings after the calendar event",
                            description: "When a meeting recording starts, Parola names it after the event under way in your calendar. Only the events around that moment are read, and nothing leaves your Mac.") {
                     Toggle("", isOn: Binding(
-                        get: { model.meetingTitlesFromCalendar },
+                        get: { model.settings.meetingTitlesFromCalendar },
                         set: { model.setMeetingTitlesFromCalendar($0) }
                     ))
                     .labelsHidden()
@@ -78,7 +78,7 @@ struct RecordMeetingsPane: View {
                 SettingRow("Suggest speaker names from the calendar",
                            description: "When a meeting recording starts, Parola reads who is invited to the event under way and offers their names first when you name the speakers. The names are kept with the recording as suggestions, and nothing leaves your Mac.") {
                     Toggle("", isOn: Binding(
-                        get: { model.meetingSpeakersFromCalendar },
+                        get: { model.settings.meetingSpeakersFromCalendar },
                         set: { model.setMeetingSpeakersFromCalendar($0) }
                     ))
                     .labelsHidden()
@@ -90,20 +90,20 @@ struct RecordMeetingsPane: View {
                 }
                 SettingRow("Record only the meeting app's audio",
                            description: "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. Calls in a browser always record all of your Mac's audio.") {
-                    Toggle("", isOn: $model.meetingCaptureAppOnly).labelsHidden()
+                    Toggle("", isOn: $settings.meetingCaptureAppOnly).labelsHidden()
                         .axLeaf("RecordMeetings.Toggle.AppOnly")
                 }
                 SettingRow("Record my microphone in meetings",
                            description: defaultInputIsBluetooth && model.preferredInputDeviceUID == nil
                                ? "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me. Your Mac's default microphone is a Bluetooth one, and recording it can drop your headphones to phone quality for every app. If your call uses another microphone, choose it in Microphone settings."
                                : "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me.") {
-                    Toggle("", isOn: $model.meetingRecordsMicrophone).labelsHidden()
+                    Toggle("", isOn: $settings.meetingRecordsMicrophone).labelsHidden()
                         .accessibilityLabel("Record my microphone in meetings")
                         .axLeaf("RecordMeetings.Toggle.Microphone")
                 }
                 SettingRow("Show a live transcript while recording",
                            description: "Shows what's said, and who said it, while a meeting or system audio records, in Parola's window and in a floating panel. When you stop, the full transcription runs and replaces it.") {
-                    Toggle("", isOn: $model.meetingLiveTranscript).labelsHidden()
+                    Toggle("", isOn: $settings.meetingLiveTranscript).labelsHidden()
                         .accessibilityLabel("Show a live transcript while recording")
                         .axLeaf("RecordMeetings.Toggle.LiveTranscript")
                 }

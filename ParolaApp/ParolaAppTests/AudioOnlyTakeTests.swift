@@ -35,9 +35,9 @@ extension TranscriberMockSuites {
                 )
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(segments: Self.heard, log: liveLog))
                 let model = makeRecordingModel("audio-only")
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 await model.pinModel("openai_whisper-tiny")
-                model.recordingStopAction = .saveAudioOnly
+                model.settings.recordingStopAction = .saveAudioOnly
                 try await startTake(model, audio: audio)
                 #expect(model.recording?.savesAudioOnly == true)
                 #expect(model.recording?.isStreaming == false, "no live text runs")
@@ -68,7 +68,7 @@ extension TranscriberMockSuites {
                     engineID: nil, response: MockTranscriberResponse(segments: Self.heard)
                 )
                 let model = makeRecordingModel("default-stop")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 try await startTake(model, audio: audio)
                 #expect(model.recording?.savesAudioOnly == false)
 
@@ -91,15 +91,15 @@ extension TranscriberMockSuites {
                     engineID: nil, response: MockTranscriberResponse(segments: Self.heard)
                 )
                 let started = makeRecordingModel("intent-start")
-                started.useStreaming = false
-                started.recordingStopAction = .saveAudioOnly
+                started.settings.useStreaming = false
+                started.settings.recordingStopAction = .saveAudioOnly
                 try await startTake(started, audio: audio, wantsTranscript: true)
                 #expect(started.recording?.savesAudioOnly == false)
                 #expect(try await started.stopRecordingFromIntent() == "words from the model")
 
                 let stopped = makeRecordingModel("intent-stop")
-                stopped.useStreaming = false
-                stopped.recordingStopAction = .saveAudioOnly
+                stopped.settings.useStreaming = false
+                stopped.settings.recordingStopAction = .saveAudioOnly
                 try await startTake(stopped, audio: other)
                 #expect(stopped.recording?.savesAudioOnly == true)
                 #expect(try await stopped.stopRecordingFromIntent() == "words from the model")

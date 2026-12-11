@@ -100,7 +100,7 @@ extension TranscriberMockSuites {
                     mode: .test, library: makeTempLibraryURL("record-over-check"), defaultsOverride: temporaryDefaults(),
                     sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock(), fileReadDeadline: .seconds(30)
                 ))
-                model.recordingCountInSeconds = 0
+                model.settings.recordingCountInSeconds = 0
                 model.freeDiskSpaceProvider = { 50_000_000_000 }
                 model.transcribe(fileURL: wedged)
                 #expect(model.transcribeTaskRunning)

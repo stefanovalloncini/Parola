@@ -34,7 +34,10 @@ final class UserSettings {
         case dictationCancelKeyModifiers
         case dictationEditKeyCode
         case dictationEditKeyModifiers
+        case useStreaming
     }
+
+    private static let jsonEncoder = JSONEncoder()
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var changeHandler: (@MainActor (Change) -> Void)?
@@ -51,6 +54,12 @@ final class UserSettings {
     private func report(_ change: Change, differs: Bool = true) {
         guard differs else { return }
         changeHandler?(change)
+    }
+
+    private func writeJSON<T: Encodable>(_ value: T, for key: SettingKey) {
+        if let data = try? Self.jsonEncoder.encode(value) {
+            defaults.set(data, forKey: key.rawValue)
+        }
     }
 
     // MARK: - AI Services
@@ -527,5 +536,55 @@ final class UserSettings {
     var dictationModifierFlags: NSEvent.ModifierFlags {
         NSEvent.ModifierFlags(rawValue: UInt(dictationKeyModifiers))
             .intersection(.deviceIndependentFlagsMask)
+    }
+
+    // MARK: - Microphone
+
+    var useStreaming: Bool = SettingKey.useStreaming.defaultBool {
+        didSet {
+            defaults.set(useStreaming, for: .useStreaming)
+            report(.useStreaming)
+        }
+    }
+    var recordingMaxMinutes: Int = SettingKey.recordingMaxMinutes.defaultInt { didSet { defaults.set(recordingMaxMinutes, for: .recordingMaxMinutes) } }
+    var recordingCountInSeconds: Int = SettingKey.recordingCountInSeconds.defaultInt { didSet { defaults.set(recordingCountInSeconds, for: .recordingCountInSeconds) } }
+    var recordingStopActionRaw: String = SettingKey.recordingStopAction.defaultString {
+        didSet { defaults.set(recordingStopActionRaw, for: .recordingStopAction) }
+    }
+    var recordingStopAction: RecordingStopAction {
+        get { RecordingStopAction(rawValue: recordingStopActionRaw) ?? .transcribe }
+        set { recordingStopActionRaw = newValue.rawValue }
+    }
+    var autoMuteWhileRecording: Bool = SettingKey.autoMuteWhileRecording.defaultBool { didSet { defaults.set(autoMuteWhileRecording, for: .autoMuteWhileRecording) } }
+    var autoPauseMediaWhileRecording: Bool = SettingKey.autoPauseMediaWhileRecording.defaultBool { didSet { defaults.set(autoPauseMediaWhileRecording, for: .autoPauseMediaWhileRecording) } }
+    var showRecordingStatusItem: Bool = SettingKey.showRecordingStatusItem.defaultBool { didSet { defaults.set(showRecordingStatusItem, for: .showRecordingStatusItem) } }
+    var showRecordingPill: Bool = SettingKey.showRecordingPill.defaultBool { didSet { defaults.set(showRecordingPill, for: .showRecordingPill) } }
+    /// The names a marker can be given while a take records, as typed in Settings; an empty list leaves markers plain.
+    var markerLabels: [String] = [] { didSet { writeJSON(markerLabels, for: .markerLabels) } }
+    /// The microphones a take tries, first to last; empty means the system default.
+    var inputDeviceOrder: [PreferredMicrophone] = [] {
+        didSet {
+            writeJSON(inputDeviceOrder, for: .inputDeviceOrder)
+            defaults.set(inputDeviceOrder.first?.uid ?? "", for: .inputDeviceUID)
+        }
+    }
+
+    // MARK: - Record Meetings
+
+    var meetingAutoRecord: Bool = SettingKey.meetingAutoRecord.defaultBool { didSet { defaults.set(meetingAutoRecord, for: .meetingAutoRecord) } }
+    /// A call that ends quietly finishes its take after a countdown, unless the take is kept.
+    var meetingAutoStop: Bool = SettingKey.meetingAutoStop.defaultBool { didSet { defaults.set(meetingAutoStop, for: .meetingAutoStop) } }
+    var meetingCaptureAppOnly: Bool = SettingKey.meetingCaptureAppOnly.defaultBool { didSet { defaults.set(meetingCaptureAppOnly, for: .meetingCaptureAppOnly) } }
+    /// A meeting take records your microphone too, as a second track beside the Mac audio.
+    var meetingRecordsMicrophone: Bool = SettingKey.meetingRecordsMicrophone.defaultBool { didSet { defaults.set(meetingRecordsMicrophone, for: .meetingRecordsMicrophone) } }
+    /// A Mac take shows its transcript as it records and swaps in the full transcription when it stops.
+    var meetingLiveTranscript: Bool = SettingKey.meetingLiveTranscript.defaultBool { didSet { defaults.set(meetingLiveTranscript, for: .meetingLiveTranscript) } }
+    /// A meeting take is named after the calendar event under way when it starts.
+    var meetingTitlesFromCalendar: Bool = SettingKey.meetingTitlesFromCalendar.defaultBool {
+        didSet { defaults.set(meetingTitlesFromCalendar, for: .meetingTitlesFromCalendar) }
+    }
+    /// A meeting take keeps the guests of the calendar event under way as names to offer for its speakers.
+    var meetingSpeakersFromCalendar: Bool = SettingKey.meetingSpeakersFromCalendar.defaultBool {
+        didSet { defaults.set(meetingSpeakersFromCalendar, for: .meetingSpeakersFromCalendar) }
     }
 }

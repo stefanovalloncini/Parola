@@ -92,7 +92,7 @@ extension TranscriberMockSuites {
         func stopDuringCountIn() async throws {
             let model = makeRecordingModel("stage-bridge-count-in-stop")
             let server = try ParolaAutomationServer(model: model)
-            model.recordingCountInSeconds = 1
+            model.settings.recordingCountInSeconds = 1
             try armMeteredTake(model)
             let countingIn = model.recording?.isCountingIn == true
             #expect(countingIn)
@@ -280,7 +280,7 @@ extension TranscriberMockSuites {
                 #expect(refused, "no take is metering yet")
 
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["Quick note"], delayMs: 60_000))
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 await model.pinModel("openai_whisper-tiny")
                 model.startRecording(source: .microphone)
                 let metering = await waitUntil { model.recordingLevelMeter != nil }
@@ -311,7 +311,7 @@ extension TranscriberMockSuites {
                 _ = try await install.handler(
                     try install.validate(AutomationArgs(["response": response, "holdStart": .bool(true)])), context
                 )
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 await model.pinModel("openai_whisper-tiny")
 
                 model.startRecording(source: .microphone)

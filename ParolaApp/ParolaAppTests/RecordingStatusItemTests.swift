@@ -22,18 +22,18 @@ struct RecordingSurfaceSettingsTests {
     func togglesPersist() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        #expect(model.showRecordingStatusItem)
-        #expect(model.showRecordingPill)
+        #expect(model.settings.showRecordingStatusItem)
+        #expect(model.settings.showRecordingPill)
 
-        model.showRecordingStatusItem = false
-        model.showRecordingPill = false
+        model.settings.showRecordingStatusItem = false
+        model.settings.showRecordingPill = false
         #expect(defaults.object(forKey: "showRecordingStatusItem") as? Bool == false)
         #expect(defaults.object(forKey: "showRecordingPill") as? Bool == false)
 
         defaults.set(true, forKey: "showRecordingPill")
         model.reloadSettings()
-        #expect(model.showRecordingStatusItem == false)
-        #expect(model.showRecordingPill)
+        #expect(model.settings.showRecordingStatusItem == false)
+        #expect(model.settings.showRecordingPill)
     }
 
     @Test("the Microphone pane's reset turns both back on, and the bridge may set them")
@@ -44,14 +44,14 @@ struct RecordingSurfaceSettingsTests {
         }
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.showRecordingStatusItem = false
-        model.showRecordingPill = false
+        model.settings.showRecordingStatusItem = false
+        model.settings.showRecordingPill = false
 
         for key in SettingsPaneScope.microphone.defaultsKeys { defaults.removeObject(forKey: key) }
         model.reloadSettings()
 
-        #expect(model.showRecordingStatusItem)
-        #expect(model.showRecordingPill)
+        #expect(model.settings.showRecordingStatusItem)
+        #expect(model.settings.showRecordingPill)
     }
 
     @Test("Settings search finds them from the menu bar or the pill")
@@ -323,10 +323,10 @@ struct RecordingSurfaceTests {
         let resumed = await waitUntil { item.face?.lamp == .recording }
         #expect(resumed)
 
-        model.showRecordingStatusItem = false
+        model.settings.showRecordingStatusItem = false
         let hidden = await waitUntil { item.face == nil }
         #expect(hidden)
-        model.showRecordingStatusItem = true
+        model.settings.showRecordingStatusItem = true
         let back = await waitUntil { item.face != nil }
         #expect(back)
 
@@ -375,10 +375,10 @@ struct RecordingSurfaceTests {
         pill.appActiveChanged(false)
         #expect(pill.isShown)
 
-        model.showRecordingPill = false
+        model.settings.showRecordingPill = false
         let off = await waitUntil { !pill.isShown }
         #expect(off)
-        model.showRecordingPill = true
+        model.settings.showRecordingPill = true
         let on = await waitUntil { pill.isShown }
         #expect(on)
 
@@ -508,7 +508,7 @@ struct RecordingSurfaceTests {
     @Test("Stop during a count-in ends it as its own Cancel does")
     func stopEndsACountIn() {
         let model = makeRecordingModel("remote-stop-count-in")
-        model.recordingCountInSeconds = 3
+        model.settings.recordingCountInSeconds = 3
         model.startRecording(source: .microphone)
         // A Stop that fails to end the count-in would otherwise reach the microphone three seconds on.
         defer { model.cancelRecordingCountdown() }
@@ -586,9 +586,9 @@ struct RecordingSurfaceTests {
         let audio = try tempWAV("count-in-front")
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("count-in-front")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         model.takeCaptureOverride = { _ in StubSource(url: audio) }
-        model.recordingCountInSeconds = 3
+        model.settings.recordingCountInSeconds = 3
         defer { model.cancelCurrentWork() }
 
         model.startRecording(source: .microphone)
@@ -607,7 +607,7 @@ struct RecordingSurfaceTests {
         let audio = try tempWAV("tick-arming")
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("tick-arming")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         await model.pinModel("openai_whisper-tiny")
         model.takeCaptureOverride = { _ in StubSource(url: audio) }
         defer { await model.discardTake() }
@@ -688,8 +688,8 @@ struct RecordingSurfaceWiringTests {
         let pane = try source("Views/Settings/MicrophonePane")
         #expect(pane.contains("if RecordControl.primarySource(features: model.features) != nil { RecordingControlsSection(pane: \"Microphone\") }"))
         #expect(pane.contains("SettingsSection(\"Recording controls\") {"))
-        #expect(pane.contains("Toggle(\"\", isOn: $model.showRecordingStatusItem)"))
-        #expect(pane.contains("Toggle(\"\", isOn: $model.showRecordingPill)"))
+        #expect(pane.contains("Toggle(\"\", isOn: $settings.showRecordingStatusItem)"))
+        #expect(pane.contains("Toggle(\"\", isOn: $settings.showRecordingPill)"))
     }
 }
 

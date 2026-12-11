@@ -90,7 +90,7 @@ extension AppModel {
     func prepareLiveMeeting(on source: any LiveAudioSource, take: TakeContext) async {
         cancelLiveMeeting()
         if liveMeeting?.isStopping == true { liveMeeting = nil }
-        guard meetingLiveTranscript, !take.savesAudioOnly else { return }
+        guard settings.meetingLiveTranscript, !take.savesAudioOnly else { return }
         let model = liveTextModel
         if let reason = liveTextUnavailableReason(for: model) {
             updateSession(of: take.id) { $0.liveTextNote = .unavailable(reason) }

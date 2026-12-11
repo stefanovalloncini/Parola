@@ -948,7 +948,7 @@ extension TranscriberMockSuites {
 
         private func makeModel(_ label: String) async -> AppModel {
             let model = makeRecordingModel(label)
-            model.useStreaming = false
+            model.settings.useStreaming = false
             await model.pinModel(Self.pinnedModel)
             return model
         }
@@ -956,7 +956,7 @@ extension TranscriberMockSuites {
         @Test("a model made by makeModel keeps its pinned model once its scan has landed, so a live take streams")
         func pinnedModelStreams() async {
             let model = await makeModel("stage-pinned")
-            model.useStreaming = true
+            model.settings.useStreaming = true
             #expect(model.settings.selectedModel == Self.pinnedModel)
             let streams = await model.shouldUseStreamingMic()
             #expect(streams, "a live take on the pinned model goes down the streaming path, where the mock lives")
@@ -967,7 +967,7 @@ extension TranscriberMockSuites {
             MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
                 partials: ["hello"], downloadFractions: [0.5], delayMs: 5_000, gate: gate
             ))
-            model.useStreaming = true
+            model.settings.useStreaming = true
             model.startRecording(source: .microphone)
             await waitUntil { model.activeTake?.captureRequested == true }
         }
@@ -1065,7 +1065,7 @@ extension TranscriberMockSuites {
                     recordedAudio: audio
                 ))
                 let model = await makeModel("stage-live-landing")
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 let save = FetchGate()
                 model.beforeLandingSave = { await save.wait() }
                 model.startRecording(source: .microphone)
@@ -1113,7 +1113,7 @@ extension TranscriberMockSuites {
                         recordedAudio: audio
                     ))
                     let model = await makeModel("stage-live-burst-\(round)")
-                    model.useStreaming = true
+                    model.settings.useStreaming = true
                     let hosted = HostedWindow(StageLiveText(isOnScreen: true).environment(model), width: 800, height: 220)
                     defer { hosted.close() }
                     model.startRecording(source: .microphone)
@@ -1282,7 +1282,7 @@ extension TranscriberMockSuites {
                 partials: ["the", "the live", "the live words", "the live words", "the live words"],
                 delayMs: 2_000
             ))
-            model.useStreaming = true
+            model.settings.useStreaming = true
             model.startRecording(source: .microphone)
             // The take records until Stop, so a loaded run's slow start hops can take their time.
             return await waitUntil(timeoutMs: 30_000) { model.recording?.state == .recording }
@@ -1379,7 +1379,7 @@ extension TranscriberMockSuites {
                 model.inputDeviceUID = "usb"
                 model.takeInputNameLookup = { uid in uid == "usb" ? "USB Mic" : "System Default" }
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["hello"]))
-                model.useStreaming = true
+                model.settings.useStreaming = true
 
                 model.startRecording(source: .microphone)
 
@@ -1402,7 +1402,7 @@ extension TranscriberMockSuites {
                     return nil
                 }
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["hello"]))
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 var started = 0
                 for _ in 0..<starts {
                     model.startRecording(source: .microphone)
@@ -1434,7 +1434,7 @@ extension TranscriberMockSuites {
                     failure: MockTranscriberFailure(code: .transcriptionFailed, message: "the decoder gave up")
                 ))
                 let model = await makeModel("stage-live-cancel-fails")
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 model.startRecording(source: .microphone)
                 let recording = await waitUntil { model.recording?.state == .recording }
                 #expect(recording)
@@ -1621,7 +1621,7 @@ extension TranscriberMockSuites {
         func newTakeOnAFailedStageFolds() async throws {
             let model = await makeModel("stage-refold")
             model.mainSidebar.userSet(.all)
-            model.recordingCountInSeconds = 60
+            model.settings.recordingCountInSeconds = 60
             model.startRecording(source: .microphone)
             let routes = HostedWindow(ContentRoutes().modifier(TakeSidebarRelease()).environment(model))
             defer { routes.close() }
@@ -1646,7 +1646,7 @@ extension TranscriberMockSuites {
             let model = await makeModel("stage-count-in-handover")
             let capture = HeldCutShortCapture(file: audio)
             model.takeCaptureOverride = { _ in capture }
-            model.recordingCountInSeconds = 1
+            model.settings.recordingCountInSeconds = 1
             let routes = HostedWindow(ContentRoutes().environment(model))
             defer { routes.close() }
             func readers(in view: NSView) -> [NSView] {
@@ -1702,7 +1702,7 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.clear()
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["a", "b", "c"], delayMs: 1_500))
                 let model = await makeModel("stage-cancel-empty")
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 model.startRecording(source: .microphone)
                 let recording = await waitUntil(timeoutMs: 30_000) { model.recording?.state == .recording }
                 #expect(recording)
@@ -1727,7 +1727,7 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.clear()
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["the", "the live"], delayMs: 200))
                 let model = await makeModel("stage-cancel-landing")
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 model.startRecording(source: .microphone)
                 let recording = await waitUntil(timeoutMs: 30_000) { model.recording?.state == .recording }
                 #expect(recording)
@@ -1808,7 +1808,7 @@ extension TranscriberMockSuites {
             ))
             MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["the", "the live"], delayMs: 200))
             let model = await makeModel(label)
-            model.useStreaming = true
+            model.settings.useStreaming = true
             model.startRecording(source: .microphone)
             let recording = await waitUntil(timeoutMs: 30_000) { model.recording?.state == .recording }
             #expect(recording)
@@ -1872,7 +1872,7 @@ extension TranscriberMockSuites {
         @Test("the Stage's Cancel ends a count-in with no word")
         func cancelDuringCountIn() async {
             let model = await makeModel("stage-cancel-count-in")
-            model.recordingCountInSeconds = 60
+            model.settings.recordingCountInSeconds = 60
             model.startRecording(source: .microphone)
             #expect(model.recordingCountdown == 60)
             #expect(model.route == .recording)

@@ -9,9 +9,9 @@ import ParolaTestSupport
 struct CallAutoRecordTests {
     private func makeModel(_ label: String, autoRecord: Bool = true) throws -> AppModel {
         let model = makeRecordingModel("call-auto-\(label)")
-        model.useStreaming = false
-        model.meetingRecordsMicrophone = false
-        model.meetingAutoRecord = autoRecord
+        model.settings.useStreaming = false
+        model.settings.meetingRecordsMicrophone = false
+        model.settings.meetingAutoRecord = autoRecord
         model.meetingDetector.isEnabled = true
         try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
         let file = try makeTakeWAV("auto", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")

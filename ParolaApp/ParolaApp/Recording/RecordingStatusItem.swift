@@ -176,7 +176,7 @@ final class RecordingStatusItem: NSObject {
 
     /// A failure, or a take that stopped on its own, stays up as stopped when it came while Parola was in the background.
     private func update(_ model: AppModel) {
-        let enabled = model.showRecordingStatusItem
+        let enabled = model.settings.showRecordingStatusItem
         let take = model.recording
         let held = failure.holds(take, stoppedOnItsOwn: model.takeStoppedOnItsOwn, appActive: appIsActive())
         let inExtra = extra != nil && model.showMenuBarExtra
@@ -238,7 +238,7 @@ final class RecordingStatusItem: NSObject {
         let warning = model.flatMap { TakeRemote.warning(for: take, in: $0) }
         let callEnd = model.flatMap { TakeRemote.callEnd(for: take, in: $0) }
         let liveTranscriptShown = model?.liveTranscriptTakeIsOn == true ? model?.liveTranscriptPanelShown : nil
-        let pillHidden = model.map { $0.showRecordingPill && $0.recordingPillHiddenForTake } ?? false
+        let pillHidden = model.map { $0.settings.showRecordingPill && $0.recordingPillHiddenForTake } ?? false
         let micMuted = model.flatMap { $0.takeHasMicrophone ? $0.takeMicMuted : nil }
         let microphones = model.flatMap {
             $0.takeHasMicrophone

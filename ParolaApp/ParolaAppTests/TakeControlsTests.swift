@@ -93,7 +93,7 @@ extension TranscriberMockSuites {
     @Suite("Take controls", .serialized)
     struct TakeControlsTests {
         private func startScriptedTake(_ model: AppModel, _ capture: ScriptedCapture) async throws {
-            model.useStreaming = false
+            model.settings.useStreaming = false
             model.takeCaptureOverride = { _ in capture }
             model.startRecording(source: .microphone)
             let up = await waitUntil { model.liveSource != nil }
@@ -105,7 +105,7 @@ extension TranscriberMockSuites {
 
         private func startLiveTake(_ model: AppModel, _ response: MockTranscriberResponse) async {
             MockStreamingTranscriberRegistry.shared.install(response)
-            model.useStreaming = true
+            model.settings.useStreaming = true
             await model.pinModel("openai_whisper-tiny")
             model.startRecording(source: .microphone)
         }
@@ -332,7 +332,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: audio) }
             let log = SleepLog()
             let model = makeRecordingModel("take-auto-stop", clock: SleepLogClock(log: log))
-            model.recordingMaxMinutes = 2
+            model.settings.recordingMaxMinutes = 2
             let beforeTake = ContinuousClock.now
             try await startScriptedTake(model, ScriptedCapture(file: audio))
             let scheduled = await waitUntil { log.autoStops().count == 1 }
@@ -529,7 +529,7 @@ extension TranscriberMockSuites {
         @Test("Discard during a count-in ends it before any take begins")
         func discardDuringCountIn() async {
             let model = makeRecordingModel("take-discard-count-in")
-            model.recordingCountInSeconds = 60
+            model.settings.recordingCountInSeconds = 60
             model.startRecording(source: .microphone)
             #expect(model.recordingCountdown == 60)
 
@@ -646,7 +646,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "said after the count-in")])
                 let model = makeRecordingModel("take-title-count-in")
-                model.recordingCountInSeconds = 1
+                model.settings.recordingCountInSeconds = 1
                 try armMeteredTake(model)
                 let countingIn = model.recording?.isCountingIn == true
                 #expect(countingIn)
@@ -670,7 +670,7 @@ extension TranscriberMockSuites {
         @Test("a take that counted in keeps the name its count-in showed, stamped when Record was pressed")
         func countInNameIsTheTakes() async throws {
             let model = makeRecordingModel("take-count-in-name")
-            model.recordingCountInSeconds = 1
+            model.settings.recordingCountInSeconds = 1
             try armMeteredTake(model)
             let shown = try #require(model.recording)
 

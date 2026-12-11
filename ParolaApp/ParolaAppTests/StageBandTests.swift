@@ -587,7 +587,7 @@ struct StageBandVoiceOverTests {
         let audio = try tempWAV("band-voiceover")
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("band-voiceover")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         await model.pinModel("openai_whisper-tiny")
         model.voiceOverIsRunning = true
         let capture = BandLevelCapture(file: audio)
@@ -623,7 +623,7 @@ struct StageBandVoiceOverTests {
         let audio = try tempWAV("band-voiceover-pace")
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("band-voiceover-pace")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         await model.pinModel("openai_whisper-tiny")
         model.voiceOverIsRunning = true
         let capture = BandLevelCapture(file: audio)
@@ -659,7 +659,7 @@ struct StageBandVoiceOverTests {
         let audio = try tempWAV("band-no-voiceover")
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("band-no-voiceover")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         await model.pinModel("openai_whisper-tiny")
         model.voiceOverIsRunning = false
         let capture = BandLevelCapture(file: audio)

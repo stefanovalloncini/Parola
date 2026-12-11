@@ -16,9 +16,9 @@ struct CallEndTests {
     private func makeRig(_ label: String, autoStop: Bool = false, byHand: Bool = false) async throws -> Rig {
         let clock = TestClock()
         let model = makeRecordingModel("call-end-\(label)", clock: clock)
-        model.useStreaming = false
-        model.meetingRecordsMicrophone = false
-        model.meetingAutoStop = autoStop
+        model.settings.useStreaming = false
+        model.settings.meetingRecordsMicrophone = false
+        model.settings.meetingAutoStop = autoStop
         model.meetingDetector.isEnabled = true
         try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
         let file = try makeTakeWAV("call-end", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
@@ -77,9 +77,9 @@ struct CallEndTests {
     /// A model with an app-only take on a Zoom call and no microphone track.
     private func makeAppOnlyModel(_ label: String) async throws -> AppModel {
         let model = makeRecordingModel("call-end-app-only-\(label)")
-        model.useStreaming = false
-        model.meetingRecordsMicrophone = false
-        model.meetingCaptureAppOnly = true
+        model.settings.useStreaming = false
+        model.settings.meetingRecordsMicrophone = false
+        model.settings.meetingCaptureAppOnly = true
         model.meetingDetector.isEnabled = true
         try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
         let file = try makeTakeWAV("call-end", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
@@ -258,9 +258,9 @@ extension TranscriberMockSuites {
         private func makeRig(_ label: String, autoStop: Bool) async throws -> (model: AppModel, clock: TestClock) {
             let clock = TestClock()
             let model = makeRecordingModel("call-end-stop-\(label)", clock: clock)
-            model.useStreaming = false
-            model.meetingRecordsMicrophone = false
-            model.meetingAutoStop = autoStop
+            model.settings.useStreaming = false
+            model.settings.meetingRecordsMicrophone = false
+            model.settings.meetingAutoStop = autoStop
             model.meetingDetector.isEnabled = true
             try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
             let file = try makeTakeWAV("call-end", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")

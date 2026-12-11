@@ -10,7 +10,7 @@ struct TakeWriteFailureTests {
     @Test("a take whose file stops taking writes stops at once, says why, and keeps what was written")
     func writeFailureStopsTheTake() async throws {
         let model = makeRecordingModel("write-failure")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
         let file = try makeTakeWAV("write-failure", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-mic")
         let capture = WriteFailingCapture(file: file)
@@ -41,7 +41,7 @@ extension TranscriberMockSuites {
                 segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "said before the disk went away")],
                 partials: ["said"], delayMs: 200, recordedAudio: audio, writeFailure: writeFailure
             ))
-            model.useStreaming = true
+            model.settings.useStreaming = true
             await model.pinModel("openai_whisper-tiny")
             model.startRecording(source: .microphone)
         }

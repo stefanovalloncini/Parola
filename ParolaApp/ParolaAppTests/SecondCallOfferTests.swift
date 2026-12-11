@@ -13,9 +13,9 @@ extension TranscriberMockSuites {
         /// A model recording a Zoom call it was asked to record.
         private func recordingZoom(_ label: String) async throws -> AppModel {
             let model = makeRecordingModel("second-call-\(label)")
-            model.useStreaming = false
-            model.meetingRecordsMicrophone = false
-            model.meetingLiveTranscript = false
+            model.settings.useStreaming = false
+            model.settings.meetingRecordsMicrophone = false
+            model.settings.meetingLiveTranscript = false
             model.meetingDetector.isEnabled = true
             try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
             let file = try makeTakeWAV("second-call", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
@@ -60,10 +60,10 @@ extension TranscriberMockSuites {
         @Test("a meeting recorded by hand before the call began records that call, so its end neither offers nor records it again")
         func handStartedMeetingKeepsItsCall() async throws {
             let model = makeRecordingModel("second-call-by-hand")
-            model.useStreaming = false
-            model.meetingRecordsMicrophone = false
-            model.meetingLiveTranscript = false
-            model.meetingAutoRecord = true
+            model.settings.useStreaming = false
+            model.settings.meetingRecordsMicrophone = false
+            model.settings.meetingLiveTranscript = false
+            model.settings.meetingAutoRecord = true
             model.meetingDetector.isEnabled = true
             try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
             let file = try makeTakeWAV("second-call", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
@@ -81,8 +81,8 @@ extension TranscriberMockSuites {
             #expect(model.activeTake == nil || model.activeTake?.id == first)
             #expect(model.meetingDetectedApp == nil)
 
-            model.meetingAutoRecord = false
-            model.meetingCaptureAppOnly = true
+            model.settings.meetingAutoRecord = false
+            model.settings.meetingCaptureAppOnly = true
             model.startMeetingRecording(appName: "Microsoft Teams")
             await waitUntil { model.recording?.state == .recording && model.liveSource != nil }
             model.meetingDetector.simulateStart(bundleID: Self.teams, host: nil)
@@ -115,7 +115,7 @@ extension TranscriberMockSuites {
                 await installMockTranscriber(segments: [(0, 1, "hello")])
                 let model = try await recordingZoom("auto")
                 await model.pinModel("openai_whisper-tiny")
-                model.meetingAutoRecord = true
+                model.settings.meetingAutoRecord = true
                 model.meetingDetector.simulateStart(bundleID: Self.teams, host: nil)
                 let first = try #require(model.activeTake?.id)
 

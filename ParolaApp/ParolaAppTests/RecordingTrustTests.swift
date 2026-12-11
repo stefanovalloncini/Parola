@@ -132,7 +132,7 @@ extension TranscriberMockSuites {
                 filePicker: TestFilePicker(),
                 clock: clock
             ))
-            model.recordingCountInSeconds = 0
+            model.settings.recordingCountInSeconds = 0
             model.freeDiskSpaceProvider = { 50_000_000_000 }
             model.cardMetadataOperation = { _ in nil }
             return model
@@ -146,7 +146,7 @@ extension TranscriberMockSuites {
 
         /// A take's transcription held by the gate, so the test acts while it is running.
         private func transcribingTake(_ model: AppModel, wav: URL) async {
-            model.useStreaming = false
+            model.settings.useStreaming = false
             await model.pinModel("openai_whisper-tiny")
             model.installTestTake(source: .microphone, liveSource: StubSource(url: wav))
             model.stopRecordingAndTranscribe()
@@ -174,7 +174,7 @@ extension TranscriberMockSuites {
                 waitsForModelOnStop: true,
                 log: log
             ))
-            model.useStreaming = true
+            model.settings.useStreaming = true
             await model.pinModel("openai_whisper-tiny")
             model.startRecording(source: .microphone)
             await waitUntil { model.activeTake?.captureRequested == true }
@@ -391,7 +391,7 @@ extension TranscriberMockSuites {
                 ))
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
                 let model = makeModel()
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 await model.pinModel("openai_whisper-tiny")
                 model.pendingRecordingCategory = .meeting
                 model.startRecording(source: .microphone)
@@ -461,7 +461,7 @@ extension TranscriberMockSuites {
                     segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "meeting words")]
                 ))
                 let model = makeModel()
-                model.meetingCaptureAppOnly = true
+                model.settings.meetingCaptureAppOnly = true
 
                 model.startMeetingRecording(appName: "Microsoft Teams")
                 await waitUntil { model.liveSource != nil }
@@ -738,7 +738,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.audioSource) {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
                 let model = makeModel()
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 model.startRecording(source: .microphone)
                 await waitUntil { model.recordingStartedAt != nil }
                 let startedAt = try #require(model.recordingStartedAt)
@@ -1010,7 +1010,7 @@ extension TranscriberMockSuites {
                     mode: .test, library: makeTempLibraryURL("save-as"), defaultsOverride: temporaryDefaults(),
                     sideEffects: [], filePicker: picker, clock: ContinuousClock()
                 ))
-                model.recordingCountInSeconds = 0
+                model.settings.recordingCountInSeconds = 0
                 model.freeDiskSpaceProvider = { 50_000_000_000 }
                 model.cardMetadataOperation = { _ in nil }
                 let (held, release) = AsyncStream<Void>.makeStream()
@@ -1447,7 +1447,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.audioSource) {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
                 let model = makeModel(libraryURL: library)
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 #expect(model.pendingRecovery != nil)
                 model.startRecording(source: .microphone)
                 await waitUntil { model.liveSource != nil }
@@ -1654,7 +1654,7 @@ extension TranscriberMockSuites {
         private func capturingTake(_ fixture: URL) async -> AppModel {
             await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
             let model = makeModel()
-            model.useStreaming = false
+            model.settings.useStreaming = false
             model.startRecording(source: .microphone)
             await waitUntil { model.takeInProgress }
             return model
@@ -1819,8 +1819,8 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.audioSource) {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
                 let model = makeModel()
-                model.useStreaming = false
-                model.recordingCountInSeconds = 1
+                model.settings.useStreaming = false
+                model.settings.recordingCountInSeconds = 1
                 model.startRecording(source: .microphone)
                 #expect(model.recordingCountdown != nil)
 

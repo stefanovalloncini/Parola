@@ -64,7 +64,7 @@ struct TakeLivePreviewTests {
     func previewRule() async {
         let model = makeRecordingModel("preview-rule")
         await model.awaitModelListRefresh()
-        model.useStreaming = true
+        model.settings.useStreaming = true
         model.settings.selectedModel = parakeet
         #expect(model.micTakePreviewModel(savesAudioOnly: false) == nil, "test mode has no Parakeet on this Mac")
 
@@ -76,9 +76,9 @@ struct TakeLivePreviewTests {
         model.settings.selectedLanguage = "ja"
         #expect(model.micTakePreviewModel(savesAudioOnly: false) == nil)
         model.settings.selectedLanguage = nil
-        model.useStreaming = false
+        model.settings.useStreaming = false
         #expect(model.micTakePreviewModel(savesAudioOnly: false) == nil)
-        model.useStreaming = true
+        model.settings.useStreaming = true
         await model.pinModel("openai_whisper-tiny")
         #expect(model.micTakePreviewModel(savesAudioOnly: false) == nil)
     }
@@ -96,7 +96,7 @@ extension TranscriberMockSuites {
         private func startPreviewTake(_ model: AppModel, session: ScriptedPreviewSession) async throws -> TeeCapture {
             await model.awaitModelListRefresh()
             model.settings.selectedModel = parakeet
-            model.useStreaming = true
+            model.settings.useStreaming = true
             model.liveTranscriberOverride = { _ in session }
             try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
             let file = try makeTakeWAV("preview", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-mic")

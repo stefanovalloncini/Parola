@@ -41,7 +41,7 @@ struct TakeMicMuteTests {
     @Test("Stop unmutes a muted take as it starts to finish")
     func stopUnmutes() async throws {
         let model = makeRecordingModel("mute-stop")
-        model.recordingStopAction = .saveAudioOnly
+        model.settings.recordingStopAction = .saveAudioOnly
         try await startMeteredTake(model)
         model.setTakeMicMuted(true)
 
@@ -55,7 +55,7 @@ struct TakeMicMuteTests {
     @Test("a meeting with no microphone track offers no mute; one that records your microphone does, and draws your lane flat")
     func meetingMicDecidesTheMute() async throws {
         let plain = makeRecordingModel("mute-no-mic")
-        plain.meetingRecordsMicrophone = false
+        plain.settings.meetingRecordsMicrophone = false
         try await startMeteredTake(plain, source: .systemAudio)
         #expect(!plain.takeHasMicrophone)
         #expect(!plain.setTakeMicMuted(true))

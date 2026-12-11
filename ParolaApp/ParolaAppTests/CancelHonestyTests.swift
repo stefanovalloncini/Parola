@@ -176,7 +176,7 @@ struct CancelHonestyTests {
     func startingTakeIsCancelled() async throws {
         let (model, server, context, command) = try takeRig("cancel-honesty-starting")
         let capture = HeldStartCapture()
-        model.useStreaming = false
+        model.settings.useStreaming = false
         model.takeCaptureOverride = { _ in capture }
         model.startRecording(source: .microphone)
         let starting = await waitUntil { model.activeTake?.captureRequested == true }

@@ -233,7 +233,7 @@ struct SettingsCopyTests {
 
         let model = makeModel("settings-copy-meetings")
         for appOnly in [false, true] {
-            model.meetingCaptureAppOnly = appOnly
+            model.settings.meetingCaptureAppOnly = appOnly
             let pane = elements(RecordMeetingsPane(), model: model)
             let words = pane.flatMap(\.words)
             let notNeededTexts = pane.filter { $0.role == NSAccessibility.Role.staticText.rawValue && $0.words == ["Not needed"] }

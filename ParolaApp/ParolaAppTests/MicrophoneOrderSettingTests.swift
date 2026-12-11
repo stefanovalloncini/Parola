@@ -21,7 +21,7 @@ struct MicrophoneOrderSettingTests {
     }
 
     private func uids(_ model: AppModel) -> [String] {
-        model.inputDeviceOrder.map(\.uid)
+        model.settings.inputDeviceOrder.map(\.uid)
     }
 
     @Test("a saved single microphone becomes a one-item list")
@@ -29,7 +29,7 @@ struct MicrophoneOrderSettingTests {
         let defaults = temporaryDefaults()
         defaults.set("usb", forKey: "inputDeviceUID")
         let model = makeModel(defaults)
-        #expect(model.inputDeviceOrder == [PreferredMicrophone(uid: "usb", name: "")])
+        #expect(model.settings.inputDeviceOrder == [PreferredMicrophone(uid: "usb", name: "")])
         #expect(defaults.data(forKey: "inputDeviceOrder") != nil)
     }
 
@@ -61,7 +61,7 @@ struct MicrophoneOrderSettingTests {
     ] as [([AudioInputDevice], String?)])
     func firstConnected(_ connected: [AudioInputDevice], _ expected: String?) async {
         let model = makeModel()
-        model.inputDeviceOrder = [
+        model.settings.inputDeviceOrder = [
             PreferredMicrophone(uid: "gone", name: "Old Mic"),
             PreferredMicrophone(uid: "usb", name: "Shure MV7"),
             PreferredMicrophone(uid: "built-in", name: "MacBook Pro Microphone"),
@@ -81,10 +81,10 @@ struct MicrophoneOrderSettingTests {
         #expect(uids(model) == ["c", "b", "a"])
         model.chooseInputDevice(uid: "a", name: nil)
         #expect(uids(model) == ["a", "c", "b"])
-        #expect(model.inputDeviceOrder.first?.name == "A", "a pick without a name keeps the one remembered")
+        #expect(model.settings.inputDeviceOrder.first?.name == "A", "a pick without a name keeps the one remembered")
         #expect(defaults.string(forKey: "inputDeviceUID") == "a", "older builds read the first choice")
         model.chooseInputDevice(uid: "", name: nil)
-        #expect(model.inputDeviceOrder.isEmpty)
+        #expect(model.settings.inputDeviceOrder.isEmpty)
         #expect(defaults.string(forKey: "inputDeviceUID") == "")
     }
 
@@ -115,14 +115,14 @@ struct MicrophoneOrderSettingTests {
 
         defaults.set("usb", forKey: "inputDeviceUID")
         model.reloadSettings()
-        #expect(model.inputDeviceOrder == [
+        #expect(model.settings.inputDeviceOrder == [
             PreferredMicrophone(uid: "usb", name: "Shure MV7"),
             PreferredMicrophone(uid: "built-in", name: "MacBook Pro Microphone"),
         ])
 
         defaults.set("", forKey: "inputDeviceUID")
         model.reloadSettings()
-        #expect(model.inputDeviceOrder.isEmpty)
+        #expect(model.settings.inputDeviceOrder.isEmpty)
     }
 
     @Test("a remembered microphone takes the name CoreAudio gives it now")
@@ -130,14 +130,14 @@ struct MicrophoneOrderSettingTests {
         let model = makeModel()
         model.inputDeviceUID = "usb"
         model.rememberInputNames(from: [Self.builtIn, Self.usb])
-        #expect(model.inputDeviceOrder == [PreferredMicrophone(uid: "usb", name: "Shure MV7")])
+        #expect(model.settings.inputDeviceOrder == [PreferredMicrophone(uid: "usb", name: "Shure MV7")])
     }
 
     @Test("the menus check the microphone a take would use")
     func checkedInput() {
         let model = makeModel()
         #expect(model.checkedInputUID(among: [Self.builtIn, Self.usb]) == "")
-        model.inputDeviceOrder = [PreferredMicrophone(uid: "gone", name: "Old"), PreferredMicrophone(uid: "usb", name: "Shure MV7")]
+        model.settings.inputDeviceOrder = [PreferredMicrophone(uid: "gone", name: "Old"), PreferredMicrophone(uid: "usb", name: "Shure MV7")]
         #expect(model.checkedInputUID(among: [Self.builtIn, Self.usb]) == "usb")
         #expect(model.checkedInputUID(among: [Self.builtIn]) == "")
     }

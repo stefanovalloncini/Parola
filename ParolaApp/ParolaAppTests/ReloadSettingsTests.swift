@@ -16,14 +16,14 @@ struct ReloadSettingsTests {
     func reReadsChangedKeys() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        #expect(model.useStreaming == true)
+        #expect(model.settings.useStreaming == true)
 
         defaults.set(false, forKey: "useStreaming")
         defaults.set("dark", forKey: "appTheme")
         defaults.set(true, forKey: "diarize")
         model.reloadSettings()
 
-        #expect(model.useStreaming == false)
+        #expect(model.settings.useStreaming == false)
         #expect(model.settings.appTheme == "dark")
         #expect(model.settings.diarize == true)
     }
@@ -192,10 +192,10 @@ struct ReloadSettingsTests {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
 
-        model.recordingMaxMinutes = 30
-        model.recordingCountInSeconds = 3
-        model.autoMuteWhileRecording = true
-        model.autoPauseMediaWhileRecording = true
+        model.settings.recordingMaxMinutes = 30
+        model.settings.recordingCountInSeconds = 3
+        model.settings.autoMuteWhileRecording = true
+        model.settings.autoPauseMediaWhileRecording = true
 
         #expect(defaults.integer(forKey: "recordingMaxMinutes") == 30)
         #expect(defaults.integer(forKey: "recordingCountInSeconds") == 3)
@@ -207,8 +207,8 @@ struct ReloadSettingsTests {
     func reloadReadsRecordingOptions() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        #expect(model.recordingMaxMinutes == 0)
-        #expect(model.autoMuteWhileRecording == false)
+        #expect(model.settings.recordingMaxMinutes == 0)
+        #expect(model.settings.autoMuteWhileRecording == false)
 
         defaults.set(45, forKey: "recordingMaxMinutes")
         defaults.set(5, forKey: "recordingCountInSeconds")
@@ -216,10 +216,10 @@ struct ReloadSettingsTests {
         defaults.set(true, forKey: "autoPauseMediaWhileRecording")
         model.reloadSettings()
 
-        #expect(model.recordingMaxMinutes == 45)
-        #expect(model.recordingCountInSeconds == 5)
-        #expect(model.autoMuteWhileRecording == true)
-        #expect(model.autoPauseMediaWhileRecording == true)
+        #expect(model.settings.recordingMaxMinutes == 45)
+        #expect(model.settings.recordingCountInSeconds == 5)
+        #expect(model.settings.autoMuteWhileRecording == true)
+        #expect(model.settings.autoPauseMediaWhileRecording == true)
     }
 
     @Test("turning karaoke off leaves wordTimestamps as the user set it")
@@ -376,18 +376,18 @@ extension TranscriberMockSuites {
             let context = AutomationContext(model: model, server: server)
             let reset = try #require(server.lifecycleCommands().first { $0.name == "resetTestState" })
 
-            model.recordingMaxMinutes = 60
-            model.recordingCountInSeconds = 3
-            model.autoMuteWhileRecording = true
-            model.autoPauseMediaWhileRecording = true
+            model.settings.recordingMaxMinutes = 60
+            model.settings.recordingCountInSeconds = 3
+            model.settings.autoMuteWhileRecording = true
+            model.settings.autoPauseMediaWhileRecording = true
 
             _ = try await reset.handler(reset.validate(AutomationArgs([:])), context)
             withExtendedLifetime(server) {}
 
-            #expect(model.recordingMaxMinutes == 0)
-            #expect(model.recordingCountInSeconds == 0)
-            #expect(model.autoMuteWhileRecording == false)
-            #expect(model.autoPauseMediaWhileRecording == false)
+            #expect(model.settings.recordingMaxMinutes == 0)
+            #expect(model.settings.recordingCountInSeconds == 0)
+            #expect(model.settings.autoMuteWhileRecording == false)
+            #expect(model.settings.autoPauseMediaWhileRecording == false)
         }
     }
 }

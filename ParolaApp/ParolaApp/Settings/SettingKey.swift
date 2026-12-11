@@ -286,7 +286,7 @@ struct SettingDescriptor: Sendable {
 extension SettingKey {
     var descriptor: SettingDescriptor {
         switch self {
-        case .useStreaming: .bool(true, .pane(.general)) { $0.useStreaming = try $1.settingBool() }
+        case .useStreaming: .bool(true, .pane(.general)) { $0.settings.useStreaming = try $1.settingBool() }
         case .seekOnDoubleClick: .bool(false, .pane(.general)) { $0.settings.seeksOnDoubleClick = try $1.settingBool() }
         case .karaokeHighlight: .bool(true, .pane(.general)) { $0.settings.karaokeHighlight = try $1.settingBool() }
         case .generateCardMetadata: .bool(true, .pane(.general)) { $0.settings.generatesCardMetadata = try $1.settingBool() }
@@ -331,11 +331,11 @@ extension SettingKey {
             model.defaults.set(try value.settingBool(), for: .meetingDetectorEnabled)
             if model.activeSideEffects.contains(.meetingDetector) { model.meetingDetector.reloadFromDefaults() }
         }
-        case .meetingAutoRecord: .bool(false, .pane(.recordMeetings)) { $0.meetingAutoRecord = try $1.settingBool() }
-        case .meetingAutoStop: .bool(false, .pane(.recordMeetings)) { $0.meetingAutoStop = try $1.settingBool() }
+        case .meetingAutoRecord: .bool(false, .pane(.recordMeetings)) { $0.settings.meetingAutoRecord = try $1.settingBool() }
+        case .meetingAutoStop: .bool(false, .pane(.recordMeetings)) { $0.settings.meetingAutoStop = try $1.settingBool() }
         case .meetingCaptureAppOnly: .bool(false, .pane(.recordMeetings))
-        case .meetingRecordsMicrophone: .bool(true, .pane(.recordMeetings)) { $0.meetingRecordsMicrophone = try $1.settingBool() }
-        case .meetingLiveTranscript: .bool(true, .pane(.recordMeetings)) { $0.meetingLiveTranscript = try $1.settingBool() }
+        case .meetingRecordsMicrophone: .bool(true, .pane(.recordMeetings)) { $0.settings.meetingRecordsMicrophone = try $1.settingBool() }
+        case .meetingLiveTranscript: .bool(true, .pane(.recordMeetings)) { $0.settings.meetingLiveTranscript = try $1.settingBool() }
         case .meetingTitlesFromCalendar: .bool(false, .pane(.recordMeetings))
         case .meetingSpeakersFromCalendar: .bool(false, .pane(.recordMeetings))
 
@@ -404,11 +404,11 @@ extension SettingKey {
         case .recordingMaxMinutes: .int(0, .pane(.microphone))
         case .recordingCountInSeconds: .int(0, .pane(.microphone))
         case .recordingStopAction:
-            .string(RecordingStopAction.transcribe.rawValue, .pane(.microphone)) { $0.recordingStopAction = try $1.settingChoice(RecordingStopAction.self) }
+            .string(RecordingStopAction.transcribe.rawValue, .pane(.microphone)) { $0.settings.recordingStopAction = try $1.settingChoice(RecordingStopAction.self) }
         case .autoMuteWhileRecording: .bool(false, .pane(.microphone))
         case .autoPauseMediaWhileRecording: .bool(false, .pane(.microphone))
-        case .showRecordingStatusItem: .bool(true, .pane(.microphone)) { $0.showRecordingStatusItem = try $1.settingBool() }
-        case .showRecordingPill: .bool(true, .pane(.microphone)) { $0.showRecordingPill = try $1.settingBool() }
+        case .showRecordingStatusItem: .bool(true, .pane(.microphone)) { $0.settings.showRecordingStatusItem = try $1.settingBool() }
+        case .showRecordingPill: .bool(true, .pane(.microphone)) { $0.settings.showRecordingPill = try $1.settingBool() }
         case .markerLabels: .owner(.pane(.microphone), survives: true)
 
         case .liveCaptionsTranslateTarget: .string("", .pane(.liveCaptions)) { $0.settings.liveCaptionsTranslateTarget = try $1.settingString() }

@@ -825,7 +825,7 @@ extension TranscriberMockSuites {
                 mode: .test, library: makeTempLibraryURL("kot-run-\(label)"), defaultsOverride: temporaryDefaults(),
                 sideEffects: [], filePicker: TestFilePicker(), enabledFeaturesOverride: Set(ParolaFeature.allCases)
             ))
-            model.recordingCountInSeconds = 0
+            model.settings.recordingCountInSeconds = 0
             model.freeDiskSpaceProvider = { 50_000_000_000 }
             model.cardMetadataOperation = { _ in nil }
             model.settings.playSoundWhenFinished = false
@@ -882,7 +882,7 @@ extension TranscriberMockSuites {
                     segments: Self.heard, partials: ["words"], delayMs: 100, recordedAudio: wav
                 ))
                 let model = await makeModel("live-\(translating)", translating: translating)
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 model.startRecording(source: .microphone)
                 let recording = await waitUntil(timeoutMs: 30_000) { model.recording?.state == .recording }
                 try #require(recording)

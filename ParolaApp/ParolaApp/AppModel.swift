@@ -574,7 +574,6 @@ final class AppModel {
     /// `fileTranscribeFraction` weighed by the voiced audio left, which the countdown reads; the bar shows the plain one.
     var fileEtaFraction: Double?
     @ObservationIgnored var fileWorkProfile: VoicedProfile?
-    var useStreaming: Bool = SettingKey.useStreaming.defaultBool { didSet { defaults.set(useStreaming, for: .useStreaming); if !isReloadingSettings { applyDictationModelChange() } } }
     /// Test seam: when set, replaces CardMetadataService so a test never touches the shared mock LLM store.
     @ObservationIgnored var cardMetadataOperation: (@Sendable (Transcript) async -> CardMetadata?)?
     /// The last card job queued; the next one waits for it.
@@ -680,7 +679,6 @@ final class AppModel {
     var dictationsPage: DictationsPage = .history
     var dictationHistorySelection: Set<UUID> = []
     var dictationHistoryQuery = ""
-    var recordingMaxMinutes: Int = SettingKey.recordingMaxMinutes.defaultInt { didSet { defaults.set(recordingMaxMinutes, for: .recordingMaxMinutes) } }
     /// Derived from `appVisibilityMode` and never persisted: the stored key is the mode.
     var showMenuBarExtra: Bool = false
     /// Set by the app delegate at launch; nil in tests, which have no activation policy to change.
@@ -701,20 +699,6 @@ final class AppModel {
     @ObservationIgnored var refusalBeep: (@MainActor () -> Void)? = { NSSound.beep() }
     /// Whether Parola is the app in front, which a count-in needs; a test model counts as such unless its test says otherwise.
     @ObservationIgnored var appIsActive: @MainActor () -> Bool = { NSApp.isActive }
-    var recordingCountInSeconds: Int = SettingKey.recordingCountInSeconds.defaultInt { didSet { defaults.set(recordingCountInSeconds, for: .recordingCountInSeconds) } }
-    var recordingStopActionRaw: String = SettingKey.recordingStopAction.defaultString {
-        didSet { defaults.set(recordingStopActionRaw, for: .recordingStopAction) }
-    }
-    var recordingStopAction: RecordingStopAction {
-        get { RecordingStopAction(rawValue: recordingStopActionRaw) ?? .transcribe }
-        set { recordingStopActionRaw = newValue.rawValue }
-    }
-    var autoMuteWhileRecording: Bool = SettingKey.autoMuteWhileRecording.defaultBool { didSet { defaults.set(autoMuteWhileRecording, for: .autoMuteWhileRecording) } }
-    var autoPauseMediaWhileRecording: Bool = SettingKey.autoPauseMediaWhileRecording.defaultBool { didSet { defaults.set(autoPauseMediaWhileRecording, for: .autoPauseMediaWhileRecording) } }
-    var showRecordingStatusItem: Bool = SettingKey.showRecordingStatusItem.defaultBool { didSet { defaults.set(showRecordingStatusItem, for: .showRecordingStatusItem) } }
-    var showRecordingPill: Bool = SettingKey.showRecordingPill.defaultBool { didSet { defaults.set(showRecordingPill, for: .showRecordingPill) } }
-    /// The names a marker can be given while a take records, as typed in Settings; an empty list leaves markers plain.
-    var markerLabels: [String] = [] { didSet { writeJSON(markerLabels, for: .markerLabels) } }
     /// The count-in's number, mirrored from the session so the window's overlay redraws only when it moves.
     private(set) var recordingCountdown: Int?
     /// The Stage has a take on it, by the rule its page draws by: the sidebar row, Show Recording and `showStage()` all go by this. Mirrored so the sidebar redraws only when it flips.
@@ -950,17 +934,9 @@ final class AppModel {
     /// The section the inspector scrolls to once it shows; it clears the request when it has.
     var inspectorReveal: InspectorAnchor?
 
-    /// The microphones a take tries, first to last; empty means the system default.
-    var inputDeviceOrder: [PreferredMicrophone] = [] {
-        didSet {
-            writeJSON(inputDeviceOrder, for: .inputDeviceOrder)
-            defaults.set(inputDeviceUID, for: .inputDeviceUID)
-        }
-    }
-
     /// The first choice, kept under its old key as well, which older builds read; setting it puts that microphone first.
     var inputDeviceUID: String {
-        get { inputDeviceOrder.first?.uid ?? "" }
+        get { settings.inputDeviceOrder.first?.uid ?? "" }
         set { chooseInputDevice(uid: newValue, name: nil) }
     }
 
@@ -1452,7 +1428,7 @@ final class AppModel {
         self.settings.dictationCleanupPromptID = defaults.string(.dictationCleanupPromptID)
         self.settings.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)
         self.transcriptDisplayModeRaw = defaults.string(.transcriptDisplayMode)
-        self.useStreaming = defaults.bool(.useStreaming)
+        self.settings.useStreaming = defaults.bool(.useStreaming)
         self.settings.wordTimestamps = defaults.bool(.wordTimestamps)
         self.settings.karaokeHighlight = defaults.bool(.karaokeHighlight)
         self.settings.seeksOnDoubleClick = defaults.bool(.seekOnDoubleClick)
@@ -1482,13 +1458,13 @@ final class AppModel {
         self.settings.customSummaryPrompt = defaults.string(.customSummaryPrompt)
         self.summaryOptions = readJSON(SummaryOptions.self, for: .summaryOptions) ?? .default
         self.autostartSummary = defaults.bool(.autostartSummary)
-        self.meetingAutoRecord = defaults.bool(.meetingAutoRecord)
-        self.meetingAutoStop = defaults.bool(.meetingAutoStop)
-        self.meetingCaptureAppOnly = defaults.bool(.meetingCaptureAppOnly)
-        self.meetingRecordsMicrophone = defaults.bool(.meetingRecordsMicrophone)
-        self.meetingLiveTranscript = defaults.bool(.meetingLiveTranscript)
-        self.meetingTitlesFromCalendar = defaults.bool(.meetingTitlesFromCalendar)
-        self.meetingSpeakersFromCalendar = defaults.bool(.meetingSpeakersFromCalendar)
+        self.settings.meetingAutoRecord = defaults.bool(.meetingAutoRecord)
+        self.settings.meetingAutoStop = defaults.bool(.meetingAutoStop)
+        self.settings.meetingCaptureAppOnly = defaults.bool(.meetingCaptureAppOnly)
+        self.settings.meetingRecordsMicrophone = defaults.bool(.meetingRecordsMicrophone)
+        self.settings.meetingLiveTranscript = defaults.bool(.meetingLiveTranscript)
+        self.settings.meetingTitlesFromCalendar = defaults.bool(.meetingTitlesFromCalendar)
+        self.settings.meetingSpeakersFromCalendar = defaults.bool(.meetingSpeakersFromCalendar)
         self.liveTranscriptPanelClosed = defaults.bool(.liveTranscriptPanelClosed)
         self.liveTranscriptKeepOnTop = defaults.bool(.liveTranscriptKeepOnTop)
         self.scratchpadKeepOnTop = defaults.bool(.scratchpadKeepOnTop)
@@ -1561,7 +1537,7 @@ final class AppModel {
         self.settings.dictationHistoryEnabled = defaults.bool(.dictationHistoryEnabled)
         self.settings.dictationHistoryRetentionRaw = defaults.string(.dictationHistoryRetentionRaw)
         self.settings.dictationHistoryKeepsAudio = defaults.bool(.dictationHistoryKeepsAudio)
-        self.recordingMaxMinutes = defaults.int(.recordingMaxMinutes)
+        self.settings.recordingMaxMinutes = defaults.int(.recordingMaxMinutes)
         let visibility = AppModel.storedVisibilityMode(in: defaults)
         defaults.set(visibility.rawValue, for: .appVisibilityMode)
         // The old toggle has had its say; leaving it behind would let it out-vote a later reset.
@@ -1574,14 +1550,14 @@ final class AppModel {
         self.settings.duplicateImportPolicyRaw = defaults.string(.duplicateImportPolicy)
         self.settings.severalFilesPolicyRaw = defaults.string(.severalFilesPolicy)
         self.settings.removesTranscribedAudio = defaults.bool(.removesTranscribedAudio)
-        self.recordingCountInSeconds = defaults.int(.recordingCountInSeconds)
-        self.recordingStopActionRaw = defaults.string(.recordingStopAction)
-        self.autoMuteWhileRecording = defaults.bool(.autoMuteWhileRecording)
-        self.autoPauseMediaWhileRecording = defaults.bool(.autoPauseMediaWhileRecording)
-        self.showRecordingStatusItem = defaults.bool(.showRecordingStatusItem)
-        self.showRecordingPill = defaults.bool(.showRecordingPill)
-        self.markerLabels = readJSON([String].self, for: .markerLabels) ?? MarkerLabels.defaults()
-        self.inputDeviceOrder = Self.inputOrder(
+        self.settings.recordingCountInSeconds = defaults.int(.recordingCountInSeconds)
+        self.settings.recordingStopActionRaw = defaults.string(.recordingStopAction)
+        self.settings.autoMuteWhileRecording = defaults.bool(.autoMuteWhileRecording)
+        self.settings.autoPauseMediaWhileRecording = defaults.bool(.autoPauseMediaWhileRecording)
+        self.settings.showRecordingStatusItem = defaults.bool(.showRecordingStatusItem)
+        self.settings.showRecordingPill = defaults.bool(.showRecordingPill)
+        self.settings.markerLabels = readJSON([String].self, for: .markerLabels) ?? MarkerLabels.defaults()
+        self.settings.inputDeviceOrder = Self.inputOrder(
             saved: readJSON([PreferredMicrophone].self, for: .inputDeviceOrder) ?? [], firstUID: defaults.string(.inputDeviceUID)
         )
         self.settings.selectedModel = defaults.string(forKey: SettingKey.selectedModel.rawValue) ?? ModelCatalog.defaultModelID()
@@ -1676,6 +1652,8 @@ final class AppModel {
             if !isReloadingSettings { restartDictation() }
         case .dictationEditKeyModifiers:
             if !isReloadingSettings { restartDictation() }
+        case .useStreaming:
+            if !isReloadingSettings { applyDictationModelChange() }
         }
     }
 
@@ -1951,22 +1929,6 @@ final class AppModel {
     @ObservationIgnored var batchRunOutcomes: [BatchJob.ID: Bool] = [:]
     /// The newest call in progress, for the Record menu and the menu bar; it outlives the alert `meetingDetectedApp` raises, and goes with the call.
     var detectedMeetingAppName: String?
-    var meetingAutoRecord: Bool = SettingKey.meetingAutoRecord.defaultBool { didSet { defaults.set(meetingAutoRecord, for: .meetingAutoRecord) } }
-    /// A call that ends quietly finishes its take after a countdown, unless the take is kept.
-    var meetingAutoStop: Bool = SettingKey.meetingAutoStop.defaultBool { didSet { defaults.set(meetingAutoStop, for: .meetingAutoStop) } }
-    var meetingCaptureAppOnly: Bool = SettingKey.meetingCaptureAppOnly.defaultBool { didSet { defaults.set(meetingCaptureAppOnly, for: .meetingCaptureAppOnly) } }
-    /// A meeting take records your microphone too, as a second track beside the Mac audio.
-    var meetingRecordsMicrophone: Bool = SettingKey.meetingRecordsMicrophone.defaultBool { didSet { defaults.set(meetingRecordsMicrophone, for: .meetingRecordsMicrophone) } }
-    /// A Mac take shows its transcript as it records and swaps in the full transcription when it stops.
-    var meetingLiveTranscript: Bool = SettingKey.meetingLiveTranscript.defaultBool { didSet { defaults.set(meetingLiveTranscript, for: .meetingLiveTranscript) } }
-    /// A meeting take is named after the calendar event under way when it starts.
-    var meetingTitlesFromCalendar: Bool = SettingKey.meetingTitlesFromCalendar.defaultBool {
-        didSet { defaults.set(meetingTitlesFromCalendar, for: .meetingTitlesFromCalendar) }
-    }
-    /// A meeting take keeps the guests of the calendar event under way as names to offer for its speakers.
-    var meetingSpeakersFromCalendar: Bool = SettingKey.meetingSpeakersFromCalendar.defaultBool {
-        didSet { defaults.set(meetingSpeakersFromCalendar, for: .meetingSpeakersFromCalendar) }
-    }
     /// Why the calendar switch went back off; shown under it until it is turned on again.
     var calendarAccessNote: String?
     /// A test launch never reaches the real calendar.
@@ -2451,8 +2413,8 @@ final class AppModel {
 
     func mediaSessionConfig(allowMute: Bool) -> MediaSessionConfig {
         MediaSessionConfig(
-            muteSystemAudio: allowMute && autoMuteWhileRecording,
-            pausePlayback: autoPauseMediaWhileRecording
+            muteSystemAudio: allowMute && settings.autoMuteWhileRecording,
+            pausePlayback: settings.autoPauseMediaWhileRecording
         )
     }
 
@@ -4594,7 +4556,7 @@ final class AppModel {
         meetingDetectedApp = nil
         readAloud.yieldNow(to: .take)
         let diskCheck = startDiskSpaceCheck()
-        let countIn = max(0, recordingCountInSeconds)
+        let countIn = max(0, settings.recordingCountInSeconds)
         // The count-in shows only in a main window Parola has in front; anywhere else it would delay the take unseen.
         let overlayVisible = appIsActive() && mainWindowShowsOverlay
         let request = TakeRequest(
@@ -4605,7 +4567,7 @@ final class AppModel {
             startedAsMeeting: source == .systemAudio && (pendingMeetingRecording || pendingCallApp != nil),
             autoStartedFor: source == .systemAudio ? pendingAutoRecordCall : nil,
             folderID: libraryFolders.resolved(folderID),
-            savesAudioOnly: !wantsTranscript && recordingStopAction == .saveAudioOnly
+            savesAudioOnly: !wantsTranscript && settings.recordingStopAction == .saveAudioOnly
         )
         forgetTakeRequest()
         if countIn > 0, overlayVisible {
@@ -4803,7 +4765,7 @@ final class AppModel {
     }
 
     private var streamsMicTakes: Bool {
-        useStreaming && ModelCatalog.canStream(id: settings.selectedModel, for: .take)
+        settings.useStreaming && ModelCatalog.canStream(id: settings.selectedModel, for: .take)
     }
 
     /// A take from its count-in until its capture has wound down: arming, recording, paused or finishing.
@@ -5180,7 +5142,7 @@ final class AppModel {
 
     private func scheduleRecordingAutoStop(for take: TakeContext) {
         cancelRecordingAutoStop()
-        let limit = recordingMaxMinutes
+        let limit = settings.recordingMaxMinutes
         guard limit > 0 else { return }
         recordingAutoStop = AutoStopBudget(takeID: take.id, remaining: .seconds(limit * 60))
         runRecordingAutoStop()

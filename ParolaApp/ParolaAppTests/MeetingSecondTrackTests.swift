@@ -159,7 +159,7 @@ extension TranscriberMockSuites {
                 sideEffects: [],
                 filePicker: TestFilePicker()
             ))
-            model.recordingCountInSeconds = 0
+            model.settings.recordingCountInSeconds = 0
             model.freeDiskSpaceProvider = { 50_000_000_000 }
             model.cardMetadataOperation = { _ in nil }
             return model
@@ -202,7 +202,7 @@ extension TranscriberMockSuites {
         ) async throws {
             // The launch's model scan swaps a model that isn't installed for the default, which needn't be Whisper.
             await model.awaitModelListRefresh()
-            model.useStreaming = false
+            model.settings.useStreaming = false
             model.settings.selectedModel = "openai_whisper-tiny"
             model.takeCaptureOverride = { _ in capture ?? mac }
             model.micTrackCaptureOverride = micOverride ?? { mic }
@@ -267,7 +267,7 @@ extension TranscriberMockSuites {
                 await plain.discardTake()
 
                 let off = makeModel()
-                off.meetingRecordsMicrophone = false
+                off.settings.meetingRecordsMicrophone = false
                 let offFiles = try meetingFiles(off)
                 try await startMeeting(off, mac: ScriptedTrack(file: offFiles.mac), mic: nil, micOverride: counting)
                 await settle()
@@ -917,9 +917,9 @@ extension TranscriberMockSuites {
                 let files = try meetingFiles(model)
                 let mac = ScriptedTrack(file: files.mac)
                 await model.awaitModelListRefresh()
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 model.settings.selectedModel = "openai_whisper-tiny"
-                model.meetingRecordsMicrophone = false
+                model.settings.meetingRecordsMicrophone = false
                 model.takeCaptureOverride = { _ in mac }
                 model.startRecording(source: .systemAudio)
                 let up = await waitUntil { model.liveSource != nil }
@@ -1260,7 +1260,7 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.clear()
                 let model = makeModel()
                 let files = try meetingFiles(model)
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 model.takeCaptureOverride = { _ in ScriptedTrack(file: files.mac) }
                 model.pendingRecordingCategory = .meeting
                 model.startRecording(source: .systemAudio)
@@ -1913,7 +1913,7 @@ extension TranscriberMockSuites {
                 let files = try meetingFiles(model)
                 let mac = ScriptedTrack(file: files.mac, holdsInFlightRead: true)
                 let mic = ScriptedTrack(file: files.mic)
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 model.takeCaptureOverride = { _ in mac }
                 model.micTrackCaptureOverride = { mic }
                 model.pendingRecordingCategory = .meeting
@@ -2353,18 +2353,18 @@ extension TranscriberMockSuites {
         func micSettingStartsOn() {
             let defaults = temporaryDefaults()
             let model = makeModel(defaults: defaults)
-            #expect(model.meetingRecordsMicrophone)
+            #expect(model.settings.meetingRecordsMicrophone)
 
-            model.meetingRecordsMicrophone = false
+            model.settings.meetingRecordsMicrophone = false
             #expect(defaults.object(forKey: "meetingRecordsMicrophone") as? Bool == false)
             model.reloadSettings()
-            #expect(!model.meetingRecordsMicrophone)
+            #expect(!model.settings.meetingRecordsMicrophone)
 
             #expect(SettingsPaneScope.recordMeetings.defaultsKeys.contains("meetingRecordsMicrophone"))
             #expect(ParolaAutomationServer.writableSettingKeys.contains("meetingRecordsMicrophone"))
             for key in SettingsPaneScope.recordMeetings.defaultsKeys { defaults.removeObject(forKey: key) }
             model.reloadSettings()
-            #expect(model.meetingRecordsMicrophone)
+            #expect(model.settings.meetingRecordsMicrophone)
             #expect(SettingsSidebarCatalog.matches(route: .recordMeetings, query: "microphone"))
         }
 
@@ -2720,7 +2720,7 @@ extension TranscriberMockSuites.MeetingSecondTrackTests {
         let files = try meetingFiles(model)
         let tap = ScriptedAppTap(track: ScriptedTrack(file: files.mac))
         let mic = withMic ? ScriptedTrack(file: files.mic) : nil
-        if !withMic { model.meetingRecordsMicrophone = false }
+        if !withMic { model.settings.meetingRecordsMicrophone = false }
         try await startMeeting(model, mac: tap.track, mic: mic, capture: tap)
         if withMic {
             let micUp = await waitForMicTrack(model)
@@ -2777,9 +2777,9 @@ extension TranscriberMockSuites.MeetingSecondTrackTests {
             let files = try meetingFiles(model)
             let tap = ScriptedAppTap(track: ScriptedTrack(file: files.mac))
             await model.awaitModelListRefresh()
-            model.useStreaming = false
+            model.settings.useStreaming = false
             model.settings.selectedModel = "openai_whisper-tiny"
-            model.meetingRecordsMicrophone = false
+            model.settings.meetingRecordsMicrophone = false
             model.takeCaptureOverride = { _ in tap }
             model.startRecording(source: .systemAudio)
             let up = await waitUntil { model.liveSource != nil }
@@ -2870,11 +2870,11 @@ extension TranscriberMockSuites.MeetingSecondTrackTests {
             model.takeAppProcessObjects = { _ in [] }
             model.takeAppIsRunningOutput = { _ in false }
             model.pendingCaptureBundleIDs = [Self.appID]
-            model.meetingRecordsMicrophone = false
+            model.settings.meetingRecordsMicrophone = false
             let files = try meetingFiles(model)
             let tap = ScriptedAppTap(track: ScriptedTrack(file: files.mac, holdsStart: true))
             await model.awaitModelListRefresh()
-            model.useStreaming = false
+            model.settings.useStreaming = false
             model.settings.selectedModel = "openai_whisper-tiny"
             model.takeCaptureOverride = { _ in tap }
             model.pendingRecordingCategory = .meeting

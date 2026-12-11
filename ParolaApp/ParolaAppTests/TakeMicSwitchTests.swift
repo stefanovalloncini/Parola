@@ -58,7 +58,7 @@ struct TakeMicSwitchTests {
         model.takeInputNameLookup = { uid in uid == "usb" ? Self.usb.name : Self.builtIn.name }
         try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
         let capture = SwitchingCapture(file: try makeTakeWAV(label, in: model.inflightRecordingsURL, prefix: "parola-mic"), outcomes: outcomes)
-        model.useStreaming = false
+        model.settings.useStreaming = false
         model.takeCaptureOverride = { _ in capture }
         model.startRecording(source: .microphone)
         let up = await waitUntil { model.recording?.state == .recording && model.liveSource != nil && model.recording?.device != nil }
@@ -150,7 +150,7 @@ struct TakeMicSwitchTests {
     @Test("a mic take whose new and old microphones both fail stops as one whose microphone stopped, and keeps its file")
     func bothFailingStopsAMicTake() async throws {
         let (model, capture) = try await micTake("switch-both", outcomes: [.stopped])
-        model.recordingStopAction = .saveAudioOnly
+        model.settings.recordingStopAction = .saveAudioOnly
 
         model.switchTakeMicrophone(to: "usb", name: "USB Mic")
         await waitUntil { model.takeStopReason != nil }
@@ -273,7 +273,7 @@ struct TakeMicSwitchTests {
     @Test("a take with no microphone has no menu and nothing to switch")
     func noMicrophoneNoMenu() async throws {
         let model = makeRecordingModel("switch-no-mic")
-        model.meetingRecordsMicrophone = false
+        model.settings.meetingRecordsMicrophone = false
         try await startMeteredTake(model, source: .systemAudio)
         #expect(!model.takeHasMicrophone)
         #expect(!model.takeCanSwitchMicrophone)

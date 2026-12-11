@@ -56,7 +56,7 @@ enum RecordModesMenu {
 
     /// The name of the microphone a take would use now: the first connected one in the order, else the system's.
     static func inputName(for model: AppModel) -> String? {
-        MicrophoneOrder.device(order: model.inputDeviceOrder.map(\.uid), connected: model.inputDevicesLookup())?.name
+        MicrophoneOrder.device(order: model.settings.inputDeviceOrder.map(\.uid), connected: model.inputDevicesLookup())?.name
     }
 
     /// Built each time it opens, so its rows read the take, the detected call and the microphone as they stand.

@@ -309,8 +309,8 @@ struct MenuBarMeetingCueTests {
 
     private func makeModel(_ label: String) -> AppModel {
         let model = makeRecordingModel("menubar-cue-\(label)")
-        model.useStreaming = false
-        model.meetingRecordsMicrophone = false
+        model.settings.useStreaming = false
+        model.settings.meetingRecordsMicrophone = false
         model.takeCaptureOverride = { _ in StubSource(url: URL(fileURLWithPath: "/dev/null")) }
         model.showMenuBarExtra = true
         model.meetingDetector.isEnabled = true

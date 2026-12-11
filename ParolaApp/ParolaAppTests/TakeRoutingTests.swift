@@ -169,7 +169,7 @@ struct TakeRoutingTests {
     @Test("a count-in shows the Stage from its first number")
     func countInShowsTheStage() {
         let model = makeModel()
-        model.recordingCountInSeconds = 60
+        model.settings.recordingCountInSeconds = 60
         model.startRecording(source: .microphone)
         #expect(model.recordingCountdown == 60)
         #expect(model.route == .recording)
@@ -184,9 +184,9 @@ struct TakeRoutingTests {
         defer { try? FileManager.default.removeItem(at: file) }
         let capture = HeldStartCapture(file: file)
         let model = makeModel()
-        model.useStreaming = false
+        model.settings.useStreaming = false
         model.takeCaptureOverride = { _ in capture }
-        model.recordingCountInSeconds = 1
+        model.settings.recordingCountInSeconds = 1
         model.startRecording(source: .microphone)
         #expect(model.route == .recording)
 
@@ -218,7 +218,7 @@ struct TakeRoutingTests {
     @Test("a reset ends a count-in along with everything else")
     func resetEndsACountIn() {
         let model = makeModel()
-        model.recordingCountInSeconds = 60
+        model.settings.recordingCountInSeconds = 60
         model.startRecording(source: .microphone)
         #expect(model.takeIsRunning)
 
@@ -481,7 +481,7 @@ struct TakeRoutingTests {
         defer { try? FileManager.default.removeItem(at: file) }
         let capture = HeldStartCapture(file: file)
         let model = makeModel()
-        model.useStreaming = false
+        model.settings.useStreaming = false
         model.takeCaptureOverride = { _ in capture }
         model.startRecording(source: .microphone)
         let starting = await waitUntil { model.activeTake?.captureRequested == true }
@@ -516,7 +516,7 @@ struct TakeRoutingTests {
     @Test("a take started from anywhere but the meeting prompt takes the prompt down, so its Record can't start a second take later")
     func takeStartTakesThePromptDown() async {
         let model = makeRecordingModel("meeting-prompt-take-start")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         model.takeCaptureOverride = { _ in StubSource(url: URL(fileURLWithPath: "/dev/null")) }
         model.meetingDetector.isEnabled = true
         model.meetingDetector.fire(appName: "Acme Conference")
@@ -866,7 +866,7 @@ extension TranscriberMockSuites {
                 recordAndStop(model, audio: older, seconds: 2)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
-                model.recordingCountInSeconds = 3
+                model.settings.recordingCountInSeconds = 3
                 model.startRecording(source: .microphone)
                 let newer = try #require(model.recording?.takeID)
 
@@ -907,7 +907,7 @@ extension TranscriberMockSuites {
                 recordAndStop(model, audio: older, seconds: 2)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
-                model.recordingCountInSeconds = 3
+                model.settings.recordingCountInSeconds = 3
                 model.startRecording(source: .microphone)
                 let newer = try #require(model.recording?.takeID)
 
@@ -1064,7 +1064,7 @@ extension TranscriberMockSuites {
             let gate = FetchGate()
             let downloading = await holdDownload(model, until: gate)
             #expect(downloading)
-            model.useStreaming = false
+            model.settings.useStreaming = false
             model.takeCaptureOverride = { _ in StubSource(url: URL(fileURLWithPath: "/dev/null")) }
 
             model.toggleMicRecording()
@@ -1150,7 +1150,7 @@ extension TranscriberMockSuites {
                 let gate = FetchGate()
                 let downloading = await holdDownload(model, until: gate)
                 #expect(downloading)
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 await model.pinModel("openai_whisper-tiny")
                 model.startRecording(source: .microphone)
                 let recording = await waitUntil { model.recording?.state == .recording }

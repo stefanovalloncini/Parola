@@ -31,7 +31,7 @@ struct ScratchpadRecordTests {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("scratchpad-record"))
         model.settings.dictationPerAppOverridesJSON = "{}"
         model.settings.dictationModelRaw = "openai_whisper-tiny"
-        model.useStreaming = false
+        model.settings.useStreaming = false
         let scratchpad = ScratchpadController(autosaveName: nil)
         scratchpad.pasteboard = NSPasteboard(name: NSPasteboard.Name("app.parola.test.scratchpad.\(UUID().uuidString)"))
         scratchpad.model = model

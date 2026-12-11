@@ -117,8 +117,8 @@ struct GeneralPane: View {
                 }
                 if Self.showsStreamMicrophoneRow(features: model.features) {
                     SettingRow("Stream microphone in real time",
-                               descriptionVerbatim: Self.streamDescription(recordingStopAction: model.recordingStopAction)) {
-                        Toggle("", isOn: $model.useStreaming).labelsHidden()
+                               descriptionVerbatim: Self.streamDescription(recordingStopAction: model.settings.recordingStopAction)) {
+                        Toggle("", isOn: $settings.useStreaming).labelsHidden()
                             .axLeaf("General.Toggle.UseStreaming")
                     }
                 }

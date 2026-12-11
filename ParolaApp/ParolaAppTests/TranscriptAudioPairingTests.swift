@@ -207,9 +207,9 @@ extension TranscriberMockSuites {
                 await MockTranscriberRegistry.shared.install(engineID: nil, response: heldMock(gate))
 
                 let model = makeModel()
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 await model.pinModel("openai_whisper-tiny")
-                model.recordingCountInSeconds = 0
+                model.settings.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
                 let recording = await waitUntil { model.takeInProgress }

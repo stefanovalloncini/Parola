@@ -289,7 +289,7 @@ struct SessionCapsuleHostedTests {
         let audio = try makeTakeWAV("capsule-cancel", seconds: 0.1, prefix: "parola-test")
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("capsule-cancel")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         await model.pinModel("openai_whisper-tiny")
         model.takeCaptureOverride = { _ in StubSource(url: audio) }
         defer { model.cancelCurrentWork() }
@@ -478,7 +478,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "stopped from the toolbar")])
                 let model = makeRecordingModel("capsule-stop")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -1))
 
                 TakeRemote.stopOrCancel(model, cancels: false)
@@ -914,7 +914,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "saved before the window went")])
                 let model = makeRecordingModel("close-save")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -1))
                 var closedWhileRunning: Bool?
 
@@ -936,7 +936,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "kept after all")])
                 let model = makeRecordingModel("close-stops-itself")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let window = closableWindow()
                 defer { window.close() }
                 model.mainWindow = window
@@ -972,7 +972,7 @@ extension TranscriberMockSuites {
             }
             try await withMocksCleared(.transcriber) {
                 let model = makeRecordingModel("close-new-take")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let window = closableWindow()
                 defer { window.close() }
                 model.mainWindow = window
@@ -1014,7 +1014,7 @@ extension TranscriberMockSuites {
             let audio = try makeTakeWAV("close-count-in", seconds: 1)
             defer { try? FileManager.default.removeItem(at: audio) }
             let model = makeRecordingModel("close-count-in")
-            model.useStreaming = false
+            model.settings.useStreaming = false
             await model.pinModel("openai_whisper-tiny")
             model.takeCaptureOverride = { _ in StubSource(url: audio) }
             defer { await model.discardTake() }
@@ -1030,14 +1030,14 @@ extension TranscriberMockSuites {
                     askedAbout.append(take.takeID)
                     guard askedAbout.count == 1 else { return .keepRecording }
                     model.cancelRecordingCountdown()
-                    model.recordingCountInSeconds = 0
+                    model.settings.recordingCountInSeconds = 0
                     model.startRecording(source: .microphone)
                     newTake = model.recording?.takeID
                     return answer
                 },
                 confirmDiscard: { _ in confirmations += 1; return true }
             )
-            model.recordingCountInSeconds = 3
+            model.settings.recordingCountInSeconds = 3
             model.startRecording(source: .microphone)
             #expect(model.recordingCountdown == 3)
             let countIn = try #require(model.recording?.takeID)
@@ -1062,7 +1062,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "the right window went")])
                 let model = makeRecordingModel("close-save-other")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let asking = closableWindow()
                 let other = closableWindow()
                 defer {
@@ -1091,7 +1091,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "the window waited")])
                 let model = makeRecordingModel("close-save-window")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 let window = closableWindow()
                 defer { window.close() }
                 model.mainWindow = window
@@ -1255,7 +1255,7 @@ extension TranscriberMockSuites {
                 recordAndStop(model, audio: older, seconds: 2)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
-                model.recordingCountInSeconds = 3
+                model.settings.recordingCountInSeconds = 3
                 model.startRecording(source: .microphone)
                 await gate.open()
 
@@ -1436,14 +1436,14 @@ extension TranscriberMockSuites {
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
                 #expect(model.stageHoldsTake, "a take transcribing on its Stage keeps the row")
-                model.recordingCountInSeconds = 3
+                model.settings.recordingCountInSeconds = 3
                 model.startRecording(source: .microphone)
                 await gate.open()
                 let notice = try #require(await waitForNotice(model))
                 let olderEntry = try #require(await landedEntry(model))
                 model.cancelRecordingCountdown()
 
-                model.recordingCountInSeconds = 0
+                model.settings.recordingCountInSeconds = 0
                 model.startRecording(source: .microphone)
                 let capturing = await waitUntil { model.recording?.state == .recording }
                 #expect(capturing)
@@ -1522,8 +1522,8 @@ private struct HostModelState {
     let paneMode: AppModel.TranscriptPaneMode
 
     init(_ host: AppModel) {
-        showsStatusItem = host.showRecordingStatusItem
-        showsPill = host.showRecordingPill
+        showsStatusItem = host.settings.showRecordingStatusItem
+        showsPill = host.settings.showRecordingPill
         route = host.route
         paneMode = host.transcriptPaneMode
     }
@@ -1536,8 +1536,8 @@ private struct HostModelState {
         host.phase = .idle
         host.route = route
         host.transcriptPaneMode = paneMode
-        host.showRecordingStatusItem = showsStatusItem
-        host.showRecordingPill = showsPill
+        host.settings.showRecordingStatusItem = showsStatusItem
+        host.settings.showRecordingPill = showsPill
     }
 }
 
@@ -1566,8 +1566,8 @@ private func withHostApp(_ body: @MainActor (AppModel, NSWindow) async throws ->
     try #require(library == TestHostSandbox.current.library.standardizedFileURL.path, "the host's library is the test sandbox, whose entries this empties")
     let window = try #require(host.mainWindow)
     let found = HostModelState(host)
-    host.showRecordingStatusItem = false
-    host.showRecordingPill = false
+    host.settings.showRecordingStatusItem = false
+    host.settings.showRecordingPill = false
     defer { found.restore(host) }
     try await body(host, window)
     await waitUntil(timeoutMs: 30_000) { !host.hasPendingTakeWork }
@@ -1725,7 +1725,7 @@ extension TranscriberMockSuites {
         private func startArmingTake(_ label: String) async throws -> (AppModel, URL) {
             let audio = try makeTakeWAV(label, seconds: 0.1, prefix: "parola-test")
             let model = makeRecordingModel(label)
-            model.useStreaming = false
+            model.settings.useStreaming = false
             await model.pinModel(Self.pinnedModel)
             model.takeCaptureOverride = { _ in StubSource(url: audio) }
             model.startRecording(source: .microphone)
@@ -1760,7 +1760,7 @@ extension TranscriberMockSuites {
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
                     partials: ["hello"], downloadFractions: [0.5], delayMs: 5_000, gate: gate
                 ))
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 model.startRecording(source: .microphone)
                 let preparing = await waitUntil {
                     if case .arming(.preparingModel) = model.recording?.state { return true }
@@ -1791,7 +1791,7 @@ extension TranscriberMockSuites {
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
                     partials: ["hello"], downloadFractions: [0.5], delayMs: 5_000, gate: gate
                 ))
-                model.useStreaming = true
+                model.settings.useStreaming = true
                 model.toggleMicRecording()
                 let preparing = await waitUntil {
                     if case .arming(.preparingModel) = model.recording?.state { return true }
@@ -1819,7 +1819,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "just in time")])
                 let model = makeRecordingModel("stop-first-buffer")
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 await model.pinModel(Self.pinnedModel)
                 let capture = MeteredCapture(file: audio)
                 model.takeCaptureOverride = { _ in capture }
@@ -1901,7 +1901,7 @@ extension TranscriberMockSuites {
             let audio = try makeTakeWAV("stage-holds-let-go", seconds: 1)
             defer { try? FileManager.default.removeItem(at: audio) }
             let model = makeRecordingModel("stage-holds-let-go")
-            model.useStreaming = false
+            model.settings.useStreaming = false
             await model.pinModel("openai_whisper-tiny")
             let capture = HeldCapture(file: audio)
             model.takeCaptureOverride = { _ in capture }

@@ -107,7 +107,7 @@ extension TranscriberMockSuites {
         @Test("Space during a count-in is the take's, so a transcript's player stays still")
         func spaceDuringArming() {
             let model = makeRecordingModel("stage-space-arming")
-            model.recordingCountInSeconds = 3
+            model.settings.recordingCountInSeconds = 3
             model.installPlayer(for: playerFile())
             model.startRecording(source: .microphone)
             #expect(model.route == .recording)

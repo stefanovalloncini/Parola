@@ -5,44 +5,44 @@ extension AppModel {
     /// Puts the microphone first, keeping the name it is remembered by when `name` is nil; an empty UID is System Default and empties the list.
     func chooseInputDevice(uid: String, name: String?) {
         guard !uid.isEmpty else {
-            inputDeviceOrder = []
+            settings.inputDeviceOrder = []
             return
         }
-        let known = inputDeviceOrder.first { $0.uid == uid }?.name ?? ""
-        inputDeviceOrder = [PreferredMicrophone(uid: uid, name: name ?? known)] + inputDeviceOrder.filter { $0.uid != uid }
+        let known = settings.inputDeviceOrder.first { $0.uid == uid }?.name ?? ""
+        settings.inputDeviceOrder = [PreferredMicrophone(uid: uid, name: name ?? known)] + settings.inputDeviceOrder.filter { $0.uid != uid }
     }
 
     func addInputDevice(_ device: AudioInputDevice) {
-        guard !inputDeviceOrder.contains(where: { $0.uid == device.uid }) else { return }
-        inputDeviceOrder.append(PreferredMicrophone(uid: device.uid, name: device.name))
+        guard !settings.inputDeviceOrder.contains(where: { $0.uid == device.uid }) else { return }
+        settings.inputDeviceOrder.append(PreferredMicrophone(uid: device.uid, name: device.name))
     }
 
     /// Moves the microphone `offset` places, up for a negative one, stopping at either end.
     func moveInputDevice(_ uid: String, by offset: Int) {
-        guard let from = inputDeviceOrder.firstIndex(where: { $0.uid == uid }) else { return }
-        let to = min(max(from + offset, 0), inputDeviceOrder.count - 1)
+        guard let from = settings.inputDeviceOrder.firstIndex(where: { $0.uid == uid }) else { return }
+        let to = min(max(from + offset, 0), settings.inputDeviceOrder.count - 1)
         guard to != from else { return }
-        var order = inputDeviceOrder
+        var order = settings.inputDeviceOrder
         order.insert(order.remove(at: from), at: to)
-        inputDeviceOrder = order
+        settings.inputDeviceOrder = order
     }
 
     func removeInputDevice(_ uid: String) {
-        inputDeviceOrder.removeAll { $0.uid == uid }
+        settings.inputDeviceOrder.removeAll { $0.uid == uid }
     }
 
     /// Each listed microphone that is connected takes the name CoreAudio gives it now.
     func rememberInputNames(from devices: [AudioInputDevice]) {
         let names = Dictionary(devices.map { ($0.uid, $0.name) }, uniquingKeysWith: { first, _ in first })
-        let renamed = inputDeviceOrder.map { mic in
+        let renamed = settings.inputDeviceOrder.map { mic in
             PreferredMicrophone(uid: mic.uid, name: names[mic.uid] ?? mic.name)
         }
-        if renamed != inputDeviceOrder { inputDeviceOrder = renamed }
+        if renamed != settings.inputDeviceOrder { settings.inputDeviceOrder = renamed }
     }
 
     /// The input a take opens, nil for the system default; with one microphone or none CoreAudio is asked nothing, and a missing one falls to the default as before.
     func takeInputDeviceUID() async -> String? {
-        let order = inputDeviceOrder.map(\.uid)
+        let order = settings.inputDeviceOrder.map(\.uid)
         guard order.count > 1 else { return order.first }
         let lookup = inputDevicesLookup
         let connected = await Self.askCoreAudio { lookup() }
@@ -51,7 +51,7 @@ extension AppModel {
 
     /// The row a microphone menu checks: the input a take would open among `devices`, or "" for System Default.
     func checkedInputUID(among devices: [AudioInputDevice]) -> String {
-        MicrophoneOrder.choice(order: inputDeviceOrder.map(\.uid), connected: devices) ?? ""
+        MicrophoneOrder.choice(order: settings.inputDeviceOrder.map(\.uid), connected: devices) ?? ""
     }
 
     /// The saved list, with the first choice an older build saved put back on top, or emptied when that build chose System Default.

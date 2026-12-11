@@ -135,7 +135,7 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .system, fixtureURL: fixture)
 
                 let model = makeModel()
-                model.meetingCaptureAppOnly = true
+                model.settings.meetingCaptureAppOnly = true
                 model.meetingDetectedApp = "Microsoft Teams"
 
                 model.startMeetingRecording()
@@ -155,7 +155,7 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .system, fixtureURL: fixture)
 
                 let model = makeModel()
-                model.meetingCaptureAppOnly = false
+                model.settings.meetingCaptureAppOnly = false
                 model.meetingDetectedApp = "Zoom"
 
                 model.startMeetingRecording()
@@ -175,7 +175,7 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .system, fixtureURL: fixture)
 
                 let model = makeModel()
-                model.meetingCaptureAppOnly = true
+                model.settings.meetingCaptureAppOnly = true
                 model.meetingDetectedApp = "Zoom"
 
                 model.startMeetingRecording(appName: "Microsoft Teams")
@@ -234,7 +234,7 @@ extension TranscriberMockSuites {
 
                 let model = makeModel()
                 model.meetingDetector.isEnabled = true
-                model.meetingCaptureAppOnly = true
+                model.settings.meetingCaptureAppOnly = true
                 model.installedBundleID = { $0.sorted().first }
                 model.meetingDetector.simulateStart(bundleID: "com.microsoft.teams2", host: nil)
 
@@ -260,7 +260,7 @@ extension TranscriberMockSuites {
 
                 let model = makeModel()
                 model.meetingDetector.isEnabled = true
-                model.meetingCaptureAppOnly = true
+                model.settings.meetingCaptureAppOnly = true
                 model.installedBundleID = { $0.sorted().first }
                 model.meetingDetector.simulateStart(bundleID: "com.google.Chrome", host: "meet.google.com")
                 #expect(model.meetingDetectedApp == "Google Meet")

@@ -97,7 +97,7 @@ extension TranscriberMockSuites {
         @Test("a take refused for space ends its count-in as soon as the answer lands")
         func refusalCutsTheCountInShort() async {
             let model = makeModel(clock: TestClock())
-            model.recordingCountInSeconds = 3
+            model.settings.recordingCountInSeconds = 3
             model.freeDiskSpaceProvider = { 100_000_000 }
 
             model.startRecording(source: .microphone)
@@ -119,8 +119,8 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
 
                 let model = makeModel()
-                model.useStreaming = false
-                model.recordingCountInSeconds = 0
+                model.settings.useStreaming = false
+                model.settings.recordingCountInSeconds = 0
                 model.freeDiskSpaceProvider = { 500_000_000 }
 
                 model.startRecording(source: .microphone)
@@ -139,9 +139,9 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
 
                 let model = makeModel()
-                model.useStreaming = false
+                model.settings.useStreaming = false
                 model.recordingDiskSpaceLow = true
-                model.recordingCountInSeconds = 0
+                model.settings.recordingCountInSeconds = 0
                 model.freeDiskSpaceProvider = { 50_000_000_000 }
 
                 model.startRecording(source: .microphone)
@@ -213,8 +213,8 @@ extension TranscriberMockSuites {
                 ))
 
                 let model = makeModel()
-                model.useStreaming = false
-                model.recordingCountInSeconds = 0
+                model.settings.useStreaming = false
+                model.settings.recordingCountInSeconds = 0
                 model.freeDiskSpaceProvider = { 50_000_000_000 }
 
                 model.startRecording(source: .microphone)

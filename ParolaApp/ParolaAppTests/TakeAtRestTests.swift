@@ -57,7 +57,7 @@ struct DockBadgeRestTests {
         let audio = try tempWAV("dock-rest")
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("dock-rest")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         await model.pinModel("openai_whisper-tiny")
         let capture = DeletingCapture(file: audio)
         model.takeCaptureOverride = { _ in capture }
@@ -137,7 +137,7 @@ struct WindowClockTests {
         let audio = try tempWAV("window-clocks")
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("window-clocks")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         await model.pinModel("openai_whisper-tiny")
         let capture = DeletingCapture(file: audio)
         model.takeCaptureOverride = { _ in capture }
@@ -198,7 +198,7 @@ struct PausedSamplerTests {
         let audio = try tempWAV("sampler-rest")
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("sampler-rest")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         await model.pinModel("openai_whisper-tiny")
         let capture = DeletingCapture(file: audio)
         model.takeCaptureOverride = { _ in capture }
@@ -242,7 +242,7 @@ struct TakeClockSurfaceTests {
         let audio = try tempWAV("take-clock")
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("take-clock")
-        model.useStreaming = false
+        model.settings.useStreaming = false
         await model.pinModel("openai_whisper-tiny")
         let capture = DeletingCapture(file: audio)
         model.takeCaptureOverride = { _ in capture }
