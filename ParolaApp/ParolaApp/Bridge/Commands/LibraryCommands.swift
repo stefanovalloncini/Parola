@@ -337,6 +337,21 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "detectSpeakersAgain",
+                area: .test,
+                summary: "Test mode: Transcript ▸ Detect Speakers Again on the open transcript with `count` speakers (Auto without it), as the sheet's Detect does. Replies {started, available}: available is whether the menu item is enabled now, started whether a detection began.",
+                kind: .mutating,
+                args: [
+                    .init(name: "count", kind: .integer, required: false, summary: "Number of speakers, 2 to 8"),
+                ],
+                handler: { args, ctx in
+                    let available = ctx.model.canDetectSpeakersAgain
+                    ctx.model.detectSpeakersAgain(count: try args.optionalInt("count"))
+                    return .object(["started": .bool(available && ctx.model.isDetectingSpeakers), "available": .bool(available)])
+                }
+            ),
+
+            AutomationCommand(
                 name: "closeTrimSheet",
                 area: .test,
                 summary: "Test mode: closes Trim Audio… as Cancel does, stopping a trim it started. Replies {open}, null once closed.",

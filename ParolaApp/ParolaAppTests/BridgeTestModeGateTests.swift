@@ -132,6 +132,8 @@ struct BridgeTestModeGateTests {
         #expect(badLines.ok == false)
         let closed = await rig.server.dispatch(id: "close", cmd: "closeTrimSheet", args: AutomationArgs())
         #expect(closed.result == .object(["open": .null]))
+        let detect = await rig.server.dispatch(id: "detect", cmd: "detectSpeakersAgain", args: AutomationArgs(["count": .int(2)]))
+        #expect(detect.result == .object(["started": .bool(false), "available": .bool(false)]), "nothing is open to detect speakers in")
         withExtendedLifetime(rig.model) {}
     }
 }
