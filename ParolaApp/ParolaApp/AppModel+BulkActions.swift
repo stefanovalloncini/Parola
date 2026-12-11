@@ -197,12 +197,6 @@ extension AppModel {
 
     // MARK: - Labels
 
-    /// The labels at least one of the entries carries, in the order they are first met.
-    func labelsInUse(by ids: [LibraryEntry.ID]) -> [String] {
-        var seen = Set<String>()
-        return ids.flatMap { labels(for: $0) }.filter { seen.insert($0).inserted }
-    }
-
     /// The labels the library knows that at least one of the entries still lacks.
     func labelsToAdd(to ids: [LibraryEntry.ID]) -> [String] {
         let carried = ids.map { id in labels(for: id).map { $0.lowercased() } }

@@ -7,5 +7,4 @@ extension DS.Color {
 
     /// Text on the amber warning fill: over 9:1 in both appearances.
     static let warningBannerInkRGBA = RGBA(0.08, 0.08, 0.08)
-    static let warningBannerInk = ThemeColor.uniform(warningBannerInkRGBA).color
 }

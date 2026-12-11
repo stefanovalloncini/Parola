@@ -107,15 +107,6 @@ final class AskLibraryModel {
         return made
     }
 
-    /// The conversation as plain text, each answer followed by its sources.
-    var transcriptText: String {
-        turns.compactMap { turn -> String? in
-            guard let answer = turn.answer else { return nil }
-            return "\(turn.question)\n\n" + AskLibraryModel.copyText(answer)
-        }
-        .joined(separator: "\n\n")
-    }
-
     nonisolated static func copyText(_ answer: LibraryAnswer, bundle: Bundle = .main) -> String {
         guard !answer.citations.isEmpty else { return answer.text }
         let sources = answer.citations.map { "[\($0.number)] \($0.title), \(Timecode.format($0.start))" }

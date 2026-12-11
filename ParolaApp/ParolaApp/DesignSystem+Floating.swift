@@ -32,7 +32,6 @@ extension DS {
 
 extension DS.Motion {
     static let floatIn = SwiftUI.Animation.spring(duration: 0.3, bounce: 0.12)
-    static let floatOut = SwiftUI.Animation.easeIn(duration: 0.16)
     static let floatResize = SwiftUI.Animation.easeOut(duration: 0.22)
     static let floatResizeDuration: TimeInterval = 0.22
 }

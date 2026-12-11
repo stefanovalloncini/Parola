@@ -72,56 +72,6 @@ struct PillPickerButton<MenuContent: View>: View {
     }
 }
 
-struct PillToggleButton: View {
-    let icon: String
-    let label: String
-    @Binding var isOn: Bool
-
-    @State private var hovering = false
-
-    var body: some View {
-        Button {
-            isOn.toggle()
-        } label: {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                    .font(DS.Font.bodyStrong)
-                    .frame(width: 14)
-                Text(label)
-                    .font(DS.Font.bodyStrong)
-                    .lineLimit(1)
-            }
-            .foregroundStyle(isOn ? DS.Color.onAccent : Color.primary)
-            .padding(.horizontal, DS.Spacing.regular)
-            .padding(.vertical, DS.Spacing.tight)
-            .frame(height: 28)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(fillColor)
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(borderColor, lineWidth: 0.5)
-            )
-            .contentShape(Capsule(style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityLabel(label)
-        .accessibilityValue(isOn ? "on" : "off")
-        .axLeaf("Pill.Toggle.\(label)")
-    }
-
-    private var fillColor: Color {
-        if isOn { return DS.Color.selectionProminent }
-        return Color.primary.opacity(hovering ? 0.10 : 0.06)
-    }
-
-    private var borderColor: Color {
-        isOn ? DS.Color.accent.opacity(0.45) : Color.primary.opacity(0.08)
-    }
-}
-
 /// Caps a popover list at a screen-friendly height; a shorter list keeps its own height so the popover hugs it.
 struct PillPopoverList<Content: View>: View {
     var maxHeight: CGFloat = 440

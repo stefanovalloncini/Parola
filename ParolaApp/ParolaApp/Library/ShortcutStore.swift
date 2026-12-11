@@ -24,7 +24,6 @@ final class ShortcutStore {
     nonisolated static let listKey = SettingKey.libraryShortcuts.rawValue
     nonisolated static let sidebarKey = SettingKey.shortcutsInSidebar.rawValue
     nonisolated static let libraryPageKey = SettingKey.shortcutsOnLibraryPage.rawValue
-    nonisolated static let collapsedKey = SettingKey.shortcutsSidebarCollapsed.rawValue
     nonisolated static let hiddenAppsKey = SettingKey.hiddenRecordApps.rawValue
 
     private(set) var meetingApps: [LibraryShortcut] = []

@@ -175,10 +175,6 @@ enum TranscriptHost {
         }
     }
 
-    func clearPendingEdit() {
-        if case .main(let model) = self { model.pendingSegmentEditID = nil }
-    }
-
     func requestEditHint() {
         if case .viewer(let session) = self { session.requestEditHint() }
     }

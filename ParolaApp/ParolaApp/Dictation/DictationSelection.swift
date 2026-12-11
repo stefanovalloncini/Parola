@@ -127,9 +127,4 @@ struct EditSelectionReader: Sendable {
             return .text(copied)
         }
     }
-
-    /// What Accessibility alone says now, for the check before an edit's text goes in.
-    func readWithoutCopying() async -> AXSelection {
-        await accessibility()
-    }
 }

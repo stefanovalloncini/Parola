@@ -16,14 +16,10 @@ enum DS {
         static let transcriptLeading: CGFloat = 5
         /// The same rule for the compact tier, tighter so compact mode still buys the rows it promises.
         static let transcriptLeadingCompact: CGFloat = 3
-        static let transcriptLeadingLarge: CGFloat = 6
-        static let transcriptLeadingExtraLarge: CGFloat = 7
     }
 
     enum Layout {
         static let listColumn: CGFloat = 820
-        static let listGutter: CGFloat = 24
-        static let stageColumn: CGFloat = 720
         /// From the header band's hairline to the top of a page's title block.
         static let pageTop: CGFloat = 24
         static let inspectorWidth: CGFloat = 300
@@ -37,9 +33,7 @@ enum DS {
         static let toastHeight: CGFloat = 44
         static let toastMinWidth: CGFloat = 300
         static let toastMaxWidth: CGFloat = 600
-        static let sheetMargin: CGFloat = 20
         static let popoverPadding: CGFloat = 12
-        static let popoverMinWidth: CGFloat = 260
         static let popoverMaxWidth: CGFloat = 340
     }
 
@@ -354,13 +348,6 @@ enum DS {
         }
     }
 
-    static func mediaTint(for kind: BatchMediaKind) -> SwiftUI.Color {
-        switch kind {
-        case .video: return KindTile.video.color
-        case .audio: return KindTile.audio.color
-        }
-    }
-
     /// The one table of kind colours: the solid tile a row leads with is this colour at its foot, lightened by `highlight` at its top. A white glyph clears 3:1 on both ends in both appearances (`KindTileTests`).
     enum KindTile {
         static let highlight = BrandPalette.KindTile.highlight
@@ -421,12 +408,5 @@ extension View {
     /// the window materials it abuts instead of reading as a detached neutral slab.
     func chromeSurface() -> some View {
         background(.regularMaterial)
-    }
-
-    func inspectorPanel() -> some View {
-        background(DS.Palette.surface)
-            .overlay(alignment: .leading) {
-                DS.Palette.divider.frame(width: 1)
-            }
     }
 }

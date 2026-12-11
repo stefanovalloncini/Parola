@@ -71,10 +71,6 @@ extension AppModel {
         return notice.entryID == selected ? notice : nil
     }
 
-    var canSendOpenTranscript: Bool {
-        destinationsEnabled && selectedEntryID != nil && !sendableDestinations.isEmpty
-    }
-
     // MARK: - The list
 
     func loadDestinations() {

@@ -73,10 +73,6 @@ extension DS.Font {
             ? SwiftUI.Font.system(size: step.scaled(12), design: .monospaced).monospacedDigit()
             : SwiftUI.Font.system(size: step.scaled(12))
     }
-
-    static func transcriptBadge(step: TranscriptTextStep) -> SwiftUI.Font {
-        SwiftUI.Font.system(size: step.scaled(11), weight: .medium)
-    }
 }
 
 extension DS.Layout {

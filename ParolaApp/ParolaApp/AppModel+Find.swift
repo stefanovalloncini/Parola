@@ -54,8 +54,6 @@ extension AppModel {
 
     func goToPreviousMatch() { find.previous() }
 
-    func scheduleRecomputeMatches() { find.scheduleRescan(startingOver: false) }
-
     func recomputeMatches() { find.rescanNow() }
 
     // MARK: - What only the main window does with Find

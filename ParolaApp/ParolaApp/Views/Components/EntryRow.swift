@@ -22,20 +22,14 @@ extension EntrySourceKind {
         case .web: return DS.KindTile.web
         }
     }
-
-    var tint: Color { tileFill.color }
 }
 
 /// How tall every row of entries is, and where its parts sit.
 enum EntryRowMetrics {
     static let height: CGFloat = 72
-    /// The queue's own badge, which stays at the size its rows were drawn for.
-    static let badgeSide: CGFloat = 28
     static let rowBadgeSide: CGFloat = 30
     /// The width a library list keeps its rows to, centred in a wider pane.
     static let columnWidth: CGFloat = DS.Layout.listColumn
-    /// Where a queue row's text starts, so what runs under a row lines up with its text instead of its badge.
-    static let textInset: CGFloat = badgeSide + DS.Spacing.regular
     static let rowTextInset: CGFloat = rowBadgeSide + DS.Spacing.regular
     /// Wide enough for h:mm:ss under ten hours, so the snippets of a mixed list start on the same column.
     static let timecodeWidth: CGFloat = 52
@@ -45,26 +39,6 @@ enum EntryRowMetrics {
     static let detailLineStep: CGFloat = 20
     /// How far a list's own selection reaches past a row's cell on each side.
     static let selectionBleed: CGFloat = 6
-}
-
-/// The tinted square a row or a job leads with.
-struct EntryBadge: View {
-    let kind: EntrySourceKind
-    /// True only where the badge really sits on the accent fill; a grey selection keeps the tint.
-    var onAccent: Bool = false
-    var side: CGFloat = EntryRowMetrics.badgeSide
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-            .fill(onAccent ? DS.Color.onAccentWash : kind.tint.opacity(0.14))
-            .frame(width: side, height: side)
-            .overlay {
-                Image(systemName: kind.symbol)
-                    .font(DS.Font.bodyStrong)
-                    .foregroundStyle(onAccent ? DS.Color.onAccent : kind.tint)
-            }
-            .accessibilityHidden(true)
-    }
 }
 
 /// A row's leading tile: the app a meeting came from when it is installed, otherwise the kind's own colour with a white glyph.

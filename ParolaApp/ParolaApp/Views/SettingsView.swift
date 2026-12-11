@@ -68,7 +68,6 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     var label: String { String(localized: String.LocalizationValue(meta.titleKey)) }
     var localizedLabelKey: LocalizedStringKey { LocalizedStringKey(meta.titleKey) }
     var summary: String { String(localized: String.LocalizationValue(meta.summaryKey)) }
-    var localizedSummaryKey: LocalizedStringKey { LocalizedStringKey(meta.summaryKey) }
     var symbol: String { meta.symbol }
     var paneScope: SettingsPaneScope? { meta.scope }
 

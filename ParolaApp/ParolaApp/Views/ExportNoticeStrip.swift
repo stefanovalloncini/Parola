@@ -7,7 +7,6 @@ struct ExportNoticeStrip: View {
     let notice: ExportNotice
 
     static let dismissAfter: Duration = .seconds(6)
-    static let listedFailures = 3
 
     var body: some View {
         ToastCard(

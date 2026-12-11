@@ -134,19 +134,6 @@ extension AppModel {
         setDefaultDictationWorkflow(workflow, for: bundleID)
     }
 
-    /// Display name of the dictation cleanup mode for a stored prompt-ID string —
-    /// shared by the Dictation pane preview and the live HUD so they can't drift.
-    static func dictationCleanupModeName(for id: String) -> String? {
-        if id.isEmpty {
-            return DictationModePreset.builtIns.first { $0.promptID == nil }?.name
-        }
-        guard let uuid = UUID(uuidString: id) else { return nil }
-        if let preset = DictationModePreset.builtIns.first(where: { $0.promptID == uuid }) {
-            return preset.name
-        }
-        return Prompt.builtIns.first(where: { $0.id == uuid })?.name
-    }
-
     func removeDictationOverride(for bundleID: String) {
         var map = dictationWorkflows()
         map.removeValue(forKey: bundleID)

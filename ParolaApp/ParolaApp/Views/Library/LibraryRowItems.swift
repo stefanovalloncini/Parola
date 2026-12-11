@@ -42,13 +42,6 @@ enum LibraryRowItem: Hashable {
         (model.features.isEnabled(.batch) ? [.transcribeAgain] : []) + (model.features.isEnabled(.ai) ? [.generateCards] : [])
     }
 
-    var opensSubmenu: Bool {
-        switch self {
-        case .labels, .moveToFolder, .category, .exportFormats, .share, .sendTo, .runPrompt: true
-        default: false
-        }
-    }
-
     @MainActor
     func title(for entries: [LibraryEntry]) -> String {
         switch self {
