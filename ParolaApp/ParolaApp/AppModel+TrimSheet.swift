@@ -24,8 +24,7 @@ extension AppModel {
         openTrimSheet(for: id, cuttingLines: lines)
     }
 
-    /// Why no cut could trim the recording, from its files alone, or nil: the sheet asks as it opens, so the reason
-    /// comes before any cut is drawn. Reasons that depend on the cuts or on the moment wait for Trim.
+    /// Why no cut could trim the recording, from its files alone, or nil; reasons that depend on the cuts or the moment wait for Trim.
     func trimSheetRefusal(for id: LibraryEntry.ID) async -> String? {
         do {
             try await library.checkTrim(id)

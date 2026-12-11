@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import Observation
+import ParolaCore
 
 /// Plays the recording as the trim would leave it, from the kept parts laid end to end; nothing is written for it.
 @MainActor
@@ -15,12 +16,12 @@ final class TrimPreview {
     @ObservationIgnored private var building: Task<Void, Never>?
 
     /// Plays the trimmed recording from `from` to `to`, in its own time; to its end when `to` is nil.
-    func play(media: URL, kept: [Range<Double>], from: Double, to: Double?) {
+    func play(media: URL, kept: [Range<Double>], frames: VideoFrames? = nil, from: Double, to: Double?) {
         stop()
         building = Task { [weak self] in
             guard let self else { return }
             if built?.media != media || built?.kept != kept {
-                guard let item = await Self.item(media: media, kept: kept), !Task.isCancelled else { return }
+                guard let item = await Self.item(media: media, kept: kept, frames: frames), !Task.isCancelled else { return }
                 player.replaceCurrentItem(with: item)
                 built = (media, kept)
             }
@@ -37,13 +38,13 @@ final class TrimPreview {
     }
 
     /// Shows the trimmed recording at `time`, paused, for the picture of a recording that has one.
-    func cue(media: URL, kept: [Range<Double>], at time: Double) {
+    func cue(media: URL, kept: [Range<Double>], frames: VideoFrames?, at time: Double) {
         guard !isPlaying else { return }
         building?.cancel()
         building = Task { [weak self] in
             guard let self else { return }
             if built?.media != media || built?.kept != kept {
-                guard let item = await Self.item(media: media, kept: kept), !Task.isCancelled else { return }
+                guard let item = await Self.item(media: media, kept: kept, frames: frames), !Task.isCancelled else { return }
                 player.replaceCurrentItem(with: item)
                 built = (media, kept)
             }
@@ -61,12 +62,14 @@ final class TrimPreview {
         isPlaying = false
     }
 
-    private static func item(media: URL, kept: [Range<Double>]) async -> AVPlayerItem? {
+    /// On the picture's own ticks when there is one: on a 48 kHz grid a join can land just before a frame and show the cut one.
+    private static func item(media: URL, kept: [Range<Double>], frames: VideoFrames?) async -> AVPlayerItem? {
         let asset = AVURLAsset(url: media)
         let composition = AVMutableComposition()
         var at = CMTime.zero
         for range in kept where range.upperBound > range.lowerBound {
-            let span = CMTimeRange(start: time(range.lowerBound), end: time(range.upperBound))
+            let span = frames.map { CMTimeRange(start: $0.time($0.ticks(range.lowerBound)), end: $0.time($0.ticks(range.upperBound))) }
+                ?? CMTimeRange(start: time(range.lowerBound), end: time(range.upperBound))
             do {
                 try await composition.insertTimeRange(span, of: asset, at: at)
             } catch {

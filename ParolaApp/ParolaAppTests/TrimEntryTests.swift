@@ -476,12 +476,14 @@ extension TrimEntryTests {
         await model.refreshLibraryAndWait()
         _ = try await model.openEntry(entry.id)
         await waitUntil { model.hasVideo }
+        let installs = model.playback.installs
 
         let outcome = try await model.trimAudio(of: entry.id, removing: [2..<4])
 
         #expect(model.transcript?.segments.map(\.id) == [0, 2])
         #expect(model.sourceFileURL?.lastPathComponent == "audio.mp4")
-        await waitUntil { model.hasVideo }
+        #expect(model.playback.installs > installs)
+        await waitUntil { model.hasVideo && model.mediaDurationSeconds.map { abs($0 - 8) < 0.05 } == true }
         let media = try #require(model.sourceFileURL)
         let readout = try await TestVideo.read(media)
         #expect(readout.frames.count == 240)

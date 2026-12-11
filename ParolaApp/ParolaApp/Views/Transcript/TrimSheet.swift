@@ -154,7 +154,7 @@ struct TrimSheet: View {
                 .axLeaf("TrimAudio.Button.TrimToSpeech")
         }
         .buttonStyle(DSPillButtonStyle(kind: .quiet, size: .compact))
-        .disabled(loaded == nil)
+        .disabled(loaded == nil || isRunning)
     }
 
     @ViewBuilder
@@ -276,7 +276,7 @@ struct TrimSheet: View {
         guard let loaded, let at = cueKey.last, let kept = keptRanges() else { return }
         try? await Task.sleep(for: .milliseconds(150))
         guard !Task.isCancelled else { return }
-        preview.cue(media: loaded.media, kept: kept, at: at)
+        preview.cue(media: loaded.media, kept: kept, frames: loaded.frames, at: at)
     }
 
     private func keptRanges() -> [Range<Double>]? {
@@ -286,12 +286,12 @@ struct TrimSheet: View {
     private func playAroundSelection() {
         guard let loaded, let kept = keptRanges(), let time = draft.time(of: selected) else { return }
         let at = draft.plan(sampleRate: Self.planRate)?.time(of: time) ?? time
-        preview.play(media: loaded.media, kept: kept, from: at - TrimPreview.around, to: at + TrimPreview.around)
+        preview.play(media: loaded.media, kept: kept, frames: loaded.frames, from: at - TrimPreview.around, to: at + TrimPreview.around)
     }
 
     private func playResult() {
         guard let loaded, let kept = keptRanges() else { return }
-        preview.play(media: loaded.media, kept: kept, from: 0, to: nil)
+        preview.play(media: loaded.media, kept: kept, frames: loaded.frames, from: 0, to: nil)
     }
 
     private func trim() {
