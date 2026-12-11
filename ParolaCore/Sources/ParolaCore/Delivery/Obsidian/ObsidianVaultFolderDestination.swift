@@ -75,12 +75,6 @@ public struct ObsidianVaultFolderDestination: DeliveryDestination, Codable, Send
         ObsidianNoteOptions(frontmatter: frontmatter, body: body, wikilinks: wikilinks)
     }
 
-    /// What the vault row shows: the folder's name, or the destination's own when the path is gone.
-    public var vaultDisplayName: String {
-        let last = (vaultPath as NSString).lastPathComponent
-        return last.isEmpty ? name : last
-    }
-
     // MARK: - Coding
 
     private enum CodingKeys: String, CodingKey {

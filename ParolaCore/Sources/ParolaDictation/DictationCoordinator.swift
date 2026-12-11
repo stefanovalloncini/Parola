@@ -18,10 +18,10 @@ public actor DictationCoordinator {
     private let hotkey: any HotkeyMonitor
     private let recorder: any DictationRecorder
     private let inserter: any TextInserter
-    private var postProcessor: any TextPostProcessor
+    private let postProcessor: any TextPostProcessor
     private let onStateChange: @Sendable (State) async -> Void
-    private var mediaSession: MediaSession?
-    private var mediaConfigProvider: (@Sendable () async -> MediaSessionConfig)?
+    private let mediaSession: MediaSession?
+    private let mediaConfigProvider: (@Sendable () async -> MediaSessionConfig)?
     private var configurationProvider: (@Sendable () async -> DictationPipelineConfiguration)?
     private var targetProvider: (@Sendable (DictationPipelineConfiguration) async -> DictationTarget?)?
     private var willListen: (@Sendable () async -> Void)?
@@ -155,15 +155,6 @@ public actor DictationCoordinator {
     deinit {
         eventContinuation?.finish()
         eventTask?.cancel()
-    }
-
-    public func setPostProcessor(_ processor: any TextPostProcessor) {
-        postProcessor = processor
-    }
-
-    public func setMediaSession(_ session: MediaSession?, configProvider: (@Sendable () async -> MediaSessionConfig)?) {
-        mediaSession = session
-        mediaConfigProvider = configProvider
     }
 
     public func setMode(_ newMode: DictationMode) {

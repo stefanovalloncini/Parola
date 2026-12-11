@@ -55,7 +55,6 @@ public enum JSONValue: Sendable, Equatable {
     }
     public var stringValue: String? { if case .string(let s) = self { return s }; return nil }
     public var arrayValue: [JSONValue]? { if case .array(let a) = self { return a }; return nil }
-    public var objectValue: [String: JSONValue]? { if case .object(let o) = self { return o }; return nil }
 }
 
 /// Connects to a running Parola debug build's automation bridge over loopback and

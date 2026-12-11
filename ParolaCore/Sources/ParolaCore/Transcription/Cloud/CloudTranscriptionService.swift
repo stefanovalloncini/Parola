@@ -30,9 +30,6 @@ public struct CloudTranscriptionService: Sendable, Hashable {
     /// The upload limit of a server that sets none: parts are still cut at ten minutes.
     public static let noUploadLimit = Int.max
 
-    /// The kinds of AI service that also transcribe audio. Both answer the OpenAI `audio/transcriptions` request.
-    public static let offeringProviders: [CloudLLMProviderID] = [.openAI, .groq]
-
     /// What `provider` offers for transcription, under the name the user gave the service; nil for a provider
     /// that transcribes nothing.
     public static func offered(by provider: CloudLLMProviderID, named name: String? = nil) -> CloudTranscriptionService? {

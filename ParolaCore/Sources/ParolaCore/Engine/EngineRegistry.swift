@@ -42,12 +42,6 @@ public actor EngineRegistry {
         )
     }
 
-    /// Test-only seam. Calling this on `EngineRegistry.shared` wipes engine registrations
-    /// for the whole process. Prefer a local `EngineRegistry()` instance in tests.
-    public func unregisterAll() {
-        entries.removeAll()
-    }
-
     /// The mock answering for the engine, if any. A model it serves never needs to be on disk.
     func mock(for engineID: EngineID) async -> MockTranscriberResponse? {
         await mocks.resolve(for: engineID)

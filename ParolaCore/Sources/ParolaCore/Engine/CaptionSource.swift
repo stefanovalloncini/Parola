@@ -34,8 +34,4 @@ public enum CaptionSource: Sendable, Hashable, Codable {
     public var deviceUID: String? {
         if case .microphone(let uid) = self { uid } else { nil }
     }
-
-    public var isMicrophone: Bool {
-        if case .microphone = self { true } else { false }
-    }
 }
