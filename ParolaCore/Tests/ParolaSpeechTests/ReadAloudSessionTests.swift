@@ -988,6 +988,30 @@ struct ReadAloudSessionTests {
         await h.session.stop()
     }
 
+    @Test("a voice switch to another renderer stops the old voice's render before it asks for the new engine")
+    func switchStopsStaleRenderBeforeHold() async throws {
+        let clock = TestClock()
+        let h = harness(Array(repeating: sentence(4), count: 3), realTimeFactors: [1: 1], clock: clock)
+        let (inner, innerLog) = mockRenderer(clock: clock)
+        let other = HoldGateRenderer(inner)
+        await h.session.play()
+        try #require(await h.log.waitForStarts(1))
+        try #require(await clock.waitForSleeper())
+
+        await h.session.switchRenderer(other, voice: voice, fromUnit: 1)
+        try #require(h.sink.completeNextUnit() != nil)
+        try #require(await other.holdAsked.wait("the switch to ask for the new engine"))
+        #expect(await h.renderer.cancelCount == 1)
+        #expect(h.renderLog.events.value.contains(.ended(unitID: 1)))
+
+        other.letHoldThrough()
+        try #require(await innerLog.wait(for: .ended(unitID: 2)))
+        #expect(await inner.rendered.map(\.unitID) == [1, 2])
+        #expect(await h.renderer.rendered.map(\.unitID) == [0, 1])
+        await expectStarts(h, [0, 1])
+        await h.session.stop()
+    }
+
     @Test("Next while a voice switch changes engines still renders the unit it moves to")
     func skipWhileSwitchChangesEngines() async throws {
         let clock = TestClock()

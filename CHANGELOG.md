@@ -108,6 +108,7 @@
 - A meeting's full transcription now writes its Auto-Export files, the copy of the recording included. Before, they were written only when the full transcription didn't replace the live one.
 - A warning alert is titled for what failed. "Parola kept the audio" no longer comes up as "Couldn't save to your library", and dictation, translation, favorites, flags, Compare with Previous and Delete Audio each get a title of their own.
 - A failed Transcribe Again says the earlier transcript was kept, where it said the file has no transcript, and names the transcript by the title the page shows.
+- Switching Read Aloud between two kinds of downloaded voice no longer waits for the old voice to finish a sentence that won't be played.
 
 ## 1.0.0 — 2026-12-05
 
