@@ -5,7 +5,7 @@ extension AppModel {
     /// One card at a time; the timeout starts when the card runs, not when it was queued.
     @discardableResult
     func enqueueCardMetadata(for id: LibraryEntry.ID, transcript: Transcript) -> Task<Void, Never> {
-        guard generatesCardMetadata, features.isEnabled(.ai) else { return Task {} }
+        guard settings.generatesCardMetadata, features.isEnabled(.ai) else { return Task {} }
         return queueCardJob(id: id, transcript: transcript, isRetry: false, forced: false)
     }
 
@@ -39,7 +39,7 @@ extension AppModel {
             defer { self.endCardMetadataRun(for: id) }
             var outcome: CardMetadataOutcome = .skipped
             // The toggle may have gone off while this card waited its turn.
-            if forced || self.generatesCardMetadata, let source = await self.cardSource(transcript, for: id) {
+            if forced || self.settings.generatesCardMetadata, let source = await self.cardSource(transcript, for: id) {
                 let run = await AsyncTimeout.run(timeout, clock: clock) { [weak self] in
                     await self?.runCardMetadata(for: id, transcript: source, freshWording: false) ?? CardMetadataRun(outcome: .skipped)
                 } ?? CardMetadataRun(outcome: .failed)
@@ -73,7 +73,7 @@ extension AppModel {
             self.cardRetryTask = nil
             let ids = self.cardRetryIDs
             self.cardRetryIDs = []
-            guard self.generatesCardMetadata, self.features.isEnabled(.ai) else { return }
+            guard self.settings.generatesCardMetadata, self.features.isEnabled(.ai) else { return }
             for id in ids {
                 self.queueCardJob(id: id, transcript: nil, isRetry: true, forced: false)
             }

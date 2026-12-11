@@ -157,7 +157,7 @@ struct SettingsCommandsTests {
         withExtendedLifetime(server) {}
 
         #expect(!model.libraryGroupsByDate)
-        #expect(model.karaokeHighlight)
+        #expect(model.settings.karaokeHighlight)
         #expect(model.libraryVersion == version)
     }
 
@@ -184,7 +184,7 @@ struct SettingsCommandsTests {
         withExtendedLifetime(server) {}
 
         #expect(model.dictationKeyCode == 54)
-        #expect(model.appVisibilityMode == .dockAndMenuBar)
+        #expect(model.settings.appVisibilityMode == .dockAndMenuBar)
         #expect(model.settings.readAloudRate == 1)
         #expect(model.settings.automationBridgeEnabled == AppModel.defaultBridgeEnabled)
         #expect(attempts.map { AutomationValue(model.defaults.object(forKey: $0.key)) } == storedBefore)

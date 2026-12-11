@@ -469,7 +469,7 @@ struct SegmentCardSlot: View {
             entryID: host.entryID,
             monospacedTimestamps: model.settings.monospacedTimestamps,
             timestamps: model.settings.transcriptTimestamps,
-            karaoke: model.karaokeHighlight,
+            karaoke: model.settings.karaokeHighlight,
             themeRevision: model.themeRevision,
             isEditable: host.isEditable,
             pendingEdit: host.pendingEditSegmentID == segment.id,
@@ -478,7 +478,7 @@ struct SegmentCardSlot: View {
             playback: playback,
             onEditAttempt: host.isEditable ? nil : { host.requestEditHint() },
             onPick: onPick,
-            seeksOnDoubleClick: model.seeksOnDoubleClick
+            seeksOnDoubleClick: model.settings.seeksOnDoubleClick
         )
         .equatable()
         .background {

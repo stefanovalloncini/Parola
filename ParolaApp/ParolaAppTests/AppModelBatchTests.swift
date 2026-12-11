@@ -183,7 +183,7 @@ struct AppModelBatchTests {
     @Test("a run the user cancelled does not ring when it finishes")
     func cancelledRunDoesNotRing() async {
         let model = makeModel()
-        model.playSoundWhenFinished = true
+        model.settings.playSoundWhenFinished = true
         let counter = PlayCounter()
         model.completionSoundPlayer = { counter.bump() }
 
@@ -595,7 +595,7 @@ struct AppModelBatchTests {
         defer { try? FileManager.default.removeItem(at: scratch) }
         let model = makeModel()
         model.batchExportPresetIDs = []
-        model.generatesCardMetadata = false
+        model.settings.generatesCardMetadata = false
         let source = scratch.appendingPathComponent("saved.wav")
         try Data("fake".utf8).write(to: source)
         let saved = BatchJob(url: source, status: .transcribing)
@@ -625,7 +625,7 @@ struct AppModelBatchTests {
         defer { try? FileManager.default.removeItem(at: scratch) }
         let model = makeModel()
         model.batchExportPresetIDs = []
-        model.generatesCardMetadata = false
+        model.settings.generatesCardMetadata = false
         let source = scratch.appendingPathComponent("bridge.wav")
         try Data("fake".utf8).write(to: source)
         let job = BatchJob(url: source, status: .transcribing)
@@ -712,7 +712,7 @@ struct AppModelBatchTests {
         let model = makeModel()
         await model.libraryRefreshTask?.value
         model.batchExportPresetIDs = []
-        model.generatesCardMetadata = false
+        model.settings.generatesCardMetadata = false
         let source = scratch.appendingPathComponent("clip.wav")
         try Data("fake".utf8).write(to: source)
         let job = BatchJob(url: source, status: .transcribing)
@@ -735,7 +735,7 @@ struct AppModelBatchTests {
         let model = makeModel()
         await model.libraryRefreshTask?.value
         model.batchExportPresetIDs = []
-        model.generatesCardMetadata = false
+        model.settings.generatesCardMetadata = false
         let source = scratch.appendingPathComponent("finished.wav")
         try Data("fake".utf8).write(to: source)
         let done = BatchJob(url: source, status: .transcribing)
@@ -759,7 +759,7 @@ struct AppModelBatchTests {
         let model = makeModel()
         await model.libraryRefreshTask?.value
         model.batchExportPresetIDs = []
-        model.generatesCardMetadata = false
+        model.settings.generatesCardMetadata = false
         let source = scratch.appendingPathComponent("first.wav")
         try Data("fake".utf8).write(to: source)
         let done = BatchJob(url: source, status: .transcribing)

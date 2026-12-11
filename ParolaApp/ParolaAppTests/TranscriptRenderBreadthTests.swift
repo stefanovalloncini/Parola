@@ -108,7 +108,7 @@ struct TranscriptRenderBreadthTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             _ = try await open(Self.talk(), in: model)
-            model.karaokeHighlight = true
+            model.settings.karaokeHighlight = true
             let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
             defer { hosted.close() }
             let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
@@ -132,7 +132,7 @@ struct TranscriptRenderBreadthTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             _ = try await open(Self.talk(timedWords: timedWords), in: model)
-            model.karaokeHighlight = true
+            model.settings.karaokeHighlight = true
             model.installPlayer(for: URL(fileURLWithPath: "/tmp/TranscriptRenderBreadthTests.m4a"))
             let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
             defer { hosted.close() }
@@ -183,7 +183,7 @@ struct TranscriptRenderBreadthTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             _ = try await open(Self.talk(timedWords: timedWords), in: model)
-            model.karaokeHighlight = true
+            model.settings.karaokeHighlight = true
             model.installPlayer(for: URL(fileURLWithPath: "/tmp/TranscriptRenderBreadthTests.m4a"))
             let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 1400)
             defer { hosted.close() }

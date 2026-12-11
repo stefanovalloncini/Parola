@@ -576,8 +576,6 @@ final class AppModel {
     @ObservationIgnored var fileWorkProfile: VoicedProfile?
     var useStreaming: Bool = SettingKey.useStreaming.defaultBool { didSet { defaults.set(useStreaming, for: .useStreaming); if !isReloadingSettings { applyDictationModelChange() } } }
     var wordTimestamps: Bool = SettingKey.wordTimestamps.defaultBool { didSet { defaults.set(wordTimestamps, for: .wordTimestamps) } }
-    var karaokeHighlight: Bool = SettingKey.karaokeHighlight.defaultBool { didSet { defaults.set(karaokeHighlight, for: .karaokeHighlight) } }
-    var seeksOnDoubleClick: Bool = SettingKey.seekOnDoubleClick.defaultBool { didSet { defaults.set(seeksOnDoubleClick, for: .seekOnDoubleClick) } }
     var initialPrompt: String = SettingKey.initialPrompt.defaultString { didSet { defaults.set(initialPrompt, for: .initialPrompt) } }
     var diarize: Bool = SettingKey.diarize.defaultBool { didSet { defaults.set(diarize, for: .diarize) } }
     /// "on", "off", or empty to follow `diarize`: one per kind of recording.
@@ -610,24 +608,6 @@ final class AppModel {
     nonisolated static let segmentLengthChoices = [0, 40, 80, 120, 200]
     /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
     var expectedSpeakersRaw: Int = SettingKey.expectedSpeakersRaw.defaultInt { didSet { defaults.set(expectedSpeakersRaw, for: .expectedSpeakersRaw) } }
-    var generatesCardMetadata: Bool = SettingKey.generateCardMetadata.defaultBool { didSet { defaults.set(generatesCardMetadata, for: .generateCardMetadata) } }
-    // Bumps libraryVersion in a settings reload (Reset, Import) as in a bridge write, so rows whose title or excerpt this toggle switches repaint.
-    var showAITitles: Bool = SettingKey.showAITitles.defaultBool {
-        didSet {
-            defaults.set(showAITitles, for: .showAITitles)
-            if librarySortOrder == .titleAZ || librarySortOrder == .titleZA { reapplyLibrarySort() }
-            syncIntentEntryTitle()
-            libraryVersion &+= 1
-        }
-    }
-    var showAISummaries: Bool = SettingKey.showAISummaries.defaultBool {
-        didSet {
-            defaults.set(showAISummaries, for: .showAISummaries)
-            libraryVersion &+= 1
-        }
-    }
-    var customTitlePrompt: String = SettingKey.customTitlePrompt.defaultString { didSet { defaults.set(customTitlePrompt, for: .customTitlePrompt) } }
-    var customSummaryPrompt: String = SettingKey.customSummaryPrompt.defaultString { didSet { defaults.set(customSummaryPrompt, for: .customSummaryPrompt) } }
     /// Test seam: when set, replaces CardMetadataService so a test never touches the shared mock LLM store.
     @ObservationIgnored var cardMetadataOperation: (@Sendable (Transcript) async -> CardMetadata?)?
     /// The last card job queued; the next one waits for it.
@@ -849,16 +829,6 @@ final class AppModel {
     var recordingMaxMinutes: Int = SettingKey.recordingMaxMinutes.defaultInt { didSet { defaults.set(recordingMaxMinutes, for: .recordingMaxMinutes) } }
     /// Derived from `appVisibilityMode` and never persisted: the stored key is the mode.
     var showMenuBarExtra: Bool = false
-    var appVisibilityModeRaw: String = SettingKey.appVisibilityMode.defaultString {
-        didSet {
-            defaults.set(appVisibilityModeRaw, for: .appVisibilityMode)
-            applyAppVisibilityMode()
-        }
-    }
-    var appVisibilityMode: AppVisibilityMode {
-        get { AppVisibilityMode(rawValue: appVisibilityModeRaw) ?? .dockAndMenuBar }
-        set { appVisibilityModeRaw = newValue.rawValue }
-    }
     /// Set by the app delegate at launch; nil in tests, which have no activation policy to change.
     @ObservationIgnored var activationPolicyApplier: (@MainActor (NSApplication.ActivationPolicy) -> Void)?
     /// Set by the app delegate at launch; nil in tests, which must not put a Settings window up.
@@ -868,28 +838,6 @@ final class AppModel {
     /// A headless launch has no UI to show, so neither half of the mode is applied to it.
     @ObservationIgnored var isHeadless = CommandLine.arguments.contains("--headless")
 
-    var playSoundWhenFinished: Bool = SettingKey.playSoundWhenFinished.defaultBool { didSet { defaults.set(playSoundWhenFinished, for: .playSoundWhenFinished) } }
-    var notifyWhenFinished: Bool = SettingKey.notifyWhenFinished.defaultBool { didSet { defaults.set(notifyWhenFinished, for: .notifyWhenFinished) } }
-    var notifyWhenFinishedMinutes: Int = SettingKey.notifyWhenFinishedMinutes.defaultInt { didSet { defaults.set(notifyWhenFinishedMinutes, for: .notifyWhenFinishedMinutes) } }
-    nonisolated static let notifyMinuteChoices = [0, 1, 5, 15, 30]
-    var duplicateImportPolicyRaw: String = SettingKey.duplicateImportPolicy.defaultString {
-        didSet { defaults.set(duplicateImportPolicyRaw, for: .duplicateImportPolicy) }
-    }
-    var duplicateImportPolicy: DuplicateImportPolicy {
-        get { DuplicateImportPolicy(rawValue: duplicateImportPolicyRaw) ?? .alwaysAsk }
-        set { duplicateImportPolicyRaw = newValue.rawValue }
-    }
-    var severalFilesPolicyRaw: String = SettingKey.severalFilesPolicy.defaultString {
-        didSet { defaults.set(severalFilesPolicyRaw, for: .severalFilesPolicy) }
-    }
-    var severalFilesPolicy: SeveralFilesPolicy {
-        get { SeveralFilesPolicy(rawValue: severalFilesPolicyRaw) ?? .addToQueue }
-        set { severalFilesPolicyRaw = newValue.rawValue }
-    }
-    /// On: a new transcript's audio is deleted a day after it lands. Its switch sets it through `setRemovesTranscribedAudio(_:)`, which asks first.
-    var removesTranscribedAudio: Bool = SettingKey.removesTranscribedAudio.defaultBool {
-        didSet { defaults.set(removesTranscribedAudio, for: .removesTranscribedAudio) }
-    }
     var askingToRemoveTranscribedAudio = false
     /// What the finished sound actually is. Test mode clears it; a test stubs it to count the plays.
     @ObservationIgnored var completionSoundPlayer: (@MainActor () -> Void)? = {
@@ -1785,8 +1733,8 @@ final class AppModel {
         self.transcriptDisplayModeRaw = defaults.string(.transcriptDisplayMode)
         self.useStreaming = defaults.bool(.useStreaming)
         self.wordTimestamps = defaults.bool(.wordTimestamps)
-        self.karaokeHighlight = defaults.bool(.karaokeHighlight)
-        self.seeksOnDoubleClick = defaults.bool(.seekOnDoubleClick)
+        self.settings.karaokeHighlight = defaults.bool(.karaokeHighlight)
+        self.settings.seeksOnDoubleClick = defaults.bool(.seekOnDoubleClick)
         let storedRate = defaults.double(.readAloudRate)
         self.settings.readAloudRate = ReadAloudController.speeds.contains(storedRate) ? storedRate : SettingKey.readAloudRate.defaultDouble
         self.settings.readAloudVoices = ReadAloudVoices.decodeSaved(defaults.string(forKey: SettingKey.readAloudVoices.rawValue))
@@ -1806,11 +1754,11 @@ final class AppModel {
         self.removesLeadingDashes = defaults.bool(.removeLeadingDashes)
         self.maximumSegmentLength = defaults.int(.maximumSegmentLength)
         self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
-        self.generatesCardMetadata = defaults.bool(.generateCardMetadata)
-        self.showAITitles = defaults.bool(.showAITitles)
-        self.showAISummaries = defaults.bool(.showAISummaries)
-        self.customTitlePrompt = defaults.string(.customTitlePrompt)
-        self.customSummaryPrompt = defaults.string(.customSummaryPrompt)
+        self.settings.generatesCardMetadata = defaults.bool(.generateCardMetadata)
+        self.settings.showAITitles = defaults.bool(.showAITitles)
+        self.settings.showAISummaries = defaults.bool(.showAISummaries)
+        self.settings.customTitlePrompt = defaults.string(.customTitlePrompt)
+        self.settings.customSummaryPrompt = defaults.string(.customSummaryPrompt)
         self.summaryOptions = readJSON(SummaryOptions.self, for: .summaryOptions) ?? .default
         self.autostartSummary = defaults.bool(.autostartSummary)
         self.meetingAutoRecord = defaults.bool(.meetingAutoRecord)
@@ -1897,14 +1845,14 @@ final class AppModel {
         defaults.set(visibility.rawValue, for: .appVisibilityMode)
         // The old toggle has had its say; leaving it behind would let it out-vote a later reset.
         defaults.removeObject(forKey: "showMenuBarExtra")
-        self.appVisibilityModeRaw = visibility.rawValue
+        self.settings.appVisibilityModeRaw = visibility.rawValue
         applyAppVisibilityMode()
-        self.playSoundWhenFinished = defaults.bool(.playSoundWhenFinished)
-        self.notifyWhenFinished = defaults.bool(.notifyWhenFinished)
-        self.notifyWhenFinishedMinutes = defaults.int(.notifyWhenFinishedMinutes)
-        self.duplicateImportPolicyRaw = defaults.string(.duplicateImportPolicy)
-        self.severalFilesPolicyRaw = defaults.string(.severalFilesPolicy)
-        self.removesTranscribedAudio = defaults.bool(.removesTranscribedAudio)
+        self.settings.playSoundWhenFinished = defaults.bool(.playSoundWhenFinished)
+        self.settings.notifyWhenFinished = defaults.bool(.notifyWhenFinished)
+        self.settings.notifyWhenFinishedMinutes = defaults.int(.notifyWhenFinishedMinutes)
+        self.settings.duplicateImportPolicyRaw = defaults.string(.duplicateImportPolicy)
+        self.settings.severalFilesPolicyRaw = defaults.string(.severalFilesPolicy)
+        self.settings.removesTranscribedAudio = defaults.bool(.removesTranscribedAudio)
         self.recordingCountInSeconds = defaults.int(.recordingCountInSeconds)
         self.recordingStopActionRaw = defaults.string(.recordingStopAction)
         self.autoMuteWhileRecording = defaults.bool(.autoMuteWhileRecording)
@@ -1933,7 +1881,7 @@ final class AppModel {
         self.remoteAIAcknowledged = defaults.bool(.remoteAIAcknowledged)
         self.settings.showMostUsedPeople = defaults.bool(.showMostUsedPeople)
         self.settings.voiceRecognitionEnabled = defaults.bool(.voiceRecognitionEnabled)
-        self.openEntriesInNewWindow = defaults.bool(.openEntriesInNewWindow)
+        self.settings.openEntriesInNewWindow = defaults.bool(.openEntriesInNewWindow)
         self.libraryGroupsByDate = defaults.bool(.libraryGroupsByDate)
         self.librarySortOrder = LibrarySortOrder(rawValue: defaults.string(.librarySortOrder)) ?? .newest
         self.libraryLayout = LibraryLayout(rawValue: defaults.string(.libraryLayout)) ?? .list
@@ -1956,6 +1904,15 @@ final class AppModel {
             if !isReloadingSettings, !choosingCaptionSource { Task { await liveCaptions?.setSource(chosenCaptionSource()) } }
         case .liveCaptionsTranslateTarget:
             if !isReloadingSettings { applyLiveCaptionsTranslateChange() }
+        // Bumps libraryVersion in a settings reload (Reset, Import) as in a bridge write, so rows whose title or excerpt this toggle switches repaint.
+        case .showAITitles:
+            if librarySortOrder == .titleAZ || librarySortOrder == .titleZA { reapplyLibrarySort() }
+            syncIntentEntryTitle()
+            libraryVersion &+= 1
+        case .showAISummaries:
+            libraryVersion &+= 1
+        case .appVisibilityMode:
+            applyAppVisibilityMode()
         }
     }
 
@@ -1966,7 +1923,7 @@ final class AppModel {
 
         isReloadingSettings = true
         readPersistedSettings()
-        if !removesTranscribedAudio { cancelAudioRemovals() }
+        if !settings.removesTranscribedAudio { cancelAudioRemovals() }
         loadAutoExportRules()
         loadAIServices()
         loadDestinations()
@@ -2527,9 +2484,6 @@ final class AppModel {
     @ObservationIgnored var openMainWindowAction: (() -> Void)?
     @ObservationIgnored var openSceneWindowAction: ((String) -> Void)?
     var keyViewerEntryIDs: Set<LibraryEntry.ID> = []
-    var openEntriesInNewWindow: Bool = SettingKey.openEntriesInNewWindow.defaultBool {
-        didSet { defaults.set(openEntriesInNewWindow, for: .openEntriesInNewWindow) }
-    }
 
     @ObservationIgnored private var libraryEntriesByID: [String: LibraryEntry] = [:]
 
@@ -3539,7 +3493,7 @@ final class AppModel {
 
     /// One transcription, one batch run or one re-run has landed in the library.
     func playCompletionSound() {
-        guard playSoundWhenFinished, let completionSoundPlayer else { return }
+        guard settings.playSoundWhenFinished, let completionSoundPlayer else { return }
         completionSoundPlayer()
     }
 
@@ -3854,10 +3808,10 @@ final class AppModel {
             offerConversation(for: media)
         } else if parkBehindRun(media) {
             return
-        } else if several, let half = answer ?? severalFilesPolicy.half, half == .queue {
+        } else if several, let half = answer ?? settings.severalFilesPolicy.half, half == .queue {
             importBatchFiles(media, repeated: repeated)
             offerConversation(for: media)
-        } else if several, answer == nil, severalFilesPolicy == .alwaysAsk {
+        } else if several, answer == nil, settings.severalFilesPolicy == .alwaysAsk {
             askAboutSeveralFiles(media, repeated: repeated)
         } else {
             showRunPage()
@@ -7607,7 +7561,7 @@ final class AppModel {
                 ?? sourceFileURL.deletingPathExtension().lastPathComponent
         } else {
             name = TranscriptShareFile.safeName(
-                for: entry.map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: showAITitles) } ?? String(localized: "Transcript")
+                for: entry.map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: settings.showAITitles) } ?? String(localized: "Transcript")
             )
         }
         let suggested = name + ".parola"

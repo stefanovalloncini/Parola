@@ -55,7 +55,7 @@ struct MacRecentlyDeletedView: View {
         }
         // One rebuild for the previews that arrived together, not one per row.
         .onChange(of: previews) { recomputeRows() }
-        .onChange(of: model.showAITitles) { recomputeRows() }
+        .onChange(of: model.settings.showAITitles) { recomputeRows() }
         // The one input that moves with the active library, which nothing else on this page watches.
         .onChange(of: model.usualLanguage) { recomputeRows() }
         .onChange(of: searchText) { recomputeGroups() }
@@ -327,7 +327,7 @@ struct MacRecentlyDeletedView: View {
                 excerpt: RecentlyDeletedRow.previewText(previews[entry.id]),
                 when: RecentlyDeletedCopy.deletedOn(entry.deletedAt),
                 usualLanguage: usualLanguage,
-                showsAITitle: model.showAITitles
+                showsAITitle: model.settings.showAITitles
             )
         }
         displayCache = cache

@@ -44,7 +44,7 @@ extension TranscriberMockSuites {
             }
             let sounds = Sounds()
             model.completionSoundPlayer = { sounds.plays += 1 }
-            model.playSoundWhenFinished = true
+            model.settings.playSoundWhenFinished = true
             model.sweptFolders = { [] }
             model.autoExportRules = [
                 AutoExportRule(sourceExtensions: ["wav"], presetIDs: [ExportPreset.builtIn(for: .txt)!.id])

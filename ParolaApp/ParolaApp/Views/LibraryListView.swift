@@ -488,7 +488,7 @@ private struct LibraryBrowseList: View, Equatable {
                 for: entry, excerpt: model.libraryExcerpts[entry.id],
                 when: headers.when(for: entry), usualLanguage: usualLanguage,
                 folder: badge(entry),
-                showsAITitle: model.showAITitles, showsAISummary: model.showAISummaries
+                showsAITitle: model.settings.showAITitles, showsAISummary: model.settings.showAISummaries
             )
         }
         model.libraryBrowseDisplays = cache
@@ -497,7 +497,7 @@ private struct LibraryBrowseList: View, Equatable {
                 entry: entry, excerpt: model.libraryExcerpts[entry.id],
                 when: LibraryRowFormat.when(entry.createdAt, under: nil, edges: headers.edges, locale: headers.locale),
                 usualLanguage: usualLanguage, folder: badge(entry),
-                showsAITitle: model.showAITitles, showsAISummary: model.showAISummaries
+                showsAITitle: model.settings.showAITitles, showsAISummary: model.settings.showAISummaries
             )
         }
         rowItems = LibraryListItem.items(for: headers.groups(for: Array(displays)))
@@ -539,7 +539,7 @@ private struct LibraryBrowseList: View, Equatable {
     }
 
     private func rename(_ entry: LibraryEntry) {
-        renameDraft = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles)
+        renameDraft = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.settings.showAITitles)
         renamingEntry = entry
     }
 

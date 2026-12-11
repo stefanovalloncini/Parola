@@ -185,7 +185,7 @@ extension TranscriberMockSuites {
         private func makeModel() -> AppModel {
             let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("queue-run"))
             model.batchExportPresetIDs = []
-            model.generatesCardMetadata = false
+            model.settings.generatesCardMetadata = false
             return model
         }
 

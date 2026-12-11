@@ -71,7 +71,7 @@ extension AppModel {
             guard let name = entry.manifest.audioFilename else { continue }
             let job = BatchJob(url: entry.bundleURL.appendingPathComponent(name))
             batchReruns[job.id] = BatchRerun(
-                entryID: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles),
+                entryID: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles),
                 source: entry.manifest.source
             )
             jobs.append(job)
@@ -178,7 +178,7 @@ extension AppModel {
         var failures: [ExportNotice.Failure] = []
         for entry in chosen {
             guard let reason = await removeAudio(of: entry.id) else { continue }
-            failures.append(ExportNotice.Failure(name: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles), reason: reason))
+            failures.append(ExportNotice.Failure(name: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles), reason: reason))
         }
         exportNotice = .audioDeleted(chosen.count - failures.count, failures: failures)
     }

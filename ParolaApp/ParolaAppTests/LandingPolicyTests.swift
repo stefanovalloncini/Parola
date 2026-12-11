@@ -48,7 +48,7 @@ struct LandingPolicyTests {
         let tally = Tally()
         let recorder = MockDeliveryRecorder()
         model.completionSoundPlayer = { sounds.plays += 1 }
-        model.playSoundWhenFinished = true
+        model.settings.playSoundWhenFinished = true
         model.cardMetadataOperation = { _ in
             await tally.card()
             return CardMetadata(title: "Titled", summary: "Summed up.")

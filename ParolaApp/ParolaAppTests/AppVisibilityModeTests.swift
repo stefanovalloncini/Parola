@@ -38,7 +38,7 @@ struct AppVisibilityModeTests {
     func defaultMode() {
         let model = makeModel("visibility-default")
 
-        #expect(model.appVisibilityMode == .dockAndMenuBar)
+        #expect(model.settings.appVisibilityMode == .dockAndMenuBar)
         #expect(model.showMenuBarExtra)
     }
 
@@ -47,12 +47,12 @@ struct AppVisibilityModeTests {
         let defaults = temporaryDefaults()
         let model = makeModel("visibility-menubar", defaults: defaults)
 
-        model.appVisibilityMode = .dockOnly
+        model.settings.appVisibilityMode = .dockOnly
 
         #expect(model.showMenuBarExtra == false)
         #expect(defaults.string(forKey: "appVisibilityMode") == "dockOnly")
 
-        model.appVisibilityMode = .menuBarOnly
+        model.settings.appVisibilityMode = .menuBarOnly
 
         #expect(model.showMenuBarExtra)
         // The mode is the stored answer; the flag is derived and never written back.
@@ -65,13 +65,13 @@ struct AppVisibilityModeTests {
         defaults.set(false, forKey: "showMenuBarExtra")
 
         let model = makeModel("visibility-reset", defaults: defaults)
-        #expect(model.appVisibilityMode == .dockOnly)
+        #expect(model.settings.appVisibilityMode == .dockOnly)
         #expect(defaults.object(forKey: "showMenuBarExtra") == nil)
 
         defaults.removeObject(forKey: "appVisibilityMode")
         model.reloadSettings()
 
-        #expect(model.appVisibilityMode == .dockAndMenuBar)
+        #expect(model.settings.appVisibilityMode == .dockAndMenuBar)
         #expect(model.showMenuBarExtra)
     }
 
@@ -81,8 +81,8 @@ struct AppVisibilityModeTests {
         let applied = AppliedPolicies()
         model.activationPolicyApplier = { applied.policies.append($0) }
 
-        model.appVisibilityMode = .menuBarOnly
-        model.appVisibilityMode = .dockOnly
+        model.settings.appVisibilityMode = .menuBarOnly
+        model.settings.appVisibilityMode = .dockOnly
 
         #expect(applied.policies == [.accessory, .regular])
     }
@@ -93,13 +93,13 @@ struct AppVisibilityModeTests {
         defaults.set("menuBarOnly", forKey: "appVisibilityMode")
 
         let model = makeModel("visibility-bootstrap", defaults: defaults)
-        #expect(model.appVisibilityMode == .menuBarOnly)
+        #expect(model.settings.appVisibilityMode == .menuBarOnly)
         #expect(model.showMenuBarExtra)
 
         defaults.set("dockOnly", forKey: "appVisibilityMode")
         model.reloadSettings()
 
-        #expect(model.appVisibilityMode == .dockOnly)
+        #expect(model.settings.appVisibilityMode == .dockOnly)
         #expect(model.showMenuBarExtra == false)
     }
 
@@ -108,7 +108,7 @@ struct AppVisibilityModeTests {
         let hidden = temporaryDefaults()
         hidden.set(false, forKey: "showMenuBarExtra")
         let hiddenModel = makeModel("visibility-migrate-off", defaults: hidden)
-        #expect(hiddenModel.appVisibilityMode == .dockOnly)
+        #expect(hiddenModel.settings.appVisibilityMode == .dockOnly)
         #expect(hiddenModel.showMenuBarExtra == false)
         #expect(hidden.string(forKey: "appVisibilityMode") == "dockOnly")
         #expect(hidden.object(forKey: "showMenuBarExtra") == nil)
@@ -116,7 +116,7 @@ struct AppVisibilityModeTests {
         let shown = temporaryDefaults()
         shown.set(true, forKey: "showMenuBarExtra")
         let shownModel = makeModel("visibility-migrate-on", defaults: shown)
-        #expect(shownModel.appVisibilityMode == .dockAndMenuBar)
+        #expect(shownModel.settings.appVisibilityMode == .dockAndMenuBar)
         #expect(shownModel.showMenuBarExtra)
     }
 
@@ -127,7 +127,7 @@ struct AppVisibilityModeTests {
 
         let model = makeModel("visibility-fresh", defaults: defaults)
 
-        #expect(model.appVisibilityMode == .dockAndMenuBar)
+        #expect(model.settings.appVisibilityMode == .dockAndMenuBar)
         #expect(model.showMenuBarExtra)
     }
 
@@ -139,7 +139,7 @@ struct AppVisibilityModeTests {
 
         let model = makeModel("visibility-stored-wins", defaults: defaults)
 
-        #expect(model.appVisibilityMode == .dockOnly)
+        #expect(model.settings.appVisibilityMode == .dockOnly)
         #expect(model.showMenuBarExtra == false)
     }
 
@@ -150,12 +150,12 @@ struct AppVisibilityModeTests {
         model.activationPolicyApplier = { applied.policies.append($0) }
         model.isHeadless = true
 
-        model.appVisibilityMode = .menuBarOnly
+        model.settings.appVisibilityMode = .menuBarOnly
 
         #expect(model.showMenuBarExtra == false)
         #expect(applied.policies.isEmpty)
 
-        model.appVisibilityMode = .dockAndMenuBar
+        model.settings.appVisibilityMode = .dockAndMenuBar
 
         #expect(model.showMenuBarExtra == false)
         #expect(applied.policies.isEmpty)
@@ -168,7 +168,7 @@ struct AppVisibilityModeTests {
 
         let model = makeModel("visibility-unknown", defaults: defaults)
 
-        #expect(model.appVisibilityMode == .dockAndMenuBar)
+        #expect(model.settings.appVisibilityMode == .dockAndMenuBar)
         #expect(model.showMenuBarExtra)
     }
 
@@ -177,7 +177,7 @@ struct AppVisibilityModeTests {
         let defaults = temporaryDefaults()
         let model = makeModel("visibility-key", defaults: defaults)
 
-        model.appVisibilityMode = .menuBarOnly
+        model.settings.appVisibilityMode = .menuBarOnly
 
         #expect(defaults.string(forKey: "appVisibilityMode") == "menuBarOnly")
         #expect(ParolaAutomationServer.writableSettingKeys.contains("appVisibilityMode"))

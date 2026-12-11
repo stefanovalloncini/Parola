@@ -70,6 +70,12 @@ struct UserSettingsTests {
             Row(key: .liveCaptionsSource, write: { $0.liveCaptionsSourceRaw = SettingKey.liveCaptionsSource.defaultString + "x" }, storedWhenReported: true)
         case .liveCaptionsTranslateTarget:
             Row(key: .liveCaptionsTranslateTarget, write: { $0.liveCaptionsTranslateTarget = SettingKey.liveCaptionsTranslateTarget.defaultString + "x" }, storedWhenReported: true)
+        case .showAITitles:
+            Row(key: .showAITitles, write: { $0.showAITitles = !SettingKey.showAITitles.defaultBool }, storedWhenReported: true)
+        case .showAISummaries:
+            Row(key: .showAISummaries, write: { $0.showAISummaries = !SettingKey.showAISummaries.defaultBool }, storedWhenReported: true)
+        case .appVisibilityMode:
+            Row(key: .appVisibilityMode, write: { $0.appVisibilityModeRaw = SettingKey.appVisibilityMode.defaultString + "x" }, storedWhenReported: true)
         }
     }
 

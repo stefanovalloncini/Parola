@@ -48,7 +48,7 @@ struct DuplicateImportSheetTests {
         let pressed = HostedAccessibility.press(endingWith: "Duplicate.Button.Cancel", in: hosted.host)
         #expect(pressed)
         #expect(model.duplicateImport == nil)
-        #expect(model.duplicateImportPolicy == .alwaysAsk)
+        #expect(model.settings.duplicateImportPolicy == .alwaysAsk)
         #expect(model.fileTranscribeTask == nil)
         #expect(model.selectedEntryID == nil)
     }
@@ -63,7 +63,7 @@ struct DuplicateImportSheetTests {
         #expect(firstEscape)
         first.close()
         #expect(escaping.duplicateImport == nil)
-        #expect(escaping.duplicateImportPolicy == .alwaysAsk)
+        #expect(escaping.settings.duplicateImportPolicy == .alwaysAsk)
 
         let returning = makeModel("duplicate-sheet-return")
         let second = host(returning)
@@ -73,7 +73,7 @@ struct DuplicateImportSheetTests {
         let secondReturn = second.press(.return)
         #expect(secondReturn)
         #expect(returning.duplicateImport == nil)
-        #expect(returning.duplicateImportPolicy == .openExisting)
+        #expect(returning.settings.duplicateImportPolicy == .openExisting)
     }
 
     @Test("the summary names the file right under the title, and VoiceOver reads it after the heading")

@@ -101,7 +101,7 @@ extension AppModel {
     /// Shortcuts names an entry the way the library list does, AI title included when it is shown.
     func syncIntentEntryTitle() {
         guard answersIntents else { return }
-        let showsAITitle = showAITitles
+        let showsAITitle = settings.showAITitles
         IntentPerformers.entryTitle.withLock { $0 = { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: showsAITitle) } }
     }
 
@@ -139,7 +139,7 @@ extension AppModel {
         var digest: String?
         if request.savesToLibrary {
             digest = await SourceDigest.digest(of: url, deadline: fileReadDeadline)
-            if let digest, duplicateImportPolicy != .transcribeAgain,
+            if let digest, self.settings.duplicateImportPolicy != .transcribeAgain,
                let existing = await library.findEntry(digest: digest) {
                 try ensureIntentCanStartFileRun()
                 return try await openEntryForIntent(existing.id)

@@ -309,7 +309,7 @@ extension AppModel {
     func askToRestoreOriginal(of id: LibraryEntry.ID) {
         guard let entry = libraryEntry(id: id), originalCopy(of: id) != nil else { return }
         entryTrims.restoreAsk = OriginalRestoreAsk(
-            entryID: id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles)
+            entryID: id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
         )
     }
 

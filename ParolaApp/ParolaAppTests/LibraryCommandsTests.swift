@@ -116,9 +116,9 @@ struct LibraryCommandsTests {
             return first["displayTitle"]
         }
 
-        model.showAITitles = true
+        model.settings.showAITitles = true
         #expect(try await displayTitle() == .string("Weekly planning"))
-        model.showAITitles = false
+        model.settings.showAITitles = false
         #expect(try await displayTitle() == .string("Kickoff call"))
         withExtendedLifetime(server) {}
     }
@@ -229,7 +229,7 @@ struct LibraryCommandsTests {
     @Test("generateCardMetadata reports why it skipped when the toggle is off")
     func generateCardMetadataReportsToggleOff() async throws {
         let (model, server, context, commands) = try makeRig()
-        model.generatesCardMetadata = false
+        model.settings.generatesCardMetadata = false
         let entry = try await makeCardMetadataEntry(model)
         let command = try #require(commands["generateCardMetadata"])
 

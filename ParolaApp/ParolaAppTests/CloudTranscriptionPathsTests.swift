@@ -24,7 +24,7 @@ enum CloudRuns {
         model.selectedModel = appleSpeech
         model.cardMetadataOperation = { _ in nil }
         model.completionSoundPlayer = {}
-        model.playSoundWhenFinished = false
+        model.settings.playSoundWhenFinished = false
         model.setAIServices(services)
         return model
     }
@@ -344,7 +344,7 @@ extension TranscriberMockSuites {
                 model.selectedModel = CloudRuns.appleSpeech
                 model.cardMetadataOperation = { _ in nil }
                 model.completionSoundPlayer = {}
-                model.playSoundWhenFinished = false
+                model.settings.playSoundWhenFinished = false
                 model.setAIServices(CloudRuns.services)
                 let folder = try CloudRuns.folder("rerun-bridge")
                 defer { try? FileManager.default.removeItem(at: folder) }

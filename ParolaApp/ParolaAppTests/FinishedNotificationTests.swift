@@ -94,7 +94,7 @@ struct FinishedNotificationTests {
     @Test("a run posts only in the background, with the setting on, when it reaches the minimum; a batch posts once whatever its length", arguments: Scenario.allCases)
     func whenItPosts(_ scenario: Scenario) async throws {
         let rig = rig("finished-\(scenario.rawValue)")
-        rig.model.notifyWhenFinished = scenario != .settingOff
+        rig.model.settings.notifyWhenFinished = scenario != .settingOff
         rig.model.appIsActive = { scenario == .parolaInFront }
 
         switch scenario {

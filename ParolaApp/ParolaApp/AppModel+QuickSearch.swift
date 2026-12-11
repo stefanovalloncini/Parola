@@ -38,7 +38,7 @@ extension AppModel {
         switch how {
         case .reveal: revealInLibrary(id)
         case .newWindow: openRecordingInEntryWindow(id, at: hit)
-        case .here: openEntriesInNewWindow ? openRecordingInEntryWindow(id, at: hit) : openRecordingInMainWindow(id, at: hit)
+        case .here: settings.openEntriesInNewWindow ? openRecordingInEntryWindow(id, at: hit) : openRecordingInMainWindow(id, at: hit)
         }
     }
 
@@ -161,6 +161,6 @@ extension AppModel: PaletteBackend {
         let meta = [LibraryRowFormat.when(entry.createdAt, under: nil), LibraryRowFormat.duration(entry.durationSeconds)]
             .compactMap { $0 }
             .joined(separator: " · ")
-        return PaletteEntryInfo(id: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles), meta: meta)
+        return PaletteEntryInfo(id: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles), meta: meta)
     }
 }

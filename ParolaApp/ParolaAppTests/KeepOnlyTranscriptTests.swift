@@ -23,7 +23,7 @@ struct KeepOnlyTranscriptTests {
             mode: .test, library: library ?? makeTempLibraryURL("kot-\(label)"), defaultsOverride: defaults ?? temporaryDefaults(),
             sideEffects: [], filePicker: TestFilePicker(), clock: ticking, enabledFeaturesOverride: Set(ParolaFeature.allCases)
         ))
-        model.playSoundWhenFinished = false
+        model.settings.playSoundWhenFinished = false
         model.cardMetadataOperation = { _ in CardMetadata(title: "Titled", summary: "Summed up.") }
         model.sweptFolders = { [] }
         model.audioRemovalNow = { clock.now }
@@ -97,19 +97,19 @@ struct KeepOnlyTranscriptTests {
 
         model.setRemovesTranscribedAudio(true)
         let askedFirst = model.askingToRemoveTranscribedAudio
-        let onBeforeTheAnswer = model.removesTranscribedAudio
+        let onBeforeTheAnswer = model.settings.removesTranscribedAudio
         model.askingToRemoveTranscribedAudio = false
-        let onAfterCancel = model.removesTranscribedAudio
+        let onAfterCancel = model.settings.removesTranscribedAudio
         model.setRemovesTranscribedAudio(true)
         model.confirmRemovingTranscribedAudio()
 
         #expect(askedFirst)
         #expect(!onBeforeTheAnswer, "nothing changes before the answer")
         #expect(!onAfterCancel)
-        #expect(model.removesTranscribedAudio)
+        #expect(model.settings.removesTranscribedAudio)
         #expect(model.defaults.bool(.removesTranscribedAudio))
         model.setRemovesTranscribedAudio(false)
-        #expect(!model.removesTranscribedAudio)
+        #expect(!model.settings.removesTranscribedAudio)
         #expect(!model.askingToRemoveTranscribedAudio)
 
         let restored = temporaryDefaults()
@@ -127,7 +127,7 @@ struct KeepOnlyTranscriptTests {
     func audioGoesWhenTheDayIsOver() async throws {
         let clock = WallClock()
         let model = makeModel("grace", clock: clock)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
         let landedAt = clock.now
@@ -188,10 +188,10 @@ struct KeepOnlyTranscriptTests {
         #expect(asked["on"] == .bool(false), "nothing changes before the answer")
         let cancelled = try await run("answerKeepOnlyTranscript", ["choice": .string("cancel")])
         #expect(cancelled["answered"] == .bool(true))
-        #expect(!model.removesTranscribedAudio)
+        #expect(!model.settings.removesTranscribedAudio)
         _ = try await run("setKeepOnlyTranscript", ["on": .bool(true)])
         _ = try await run("answerKeepOnlyTranscript", ["choice": .string("confirm")])
-        #expect(model.removesTranscribedAudio)
+        #expect(model.settings.removesTranscribedAudio)
         let unasked = try await run("answerKeepOnlyTranscript", ["choice": .string("confirm")])
         #expect(unasked["answered"] == .bool(false))
 
@@ -223,7 +223,7 @@ struct KeepOnlyTranscriptTests {
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
         let first = makeModel("quit", clock: clock, library: library, defaults: defaults)
-        first.removesTranscribedAudio = true
+        first.settings.removesTranscribedAudio = true
         let entry = try await land(first, audio: audio)
         let due = try #require(first.pendingAudioRemovals[entry.id]?.dueAt)
 
@@ -247,7 +247,7 @@ struct KeepOnlyTranscriptTests {
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeModel("keep", clock: clock, library: library, defaults: defaults)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let kept = try await land(model, audio: audio)
         let other = try await land(model, audio: audio)
 
@@ -263,7 +263,7 @@ struct KeepOnlyTranscriptTests {
 
         let waiting = try await land(next, audio: audio)
         next.setRemovesTranscribedAudio(false)
-        next.removesTranscribedAudio = true
+        next.settings.removesTranscribedAudio = true
         await sweep(next, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
         #expect(audioFiles(in: waiting) == ["audio.m4a"])
         withExtendedLifetime(model) {}
@@ -280,7 +280,7 @@ struct KeepOnlyTranscriptTests {
     func recordingExportMustHaveWritten(outcome: ExportOutcome) async throws {
         let clock = WallClock()
         let model = makeModel("export-\(outcome.rawValue)", clock: clock)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         model.autoExportRecording = true
         let root = try makeFolder("export")
         defer {
@@ -325,7 +325,7 @@ struct KeepOnlyTranscriptTests {
     func clearedFolderFileKeepsAudioWhenExportsFail(folderChosenThenGone: Bool) async throws {
         let clock = WallClock()
         let model = makeModel("swept-\(folderChosenThenGone)", clock: clock)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let swept = try makeFolder("swept")
         defer { try? FileManager.default.removeItem(at: swept) }
         model.sweptFolders = { [swept] }
@@ -367,7 +367,7 @@ struct KeepOnlyTranscriptTests {
         let defaults = temporaryDefaults()
         defaults.set(true, forKey: SettingKey.removesTranscribedAudio.rawValue)
         let model = makeModel("recovered", clock: clock, library: library, defaults: defaults)
-        #expect(model.removesTranscribedAudio)
+        #expect(model.settings.removesTranscribedAudio)
 
         model.acceptPendingRecovery()
         await waitUntil { await model.library.list().isEmpty == false }
@@ -387,7 +387,7 @@ struct KeepOnlyTranscriptTests {
     func transcriptThatCantStandInKeepsAudio() async throws {
         let clock = WallClock()
         let model = makeModel("wordless", clock: clock)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
         var silenced = words()
@@ -415,7 +415,7 @@ struct KeepOnlyTranscriptTests {
     func transcriptThatStopsStandingInKeepsAudio() async throws {
         let clock = WallClock()
         let model = makeModel("no-longer", clock: clock)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
         let silenced = try await land(model, audio: audio)
@@ -440,7 +440,7 @@ struct KeepOnlyTranscriptTests {
     func micTrackKeepsAudio() async throws {
         let clock = WallClock()
         let model = makeModel("mic", clock: clock)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let folder = try makeFolder("mic")
         defer { try? FileManager.default.removeItem(at: folder) }
         let take = try makeAudio(in: folder, fileExtension: "wav")
@@ -480,7 +480,7 @@ struct KeepOnlyTranscriptTests {
     func rerunsAndOlderEntriesKeepAudio() async throws {
         let clock = WallClock()
         let model = makeModel("rerun", clock: clock)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
 
@@ -520,7 +520,7 @@ struct KeepOnlyTranscriptTests {
     func overlappingLandingsOfOneEntry() async throws {
         let clock = WallClock()
         let model = makeModel("overlap", clock: clock)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
         let live = try await land(model, audio: audio, kind: .liveTake, source: .systemAudio, mayRemoveAudio: false)
@@ -571,7 +571,7 @@ struct KeepOnlyTranscriptTests {
     func playingWaitsAndAPauseDeletesNothing() async throws {
         let clock = WallClock()
         let model = makeModel("playing", clock: clock)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
         let entry = try await land(model, audio: audio)
@@ -596,7 +596,7 @@ struct KeepOnlyTranscriptTests {
     func trimKeepsAudio() async throws {
         let clock = WallClock()
         let model = makeModel("trim", clock: clock)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let audio = try TrimEntryTests.wav()
         defer { try? FileManager.default.removeItem(at: audio) }
         let entry = try await land(model, audio: audio, transcript: TrimEntryTests.transcript)
@@ -614,7 +614,7 @@ struct KeepOnlyTranscriptTests {
     func recentlyDeletedKeepsAudio() async throws {
         let clock = WallClock()
         let model = makeModel("trash", clock: clock)
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
         let entry = try await land(model, audio: audio)
@@ -642,7 +642,7 @@ struct KeepOnlyTranscriptTests {
             try? FileManager.default.removeItem(at: audio)
         }
         let first = makeModel("unsaved-keep", clock: clock, library: library, defaults: defaults)
-        first.removesTranscribedAudio = true
+        first.settings.removesTranscribedAudio = true
         let kept = try await land(first, audio: audio)
         let listed = try Data(contentsOf: first.audioRemovalsFileURL)
 
@@ -678,7 +678,7 @@ struct KeepOnlyTranscriptTests {
             try? FileManager.default.removeItem(at: backup)
         }
         let first = makeModel("restore", clock: clock, library: library, defaults: defaults)
-        first.removesTranscribedAudio = true
+        first.settings.removesTranscribedAudio = true
         let entry = try await land(first, audio: audio)
         try FileManager.default.copyItem(at: library, to: backup)
         await sweep(first, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
@@ -707,7 +707,7 @@ struct KeepOnlyTranscriptTests {
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
         let first = makeModel("unreadable", clock: clock, library: library, defaults: defaults)
-        first.removesTranscribedAudio = true
+        first.settings.removesTranscribedAudio = true
         let entry = try await land(first, audio: audio)
         let list = first.audioRemovalsFileURL
         if corrupt {
@@ -736,7 +736,7 @@ struct KeepOnlyTranscriptTests {
     func unsavedEditMakesTheRemovalWait() async throws {
         let clock = WallClock()
         let model = makeModel("edit", clock: clock, ticking: TestClock())
-        model.removesTranscribedAudio = true
+        model.settings.removesTranscribedAudio = true
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
         let entry = try await land(model, audio: audio)
@@ -828,10 +828,10 @@ extension TranscriberMockSuites {
             model.recordingCountInSeconds = 0
             model.freeDiskSpaceProvider = { 50_000_000_000 }
             model.cardMetadataOperation = { _ in nil }
-            model.playSoundWhenFinished = false
+            model.settings.playSoundWhenFinished = false
             await model.pinModel("openai_whisper-tiny")
             model.translate = translating
-            model.removesTranscribedAudio = true
+            model.settings.removesTranscribedAudio = true
             return model
         }
 

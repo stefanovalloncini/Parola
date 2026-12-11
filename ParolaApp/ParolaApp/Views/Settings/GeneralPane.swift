@@ -24,6 +24,7 @@ struct GeneralPane: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             SettingsSection("Startup") {
                 SettingRow("Open at login",
@@ -41,7 +42,7 @@ struct GeneralPane: View {
                 }
                 SettingRow("Show Parola in",
                            description: "The menu bar item carries quick actions and recent transcripts. Without the Dock icon Parola stays out of ⌘-Tab.") {
-                    Picker("", selection: $model.appVisibilityMode) {
+                    Picker("", selection: $settings.appVisibilityMode) {
                         ForEach(AppVisibilityMode.allCases) { mode in
                             Text(mode.label).tag(mode)
                         }
@@ -56,7 +57,7 @@ struct GeneralPane: View {
             SettingsSection("Files you add") {
                 SettingRow("When a file was already transcribed",
                            description: "Parola recognises a file by its contents, so a renamed copy counts as the same recording. In a batch, “Ask me” skips the file.") {
-                    Picker("", selection: $model.duplicateImportPolicy) {
+                    Picker("", selection: $settings.duplicateImportPolicy) {
                         ForEach(DuplicateImportPolicy.allCases) { policy in
                             Text(policy.label).tag(policy)
                         }
@@ -69,7 +70,7 @@ struct GeneralPane: View {
                 if model.features.isEnabled(.batch) {
                     SettingRow("When you open several files",
                                description: "For files opened from Finder, the Dock or File ▸ Open. On the window, the card you drop them on decides.") {
-                        Picker("", selection: $model.severalFilesPolicy) {
+                        Picker("", selection: $settings.severalFilesPolicy) {
                             ForEach(SeveralFilesPolicy.allCases) { policy in
                                 Text(policy.label).tag(policy)
                             }
@@ -85,7 +86,7 @@ struct GeneralPane: View {
             SettingsSection("Library") {
                 SettingRow("Keep only the transcript",
                            description: "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.") {
-                    Toggle("", isOn: Binding(get: { model.removesTranscribedAudio }, set: { model.setRemovesTranscribedAudio($0) }))
+                    Toggle("", isOn: Binding(get: { model.settings.removesTranscribedAudio }, set: { model.setRemovesTranscribedAudio($0) }))
                         .labelsHidden()
                         .axLeaf("General.Toggle.RemovesTranscribedAudio")
                         .alert("Keep only the transcript?", isPresented: $model.askingToRemoveTranscribedAudio) {
@@ -104,13 +105,13 @@ struct GeneralPane: View {
             SettingsSection("Every transcript") {
                 SettingRow("Highlight the word being spoken",
                            description: "Bolds and tints the current word as audio plays.") {
-                    Toggle("", isOn: $model.karaokeHighlight)
+                    Toggle("", isOn: $settings.karaokeHighlight)
                         .labelsHidden()
                         .axLeaf("General.Toggle.KaraokeHighlight")
                 }
                 SettingRow("Double-click a word to play from it",
                            description: "A single click then selects text without moving the playhead.") {
-                    Toggle("", isOn: $model.seeksOnDoubleClick)
+                    Toggle("", isOn: $settings.seeksOnDoubleClick)
                         .labelsHidden()
                         .axLeaf("General.Toggle.SeekOnDoubleClick")
                 }
@@ -123,20 +124,20 @@ struct GeneralPane: View {
                 }
                 SettingRow("Always open transcripts in a new window",
                            description: "Double-clicking a library row opens its own window instead of taking over the main one. Hold Option to open a window either way.") {
-                    Toggle("", isOn: $model.openEntriesInNewWindow).labelsHidden()
+                    Toggle("", isOn: $settings.openEntriesInNewWindow).labelsHidden()
                         .axLeaf("General.Toggle.OpenEntriesInNewWindow")
                 }
                 SettingRow("Play a sound when a transcription finishes",
                            description: "Plays the system Glass sound as the transcript lands in your library. A batch plays it once, at the end.") {
-                    Toggle("", isOn: $model.playSoundWhenFinished).labelsHidden()
+                    Toggle("", isOn: $settings.playSoundWhenFinished).labelsHidden()
                         .axLeaf("General.Toggle.PlaySoundWhenFinished")
                 }
                 SettingRow("Notify when a transcription finishes",
                            description: "Only while Parola is in the background, for audio longer than the length you pick. A batch always notifies, once, when it ends.") {
                     HStack(spacing: 8) {
-                        Toggle("", isOn: $model.notifyWhenFinished).labelsHidden()
+                        Toggle("", isOn: $settings.notifyWhenFinished).labelsHidden()
                             .axLeaf("General.Toggle.NotifyWhenFinished")
-                        Picker("", selection: $model.notifyWhenFinishedMinutes) {
+                        Picker("", selection: $settings.notifyWhenFinishedMinutes) {
                             Text("Any length").tag(0)
                             Text("Longer than 1 minute").tag(1)
                             Text("Longer than 5 minutes").tag(5)
@@ -146,7 +147,7 @@ struct GeneralPane: View {
                         .labelsHidden()
                         .pickerStyle(.menu)
                         .frame(width: 180, alignment: .trailing)
-                        .disabled(!model.notifyWhenFinished)
+                        .disabled(!model.settings.notifyWhenFinished)
                         .axLeaf("General.Picker.NotifyWhenFinishedMinutes")
                     }
                 }
@@ -155,31 +156,31 @@ struct GeneralPane: View {
             SettingsSection("Library cards") {
                 SettingRow("Generate an AI title and summary",
                            description: "Writes a short title and a one-line summary from the transcript, on device, when a transcription finishes.") {
-                    Toggle("", isOn: $model.generatesCardMetadata).labelsHidden()
+                    Toggle("", isOn: $settings.generatesCardMetadata).labelsHidden()
                         .axLeaf("General.Toggle.GenerateCardMetadata")
                 }
                 SettingRow("Show the AI title instead of the file name",
                            description: "Card and row titles use the generated title when one exists.") {
-                    Toggle("", isOn: $model.showAITitles).labelsHidden()
+                    Toggle("", isOn: $settings.showAITitles).labelsHidden()
                         .axLeaf("General.Toggle.ShowAITitles")
                 }
                 SettingRow("Show the AI summary instead of the first lines",
                            description: "Row previews use the generated summary when one exists.") {
-                    Toggle("", isOn: $model.showAISummaries).labelsHidden()
+                    Toggle("", isOn: $settings.showAISummaries).labelsHidden()
                         .axLeaf("General.Toggle.ShowAISummaries")
                 }
                 InstructionsField(
                     title: "Title instructions",
                     description: "Replaces the built-in title instructions when set.",
                     prompt: "For example, mention the client's name.",
-                    text: $model.customTitlePrompt,
+                    text: $settings.customTitlePrompt,
                     leaf: "General.TextField.CustomTitlePrompt"
                 )
                 InstructionsField(
                     title: "Summary instructions",
                     description: "Replaces the built-in summary instructions when set.",
                     prompt: "For example, keep numbers and dates.",
-                    text: $model.customSummaryPrompt,
+                    text: $settings.customSummaryPrompt,
                     leaf: "General.TextField.CustomSummaryPrompt"
                 )
             }

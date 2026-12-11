@@ -50,7 +50,7 @@ extension TranscriberMockSuites {
         private func makeModel() async -> AppModel {
             let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("conversation"))
             model.batchExportPresetIDs = []
-            model.generatesCardMetadata = false
+            model.settings.generatesCardMetadata = false
             await model.pinModel("openai_whisper-tiny")
             return model
         }

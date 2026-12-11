@@ -46,11 +46,11 @@ struct EntryWindowViewerTests {
         session.reloadIfEntryChanged()
         #expect(session.title == "Weekly planning")
 
-        model.showAITitles = false
+        model.settings.showAITitles = false
         session.reloadIfEntryChanged()
         #expect(session.title == original)
 
-        model.showAITitles = true
+        model.settings.showAITitles = true
         session.reloadIfEntryChanged()
         #expect(session.title == "Weekly planning")
 
@@ -60,7 +60,7 @@ struct EntryWindowViewerTests {
         #expect(session.title == LibraryEntryDisplay.listTitle(
             for: try #require(model.libraryEntry(id: entry.id)), showsAITitle: true
         ))
-        model.showAITitles = false
+        model.settings.showAITitles = false
         session.reloadIfEntryChanged()
         #expect(session.title == "Kickoff call")
     }

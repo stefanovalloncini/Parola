@@ -41,17 +41,17 @@ extension AppModel {
     /// The switch's setter: off at once, which keeps every audio still waiting; on only once its question is answered.
     func setRemovesTranscribedAudio(_ on: Bool) {
         if on {
-            if !removesTranscribedAudio { askingToRemoveTranscribedAudio = true }
+            if !settings.removesTranscribedAudio { askingToRemoveTranscribedAudio = true }
         } else {
             askingToRemoveTranscribedAudio = false
-            removesTranscribedAudio = false
+            settings.removesTranscribedAudio = false
             cancelAudioRemovals()
         }
     }
 
     func confirmRemovingTranscribedAudio() {
         askingToRemoveTranscribedAudio = false
-        removesTranscribedAudio = true
+        settings.removesTranscribedAudio = true
     }
 
     func cancelAudioRemovals() {
@@ -80,7 +80,7 @@ extension AppModel {
     }
 
     func audioRemovalDue(of id: LibraryEntry.ID) -> Date? {
-        removesTranscribedAudio ? pendingAudioRemovals[id]?.dueAt : nil
+        settings.removesTranscribedAudio ? pendingAudioRemovals[id]?.dueAt : nil
     }
 
     // MARK: - After a landing
@@ -119,7 +119,7 @@ extension AppModel {
     /// transcript stands in for the audio and whose landing steps all wrote, with nothing else on the entry, loses its audio a day
     /// later. Everything else keeps it.
     func settleAudio(of entry: LibraryEntry, after landing: RunLanding, exportsWrote: Bool) async {
-        guard landing.mayRemoveAudio, removesTranscribedAudio, entriesLandedThisLaunch.contains(entry.id) else { return }
+        guard landing.mayRemoveAudio, settings.removesTranscribedAudio, entriesLandedThisLaunch.contains(entry.id) else { return }
         guard exportsWrote else {
             keepAudio(of: entry.id)
             warn(Self.audioKeptForExportsNote(title: LibraryEntryDisplay.title(for: entry)), title: .audioKept)
@@ -130,7 +130,7 @@ extension AppModel {
         guard let loaded = try? await library.load(entry.id), let name = loaded.entry.manifest.audioFilename,
               !name.isEmpty else { return }
         let stamp = await Self.audioFileStamp(loaded.entry.bundleURL.appendingPathComponent(name))
-        guard removesTranscribedAudio, !entriesKeepingAudio.contains(entry.id), entriesFinishingLanding[entry.id] == nil,
+        guard settings.removesTranscribedAudio, !entriesKeepingAudio.contains(entry.id), entriesFinishingLanding[entry.id] == nil,
               loaded.entry.deletedAt == nil, loaded.entry.audioDeletedAt == nil, let stamp else { return }
         guard Self.standsInForAudio(loaded.document.transcript), micTrackRecords[entry.id] == nil, micTracksArriving[entry.id] == nil else {
             keepAudio(of: entry.id)
@@ -160,7 +160,7 @@ extension AppModel {
     /// With the switch off, a list an earlier launch couldn't bring up to date or one that can't be read, what it left waiting is dropped and its audio stays.
     func loadPendingAudioRemovals() {
         let unsure = defaults.bool(forKey: Self.audioRemovalsUnsureKey)
-        guard removesTranscribedAudio, !unsure else {
+        guard settings.removesTranscribedAudio, !unsure else {
             if dropAudioRemovalsFile(), unsure { defaults.removeObject(forKey: Self.audioRemovalsUnsureKey) }
             return
         }
@@ -229,7 +229,7 @@ extension AppModel {
     func sweepAudioRemovals() async {
         await awaitTrimSettling()
         guard !isSweepingAudioRemovals else { return }
-        guard removesTranscribedAudio else {
+        guard settings.removesTranscribedAudio else {
             cancelAudioRemovals()
             return
         }
@@ -271,7 +271,7 @@ extension AppModel {
     func audioRemovalVerdict(
         on row: PendingAudioRemoval, entry: LibraryEntry, audioFilename: String, stamp: AudioFileStamp?, standsIn: Bool
     ) -> AudioRemovalVerdict {
-        guard removesTranscribedAudio, pendingAudioRemovals[row.entryID] == row, !entriesKeepingAudio.contains(row.entryID) else {
+        guard settings.removesTranscribedAudio, pendingAudioRemovals[row.entryID] == row, !entriesKeepingAudio.contains(row.entryID) else {
             return .keep
         }
         guard entry.deletedAt == nil, entry.audioDeletedAt == nil, audioFilename == row.audioFilename,

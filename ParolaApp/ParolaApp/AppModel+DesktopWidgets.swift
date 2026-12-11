@@ -26,15 +26,15 @@ extension AppModel {
             libraryVersion: libraryVersion,
             excerptsVersion: libraryExcerptsVersion,
             take: Self.desktopWidgetTake(recording),
-            showsAITitles: showAITitles,
-            showsAISummaries: showAISummaries
+            showsAITitles: settings.showAITitles,
+            showsAISummaries: settings.showAISummaries
         )
     }
 
     /// The title and preview the library row shows, so the widget reads like the row it opens.
     private func desktopWidgetText(_ entry: LibraryEntry) -> DesktopWidgetSnapshot.LatestText {
         let row = LibraryRowDisplay(
-            entry: entry, excerpt: libraryExcerpts[entry.id], showsAITitle: showAITitles, showsAISummary: showAISummaries
+            entry: entry, excerpt: libraryExcerpts[entry.id], showsAITitle: settings.showAITitles, showsAISummary: settings.showAISummaries
         )
         return DesktopWidgetSnapshot.LatestText(id: entry.id, title: row.displayTitle, firstLine: row.excerpt)
     }

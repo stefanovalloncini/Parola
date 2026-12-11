@@ -319,7 +319,7 @@ struct LibraryRowList<Top: View>: View {
         }
         .dragContainer(for: LibraryEntryDragItem.self) { ids in
             LibraryRowsTarget.selectedEntries(Set(ids), in: items, shelf: shelf).map {
-                LibraryEntryDragItem(entry: $0, showsAITitle: model.showAITitles)
+                LibraryEntryDragItem(entry: $0, showsAITitle: model.settings.showAITitles)
             }
         }
         .dragContainerSelection(Array(selection))

@@ -35,7 +35,7 @@ struct QueuePauseTests {
     @Test("the running file finishes, nothing starts after it, and Resume Queue starts the rest")
     func pauseLetsTheRunningFileFinish() async throws {
         let model = makeModel("finish")
-        model.playSoundWhenFinished = true
+        model.settings.playSoundWhenFinished = true
         let counter = PlayCounter()
         model.completionSoundPlayer = { counter.bump() }
         let running = BatchJob(url: try Self.makeFile("running.wav"), status: .transcribing)

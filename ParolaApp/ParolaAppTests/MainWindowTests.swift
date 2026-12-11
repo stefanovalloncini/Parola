@@ -90,7 +90,7 @@ struct MainWindowTests {
 
     private func launchRig(_ label: String, mode: AppVisibilityMode) -> (AppModel, Counter) {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label))
-        model.appVisibilityMode = mode
+        model.settings.appVisibilityMode = mode
         model.isHeadless = false
         let opened = Counter()
         model.bindOpenMainWindow { opened.count += 1 }

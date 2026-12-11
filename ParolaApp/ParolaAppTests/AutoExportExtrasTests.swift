@@ -27,7 +27,7 @@ struct AutoExportExtrasTests {
             libraryURL: makeTempLibraryURL("extras-\(label)"), features: Set(ParolaFeature.allCases)
         )
         model.completionSoundPlayer = {}
-        model.playSoundWhenFinished = false
+        model.settings.playSoundWhenFinished = false
         model.cardMetadataOperation = { _ in CardMetadata(title: "Titled", summary: "Summed up.") }
         model.sweptFolders = { [] }
         model.autoExportRecording = recording

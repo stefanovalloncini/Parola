@@ -62,7 +62,7 @@ extension TranscriberMockSuites {
             model.selectedModel = Self.appleSpeech
             model.cardMetadataOperation = { _ in CardMetadata(title: "Titled", summary: "Summed up.") }
             model.completionSoundPlayer = {}
-            model.playSoundWhenFinished = false
+            model.settings.playSoundWhenFinished = false
             model.sweptFolders = { [] }
             model.autoExportRules = rules
             if chooseExportFolder { #expect(model.setAutoExportFolder(exportFolder)) }

@@ -182,8 +182,8 @@ final class MenuBarController: NSObject {
         snapshot.showsUpdateCheck = SparkleUpdater.feedURLConfigured
         snapshot.showsMicrophonePicker = SettingsRoute.microphone.isVisible(features: model.features)
         let entries = model.libraryEntries
-        snapshot.pinned = entries.lazy.filter(\.pinned).prefix(5).map { Self.item($0, showsAITitle: model.showAITitles) }
-        snapshot.recents = RecentEntries.most(of: entries, limit: 8).map { Self.item($0, showsAITitle: model.showAITitles) }
+        snapshot.pinned = entries.lazy.filter(\.pinned).prefix(5).map { Self.item($0, showsAITitle: model.settings.showAITitles) }
+        snapshot.recents = RecentEntries.most(of: entries, limit: 8).map { Self.item($0, showsAITitle: model.settings.showAITitles) }
         return snapshot
     }
 

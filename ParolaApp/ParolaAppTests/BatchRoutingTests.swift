@@ -34,7 +34,7 @@ extension TranscriberMockSuites {
                 enabledFeaturesOverride: Set(ParolaFeature.allCases)
             ))
             model.batchExportPresetIDs = []
-            model.generatesCardMetadata = false
+            model.settings.generatesCardMetadata = false
             return model
         }
 
@@ -171,7 +171,7 @@ extension TranscriberMockSuites {
                     enabledFeaturesOverride: Set(ParolaFeature.allCases)
                 ))
                 model.batchExportPresetIDs = []
-                model.generatesCardMetadata = false
+                model.settings.generatesCardMetadata = false
                 #expect(model.batchJobs.map(\.status) == [.pending])
                 #expect(model.route == .transcript)
                 #expect(model.isBrowsingWholeLibrary)

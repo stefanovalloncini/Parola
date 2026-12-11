@@ -902,7 +902,7 @@ extension TranscriberMockSuites {
                 let entry = try #require(selectedLibraryEntry)
                 #expect(model.recordedTakeTitle(playing: model.sourceFileURL) == nil, "playback moved into the entry")
                 #expect(AppModel.transcriptDisplayTitle(
-                    sourceFileURL: model.sourceFileURL, entry: entry, showsAITitle: model.showAITitles, fallback: "Untitled"
+                    sourceFileURL: model.sourceFileURL, entry: entry, showsAITitle: model.settings.showAITitles, fallback: "Untitled"
                 ) == title)
             }
         }

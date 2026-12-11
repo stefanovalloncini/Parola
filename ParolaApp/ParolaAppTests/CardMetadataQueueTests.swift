@@ -151,7 +151,7 @@ struct CardMetadataQueueTests {
         }
         try #require(tracker.total == 1)
 
-        model.generatesCardMetadata = false
+        model.settings.generatesCardMetadata = false
         releaser.finish()
         await model.awaitCardMetadataQueue()
 

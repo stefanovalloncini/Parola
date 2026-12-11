@@ -19,7 +19,7 @@ struct TranscriptScrollBenchTests {
             let transcript = ScrollBench.transcript(segments: run.segments)
             _ = try await ScrollBench.open(transcript, in: model)
             if run.playing {
-                model.karaokeHighlight = true
+                model.settings.karaokeHighlight = true
                 model.installPlayer(for: URL(fileURLWithPath: "/tmp/TranscriptScrollBench.m4a"))
             }
             let view: AnyView = run.paragraphs

@@ -336,7 +336,7 @@ extension AppModel {
         guard watchedLaneTask == nil, visibleArrivalID == nil, watchedLanePausedAt == nil, !batchQueuePaused, !foregroundIsHeld,
               livePassTask == nil, livePassQueue.isEmpty, let next = nextWatchedArrival else { return }
         let deadline = fileReadDeadline
-        let checksLibrary = (duplicateImportPolicy.batchSkipsDuplicates || next.landingInterrupted)
+        let checksLibrary = (settings.duplicateImportPolicy.batchSkipsDuplicates || next.landingInterrupted)
             && watchedOptions(for: next).keepsTranscriptInLibrary
         let folderIsUnavailable = next.folderID.map { watchedFoldersIfWatching?.isUnavailable($0) ?? false } ?? false
         let folderVouches = watchedFolderVouches(for: next)

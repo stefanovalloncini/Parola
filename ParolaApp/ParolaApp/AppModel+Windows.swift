@@ -65,7 +65,7 @@ extension AppModel {
         activate: () -> Void = { NSApp.activate(ignoringOtherApps: true) }
     ) async {
         try? await Task.sleep(for: delay)
-        guard mainWindow == nil, !isHeadless, appVisibilityMode.launchesWithMainWindow else { return }
+        guard mainWindow == nil, !isHeadless, settings.appVisibilityMode.launchesWithMainWindow else { return }
         bringMainWindowForward(activate: activate)
     }
 
@@ -85,7 +85,7 @@ extension AppModel {
     /// Opening a library row: the main pane, or a window of its own when the setting or Option asks for one.
     @discardableResult
     func openEntryFromLibrary(_ id: LibraryEntry.ID, inNewWindow forced: Bool, at target: FindTarget? = nil) -> Bool {
-        if forced || openEntriesInNewWindow {
+        if forced || settings.openEntriesInNewWindow {
             return openEntryWindow(id, at: target)
         }
         loadEntry(id, at: target)

@@ -48,7 +48,7 @@ extension AppModel {
     func exportAudio(of id: LibraryEntry.ID) {
         guard let entry = libraryEntry(id: id), Self.hasStoredAudio(entry) else { return }
         let fileExtension = ((entry.manifest.audioFilename ?? "") as NSString).pathExtension
-        let name = TranscriptShareFile.safeName(for: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles))
+        let name = TranscriptShareFile.safeName(for: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles))
         let types = UTType(filenameExtension: fileExtension).map { [$0] } ?? []
         Task { [weak self] in
             guard let self, let url = await filePicker.chooseSaveDestination(

@@ -193,7 +193,7 @@ struct StatisticsView: View {
                     ForEach(records) { record in
                         RecordRow(
                             record: record,
-                            showsAITitle: model.showAITitles,
+                            showsAITitle: model.settings.showAITitles,
                             open: { model.loadEntry($0) },
                             valueWidth: recordValueWidth
                         )

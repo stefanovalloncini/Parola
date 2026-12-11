@@ -37,7 +37,7 @@ extension AppModel {
 
     /// `showMenuBarExtra` is derived from the mode, not chosen next to it: this is its only writer.
     func applyAppVisibilityMode() {
-        let mode = appVisibilityMode
+        let mode = settings.appVisibilityMode
         showMenuBarExtra = mode.showsMenuBarExtra && !isHeadless
         guard !isHeadless else { return }
         activationPolicyApplier?(mode.activationPolicy)

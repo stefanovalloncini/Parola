@@ -51,7 +51,7 @@ extension TranscriberMockSuites {
         @Test("the default still opens the sheet")
         func alwaysAskOpensTheSheet() async throws {
             let model = makeModel("policy-ask")
-            #expect(model.duplicateImportPolicy == .alwaysAsk)
+            #expect(model.settings.duplicateImportPolicy == .alwaysAsk)
             let wav = try makeWAV("ask")
             defer { try? FileManager.default.removeItem(at: wav) }
             _ = try await seedLibrary(model, with: wav)
@@ -70,7 +70,7 @@ extension TranscriberMockSuites {
                     segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "again")], delayMs: 500
                 ))
                 let model = makeModel("policy-again")
-                model.duplicateImportPolicy = .transcribeAgain
+                model.settings.duplicateImportPolicy = .transcribeAgain
                 let wav = try makeWAV("again")
                 defer { try? FileManager.default.removeItem(at: wav) }
                 _ = try await seedLibrary(model, with: wav)
@@ -88,7 +88,7 @@ extension TranscriberMockSuites {
         @Test("openExisting selects the entry with no sheet and no run")
         func openExistingSkipsTheSheet() async throws {
             let model = makeModel("policy-open")
-            model.duplicateImportPolicy = .openExisting
+            model.settings.duplicateImportPolicy = .openExisting
             let wav = try makeWAV("open")
             defer { try? FileManager.default.removeItem(at: wav) }
             let existing = try await seedLibrary(model, with: wav)
@@ -118,7 +118,7 @@ extension TranscriberMockSuites {
                 await model.awaitDuplicateCheck()
                 model.transcribeDuplicateAgain(remembering: true)
 
-                #expect(model.duplicateImportPolicy == .transcribeAgain)
+                #expect(model.settings.duplicateImportPolicy == .transcribeAgain)
                 #expect(defaults.string(forKey: "duplicateImportPolicy") == "transcribeAgain")
                 model.cancelCurrentWork()
             }
@@ -135,7 +135,7 @@ extension TranscriberMockSuites {
             await model.awaitDuplicateCheck()
             model.openExistingDuplicate(remembering: false)
 
-            #expect(model.duplicateImportPolicy == .alwaysAsk)
+            #expect(model.settings.duplicateImportPolicy == .alwaysAsk)
         }
 
         @Test("the bridge presses the button and can tick the checkbox")
@@ -165,7 +165,7 @@ extension TranscriberMockSuites {
                 return
             }
             #expect(fields["duplicateImportPolicy"] == .string("openExisting"))
-            #expect(model.duplicateImportPolicy == .openExisting)
+            #expect(model.settings.duplicateImportPolicy == .openExisting)
         }
 
         @Test("the policy is read at bootstrap and again on reload")
@@ -174,12 +174,12 @@ extension TranscriberMockSuites {
             defaults.set("openExisting", forKey: "duplicateImportPolicy")
 
             let model = makeModel("policy-bootstrap", defaults: defaults)
-            #expect(model.duplicateImportPolicy == .openExisting)
+            #expect(model.settings.duplicateImportPolicy == .openExisting)
 
             defaults.set("transcribeAgain", forKey: "duplicateImportPolicy")
             model.reloadSettings()
 
-            #expect(model.duplicateImportPolicy == .transcribeAgain)
+            #expect(model.settings.duplicateImportPolicy == .transcribeAgain)
         }
 
         @Test("the picker writes the key the bridge and the General pane share")
@@ -187,7 +187,7 @@ extension TranscriberMockSuites {
             let defaults = temporaryDefaults()
             let model = makeModel("policy-key", defaults: defaults)
 
-            model.duplicateImportPolicy = .transcribeAgain
+            model.settings.duplicateImportPolicy = .transcribeAgain
 
             #expect(defaults.string(forKey: "duplicateImportPolicy") == "transcribeAgain")
             #expect(ParolaAutomationServer.writableSettingKeys.contains("duplicateImportPolicy"))

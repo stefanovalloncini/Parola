@@ -131,7 +131,7 @@ struct LinkSearchPage: View {
     private func display(of entry: LibraryEntry) -> LibraryRowDisplay {
         LibraryRowDisplay(
             entry: entry, excerpt: model.libraryExcerpts[entry.id], usualLanguage: model.usualLanguage,
-            showsAITitle: model.showAITitles, showsAISummary: model.showAISummaries
+            showsAITitle: model.settings.showAITitles, showsAISummary: model.settings.showAISummaries
         )
     }
 

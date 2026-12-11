@@ -127,13 +127,13 @@ struct ReloadSettingsTests {
     func reloadSyncsAnyChangedKey() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        #expect(model.generatesCardMetadata == true)
+        #expect(model.settings.generatesCardMetadata == true)
         #expect(model.wordTimestamps == false)
         #expect(model.translate == false)
 
         defaults.set(false, forKey: "generateCardMetadata")
         model.reloadSettings()
-        #expect(model.generatesCardMetadata == false)
+        #expect(model.settings.generatesCardMetadata == false)
 
         defaults.set(true, forKey: "wordTimestamps")
         model.reloadSettings()
@@ -153,7 +153,7 @@ struct ReloadSettingsTests {
         defaults.set(false, forKey: "showAITitles")
         model.reloadSettings()
 
-        #expect(model.showAITitles == false)
+        #expect(model.settings.showAITitles == false)
         #expect(model.libraryVersion != before)
     }
 
@@ -228,7 +228,7 @@ struct ReloadSettingsTests {
         let model = makeModel(defaults)
         model.wordTimestamps = true
 
-        model.karaokeHighlight = false
+        model.settings.karaokeHighlight = false
 
         #expect(model.wordTimestamps == true)
         #expect(defaults.bool(forKey: "wordTimestamps") == true)

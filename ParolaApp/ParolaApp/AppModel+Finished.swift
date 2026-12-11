@@ -11,7 +11,7 @@ extension AppModel {
     /// A run has finished: the finish sound rings if it is on, and the notification follows when Parola is in the background and the run is long enough.
     func runFinished(_ run: FinishedRun?) {
         playCompletionSound()
-        guard let run, notifyWhenFinished, !appIsActive(), run.reachesMinimum(minutes: notifyWhenFinishedMinutes) else { return }
+        guard let run, settings.notifyWhenFinished, !appIsActive(), run.reachesMinimum(minutes: settings.notifyWhenFinishedMinutes) else { return }
         finishedNotifier?.post(run)
     }
 
@@ -23,7 +23,7 @@ extension AppModel {
     func finishedEntryRun(_ entry: LibraryEntry, transcript: Transcript) -> FinishedRun {
         .entry(
             id: entry.id,
-            title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles),
+            title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles),
             seconds: runSeconds(of: entry, transcript: transcript),
             speakers: Set(transcript.segments.compactMap(\.speaker)).count
         )
@@ -31,10 +31,10 @@ extension AppModel {
 
     /// A take failed while Parola was in the background: once its audio is saved, a notification says so, with Retry.
     func takeFailedOutOfSight(_ failure: RecordingSession.Failure) {
-        guard notifyWhenFinished, !appIsActive() else { return }
+        guard settings.notifyWhenFinished, !appIsActive() else { return }
         Task { [weak self] in
             guard let entry = try? await failure.save?.value, let self, !self.appIsActive() else { return }
-            self.finishedNotifier?.post(.failed(id: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: self.showAITitles)))
+            self.finishedNotifier?.post(.failed(id: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: self.settings.showAITitles)))
         }
     }
 
@@ -55,7 +55,7 @@ extension AppModel {
         if files.count == 1, let entry = files[0].entry {
             return .entry(
                 id: entry.id,
-                title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles),
+                title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles),
                 seconds: files[0].seconds
             )
         }

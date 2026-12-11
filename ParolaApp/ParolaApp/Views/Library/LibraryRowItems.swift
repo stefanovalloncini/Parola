@@ -151,7 +151,7 @@ struct LibraryRowActions {
     /// The menu's Share is a share submenu; VoiceOver's opens the system share picker on the same text files.
     private func shareFromAccessibility() {
         let files = entries.compactMap { entry -> URL? in
-            let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles)
+            let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.settings.showAITitles)
             return try? TranscriptShareFile.write(title: title, text: ParolaDocument.readPlainText(at: entry.bundleURL))
         }
         guard !files.isEmpty, let view = (NSApp.keyWindow ?? NSApp.mainWindow)?.contentView else { return }
@@ -191,7 +191,7 @@ struct LibraryRowItemView: View {
     private var shareFiles: [LibraryEntryShareFile] {
         actions.entries.map { entry in
             LibraryEntryShareFile(
-                title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: actions.model.showAITitles), bundleURL: entry.bundleURL
+                title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: actions.model.settings.showAITitles), bundleURL: entry.bundleURL
             )
         }
     }

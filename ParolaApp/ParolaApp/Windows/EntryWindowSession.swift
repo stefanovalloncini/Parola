@@ -39,7 +39,7 @@ final class EntryWindowSession {
         self.find = TranscriptFinder(clock: model.clock)
         // The title the main window's header and the bridge's displayTitle use, so a driver finds it by name.
         self.title = model.libraryEntry(id: entryID)
-            .map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: model.showAITitles) }
+            .map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: model.settings.showAITitles) }
             ?? String(localized: "Transcript")
         playback.adoptRate(model.playbackRate)
         playback.skipsSilences = { [weak model] in model?.skipSilences ?? false }
@@ -124,7 +124,7 @@ final class EntryWindowSession {
             if !loadFailed { reload() }
             return
         }
-        let shown = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles)
+        let shown = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.settings.showAITitles)
         if shown != title { title = shown }
         refreshMirrors(favorites: entry.favoriteSegments, notes: entry.segmentNotes, assignments: entry.speakerAssignments, flags: entry.flags)
         guard entry.updatedAt != appliedUpdatedAt else { return }
@@ -150,7 +150,7 @@ final class EntryWindowSession {
 
     private func apply(_ loaded: LoadedEntry, keepingPlace: Bool) {
         document = loaded.document
-        title = LibraryEntryDisplay.listTitle(for: loaded.entry, showsAITitle: model.showAITitles)
+        title = LibraryEntryDisplay.listTitle(for: loaded.entry, showsAITitle: model.settings.showAITitles)
         appliedUpdatedAt = loaded.entry.updatedAt
         appliedDurationSeconds = loaded.entry.durationSeconds
         isLoading = false

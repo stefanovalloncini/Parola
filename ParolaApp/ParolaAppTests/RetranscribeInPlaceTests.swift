@@ -255,7 +255,7 @@ extension TranscriberMockSuites {
                 let model = makeModel("retranscribe-sound")
                 let counter = SoundCounter()
                 model.completionSoundPlayer = { counter.plays += 1 }
-                model.playSoundWhenFinished = true
+                model.settings.playSoundWhenFinished = true
                 let wav = try makeWAV("sound")
                 defer { try? FileManager.default.removeItem(at: wav) }
                 let entry = try await seed(model, audio: wav)

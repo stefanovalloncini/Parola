@@ -282,7 +282,7 @@ extension AppModel {
     /// Best-effort: a failure leaves its reason under Regenerate. Returns the written metadata, or nil when skipped or failed.
     @discardableResult
     func generateCardMetadata(for id: LibraryEntry.ID, transcript: Transcript) async -> CardMetadata? {
-        guard generatesCardMetadata else { return nil }
+        guard settings.generatesCardMetadata else { return nil }
         let run = await runCardMetadata(for: id, transcript: transcript, freshWording: false)
         recordCardFailure(run, for: id)
         return run.outcome.written
@@ -440,8 +440,8 @@ extension AppModel {
             return CardMetadataRun(outcome: .written(meta))
         }
         let prompts = CardMetadataPrompts(
-            title: Self.resolvedPrompt(customTitlePrompt),
-            summary: Self.resolvedPrompt(customSummaryPrompt)
+            title: Self.resolvedPrompt(settings.customTitlePrompt),
+            summary: Self.resolvedPrompt(settings.customSummaryPrompt)
         )
         let taskModel = summaryModelMaker(for: .cardMetadata)
         do {

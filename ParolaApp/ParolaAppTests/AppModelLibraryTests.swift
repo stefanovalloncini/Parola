@@ -514,11 +514,11 @@ struct AppModelLibraryTests {
         let aiTitled = LibraryEntry(id: "ai", bundleURL: URL(fileURLWithPath: "/lib/ai.parola"), manifest: manifest)
         let plain = Self.entry(id: "plain", title: "Nectar", createdAt: Self.baseDate)
         model.librarySortOrder = .titleAZ
-        model.showAITitles = true
+        model.settings.showAITitles = true
         model.libraryEntries = model.sortedLibraryEntries([aiTitled, plain])
         #expect(model.libraryEntries.map(\.id) == ["plain", "ai"])
 
-        model.showAITitles = false
+        model.settings.showAITitles = false
 
         #expect(model.libraryEntries.map(\.id) == ["ai", "plain"])
     }
@@ -1096,7 +1096,7 @@ struct AppModelLibraryTests {
     func landedRunInsertsWithoutRefresh() async throws {
         let model = makeModel()
         await model.libraryRefreshTask?.value
-        model.generatesCardMetadata = false
+        model.settings.generatesCardMetadata = false
         let older = try await model.library.add(
             transcript: Transcript(
                 segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "older")],

@@ -17,7 +17,7 @@ struct CompletionSoundTests {
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL(label))
         let counter = SoundCounter()
         model.completionSoundPlayer = { counter.plays += 1 }
-        model.playSoundWhenFinished = true
+        model.settings.playSoundWhenFinished = true
         return (model, counter)
     }
 
@@ -54,7 +54,7 @@ struct CompletionSoundTests {
     @Test("with the setting off nothing plays")
     func settingOffIsSilent() async {
         let (model, sound) = makeRig("sound-off")
-        model.playSoundWhenFinished = false
+        model.settings.playSoundWhenFinished = false
 
         model.land(RunLanding(kind: .file, transcript: makeTranscript()))
 
@@ -178,12 +178,12 @@ struct CompletionSoundTests {
         defaults.set(true, forKey: "playSoundWhenFinished")
 
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("sound-bootstrap"))
-        #expect(model.playSoundWhenFinished)
+        #expect(model.settings.playSoundWhenFinished)
 
         defaults.set(false, forKey: "playSoundWhenFinished")
         model.reloadSettings()
 
-        #expect(model.playSoundWhenFinished == false)
+        #expect(model.settings.playSoundWhenFinished == false)
     }
 
     @Test("the toggle writes the key the bridge and the General pane share")
@@ -191,7 +191,7 @@ struct CompletionSoundTests {
         let defaults = temporaryDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("sound-key"))
 
-        model.playSoundWhenFinished = true
+        model.settings.playSoundWhenFinished = true
 
         #expect(defaults.bool(forKey: "playSoundWhenFinished"))
         #expect(ParolaAutomationServer.writableSettingKeys.contains("playSoundWhenFinished"))

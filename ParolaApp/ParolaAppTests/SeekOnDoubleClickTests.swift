@@ -50,7 +50,7 @@ struct SeekOnDoubleClickTests {
     @Test("Segments: with the setting on, a click on a card's text plays nothing and a double click plays that segment")
     func segmentsSeekOnDoubleClick() async throws {
         let model = try await mainModel("double-click-segments")
-        model.seeksOnDoubleClick = true
+        model.settings.seeksOnDoubleClick = true
         let result = try await clickTwiceOnFirstText(of: SegmentsScroll(host: .main(model)), model: model)
         #expect(result.single == nil)
         #expect(result.double == 0)
@@ -59,7 +59,7 @@ struct SeekOnDoubleClickTests {
     @Test("Paragraphs: with the setting on, a click on a word plays nothing and a double click plays its segment")
     func paragraphsSeekOnDoubleClick() async throws {
         let model = try await mainModel("double-click-paragraphs")
-        model.seeksOnDoubleClick = true
+        model.settings.seeksOnDoubleClick = true
         let result = try await clickTwiceOnFirstText(of: ContinuousTranscriptView(host: .main(model)), model: model)
         #expect(result.single == nil)
         #expect(result.double == 0)
@@ -68,7 +68,7 @@ struct SeekOnDoubleClickTests {
     @Test("with the setting off, as before, a single click plays")
     func singleClickByDefault() async throws {
         let model = try await mainModel("double-click-default")
-        #expect(!model.seeksOnDoubleClick)
+        #expect(!model.settings.seeksOnDoubleClick)
         let result = try await clickTwiceOnFirstText(of: ContinuousTranscriptView(host: .main(model)), model: model)
         #expect(result.single == 0)
     }

@@ -19,7 +19,7 @@ extension ParolaAutomationServer {
 
     static func audioRemovals(_ model: AppModel) -> AutomationValue {
         .object([
-            "on": .bool(model.removesTranscribedAudio),
+            "on": .bool(model.settings.removesTranscribedAudio),
             "asking": .bool(model.askingToRemoveTranscribedAudio),
             "question": .string(model.removingAudioQuestion),
             "waiting": .array(model.pendingAudioRemovals.values.sorted { $0.dueAt < $1.dueAt }.map { row in
@@ -77,7 +77,7 @@ extension ParolaAutomationServer {
                         .object([
                             "id": .string(entry.id),
                             "title": .string(entry.title),
-                            "displayTitle": .string(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: ctx.model.showAITitles)),
+                            "displayTitle": .string(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: ctx.model.settings.showAITitles)),
                             "category": .string(entry.category.rawValue),
                             "createdAt": .double(entry.createdAt.timeIntervalSince1970),
                             "durationSeconds": entry.durationSeconds.map { .double($0) } ?? .null,
@@ -113,7 +113,7 @@ extension ParolaAutomationServer {
                     guard ctx.model.features.isEnabled(.ai) else {
                         return .object(["generated": .bool(false), "reason": .string("the AI feature is off")])
                     }
-                    guard force || ctx.model.generatesCardMetadata else {
+                    guard force || ctx.model.settings.generatesCardMetadata else {
                         return .object(["generated": .bool(false), "reason": .string("card metadata generation is off")])
                     }
                     guard !force || ctx.model.cardMetadataRuns[id] == nil else {
@@ -148,7 +148,7 @@ extension ParolaAutomationServer {
                     ctx.model.openEntryFromLibrary(id, inNewWindow: false)
                     return .object([
                         "loaded": .string(id),
-                        "inNewWindow": .bool(ctx.model.openEntriesInNewWindow),
+                        "inNewWindow": .bool(ctx.model.settings.openEntriesInNewWindow),
                     ])
                 }
             ),
@@ -664,7 +664,7 @@ extension ParolaAutomationServer {
                     }
                     return .object([
                         "choice": .string(choice),
-                        "duplicateImportPolicy": .string(ctx.model.duplicateImportPolicy.rawValue),
+                        "duplicateImportPolicy": .string(ctx.model.settings.duplicateImportPolicy.rawValue),
                     ])
                 }
             ),

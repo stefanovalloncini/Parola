@@ -37,7 +37,7 @@ struct OpenInNewWindowSettingTests {
         let (model, opened) = makeRig("newwindowoff", defaults: temporaryDefaults())
         model.libraryEntries = [entry(id: "a")]
 
-        #expect(model.openEntriesInNewWindow == false)
+        #expect(model.settings.openEntriesInNewWindow == false)
 
         model.openEntryFromLibrary("a", inNewWindow: false)
 
@@ -48,7 +48,7 @@ struct OpenInNewWindowSettingTests {
     func settingRoutesToAWindow() throws {
         let (model, opened) = makeRig("newwindowon", defaults: temporaryDefaults())
         model.libraryEntries = [entry(id: "a")]
-        model.openEntriesInNewWindow = true
+        model.settings.openEntriesInNewWindow = true
 
         model.openEntryFromLibrary("a", inNewWindow: false)
 
@@ -84,12 +84,12 @@ struct OpenInNewWindowSettingTests {
         defaults.set(true, forKey: "openEntriesInNewWindow")
 
         let (model, _) = makeRig("newwindowbootstrap", defaults: defaults)
-        #expect(model.openEntriesInNewWindow)
+        #expect(model.settings.openEntriesInNewWindow)
 
         defaults.set(false, forKey: "openEntriesInNewWindow")
         model.reloadSettings()
 
-        #expect(model.openEntriesInNewWindow == false)
+        #expect(model.settings.openEntriesInNewWindow == false)
     }
 
     @Test("the toggle writes the key the bridge and the General pane share")
@@ -97,7 +97,7 @@ struct OpenInNewWindowSettingTests {
         let defaults = temporaryDefaults()
         let (model, _) = makeRig("newwindowkey", defaults: defaults)
 
-        model.openEntriesInNewWindow = true
+        model.settings.openEntriesInNewWindow = true
 
         #expect(defaults.bool(forKey: "openEntriesInNewWindow"))
         #expect(ParolaAutomationServer.writableSettingKeys.contains("openEntriesInNewWindow"))
@@ -130,7 +130,7 @@ struct OpenInNewWindowSettingTests {
         let opened = OpenedWindows()
         model.bindOpenEntryWindow { opened.ids.append($0) }
         model.libraryEntries = [entry(id: "a")]
-        model.openEntriesInNewWindow = true
+        model.settings.openEntriesInNewWindow = true
         let server = try ParolaAutomationServer(model: model)
         let context = AutomationContext(model: model, server: server)
         let commands = Dictionary(uniqueKeysWithValues: server.libraryCommands().map { ($0.name, $0) })

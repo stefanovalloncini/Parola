@@ -13,6 +13,9 @@ final class UserSettings {
         case sparkleAutomatic
         case liveCaptionsSource
         case liveCaptionsTranslateTarget
+        case showAITitles
+        case showAISummaries
+        case appVisibilityMode
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -146,4 +149,59 @@ final class UserSettings {
     // MARK: - Automation
 
     var automationBridgeEnabled: Bool = SettingKey.automationBridgeEnabled.defaultBool { didSet { defaults.set(automationBridgeEnabled, for: .automationBridgeEnabled) } }
+
+    // MARK: - General
+
+    var karaokeHighlight: Bool = SettingKey.karaokeHighlight.defaultBool { didSet { defaults.set(karaokeHighlight, for: .karaokeHighlight) } }
+    var seeksOnDoubleClick: Bool = SettingKey.seekOnDoubleClick.defaultBool { didSet { defaults.set(seeksOnDoubleClick, for: .seekOnDoubleClick) } }
+    var generatesCardMetadata: Bool = SettingKey.generateCardMetadata.defaultBool { didSet { defaults.set(generatesCardMetadata, for: .generateCardMetadata) } }
+    var showAITitles: Bool = SettingKey.showAITitles.defaultBool {
+        didSet {
+            defaults.set(showAITitles, for: .showAITitles)
+            report(.showAITitles)
+        }
+    }
+    var showAISummaries: Bool = SettingKey.showAISummaries.defaultBool {
+        didSet {
+            defaults.set(showAISummaries, for: .showAISummaries)
+            report(.showAISummaries)
+        }
+    }
+    var customTitlePrompt: String = SettingKey.customTitlePrompt.defaultString { didSet { defaults.set(customTitlePrompt, for: .customTitlePrompt) } }
+    var customSummaryPrompt: String = SettingKey.customSummaryPrompt.defaultString { didSet { defaults.set(customSummaryPrompt, for: .customSummaryPrompt) } }
+    var appVisibilityModeRaw: String = SettingKey.appVisibilityMode.defaultString {
+        didSet {
+            defaults.set(appVisibilityModeRaw, for: .appVisibilityMode)
+            report(.appVisibilityMode)
+        }
+    }
+    var appVisibilityMode: AppVisibilityMode {
+        get { AppVisibilityMode(rawValue: appVisibilityModeRaw) ?? .dockAndMenuBar }
+        set { appVisibilityModeRaw = newValue.rawValue }
+    }
+    var playSoundWhenFinished: Bool = SettingKey.playSoundWhenFinished.defaultBool { didSet { defaults.set(playSoundWhenFinished, for: .playSoundWhenFinished) } }
+    var notifyWhenFinished: Bool = SettingKey.notifyWhenFinished.defaultBool { didSet { defaults.set(notifyWhenFinished, for: .notifyWhenFinished) } }
+    var notifyWhenFinishedMinutes: Int = SettingKey.notifyWhenFinishedMinutes.defaultInt { didSet { defaults.set(notifyWhenFinishedMinutes, for: .notifyWhenFinishedMinutes) } }
+    nonisolated static let notifyMinuteChoices = [0, 1, 5, 15, 30]
+    var duplicateImportPolicyRaw: String = SettingKey.duplicateImportPolicy.defaultString {
+        didSet { defaults.set(duplicateImportPolicyRaw, for: .duplicateImportPolicy) }
+    }
+    var duplicateImportPolicy: DuplicateImportPolicy {
+        get { DuplicateImportPolicy(rawValue: duplicateImportPolicyRaw) ?? .alwaysAsk }
+        set { duplicateImportPolicyRaw = newValue.rawValue }
+    }
+    var severalFilesPolicyRaw: String = SettingKey.severalFilesPolicy.defaultString {
+        didSet { defaults.set(severalFilesPolicyRaw, for: .severalFilesPolicy) }
+    }
+    var severalFilesPolicy: SeveralFilesPolicy {
+        get { SeveralFilesPolicy(rawValue: severalFilesPolicyRaw) ?? .addToQueue }
+        set { severalFilesPolicyRaw = newValue.rawValue }
+    }
+    /// On: a new transcript's audio is deleted a day after it lands. Its switch sets it through `setRemovesTranscribedAudio(_:)`, which asks first.
+    var removesTranscribedAudio: Bool = SettingKey.removesTranscribedAudio.defaultBool {
+        didSet { defaults.set(removesTranscribedAudio, for: .removesTranscribedAudio) }
+    }
+    var openEntriesInNewWindow: Bool = SettingKey.openEntriesInNewWindow.defaultBool {
+        didSet { defaults.set(openEntriesInNewWindow, for: .openEntriesInNewWindow) }
+    }
 }

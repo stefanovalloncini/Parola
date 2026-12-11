@@ -152,7 +152,7 @@ extension TranscriberMockSuites {
                 let model = makeModel()
                 #expect(model.setAutoExportFolder(exports))
                 model.autoExportRecording = true
-                model.removesTranscribedAudio = true
+                model.settings.removesTranscribedAudio = true
                 if !folderTakesIt { try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: exports.path) }
                 try await stopLiveTake(model, session: ScriptedLiveSession(), lines: ["live words"])
 

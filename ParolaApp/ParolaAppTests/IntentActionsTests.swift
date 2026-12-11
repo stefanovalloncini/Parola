@@ -404,7 +404,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMock()
                 let model = makeModel("dup-\(policy.rawValue)")
-                model.duplicateImportPolicy = policy
+                model.settings.duplicateImportPolicy = policy
                 let wav = try makeWAV("dup")
                 defer { try? FileManager.default.removeItem(at: wav) }
                 let existing = try await seedLibrary(model, with: wav)
@@ -425,7 +425,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMock()
                 let model = makeModel("dup-again")
-                model.duplicateImportPolicy = .transcribeAgain
+                model.settings.duplicateImportPolicy = .transcribeAgain
                 let wav = try makeWAV("again")
                 defer { try? FileManager.default.removeItem(at: wav) }
                 _ = try await seedLibrary(model, with: wav)
@@ -607,9 +607,9 @@ extension TranscriberMockSuites {
                 let file = try #require(value(of: try await export.perform(), as: IntentFile.self))
                 #expect(String(decoding: file.data, as: UTF8.self).hasPrefix("[00:00:00]"))
 
-                model.showAITitles = true
+                model.settings.showAITitles = true
                 #expect(try await TranscriptEntityQuery().entities(for: [id]).first?.title == "Words From A Shortcut")
-                model.showAITitles = false
+                model.settings.showAITitles = false
                 let stored = try await TranscriptEntityQuery().entities(for: [id]).first?.title
                 #expect(stored != nil && stored != "Words From A Shortcut")
             }

@@ -90,7 +90,7 @@ final class Chimes {
     private(set) var count = 0
 
     init(_ model: AppModel) {
-        model.playSoundWhenFinished = true
+        model.settings.playSoundWhenFinished = true
         model.completionSoundPlayer = { [weak self] in self?.count += 1 }
     }
 }

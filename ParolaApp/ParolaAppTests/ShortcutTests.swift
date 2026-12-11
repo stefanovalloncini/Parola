@@ -279,7 +279,7 @@ struct SearchLinkTests {
                 audioSource: nil
             )
             await model.refreshLibraryAndWait()
-            model.duplicateImportPolicy = policy
+            model.settings.duplicateImportPolicy = policy
 
             model.takeLinks([URL(string: "https://www.youtube.com/watch?v=abc123")!], behindMedia: false)
 

@@ -267,7 +267,7 @@ extension TranscriberMockSuites {
                     segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "again")]
                 ))
                 let model = makeModel()
-                model.duplicateImportPolicy = .transcribeAgain
+                model.settings.duplicateImportPolicy = .transcribeAgain
                 let known = try makeWAV("batch-again-known")
                 let fresh = try makeWAV("batch-again-fresh", seconds: 0.4)
                 defer {
@@ -289,7 +289,7 @@ extension TranscriberMockSuites {
         @Test("a file named twice in one batch is skipped and counted next to the library's, in its own words")
         func batchCountsRepeatedFiles() async throws {
             let model = makeModel()
-            model.duplicateImportPolicy = .openExisting
+            model.settings.duplicateImportPolicy = .openExisting
             let known = try makeWAV("batch-repeat-known")
             defer { try? FileManager.default.removeItem(at: known) }
             _ = try await seedLibrary(model, with: known)
@@ -319,7 +319,7 @@ extension TranscriberMockSuites {
         @Test("with Open the one I have a batch skips the known file and counts it")
         func batchSkipsDuplicatesUnderOpenExisting() async throws {
             let model = makeModel()
-            model.duplicateImportPolicy = .openExisting
+            model.settings.duplicateImportPolicy = .openExisting
             let known = try makeWAV("batch-open-known")
             defer { try? FileManager.default.removeItem(at: known) }
             _ = try await seedLibrary(model, with: known)
@@ -336,7 +336,7 @@ extension TranscriberMockSuites {
               arguments: [DuplicateImportPolicy.alwaysAsk, DuplicateImportPolicy.openExisting], [false, true])
         func watchedDuplicateIsSkipped(policy: DuplicateImportPolicy, busy: Bool) async throws {
             let model = makeModel()
-            model.duplicateImportPolicy = policy
+            model.settings.duplicateImportPolicy = policy
             let wav = try makeWAV("watched-\(policy.rawValue)-\(busy)")
             defer { try? FileManager.default.removeItem(at: wav) }
             _ = try await seedLibrary(model, with: wav)
@@ -370,7 +370,7 @@ extension TranscriberMockSuites {
                     segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "watched")], delayMs: 500
                 ))
                 let model = makeModel()
-                model.duplicateImportPolicy = .transcribeAgain
+                model.settings.duplicateImportPolicy = .transcribeAgain
                 let wav = try makeWAV("watched-again")
                 defer { try? FileManager.default.removeItem(at: wav) }
                 _ = try await seedLibrary(model, with: wav)

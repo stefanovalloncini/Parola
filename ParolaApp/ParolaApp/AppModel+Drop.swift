@@ -232,7 +232,7 @@ extension AppModel {
 
     /// A link the library already has follows the setting for a file it already has; false means to run it again.
     private func answerKnownLink(_ link: URL, existing: LibraryEntry) -> Bool {
-        switch duplicateImportPolicy {
+        switch settings.duplicateImportPolicy {
         case .transcribeAgain:
             return false
         case .openExisting:

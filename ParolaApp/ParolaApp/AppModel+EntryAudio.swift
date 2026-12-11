@@ -80,7 +80,7 @@ extension AppModel {
             return
         }
         pendingAudioDeletion = AudioDeletionAsk(
-            entryID: id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles)
+            entryID: id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
         )
     }
 

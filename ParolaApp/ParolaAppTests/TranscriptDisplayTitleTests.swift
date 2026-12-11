@@ -154,10 +154,10 @@ struct CurrentTranscriptTitleTests {
         model.selectedEntryID = e.id
         model.sourceFileURL = e.bundleURL.appendingPathComponent("audio.wav")
 
-        #expect(model.showAITitles)
+        #expect(model.settings.showAITitles)
         #expect(model.currentTranscriptTitle == "Ask not")
 
-        model.showAITitles = false
+        model.settings.showAITitles = false
         #expect(model.currentTranscriptTitle == "jfk")
     }
 

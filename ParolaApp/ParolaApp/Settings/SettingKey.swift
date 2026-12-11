@@ -287,24 +287,24 @@ extension SettingKey {
     var descriptor: SettingDescriptor {
         switch self {
         case .useStreaming: .bool(true, .pane(.general)) { $0.useStreaming = try $1.settingBool() }
-        case .seekOnDoubleClick: .bool(false, .pane(.general)) { $0.seeksOnDoubleClick = try $1.settingBool() }
-        case .karaokeHighlight: .bool(true, .pane(.general)) { $0.karaokeHighlight = try $1.settingBool() }
-        case .generateCardMetadata: .bool(true, .pane(.general)) { $0.generatesCardMetadata = try $1.settingBool() }
-        case .showAITitles: .bool(true, .pane(.general)) { $0.showAITitles = try $1.settingBool() }
-        case .showAISummaries: .bool(true, .pane(.general)) { $0.showAISummaries = try $1.settingBool() }
-        case .customTitlePrompt: .string("", .pane(.general)) { $0.customTitlePrompt = try $1.settingString() }
-        case .customSummaryPrompt: .string("", .pane(.general)) { $0.customSummaryPrompt = try $1.settingString() }
-        case .openEntriesInNewWindow: .bool(false, .pane(.general)) { $0.openEntriesInNewWindow = try $1.settingBool() }
-        case .playSoundWhenFinished: .bool(false, .pane(.general)) { $0.playSoundWhenFinished = try $1.settingBool() }
-        case .notifyWhenFinished: .bool(true, .pane(.general)) { $0.notifyWhenFinished = try $1.settingBool() }
+        case .seekOnDoubleClick: .bool(false, .pane(.general)) { $0.settings.seeksOnDoubleClick = try $1.settingBool() }
+        case .karaokeHighlight: .bool(true, .pane(.general)) { $0.settings.karaokeHighlight = try $1.settingBool() }
+        case .generateCardMetadata: .bool(true, .pane(.general)) { $0.settings.generatesCardMetadata = try $1.settingBool() }
+        case .showAITitles: .bool(true, .pane(.general)) { $0.settings.showAITitles = try $1.settingBool() }
+        case .showAISummaries: .bool(true, .pane(.general)) { $0.settings.showAISummaries = try $1.settingBool() }
+        case .customTitlePrompt: .string("", .pane(.general)) { $0.settings.customTitlePrompt = try $1.settingString() }
+        case .customSummaryPrompt: .string("", .pane(.general)) { $0.settings.customSummaryPrompt = try $1.settingString() }
+        case .openEntriesInNewWindow: .bool(false, .pane(.general)) { $0.settings.openEntriesInNewWindow = try $1.settingBool() }
+        case .playSoundWhenFinished: .bool(false, .pane(.general)) { $0.settings.playSoundWhenFinished = try $1.settingBool() }
+        case .notifyWhenFinished: .bool(true, .pane(.general)) { $0.settings.notifyWhenFinished = try $1.settingBool() }
         case .notifyWhenFinishedMinutes:
-            .int(5, .pane(.general)) { $0.notifyWhenFinishedMinutes = try $1.settingInt(oneOf: AppModel.notifyMinuteChoices) }
+            .int(5, .pane(.general)) { $0.settings.notifyWhenFinishedMinutes = try $1.settingInt(oneOf: UserSettings.notifyMinuteChoices) }
         case .appVisibilityMode:
-            .string(AppVisibilityMode.dockAndMenuBar.rawValue, .pane(.general)) { $0.appVisibilityMode = try $1.settingChoice(AppVisibilityMode.self) }
+            .string(AppVisibilityMode.dockAndMenuBar.rawValue, .pane(.general)) { $0.settings.appVisibilityMode = try $1.settingChoice(AppVisibilityMode.self) }
         case .duplicateImportPolicy:
-            .string(DuplicateImportPolicy.alwaysAsk.rawValue, .pane(.general)) { $0.duplicateImportPolicy = try $1.settingChoice(DuplicateImportPolicy.self) }
+            .string(DuplicateImportPolicy.alwaysAsk.rawValue, .pane(.general)) { $0.settings.duplicateImportPolicy = try $1.settingChoice(DuplicateImportPolicy.self) }
         case .severalFilesPolicy:
-            .string(SeveralFilesPolicy.addToQueue.rawValue, .pane(.general)) { $0.severalFilesPolicy = try $1.settingChoice(SeveralFilesPolicy.self) }
+            .string(SeveralFilesPolicy.addToQueue.rawValue, .pane(.general)) { $0.settings.severalFilesPolicy = try $1.settingChoice(SeveralFilesPolicy.self) }
         case .showTips: .bool(true, .pane(.general))
         case .removesTranscribedAudio: .bool(false, .pane(.general))
         case .showTitlesInWidgets: .bool(true, .pane(.general))

@@ -38,7 +38,7 @@ extension AppModel {
                 )
                 return
             }
-            switch self.duplicateImportPolicy {
+            switch self.settings.duplicateImportPolicy {
             case .transcribeAgain:
                 self.beginFileTranscription(
                     fileURL: fileURL, translateOverride: translateOverride, sourceDigest: digest, windowGeneration: windowGeneration
@@ -52,7 +52,7 @@ extension AppModel {
             }
             self.duplicateImport = DuplicateImport(
                 entryID: existing.id,
-                entryTitle: LibraryEntryDisplay.listTitle(for: existing, showsAITitle: self.showAITitles),
+                entryTitle: LibraryEntryDisplay.listTitle(for: existing, showsAITitle: self.settings.showAITitles),
                 modelName: existing.modelName,
                 createdAt: existing.createdAt,
                 durationSeconds: existing.durationSeconds,
@@ -74,14 +74,14 @@ extension AppModel {
 
     func openExistingDuplicate(remembering remember: Bool) {
         guard let pending = duplicateImport else { return }
-        if remember { duplicateImportPolicy = .openExisting }
+        if remember { settings.duplicateImportPolicy = .openExisting }
         duplicateImport = nil
         loadEntry(pending.entryID)
     }
 
     func transcribeDuplicateAgain(remembering remember: Bool) {
         guard let pending = duplicateImport else { return }
-        if remember { duplicateImportPolicy = .transcribeAgain }
+        if remember { settings.duplicateImportPolicy = .transcribeAgain }
         duplicateImport = nil
         beginFileTranscription(
             fileURL: pending.fileURL,
@@ -106,7 +106,7 @@ extension AppModel {
         // Chained, not concurrent: two drops racing would interleave their jobs and leave the
         // notice reading whichever hash finished last.
         let previous = batchImportTask
-        let skipsDuplicates = duplicateImportPolicy.batchSkipsDuplicates
+        let skipsDuplicates = settings.duplicateImportPolicy.batchSkipsDuplicates
         let folders = urls.map { takeIntakeFolder(for: $0) ?? queueDefaultFolder }
         let service = choices == nil ? fileTranscriptionService?.id : nil
         if skipsDuplicates {

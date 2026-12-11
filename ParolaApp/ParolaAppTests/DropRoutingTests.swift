@@ -329,7 +329,7 @@ struct DropRoutingTests {
         )
         _ = try await model.library.add(transcript: known, audioSource: file)
         _ = try await model.library.add(transcript: known, audioSource: second)
-        model.duplicateImportPolicy = outcome == .sheetDismissed ? .alwaysAsk : .openExisting
+        model.settings.duplicateImportPolicy = outcome == .sheetDismissed ? .alwaysAsk : .openExisting
 
         if outcome == .batchSkipsIt {
             model.addToQueue(urls: [file, second, Self.link])
@@ -610,7 +610,7 @@ struct DropRoutingTests {
 
         let queued = makeModel()
         queued.pauseBatchQueue()
-        #expect(queued.severalFilesPolicy == .addToQueue)
+        #expect(queued.settings.severalFilesPolicy == .addToQueue)
         queued.handleIncomingFiles([first, second])
         await queued.awaitBatchImport()
         #expect(queued.pendingSeveralFiles == nil)
@@ -618,7 +618,7 @@ struct DropRoutingTests {
 
         let asked = makeModel()
         asked.pauseBatchQueue()
-        asked.severalFilesPolicy = .alwaysAsk
+        asked.settings.severalFilesPolicy = .alwaysAsk
         asked.handleIncomingFiles([first, second])
         #expect(asked.pendingSeveralFiles?.files == [first, second])
         #expect(asked.batchJobs.isEmpty)
@@ -632,7 +632,7 @@ struct DropRoutingTests {
 
         let now = makeModel()
         now.route = .statistics
-        now.severalFilesPolicy = .alwaysAsk
+        now.settings.severalFilesPolicy = .alwaysAsk
         now.handleIncomingFiles([first, second])
         now.answerSeveralFiles(.now)
         #expect(now.route == .transcript)
@@ -642,7 +642,7 @@ struct DropRoutingTests {
         now.cancelCurrentWork()
 
         let cancelled = makeModel()
-        cancelled.severalFilesPolicy = .alwaysAsk
+        cancelled.settings.severalFilesPolicy = .alwaysAsk
         cancelled.handleIncomingFiles([first, second])
         cancelled.cancelSeveralFiles()
         #expect(cancelled.pendingSeveralFiles == nil)

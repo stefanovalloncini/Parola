@@ -37,7 +37,7 @@ struct LibrarySearchResults: View {
         let displays = resolved.prefix(shownCount).map {
             cache.display(
                 for: $0, excerpt: nil, usualLanguage: usualLanguage,
-                showsAITitle: model.showAITitles, showsAISummary: model.showAISummaries
+                showsAITitle: model.settings.showAITitles, showsAISummary: model.settings.showAISummaries
             )
         }
         model.librarySearchDisplays = cache
@@ -104,7 +104,7 @@ struct LibrarySearchResults: View {
                         ),
                         animatesRows: animatesRows,
                         rename: { entry in
-                            renameDraft = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles)
+                            renameDraft = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.settings.showAITitles)
                             renamingEntry = entry
                         },
                         pendingBulkDelete: $pendingBulkDelete,

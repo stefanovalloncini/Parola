@@ -167,7 +167,7 @@ struct LibraryGrid<Top: View>: View {
             ))
             .dragContainer(for: LibraryEntryDragItem.self) { ids in
                 LibraryRowsTarget.selectedEntries(Set(ids), in: items).map {
-                    LibraryEntryDragItem(entry: $0, showsAITitle: model.showAITitles)
+                    LibraryEntryDragItem(entry: $0, showsAITitle: model.settings.showAITitles)
                 }
             }
             .dragContainerSelection(Array(selection))

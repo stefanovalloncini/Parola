@@ -100,7 +100,7 @@ extension AppModel {
         }
         let notes = entry.segmentNotes
         // The heading is read, the file name is written: only the latter has characters to lose.
-        let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles)
+        let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
         let fileName = TranscriptShareFile.safeName(for: title)
         Task { [weak self] in
             guard let self else { return }
@@ -247,7 +247,7 @@ extension AppModel {
         return recordedTakeTitle(playing: sourceFileURL) ?? Self.transcriptDisplayTitle(
             sourceFileURL: sourceFileURL,
             entry: entry,
-            showsAITitle: showAITitles,
+            showsAITitle: settings.showAITitles,
             fallback: String(localized: "Untitled"),
             entryIsTheTranscript: entry != nil && entry?.id == savedTranscriptEntryID
         )
@@ -264,7 +264,7 @@ extension AppModel {
         return recordedTakeTitle(playing: sourceFileURL) ?? Self.transcriptDisplayTitle(
             sourceFileURL: sourceFileURL,
             entry: entry,
-            showsAITitle: showAITitles,
+            showsAITitle: settings.showAITitles,
             fallback: String(localized: "Transcript"),
             entryIsTheTranscript: entry != nil && entry?.id == savedTranscriptEntryID
         )

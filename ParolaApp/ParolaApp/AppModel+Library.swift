@@ -228,7 +228,7 @@ extension AppModel {
     /// Keyed once per entry: the displayed title runs a regex, and a comparator would run it per comparison.
     private func entriesSortedByTitle(_ entries: [LibraryEntry], ascending: Bool) -> [LibraryEntry] {
         entries
-            .map { (title: LibraryEntryDisplay.listTitle(for: $0, showsAITitle: showAITitles), entry: $0) }
+            .map { (title: LibraryEntryDisplay.listTitle(for: $0, showsAITitle: settings.showAITitles), entry: $0) }
             .sorted {
                 let order = $0.title.localizedCaseInsensitiveCompare($1.title)
                 return ascending ? order == .orderedAscending : order == .orderedDescending
@@ -705,7 +705,7 @@ extension AppModel {
             do {
                 let loaded = try await library.load(entry.id)
                 let transcript = loaded.document.transcript
-                let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles)
+                let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
                 let exporter = makeExporter(for: format, documentTitle: title)
                 let safe = TranscriptShareFile.safeName(for: title)
                 var name = safe
@@ -732,7 +732,7 @@ extension AppModel {
                 ParolaLog.error(.export, "library export failed as \(format)", fields)
                 failures.append(
                     ExportNotice.Failure(
-                        name: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles),
+                        name: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles),
                         reason: FailureText.message(for: error)
                     )
                 )

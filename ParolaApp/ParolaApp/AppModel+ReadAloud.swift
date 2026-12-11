@@ -260,12 +260,12 @@ extension AppModel {
             return (entryID, readingTitle(of: entryID), open)
         }
         guard let loaded = try? await library.load(entryID), loaded.entry.deletedAt == nil else { return nil }
-        let title = LibraryEntryDisplay.listTitle(for: loaded.entry, showsAITitle: showAITitles)
+        let title = LibraryEntryDisplay.listTitle(for: loaded.entry, showsAITitle: settings.showAITitles)
         return (entryID, title, loaded.document.transcript)
     }
 
     private func readingTitle(of entryID: LibraryEntry.ID?) -> String {
-        entryID.flatMap { libraryEntry(id: $0) }.map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: showAITitles) }
+        entryID.flatMap { libraryEntry(id: $0) }.map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: settings.showAITitles) }
             ?? String(localized: "Transcript")
     }
 

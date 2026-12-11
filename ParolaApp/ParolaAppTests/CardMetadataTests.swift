@@ -22,9 +22,9 @@ struct CardMetadataTests {
     @Test("defaults: generation and both display toggles are on")
     func defaultsOn() {
         let model = makeModel(temporaryDefaults())
-        #expect(model.generatesCardMetadata)
-        #expect(model.showAITitles)
-        #expect(model.showAISummaries)
+        #expect(model.settings.generatesCardMetadata)
+        #expect(model.settings.showAITitles)
+        #expect(model.settings.showAISummaries)
     }
 
     private func withOnDeviceMock<T: Sendable>(
@@ -110,7 +110,7 @@ struct CardMetadataTests {
     func skippedWhenOff() async throws {
         try await withOnDeviceMock("T\nS") {
             let model = makeModel(temporaryDefaults())
-            model.generatesCardMetadata = false
+            model.settings.generatesCardMetadata = false
             let entry = try await model.library.add(transcript: longTranscript(), audioSource: nil, category: .transcription, source: .file)
             await model.generateCardMetadata(for: entry.id, transcript: longTranscript())
             let stored = try await model.library.load(entry.id)
@@ -123,7 +123,7 @@ struct CardMetadataTests {
     func regenerateBypassesToggle() async throws {
         try await withOnDeviceMock("Piano vendite\nRiepilogo delle quote per canale.") {
             let model = makeModel(temporaryDefaults())
-            model.generatesCardMetadata = false
+            model.settings.generatesCardMetadata = false
             let entry = try await model.library.add(transcript: longTranscript(), audioSource: nil, category: .transcription, source: .file)
             model.selectedEntryID = entry.id
             model.transcript = longTranscript()
@@ -266,7 +266,7 @@ struct CardMetadataTests {
     func toggleBumpsVersion() {
         let model = makeModel(temporaryDefaults())
         let before = model.libraryVersion
-        model.showAITitles = false
+        model.settings.showAITitles = false
         #expect(model.libraryVersion == before + 1)
     }
 

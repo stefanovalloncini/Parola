@@ -25,7 +25,7 @@ extension AppModel {
 
     /// What Now Playing names while the main window's transcript plays.
     var nowPlayingTitle: String {
-        selectedEntryID.flatMap { libraryEntry(id: $0) }.map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: showAITitles) }
+        selectedEntryID.flatMap { libraryEntry(id: $0) }.map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: settings.showAITitles) }
             ?? String(localized: "Transcript")
     }
 

@@ -51,7 +51,7 @@ struct TrimEntryTests {
             features: Set(ParolaFeature.allCases)
         )
         model.completionSoundPlayer = {}
-        model.playSoundWhenFinished = false
+        model.settings.playSoundWhenFinished = false
         model.sweptFolders = { [] }
         let undo = UndoManager()
         // No run loop in tests, so the per-event group would never close; explicit groups keep each step one.

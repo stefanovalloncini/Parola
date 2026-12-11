@@ -74,7 +74,7 @@ private final class RunLog {
 @MainActor
 private func autoTranslatingModel(_ label: String, takes: Set<AutoTranslateTake> = AutoTranslateTake.all) -> AppModel {
     let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label))
-    model.generatesCardMetadata = false
+    model.settings.generatesCardMetadata = false
     model.batchExportPresetIDs = []
     model.autoTranslate = true
     model.autoTranslateTarget = "it"

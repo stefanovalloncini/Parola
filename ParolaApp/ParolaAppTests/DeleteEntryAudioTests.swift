@@ -14,7 +14,7 @@ struct DeleteEntryAudioTests {
             features: Set(ParolaFeature.allCases)
         )
         model.completionSoundPlayer = {}
-        model.playSoundWhenFinished = false
+        model.settings.playSoundWhenFinished = false
         model.cardMetadataOperation = { _ in CardMetadata(title: "Titled", summary: "Summed up.") }
         model.sweptFolders = { [] }
         return model
@@ -296,7 +296,7 @@ struct DeleteEntryAudioTests {
         let first = try await seed(model, transcribed("first"), audio: audio)
         let stuck = try await seed(model, transcribed("stuck"), audio: audio)
         let last = try await seed(model, transcribed("last"), audio: audio)
-        let stuckTitle = LibraryEntryDisplay.listTitle(for: try #require(model.libraryEntry(id: stuck.id)), showsAITitle: model.showAITitles)
+        let stuckTitle = LibraryEntryDisplay.listTitle(for: try #require(model.libraryEntry(id: stuck.id)), showsAITitle: model.settings.showAITitles)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: stuck.bundleURL.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stuck.bundleURL.path) }
 
