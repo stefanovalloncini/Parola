@@ -118,4 +118,20 @@ struct BridgeTestModeGateTests {
         #expect(!FileManager.default.fileExists(atPath: missing.path))
         withExtendedLifetime(rig.model) {}
     }
+
+    @Test("a sandbox opens Trim Audio… only on an entry it could trim, and closes it")
+    func sandboxTrimSheetCommands() async throws {
+        let rig = try makeRig(mode: .test)
+        let missing = await rig.server.dispatch(id: "open", cmd: "openTrimSheet", args: AutomationArgs(["id": .string("no-such-entry")]))
+        #expect(missing.error?.code == "PRECONDITION")
+        #expect(missing.error?.message == "That transcript isn't in the library.")
+        #expect(rig.model.entryTrims.sheet == nil)
+        let badLines = await rig.server.dispatch(
+            id: "lines", cmd: "openTrimSheet", args: AutomationArgs(["id": .string("no-such-entry"), "lines": .array([.string("x")])])
+        )
+        #expect(badLines.ok == false)
+        let closed = await rig.server.dispatch(id: "close", cmd: "closeTrimSheet", args: AutomationArgs())
+        #expect(closed.result == .object(["open": .null]))
+        withExtendedLifetime(rig.model) {}
+    }
 }

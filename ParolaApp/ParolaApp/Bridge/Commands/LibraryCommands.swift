@@ -311,6 +311,43 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "openTrimSheet",
+                area: .test,
+                summary: "Test mode: opens Trim Audio… on an entry, as the Transcript menu does, or Cut from Recording… with `lines` (segment ids) as the selection bar does. Replies {open}, the entry id the sheet is open on. PRECONDITION, with the reason the menu item is dimmed for, when the entry can't be trimmed.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Library entry ID"),
+                    .init(name: "lines", kind: .any, required: false, summary: "Segment ids to cut, as [id, …]"),
+                ],
+                handler: { args, ctx in
+                    let id = try args.string("id")
+                    if let reason = ctx.model.trimBlocker(for: id) { throw AutomationError.precondition(reason) }
+                    var lines: Set<TranscriptSegment.ID> = []
+                    if case .array(let items)? = args.rawValue("lines") {
+                        for item in items {
+                            guard case .int(let line) = item else {
+                                throw AutomationError.invalidArgs(field: "lines", reason: "expected segment ids")
+                            }
+                            lines.insert(line)
+                        }
+                    }
+                    ctx.model.openTrimSheet(for: id, cuttingLines: lines)
+                    return .object(["open": ctx.model.entryTrims.sheet.map { .string($0.entryID) } ?? .null])
+                }
+            ),
+
+            AutomationCommand(
+                name: "closeTrimSheet",
+                area: .test,
+                summary: "Test mode: closes Trim Audio… as Cancel does, stopping a trim it started. Replies {open}, null once closed.",
+                kind: .mutating,
+                handler: { _, ctx in
+                    ctx.model.closeTrimSheet()
+                    return .object(["open": ctx.model.entryTrims.sheet.map { .string($0.entryID) } ?? .null])
+                }
+            ),
+
+            AutomationCommand(
                 name: "askToDeleteEntriesAudio",
                 area: .test,
                 summary: "Test mode: Delete Audio… from the row menu of a selection: several entries raise one alert for those whose audio can go, with the bytes it frees, and one entry raises the single alert. Replies {bulk, single}: bulk is {entryIDs, bytes, skipped, title, message} while that alert is up, single the entry id of the single alert.",
