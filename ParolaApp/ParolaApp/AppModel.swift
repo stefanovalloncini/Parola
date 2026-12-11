@@ -3372,10 +3372,10 @@ final class AppModel {
             self.fixWatchField = { FocusedFixField(processID: $0) }
         }
         Self.keepF5DictationKey(in: defaults)
+        settings.reportChanges { [weak self] in self?.settingChanged($0) }
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.
-        settings.reportChanges { [weak self] in self?.settingChanged($0) }
         isReloadingSettings = true
         readPersistedSettings()
         isReloadingSettings = false
