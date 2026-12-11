@@ -78,4 +78,69 @@ struct TranscriptDisplayModeTests {
 
         #expect(model.settings.transcriptDisplayMode == .transcript)
     }
+
+    @Test("a layout other than Paragraphs ends editing, and Paragraphs leaves it alone")
+    func leavingParagraphsEndsEditing() {
+        let model = makeModel(temporaryDefaults())
+        model.isEditingTranscriptText = true
+
+        model.settings.transcriptDisplayMode = .segments
+        #expect(!model.isEditingTranscriptText)
+
+        model.settings.transcriptDisplayMode = .transcript
+        model.isEditingTranscriptText = true
+        model.settings.transcriptDisplayMode = .transcript
+        #expect(model.isEditingTranscriptText)
+    }
+
+    @Test("writing the layout that is already set still ends editing when it is not Paragraphs")
+    func rewritingSegmentsEndsEditing() {
+        let model = makeModel(temporaryDefaults())
+        model.settings.transcriptDisplayMode = .segments
+        model.isEditingTranscriptText = true
+
+        model.settings.transcriptDisplayMode = .segments
+
+        #expect(!model.isEditingTranscriptText)
+    }
+
+    private func modelReading() async -> AppModel {
+        let model = makeModel(temporaryDefaults())
+        model.transcript = Transcript(
+            segments: (0..<4).map { TranscriptSegment(id: $0, start: Double($0), end: Double($0) + 1, text: "Segment \($0) says something.") },
+            language: "en", modelName: "stub"
+        )
+        model.phase = .ready
+        model.readAloud.transcriptViewShown(entryKey: "entry")
+        model.readAloud.mockVoice?.install(msPerUnit: 60_000, failAtUnit: nil)
+        await model.readAloud(ReadAloudRequest(kind: .transcript))
+        await waitUntil { model.readAloud.state == .reading }
+        return model
+    }
+
+    @Test("a change of layout lets the view's hide and show pass without ending the reading's follow")
+    func changingLayoutKeepsFollowing() async {
+        let model = await modelReading()
+        #expect(model.readAloud.isFollowing)
+
+        model.settings.transcriptDisplayMode = .segments
+        model.readAloud.transcriptViewHidden()
+        model.readAloud.transcriptViewShown(entryKey: "entry")
+
+        #expect(model.readAloud.isFollowing)
+        await model.stopReading()
+    }
+
+    @Test("writing the layout that is already set arms no swap, so a hide and show ends the follow")
+    func rewritingLayoutArmsNoSwap() async {
+        let model = await modelReading()
+        #expect(model.readAloud.isFollowing)
+
+        model.settings.transcriptDisplayMode = .transcript
+        model.readAloud.transcriptViewHidden()
+        model.readAloud.transcriptViewShown(entryKey: "entry")
+
+        #expect(!model.readAloud.isFollowing)
+        await model.stopReading()
+    }
 }
