@@ -61,16 +61,17 @@ public struct FeatureSet: Sendable, Equatable {
     }
 
     /// Resolution for auxiliary processes (CLI, MCP server): they read the app's
-    /// defaults domain so one config governs every frontend. Two test seams:
-    /// `PAROLA_MANAGED_PLIST` points at a plist file holding the managed dict,
-    /// `PAROLA_MANAGED_SUITE` names an alternate defaults suite.
+    /// defaults domain so one config governs every frontend. Debug builds also honor the
+    /// `PAROLA_MANAGED_PLIST` and `PAROLA_MANAGED_SUITE` test seams; release builds never read them.
     public static func resolveFromAppDomain(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> FeatureSet {
+        #if DEBUG
         if let plistPath = environment["PAROLA_MANAGED_PLIST"],
            let dict = NSDictionary(contentsOfFile: plistPath) as? [String: Any] {
             return resolve(managed: ManagedConfiguration(plistOverride: dict))
         }
+        #endif
         return resolve(managed: ManagedConfiguration(storage: TranscriptRules.appDomain(environment: environment)))
     }
 }

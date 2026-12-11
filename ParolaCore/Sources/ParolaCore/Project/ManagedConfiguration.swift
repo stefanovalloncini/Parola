@@ -31,9 +31,7 @@ public struct ManagedConfiguration: @unchecked Sendable {
         self.dictOverride = nil
     }
 
-    /// Backs the configuration with a fixed dict instead of defaults. Auxiliary
-    /// processes use this for the `PAROLA_MANAGED_PLIST` file seam, which stays
-    /// testable where cfprefsd won't relay dev-process writes.
+    /// Backs the configuration with a fixed dict instead of defaults, for the debug-only plist seam.
     public init(plistOverride: [String: Any]) {
         self.storage = .standard
         self.domainKey = "com.apple.configuration.managed"

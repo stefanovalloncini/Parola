@@ -30,14 +30,16 @@ public enum TranscriptRules {
         )
     }
 
-    /// The app's defaults domain as the CLI and the MCP server see it; `PAROLA_MANAGED_SUITE` names
-    /// another suite for tests.
+    /// The app's defaults domain as the CLI and the MCP server see it; debug builds let `PAROLA_MANAGED_SUITE` name another suite.
     public static func appDomain(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> UserDefaults {
-        environment["PAROLA_MANAGED_SUITE"].flatMap(UserDefaults.init(suiteName:))
-            ?? UserDefaults(suiteName: "app.parola.ParolaApp")
-            ?? .standard
+        #if DEBUG
+        if let suite = environment["PAROLA_MANAGED_SUITE"].flatMap(UserDefaults.init(suiteName:)) {
+            return suite
+        }
+        #endif
+        return UserDefaults(suiteName: "app.parola.ParolaApp") ?? .standard
     }
 
     private static func decoded<T: Decodable>(_ type: T.Type, from defaults: UserDefaults, key: String) -> T? {
