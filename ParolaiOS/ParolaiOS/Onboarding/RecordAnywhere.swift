@@ -37,7 +37,7 @@ enum RecordAnywherePlace: String, Identifiable, CaseIterable {
     }
 
     #if DEBUG
-    init?(preview: OnboardingPreview?) {
+    init?(preview: OnboardingPreview) {
         switch preview {
         case .actionButton: self = .actionButton
         case .controlCenter: self = .controlCenter

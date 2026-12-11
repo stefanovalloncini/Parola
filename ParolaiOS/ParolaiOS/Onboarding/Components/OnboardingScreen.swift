@@ -65,6 +65,7 @@ struct OnboardingScreen<Content: View>: View {
                         .environment(\.onboardingIsWide, OnboardingLayout.isWide(width: page.size.width))
                     }
                     .scrollBounceBehavior(.basedOnSize)
+                    .defaultScrollAnchor(OnboardingPreview.isOn(.scrolledToEnd) ? .bottom : nil)
                     .onScrollGeometryChange(for: Bool.self) { geometry in
                         geometry.contentSize.height > geometry.containerSize.height
                     } action: { _, taller in

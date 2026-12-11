@@ -6,7 +6,7 @@ struct MicrophoneScreen: View {
     let onContinue: () -> Void
 
     @State private var requesting = false
-    @State private var showsSettingsNote = OnboardingPreview.current == .microphoneOff
+    @State private var showsSettingsNote = OnboardingPreview.isOn(.microphoneOff)
     @State private var noteShownAt = ContinuousClock.now
 
     var body: some View {

@@ -30,7 +30,7 @@ struct DoneScreen: View {
         .sheet(item: $openPlace) { RecordAnywhereSheet(place: $0) }
         .onAppear {
             #if DEBUG
-            if isActive { openPlace = RecordAnywherePlace(preview: OnboardingPreview.current) }
+            if isActive { openPlace = OnboardingPreview.all.lazy.compactMap(RecordAnywherePlace.init(preview:)).first }
             #endif
         }
     }

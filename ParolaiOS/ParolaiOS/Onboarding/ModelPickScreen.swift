@@ -56,7 +56,7 @@ struct ModelPickScreen: View {
         .onAppear {
             model.settings.preselectFirstRunModel()
             if lightPick == nil { lightPick = model.settings.modelName }
-            if OnboardingPreview.current == .moreModels, isActive { showingAll = true }
+            if OnboardingPreview.isOn(.moreModels), isActive { showingAll = true }
         }
         .onChange(of: isActive, initial: true) { _, active in
             if active { languageHold.arrive(finding: model.settings.language) }

@@ -85,14 +85,16 @@ struct OnboardingFlow: View {
     private func showPreview() {
         #if DEBUG
         let id = model.settings.modelName
-        switch OnboardingPreview.current {
-        case .downloading: firstRun.preview(.downloading(0.42), for: id)
-        case .downloaded: firstRun.preview(.finished, for: id)
-        case .downloadFailed:
-            let offline = ParolaError.modelDownloadFailed(id, underlying: FixedFailureText.downloadOffline)
-            firstRun.preview(.failed(FailureText.message(for: offline)), for: id)
-        case .downloadLater: firstRun.preview(.declined, for: id)
-        default: break
+        for preview in OnboardingPreview.all {
+            switch preview {
+            case .downloading: firstRun.preview(.downloading(0.42), for: id)
+            case .downloaded: firstRun.preview(.finished, for: id)
+            case .downloadFailed:
+                let offline = ParolaError.modelDownloadFailed(id, underlying: FixedFailureText.downloadOffline)
+                firstRun.preview(.failed(FailureText.message(for: offline)), for: id)
+            case .downloadLater: firstRun.preview(.declined, for: id)
+            default: break
+            }
         }
         #endif
     }

@@ -33,7 +33,7 @@ enum OnboardingStep: Int, CaseIterable, Hashable, Identifiable {
     }
 }
 
-/// Debug builds only: opens a sheet or sets a state at launch that otherwise needs a tap or a download, for captures.
+/// Debug builds only: opens a sheet or sets a state at launch that otherwise needs a tap, a download or a scroll, for captures. Values combine with commas.
 enum OnboardingPreview: String {
     case languageList = "languages"
     case moreModels = "models"
@@ -45,12 +45,18 @@ enum OnboardingPreview: String {
     case downloadFailed = "failed"
     case downloadLater = "later"
     case microphoneOff = "micoff"
+    case scrolledToEnd = "end"
 
-    static var current: OnboardingPreview? {
+    static var all: Set<OnboardingPreview> {
         #if DEBUG
-        ProcessInfo.processInfo.environment["PAROLA_ONBOARDING_PREVIEW"].flatMap(OnboardingPreview.init(rawValue:))
+        let raw = ProcessInfo.processInfo.environment["PAROLA_ONBOARDING_PREVIEW"] ?? ""
+        return Set(raw.split(separator: ",").compactMap { OnboardingPreview(rawValue: String($0)) })
         #else
-        nil
+        []
         #endif
+    }
+
+    static func isOn(_ preview: OnboardingPreview) -> Bool {
+        all.contains(preview)
     }
 }

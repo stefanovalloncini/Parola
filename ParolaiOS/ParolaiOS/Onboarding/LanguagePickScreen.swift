@@ -41,7 +41,7 @@ struct LanguagePickScreen: View {
             .presentationDragIndicator(.visible)
         }
         .onAppear {
-            if OnboardingPreview.current == .languageList, isActive { showingFullList = true }
+            if OnboardingPreview.isOn(.languageList), isActive { showingFullList = true }
         }
     }
 
