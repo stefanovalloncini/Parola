@@ -136,6 +136,24 @@ struct VideoTrimCheckTests {
         await #expect(throws: TrimRefusal.soundAndPictureApart) { _ = try await check(url, seconds: 2) }
     }
 
+    @Test("sound whose single edit runs 0.3 s past what is stored is refused by the count of what reads, though its edit passes")
+    func backstopAlone() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = try await movie("stretched.mov", TestVideo.Spec(seconds: 3))
+        try TestVideo.stretchSoundEdit(in: url, by: 0.3)
+        await #expect(throws: TrimRefusal.soundAndPictureApart) { _ = try await check(url, seconds: 3.3) }
+    }
+
+    @Test("HLG whose colour set the writer won't take is refused through the check, not written untagged")
+    func hdrTagsTheWriterRefuses() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var spec = TestVideo.Spec(seconds: 1)
+        spec.codec = .hevc10HLG
+        let url = try await movie("hdr.mov", spec)
+        try TestVideo.retagColourPrimaries(in: url, code: 22)
+        await #expect(throws: TrimRefusal.videoCodec) { _ = try await check(url, seconds: 1) }
+    }
+
     @Test("a picture that runs 0.7 s past its sound is refused as sound and picture apart, not as a short file")
     func refusesPictureLongerThanSound() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }

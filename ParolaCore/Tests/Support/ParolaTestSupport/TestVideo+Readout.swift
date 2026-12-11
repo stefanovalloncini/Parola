@@ -80,6 +80,22 @@ extension TestVideo {
         return frames
     }
 
+    /// The frame number a picture carries, read from a still such as an image generator makes.
+    public static func number(in image: CGImage) -> Int {
+        guard let context = CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0
+        ), let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return -1 }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let block = image.width / 16
+        let row = image.height / 16
+        var value = 0
+        for bit in 0..<blocks {
+            value = value << 1 | (data[row * context.bytesPerRow + bit * block + block / 2] > 128 ? 1 : 0)
+        }
+        return value
+    }
+
     private static func number(in buffer: CVPixelBuffer) -> Int {
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }

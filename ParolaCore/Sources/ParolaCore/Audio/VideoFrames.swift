@@ -87,8 +87,9 @@ public struct VideoFrames: Sendable, Equatable {
         for segment in segments where !segment.isEmpty {
             let map = segment.timeMapping
             let sourceEnd = CMTimeRangeGetEnd(map.source)
-            for sample in samples where CMTimeCompare(sample.start, map.source.start) >= 0 && CMTimeCompare(sample.start, sourceEnd) < 0 {
-                let shown = moved(sample.start, by: map)
+            for sample in samples where CMTimeCompare(CMTimeAdd(sample.start, sample.duration), map.source.start) > 0
+                && CMTimeCompare(sample.start, sourceEnd) < 0 {
+                let shown = moved(CMTimeMaximum(sample.start, map.source.start), by: map)
                 starts.append(ticks(shown, timescale: timescale))
                 let stops = CMTimeMinimum(moved(CMTimeAdd(sample.start, sample.duration), by: map), CMTimeRangeGetEnd(map.target))
                 end = max(end, ticks(stops, timescale: timescale))

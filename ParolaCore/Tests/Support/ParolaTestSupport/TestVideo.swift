@@ -33,6 +33,9 @@ public enum TestVideo {
         /// 16-bit PCM in place of AAC, in a QuickTime file.
         public var pcmSound = false
         public var soundLanguage: String?
+        public var soundRate = TestVideo.soundRate
+        /// The movie's own clock, which its edits are written in; the writer picks one when nil.
+        public var movieTimescale: Int32?
         /// Writes the movie in fragments of this many seconds, as some recorders do.
         public var fragmentSeconds: Double?
         public var title: String?
@@ -95,6 +98,7 @@ public enum TestVideo {
         try? FileManager.default.removeItem(at: url)
         let writer = try AVAssetWriter(outputURL: url, fileType: fileType(of: url))
         if let fragment = spec.fragmentSeconds { writer.movieFragmentInterval = CMTime(seconds: fragment, preferredTimescale: 600) }
+        if let scale = spec.movieTimescale { writer.movieTimeScale = scale }
         if let title = spec.title {
             let item = AVMutableMetadataItem()
             item.identifier = .commonIdentifierTitle
@@ -132,8 +136,8 @@ public enum TestVideo {
 
         var frame = 0
         var soundFrames = 0
-        let soundStartFrame = Int(((spec.soundStart ?? 0) * soundRate).rounded())
-        let soundTotal = Int(((spec.soundEnd ?? spec.seconds) * soundRate).rounded()) - soundStartFrame
+        let soundStartFrame = Int(((spec.soundStart ?? 0) * spec.soundRate).rounded())
+        let soundTotal = Int(((spec.soundEnd ?? spec.seconds) * spec.soundRate).rounded()) - soundStartFrame
         var videoDone = spec.frameTimes.isEmpty
         var soundDone = sounds.isEmpty
         while !videoDone || !soundDone {
@@ -154,7 +158,8 @@ public enum TestVideo {
                 let count = min(4_096, soundTotal - soundFrames)
                 if count > 0 {
                     for sound in sounds {
-                        guard let sample = soundSample(from: soundStartFrame + soundFrames, count: count), sound.append(sample) else {
+                        guard let sample = soundSample(from: soundStartFrame + soundFrames, count: count, rate: spec.soundRate),
+                              sound.append(sample) else {
                             throw Failure.writer("sound: \(String(describing: writer.error))")
                         }
                     }
@@ -232,10 +237,10 @@ public enum TestVideo {
     private static func soundInput(_ spec: Spec) -> AVAssetWriterInput {
         let settings: [String: Any] = spec.pcmSound
             ? [
-                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: soundRate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16,
+                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: spec.soundRate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16,
                 AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
             ]
-            : [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: soundRate, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 128_000]
+            : [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: spec.soundRate, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 128_000]
         let input = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
         input.expectsMediaDataInRealTime = false
         if let language = spec.soundLanguage { input.languageCode = language }
@@ -339,7 +344,7 @@ public enum TestVideo {
         return buffer
     }
 
-    private static func soundSample(from first: Int, count: Int) -> CMSampleBuffer? {
+    private static func soundSample(from first: Int, count: Int, rate soundRate: Double) -> CMSampleBuffer? {
         var samples = [Float](repeating: 0, count: count * 2)
         let firstClick = Int(0.1 * soundRate)
         let every = Int(0.5 * soundRate)

@@ -62,14 +62,11 @@ final class TrimPreview {
         isPlaying = false
     }
 
-    /// On the picture's own ticks when there is one: on a 48 kHz grid a join can land just before a frame and show the cut one.
     private static func item(media: URL, kept: [Range<Double>], frames: VideoFrames?) async -> AVPlayerItem? {
         let asset = AVURLAsset(url: media)
         let composition = AVMutableComposition()
         var at = CMTime.zero
-        for range in kept where range.upperBound > range.lowerBound {
-            let span = frames.map { CMTimeRange(start: $0.time($0.ticks(range.lowerBound)), end: $0.time($0.ticks(range.upperBound))) }
-                ?? CMTimeRange(start: time(range.lowerBound), end: time(range.upperBound))
+        for span in VideoTrim.playerRanges(kept, frames: frames) {
             do {
                 try await composition.insertTimeRange(span, of: asset, at: at)
             } catch {

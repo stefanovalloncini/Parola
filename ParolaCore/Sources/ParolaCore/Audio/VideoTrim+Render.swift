@@ -2,8 +2,7 @@ import AVFoundation
 import Foundation
 
 extension VideoTrim {
-    /// Where a plan cuts the picture and where each kept frame lands, in ticks of the track's timescale. A frame a cut
-    /// starts or ends inside is kept for the part of it that is kept, so it shows up to the cut and again after the join.
+    /// Where a plan cuts the picture and each kept frame lands, in track ticks; a frame a cut falls inside keeps its kept part.
     struct Cuts: Sendable, Equatable {
         /// The indexes of the frames that keep any part of their time, in order.
         let kept: [Int]

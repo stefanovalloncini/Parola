@@ -42,6 +42,8 @@ public enum VideoTrim {
         public let soundBitRate: Int
         /// How long the sound plays in the movie: what reading it must count to.
         public let soundSeconds: Double
+        /// The movie's clock, which that length is counted in.
+        public let soundClock: Int32
         public let soundLanguage: String?
     }
 
@@ -105,8 +107,7 @@ public enum VideoTrim {
         return fallback
     }
 
-    /// What is written when the writer won't take the source's colour tags: none for SDR, where the default reads the
-    /// same; HDR without its tags would play washed out, so it is refused.
+    /// Tags to write when the writer won't take the source's: none for SDR; HDR untagged would play washed out, so it refuses.
     static func colourFallback(_ colour: Colour) throws -> Colour? {
         let hdr = [AVVideoTransferFunction_ITU_R_2100_HLG, AVVideoTransferFunction_SMPTE_ST_2084_PQ]
         if hdr.contains(colour.transfer) { throw TrimRefusal.videoCodec }
@@ -135,11 +136,11 @@ public enum VideoTrim {
         facts.unusualPicture = descriptions.contains { !isPlainPicture($0) }
         let codecs = descriptions.map(codec)
         facts.codec = codecs.allSatisfy { $0 == codecs.first } ? codecs.first ?? nil : nil
-        let (edits, soundRate, language) = try await sound.load(.segments, .estimatedDataRate, .languageCode)
+        let (edits, soundRate, language, soundScale) = try await sound.load(.segments, .estimatedDataRate, .languageCode, .naturalTimeScale)
         facts.soundEdits = edits.count
         let heard = edits.first.map(\.timeMapping)
         facts.soundStart = edits.first.map { $0.isEmpty ? -1 : $0.timeMapping.target.start.seconds } ?? 0
-        facts.soundScaled = heard.map { CMTimeCompare($0.source.duration, $0.target.duration) != 0 } ?? false
+        facts.soundScaled = heard.map { abs($0.source.duration.seconds - $0.target.duration.seconds) * Double(max(1, soundScale)) > 1 } ?? false
         facts.soundEnd = heard.map { CMTimeRangeGetEnd($0.target).seconds } ?? 0
         let clock = quickTime ? try await timecode(in: asset) : .none
         facts.timecodeUnusable = clock == .unusable
@@ -154,6 +155,7 @@ public enum VideoTrim {
             fullRange: extensions(of: first)[kCMFormatDescriptionExtension_FullRangeVideo as String] as? Bool ?? false,
             transform: transform, colour: colour(of: first), bitRate: Int(bitRate), frameRate: frameRate, frames: frames,
             timecode: clock.timecode, soundBitRate: Int(soundRate), soundSeconds: heard?.target.duration.seconds ?? 0,
+            soundClock: heard?.target.duration.timescale ?? 1,
             soundLanguage: language.flatMap { $0 == "und" ? nil : $0 }
         )
         return (facts, source)
@@ -284,6 +286,18 @@ public enum VideoTrim {
         return settings
     }
 
+    /// The kept parts of a recording as time ranges to lay end to end for a player: on the picture's own ticks when there
+    /// is a picture, since on a 48 kHz grid a join can land just before a frame and show the cut one.
+    public static func playerRanges(_ kept: [Range<Double>], frames: VideoFrames?) -> [CMTimeRange] {
+        kept.filter { $0.upperBound > $0.lowerBound }.map { range in
+            guard let frames else {
+                return CMTimeRange(start: CMTime(seconds: range.lowerBound, preferredTimescale: 48_000),
+                                   end: CMTime(seconds: range.upperBound, preferredTimescale: 48_000))
+            }
+            return CMTimeRange(start: frames.time(frames.ticks(range.lowerBound)), end: frames.time(frames.ticks(range.upperBound)))
+        }
+    }
+
     /// Whether a writer of `fileType` takes `settings` for a track of `type`; nothing is written to ask.
     static func canWrite(_ settings: [String: Any], _ type: AVMediaType, as fileType: AVFileType) -> Bool {
         let probe = FileManager.default.temporaryDirectory.appendingPathComponent("parola-trim-probe-\(UUID().uuidString)")
@@ -297,7 +311,7 @@ extension VideoTrim.Source {
         VideoTrim.Source(
             fileType: fileType, fileExtension: fileExtension, codec: codec, width: width, height: height, fullRange: fullRange,
             transform: transform, colour: colour, bitRate: bitRate, frameRate: frameRate, frames: frames, timecode: timecode,
-            soundBitRate: soundBitRate, soundSeconds: soundSeconds, soundLanguage: soundLanguage
+            soundBitRate: soundBitRate, soundSeconds: soundSeconds, soundClock: soundClock, soundLanguage: soundLanguage
         )
     }
 }

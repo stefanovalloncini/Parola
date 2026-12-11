@@ -208,6 +208,11 @@ struct VideoTrimTests {
         #expect(joined.starts == [0, 600, 1_200, 1_500])
         #expect(joined.lengths == [600, 600, 300, 600])
         #expect(joined.parts == [0..<1_800, 18_600..<19_200])
+        let twice = try #require(TrimPlan(removing: frames.onTicks([5..<8, 12..<20], length: 32), duration: 32, sampleRate: 48_000))
+        let both = VideoTrim.cuts(of: frames, plan: twice)
+        #expect(both.kept == [0, 1, 2, 3, 4, 5])
+        #expect(both.lengths == [600, 600, 600, 9_600, 600, 600])
+        #expect(both.starts == [0, 600, 1_200, 1_800, 11_400, 12_000])
     }
 
     @Test("a cut inside a frame that lasts 27 s keeps the still frame up to the cut and after it; sound and picture lose the same 10 s")
@@ -267,6 +272,100 @@ struct VideoTrimTests {
         let cut = try await cut("fragments.mp4", spec, removing: [1.2..<2.05])
         #expect(cut.video.frames.count == 120)
         expectExact(cut, "fragmented")
+    }
+
+    @Test("a frame cut down to one tick, at the end or in the middle, passes the render's own check and a second check of the output")
+    func slivers() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let tick = Double(60 * 1_001 + 1) / 30_000
+        for clock in [nil, 600] as [Int32?] {
+            var spec = TestVideo.Spec.ntsc(seconds: 4)
+            spec.movieTimescale = clock
+            for (name, ranges) in [("end", [tick..<4.1]), ("start", [tick..<3.0]), ("join", [1.0..<tick])] {
+                let cut = try await cut("sliver-\(name)-\(clock ?? 0).mov", spec, removing: ranges)
+                expectExact(cut, "sliver \(name)")
+                let again = try await AudioTrim.check(
+                    media: cut.rendered.url, transcript: Self.transcript(seconds: cut.rendered.seconds), duration: cut.rendered.seconds
+                )
+                #expect(again.video?.frames.count == cut.readout.frames.count, "sliver \(name)")
+            }
+        }
+    }
+
+    @Test("44.1 kHz sound in a .mov on a 600 clock and an .mp4 on a 1000 clock is taken and trims exactly")
+    func soundAt44k() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (name, clock) in [("phone.mov", Int32(600)), ("download.mp4", Int32(1_000))] {
+            var spec = TestVideo.Spec(seconds: 3)
+            spec.soundRate = 44_100
+            spec.movieTimescale = clock
+            let cut = try await cut(name, spec, removing: [1.0..<1.55])
+            #expect(cut.source.sampleRate == 44_100)
+            expectExact(cut, name)
+        }
+    }
+
+    @Test("PCM sound 3.0101 s long, whose length isn't a whole tick of a 600 movie clock, is taken and trims exactly")
+    func pcmOffTheMovieClock() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var spec = TestVideo.Spec(seconds: 3)
+        spec.pcmSound = true
+        spec.soundEnd = 3.0101
+        spec.movieTimescale = 600
+        let cut = try await cut("camera.mov", spec, removing: [1.0..<1.55])
+        expectExact(cut, "PCM off the clock")
+    }
+
+    @Test("a frame an edit shows only part of, at the movie's start, is in the table and keeps its place in the trim")
+    func headHiddenBehindAnEdit() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let source = folder.appendingPathComponent("source.mov")
+        try await TestVideo.write(.ntsc(seconds: 4), to: source)
+        let asset = AVURLAsset(url: source)
+        let composition = AVMutableComposition()
+        let start = CMTime(value: 15_500, timescale: 30_000)
+        try await composition.insertTimeRange(CMTimeRange(start: start, end: try await asset.load(.duration)), of: asset, at: .zero)
+        let passed = folder.appendingPathComponent("passed.mov")
+        let session = try #require(AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough))
+        try await session.export(to: passed, as: .mov)
+        let shown = try await TestVideo.read(passed)
+        let table = try #require(try await VideoFrames.load(passed))
+        #expect(table.count == shown.frames.count)
+        #expect(shown.frames.first?.number == 15)
+
+        let seconds = try await AVURLAsset(url: passed).load(.duration).seconds
+        let checked = try await AudioTrim.check(media: passed, transcript: Self.transcript(seconds: seconds), duration: seconds)
+        let plan = try plan(checked, removing: [1.0..<1.5])
+        let out = folder.appendingPathComponent("out", isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let rendered = try await VideoTrim.render(checked, plan: plan, into: out)
+        let readout = try await TestVideo.read(rendered.url)
+        let stops = shown.frames.dropFirst().map(\.seconds) + [seconds]
+        let kept = zip(shown.frames, stops).filter { frame, stop in
+            plan.kept.contains { $0.lowerBound < stop && frame.seconds < $0.upperBound }
+        }
+        #expect(readout.frames.map(\.number) == kept.map(\.0.number))
+    }
+
+    @Test("the sheet's preview, laid on the picture's ticks, shows at a join the frame the render writes there")
+    func previewJoinShowsTheKeptFrame() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("ntsc.mp4")
+        try await TestVideo.write(.ntsc(seconds: 4), to: url)
+        let frames = try #require(try await VideoFrames.load(url))
+        let asset = AVURLAsset(url: url)
+        let ranges = VideoTrim.playerRanges([0..<1.0, 2.002..<4.004], frames: frames)
+        let composition = AVMutableComposition()
+        var at = CMTime.zero
+        for range in ranges {
+            try await composition.insertTimeRange(range, of: asset, at: at)
+            at = CMTimeAdd(at, range.duration)
+        }
+        let generator = AVAssetImageGenerator(asset: composition)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let image = try await generator.image(at: try #require(ranges.first).duration).image
+        #expect(TestVideo.number(in: image) == 60)
     }
 }
 

@@ -189,7 +189,10 @@ public enum AudioTrim {
         let frames = try countFrames(file, stop: stop, progress: progress)
         if let video {
             let packet = max(1, Int(file.fileFormat.streamDescription.pointee.mFramesPerPacket))
-            guard abs(frames - Int((video.soundSeconds * rate).rounded())) <= packet else { throw TrimRefusal.soundAndPictureApart }
+            let tick = Int((rate / Double(max(1, video.soundClock))).rounded(.up))
+            guard abs(frames - Int((video.soundSeconds * rate).rounded())) <= max(packet, tick) else {
+                throw TrimRefusal.soundAndPictureApart
+            }
         }
         let seconds = Double(frames) / rate
         guard frames > 0, abs(seconds - (expected ?? seconds)) <= lengthSlack, spoken <= seconds + lengthSlack else {
