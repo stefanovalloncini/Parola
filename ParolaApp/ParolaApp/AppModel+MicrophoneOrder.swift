@@ -53,12 +53,4 @@ extension AppModel {
     func checkedInputUID(among devices: [AudioInputDevice]) -> String {
         MicrophoneOrder.choice(order: settings.inputDeviceOrder.map(\.uid), connected: devices) ?? ""
     }
-
-    /// The saved list, with the first choice an older build saved put back on top, or emptied when that build chose System Default.
-    nonisolated static func inputOrder(saved: [PreferredMicrophone], firstUID: String) -> [PreferredMicrophone] {
-        guard !firstUID.isEmpty else { return [] }
-        guard saved.first?.uid != firstUID else { return saved }
-        let name = saved.first { $0.uid == firstUID }?.name ?? ""
-        return [PreferredMicrophone(uid: firstUID, name: name)] + saved.filter { $0.uid != firstUID }
-    }
 }

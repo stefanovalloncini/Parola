@@ -44,6 +44,7 @@ final class UserSettings {
         case transcriptDisplayMode
     }
 
+    private static let jsonDecoder = JSONDecoder()
     private static let jsonEncoder = JSONEncoder()
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -63,10 +64,220 @@ final class UserSettings {
         changeHandler?(change)
     }
 
+    private func readJSON<T: Decodable>(_ type: T.Type, for key: SettingKey) -> T? {
+        guard let data = defaults.data(forKey: key.rawValue) else { return nil }
+        return try? Self.jsonDecoder.decode(T.self, from: data)
+    }
+
     private func writeJSON<T: Encodable>(_ value: T, for key: SettingKey) {
         if let data = try? Self.jsonEncoder.encode(value) {
             defaults.set(data, forKey: key.rawValue)
         }
+    }
+
+    func read() {
+        self.dictationEnabled = defaults.bool(.dictationEnabled)
+        self.dictationModeRaw = defaults.string(.dictationModeRaw)
+        self.dictationModelRaw = defaults.string(.dictationModel)
+        self.dictationKeyCode = defaults.int(.dictationKeyCode)
+        self.dictationKeyModifiers = defaults.int(.dictationKeyModifiers)
+        self.dictationMouseButton = defaults.int(.dictationMouseButton)
+        self.dictationCancelKeyCode = defaults.int(.dictationCancelKeyCode)
+        self.dictationCancelKeyModifiers = defaults.int(.dictationCancelKeyModifiers)
+        self.dictationEditKeyCode = defaults.int(.dictationEditKeyCode)
+        self.dictationEditKeyModifiers = defaults.int(.dictationEditKeyModifiers)
+        self.dictationIndicatorStyleRaw = defaults.string(.dictationIndicatorStyleRaw)
+        self.dictationCleanupPromptID = defaults.string(.dictationCleanupPromptID)
+        self.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)
+        self.transcriptDisplayModeRaw = defaults.string(.transcriptDisplayMode)
+        self.useStreaming = defaults.bool(.useStreaming)
+        self.wordTimestamps = defaults.bool(.wordTimestamps)
+        self.karaokeHighlight = defaults.bool(.karaokeHighlight)
+        self.seeksOnDoubleClick = defaults.bool(.seekOnDoubleClick)
+        let storedRate = defaults.double(.readAloudRate)
+        self.readAloudRate = ReadAloudController.speeds.contains(storedRate) ? storedRate : SettingKey.readAloudRate.defaultDouble
+        self.readAloudVoices = ReadAloudVoices.decodeSaved(defaults.string(forKey: SettingKey.readAloudVoices.rawValue))
+        self.initialPrompt = defaults.string(.initialPrompt)
+        self.diarize = defaults.bool(.diarize)
+        self.diarizeFilesRaw = defaults.string(.diarizeFiles)
+        self.diarizeMicrophoneRaw = defaults.string(.diarizeMicrophone)
+        self.diarizeSystemAudioRaw = defaults.string(.diarizeSystemAudio)
+        self.removeHesitations = defaults.bool(.removeHesitations)
+        self.whisperChunksAtPauses = defaults.bool(.whisperChunksAtPauses)
+        self.whisperTemperature = defaults.double(.whisperTemperature)
+        self.whisperSamplingCandidates = defaults.int(.whisperSamplingCandidates)
+        self.cloudTranscriptionServiceRaw = defaults.string(.cloudTranscriptionService)
+        self.joinsSentences = defaults.bool(.joinSentences)
+        self.removesRepeatedLines = defaults.bool(.removeRepeatedLines)
+        self.removesLeadingDashes = defaults.bool(.removeLeadingDashes)
+        self.maximumSegmentLength = defaults.int(.maximumSegmentLength)
+        self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
+        self.generatesCardMetadata = defaults.bool(.generateCardMetadata)
+        self.showAITitles = defaults.bool(.showAITitles)
+        self.showAISummaries = defaults.bool(.showAISummaries)
+        self.customTitlePrompt = defaults.string(.customTitlePrompt)
+        self.customSummaryPrompt = defaults.string(.customSummaryPrompt)
+        self.summaryOptions = readJSON(SummaryOptions.self, for: .summaryOptions) ?? .default
+        self.autostartSummary = defaults.bool(.autostartSummary)
+        self.meetingAutoRecord = defaults.bool(.meetingAutoRecord)
+        self.meetingAutoStop = defaults.bool(.meetingAutoStop)
+        self.meetingCaptureAppOnly = defaults.bool(.meetingCaptureAppOnly)
+        self.meetingRecordsMicrophone = defaults.bool(.meetingRecordsMicrophone)
+        self.meetingLiveTranscript = defaults.bool(.meetingLiveTranscript)
+        self.meetingTitlesFromCalendar = defaults.bool(.meetingTitlesFromCalendar)
+        self.meetingSpeakersFromCalendar = defaults.bool(.meetingSpeakersFromCalendar)
+        self.liveTranscriptPanelClosed = defaults.bool(.liveTranscriptPanelClosed)
+        self.liveTranscriptKeepOnTop = defaults.bool(.liveTranscriptKeepOnTop)
+        self.scratchpadKeepOnTop = defaults.bool(.scratchpadKeepOnTop)
+        self.liveTextModelRaw = defaults.string(.liveTextModel)
+        self.subtitleFPS = defaults.double(.subtitleFPS)
+        self.subtitleCaptionLengthRaw = defaults.string(.subtitleCaptionLength)
+        self.transcriptTextSizeStep = Self.storedTextSizeStep(in: defaults)
+        self.showSubtitleQC = defaults.bool(.showSubtitleQC)
+        self.hidesVideo = defaults.bool(.hidesVideo)
+        self.translationSideBySide = defaults.bool(.translationSideBySide)
+        self.autoTranslate = defaults.bool(.autoTranslate)
+        self.autoTranslateTarget = defaults.string(.autoTranslateTarget)
+        self.autoTranslateTakesRaw = defaults.string(.autoTranslateTakes)
+        self.autoTranslateEngineRaw = defaults.string(.autoTranslateEngine)
+        self.autoTranslateRulesJSON = defaults.string(.autoTranslateRules)
+        self.skipSilences = defaults.bool(.skipSilences)
+        let storedPlaybackRate = defaults.double(.playbackRate)
+        self.playbackRate = storedPlaybackRate > 0 ? storedPlaybackRate : SettingKey.playbackRate.defaultDouble
+        self.pausePlayerOnAppHidden = defaults.bool(.pausePlayerOnAppHidden)
+        self.markdownTimestamps = defaults.bool(.markdownTimestamps)
+        self.txtExportTimestamps = defaults.bool(.txtExportTimestamps)
+        self.burnFontSizeRaw = defaults.string(.burnFontSize)
+        self.burnTextColorRaw = defaults.string(.burnTextColor)
+        self.burnOutline = defaults.bool(.burnOutline)
+        self.htmlExportThemeRaw = defaults.string(.htmlExportTheme)
+        self.autoExportFolder = readJSON(AutoExportFolder.self, for: .autoExportFolder)
+        self.autoExportRecording = defaults.bool(.autoExportRecording)
+        self.autoExportSummary = defaults.bool(.autoExportSummary)
+        self.autoExportDocument = defaults.bool(.autoExportDocument)
+        self.dictationHudOpacity = defaults.double(.dictationHudOpacity)
+        self.lastFindQuery = defaults.string(.lastFindQuery)
+        self.userPrivacyMode = defaults.bool(.userPrivacyMode)
+        self.pinnedModel = defaults.string(.pinnedModel)
+        self.modelKeepLoadedRaw = defaults.string(.modelKeepLoaded)
+        self.liveComputeUnitsRaw = defaults.string(.liveComputeUnits)
+        self.mainWindowAlwaysOnTop = defaults.bool(.mainWindowAlwaysOnTop)
+        self.recentFilesRaw = defaults.string(.recentFiles)
+        self.micHotkeyKeyCode = defaults.int(.micHotkeyKeyCode)
+        self.micHotkeyModifiers = defaults.int(.micHotkeyModifiers)
+        self.micHotkeyEnabled = defaults.bool(.micHotkeyEnabled)
+        self.captionsHotkeyKeyCode = defaults.int(.captionsHotkeyKeyCode)
+        self.captionsHotkeyModifiers = defaults.int(.captionsHotkeyModifiers)
+        self.captionsHotkeyEnabled = defaults.bool(.captionsHotkeyEnabled)
+        self.scratchpadHotkeyKeyCode = defaults.int(.scratchpadHotkeyKeyCode)
+        self.scratchpadHotkeyModifiers = defaults.int(.scratchpadHotkeyModifiers)
+        self.scratchpadHotkeyEnabled = defaults.bool(.scratchpadHotkeyEnabled)
+        self.pauseHotkeyKeyCode = defaults.int(.pauseHotkeyKeyCode)
+        self.pauseHotkeyModifiers = defaults.int(.pauseHotkeyModifiers)
+        self.pauseHotkeyEnabled = defaults.bool(.pauseHotkeyEnabled)
+        self.markerHotkeyKeyCode = defaults.int(.markerHotkeyKeyCode)
+        self.markerHotkeyModifiers = defaults.int(.markerHotkeyModifiers)
+        self.markerHotkeyEnabled = defaults.bool(.markerHotkeyEnabled)
+        self.muteHotkeyKeyCode = defaults.int(.muteHotkeyKeyCode)
+        self.muteHotkeyModifiers = defaults.int(.muteHotkeyModifiers)
+        self.muteHotkeyEnabled = defaults.bool(.muteHotkeyEnabled)
+        self.dictationStripSelfCorrections = defaults.bool(.dictationStripSelfCorrections)
+        self.dictationSpokenPunctuationRaw = defaults.string(.dictationSpokenPunctuation)
+        self.dictationCorrectionsEnabled = defaults.bool(.dictationCorrectionsEnabled)
+        self.learnsFromFixes = defaults.bool(.learnsFromFixes)
+        self.dictationPasteDelayMs = defaults.int(.dictationPasteDelayMs)
+        self.dictationMatchesKeyboardLanguage = defaults.bool(.dictationMatchesKeyboardLanguage)
+        self.dictationSounds = defaults.bool(.dictationSounds)
+        self.dictationPressesReturn = defaults.bool(.dictationPressesReturn)
+        self.dictationEndWordSends = defaults.bool(.dictationEndWordSends)
+        self.dictationContextSelection = defaults.bool(.dictationContextSelection)
+        self.dictationContextClipboard = defaults.bool(.dictationContextClipboard)
+        self.dictationContextScreen = defaults.bool(.dictationContextScreen)
+        self.dictationContextField = defaults.bool(.dictationContextField)
+        self.dictationContextFieldOnline = defaults.bool(.dictationContextFieldOnline)
+        self.dictationHistoryEnabled = defaults.bool(.dictationHistoryEnabled)
+        self.dictationHistoryRetentionRaw = defaults.string(.dictationHistoryRetentionRaw)
+        self.dictationHistoryKeepsAudio = defaults.bool(.dictationHistoryKeepsAudio)
+        self.recordingMaxMinutes = defaults.int(.recordingMaxMinutes)
+        let visibility = AppModel.storedVisibilityMode(in: defaults)
+        defaults.set(visibility.rawValue, for: .appVisibilityMode)
+        // The old toggle has had its say; leaving it behind would let it out-vote a later reset.
+        defaults.removeObject(forKey: "showMenuBarExtra")
+        self.appVisibilityModeRaw = visibility.rawValue
+        self.playSoundWhenFinished = defaults.bool(.playSoundWhenFinished)
+        self.notifyWhenFinished = defaults.bool(.notifyWhenFinished)
+        self.notifyWhenFinishedMinutes = defaults.int(.notifyWhenFinishedMinutes)
+        self.duplicateImportPolicyRaw = defaults.string(.duplicateImportPolicy)
+        self.severalFilesPolicyRaw = defaults.string(.severalFilesPolicy)
+        self.removesTranscribedAudio = defaults.bool(.removesTranscribedAudio)
+        self.recordingCountInSeconds = defaults.int(.recordingCountInSeconds)
+        self.recordingStopActionRaw = defaults.string(.recordingStopAction)
+        self.autoMuteWhileRecording = defaults.bool(.autoMuteWhileRecording)
+        self.autoPauseMediaWhileRecording = defaults.bool(.autoPauseMediaWhileRecording)
+        self.showRecordingStatusItem = defaults.bool(.showRecordingStatusItem)
+        self.showRecordingPill = defaults.bool(.showRecordingPill)
+        self.markerLabels = readJSON([String].self, for: .markerLabels) ?? MarkerLabels.defaults()
+        self.inputDeviceOrder = Self.inputOrder(
+            saved: readJSON([PreferredMicrophone].self, for: .inputDeviceOrder) ?? [], firstUID: defaults.string(.inputDeviceUID)
+        )
+        self.selectedModel = defaults.string(forKey: SettingKey.selectedModel.rawValue) ?? ModelCatalog.defaultModelID()
+        self.selectedLanguageRaw = defaults.string(.selectedLanguageRaw)
+        self.translate = defaults.bool(.translate)
+        self.appTheme = defaults.string(.appTheme)
+        self.monospacedTimestamps = defaults.bool(.monospacedTimestamps)
+        self.serifTranscript = defaults.bool(.serifTranscript)
+        self.showTranscriptTimestamps = defaults.bool(.showTranscriptTimestamps)
+        self.showTimestampMilliseconds = defaults.bool(.showTimestampMilliseconds)
+        self.appAccentRaw = Self.migratedAccentRaw(from: defaults)
+        self.themeIsCustom = defaults.bool(.themeIsCustom)
+        self.themeCustomPaletteJSON = defaults.string(.themeCustomPaletteJSON)
+        self.automationBridgeEnabled = defaults.bool(.automationBridgeEnabled)
+        self.sparkleAutomatic = defaults.bool(.sparkleAutomatic)
+        self.liveCaptionsTranslateTarget = CaptionTranslateTarget.migrated(from: defaults)
+        self.liveCaptionsSourceRaw = CaptionSource(setting: defaults.string(.liveCaptionsSource)).setting
+        self.showMostUsedPeople = defaults.bool(.showMostUsedPeople)
+        self.voiceRecognitionEnabled = defaults.bool(.voiceRecognitionEnabled)
+        self.openEntriesInNewWindow = defaults.bool(.openEntriesInNewWindow)
+        self.libraryGroupsByDate = defaults.bool(.libraryGroupsByDate)
+        self.librarySortOrder = LibrarySortOrder(rawValue: defaults.string(.librarySortOrder)) ?? .newest
+        self.libraryLayout = LibraryLayout(rawValue: defaults.string(.libraryLayout)) ?? .list
+        self.lastRecordSource = AppModel.RecordSource(rawValue: defaults.string(.lastRecordSource)) ?? .microphone
+        self.queueSaveToFolder = UUID(uuidString: defaults.string(.queueSaveToFolder))
+    }
+
+    /// Every pre-Sage install wrote "slate" back on each launch, so nil-means-unset would never surface Sage; migrates that one value once, behind a flag a later explicit pick of Slate won't retrigger.
+    private static func migratedAccentRaw(from defaults: UserDefaults) -> String {
+        let migrationKey = "didMigrateSlateAccentToSage"
+        guard !defaults.bool(forKey: migrationKey) else {
+            return defaults.string(.appAccentColor)
+        }
+        defaults.set(true, forKey: migrationKey)
+        guard defaults.string(forKey: SettingKey.appAccentColor.rawValue) == ThemePreset.slate.rawValue else {
+            return defaults.string(.appAccentColor)
+        }
+        defaults.set(ThemePreset.sage.rawValue, for: .appAccentColor)
+        return ThemePreset.sage.rawValue
+    }
+
+    /// Whoever had Compact Text on lands on Small; the old switch goes once it has been read.
+    private static func storedTextSizeStep(in defaults: UserDefaults) -> Int {
+        let legacyKey = "transcriptCompact"
+        guard defaults.object(forKey: legacyKey) != nil else {
+            return TranscriptTextStep.clamped(defaults.int(.transcriptTextSizeStep))
+        }
+        defer { defaults.removeObject(forKey: legacyKey) }
+        if defaults.object(forKey: SettingKey.transcriptTextSizeStep.rawValue) == nil, defaults.bool(forKey: legacyKey) {
+            return TranscriptTextSize.small.step
+        }
+        return TranscriptTextStep.clamped(defaults.int(.transcriptTextSizeStep))
+    }
+
+    /// The saved list, with the first choice an older build saved put back on top, or emptied when that build chose System Default.
+    private nonisolated static func inputOrder(saved: [PreferredMicrophone], firstUID: String) -> [PreferredMicrophone] {
+        guard !firstUID.isEmpty else { return [] }
+        guard saved.first?.uid != firstUID else { return saved }
+        let name = saved.first { $0.uid == firstUID }?.name ?? ""
+        return [PreferredMicrophone(uid: firstUID, name: name)] + saved.filter { $0.uid != firstUID }
     }
 
     // MARK: - AI Services

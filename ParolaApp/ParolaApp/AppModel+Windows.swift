@@ -158,19 +158,6 @@ extension AppModel {
         settings.transcriptTextSizeStep = 0
     }
 
-    /// Whoever had Compact Text on lands on Small; the old switch goes once it has been read.
-    static func storedTextSizeStep(in defaults: UserDefaults) -> Int {
-        let legacyKey = "transcriptCompact"
-        guard defaults.object(forKey: legacyKey) != nil else {
-            return TranscriptTextStep.clamped(defaults.int(.transcriptTextSizeStep))
-        }
-        defer { defaults.removeObject(forKey: legacyKey) }
-        if defaults.object(forKey: SettingKey.transcriptTextSizeStep.rawValue) == nil, defaults.bool(forKey: legacyKey) {
-            return TranscriptTextSize.small.step
-        }
-        return TranscriptTextStep.clamped(defaults.int(.transcriptTextSizeStep))
-    }
-
     /// Back is the main window's: a viewer has no origin to return to.
     var backCommandEnabled: Bool { canReturnToOrigin && !keyWindowIsViewer }
 
