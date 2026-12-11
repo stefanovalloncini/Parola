@@ -9,13 +9,13 @@ struct BrandWaveform: View {
     }
 
     let side: CGFloat
-    var mark: AppIconArtwork.Mark = .pennino
+    var mark: BrandMark.Mark = .pennino
     var drive: Drive = .breathing
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var risen = false
 
-    private static let fractions = AppIconArtwork.barFractions
+    private static let fractions = BrandMark.barFractions
     private static let centerIndex = fractions.count / 2
 
     private static let levelEase: Double = 0.08
@@ -23,7 +23,7 @@ struct BrandWaveform: View {
     private static let settleEase: Double = 0.25
 
     /// How many levels a drive has to carry, taken from the icon so the mark and the meter cannot disagree.
-    nonisolated static let barCount = AppIconArtwork.barFractions.count
+    nonisolated static let barCount = BrandMark.barFractions.count
 
     /// How far behind the middle each bar out from it runs, so the mark ripples outward from the centre.
     nonisolated static let levelLagPerBar: Double = 0.05
@@ -88,7 +88,7 @@ struct BrandWaveform: View {
         }
     }
 
-    private var layout: AppIconArtwork.Layout { AppIconArtwork.Layout(side: side, mark: mark) }
+    private var layout: BrandMark.Layout { BrandMark.Layout(side: side, mark: mark) }
 
     private func rise(index: Int) -> Animation? {
         guard !reduceMotion, drive == .breathing else { return nil }
@@ -122,6 +122,6 @@ private struct BrandBarsHandoff: ViewModifier {
 
 private struct NibShape: Shape {
     func path(in rect: CGRect) -> Path {
-        Path(AppIconArtwork.nibPath(in: rect))
+        Path(BrandMark.nibPath(in: rect))
     }
 }

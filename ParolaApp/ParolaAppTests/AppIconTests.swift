@@ -38,8 +38,8 @@ struct AppIconTests {
         )
     }
 
-    private func barX(_ index: Int, mark: AppIconArtwork.Mark = .pennino) -> Double {
-        let layout = AppIconArtwork.Layout(side: 824, mark: mark)
+    private func barX(_ index: Int, mark: BrandMark.Mark = .pennino) -> Double {
+        let layout = BrandMark.Layout(side: 824, mark: mark)
         return Double((512 + layout.centerOffset(of: index)) / 1024)
     }
 
@@ -98,7 +98,7 @@ struct AppIconTests {
             mark: .waveform
         ))
         expectClose(pixel(image, xFraction: 0.5, yFraction: 0.5), rgba(AppIconArtwork.brandForeground), "center bar")
-        #expect(abs(AppIconArtwork.Layout(side: 824, mark: .waveform).width - 824 * 0.56) < 0.001)
+        #expect(abs(BrandMark.Layout(side: 824, mark: .waveform).width - 824 * 0.56) < 0.001)
     }
 
     @Test("the artwork sits on Apple's 100/1024 icon grid at every size", arguments: [1024, 128])
