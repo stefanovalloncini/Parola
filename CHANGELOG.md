@@ -45,6 +45,7 @@
 - The microphone page has a single Continue, which leads to the system's question. When access is off, the page says where to turn it on and waits for another tap.
 - Every introduction page after the first starts its headline at the same height, with the picture below the text. On iPad the pages sit in one centred column with larger type.
 - The welcome page shows the app's mark, rising once as the app opens, with the name under it and its three promises as separate lines.
+- The model page offers two cards, the quick first pick and the recommended model, each with its download size. More models opens the full list of models that can record.
 
 ### Recording and meetings
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.

@@ -53,6 +53,51 @@ struct OnboardingPagesTests {
         #expect(missing.isEmpty, "\(missing)")
     }
 
+    private let tiny = "openai_whisper-tiny"
+    private let base = "openai_whisper-base"
+    private let turbo = "openai_whisper-large-v3_turbo"
+
+    private func cards(selected: String, firstRunPick: String) -> [String] {
+        OnboardingModelChoices.cards(selected: selected, firstRunPick: firstRunPick, catalog: ModelCatalog.all).map(\.id)
+    }
+
+    @Test("the recommended card is the catalog's recommended model that can record a take")
+    func recommendedCardRecords() throws {
+        let recommended = try #require(OnboardingModelChoices.recommended(in: ModelCatalog.all))
+        #expect(recommended.id == turbo)
+        #expect(ModelCatalog.canStream(id: recommended.id, for: .take))
+    }
+
+    @Test("on a first run, card one is the first-run pick")
+    func firstRunCards() {
+        let pick = UserSettings.defaultModelID(configuration: unmanaged, isInstalled: { _ in false })
+        #expect(cards(selected: pick, firstRunPick: pick) == [tiny, turbo])
+    }
+
+    @Test("on a small phone, card one is Whisper Small")
+    func smallPhoneCards() {
+        let small = UserSettings.smallPhoneModelID
+        #expect(cards(selected: small, firstRunPick: small) == [small, turbo])
+    }
+
+    @Test("with the recommended model installed and picked, card one falls back to the smallest Whisper")
+    func installedRecommendedCards() {
+        let pick = UserSettings.defaultModelID(configuration: unmanaged, isInstalled: { $0 == "openai_whisper-large-v3_turbo" })
+        #expect(pick == turbo)
+        #expect(cards(selected: pick, firstRunPick: pick) == [tiny, turbo])
+    }
+
+    @Test("a model picked from More models takes card one's place")
+    func sheetPickReplacesCardOne() {
+        #expect(cards(selected: base, firstRunPick: tiny) == [base, turbo])
+        #expect(cards(selected: turbo, firstRunPick: base) == [base, turbo])
+    }
+
+    @Test("a selection that can't record a take leaves card one to the first-run pick")
+    func unrecordableSelection() {
+        #expect(cards(selected: "apple-speech-analyzer", firstRunPick: "apple-speech-analyzer") == [tiny, turbo])
+    }
+
     @Test("the welcome page names the device it runs on")
     func welcomeNamesTheDevice() throws {
         #expect(WelcomeScreen.staysOnDevice(for: .phone) == "onboarding.welcome.body.3")

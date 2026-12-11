@@ -7,8 +7,8 @@ struct ModelPickScreen: View {
 
     @Environment(AppModel.self) private var model
     @State private var isConfirming = false
-
-    private let groups = Self.offeredGroups(from: ModelCatalog.groupedForPicker())
+    @State private var showingAll = false
+    @State private var lightPick: String?
 
     /// A take records through the live session, so the first model has to be one that can stream it.
     static func offeredGroups(from groups: [(ModelCategory, [ModelVariant])]) -> [(ModelCategory, [ModelVariant])] {
@@ -25,66 +25,71 @@ struct ModelPickScreen: View {
                 lines: ["onboarding.model.subhead"],
                 isActive: isActive
             )
-            modelGroups
-                .frame(height: 320)
-                .padding(.top, 20)
+            cards
+                .padding(.top, 24)
                 .onboardingEntrance(order: 2, isActive: isActive)
+            Button {
+                showingAll = true
+            } label: {
+                Text("onboarding.model.more")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(DS.Color.accentInk)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 6)
+            .onboardingEntrance(order: 3, isActive: isActive)
             Text("onboarding.model.footer")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .onboardingEntrance(order: 3, isActive: isActive)
         }
-    }
-
-    private var modelGroups: some View {
-        ScrollViewReader { proxy in
-            modelList
-                .onAppear {
-                    model.settings.preselectFirstRunModel()
-                    proxy.scrollTo(model.settings.modelName, anchor: .center)
-                }
-                .onChange(of: isActive) { _, active in
-                    if active { proxy.scrollTo(model.settings.modelName, anchor: .center) }
-                }
-        }
-    }
-
-    private var modelList: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: 18) {
-                ForEach(groups, id: \.0) { category, variants in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(category.title)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 4)
-                        VStack(spacing: 8) {
-                            ForEach(variants, id: \.id) { variant in
-                                ModelVariantRow(
-                                    variant: variant,
-                                    isSelected: model.settings.modelName == variant.id
-                                ) {
-                                    model.settings.modelName = variant.id
-                                    applyDefaultLanguageIfNeeded(for: variant.id)
-                                }
-                                .id(variant.id)
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(.vertical, 4)
-        }
-        .contentMargins(.bottom, 24, for: .scrollContent)
-        .scrollIndicatorsFlash(onAppear: true)
-        .mask {
-            VStack(spacing: 0) {
-                Rectangle()
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 24)
+        .sheet(isPresented: $showingAll) {
+            MoreModelsSheet(selection: model.settings.modelName) { id in
+                choose(id)
+                showingAll = false
             }
         }
-        .frame(maxWidth: .infinity)
+        .onAppear {
+            model.settings.preselectFirstRunModel()
+            if lightPick == nil { lightPick = model.settings.modelName }
+        }
+        .onChange(of: model.settings.modelName) { _, id in
+            if id != OnboardingModelChoices.recommended(in: catalog)?.id { lightPick = id }
+        }
+    }
+
+    private var catalog: [ModelVariant] {
+        ManagedConfiguration.shared.filterAllowed(ModelCatalog.all + ModelCatalog.added)
+    }
+
+    private var cards: some View {
+        let selected = model.settings.modelName
+        let choices = OnboardingModelChoices.cards(
+            selected: selected,
+            firstRunPick: lightPick ?? selected,
+            catalog: catalog
+        )
+        let recommendedID = OnboardingModelChoices.recommended(in: catalog)?.id
+        return ChoiceStack {
+            ForEach(choices, id: \.id) { variant in
+                ModelChoiceCard(
+                    variant: variant,
+                    isSelected: variant.id == selected,
+                    isRecommended: variant.id == recommendedID,
+                    isInstalled: ModelStore.shared.isInstalled(variant.id),
+                    choose: { choose(variant.id) }
+                )
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .animation(.snappy(duration: 0.25), value: selected)
+    }
+
+    private func choose(_ id: String) {
+        model.settings.modelName = id
+        applyDefaultLanguageIfNeeded(for: id)
     }
 
     private func applyDefaultLanguageIfNeeded(for variantID: String) {
@@ -130,6 +135,130 @@ enum FirstModelDownload {
         advance()
         guard allowed else { return }
         Task { await download(variant) }
+    }
+}
+
+private struct ChoiceStack<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.onboardingIsWide) private var isWide
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = isWide && !typeSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            : AnyLayout(VStackLayout(spacing: 12))
+        layout { content() }
+    }
+}
+
+private struct ModelChoiceCard: View {
+    let variant: ModelVariant
+    let isSelected: Bool
+    let isRecommended: Bool
+    let isInstalled: Bool
+    let choose: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: choose) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 8) {
+                    OnboardingIconChip(symbol: "waveform")
+                    Spacer(minLength: 8)
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(DS.Color.onAccent, DS.Color.accentFill)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
+                            .accessibilityHidden(true)
+                    }
+                    if isRecommended {
+                        Text(ModelCategory.recommended.title).onboardingPill()
+                    }
+                }
+                Text(variant.displayName)
+                    .font(.headline)
+                    .padding(.top, 10)
+                Text(String(localized: String.LocalizationValue(variant.tagline)))
+                    .font(.subheadline)
+                    .foregroundStyle(lineColor)
+                    .padding(.top, 2)
+                sizeLine
+                    .font(.subheadline)
+            }
+            .foregroundStyle(.primary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.vertical, 14)
+            .padding(.horizontal, 16)
+            .onboardingCard(selected: isSelected)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// Grey under 4.5:1 on the accent wash, so the chosen card reads its lines in the primary colour.
+    private var lineColor: Color { isSelected ? .primary : .secondary }
+
+    @ViewBuilder
+    private var sizeLine: some View {
+        if isInstalled {
+            Text("onboarding.model.card.installed").foregroundStyle(lineColor)
+        } else {
+            Text("onboarding.model.card.size \(AppFormat.byteSize(Int64(variant.sizeBytes)))").foregroundStyle(lineColor)
+        }
+    }
+}
+
+private struct MoreModelsSheet: View {
+    let selection: String
+    let choose: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    private let groups = ModelPickScreen.offeredGroups(from: ModelCatalog.groupedForPicker())
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        ForEach(groups, id: \.0) { category, variants in
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(category.title)
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 4)
+                                ForEach(variants, id: \.id) { variant in
+                                    ModelVariantRow(variant: variant, isSelected: selection == variant.id) {
+                                        choose(variant.id)
+                                    }
+                                    .id(variant.id)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                }
+                .onAppear { proxy.scrollTo(selection, anchor: .center) }
+            }
+            .navigationTitle(Text("onboarding.model.more"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: { dismiss() }) {
+                        Text("Done")
+                    }
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 }
 
