@@ -18,7 +18,7 @@ struct YouTubeURLSheet: View {
         .footerHasCancel()
         .onAppear {
             model.youtubeURLError = nil
-            model.refreshYtDlpAvailability()
+            model.linkTools.refreshYtDlpAvailability()
             if let prefill = model.takeLinkSheetPrefill() {
                 urlDraft = prefill.absoluteString
             }
@@ -75,7 +75,7 @@ struct YouTubeURLSheet: View {
 
             Button("Use Captions") { submit(prefersExistingSubs: true) }
                 .sheetSecondaryAction()
-                .disabled(disabled || !model.ytDlpAvailable || draftIsDirectMedia)
+                .disabled(disabled || !model.linkTools.ytDlpAvailable || draftIsDirectMedia)
                 .axLeaf("YouTube.Button.UseCaptions")
 
             Button("Cancel") { dismiss() }
@@ -107,7 +107,7 @@ struct YouTubeURLSheet: View {
     }
 
     private var needsTools: Bool {
-        !model.ytDlpAvailable && !draftIsDirectMedia
+        !model.linkTools.ytDlpAvailable && !draftIsDirectMedia
     }
 
     /// What the library already made from the address in the field.

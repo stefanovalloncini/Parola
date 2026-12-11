@@ -25,7 +25,7 @@ struct LinkToolsSetupCard: View {
                 Spacer(minLength: 0)
             }
 
-            if let message = model.linkToolsSetupFailureMessage {
+            if let message = model.linkTools.setupFailureMessage {
                 Text(message)
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.dangerText)
@@ -48,25 +48,25 @@ struct LinkToolsSetupCard: View {
 
     @ViewBuilder private var actions: some View {
         HStack(spacing: DS.Spacing.small) {
-            if model.linkToolsActivity == .settingUp {
+            if model.linkTools.activity == .settingUp {
                 ProgressView().controlSize(.small)
-                Text(verbatim: AppModel.linkToolsProgressLine(model.linkToolsProgress))
+                Text(verbatim: LinkToolsController.progressLine(model.linkTools.progress))
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
                     .lineLimit(1)
                     .axLeaf("LinkTools.Text.Progress")
                 Spacer(minLength: 0)
-                Button("Cancel") { model.cancelLinkTools() }
+                Button("Cancel") { model.linkTools.cancel() }
                     .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
                     .axLeaf("LinkTools.Button.Cancel")
-            } else if model.linkToolsSetupFailureMessage != nil {
-                Button("Try Again") { model.setUpLinkTools() }
+            } else if model.linkTools.setupFailureMessage != nil {
+                Button("Try Again") { Task.immediate { await model.linkTools.setUp() } }
                     .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
                     .axLeaf("LinkTools.Button.TryAgain")
             } else {
-                Button("Set Up Link Downloads") { model.setUpLinkTools() }
+                Button("Set Up Link Downloads") { Task.immediate { await model.linkTools.setUp() } }
                     .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
-                    .disabled(model.linkToolsActivity != .idle)
+                    .disabled(model.linkTools.activity != .idle)
                     .axLeaf("LinkTools.Button.SetUp")
             }
         }

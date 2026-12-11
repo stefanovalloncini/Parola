@@ -7,8 +7,16 @@ import ParolaTestSupport
 @Suite("yt-dlp update", .timeLimit(.minutes(1)))
 struct YtDlpUpdateTests {
     @MainActor
-    private func makeModel() -> AppModel {
-        AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("ytdlp-update"))
+    private func makeModel(
+        ytDlp: (@MainActor () -> String?)? = nil, brewDeadline: Duration = YtDlpInstaller.upgradeDeadline
+    ) -> LinkToolsController {
+        let folder = LinkToolsFolder(
+            root: URL.temporaryDirectory.appending(path: "parola-tools-\(UUID().uuidString)", directoryHint: .isDirectory)
+        )
+        return LinkToolsController(
+            locator: YtDlpLocator(folder: folder), features: FeatureSet(enabled: Set(ParolaFeature.allCases)), dailyUpdates: false,
+            ytDlpStandIn: ytDlp, brewDeadline: brewDeadline
+        )
     }
 
     private func italianBundle() throws -> Bundle {
@@ -42,9 +50,9 @@ struct YtDlpUpdateTests {
 
     @Test("the deadline message names the minutes, in English and Italian")
     func deadlineMessage() throws {
-        #expect(AppModel.ytDlpUpdateTimedOutMessage(YtDlpInstaller.upgradeDeadline)
+        #expect(LinkToolsController.ytDlpUpdateTimedOutMessage(YtDlpInstaller.upgradeDeadline)
             == "Homebrew didn't finish within 10 minutes, so Parola stopped the update.")
-        #expect(AppModel.ytDlpUpdateTimedOutMessage(YtDlpInstaller.upgradeDeadline, bundle: try italianBundle())
+        #expect(LinkToolsController.ytDlpUpdateTimedOutMessage(YtDlpInstaller.upgradeDeadline, bundle: try italianBundle())
             == "Homebrew non ha terminato entro 10 minuti, quindi Parola ha interrotto l'aggiornamento.")
     }
 
@@ -57,19 +65,14 @@ struct YtDlpUpdateTests {
             try? FileManager.default.removeItem(at: brew)
             try? FileManager.default.removeItem(at: ytDlp)
         }
-        let model = makeModel()
+        let model = makeModel(ytDlp: { ytDlp.path }, brewDeadline: .milliseconds(200))
         model.ytDlpPath = ytDlp.path
-        model.ytDlpLocator = { ytDlp.path }
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
-        model.ytDlpUpdateDeadline = .milliseconds(200)
 
-        model.updateYtDlpViaBrew()
-        let update = try #require(model.ytDlpUpdateTask)
-
-        await awaitGuarded("the yt-dlp update") { await update.value }
+        await awaitGuarded("the yt-dlp update") { await model.updateYtDlpViaBrew() }
         #expect(!model.ytDlpUpdating)
-        #expect(model.ytDlpUpdateError == AppModel.ytDlpUpdateTimedOutMessage(.milliseconds(200)))
+        #expect(model.ytDlpUpdateError == LinkToolsController.ytDlpUpdateTimedOutMessage(.milliseconds(200)))
     }
 
     @MainActor
@@ -81,14 +84,12 @@ struct YtDlpUpdateTests {
             try? FileManager.default.removeItem(at: brew)
             try? FileManager.default.removeItem(at: ytDlp)
         }
-        let model = makeModel()
+        let model = makeModel(ytDlp: { ytDlp.path })
         model.ytDlpPath = ytDlp.path
-        model.ytDlpLocator = { ytDlp.path }
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
 
-        model.updateYtDlpViaBrew()
-        let update = try #require(model.ytDlpUpdateTask)
+        let update = Task.immediate { await model.updateYtDlpViaBrew() }
         #expect(model.ytDlpUpdating)
         model.cancelYtDlpUpdate()
 
@@ -235,15 +236,13 @@ struct YtDlpUpdateTests {
             try? FileManager.default.removeItem(at: brew)
             try? FileManager.default.removeItem(at: ytDlp)
         }
-        let model = makeModel()
+        let model = makeModel(ytDlp: { ytDlp.path })
         model.ytDlpPath = ytDlp.path
-        model.ytDlpLocator = { ytDlp.path }
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
         #expect(model.ytDlpIsStale)
 
-        model.updateYtDlpViaBrew()
-        let update = try #require(model.ytDlpUpdateTask)
+        let update = Task.immediate { await model.updateYtDlpViaBrew() }
 
         #expect(model.ytDlpUpdating)
         await awaitGuarded("the yt-dlp update") { await update.value }
@@ -263,17 +262,13 @@ struct YtDlpUpdateTests {
             try? FileManager.default.removeItem(at: brew)
             try? FileManager.default.removeItem(at: ytDlp)
         }
-        let model = makeModel()
+        let model = makeModel(ytDlp: { FileManager.default.isExecutableFile(atPath: ytDlp.path) ? ytDlp.path : nil })
         model.ytDlpPath = ytDlp.path
-        model.ytDlpLocator = { FileManager.default.isExecutableFile(atPath: ytDlp.path) ? ytDlp.path : nil }
         model.ytDlpAvailable = true
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
 
-        model.updateYtDlpViaBrew()
-        let update = try #require(model.ytDlpUpdateTask)
-
-        await awaitGuarded("the yt-dlp update") { await update.value }
+        await awaitGuarded("the yt-dlp update") { await model.updateYtDlpViaBrew() }
         #expect(!model.ytDlpUpdating)
         #expect(!model.ytDlpAvailable)
         #expect(model.ytDlpVersion == nil)
@@ -289,16 +284,12 @@ struct YtDlpUpdateTests {
             try? FileManager.default.removeItem(at: brew)
             try? FileManager.default.removeItem(at: ytDlp)
         }
-        let model = makeModel()
+        let model = makeModel(ytDlp: { ytDlp.path })
         model.ytDlpPath = ytDlp.path
-        model.ytDlpLocator = { ytDlp.path }
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
 
-        model.updateYtDlpViaBrew()
-        let update = try #require(model.ytDlpUpdateTask)
-
-        await awaitGuarded("the yt-dlp update") { await update.value }
+        await awaitGuarded("the yt-dlp update") { await model.updateYtDlpViaBrew() }
         #expect(!model.ytDlpUpdating)
         #expect(model.ytDlpVersion == nil)
         #expect(model.ytDlpUpdateError == "Homebrew finished, but Parola couldn't read yt-dlp's version.")
@@ -313,16 +304,12 @@ struct YtDlpUpdateTests {
             try? FileManager.default.removeItem(at: brew)
             try? FileManager.default.removeItem(at: ytDlp)
         }
-        let model = makeModel()
+        let model = makeModel(ytDlp: { ytDlp.path })
         model.ytDlpPath = ytDlp.path
-        model.ytDlpLocator = { ytDlp.path }
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
 
-        model.updateYtDlpViaBrew()
-        let update = try #require(model.ytDlpUpdateTask)
-
-        await awaitGuarded("the yt-dlp update") { await update.value }
+        await awaitGuarded("the yt-dlp update") { await model.updateYtDlpViaBrew() }
         #expect(!model.ytDlpUpdating)
         #expect(model.ytDlpIsStale)
         #expect(model.ytDlpUpdateError == "Homebrew finished, but yt-dlp is still out of date.")
@@ -333,14 +320,10 @@ struct YtDlpUpdateTests {
     func freshVersionClearsTheError() async throws {
         let ytDlp = try script("echo 2099.01.01")
         defer { try? FileManager.default.removeItem(at: ytDlp) }
-        let model = makeModel()
-        model.ytDlpLocator = { ytDlp.path }
+        let model = makeModel(ytDlp: { ytDlp.path })
         model.ytDlpUpdateError = "yt-dlp: Failed to download resource"
 
-        model.refreshYtDlpStatus()
-        let refresh = try #require(model.ytDlpVersionTask)
-
-        await awaitGuarded("the version check") { await refresh.value }
+        await awaitGuarded("the version check") { await model.refreshYtDlpStatus() }
         #expect(model.ytDlpVersion?.text == "2099.01.01")
         #expect(model.ytDlpUpdateError == nil)
     }
@@ -350,27 +333,23 @@ struct YtDlpUpdateTests {
     func staleVersionKeepsTheError() async throws {
         let ytDlp = try script("echo 2026.03.17")
         defer { try? FileManager.default.removeItem(at: ytDlp) }
-        let model = makeModel()
-        model.ytDlpLocator = { ytDlp.path }
+        let model = makeModel(ytDlp: { ytDlp.path })
         model.ytDlpUpdateError = "yt-dlp: Failed to download resource"
 
-        model.refreshYtDlpStatus()
-        let refresh = try #require(model.ytDlpVersionTask)
-
-        await awaitGuarded("the version check") { await refresh.value }
+        await awaitGuarded("the version check") { await model.refreshYtDlpStatus() }
         #expect(model.ytDlpVersion?.text == "2026.03.17")
         #expect(model.ytDlpUpdateError == "yt-dlp: Failed to download resource")
     }
 
     @MainActor
     @Test("a yt-dlp Homebrew doesn't own is never handed to brew")
-    func commandRouteHasNoButtonAction() {
+    func commandRouteHasNoButtonAction() async {
         let model = makeModel()
         model.ytDlpPath = "/usr/local/bin/yt-dlp"
         model.ytDlpVersion = YtDlpVersion("2026.03.17")
         model.ytDlpUpdateRoute = .command("/usr/local/bin/yt-dlp -U")
 
-        model.updateYtDlpViaBrew()
+        await model.updateYtDlpViaBrew()
 
         #expect(!model.ytDlpUpdating)
     }

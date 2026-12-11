@@ -55,7 +55,7 @@ Inside `ParolaApp/ParolaApp/`:
 |---|---|
 | `ParolaApp.swift`, `AppDelegate.swift` | The SwiftUI `App` and the AppKit delegate |
 | `AppBootstrap.swift` | Decides between a normal launch, a `--test-mode` launch and the unit-test host, and which library, models folder and defaults suite each one gets |
-| `AppModel.swift`, `AppModel+*.swift` | `AppModel`, a `@MainActor @Observable final class` that wires the app together and still holds most of the state and actions the views and the bridge call. New features keep their own state in their own types, which `AppModel` holds by reference: `ReadAloudController`, `DictationController` and `WatchedFoldersStore` are examples. The older areas in the `AppModel+*.swift` extensions move out one at a time |
+| `AppModel.swift`, `AppModel+*.swift` | `AppModel`, a `@MainActor @Observable final class` that wires the app together and still holds most of the state and actions the views and the bridge call. New features keep their own state in their own types, which `AppModel` holds by reference: `ReadAloudController`, `DictationController`, `LinkToolsController` and `WatchedFoldersStore` are examples. The older areas in the `AppModel+*.swift` extensions move out one at a time |
 | `SettingKey.swift` | Every persisted setting, with its default and the pane that shows it |
 | `DesignSystem*.swift`, `Theme.swift` | Spacing, type and colour tokens (`DS`) |
 | `Bridge/` | The automation bridge: `ParolaAutomationServer.swift` listens, `Commands/` holds the commands in one file per area, and `AutomationConsent.swift` asks the person at the Mac before a command records audio or uses a file the caller names |

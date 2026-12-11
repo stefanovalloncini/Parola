@@ -67,8 +67,8 @@ extension AppModel {
     func submitSearchLink(on route: Route) {
         guard route == .transcript, searchLink != nil else { return }
         if !searchLinkMatches.isEmpty { return openSearchLinkMatch() }
-        refreshYtDlpAvailability()
-        guard ytDlpAvailable || searchLink?.isDirectMediaLink == true else { return }
+        linkTools.refreshYtDlpAvailability()
+        guard linkTools.ytDlpAvailable || searchLink?.isDirectMediaLink == true else { return }
         transcribeSearchLink()
     }
 

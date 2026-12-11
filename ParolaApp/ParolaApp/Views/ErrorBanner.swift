@@ -109,13 +109,13 @@ struct ErrorBanner: View {
     }
 
     private var showsSetupCard: Bool {
-        failedForMissingTools && model?.ytDlpAvailable == false
+        failedForMissingTools && model?.linkTools.ytDlpAvailable == false
     }
 
     /// The card while the tools are missing; once they are there, a line that says Retry will work now.
     @ViewBuilder private var toolsSetUp: some View {
         if let model, failedForMissingTools {
-            if model.ytDlpAvailable {
+            if model.linkTools.ytDlpAvailable {
                 Label {
                     Text("Link downloads are set up.")
                 } icon: {
@@ -147,7 +147,7 @@ struct ErrorBanner: View {
         case .manual:
             YtDlpManualUpdate(command: nil, axPrefix: "Error")
         case .update:
-            if let error = model?.ytDlpUpdateError {
+            if let error = model?.linkTools.ytDlpUpdateError {
                 Text(error)
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.dangerText)
@@ -163,7 +163,7 @@ struct ErrorBanner: View {
     }
 
     private func updateButton(updating: Bool) -> some View {
-        Button { model?.updateYtDlp() } label: {
+        Button { Task.immediate { await model?.linkTools.updateYtDlp() } } label: {
             if updating {
                 HStack(spacing: DS.Spacing.snug) {
                     ProgressView().controlSize(.small)

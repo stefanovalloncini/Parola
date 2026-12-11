@@ -101,7 +101,7 @@ extension ParolaAutomationServer {
                     await MockLanguageModelStore.shared.withLease { await MockLanguageModelStore.shared.clear() }
                     await MockAudioSourceRegistry.shared.clear()
                     CapturedInsertionStore.shared.clear()
-                    model.linkFetcher = model.makeLinkFetcher()
+                    model.linkFetcher = model.linkTools.makeFetcher()
                     return .object(["reset": .bool(true)])
                 }
             ),

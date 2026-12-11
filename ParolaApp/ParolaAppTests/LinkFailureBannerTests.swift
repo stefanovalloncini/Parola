@@ -121,16 +121,15 @@ extension TranscriberMockSuites {
             let model = makeModel(ytDlp: { ytDlp.path })
             model.transcribeYouTube(urlString: Self.link)
             await waitUntil { model.phase == .failed(message: staleRefusalMessage) }
-            model.ytDlpPath = ytDlp.path
-            model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
+            model.linkTools.ytDlpPath = ytDlp.path
+            model.linkTools.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
             #expect(model.ytDlpUpdateOffer == .update)
 
-            model.updateYtDlpViaBrew()
-            let update = try #require(model.ytDlpUpdateTask)
+            let update = Task.immediate { await model.linkTools.updateYtDlpViaBrew() }
 
             #expect(model.ytDlpUpdateOffer == .updating)
             await awaitGuarded("the yt-dlp update") { await update.value }
-            #expect(!model.ytDlpUpdating)
+            #expect(!model.linkTools.ytDlpUpdating)
             #expect(model.ytDlpUpdateOffer == .updated("2099.01.01"))
             #expect(model.canRetryFailedTranscription)
             #expect(model.phase == .failed(message: staleRefusalMessage))
@@ -147,18 +146,17 @@ extension TranscriberMockSuites {
             let model = makeModel(ytDlp: { ytDlp.path })
             model.transcribeYouTube(urlString: Self.link)
             await waitUntil { model.phase == .failed(message: staleRefusalMessage) }
-            model.ytDlpPath = ytDlp.path
-            model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
-            model.updateYtDlpViaBrew()
-            let update = try #require(model.ytDlpUpdateTask)
+            model.linkTools.ytDlpPath = ytDlp.path
+            model.linkTools.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
+            let update = Task.immediate { await model.linkTools.updateYtDlpViaBrew() }
             #expect(model.ytDlpUpdateOffer == .updating)
 
             model.dismissError()
 
             #expect(model.phase == .idle)
             await awaitGuarded("the yt-dlp update to stop") { await update.value }
-            #expect(!model.ytDlpUpdating)
-            #expect(model.ytDlpUpdateError == nil)
+            #expect(!model.linkTools.ytDlpUpdating)
+            #expect(model.linkTools.ytDlpUpdateError == nil)
         }
 
         @Test("a video that can't be downloaded offers no Retry", arguments: [

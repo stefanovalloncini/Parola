@@ -10,7 +10,7 @@ struct LinkSearchPage: View {
     private var matches: [LibraryEntry] { model.searchLinkMatches }
 
     /// A link straight to an audio or video file downloads without yt-dlp.
-    private var needsTools: Bool { !model.ytDlpAvailable && !link.isDirectMediaLink }
+    private var needsTools: Bool { !model.linkTools.ytDlpAvailable && !link.isDirectMediaLink }
 
     var body: some View {
         ScrollView {
@@ -74,7 +74,7 @@ struct LinkSearchPage: View {
         .padding(DS.Spacing.medium)
         .frame(maxWidth: .infinity, alignment: .leading)
         .wellBackground()
-        .onAppear { model.refreshYtDlpAvailability() }
+        .onAppear { model.linkTools.refreshYtDlpAvailability() }
     }
 
     @ViewBuilder
@@ -97,7 +97,7 @@ struct LinkSearchPage: View {
     private var captionsButton: some View {
         Button("Use Captions") { model.fetchSearchLinkCaptions() }
             .buttonStyle(DSPillButtonStyle(kind: .secondary))
-            .disabled(!model.ytDlpAvailable || link.isDirectMediaLink)
+            .disabled(!model.linkTools.ytDlpAvailable || link.isDirectMediaLink)
             .axLeaf("UseCaptions")
     }
 

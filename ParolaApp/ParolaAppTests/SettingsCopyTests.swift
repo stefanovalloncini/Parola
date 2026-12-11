@@ -261,7 +261,7 @@ struct SettingsCopyTests {
         #expect(SettingsPaneScope.integrations.localizedLabel == "Links")
 
         let model = makeModel("settings-copy-links", ytDlp: { nil })
-        model.refreshYtDlpAvailability()
+        model.linkTools.refreshYtDlpAvailability()
         let buttons = elements(IntegrationsPane(), model: model)
             .filter { $0.role == NSAccessibility.Role.button.rawValue }
             .compactMap(\.name)
