@@ -349,3 +349,33 @@ extension TrimEntryTests {
         #expect(model.chatSessionKey != before)
     }
 }
+
+extension TrimEntryTests {
+    @Test("a trim of an entry that isn't open leaves the undo stack alone")
+    func trimOfAnotherEntryRegistersNoUndo() async throws {
+        let (model, undo) = makeModel("other-entry")
+        let entry = try await seed(model)
+
+        _ = try await model.trimAudio(of: entry.id, removing: [2..<4])
+
+        #expect(!undo.canUndo)
+    }
+
+    @Test("Undo Trim refused while the entry is busy says so and stays on top, so no older step lands on the trimmed recording")
+    func undoTrimWhileBusyStaysOnTop() async throws {
+        let (model, undo) = makeModel("busy-undo")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        model.editSegment(id: 0, newText: "uno due tre")
+        _ = try await model.trimAudio(of: entry.id, removing: [2..<4])
+        model.beginLandingSteps(of: entry.id)
+
+        undo.undo()
+        await waitUntil(timeoutMs: 5_000) { undo.undoActionName == AppModel.trimActionName() && model.nonFatalWarning != nil }
+        model.endLandingSteps(of: entry.id)
+
+        #expect(model.nonFatalWarning == AppModel.trimBusyNote())
+        #expect(model.transcript?.segments.count == 2)
+        #expect(undo.undoActionName == AppModel.trimActionName())
+    }
+}

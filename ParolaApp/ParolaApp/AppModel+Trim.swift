@@ -1,6 +1,9 @@
 import Foundation
 import ParolaCore
 
+/// Names the undo step a swap registers as it runs, so a swap that fails can take that step back alone.
+private final class SwapUndoToken: Sendable {}
+
 /// A Restore Original waiting on its alert.
 struct OriginalRestoreAsk: Equatable, Sendable {
     let entryID: LibraryEntry.ID
@@ -138,7 +141,7 @@ extension AppModel {
         }
         keepAudio(of: id)
         await adoptSwappedContent(outcome.entry, transcript: outcome.transcript, position: position.map(outcome.plan.time(of:)))
-        registerSwapUndo(of: id, to: .beforeTrim, actionName: Self.trimActionName())
+        if selectedEntryID == id { registerSwapUndo(of: id, to: .beforeTrim, actionName: Self.trimActionName()) }
         return outcome
     }
 
@@ -199,21 +202,39 @@ extension AppModel {
 
     /// A step that swaps the entry back to its copy of `kind`, registering the opposite swap as it runs. Each looks the
     /// copy up when it runs, so a redo finds the copy its undo made.
-    private func registerSwapUndo(of entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String) {
-        registerUndoStep(actionName: actionName) { model in
-            model.registerSwapUndo(of: entryID, to: kind.opposite, actionName: actionName)
-            let holds = !model.entryTrims.isBusy(entryID)
-            if holds { model.entryTrims.swapping[entryID] = model.loadedContent(of: entryID) ?? ContentStamp(nil) }
-            Task { await model.swapBack(entryID, to: kind, held: holds) }
+    private func registerSwapUndo(
+        of entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String, target: AnyObject? = nil
+    ) {
+        registerUndoStep(actionName: actionName, target: target) { model in
+            model.undoSwap(entryID, to: kind, actionName: actionName)
         }
     }
 
-    /// An undo or redo whose copy is gone changes nothing, and the steps under it go too: they were made for content the entry no longer holds.
-    private func swapBack(_ entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, held: Bool) async {
+    /// Runs as Undo or Redo and holds the entry before it returns; a step that can't run goes back on top of the stack.
+    private func undoSwap(_ entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String) {
+        if let reason = swapBlocker(for: entryID) {
+            warn(reason, title: .undoFailed)
+            Task { self.registerSwapUndo(of: entryID, to: kind, actionName: actionName) }
+            return
+        }
+        let token = SwapUndoToken()
+        registerSwapUndo(of: entryID, to: kind.opposite, actionName: actionName, target: token)
+        entryTrims.swapping[entryID] = loadedContent(of: entryID) ?? ContentStamp(nil)
+        Task { await swapBack(entryID, to: kind, actionName: actionName, token: token) }
+    }
+
+    /// A copy that is gone takes every step under it too, since they were made for content the entry no longer holds;
+    /// any other failure takes back the step it registered and puts its own back on top.
+    private func swapBack(_ entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String, token: SwapUndoToken) async {
         do {
-            try await restoreCopy(of: entryID, kind: kind, held: held)
+            try await restoreCopy(of: entryID, kind: kind, held: true)
         } catch {
-            undoManager?.removeAllActions()
+            if (error as? TrimRefusal) == .originalGone {
+                undoManager?.removeAllActions()
+            } else {
+                undoManager?.removeAllActions(withTarget: token)
+                registerSwapUndo(of: entryID, to: kind, actionName: actionName)
+            }
             warn((error as? TrimNotDone)?.reason ?? Self.trimFailure(error), title: .undoFailed)
         }
     }
@@ -275,7 +296,7 @@ extension AppModel {
             warn((error as? TrimNotDone)?.reason ?? Self.trimFailure(error), title: .originalNotRestored)
             return false
         }
-        registerSwapUndo(of: id, to: .afterTrim, actionName: Self.restoreOriginalActionName())
+        if selectedEntryID == id { registerSwapUndo(of: id, to: .afterTrim, actionName: Self.restoreOriginalActionName()) }
         return true
     }
 
