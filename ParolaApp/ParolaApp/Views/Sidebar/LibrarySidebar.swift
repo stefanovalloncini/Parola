@@ -144,7 +144,7 @@ struct LibrarySidebar: View {
     private var categories: [EntryCategory] { EntryCategory.shown(by: model.features) }
 
     private var sidebarPeople: [Person] {
-        guard PeopleSidebarSection.isVisible(showMostUsed: model.showMostUsedPeople, people: model.people) else {
+        guard PeopleSidebarSection.isVisible(showMostUsed: model.settings.showMostUsedPeople, people: model.people) else {
             return []
         }
         return model.mostUsedPeople(limit: PeopleSidebarSection.rowLimit)

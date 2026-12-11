@@ -411,13 +411,13 @@ extension SettingKey {
         case .showRecordingPill: .bool(true, .pane(.microphone)) { $0.showRecordingPill = try $1.settingBool() }
         case .markerLabels: .owner(.pane(.microphone), survives: true)
 
-        case .liveCaptionsTranslateTarget: .string("", .pane(.liveCaptions)) { $0.liveCaptionsTranslateTarget = try $1.settingString() }
+        case .liveCaptionsTranslateTarget: .string("", .pane(.liveCaptions)) { $0.settings.liveCaptionsTranslateTarget = try $1.settingString() }
         case .liveCaptionsSource: .string("microphone", .pane(.liveCaptions))
-        case .liveTextModel: .string("", .pane(.liveCaptions, also: .recordMeetings)) { $0.liveTextModelRaw = try $1.settingString() }
+        case .liveTextModel: .string("", .pane(.liveCaptions, also: .recordMeetings)) { $0.settings.liveTextModelRaw = try $1.settingString() }
 
         case .snippets: .owner(.pane(.snippets), survives: true)
-        case .dictationCorrectionsEnabled: .bool(true, .pane(.words)) { $0.dictationCorrectionsEnabled = try $1.settingBool() }
-        case .learnsFromFixes: .bool(true, .pane(.words)) { $0.learnsFromFixes = try $1.settingBool() }
+        case .dictationCorrectionsEnabled: .bool(true, .pane(.words)) { $0.settings.dictationCorrectionsEnabled = try $1.settingBool() }
+        case .learnsFromFixes: .bool(true, .pane(.words)) { $0.settings.learnsFromFixes = try $1.settingBool() }
         case .wordRules: .owner(.pane(.words), survives: true)
         case .correctionRules: .owner(.pane(.words), survives: true)
         case .learnedWordsRejected: .owner(.pane(.words), survives: true)
@@ -447,8 +447,8 @@ extension SettingKey {
             }
             model.settings.readAloudRate = rate
         }
-        case .showMostUsedPeople: .bool(true, .pane(.people)) { $0.showMostUsedPeople = try $1.settingBool() }
-        case .voiceRecognitionEnabled: .bool(false, .pane(.people)) { $0.voiceRecognitionEnabled = try $1.settingBool() }
+        case .showMostUsedPeople: .bool(true, .pane(.people)) { $0.settings.showMostUsedPeople = try $1.settingBool() }
+        case .voiceRecognitionEnabled: .bool(false, .pane(.people)) { $0.settings.voiceRecognitionEnabled = try $1.settingBool() }
 
         case .selectedModel: .owner(.pane(.transcriptionDefaults)) { model, value in
             model.selectedModel = try value.settingString()

@@ -27,7 +27,7 @@ struct LiveCaptionsControls: View {
             Picker("Listen To", selection: sourceBinding) {
                 Text("Microphone").tag("microphone")
                 Text("System Audio").tag("systemAudio")
-                let choices = model.captionApps.choices(saved: model.liveCaptionsSourceRaw)
+                let choices = model.captionApps.choices(saved: model.settings.liveCaptionsSourceRaw)
                 if !choices.isEmpty { Divider() }
                 ForEach(choices) { Text(verbatim: $0.title).tag($0.setting) }
             }
@@ -160,7 +160,7 @@ struct LiveCaptionsControls: View {
     }
 
     private var sourceBinding: Binding<String> {
-        Binding(get: { model.liveCaptionsSourceRaw }, set: { model.liveCaptionsSourceRaw = $0 })
+        Binding(get: { model.settings.liveCaptionsSourceRaw }, set: { model.settings.liveCaptionsSourceRaw = $0 })
     }
 
     private var translateBinding: Binding<String> {

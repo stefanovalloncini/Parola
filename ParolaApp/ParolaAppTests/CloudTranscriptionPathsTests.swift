@@ -210,7 +210,7 @@ extension TranscriberMockSuites {
             model.importBatchFiles([file])
             await model.awaitBatchImport()
             let job = try #require(model.batchJobs.first)
-            model.userPrivacyMode = true
+            model.settings.userPrivacyMode = true
 
             #expect(model.batchJobServiceName(job.id) == nil)
             let label = CloudRuns.fallbackLabel(model)
@@ -386,7 +386,7 @@ extension TranscriberMockSuites {
                 defer { try? FileManager.default.removeItem(at: folder) }
                 _ = try await seed(model, in: folder, madeBy: "Groq · whisper-large-v3")
 
-                model.userPrivacyMode = true
+                model.settings.userPrivacyMode = true
                 #expect(model.transcribeAgainServices.isEmpty)
                 #expect(model.transcribeAgainTitle == "Transcribe Again")
                 model.askToTranscribeAgain()
@@ -395,7 +395,7 @@ extension TranscriberMockSuites {
                 model.retranscribeCurrentEntry(model: CloudRuns.appleSpeech, language: nil, service: CloudRuns.groq.id)
                 #expect(model.retranscribeRequest == nil)
 
-                model.userPrivacyMode = false
+                model.settings.userPrivacyMode = false
                 #expect(model.transcribeAgainTitle == "Transcribe Again with Groq")
                 model.askToTranscribeAgain()
                 let ask = try #require(model.pendingRetranscribe)
@@ -535,7 +535,7 @@ extension TranscriberMockSuites {
                 let folderOptions = toGroq
                 try await withLane("private", folders: [folderOptions], files: [["Private"]]) { lane in
                     let model = lane.model
-                    model.userPrivacyMode = true
+                    model.settings.userPrivacyMode = true
 
                     let label = CloudRuns.fallbackLabel(model)
                     #expect(model.cloudFallbackNotice(forService: CloudRuns.groq.id) == "AI stays on this Mac, so files are transcribed here with \(label).")

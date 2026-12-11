@@ -154,7 +154,7 @@ extension AppModel {
             siteNote: siteNote,
             styles: styles,
             prompts: prompts,
-            corrections: dictationCorrectionsEnabled,
+            corrections: settings.dictationCorrectionsEnabled,
             spokenPunctuation: canPunctuate && dictationSpokenPunctuationIsOn(for: app),
             spokenPunctuationAvailable: canPunctuate,
             screenText: dictationContextScreen,
@@ -269,7 +269,7 @@ final class DictationMenuActions: NSObject {
     }
 
     @objc func toggleCorrections(_ sender: NSMenuItem) {
-        model?.dictationCorrectionsEnabled.toggle()
+        model?.settings.dictationCorrectionsEnabled.toggle()
     }
 
     @objc func toggleSpokenPunctuation(_ sender: NSMenuItem) {

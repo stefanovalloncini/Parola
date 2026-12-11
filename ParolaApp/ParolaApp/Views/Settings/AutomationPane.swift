@@ -59,16 +59,16 @@ struct AutomationPane: View {
     }
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             Section {
                 SettingRow(
                     "MCP automation bridge",
                     description: "Lets parola-mcp drive this app (transcribe, switch model, control recording…). Listens on 127.0.0.1 only."
                 ) {
-                    Toggle("", isOn: $model.automationBridgeEnabled)
+                    Toggle("", isOn: $settings.automationBridgeEnabled)
                         .labelsHidden()
-                        .onChange(of: model.automationBridgeEnabled) {
+                        .onChange(of: model.settings.automationBridgeEnabled) {
                             model.applyAutomationBridgeSetting()
                         }
                         .axLeaf("Automation.Toggle.BridgeEnabled")

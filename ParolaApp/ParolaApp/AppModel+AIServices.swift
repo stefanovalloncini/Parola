@@ -516,7 +516,7 @@ extension AppModel {
 
     // MARK: - What the pane may show
 
-    var allowsRemoteAIServices: Bool { !userPrivacyMode && !managedConfiguration.disableCloudLLM }
+    var allowsRemoteAIServices: Bool { !settings.userPrivacyMode && !managedConfiguration.disableCloudLLM }
 
     /// The options the pickers offer: while AI stays on this Mac, nothing that would send text off it,
     /// an Ollama pointed at another host included.

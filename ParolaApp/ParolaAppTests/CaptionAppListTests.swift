@@ -178,7 +178,7 @@ struct LiveCaptionsSourceSettingTests {
         for garbage in ["app:", "speakers", "systemaudio"] {
             defaults.set(garbage, forKey: "liveCaptionsSource")
             model.reloadSettings()
-            #expect(model.liveCaptionsSourceRaw == "microphone", "\(garbage)")
+            #expect(model.settings.liveCaptionsSourceRaw == "microphone", "\(garbage)")
         }
     }
 
@@ -225,12 +225,12 @@ struct LiveCaptionsSourceSettingTests {
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("captions-source-setting"))
         #expect(model.liveCaptionsSource == .microphone(deviceUID: nil))
 
-        model.liveCaptionsSourceRaw = "systemAudio"
+        model.settings.liveCaptionsSourceRaw = "systemAudio"
         #expect(defaults.string(forKey: "liveCaptionsSource") == "systemAudio")
         #expect(model.liveCaptionsSource == .systemAudio)
 
         model.inputDeviceUID = "usb-mic"
-        model.liveCaptionsSourceRaw = "nonsense"
+        model.settings.liveCaptionsSourceRaw = "nonsense"
         #expect(model.liveCaptionsSource == .microphone(deviceUID: "usb-mic"))
 
         #expect(SettingsPaneScope.liveCaptions.defaultsKeys.contains("liveCaptionsSource"))

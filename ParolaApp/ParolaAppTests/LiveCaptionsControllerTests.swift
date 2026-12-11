@@ -340,14 +340,14 @@ extension TranscriberMockSuites {
             await model.awaitModelListRefresh()
 
             model.selectedModel = "nvidia_parakeet-tdt-0.6b-v3"
-            model.liveCaptionsTranslateTarget = CaptionTranslateTarget.whisperEnglishSetting
+            model.settings.liveCaptionsTranslateTarget = CaptionTranslateTarget.whisperEnglishSetting
             await waitUntil { controller.translateTarget.isWhisperTranslate }
             #expect(controller.translateTarget.isWhisperTranslate)
 
-            model.liveCaptionsTranslateTarget = ""
+            model.settings.liveCaptionsTranslateTarget = ""
             await waitUntil { !controller.translateTarget.isWhisperTranslate }
             model.selectedModel = "apple-speech-analyzer"
-            model.liveCaptionsTranslateTarget = CaptionTranslateTarget.whisperEnglishSetting
+            model.settings.liveCaptionsTranslateTarget = CaptionTranslateTarget.whisperEnglishSetting
             await waitUntil { controller.translateTarget.isWhisperTranslate }
             #expect(controller.translateTarget.isWhisperTranslate)
         }

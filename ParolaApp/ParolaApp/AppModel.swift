@@ -702,7 +702,6 @@ final class AppModel {
     }
     var dictationHudOpacity: Double = SettingKey.dictationHudOpacity.defaultDouble { didSet { defaults.set(dictationHudOpacity, for: .dictationHudOpacity) } }
     var lastFindQuery: String = SettingKey.lastFindQuery.defaultString { didSet { defaults.set(lastFindQuery, for: .lastFindQuery) } }
-    var userPrivacyMode: Bool = SettingKey.userPrivacyMode.defaultBool { didSet { defaults.set(userPrivacyMode, for: .userPrivacyMode) } }
     var pinnedModel: String = SettingKey.pinnedModel.defaultString { didSet { defaults.set(pinnedModel, for: .pinnedModel) } }
 
     var modelKeepLoadedRaw: String = SettingKey.modelKeepLoaded.defaultString {
@@ -749,17 +748,6 @@ final class AppModel {
     var dictationSpokenPunctuationRaw: String = SettingKey.dictationSpokenPunctuation.defaultString {
         didSet {
             defaults.set(dictationSpokenPunctuationRaw, for: .dictationSpokenPunctuation)
-        }
-    }
-    var dictationCorrectionsEnabled: Bool = SettingKey.dictationCorrectionsEnabled.defaultBool {
-        didSet {
-            defaults.set(dictationCorrectionsEnabled, for: .dictationCorrectionsEnabled)
-        }
-    }
-    var learnsFromFixes: Bool = SettingKey.learnsFromFixes.defaultBool {
-        didSet {
-            defaults.set(learnsFromFixes, for: .learnsFromFixes)
-            if !learnsFromFixes { stopFixWatch() }
         }
     }
     var dictationPasteDelayMs: Int = SettingKey.dictationPasteDelayMs.defaultInt {
@@ -1399,13 +1387,6 @@ final class AppModel {
     var personFilter: UUID?
     /// Bumped when a sidebar pick opens nothing; @Observable skips the same-value writes such a pick makes, so this makes the list look again.
     var sidebarRefusedPicks = 0
-    var showMostUsedPeople: Bool = SettingKey.showMostUsedPeople.defaultBool { didSet { defaults.set(showMostUsedPeople, for: .showMostUsedPeople) } }
-    var voiceRecognitionEnabled: Bool = SettingKey.voiceRecognitionEnabled.defaultBool {
-        didSet {
-            defaults.set(voiceRecognitionEnabled, for: .voiceRecognitionEnabled)
-            voiceRecognitionSwitched()
-        }
-    }
     @ObservationIgnored let speakerVoices: SpeakerVoiceRecognition
     /// The speaker-map writes in flight, kept in order so the bundle never sees them out of turn.
     @ObservationIgnored var speakerAssignmentWriteTask: Task<Void, Never>?
@@ -1842,7 +1823,7 @@ final class AppModel {
         self.liveTranscriptPanelClosed = defaults.bool(.liveTranscriptPanelClosed)
         self.liveTranscriptKeepOnTop = defaults.bool(.liveTranscriptKeepOnTop)
         self.scratchpadKeepOnTop = defaults.bool(.scratchpadKeepOnTop)
-        self.liveTextModelRaw = defaults.string(.liveTextModel)
+        self.settings.liveTextModelRaw = defaults.string(.liveTextModel)
         self.subtitleFPS = defaults.double(.subtitleFPS)
         self.subtitleCaptionLengthRaw = defaults.string(.subtitleCaptionLength)
         self.transcriptTextSizeStep = Self.storedTextSizeStep(in: defaults)
@@ -1870,7 +1851,7 @@ final class AppModel {
         self.autoExportDocument = defaults.bool(.autoExportDocument)
         self.dictationHudOpacity = defaults.double(.dictationHudOpacity)
         self.lastFindQuery = defaults.string(.lastFindQuery)
-        self.userPrivacyMode = defaults.bool(.userPrivacyMode)
+        self.settings.userPrivacyMode = defaults.bool(.userPrivacyMode)
         self.pinnedModel = defaults.string(.pinnedModel)
         self.modelKeepLoadedRaw = defaults.string(.modelKeepLoaded)
         self.liveComputeUnitsRaw = defaults.string(.liveComputeUnits)
@@ -1896,8 +1877,8 @@ final class AppModel {
         self.muteHotkeyEnabled = defaults.bool(.muteHotkeyEnabled)
         self.dictationStripSelfCorrections = defaults.bool(.dictationStripSelfCorrections)
         self.dictationSpokenPunctuationRaw = defaults.string(.dictationSpokenPunctuation)
-        self.dictationCorrectionsEnabled = defaults.bool(.dictationCorrectionsEnabled)
-        self.learnsFromFixes = defaults.bool(.learnsFromFixes)
+        self.settings.dictationCorrectionsEnabled = defaults.bool(.dictationCorrectionsEnabled)
+        self.settings.learnsFromFixes = defaults.bool(.learnsFromFixes)
         self.dictationPasteDelayMs = defaults.int(.dictationPasteDelayMs)
         self.dictationMatchesKeyboardLanguage = defaults.bool(.dictationMatchesKeyboardLanguage)
         self.dictationSounds = defaults.bool(.dictationSounds)
@@ -1945,13 +1926,13 @@ final class AppModel {
         self.settings.appAccentRaw = Self.migratedAccentRaw(from: defaults)
         self.settings.themeIsCustom = defaults.bool(.themeIsCustom)
         self.settings.themeCustomPaletteJSON = defaults.string(.themeCustomPaletteJSON)
-        self.automationBridgeEnabled = defaults.bool(.automationBridgeEnabled)
-        self.sparkleAutomatic = defaults.bool(.sparkleAutomatic)
-        self.liveCaptionsTranslateTarget = CaptionTranslateTarget.migrated(from: defaults)
-        self.liveCaptionsSourceRaw = CaptionSource(setting: defaults.string(.liveCaptionsSource)).setting
+        self.settings.automationBridgeEnabled = defaults.bool(.automationBridgeEnabled)
+        self.settings.sparkleAutomatic = defaults.bool(.sparkleAutomatic)
+        self.settings.liveCaptionsTranslateTarget = CaptionTranslateTarget.migrated(from: defaults)
+        self.settings.liveCaptionsSourceRaw = CaptionSource(setting: defaults.string(.liveCaptionsSource)).setting
         self.remoteAIAcknowledged = defaults.bool(.remoteAIAcknowledged)
-        self.showMostUsedPeople = defaults.bool(.showMostUsedPeople)
-        self.voiceRecognitionEnabled = defaults.bool(.voiceRecognitionEnabled)
+        self.settings.showMostUsedPeople = defaults.bool(.showMostUsedPeople)
+        self.settings.voiceRecognitionEnabled = defaults.bool(.voiceRecognitionEnabled)
         self.openEntriesInNewWindow = defaults.bool(.openEntriesInNewWindow)
         self.libraryGroupsByDate = defaults.bool(.libraryGroupsByDate)
         self.librarySortOrder = LibrarySortOrder(rawValue: defaults.string(.librarySortOrder)) ?? .newest
@@ -1965,6 +1946,16 @@ final class AppModel {
         switch change {
         case .readAloudRate:
             readAloud.setSpeed(settings.readAloudRate)
+        case .learnsFromFixes:
+            if !settings.learnsFromFixes { stopFixWatch() }
+        case .voiceRecognitionEnabled:
+            voiceRecognitionSwitched()
+        case .sparkleAutomatic:
+            if !isReloadingSettings { SparkleUpdater.shared.automaticallyChecks = settings.sparkleAutomatic }
+        case .liveCaptionsSource:
+            if !isReloadingSettings, !choosingCaptionSource { Task { await liveCaptions?.setSource(chosenCaptionSource()) } }
+        case .liveCaptionsTranslateTarget:
+            if !isReloadingSettings { applyLiveCaptionsTranslateChange() }
         }
     }
 
@@ -2005,7 +1996,7 @@ final class AppModel {
             reapplyDictationAfterReload()
         }
         if activeSideEffects.contains(.sparkle) {
-            SparkleUpdater.shared.automaticallyChecks = sparkleAutomatic
+            SparkleUpdater.shared.automaticallyChecks = settings.sparkleAutomatic
         }
         if activeSideEffects.contains(.liveCaptionsTranslateRestore) {
             applyLiveCaptionsTranslateChange()
@@ -2273,8 +2264,6 @@ final class AppModel {
     var calendarAccessNote: String?
     /// A test launch never reaches the real calendar.
     @ObservationIgnored lazy var meetingCalendar: any MeetingCalendar = mode == .test ? NoMeetingCalendar() : EventKitMeetingCalendar()
-    /// The model Live Captions and a recording's live transcript run on; empty is Automatic.
-    var liveTextModelRaw: String = SettingKey.liveTextModel.defaultString { didSet { defaults.set(liveTextModelRaw, for: .liveTextModel) } }
     /// The category the next take's Record asked for; nil files it by its source, through `defaultCategory(for:)`.
     @ObservationIgnored var pendingRecordingCategory: EntryCategory?
     /// Where the take in flight is listening, for the manifest a persist writes after the phase has moved on.
@@ -3114,33 +3103,18 @@ final class AppModel {
     private(set) var automationBridgeRunning: Bool = false
     private(set) var automationBridgePort: UInt16?
 
-    var automationBridgeEnabled: Bool = SettingKey.automationBridgeEnabled.defaultBool { didSet { defaults.set(automationBridgeEnabled, for: .automationBridgeEnabled) } }
-
     static var defaultBridgeEnabled: Bool { SettingKey.automationBridgeEnabled.defaultBool }
-
-    // MARK: - Sparkle
-
-    var sparkleAutomatic: Bool = SettingKey.sparkleAutomatic.defaultBool {
-        didSet { if !isReloadingSettings { SparkleUpdater.shared.automaticallyChecks = sparkleAutomatic }; defaults.set(sparkleAutomatic, for: .sparkleAutomatic) }
-    }
 
     // MARK: - Live captions source
 
     @ObservationIgnored lazy var captionApps = CaptionAppList()
-
-    var liveCaptionsSourceRaw: String = SettingKey.liveCaptionsSource.defaultString {
-        didSet {
-            defaults.set(liveCaptionsSourceRaw, for: .liveCaptionsSource)
-            if !isReloadingSettings, !choosingCaptionSource { Task { await liveCaptions?.setSource(chosenCaptionSource()) } }
-        }
-    }
 
     @ObservationIgnored private var choosingCaptionSource = false
 
     /// Picks the source and returns once a running session has restarted on it.
     func chooseLiveCaptionsSource(_ raw: String) async {
         choosingCaptionSource = true
-        liveCaptionsSourceRaw = raw
+        settings.liveCaptionsSourceRaw = raw
         choosingCaptionSource = false
         await liveCaptions?.setSource(chosenCaptionSource())
     }
@@ -3156,7 +3130,7 @@ final class AppModel {
     }
 
     var liveCaptionsSource: CaptionSource {
-        CaptionSource(setting: liveCaptionsSourceRaw, deviceUID: inputDeviceUID.isEmpty ? nil : inputDeviceUID)
+        CaptionSource(setting: settings.liveCaptionsSourceRaw, deviceUID: inputDeviceUID.isEmpty ? nil : inputDeviceUID)
     }
 
     /// The captions' source, a microphone one on the first microphone in the order that is connected.
@@ -3167,15 +3141,6 @@ final class AppModel {
 
     // MARK: - Live captions translation
 
-    var liveCaptionsTranslateTarget: String = SettingKey.liveCaptionsTranslateTarget.defaultString {
-        didSet {
-            defaults.set(liveCaptionsTranslateTarget, for: .liveCaptionsTranslateTarget)
-            if !isReloadingSettings { applyLiveCaptionsTranslateChange() }
-        }
-    }
-
-    var liveCaptionsTranslation: CaptionTranslateTarget { CaptionTranslateTarget(setting: liveCaptionsTranslateTarget) }
-
     /// The language the captions are spoken in: the one set, or on Auto-detect the one the confirmed lines were detected in.
     var captionSourceLanguage: String? {
         SpokenLanguage.realCode(selectedLanguage)?.lowercased() ?? liveCaptions?.detectedLanguage
@@ -3183,7 +3148,7 @@ final class AppModel {
 
     /// What the controller is told: a target the model or the spoken language can't serve reads as off.
     var effectiveLiveCaptionsTranslation: CaptionTranslateTarget {
-        switch liveCaptionsTranslation {
+        switch settings.liveCaptionsTranslation {
         case .off:
             return .off
         case .whisperEnglish:
@@ -3198,8 +3163,8 @@ final class AppModel {
 
     /// What the menus show as picked: a language the captions' own language rules out reads as off.
     var shownLiveCaptionsTranslateTarget: String {
-        if case .language = liveCaptionsTranslation { return effectiveLiveCaptionsTranslation.setting }
-        return liveCaptionsTranslateTarget
+        if case .language = settings.liveCaptionsTranslation { return effectiveLiveCaptionsTranslation.setting }
+        return settings.liveCaptionsTranslateTarget
     }
 
     private func applyLiveCaptionsTranslateChange() {
@@ -3242,7 +3207,7 @@ final class AppModel {
             }
             await refreshCaptionTranslateLanguages()
         }
-        liveCaptionsTranslateTarget = raw
+        settings.liveCaptionsTranslateTarget = raw
     }
 
     /// Test mode never reaches the Translation framework: it translates with the mock the bridge installed, if any.
@@ -3268,7 +3233,7 @@ final class AppModel {
         switch AppModel.bridgeReloadAction(
             sideEffects: activeSideEffects,
             mode: mode,
-            enabled: automationBridgeEnabled,
+            enabled: settings.automationBridgeEnabled,
             running: automationBridgeRunning
         ) {
         case .start: startAutomationBridge()
@@ -3487,7 +3452,7 @@ final class AppModel {
             dictationPermissions.beginWatchingForGrant()
         }
         if sideEffects.contains(.sparkle) {
-            SparkleUpdater.shared.automaticallyChecks = sparkleAutomatic
+            SparkleUpdater.shared.automaticallyChecks = settings.sparkleAutomatic
         }
         if sideEffects.contains(.liveCaptionsTranslateRestore) {
             let initialTarget = effectiveLiveCaptionsTranslation
@@ -3496,7 +3461,7 @@ final class AppModel {
                 await self?.refreshCaptionTranslateLanguages()
             }
         }
-        if sideEffects.contains(.automationBridge), automationBridgeEnabled {
+        if sideEffects.contains(.automationBridge), settings.automationBridgeEnabled {
             startAutomationBridge()
         }
         applyDictationHistoryAfterReload(launching: true)

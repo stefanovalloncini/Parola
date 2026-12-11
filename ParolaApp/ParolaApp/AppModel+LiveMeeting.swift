@@ -73,8 +73,8 @@ extension AppModel {
 
     var liveTextChoice: LiveTextModelChoice {
         ModelCatalog.liveTextModel(
-            picked: liveTextModelRaw, transcriptionModel: selectedModel, language: selectedLanguage,
-            translatesToEnglish: liveCaptionsTranslation == .whisperEnglish, isInstalled: modelResidency.isInstalled
+            picked: settings.liveTextModelRaw, transcriptionModel: selectedModel, language: selectedLanguage,
+            translatesToEnglish: settings.liveCaptionsTranslation == .whisperEnglish, isInstalled: modelResidency.isInstalled
         )
     }
 

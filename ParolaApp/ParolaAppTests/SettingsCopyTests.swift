@@ -157,7 +157,7 @@ struct SettingsCopyTests {
         let model = makeModel("settings-copy-paused-editor")
         let cloud = AIServiceConfig(kind: .openAI, name: "Work OpenAI", endpoint: nil, model: "gpt-4o-mini")
         model.setAIServices([cloud])
-        model.userPrivacyMode = true
+        model.settings.userPrivacyMode = true
         let editor = elements(
             AIServiceEditor(draft: AIServiceDraft(service: cloud, isNew: false), onSave: { _, _ in }, onCancel: {}),
             model: model

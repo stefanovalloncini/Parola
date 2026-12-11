@@ -297,14 +297,14 @@ struct PersonFilterTests {
     func toggleIsPersisted() {
         let defaults = temporaryDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("peopletoggle"))
-        #expect(model.showMostUsedPeople)
+        #expect(model.settings.showMostUsedPeople)
 
-        model.showMostUsedPeople = false
+        model.settings.showMostUsedPeople = false
         #expect(defaults.bool(forKey: "showMostUsedPeople") == false)
 
         defaults.set(true, forKey: "showMostUsedPeople")
         model.reloadSettings()
-        #expect(model.showMostUsedPeople)
+        #expect(model.settings.showMostUsedPeople)
 
         #expect(ParolaAutomationServer.writableSettingKeys.contains("showMostUsedPeople"))
         #expect(SettingsPaneScope.people.defaultsKeys.contains("showMostUsedPeople"))

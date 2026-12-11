@@ -191,7 +191,7 @@ struct VoiceRecognitionSettingsTests {
     @Test("off, the section keeps the switch and its line, and Forget All Voices… only while voices are stored")
     func offKeepsTheSwitch() async throws {
         let model = PeopleTestSupport.makeModel("vrd-settings-off")
-        #expect(!model.voiceRecognitionEnabled)
+        #expect(!model.settings.voiceRecognitionEnabled)
         let empty = pane(model)
         let emptyElements = VoiceViewSupport.elements(in: empty)
         let toggle = try #require(VoiceViewSupport.leaf("People.Toggle.VoiceRecognition", in: emptyElements))
@@ -214,14 +214,14 @@ struct VoiceRecognitionSettingsTests {
         let (model, fake) = VoiceTestSupport.makeModel("vrd-settings-learn")
         fake.hear("Anna", as: VoiceTestSupport.voice(1))
         let anna = try await VoiceTestSupport.person(model, "Anna")
-        model.voiceRecognitionEnabled = false
+        model.settings.voiceRecognitionEnabled = false
         for _ in 0..<2 {
             let entry = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]))
             try await VoiceTestSupport.open(model, entry)
             await model.assignSpeaker(label: "Anna", to: anna)
         }
         await model.awaitVoiceWork()
-        model.voiceRecognitionEnabled = true
+        model.settings.voiceRecognitionEnabled = true
         fake.hold()
         let hosted = pane(model)
         defer { hosted.close() }

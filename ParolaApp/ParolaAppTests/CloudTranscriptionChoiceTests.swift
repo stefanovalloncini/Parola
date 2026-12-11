@@ -82,7 +82,7 @@ struct CloudTranscriptionChoiceTests {
         model.setAIServices(services)
         model.chooseFileTranscriptionService(services[0].id)
 
-        model.userPrivacyMode = true
+        model.settings.userPrivacyMode = true
 
         #expect(model.transcriptionServices.isEmpty)
         #expect(model.fileCloudTarget() == nil)
@@ -190,10 +190,10 @@ struct CloudTranscriptionChoiceTests {
         model.setAIServices([homeWhisper, officeWhisper])
         model.chooseFileTranscriptionService(homeWhisper.id)
 
-        model.userPrivacyMode = true
+        model.settings.userPrivacyMode = true
         #expect(model.transcriptionServices.isEmpty)
         #expect(model.fileCloudTarget() == nil)
-        model.userPrivacyMode = false
+        model.settings.userPrivacyMode = false
         #expect(model.fileCloudTarget()?.service.name == "Home Whisper")
 
         let managed = makeModel(defaults: defaults, managed: ["disableCloudTranscription": true])
@@ -224,7 +224,7 @@ struct CloudTranscriptionChoiceTests {
         #expect(AIServiceConfig.largestUploadChoices(including: 50) == [1, 5, 10, 25, 50, 100, 0])
         #expect(AIServiceConfig.largestUploadChoices(including: 25) == AIServiceConfig.largestUploadChoicesMB)
 
-        model.userPrivacyMode = true
+        model.settings.userPrivacyMode = true
         #expect(model.transcriptionServices.isEmpty)
         #expect(model.fileCloudTarget() == nil)
 

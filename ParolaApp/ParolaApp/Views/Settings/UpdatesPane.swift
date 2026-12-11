@@ -6,13 +6,13 @@ struct UpdatesPane: View {
     @State private var feedConfigured: Bool = SparkleUpdater.shared.feedURLConfigured
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             if feedConfigured {
                 SettingsSection {
                     SettingRow("Check automatically",
                                description: "Looks for updates in the background once a day.") {
-                        Toggle("", isOn: $model.sparkleAutomatic).labelsHidden()
+                        Toggle("", isOn: $settings.sparkleAutomatic).labelsHidden()
                             .axLeaf("Updates.Toggle.Automatic")
                     }
                     SettingRow("Check now",

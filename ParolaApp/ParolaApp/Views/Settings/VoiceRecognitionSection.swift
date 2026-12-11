@@ -7,14 +7,14 @@ struct VoiceRecognitionSection: View {
     @State private var confirmingForgetAll = false
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsSection("Voice Recognition") {
             SettingRow("Recognize people by voice",
                        description: "When you name a speaker, Parola learns their voice and names them in later transcripts. Voices stay on this Mac.") {
-                Toggle("", isOn: $model.voiceRecognitionEnabled).labelsHidden()
+                Toggle("", isOn: $settings.voiceRecognitionEnabled).labelsHidden()
                     .axLeaf("People.Toggle.VoiceRecognition")
             }
-            if model.voiceRecognitionEnabled {
+            if model.settings.voiceRecognitionEnabled {
                 LearnVoicesRow()
             }
             if !model.peopleWithVoice.isEmpty {

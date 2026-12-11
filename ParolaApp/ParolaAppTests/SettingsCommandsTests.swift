@@ -186,7 +186,7 @@ struct SettingsCommandsTests {
         #expect(model.dictationKeyCode == 54)
         #expect(model.appVisibilityMode == .dockAndMenuBar)
         #expect(model.settings.readAloudRate == 1)
-        #expect(model.automationBridgeEnabled == AppModel.defaultBridgeEnabled)
+        #expect(model.settings.automationBridgeEnabled == AppModel.defaultBridgeEnabled)
         #expect(attempts.map { AutomationValue(model.defaults.object(forKey: $0.key)) } == storedBefore)
     }
 

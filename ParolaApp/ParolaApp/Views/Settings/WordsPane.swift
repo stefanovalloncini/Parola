@@ -14,18 +14,18 @@ struct WordsPane: View {
 
     var body: some View {
         let visible = query.arrange(model.wordRules)
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             if model.features.isEnabled(.dictation) {
                 SettingsSection {
                     SettingRow("Use in dictation",
                                description: "When off, dictated text goes in without the word list. Transcripts still use it, and each entry keeps its own switch.") {
-                        Toggle("", isOn: $model.dictationCorrectionsEnabled).labelsHidden()
+                        Toggle("", isOn: $settings.dictationCorrectionsEnabled).labelsHidden()
                             .axLeaf("Words.Toggle.Dictation")
                     }
                     SettingRow("Learn from my fixes",
                                description: "When you change a misheard word right after dictating it, the pair joins the list as Learned. A notice offers Undo.") {
-                        Toggle("", isOn: $model.learnsFromFixes).labelsHidden()
+                        Toggle("", isOn: $settings.learnsFromFixes).labelsHidden()
                             .axLeaf("Words.Toggle.LearnFromFixes")
                     }
                 }

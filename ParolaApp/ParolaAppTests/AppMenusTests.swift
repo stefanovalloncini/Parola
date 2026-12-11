@@ -138,7 +138,7 @@ struct AppMenusTests {
     func captionsListenToPicker() throws {
         let model = makeModel("captions-listen-to")
         model.captionApps = CaptionAppList(observesChanges: false, ownBundleID: nil, runningApps: { [] }, audioBundleIDs: { [] })
-        model.liveCaptionsSourceRaw = "app:us.zoom.xos"
+        model.settings.liveCaptionsSourceRaw = "app:us.zoom.xos"
         let menu = items(CaptionsCommands(model: model, liveCaptions: LiveCaptionsController()))
         #expect(menu.map(\.title).prefix(2) == ["Start Live Captions", "Listen To"], "\(menu.map(\.title))")
         let picker = try #require(menu.first { $0.title == "Listen To" })

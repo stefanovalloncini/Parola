@@ -6,7 +6,7 @@ import ParolaDictation
 extension AppModel {
     /// Watches the field a typed take went into, so a word the user fixes there joins the word list.
     func watchForFix(after report: DictationTakeReport) {
-        guard learnsFromFixes, report.outcome == .inserted, report.edit == nil, !report.finalText.isEmpty,
+        guard settings.learnsFromFixes, report.outcome == .inserted, report.edit == nil, !report.finalText.isEmpty,
               let target = report.target, !target.isSecure, target.processID != ProcessInfo.processInfo.processIdentifier,
               let makeField = fixWatchField else { return }
         stopFixWatch()
@@ -37,7 +37,7 @@ extension AppModel {
     /// Only when the notice can show, so every learned word is announced with its Undo.
     @discardableResult
     func learnFix(_ pair: LearnedPair) -> FindReplaceRule? {
-        guard learnsFromFixes, canAnnounceLearnedWord(),
+        guard settings.learnsFromFixes, canAnnounceLearnedWord(),
               let entry = FixLearning.entry(for: pair, in: wordRules, rejected: rejectedLearnedWords) else { return nil }
         wordRules.append(entry)
         dictationController.noteLearned(pair, entry: entry.id)

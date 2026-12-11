@@ -197,7 +197,7 @@ extension AppModel {
     /// again.
     func voiceRecognitionSwitched() {
         let voices = speakerVoices
-        guard !voiceRecognitionEnabled else {
+        guard !settings.voiceRecognitionEnabled else {
             if voices.modelUnavailable { voices.modelUnavailable = false }
             return
         }
@@ -217,7 +217,7 @@ extension AppModel {
 
     /// With the switch off, no voices and nothing marked in the entry, there is nothing to learn, drop or put back.
     private func voiceWorkMayMatter(_ entryID: LibraryEntry.ID) -> Bool {
-        voiceRecognitionEnabled || !speakerVoices.peopleWithVoice.isEmpty || speakerVoices.entryStates[entryID] != nil
+        settings.voiceRecognitionEnabled || !speakerVoices.peopleWithVoice.isEmpty || speakerVoices.entryStates[entryID] != nil
             || speakerVoices.traces[entryID] != nil
     }
 
@@ -301,7 +301,7 @@ extension AppModel {
         }
         guard !Task.isCancelled else { return 0 }
         let marked = hasVoiceMarks(entryID)
-        guard voiceRecognitionEnabled || marked || !held.isEmpty else { return 0 }
+        guard settings.voiceRecognitionEnabled || marked || !held.isEmpty else { return 0 }
         guard let voiceEntry = await voiceEntry(entryID), !Task.isCancelled else { return 0 }
         let map = voiceSpeakerMap(of: entryID, fallback: voiceEntry.entry.speakerAssignments)
         settleVoiceMarks(in: entryID, map: map)
@@ -311,7 +311,7 @@ extension AppModel {
         let gone = held.keys.filter { wanted[$0] == nil }
         for person in gone { queueVoiceStore { _ = await $0.removeSample(entryID: entryID, person: person) } }
         let unheard = wanted.filter { held[$0.key] != $0.value }
-        guard voiceRecognitionEnabled, !unheard.isEmpty, let audio = voiceEntry.audio,
+        guard settings.voiceRecognitionEnabled, !unheard.isEmpty, let audio = voiceEntry.audio,
               let transcript = await voiceTranscript(of: entryID), !Task.isCancelled else {
             if !gone.isEmpty || marked { await refreshVoiceMirrors() }
             return 0
@@ -336,7 +336,7 @@ extension AppModel {
                 speaker: label, in: transcript, audioURL: audio, channel: voiceEntry.channel, entryID: entryID,
                 source: voiceEntry.source
             )
-            guard !Task.isCancelled, voiceRecognitionEnabled else { break }
+            guard !Task.isCancelled, settings.voiceRecognitionEnabled else { break }
             let now = learnablePairs(
                 map: voiceSpeakerMap(of: entryID, fallback: voiceEntry.entry.speakerAssignments),
                 state: speakerVoices.entryStates[entryID] ?? EntryVoiceState(), in: voiceEntry
@@ -462,7 +462,7 @@ extension AppModel {
             speakerVoices.waitingForModel = []
             speakerVoices.modelFetch = nil
             if speakerVoices.modelUnavailable == fetched { speakerVoices.modelUnavailable = !fetched }
-            if fetched, voiceRecognitionEnabled { for id in waiting.sorted() { requestVoiceReconcile(id) } }
+            if fetched, settings.voiceRecognitionEnabled { for id in waiting.sorted() { requestVoiceReconcile(id) } }
             return fetched
         }
         voices.modelFetch = fetch
@@ -490,7 +490,7 @@ extension AppModel {
 
     /// Whether a landing will wait for voice names, so its batch sidecars are written after them.
     func voiceNamingMayRun(on landing: RunLanding) -> Bool {
-        voiceRecognitionEnabled && !speakerVoices.peopleWithVoice.isEmpty && Self.voiceNamingKinds.contains(landing.kind)
+        settings.voiceRecognitionEnabled && !speakerVoices.peopleWithVoice.isEmpty && Self.voiceNamingKinds.contains(landing.kind)
             && landing.conversationSpeakers == nil
             && landing.transcript.uniqueSpeakers.contains(where: Self.isDetectedSpeakerLabel)
     }
@@ -553,7 +553,7 @@ extension AppModel {
 
     private func nameByVoice(in entryID: LibraryEntry.ID, transcript: Transcript, serial: Int) async -> [String: String] {
         let detected = transcript.uniqueSpeakers.filter { Self.isDetectedSpeakerLabel($0) && $0 != VoiceMatcher.unknownSpeaker }
-        guard voiceRecognitionEnabled, !speakerVoices.peopleWithVoice.isEmpty, !detected.isEmpty else { return [:] }
+        guard settings.voiceRecognitionEnabled, !speakerVoices.peopleWithVoice.isEmpty, !detected.isEmpty else { return [:] }
         let known = await withVoiceStore { await $0.voices }
             .filter { person(id: $0.key) != nil && !speakerVoices.peopleNotRecognized.contains($0.key) }
         guard !known.isEmpty, let voiceEntry = await voiceEntry(entryID), voiceEntry.hearable,
@@ -581,7 +581,7 @@ extension AppModel {
                 ))
             }
         }
-        guard !Task.isCancelled, voiceRecognitionEnabled else { return [:] }
+        guard !Task.isCancelled, settings.voiceRecognitionEnabled else { return [:] }
         var present = Set(map.values)
         for label in transcript.uniqueSpeakers { if let named = person(named: label) { present.insert(named.id) } }
         if voiceEntry.twoChannel, let me = mePerson { present.insert(me.id) }
@@ -709,7 +709,7 @@ extension AppModel {
         var taken = Set(map.values)
         var names = VoiceNames()
         for match in matches {
-            guard voiceRecognitionEnabled, let person = person(id: match.person), !taken.contains(person.id),
+            guard settings.voiceRecognitionEnabled, let person = person(id: match.person), !taken.contains(person.id),
                   !state.rejected.contains(person.id), !speakerVoices.peopleNotRecognized.contains(person.id),
                   map[match.speaker] == nil, !labels.contains(person.name), names.edit.assign[person.name] == nil,
                   Self.segmentIDs(of: match.speaker, in: transcript) == segments[match.speaker] else { continue }
@@ -924,7 +924,7 @@ extension AppModel {
 
     func learnVoicesFromLibrary() {
         let voices = speakerVoices
-        guard voiceRecognitionEnabled, voices.learnTask == nil else { return }
+        guard settings.voiceRecognitionEnabled, voices.learnTask == nil else { return }
         let ids = libraryEntries.filter {
             Self.hasStoredAudio($0) && !$0.speakerAssignments.isEmpty && $0.manifest.conversationSpeakers == nil
         }.map(\.id)
@@ -935,7 +935,7 @@ extension AppModel {
             if await voiceModelReady() {
                 await learnVoices(from: ids)
             } else {
-                speakerVoices.learning = Task.isCancelled || !voiceRecognitionEnabled ? .idle : .modelUnavailable
+                speakerVoices.learning = Task.isCancelled || !settings.voiceRecognitionEnabled ? .idle : .modelUnavailable
             }
             speakerVoices.learnTask = nil
         }
@@ -962,7 +962,7 @@ extension AppModel {
                 while voiceLearningShouldYield, !Task.isCancelled {
                     try? await clock.sleep(for: .seconds(1), tolerance: nil)
                 }
-                guard !Task.isCancelled, voiceRecognitionEnabled else { return }
+                guard !Task.isCancelled, settings.voiceRecognitionEnabled else { return }
                 let reconcile = requestVoiceReconcile(id)
                 learned += await withTaskCancellationHandler {
                     await reconcile.value
@@ -973,7 +973,7 @@ extension AppModel {
                 speakerVoices.learning = .running(done: done, total: ids.count, learned: learned)
             }
         }
-        let finished = !Task.isCancelled && voiceRecognitionEnabled
+        let finished = !Task.isCancelled && settings.voiceRecognitionEnabled
         speakerVoices.learning = finished ? .finished(learned: learned) : .idle
         ParolaLog.info(.models, "learn voices ended", [.count: .int(learned), .completed: .int(done)])
     }

@@ -60,12 +60,12 @@ struct AIServicesPane: View {
     // MARK: - Privacy
 
     private var privacySection: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         let policy = model.managedConfiguration.policyDisablesCloudLLM
         return SettingsSection {
             SettingRow("Keep AI on this Mac",
                        description: policy ? "Your organization keeps AI on this Mac." : "Never send transcripts to an online service.") {
-                Toggle("", isOn: policy ? .constant(true) : $model.userPrivacyMode)
+                Toggle("", isOn: policy ? .constant(true) : $settings.userPrivacyMode)
                     .labelsHidden()
                     .disabled(policy)
                     .axLeaf("Privacy.Toggle.PrivacyMode")

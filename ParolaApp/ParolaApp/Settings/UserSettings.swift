@@ -8,6 +8,11 @@ import SwiftUI
 final class UserSettings {
     enum Change {
         case readAloudRate
+        case learnsFromFixes
+        case voiceRecognitionEnabled
+        case sparkleAutomatic
+        case liveCaptionsSource
+        case liveCaptionsTranslateTarget
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -24,6 +29,34 @@ final class UserSettings {
     private func report(_ change: Change, differs: Bool = true) {
         guard differs else { return }
         changeHandler?(change)
+    }
+
+    // MARK: - AI Services
+
+    var userPrivacyMode: Bool = SettingKey.userPrivacyMode.defaultBool { didSet { defaults.set(userPrivacyMode, for: .userPrivacyMode) } }
+
+    // MARK: - Words
+
+    var dictationCorrectionsEnabled: Bool = SettingKey.dictationCorrectionsEnabled.defaultBool {
+        didSet {
+            defaults.set(dictationCorrectionsEnabled, for: .dictationCorrectionsEnabled)
+        }
+    }
+    var learnsFromFixes: Bool = SettingKey.learnsFromFixes.defaultBool {
+        didSet {
+            defaults.set(learnsFromFixes, for: .learnsFromFixes)
+            report(.learnsFromFixes)
+        }
+    }
+
+    // MARK: - People
+
+    var showMostUsedPeople: Bool = SettingKey.showMostUsedPeople.defaultBool { didSet { defaults.set(showMostUsedPeople, for: .showMostUsedPeople) } }
+    var voiceRecognitionEnabled: Bool = SettingKey.voiceRecognitionEnabled.defaultBool {
+        didSet {
+            defaults.set(voiceRecognitionEnabled, for: .voiceRecognitionEnabled)
+            report(.voiceRecognitionEnabled)
+        }
     }
 
     // MARK: - Read Aloud
@@ -81,4 +114,35 @@ final class UserSettings {
         default: return nil
         }
     }
+
+    // MARK: - Live Captions
+
+    /// The model Live Captions and a recording's live transcript run on; empty is Automatic.
+    var liveTextModelRaw: String = SettingKey.liveTextModel.defaultString { didSet { defaults.set(liveTextModelRaw, for: .liveTextModel) } }
+
+    var liveCaptionsSourceRaw: String = SettingKey.liveCaptionsSource.defaultString {
+        didSet {
+            defaults.set(liveCaptionsSourceRaw, for: .liveCaptionsSource)
+            report(.liveCaptionsSource)
+        }
+    }
+
+    var liveCaptionsTranslateTarget: String = SettingKey.liveCaptionsTranslateTarget.defaultString {
+        didSet {
+            defaults.set(liveCaptionsTranslateTarget, for: .liveCaptionsTranslateTarget)
+            report(.liveCaptionsTranslateTarget)
+        }
+    }
+
+    var liveCaptionsTranslation: CaptionTranslateTarget { CaptionTranslateTarget(setting: liveCaptionsTranslateTarget) }
+
+    // MARK: - Updates
+
+    var sparkleAutomatic: Bool = SettingKey.sparkleAutomatic.defaultBool {
+        didSet { report(.sparkleAutomatic); defaults.set(sparkleAutomatic, for: .sparkleAutomatic) }
+    }
+
+    // MARK: - Automation
+
+    var automationBridgeEnabled: Bool = SettingKey.automationBridgeEnabled.defaultBool { didSet { defaults.set(automationBridgeEnabled, for: .automationBridgeEnabled) } }
 }

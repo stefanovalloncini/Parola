@@ -5,7 +5,7 @@ struct PeoplePane: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             SettingsSection {
                 SettingRow("Detect speakers",
@@ -17,7 +17,7 @@ struct PeoplePane: View {
                 }
                 SettingRow("Show most used people in the sidebar",
                            description: "Puts the five people you assign most under Library, each one a filter.") {
-                    Toggle("", isOn: $model.showMostUsedPeople).labelsHidden()
+                    Toggle("", isOn: $settings.showMostUsedPeople).labelsHidden()
                         .axLeaf("People.Toggle.ShowInSidebar")
                 }
             }

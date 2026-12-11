@@ -175,7 +175,7 @@ struct DictationMenuPickTests {
     func switches() throws {
         let model = makeMenuModel("dictation-pick-switches")
         try pick("Words", in: model, for: mail)
-        #expect(!model.dictationCorrectionsEnabled)
+        #expect(!model.settings.dictationCorrectionsEnabled)
         try pick("Use On-Screen Text", in: model, for: mail)
         #expect(model.dictationContextScreen)
         try pick("Spoken Punctuation", in: model, for: mail)

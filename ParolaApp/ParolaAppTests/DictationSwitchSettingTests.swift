@@ -19,7 +19,7 @@ struct DictationSwitchSettingTests {
     @Test("both switches start as today: corrections on, spoken punctuation left to each style")
     func defaults() {
         let model = makeSwitchModel("dictation-switch-defaults")
-        #expect(model.dictationCorrectionsEnabled)
+        #expect(model.settings.dictationCorrectionsEnabled)
         #expect(model.dictationSpokenPunctuation == nil)
         #expect(model.spokenPunctuationIsOn(withCleanup: true))
         #expect(!model.spokenPunctuationIsOn(withCleanup: false))
@@ -35,7 +35,7 @@ struct DictationSwitchSettingTests {
         model.snippets = [Snippet(trigger: "sig", replacement: "the end")]
 
         let on = await model.dictationPipelineConfiguration().postProcessor.process("teh cat sig")
-        model.dictationCorrectionsEnabled = false
+        model.settings.dictationCorrectionsEnabled = false
         let off = await model.dictationPipelineConfiguration().postProcessor.process("teh cat sig")
 
         #expect(on == "the dog the end")
@@ -70,7 +70,7 @@ struct DictationSwitchSettingTests {
     func learnedWordUndo() throws {
         let model = makeSwitchModel("dictation-switch-learned")
         model.canAnnounceLearnedWord = { true }
-        #expect(model.learnsFromFixes)
+        #expect(model.settings.learnsFromFixes)
         let pair = LearnedPair(heard: "cubernetes", written: "Kubernetes")
         let entry = try #require(model.learnFix(pair))
         #expect(model.wordRules.map(\.id) == [entry.id])
@@ -81,7 +81,7 @@ struct DictationSwitchSettingTests {
         #expect(model.learnFix(pair) == nil)
         #expect(model.learnFix(LearnedPair(heard: "Cubernetes", written: "kubernetes")) == nil)
 
-        model.learnsFromFixes = false
+        model.settings.learnsFromFixes = false
         #expect(model.learnFix(LearnedPair(heard: "jon smyth", written: "John Smith")) == nil)
         #expect(model.wordRules.isEmpty)
     }

@@ -127,7 +127,7 @@ enum VoiceTestSupport {
         let model = PeopleTestSupport.makeModel("voices-\(label)")
         let fake = FakeVoiceSampling()
         model.speakerVoices.sampling = fake
-        model.voiceRecognitionEnabled = true
+        model.settings.voiceRecognitionEnabled = true
         return (model, fake)
     }
 
@@ -278,7 +278,7 @@ struct SpeakerVoiceLearningTests {
     @Test("with the switch off nothing is sampled")
     func switchOffSamplesNothing() async throws {
         let (model, fake) = VoiceTestSupport.makeModel("learn-switch")
-        model.voiceRecognitionEnabled = false
+        model.settings.voiceRecognitionEnabled = false
         fake.hear("Anna", as: VoiceTestSupport.voice(2))
         let entry = try await VoiceTestSupport.seed(model)
         try await VoiceTestSupport.open(model, entry)
@@ -342,7 +342,7 @@ struct SpeakerVoiceLearningTests {
         let (model, fake) = VoiceTestSupport.makeModel("learn-serial")
         fake.hear("Anna", as: VoiceTestSupport.voice(1))
         let anna = try await VoiceTestSupport.person(model, "Anna")
-        model.voiceRecognitionEnabled = false
+        model.settings.voiceRecognitionEnabled = false
         var entries: [LibraryEntry] = []
         for _ in 0..<2 {
             let entry = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]))
@@ -351,7 +351,7 @@ struct SpeakerVoiceLearningTests {
             entries.append(entry)
         }
         await model.awaitVoiceWork()
-        model.voiceRecognitionEnabled = true
+        model.settings.voiceRecognitionEnabled = true
         fake.hold()
 
         for entry in entries { model.requestVoiceReconcile(entry.id) }
@@ -453,7 +453,7 @@ struct SpeakerVoiceNamingTests {
         let (model, fake) = VoiceTestSupport.makeModel("name-off")
         _ = try await VoiceTestSupport.person(model, "Anna", voice: 1)
         fake.hear("Speaker 1", as: VoiceTestSupport.voice(1))
-        model.voiceRecognitionEnabled = false
+        model.settings.voiceRecognitionEnabled = false
 
         let entry = try await landFile(model)
 
@@ -829,7 +829,7 @@ struct SpeakerVoiceLibraryTests {
         let (model, fake) = VoiceTestSupport.makeModel("learn-fetch")
         fake.hear("Anna", as: VoiceTestSupport.voice(1))
         let anna = try await VoiceTestSupport.person(model, "Anna")
-        model.voiceRecognitionEnabled = false
+        model.settings.voiceRecognitionEnabled = false
         for _ in 0..<2 {
             let entry = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]))
             try await VoiceTestSupport.open(model, entry)
@@ -837,7 +837,7 @@ struct SpeakerVoiceLibraryTests {
         }
         await model.awaitVoiceWork()
         fake.removeModel()
-        model.voiceRecognitionEnabled = true
+        model.settings.voiceRecognitionEnabled = true
 
         model.learnVoicesFromLibrary()
         await model.awaitVoiceLearning()
@@ -857,8 +857,8 @@ struct SpeakerVoiceLibraryTests {
         #expect(model.voiceLearning == .modelUnavailable)
         #expect(model.voiceModelUnavailable)
         #expect(fake.downloads == 1)
-        model.voiceRecognitionEnabled = false
-        model.voiceRecognitionEnabled = true
+        model.settings.voiceRecognitionEnabled = false
+        model.settings.voiceRecognitionEnabled = true
         #expect(!model.voiceModelUnavailable)
     }
 
@@ -899,7 +899,7 @@ struct SpeakerVoiceLibraryTests {
         let bruno = try await VoiceTestSupport.person(model, "Bruno")
         let named = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna", "Bruno"]))
         let silent = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]), audio: false)
-        model.voiceRecognitionEnabled = false
+        model.settings.voiceRecognitionEnabled = false
         for entry in [named, silent] {
             try await VoiceTestSupport.open(model, entry)
             for person in [anna, bruno] where model.transcript?.uniqueSpeakers.contains(person.name) == true {
@@ -913,7 +913,7 @@ struct SpeakerVoiceLibraryTests {
         #expect(model.voiceLearning == .idle)
         #expect(fake.calls.isEmpty)
 
-        model.voiceRecognitionEnabled = true
+        model.settings.voiceRecognitionEnabled = true
         model.learnVoicesFromLibrary()
         await model.awaitVoiceLearning()
 
@@ -928,14 +928,14 @@ struct SpeakerVoiceLibraryTests {
         let (model, fake) = VoiceTestSupport.makeModel("learn-cancel")
         fake.hear("Anna", as: VoiceTestSupport.voice(1))
         let anna = try await VoiceTestSupport.person(model, "Anna")
-        model.voiceRecognitionEnabled = false
+        model.settings.voiceRecognitionEnabled = false
         for _ in 0..<2 {
             let entry = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]))
             try await VoiceTestSupport.open(model, entry)
             await model.assignSpeaker(label: "Anna", to: anna)
         }
         await model.awaitVoiceWork()
-        model.voiceRecognitionEnabled = true
+        model.settings.voiceRecognitionEnabled = true
         fake.hold()
 
         model.learnVoicesFromLibrary()

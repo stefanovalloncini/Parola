@@ -221,7 +221,7 @@ struct AIServicesPaneTests {
         model.setAIServices([cloud, ollama])
         #expect(!model.aiServicePaused(cloud))
 
-        model.userPrivacyMode = true
+        model.settings.userPrivacyMode = true
         #expect(model.listedAIServices.map(\.id) == [cloud.id, ollama.id])
         #expect(model.visibleAIServices.map(\.id) == [ollama.id])
         #expect(model.aiServicePaused(cloud))
@@ -234,7 +234,7 @@ struct AIServicesPaneTests {
         let model = makeModel(defaults: temporaryDefaults())
         let cloud = openAI()
         model.setAIServices([cloud])
-        model.userPrivacyMode = true
+        model.settings.userPrivacyMode = true
         let result = await model.testAIService(cloud, apiKey: "sk-test")
         #expect(result.ok == false)
         #expect(result.message == "Not used while AI stays on this Mac.")
@@ -379,10 +379,10 @@ struct AIServicesPaneTests {
         let rekeyed = model.chatSessionKey
         #expect(rekeyed != built)
 
-        model.userPrivacyMode = true
+        model.settings.userPrivacyMode = true
         #expect(model.chatSessionKey != rekeyed)
 
-        model.userPrivacyMode = false
+        model.settings.userPrivacyMode = false
         model.setLanguageModel(.onDevice, for: .chat)
         #expect(model.chatSessionKey.model == .onDevice)
         #expect(model.chatSessionKey != rekeyed)

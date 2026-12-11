@@ -10,7 +10,7 @@ extension AppModel {
 
     /// The entries dictation runs, in list order; none while the dictation switch is off.
     var dictationWordRules: [FindReplaceRule] {
-        dictationCorrectionsEnabled ? wordRules.filter(\.appliesTo.includesDictation) : []
+        settings.dictationCorrectionsEnabled ? wordRules.filter(\.appliesTo.includesDictation) : []
     }
 
     func loadWordRules() {
@@ -34,7 +34,7 @@ extension AppModel {
         writeJSON(moved.rules, for: .wordRules)
         if moved.correctionsEnabled != defaults.bool(.dictationCorrectionsEnabled) {
             defaults.set(moved.correctionsEnabled, for: .dictationCorrectionsEnabled)
-            dictationCorrectionsEnabled = moved.correctionsEnabled
+            settings.dictationCorrectionsEnabled = moved.correctionsEnabled
         }
         defaults.set(true, forKey: Self.wordRulesMigratedKey)
     }

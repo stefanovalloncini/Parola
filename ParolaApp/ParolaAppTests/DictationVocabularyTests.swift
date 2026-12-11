@@ -33,14 +33,14 @@ struct DictationVocabularyTests {
         let parakeet = makeModel("nvidia_parakeet-tdt-0.6b-v3")
         #expect(parakeet.dictationPipelineConfiguration().initialPrompt == "Marco")
         let off = makeModel("openai_whisper-large-v3_turbo")
-        off.dictationCorrectionsEnabled = false
+        off.settings.dictationCorrectionsEnabled = false
         #expect(off.dictationPipelineConfiguration().initialPrompt == "Marco")
     }
 
     @Test("names from the field around the cursor follow the vocabulary, and only while the switch is on")
     func fieldWordsReachThePress() async {
         let model = makeModel("openai_whisper-large-v3_turbo")
-        model.dictationCorrectionsEnabled = false
+        model.settings.dictationCorrectionsEnabled = false
         model.fieldTextSource = FieldSource(field: DictationFieldText(before: "Lunch with Giulia and marco at ", after: ""))
         #expect(await model.pressedPipelineOnChosenInput().initialPrompt == "Marco, Giulia")
         model.dictationContextField = false

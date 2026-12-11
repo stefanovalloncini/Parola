@@ -8,15 +8,15 @@ struct LiveCaptionsPane: View {
     @AppStorage(SettingKey.liveCaptionsFontSize.rawValue, store: DefaultsStore.current) private var fontSize: Double = SettingKey.liveCaptionsFontSize.defaultDouble
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         SettingsForm {
             Section {
                 SettingRow("Listen to",
                            description: "Pick an app to caption only its sound.") {
-                    Picker("", selection: $model.liveCaptionsSourceRaw) {
+                    Picker("", selection: $settings.liveCaptionsSourceRaw) {
                         Text("Microphone").tag("microphone")
                         Text("System Audio").tag("systemAudio")
-                        let choices = model.captionApps.choices(saved: model.liveCaptionsSourceRaw)
+                        let choices = model.captionApps.choices(saved: model.settings.liveCaptionsSourceRaw)
                         if !choices.isEmpty { Divider() }
                         ForEach(choices) { Text(verbatim: $0.title).tag($0.setting) }
                     }

@@ -7,14 +7,14 @@ struct LiveTextModelRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         SettingRow("Live text model", descriptionVerbatim: description) {
-            Picker("", selection: $model.liveTextModelRaw) {
+            Picker("", selection: $settings.liveTextModelRaw) {
                 Text("Automatic (\(AppModel.modelLabel(model.liveTextChoice.model)))").tag("")
                 Divider()
                 ForEach(choices) { Text(verbatim: $0.displayName).tag($0.id) }
-                if !model.liveTextModelRaw.isEmpty, !choices.contains(where: { $0.id == model.liveTextModelRaw }) {
-                    Text(verbatim: AppModel.modelLabel(model.liveTextModelRaw)).tag(model.liveTextModelRaw)
+                if !model.settings.liveTextModelRaw.isEmpty, !choices.contains(where: { $0.id == model.settings.liveTextModelRaw }) {
+                    Text(verbatim: AppModel.modelLabel(model.settings.liveTextModelRaw)).tag(model.settings.liveTextModelRaw)
                 }
             }
             .labelsHidden()

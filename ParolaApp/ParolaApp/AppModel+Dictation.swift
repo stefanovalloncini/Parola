@@ -630,7 +630,7 @@ extension AppModel {
         let residency = modelResidency
         let model = ModelCatalog.dictationModel(picked: dictationPickedModel, language: language, isInstalled: { residency.isInstalled($0) }).model
         let takesPrompt = ModelCatalog.staticCapabilities(forID: model)?.supportsInitialPrompt == true
-        guard takesPrompt, dictationCorrectionsEnabled || !fieldWords.isEmpty else {
+        guard takesPrompt, settings.dictationCorrectionsEnabled || !fieldWords.isEmpty else {
             return initialPrompt.isEmpty ? nil : initialPrompt
         }
         return FindReplaceRule.vocabularyPrompt(vocabulary: initialPrompt, rules: dictationWordRules, words: fieldWords)
