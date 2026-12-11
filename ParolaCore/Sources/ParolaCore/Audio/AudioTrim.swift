@@ -8,6 +8,8 @@ public enum TrimRefusal: Error, Equatable, Sendable {
     /// The audio is a link or something else that isn't a plain file.
     case notAFile
     case video
+    /// More than one audio track, or one muxed with others: the render reads only the first.
+    case severalTracks
     case handPickedTrack
     case skippedAudio
     /// A format only ffmpeg reads, or a part that won't decode.
@@ -132,7 +134,7 @@ public enum AudioTrim {
             throw FileManager.default.fileExists(atPath: media.path) ? TrimRefusal.notAFile : TrimRefusal.noAudio
         }
         guard let stamp = AudioStamp(of: media) else { throw TrimRefusal.noAudio }
-        if await hasVideo(media) { throw TrimRefusal.video }
+        try await requireOneAudioTrack(media)
         let expected = duration.flatMap { $0 > 0 ? $0 : nil } ?? transcript.durationSeconds
         let spoken = transcript.segments.map { max($0.start, $0.end) }.max() ?? 0
         return try await offActorThrowingIO(qos: .utility) {
@@ -158,9 +160,21 @@ public enum AudioTrim {
         return Source(url: media, frames: frames, sampleRate: rate, channels: channels, output: output, stamp: stamp)
     }
 
-    private static func hasVideo(_ media: URL) async -> Bool {
-        let tracks = try? await AVURLAsset(url: media).loadTracks(withMediaType: .video)
-        return tracks?.isEmpty == false
+    /// The render reads one track, the first, so a file holding anything else is refused; one whose tracks won't load too.
+    private static func requireOneAudioTrack(_ media: URL) async throws {
+        let asset = AVURLAsset(url: media)
+        let video: [AVAssetTrack]
+        let muxed: [AVAssetTrack]
+        let audio: [AVAssetTrack]
+        do {
+            video = try await asset.loadTracks(withMediaType: .video)
+            muxed = try await asset.loadTracks(withMediaType: .muxed)
+            audio = try await asset.loadTracks(withMediaType: .audio)
+        } catch {
+            throw TrimRefusal.unreadable
+        }
+        guard video.isEmpty else { throw TrimRefusal.video }
+        guard muxed.isEmpty, audio.count == 1 else { throw TrimRefusal.severalTracks }
     }
 
     private static func output(for format: AVAudioFormat, url: URL, stamp: AudioStamp, headerFrames: Int) throws -> Output {

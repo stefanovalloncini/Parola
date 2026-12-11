@@ -263,3 +263,33 @@ struct AudioTrimTests {
         }
     }
 }
+
+extension AudioTrimTests {
+    /// The same ten seconds twice, as two audio tracks of one QuickTime file.
+    private func twoTrackFile() async throws -> URL {
+        let wav = try clickFile(named: "voice.wav", settings: Self.float32Mono)
+        let source = AVURLAsset(url: wav)
+        let track = try #require(try await source.loadTracks(withMediaType: .audio).first)
+        let duration = try await source.load(.duration)
+        let composition = AVMutableComposition()
+        for _ in 0..<2 {
+            let added = try #require(composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid))
+            try added.insertTimeRange(CMTimeRange(start: .zero, duration: duration), of: track, at: .zero)
+        }
+        let out = folder.appendingPathComponent("two-tracks.mov")
+        let session = try #require(AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough))
+        try await session.export(to: out, as: .mov)
+        return out
+    }
+
+    @Test("a file with two audio tracks is refused: the render would keep only one of them")
+    func severalTracks() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = try await twoTrackFile()
+        #expect(try await AVURLAsset(url: url).loadTracks(withMediaType: .audio).count == 2)
+
+        await #expect(throws: TrimRefusal.severalTracks) {
+            _ = try await AudioTrim.check(media: url, transcript: Self.transcript(), duration: 10)
+        }
+    }
+}
