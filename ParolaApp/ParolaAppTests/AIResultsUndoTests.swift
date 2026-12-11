@@ -94,6 +94,19 @@ struct AIResultsUndoTests {
         #expect(restored)
     }
 
+    @Test("an undo refused while a trim holds the entry spends its step and leaves no Redo behind")
+    func refusedUndoRegistersNoRedo() async throws {
+        let id = try await open(Self.seed())
+        model.clearSmartChapters()
+        model.entryTrims.swapping[id] = ContentStamp(nil)
+
+        undo.undo()
+        model.entryTrims.swapping[id] = nil
+
+        #expect(!undo.canRedo)
+        #expect(model.smartChapters.isEmpty)
+    }
+
     @Test("undo writes back only what it restores, not results another run saved meanwhile")
     func undoWritesOnlyWhatItRestores() async throws {
         let id = try await open(Self.seed())
