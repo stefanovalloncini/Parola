@@ -7,9 +7,11 @@ When you add a user-visible feature, follow these steps.
 A feature keeps its state and its actions in a type of its own: a `@MainActor @Observable final class` in the feature's folder, or a struct or an actor where that fits better. `AppModel` holds one `let` reference to it and nothing else of the feature. Do not add a stored property to `AppModel` and do not add an `AppModel+X.swift` file; `AppModelGrowthGuardTests` fails when either number rises.
 
 - Keep the state `private` or `private(set)` wherever its callers allow.
-- Make an action that does work `async`, so a caller and a test can wait for it. A view that needs a plain button action keeps a thin wrapper.
-- Pass in what the feature needs from the rest of the app through its initializer. A test builds the feature with its own stand-ins; the feature never asks whether it runs under a test.
+- An action that starts work which must outlive its caller, or which another control can cancel, starts a task and returns it: `@discardableResult func update() -> Task<Void, Never>?`. A view calls it and ignores the result. A test or another caller waits with `await feature.update()?.value`. It returns `nil` when it starts nothing, for example because the same work is already running. The returned task ends after the work's last state change, and the feature lives until then. Cancelling the caller does not stop the work; cancelling the returned task does. Work that needs neither is a plain `async` function.
+- Pass in what the feature needs from the rest of the app through its initializer. A test builds the feature with its own stand-ins; the feature never asks whether it runs under a test. A feature with stand-ins for tests takes them as one value with the real ones as defaults, and builds itself from the app's bootstrap in one factory, as `ReadAloudEnvironment.make(for:)` does.
 - Mark a method `// @AutomationSkip` if it is intentionally not exposed to the agent, for example a helper exposed only for testing.
+
+`LinkToolsController` in `ParolaApp/ParolaApp/Links/` is the example to read, with `YtDlpUpdateTests`, which builds it alone.
 
 Older areas still live on `AppModel` and its extensions. They move out one at a time; until an area has moved, fix it where it is and add nothing new to it.
 
