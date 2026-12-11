@@ -26,7 +26,7 @@ extension AppModel {
     // MARK: - Whether it can run
 
     /// Why Trim Audio can't run on this entry now, or nil when it can. Playing is no reason: the trim stops it first.
-    func trimBlocker(for id: LibraryEntry.ID) -> String? {
+    func trimBlocker(for id: LibraryEntry.ID, holdingSwap: Bool = false) -> String? {
         guard let entry = libraryEntry(id: id) else {
             return deletedEntries.contains { $0.id == id }
                 ? String(localized: "This transcript is in Recently Deleted.")
@@ -34,7 +34,7 @@ extension AppModel {
         }
         if let deleted = entry.audioDeletedAt { return Self.audioDeletedNote(on: deleted) }
         guard Self.hasStoredAudio(entry) else { return String(localized: "This transcript came in without its audio.") }
-        return swapBlocker(for: id)
+        return swapBlocker(for: id, holdingSwap: holdingSwap)
     }
 
     /// Why the entry's content can't be swapped now: something still reads or writes it. `holdingSwap` leaves out the
@@ -112,19 +112,20 @@ extension AppModel {
     @discardableResult
     func trimAudio(of id: LibraryEntry.ID, removing ranges: [Range<Double>]) async throws -> LibraryStore.TrimOutcome {
         await awaitTrimSettling()
-        if selectedEntryID == id, !(await flushPendingTranscriptSave()) {
-            throw TrimNotDone(reason: String(localized: "Parola couldn't save your last change, so the recording wasn't trimmed."))
-        }
         if let reason = trimBlocker(for: id) { throw TrimNotDone(reason: reason) }
-        let position = selectedEntryID == id ? currentTimeSeconds : nil
-        stopShowing(id)
-        let stop = AudioTrim.Stop()
         entryTrims.swapping[id] = loadedContent(of: id) ?? ContentStamp(nil)
-        entryTrims.running[id] = EntryTrims.Running(stop: stop, progress: 0)
         defer {
             entryTrims.running[id] = nil
             entryTrims.swapping[id] = nil
         }
+        if selectedEntryID == id, !(await flushPendingTranscriptSave()) {
+            throw TrimNotDone(reason: String(localized: "Parola couldn't save your last change, so the recording wasn't trimmed."))
+        }
+        if let reason = trimBlocker(for: id, holdingSwap: true) { throw TrimNotDone(reason: reason) }
+        let position = selectedEntryID == id ? currentTimeSeconds : nil
+        stopShowing(id)
+        let stop = AudioTrim.Stop()
+        entryTrims.running[id] = EntryTrims.Running(stop: stop, progress: 0)
         let outcome: LibraryStore.TrimOutcome
         do {
             outcome = try await library.trim(

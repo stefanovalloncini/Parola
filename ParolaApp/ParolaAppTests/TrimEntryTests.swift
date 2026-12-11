@@ -388,3 +388,20 @@ extension TrimEntryTests {
         #expect(passed == [0.011, 0.5, 0.999, 1])
     }
 }
+
+extension TrimEntryTests {
+    @Test("the entry is locked for editing from the moment a trim is asked for, before the save that goes first")
+    func lockedBeforeThePreTrimSave() async throws {
+        let (model, _) = makeModel("early-lock")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        model.editSegment(id: 2, newText: "tre quattro cinque")
+
+        let trimming = Task { try await model.trimAudio(of: entry.id, removing: [2..<4]) }
+        await Task.yield()
+
+        #expect(model.transcriptEditLockReason != nil)
+        _ = try await trimming.value
+        #expect(model.transcript?.segments.last?.text == "tre quattro cinque")
+    }
+}
