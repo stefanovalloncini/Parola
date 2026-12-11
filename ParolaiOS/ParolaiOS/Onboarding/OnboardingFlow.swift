@@ -1,4 +1,5 @@
 import SwiftUI
+import ParolaCore
 
 struct OnboardingFlow: View {
     let onFinish: () -> Void
@@ -25,6 +26,7 @@ struct OnboardingFlow: View {
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: step)
         .cellularDownloadPrompt(model.downloadGate)
         .sensoryFeedback(.success, trigger: finishToken)
+        .onAppear(perform: showPreview)
     }
 
     /// Pages move only by Continue, Back and Skip: the model page's question and the microphone prompt can't be swiped past.
@@ -75,6 +77,21 @@ struct OnboardingFlow: View {
         finishToken &+= 1
         model.settings.onboardingComplete = true
         onFinish()
+    }
+
+    private func showPreview() {
+        #if DEBUG
+        let id = model.settings.modelName
+        switch OnboardingPreview.current {
+        case .downloading: firstRun.preview(.downloading(0.42), for: id)
+        case .downloaded: firstRun.preview(.finished, for: id)
+        case .downloadFailed:
+            let offline = ParolaError.modelDownloadFailed(id, underlying: FixedFailureText.downloadOffline)
+            firstRun.preview(.failed(FailureText.message(for: offline)), for: id)
+        case .downloadLater: firstRun.preview(.declined, for: id)
+        default: break
+        }
+        #endif
     }
 }
 

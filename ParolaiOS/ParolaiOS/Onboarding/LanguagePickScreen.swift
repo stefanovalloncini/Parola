@@ -40,6 +40,9 @@ struct LanguagePickScreen: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
+        .onAppear {
+            if OnboardingPreview.current == .languageList, isActive { showingFullList = true }
+        }
     }
 
     private func languageRow(_ language: String?) -> some View {

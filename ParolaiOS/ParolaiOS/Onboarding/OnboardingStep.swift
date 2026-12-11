@@ -33,3 +33,24 @@ enum OnboardingStep: Int, CaseIterable, Hashable, Identifiable {
     }
 }
 
+/// Debug builds only: opens a sheet or sets a state at launch that otherwise needs a tap or a download, for captures.
+enum OnboardingPreview: String {
+    case languageList = "languages"
+    case moreModels = "models"
+    case actionButton = "action"
+    case controlCenter = "control"
+    case lockScreen = "lock"
+    case downloading
+    case downloaded
+    case downloadFailed = "failed"
+    case downloadLater = "later"
+    case microphoneOff = "micoff"
+
+    static var current: OnboardingPreview? {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["PAROLA_ONBOARDING_PREVIEW"].flatMap(OnboardingPreview.init(rawValue:))
+        #else
+        nil
+        #endif
+    }
+}

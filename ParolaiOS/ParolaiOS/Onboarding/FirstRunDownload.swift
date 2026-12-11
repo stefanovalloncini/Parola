@@ -59,6 +59,14 @@ final class FirstRunDownload {
         DownloadCardState.make(selected: selected, modelID: modelID, phase: phase, isInstalled: isInstalled(selected))
     }
 
+    #if DEBUG
+    func preview(_ phase: Phase, for id: String) {
+        ticket &+= 1
+        modelID = id
+        self.phase = phase
+    }
+    #endif
+
     private func advance(to fraction: Double, ticket: Int) {
         guard ticket == self.ticket, case .downloading = phase else { return }
         phase = .downloading(fraction)

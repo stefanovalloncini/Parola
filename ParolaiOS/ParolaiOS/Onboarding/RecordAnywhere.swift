@@ -35,6 +35,17 @@ enum RecordAnywherePlace: String, Identifiable, CaseIterable {
         case .lockScreen: ["onboarding.done.anywhere.lock.1", "onboarding.done.anywhere.lock.2"]
         }
     }
+
+    #if DEBUG
+    init?(preview: OnboardingPreview?) {
+        switch preview {
+        case .actionButton: self = .actionButton
+        case .controlCenter: self = .controlCenter
+        case .lockScreen: self = .lockScreen
+        default: return nil
+        }
+    }
+    #endif
 }
 
 struct RecordAnywhereSheet: View {

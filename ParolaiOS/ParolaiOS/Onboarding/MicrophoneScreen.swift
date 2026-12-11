@@ -6,7 +6,7 @@ struct MicrophoneScreen: View {
     let onContinue: () -> Void
 
     @State private var requesting = false
-    @State private var showsSettingsNote = false
+    @State private var showsSettingsNote = OnboardingPreview.current == .microphoneOff
 
     var body: some View {
         OnboardingScreen(primaryTitle: "onboarding.cta.continue", primaryAction: { Task { await next() } }) {

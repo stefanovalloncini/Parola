@@ -28,6 +28,11 @@ struct DoneScreen: View {
             .onboardingEntrance(order: 2, isActive: isActive)
         }
         .sheet(item: $openPlace) { RecordAnywhereSheet(place: $0) }
+        .onAppear {
+            #if DEBUG
+            if isActive { openPlace = RecordAnywherePlace(preview: OnboardingPreview.current) }
+            #endif
+        }
     }
 
     private func retry() {
