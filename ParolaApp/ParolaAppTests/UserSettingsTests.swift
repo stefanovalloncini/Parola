@@ -176,4 +176,62 @@ struct UserSettingsTests {
         #expect(defaults.object(forKey: SettingKey.voiceRecognitionEnabled.rawValue) != nil)
         #expect(defaults.string(forKey: SettingKey.liveCaptionsTranslateTarget.rawValue) == "fr")
     }
+
+    @Test("a read takes each value stored under its key")
+    func readTakesStoredValues() throws {
+        let defaults = temporaryDefaults()
+        let labels = ["Intro", "Wrap-up"]
+        defaults.set(true, forKey: SettingKey.serifTranscript.rawValue)
+        defaults.set(120, forKey: SettingKey.maximumSegmentLength.rawValue)
+        defaults.set("dark", forKey: SettingKey.appTheme.rawValue)
+        defaults.set(try JSONEncoder().encode(labels), forKey: SettingKey.markerLabels.rawValue)
+        let settings = UserSettings(defaults: defaults)
+
+        settings.read()
+
+        #expect(settings.serifTranscript)
+        #expect(settings.maximumSegmentLength == 120)
+        #expect(settings.appTheme == "dark")
+        #expect(settings.markerLabels == labels)
+    }
+
+    @Test("a read-aloud rate off the list and a playback rate of 0 read as their defaults")
+    func readRestoresUnusableRates() {
+        let defaults = temporaryDefaults()
+        let settings = UserSettings(defaults: defaults)
+        settings.readAloudRate = 1.5
+        settings.playbackRate = 2
+        defaults.set(1.1, forKey: SettingKey.readAloudRate.rawValue)
+        defaults.set(0.0, forKey: SettingKey.playbackRate.rawValue)
+
+        settings.read()
+
+        #expect(settings.readAloudRate == SettingKey.readAloudRate.defaultDouble)
+        #expect(settings.playbackRate == SettingKey.playbackRate.defaultDouble)
+    }
+
+    @Test("a read reports a setting whose change reaches elsewhere")
+    func readReports() {
+        let defaults = temporaryDefaults()
+        let settings = UserSettings(defaults: defaults)
+        var reported: [UserSettings.Change] = []
+        settings.reportChanges { reported.append($0) }
+
+        settings.read()
+
+        let titleReports = reported.filter { $0 == .showAITitles }
+        #expect(titleReports.count == 1)
+    }
+
+    @Test("with no handler registered a read stores the values and nothing else happens")
+    func readWithoutHandlerIsHarmless() {
+        let defaults = temporaryDefaults()
+        defaults.set(!SettingKey.showAITitles.defaultBool, forKey: SettingKey.showAITitles.rawValue)
+        let settings = UserSettings(defaults: defaults)
+
+        settings.read()
+
+        #expect(settings.showAITitles == !SettingKey.showAITitles.defaultBool)
+        #expect(defaults.object(forKey: SettingKey.voiceRecognitionEnabled.rawValue) != nil)
+    }
 }
