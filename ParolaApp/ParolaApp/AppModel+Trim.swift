@@ -170,10 +170,15 @@ extension AppModel {
         landLibraryEntry(entry)
         libraryBundleSizes[id] = nil
         entryTrims.swaps &+= 1
-        let shown = selectedEntryID == id
-        if shown, let installed { installStoredTranscript(installed, keepingUndo: true) }
+        if selectedEntryID == id {
+            if let installed {
+                installStoredTranscript(installed, keepingUndo: true)
+            } else {
+                clearLoadedEntry()
+            }
+        }
         entryTrims.swapping[id] = nil
-        if shown {
+        if selectedEntryID == id {
             let audio = try? Self.storedAudioURL(of: entry)
             sourceFileURL = audio
             if let audio {

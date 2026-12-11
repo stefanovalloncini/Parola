@@ -530,3 +530,31 @@ extension LibraryStoreTrimTests {
         #expect(cached.document.transcript.segments.map(\.id) == [0, 1, 2])
     }
 }
+
+extension LibraryStoreTrimTests {
+    @Test("a trim or a restore whose entry can't be read back after the swap still answers with what it did")
+    func outcomeSurvivesAnUnreadableManifest() async throws {
+        let breaking = OSAllocatedUnfairLock<URL?>(initialState: nil)
+        let library = try library(LibraryStore.TestSeams(trimStep: { step in
+            guard step == .swapped, let manifest = breaking.withLock({ $0 }) else { return }
+            try Data("{".utf8).write(to: manifest)
+        }))
+        let entry = try await add(to: library)
+        let manifest = entry.bundleURL.appendingPathComponent("manifest.json")
+        breaking.withLock { $0 = manifest }
+
+        let trim = try await library.store.trim(entry.id, removing: [2..<4])
+
+        #expect(trim.entry.manifest.contentID != nil)
+        #expect(trim.entry.manifest.trimmed?.originalEntryID == trim.original.id)
+        #expect(trim.original.replacedBy?.kind == .beforeTrim)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(trim.entry.manifest).write(to: manifest)
+
+        let restore = try await library.store.restoreReplacedContent(of: entry.id, from: trim.original.id)
+
+        #expect(restore.entry.manifest.contentID != trim.entry.manifest.contentID)
+        #expect(restore.replaced.replacedBy?.kind == .afterTrim)
+    }
+}

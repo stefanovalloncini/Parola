@@ -119,8 +119,8 @@ extension LibraryStore {
             )
             cachedLoaded.remove(id)
             adoptFolderStamp(ifUnchangedFrom: stampBefore)
-            let entry = try recacheEntry(at: live)
-            let original = try recacheEntry(at: committed.original)
+            let entry = (try? recacheEntry(at: live)) ?? committed.entry
+            let original = (try? recacheEntry(at: committed.original)) ?? committed.originalEntry
             await indexEntry(entry, transcript: committed.transcript)
             return TrimOutcome(
                 entry: entry, original: original, plan: plan, transcript: committed.transcript,
@@ -139,6 +139,9 @@ extension LibraryStore {
         let transcript: Transcript
         let dropped: Set<Int>
         let droppedFlags: Int
+        /// What the two entries are once the swap is done, for when one can't be read back.
+        let entry: LibraryEntry
+        let originalEntry: LibraryEntry
     }
 
     /// Steps B1 to B6: nothing here suspends, so no other call on this store lands between reading the entry and swapping it.
@@ -215,9 +218,14 @@ extension LibraryStore {
         if (try? ParolaDocument.updateManifest(at: original) { $0.replacedBy?.committed = true }) != nil {
             try? fm.removeItem(at: scratch)
         }
+        var listedManifest = manifest
+        listedManifest.deletedAt = now
+        listedManifest.replacedBy = ReplacedContent(entryID: id, contentID: contentID, kind: .beforeTrim, committed: true)
         return CommittedTrim(
             original: original, transcript: transcript, dropped: result.dropped,
-            droppedFlags: (manifest.flags ?? []).count - (stamped.flags ?? []).count
+            droppedFlags: (manifest.flags ?? []).count - (stamped.flags ?? []).count,
+            entry: LibraryEntry(id: id, bundleURL: live, manifest: stamped),
+            originalEntry: LibraryEntry(id: name, bundleURL: original, manifest: listedManifest)
         )
     }
 
@@ -260,7 +268,7 @@ extension LibraryStore {
         let stampBefore = Self.folderStamp(of: libraryURL)
         var listed: URL?
         var swapped = false
-        let replaced: URL
+        let replaced: RestoreOutcome
         do {
             try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
             replaced = try commitRestore(id, copyID: copyID, scratch: scratch, at: now, listed: &listed, swapped: &swapped)
@@ -275,8 +283,8 @@ extension LibraryStore {
         removeFromCaches(id: copyID)
         cachedLoaded.remove(id)
         adoptFolderStamp(ifUnchangedFrom: stampBefore)
-        let entry = try recacheEntry(at: live)
-        let moved = try recacheEntry(at: replaced)
+        let entry = (try? recacheEntry(at: live)) ?? replaced.entry
+        let moved = (try? recacheEntry(at: replaced.replaced.bundleURL)) ?? replaced.replaced
         await deindexEntry(id: copyID)
         if let transcript = await transcriptForReindex(id, at: live) {
             await indexEntry(entry, transcript: transcript)
@@ -284,9 +292,10 @@ extension LibraryStore {
         return RestoreOutcome(entry: entry, replaced: moved)
     }
 
+    /// The outcome it hands back is what the two entries are once the swap is done, for when one can't be read back.
     private func commitRestore(
         _ id: LibraryEntry.ID, copyID: LibraryEntry.ID, scratch: URL, at now: Date, listed: inout URL?, swapped: inout Bool
-    ) throws -> URL {
+    ) throws -> RestoreOutcome {
         let fm = FileManager.default
         let live = bundle(id)
         let copy = bundle(copyID)
@@ -344,7 +353,13 @@ extension LibraryStore {
         if (try? ParolaDocument.updateManifest(at: moved) { $0.replacedBy?.committed = true }) != nil {
             try? fm.removeItem(at: scratch)
         }
-        return moved
+        var movedManifest = manifest
+        movedManifest.deletedAt = now
+        movedManifest.replacedBy = ReplacedContent(entryID: id, contentID: contentID, kind: link.kind.opposite, committed: true)
+        return RestoreOutcome(
+            entry: LibraryEntry(id: id, bundleURL: live, manifest: restored),
+            replaced: LibraryEntry(id: name, bundleURL: moved, manifest: movedManifest)
+        )
     }
 
     /// Settles what a trim or a restore cut short, for the owner at launch before anything else reads the library. A

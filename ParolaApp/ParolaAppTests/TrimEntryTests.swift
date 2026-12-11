@@ -224,3 +224,40 @@ extension TrimEntryTests {
         model.entryTrims.swapping[entry.id] = nil
     }
 }
+
+extension TrimEntryTests {
+    @Test("a restore whose transcript can't be read closes the transcript instead of leaving the old one editable")
+    func unreadableRestoreClosesTheTranscript() async throws {
+        let (model, _) = makeModel("unreadable-restore")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        let trim = try await model.trimAudio(of: entry.id, removing: [2..<4])
+        try Data("{".utf8).write(to: trim.original.bundleURL.appendingPathComponent("transcript.json"))
+
+        #expect(await model.restoreOriginal(of: entry.id))
+
+        #expect(model.selectedEntryID == nil)
+        #expect(model.transcript == nil)
+    }
+
+    @Test("a restore changes the row and the open transcript in the same step")
+    func restoreChangesRowAndTranscriptTogether() async throws {
+        let (model, _) = makeModel("row-and-transcript")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        _ = try await model.trimAudio(of: entry.id, removing: [2..<4])
+        let restoring = Task { await model.restoreOriginal(of: entry.id) }
+        var apart = 0
+        var steps = 0
+        while model.originalCopy(of: entry.id) != nil || model.entryTrims.isBusy(entry.id), steps < 20_000 {
+            let rowRestored = model.libraryEntry(id: entry.id)?.trimmed == nil
+            let shownRestored = model.transcript?.segments.count == 3
+            if rowRestored != shownRestored { apart += 1 }
+            steps += 1
+            await Task.yield()
+        }
+        #expect(await restoring.value)
+        #expect(apart == 0)
+        #expect(model.transcript?.segments.count == 3)
+    }
+}
