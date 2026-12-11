@@ -48,7 +48,7 @@ struct OnboardingFlow: View {
     private func screen(for page: OnboardingStep) -> some View {
         switch page {
         case .welcome:
-            WelcomeScreen(onContinue: { advance(from: .welcome) })
+            WelcomeScreen(isActive: step == .welcome, onContinue: { advance(from: .welcome) })
         case .language:
             LanguagePickScreen(isActive: step == .language, onContinue: { advance(from: .language) })
         case .model:

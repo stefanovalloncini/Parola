@@ -1,9 +1,11 @@
 import SwiftUI
 
 struct WelcomeScreen: View {
+    var isActive: Bool = true
     let onContinue: () -> Void
 
     @State private var titleShown = false
+    @AccessibilityFocusState private var titleFocused: Bool
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
@@ -16,6 +18,7 @@ struct WelcomeScreen: View {
                     .font(.system(size: isPad ? 72 : 56, weight: .bold))
                     .tracking(-1.5)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($titleFocused)
                 Text("onboarding.welcome.headline")
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -29,6 +32,9 @@ struct WelcomeScreen: View {
             Spacer(minLength: 24)
         }
         .onAppear { titleShown = true }
+        .onChange(of: isActive) { _, active in
+            if active { titleFocused = true }
+        }
     }
 
     private var promises: some View {

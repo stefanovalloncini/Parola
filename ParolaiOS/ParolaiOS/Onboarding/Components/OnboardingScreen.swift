@@ -103,6 +103,7 @@ struct OnboardingHeader: View {
 
     @Environment(\.onboardingIsWide) private var isWide
     @ScaledMetric(relativeTo: .largeTitle) private var wideHeadline: CGFloat = 46
+    @AccessibilityFocusState private var headlineFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: isWide ? 12 : 10) {
@@ -110,6 +111,7 @@ struct OnboardingHeader: View {
                 .font(isWide ? .system(size: wideHeadline, weight: .bold) : .largeTitle.bold())
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($headlineFocused)
                 .onboardingEntrance(order: 0, isActive: isActive)
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(lines.indices, id: \.self) { index in
@@ -122,6 +124,9 @@ struct OnboardingHeader: View {
             .onboardingEntrance(order: 1, isActive: isActive)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: isActive) { _, active in
+            if active { headlineFocused = true }
+        }
     }
 }
 
