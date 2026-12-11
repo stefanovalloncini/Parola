@@ -9,6 +9,11 @@ extension TestVideo {
         public struct Frame: Sendable, Equatable {
             public let number: Int
             public let seconds: Double
+
+            public init(number: Int, seconds: Double) {
+                self.number = number
+                self.seconds = seconds
+            }
         }
 
         public var videoTracks = 0

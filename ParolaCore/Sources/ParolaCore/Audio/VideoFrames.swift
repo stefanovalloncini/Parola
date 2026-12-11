@@ -76,6 +76,7 @@ public struct VideoFrames: Sendable, Equatable {
     }
 
     /// Reads the frame times of the first video track of the file at `url` from its sample table, without decoding.
+    @concurrent
     public static func load(_ url: URL) async throws -> VideoFrames? {
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { return nil }

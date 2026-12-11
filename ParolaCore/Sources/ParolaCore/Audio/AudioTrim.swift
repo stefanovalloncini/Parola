@@ -196,7 +196,7 @@ public enum AudioTrim {
 
     /// The render reads only the first audio track, so a file with more, or whose tracks won't load, is refused; a picture is checked by its own rules.
     private static func requireOneAudioTrack(_ media: URL) async throws -> VideoTrim.Source? {
-        let asset = AVURLAsset(url: media, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let asset = AVURLAsset(url: media)
         let video: [AVAssetTrack]
         let muxed: [AVAssetTrack]
         let audio: [AVAssetTrack]
@@ -281,7 +281,7 @@ public enum AudioTrim {
     }
 
     /// False at the end of the file. A file that stops decoding partway is unreadable, not short.
-    private static func read(_ file: AVAudioFile, into buffer: AVAudioPCMBuffer) throws -> Bool {
+    static func read(_ file: AVAudioFile, into buffer: AVAudioPCMBuffer) throws -> Bool {
         buffer.frameLength = 0
         do {
             try file.read(into: buffer, frameCount: buffer.frameCapacity)
@@ -322,26 +322,59 @@ public enum AudioTrim {
     private static func write(
         _ source: Source, removing removed: [Range<Int>], to target: URL, stop: Stop, progress: (Double) throws -> Void
     ) throws {
-        let file: AVAudioFile
+        let kept: KeptAudio
         let writer: AVAudioFile
         do {
-            file = try reader(for: source)
-            writer = try self.writer(for: source, reading: file, to: target)
+            kept = try KeptAudio(source, removing: removed)
+            writer = try self.writer(for: source, reading: kept.file, to: target)
         } catch let refusal as TrimRefusal {
             throw refusal
         } catch {
             throw TrimRefusal.unreadable
         }
-        let format = file.processingFormat
-        guard let chunk = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(chunkFrames)),
-              let kept = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(chunkFrames))
-        else { throw TrimRefusal.unreadable }
-        let joins = Self.joins(removing: removed, frames: source.frames)
-        let width = max(1, Int((fadeSeconds * source.sampleRate).rounded()))
-        var written = 0
-        var position = 0
-        var next = 0
-        while try read(file, into: chunk) {
+        while let buffer = try kept.next(stop: stop) {
+            if buffer.frameLength > 0 { try writer.write(from: buffer) }
+            try progress(kept.fraction)
+        }
+    }
+
+    /// Reads a recording's audio a chunk at a time and hands out what a trim keeps of each, faded at the middle joins.
+    final class KeptAudio {
+        let file: AVAudioFile
+        private let frames: Int
+        private let removed: [Range<Int>]
+        private let joins: [Int]
+        private let width: Int
+        private let chunk: AVAudioPCMBuffer
+        private let kept: AVAudioPCMBuffer
+        private(set) var written = 0
+        private var position = 0
+        private var next = 0
+
+        init(_ source: Source, removing removed: [Range<Int>]) throws {
+            file = try AudioTrim.reader(for: source)
+            let format = file.processingFormat
+            guard let chunk = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(chunkFrames)),
+                  let kept = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(chunkFrames))
+            else { throw TrimRefusal.unreadable }
+            self.chunk = chunk
+            self.kept = kept
+            self.removed = removed
+            frames = source.frames
+            joins = AudioTrim.joins(removing: removed, frames: source.frames)
+            width = max(1, Int((fadeSeconds * source.sampleRate).rounded()))
+        }
+
+        var format: AVAudioFormat { file.processingFormat }
+
+        var fraction: Double { min(1, Double(position) / Double(max(1, frames))) }
+
+        /// What the next chunk keeps, empty when all of it is cut, nil at the end; each call reuses the buffer the last one returned.
+        func next(stop: Stop) throws -> AVAudioPCMBuffer? {
+            guard try AudioTrim.read(file, into: chunk) else {
+                guard position == frames else { throw TrimRefusal.readsShort }
+                return nil
+            }
             if stop.isStopped { throw CancellationError() }
             let end = position + Int(chunk.frameLength)
             kept.frameLength = 0
@@ -353,21 +386,19 @@ public enum AudioTrim {
                     continue
                 }
                 let until = next < removed.count ? min(end, removed[next].lowerBound) : end
-                append(chunk, from: cursor - position, count: until - cursor, to: kept)
+                AudioTrim.append(chunk, from: cursor - position, count: until - cursor, to: kept)
                 cursor = until
             }
+            position = end
             if kept.frameLength > 0 {
-                fade(kept, from: written, joins: joins, width: width)
-                try writer.write(from: kept)
+                AudioTrim.fade(kept, from: written, joins: joins, width: width)
                 written += Int(kept.frameLength)
             }
-            position = end
-            try progress(min(1, Double(position) / Double(max(1, source.frames))))
+            return kept
         }
-        guard position == source.frames else { throw TrimRefusal.readsShort }
     }
 
-    private static func reader(for source: Source) throws -> AVAudioFile {
+    static func reader(for source: Source) throws -> AVAudioFile {
         let probe = try AVAudioFile(forReading: source.url)
         guard case .pcm = source.output, probe.fileFormat.commonFormat != .otherFormat else { return probe }
         return try AVAudioFile(
@@ -415,7 +446,7 @@ public enum AudioTrim {
     }
 
     /// Takes the gain down to nothing over `width` frames before each join and back up over `width` after it.
-    private static func fade(_ buffer: AVAudioPCMBuffer, from start: Int, joins: [Int], width: Int) {
+    static func fade(_ buffer: AVAudioPCMBuffer, from start: Int, joins: [Int], width: Int) {
         let count = Int(buffer.frameLength)
         for join in joins where join + width > start && join - width < start + count {
             for frame in max(start, join - width)..<min(start + count, join + width) {
@@ -450,7 +481,7 @@ public enum AudioTrim {
         }
     }
 
-    private static func append(_ source: AVAudioPCMBuffer, from start: Int, count: Int, to target: AVAudioPCMBuffer) {
+    static func append(_ source: AVAudioPCMBuffer, from start: Int, count: Int, to target: AVAudioPCMBuffer) {
         guard count > 0 else { return }
         let bytesPerFrame = Int(source.format.streamDescription.pointee.mBytesPerFrame)
         let from = UnsafeMutableAudioBufferListPointer(source.mutableAudioBufferList)

@@ -1,0 +1,205 @@
+import AVFoundation
+import Foundation
+import os
+import ParolaTestSupport
+import Testing
+@testable import ParolaCore
+
+@Suite("Cutting video files")
+struct VideoTrimTests {
+    private let folder: URL = {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-video-trim-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }()
+
+    private struct Cut {
+        let source: AudioTrim.Source
+        let video: VideoTrim.Source
+        let plan: TrimPlan
+        let rendered: AudioTrim.Rendered
+        let readout: TestVideo.Readout
+    }
+
+    private static func transcript(seconds: Double) -> Transcript {
+        Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0.2, end: seconds - 0.2, text: "ciao")],
+            language: "it", modelName: "m", durationSeconds: seconds
+        )
+    }
+
+    private func source(_ name: String, _ spec: TestVideo.Spec) async throws -> AudioTrim.Source {
+        let url = folder.appendingPathComponent(name)
+        try await TestVideo.write(spec, to: url)
+        return try await AudioTrim.check(media: url, transcript: Self.transcript(seconds: spec.seconds), duration: spec.seconds)
+    }
+
+    private func plan(_ source: AudioTrim.Source, removing ranges: [Range<Double>]) throws -> TrimPlan {
+        let video = try #require(source.video)
+        let snapped = video.frames.snap(ranges, length: video.frames.seconds(video.frames.end))
+        return try #require(TrimPlan(removing: snapped, duration: source.seconds, sampleRate: source.sampleRate))
+    }
+
+    private func cut(_ name: String, _ spec: TestVideo.Spec, removing ranges: [Range<Double>]) async throws -> Cut {
+        let source = try await source(name, spec)
+        let video = try #require(source.video)
+        let plan = try plan(source, removing: ranges)
+        let out = folder.appendingPathComponent("out-\(name)", isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let rendered = try await VideoTrim.render(source, plan: plan, into: out)
+        return Cut(source: source, video: video, plan: plan, rendered: rendered, readout: try await TestVideo.read(rendered.url))
+    }
+
+    /// The frames the plan keeps, by number, and where each should be shown.
+    private func expected(_ cut: Cut) -> [TestVideo.Readout.Frame] {
+        let frames = cut.video.frames
+        var out: [TestVideo.Readout.Frame] = []
+        for (index, start) in frames.starts.enumerated() {
+            let seconds = frames.seconds(start)
+            guard case .kept(let time) = cut.plan.position(of: seconds) else { continue }
+            out.append(TestVideo.Readout.Frame(number: index, seconds: time))
+        }
+        return out
+    }
+
+    private func expectExact(_ cut: Cut, _ label: String) {
+        let wanted = expected(cut)
+        let shown = cut.readout.frames
+        #expect(cut.readout.storedFrames == shown.count, "\(label): hidden samples")
+        #expect(shown.map(\.number) == wanted.map(\.number), "\(label): frame numbers")
+        let offsets = zip(shown, wanted).map { abs($0.seconds - $1.seconds) }
+        #expect((offsets.max() ?? 0) < 1e-4, "\(label): frame times")
+        let clicks = TestVideo.clickTimes(until: cut.source.seconds).compactMap { time -> Double? in
+            guard case .kept(let mapped) = cut.plan.position(of: time) else { return nil }
+            return mapped
+        }
+        #expect(cut.readout.clicks.count == clicks.count, "\(label): clicks")
+        let drift = zip(cut.readout.clicks, clicks).map { abs($0 - $1) }
+        #expect((drift.max() ?? 0) < 1e-3, "\(label): click times")
+    }
+
+    @Test("every kept frame shows its own number at the time the plan gives it, and every click lands where the plan puts it")
+    func framesAndClicksLandExactly() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let ranges: [Range<Double>] = [0..<0.4, 1.0..<1.25, 2.31..<2.67, 3.5..<4]
+        let h264 = try await cut("talk.mp4", TestVideo.Spec(seconds: 4), removing: ranges)
+        expectExact(h264, "H.264 .mp4")
+        #expect(h264.rendered.url.lastPathComponent == "audio.mp4")
+        #expect(h264.readout.frames.first?.number == 12)
+        var spec = TestVideo.Spec(seconds: 4)
+        spec.codec = .hevc
+        let hevc = try await cut("phone.mov", spec, removing: ranges)
+        expectExact(hevc, "HEVC .mov")
+        let format = try await AVURLAsset(url: hevc.rendered.url).loadTracks(withMediaType: .video).first?.load(.formatDescriptions).first
+        #expect(format.map(CMFormatDescriptionGetMediaSubType) == kCMVideoCodecType_HEVC)
+        #expect(abs(hevc.rendered.seconds - hevc.plan.keptDuration) < 1e-3)
+    }
+
+    @Test("at 29.97 frames a second the cuts land on frames exactly")
+    func ntsc() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let cut = try await cut("ntsc.mp4", .ntsc(seconds: 4), removing: [1.0..<2.0, 3.0..<4.1])
+        expectExact(cut, "29.97")
+        let first = try #require(cut.plan.removed.first)
+        #expect(abs(first.lowerBound - 1.001) < 1e-9 && abs(first.upperBound - 2.002) < 1e-9)
+    }
+
+    @Test("irregular frame times keep their rhythm")
+    func irregularFrameTimes() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let ticks: [Int64] = [0, 20, 40, 80, 100, 160, 180, 200, 260, 280, 300, 320, 400, 420, 440, 460, 480, 500, 520, 560, 600,
+                              620, 640, 700, 720, 740, 760, 800, 820, 840, 900, 920]
+        let cut = try await cut("screen.mov", .times(ticks, timescale: 600), removing: [0.3..<0.5, 1.0..<1.2])
+        expectExact(cut, "irregular")
+        let gaps = zip(cut.readout.frames, cut.readout.frames.dropFirst()).map { Int((($1.seconds - $0.seconds) * 600).rounded()) }
+        #expect(Array(gaps.prefix(8)) == [20, 20, 40, 20, 60, 20, 20, 80])
+    }
+
+    @Test("10-bit HLG HEVC comes out 10-bit with its colour tags")
+    func hdrKeepsDepthAndTags() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var spec = TestVideo.Spec(seconds: 2)
+        spec.codec = .hevc10HLG
+        let cut = try await cut("hdr.mov", spec, removing: [0.5..<1.0])
+        expectExact(cut, "HLG")
+        let track = try #require(try await AVURLAsset(url: cut.rendered.url).loadTracks(withMediaType: .video).first)
+        let format = try #require(try await track.load(.formatDescriptions).first)
+        let extensions = CMFormatDescriptionGetExtensions(format) as? [String: Any] ?? [:]
+        #expect(extensions[kCMFormatDescriptionExtension_BitsPerComponent as String] as? Int == 10)
+        #expect(extensions[kCMFormatDescriptionExtension_TransferFunction as String] as? String == AVVideoTransferFunction_ITU_R_2100_HLG)
+        #expect(extensions[kCMFormatDescriptionExtension_ColorPrimaries as String] as? String == AVVideoColorPrimaries_ITU_R_2020)
+    }
+
+    @Test("the transform and the file's metadata are kept")
+    func transformAndMetadata() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var spec = TestVideo.Spec(seconds: 2)
+        spec.transform = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 180, ty: 0)
+        spec.title = "Riunione"
+        let cut = try await cut("portrait.m4v", spec, removing: [0.5..<1.0])
+        let asset = AVURLAsset(url: cut.rendered.url)
+        let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        #expect(try await track.load(.preferredTransform) == spec.transform)
+        let titles = AVMetadataItem.metadataItems(from: try await asset.load(.metadata), filteredByIdentifier: .commonIdentifierTitle)
+        let title = try await titles.first?.load(.stringValue)
+        #expect(title == "Riunione")
+    }
+
+    @Test("a timecode moves on by the frames cut from the start, and goes when a cut is in the middle")
+    func timecode() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var spec = TestVideo.Spec(seconds: 3)
+        spec.timecodeStart = 108_000
+        let ends = try await cut("camera.mov", spec, removing: [0..<1.0, 2.5..<3])
+        #expect(await MediaTimecode.start(of: ends.rendered.url) == 3_601)
+        let middle = try await cut("camera-middle.mov", spec, removing: [1.0..<1.5])
+        #expect(await MediaTimecode.start(of: middle.rendered.url) == nil)
+    }
+
+    @Test("a stop during the render ends it and leaves nothing in the folder")
+    func stopLeavesNothing() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let source = try await source("long.mp4", TestVideo.Spec(seconds: 4))
+        let plan = try plan(source, removing: [1.0..<2.0])
+        let out = folder.appendingPathComponent("out", isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let stop = AudioTrim.Stop()
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await VideoTrim.render(source, plan: plan, into: out, stop: stop) { fraction in
+                if fraction >= 0.5 { stop.stop() }
+            }
+        }
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: out.path).isEmpty)
+    }
+
+    @Test("a frame that won't decode stops the render with nothing left behind")
+    func damagedFrameIsRefused() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("damaged.mp4")
+        try await TestVideo.write(TestVideo.Spec(seconds: 4), to: url)
+        try await TestVideo.damageFrame(in: url, from: 45)
+        let source = try await AudioTrim.check(media: url, transcript: Self.transcript(seconds: 4), duration: 4)
+        let plan = try plan(source, removing: [0.5..<1.0])
+        let out = folder.appendingPathComponent("out", isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+
+        await #expect(throws: TrimRefusal.unreadablePicture) { _ = try await VideoTrim.render(source, plan: plan, into: out) }
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: out.path).isEmpty)
+    }
+
+    @Test("a plan whose bounds aren't on frames is refused, so the picture can't part from the sound")
+    func unsnappedPlanIsRefused() throws {
+        let frames = VideoFrames(timescale: 3_000, starts: (0..<90).map { Int64($0 * 100) }, end: 9_000)
+        let off = try #require(TrimPlan(removing: [1.01..<2.0], duration: 3, sampleRate: 48_000))
+        #expect(throws: TrimRefusal.wrongLength) { _ = try VideoTrim.cuts(of: frames, plan: off) }
+        let on = try #require(TrimPlan(removing: frames.snap([1.01..<2.0], length: 3), duration: 3, sampleRate: 48_000))
+        let cuts = try VideoTrim.cuts(of: frames, plan: on)
+        #expect(cuts.count == 60)
+        #expect(cuts.parts == [0..<3_000, 6_000..<9_000])
+        #expect(cuts.starts[30] == 3_000)
+        #expect(cuts.end == 6_000)
+    }
+}
