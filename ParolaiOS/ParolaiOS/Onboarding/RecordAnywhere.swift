@@ -52,6 +52,7 @@ struct RecordAnywhereSheet: View {
     let place: RecordAnywherePlace
 
     @Environment(\.dismiss) private var dismiss
+    @ScaledMetric(relativeTo: .subheadline) private var badge: CGFloat = 28
 
     var body: some View {
         NavigationStack {
@@ -62,7 +63,7 @@ struct RecordAnywhereSheet: View {
                             Text(verbatim: "\(index + 1)")
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(DS.Color.accentInk)
-                                .frame(width: 28, height: 28)
+                                .frame(width: badge, height: badge)
                                 .background(Circle().fill(DS.Color.selectionWash))
                                 .accessibilityHidden(true)
                             Text(place.steps[index])
