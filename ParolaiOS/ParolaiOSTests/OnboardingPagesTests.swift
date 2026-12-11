@@ -98,6 +98,30 @@ struct OnboardingPagesTests {
         #expect(cards(selected: "apple-speech-analyzer", firstRunPick: "apple-speech-analyzer") == [tiny, turbo])
     }
 
+    @Test("an English-only pick sets English, and the next pick puts back the language chosen before")
+    func englishOnlyRoundTrip() {
+        var hold = OnboardingModelChoices.LanguageHold()
+        hold.arrive(finding: "it")
+        #expect(hold.language(afterPicking: "openai_whisper-tiny.en", current: "it") == "en")
+        #expect(hold.language(afterPicking: tiny, current: "en") == "it")
+    }
+
+    @Test("leaving and coming back keeps the language found, unless it was changed on the page before")
+    func languageAcrossVisits() {
+        var hold = OnboardingModelChoices.LanguageHold()
+        hold.arrive(finding: "it")
+        #expect(hold.language(afterPicking: "openai_whisper-tiny.en", current: "it") == "en")
+        hold.arrive(finding: "en")
+        #expect(hold.language(afterPicking: tiny, current: "en") == "it")
+        hold.arrive(finding: "fr")
+        #expect(hold.language(afterPicking: "openai_whisper-tiny.en", current: "fr") == "en")
+        #expect(hold.language(afterPicking: base, current: "en") == "fr")
+        var automatic = OnboardingModelChoices.LanguageHold()
+        automatic.arrive(finding: nil)
+        #expect(automatic.language(afterPicking: "openai_whisper-tiny.en", current: nil) == "en")
+        #expect(automatic.language(afterPicking: tiny, current: "en") == nil)
+    }
+
     @Test("iPhone offers the Action Button, Control Center and the Lock Screen; iPad only Control Center")
     func recordAnywhereChips() {
         #expect(RecordAnywherePlace.places(for: .phone) == [.actionButton, .controlCenter, .lockScreen])
