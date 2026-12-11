@@ -35,13 +35,16 @@ struct OnboardingIconChip: View {
     let symbol: String
     var side: CGFloat = 36
 
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
+
     var body: some View {
+        let scaled = side * min(textScale, 1.5)
         Image(systemName: symbol)
-            .font(.system(size: side * 0.5, weight: .medium))
+            .font(.system(size: scaled * 0.5, weight: .medium))
             .foregroundStyle(DS.Color.accentInk)
-            .frame(width: side, height: side)
+            .frame(width: scaled, height: scaled)
             .background(
-                RoundedRectangle(cornerRadius: side * 0.28, style: .continuous)
+                RoundedRectangle(cornerRadius: scaled * 0.28, style: .continuous)
                     .fill(DS.Color.brand.opacity(0.14))
             )
             .accessibilityHidden(true)
