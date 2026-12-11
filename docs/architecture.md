@@ -20,7 +20,7 @@ Parola is one Swift package, `ParolaCore/`, and two apps that depend on it: the 
 
 WhisperKit (with SpeakerKit) and FluidAudio are pinned to exact versions. The other dependencies are swift-clocks and, for the CLI, swift-argument-parser.
 
-`Sources/ParolaCore/` is split by area: `Engine/`, `Transcription/`, `Models/`, `Audio/`, `Library/`, `Transcript/`, `Export/`, `LLM/`, `Delivery/`, `ReadAloud/`, `People/`, `Vocabulary/`, `LinkTools/`, `Intents/`, `Diagnostics/`, `Project/` and `Types/`.
+`Sources/ParolaCore/` is split by area: `Engine/`, `Transcription/`, `Models/`, `Audio/`, `Library/`, `Transcript/`, `Export/`, `LLM/`, `Translation/`, `Conversation/`, `Delivery/`, `ReadAloud/`, `People/`, `Vocabulary/`, `LinkTools/`, `Intents/`, `Diagnostics/`, `Project/` and `Types/`.
 
 ### Engines
 
@@ -68,7 +68,7 @@ Inside `ParolaApp/ParolaApp/`:
 | `Links/` | Link tools: `LinkToolsController` (finding, setting up and updating yt-dlp and Deno) and the Homebrew updater |
 | `Introduction/` | The first-run introduction |
 | `Windows/`, `Notifications/`, `AutoUpdate/` | Window management, system notifications, Sparkle |
-| `Resources/` | The asset catalog, the string catalogs (English and Italian), `Acknowledgements.txt`, the introduction's demo clips |
+| `Resources/` | The asset catalog, the string catalogs (English, Italian, Spanish, French and German), `Acknowledgements.txt`, the introduction's demo clips |
 
 ## The iPhone and iPad app
 

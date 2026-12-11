@@ -45,7 +45,7 @@ The first launch opens a short introduction where you pick the speech engine (Ap
 - Desktop widgets for the last transcript, a Record button and today's totals
 - Managed deployment: an MDM profile can switch whole features off ([docs/deployment.md](docs/deployment.md))
 
-The interface is in English and Italian.
+The interface is in English, Italian, Spanish, French and German.
 
 ## iPhone and iPad
 

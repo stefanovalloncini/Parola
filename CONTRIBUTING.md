@@ -19,7 +19,7 @@ Read [docs/architecture.md](docs/architecture.md) for how the package and the ap
 | A CLI subcommand | `ParolaCore/Sources/parola/Commands/` |
 | An MCP tool | `ParolaCore/Sources/ParolaMCP/` ([docs/mcp.md](docs/mcp.md)) |
 | A view | `ParolaApp/ParolaApp/Views/` |
-| App state and actions | `ParolaApp/ParolaApp/AppModel+<Area>.swift` |
+| App state and actions | The area's own type where it has one (`ParolaApp/ParolaApp/Settings/UserSettings.swift`, `ParolaApp/ParolaApp/Links/LinkToolsController.swift`), otherwise `ParolaApp/ParolaApp/AppModel+<Area>.swift`. A new feature gets its own type ([docs/adding-a-feature.md](docs/adding-a-feature.md)) |
 | A setting | `ParolaApp/ParolaApp/Settings/SettingKey.swift` |
 | A bridge command | `ParolaApp/ParolaApp/Bridge/Commands/` ([docs/test-bridge.md](docs/test-bridge.md)) |
 | The app's wording for a core error | `Shared/FailureText.swift` |
