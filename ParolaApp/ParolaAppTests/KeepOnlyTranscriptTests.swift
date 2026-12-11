@@ -306,6 +306,7 @@ struct KeepOnlyTranscriptTests {
         let entry = try await land(model, audio: audio, kind: .recording, source: .microphone)
         let scheduled = model.pendingAudioRemovals[entry.id] != nil
         let warning = model.nonFatalWarning
+        let warningTitle = model.nonFatalWarningTitleText
         await sweep(model, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
 
         if outcome == .written {
@@ -314,6 +315,7 @@ struct KeepOnlyTranscriptTests {
         } else {
             #expect(!scheduled)
             #expect(warning == AppModel.audioKeptForExportsNote(title: "Weekly sync"))
+            #expect(warningTitle == "Audio kept")
             #expect(audioFiles(in: entry) == ["audio.wav"])
         }
     }
@@ -339,11 +341,13 @@ struct KeepOnlyTranscriptTests {
         let entry = try await land(model, audio: audio)
         let scheduled = model.pendingAudioRemovals[entry.id] != nil
         let warning = model.nonFatalWarning
+        let warningTitle = model.nonFatalWarningTitleText
         try FileManager.default.removeItem(at: audio)
         await sweep(model, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
 
         #expect(!scheduled)
         #expect(warning == AppModel.audioKeptForExportsNote(title: "Weekly sync"))
+        #expect(warningTitle == "Audio kept")
         #expect(audioFiles(in: entry) == ["audio.m4a"])
     }
 
@@ -390,18 +394,18 @@ struct KeepOnlyTranscriptTests {
         silenced.skippedAudio = SkippedAudio(seconds: 42, places: 1)
         var guessed = words()
         guessed.languageDetection = .assumed("en")
+        var unsure = words()
+        unsure.hasUnsureTrack = true
 
         let heardNothing = try await land(model, audio: audio, transcript: Transcript(segments: [], language: "en", modelName: "stub"))
         let blank = try await land(model, audio: audio, transcript: words("   "))
         let readAsSilence = try await land(model, audio: audio, transcript: silenced)
-        var unsure = words()
-        unsure.hasUnsureTrack = true
         let languageGuessed = try await land(model, audio: audio, transcript: guessed)
+        let trackUnsure = try await land(model, audio: audio, transcript: unsure)
         let scheduled = model.pendingAudioRemovals
         await sweep(model, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
 
         #expect(scheduled.isEmpty)
-        let trackUnsure = try await land(model, audio: audio, transcript: unsure)
         for entry in [heardNothing, blank, readAsSilence, languageGuessed, trackUnsure] {
             #expect(audioFiles(in: entry) == ["audio.m4a"])
         }

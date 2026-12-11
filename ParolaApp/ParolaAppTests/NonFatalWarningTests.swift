@@ -42,4 +42,31 @@ struct NonFatalWarningTests {
         model.nonFatalWarning = "Something with no title of its own."
         #expect(model.nonFatalWarningTitleText == "Something went wrong")
     }
+
+    @Test("no production code raises a warning without a title: only warn(_:title:) sets one")
+    func everyWarningHasATitle() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("ParolaApp")
+        let walker = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+        var scanned = 0
+        var untitled: [String] = []
+        for case let url as URL in walker where url.pathExtension == "swift" {
+            scanned += 1
+            guard url.lastPathComponent != "NonFatalWarning.swift" else { continue }
+            let lines = try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() where line.contains("nonFatalWarning = ") && !line.contains("nonFatalWarning = nil") {
+                untitled.append("\(url.lastPathComponent):\(index + 1)")
+            }
+        }
+
+        #expect(scanned > 100)
+        #expect(untitled.isEmpty, Comment(rawValue: untitled.joined(separator: "\n")))
+    }
+
+    @Test("the note that Parola kept the audio is titled Audio kept")
+    func audioKeptNoteHasItsTitle() {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("warning-kept"))
+        model.warn("Parola kept the audio.", title: .audioKept)
+        #expect(model.nonFatalWarningTitleText == "Audio kept")
+    }
 }

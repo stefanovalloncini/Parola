@@ -101983,6 +101983,35 @@
         }
       }
     },
+    "Audio kept": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio behalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio conservado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio conservé"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio conservato"
+          }
+        }
+      }
+    },
     "%@ couldn't transcribe part %lld of %lld (HTTP %lld).": {
       "extractionState": "manual",
       "localizations": {

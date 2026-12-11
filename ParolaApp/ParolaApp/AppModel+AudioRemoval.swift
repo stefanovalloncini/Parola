@@ -122,7 +122,7 @@ extension AppModel {
         guard landing.mayRemoveAudio, removesTranscribedAudio, entriesLandedThisLaunch.contains(entry.id) else { return }
         guard exportsWrote else {
             keepAudio(of: entry.id)
-            nonFatalWarning = Self.audioKeptForExportsNote(title: LibraryEntryDisplay.title(for: entry))
+            warn(Self.audioKeptForExportsNote(title: LibraryEntryDisplay.title(for: entry)), title: .audioKept)
             return
         }
         // Another landing of this entry is still at its steps: it decides when it ends.
