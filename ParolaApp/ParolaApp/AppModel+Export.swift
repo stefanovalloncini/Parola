@@ -477,23 +477,19 @@ extension AppModel {
         }
     }
 
-    var subtitleCaptionLength: CaptionLength {
-        CaptionLength(rawValue: subtitleCaptionLengthRaw) ?? .none
-    }
-
     /// The spec the saved export settings describe for a format.
     func exportSpec(for format: ExportFormat, includeTimestamps: Bool? = nil) -> ExportSpec {
         var spec = ExportSpec.standard(for: format)
         switch format {
         case .txt:
-            spec.options.timestamps = includeTimestamps ?? txtExportTimestamps
+            spec.options.timestamps = includeTimestamps ?? settings.txtExportTimestamps
         case .md:
-            spec.options.timestamps = includeTimestamps ?? markdownTimestamps
+            spec.options.timestamps = includeTimestamps ?? settings.markdownTimestamps
         case .html:
             spec.options.timestamps = includeTimestamps ?? spec.options.timestamps
-            spec.options.htmlTheme = HtmlExportTheme(rawValue: htmlExportThemeRaw) ?? .light
+            spec.options.htmlTheme = HtmlExportTheme(rawValue: settings.htmlExportThemeRaw) ?? .light
         case .srt, .vtt:
-            spec.options.captionLength = subtitleCaptionLength
+            spec.options.captionLength = settings.subtitleCaptionLength
         default:
             break
         }

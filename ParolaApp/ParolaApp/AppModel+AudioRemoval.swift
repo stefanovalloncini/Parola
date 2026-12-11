@@ -75,7 +75,7 @@ extension AppModel {
     }
 
     var removingAudioQuestion: String {
-        let folder = autoExportRecording ? autoExportFolder.map { ($0.path as NSString).abbreviatingWithTildeInPath } : nil
+        let folder = settings.autoExportRecording ? settings.autoExportFolder.map { ($0.path as NSString).abbreviatingWithTildeInPath } : nil
         return Self.removingAudioQuestion(copiedTo: folder)
     }
 
@@ -106,7 +106,7 @@ extension AppModel {
 
     /// Rules that would write a landing's transcript into an Auto-Export folder that isn't chosen: `exportTranscript` skips them and returns nothing.
     func autoExportRulesNeedMissingFolder(_ landing: RunLanding) -> Bool {
-        guard autoExportFolder == nil, sidecarRoute(audioSource: landing.audioSource, source: landing.source) == .autoExportFolder else {
+        guard settings.autoExportFolder == nil, sidecarRoute(audioSource: landing.audioSource, source: landing.source) == .autoExportFolder else {
             return false
         }
         let planned = AutoExportEngine.plannedPresets(

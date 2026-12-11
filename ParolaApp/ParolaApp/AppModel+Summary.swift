@@ -12,7 +12,7 @@ extension AppModel {
     /// The one way a summary starts: it lands on `entryID` whatever is on screen by then (nil: an unsaved transcript).
     @discardableResult
     func summarise(entry entryID: LibraryEntry.ID?, transcript: Transcript, options: SummaryOptions? = nil) -> Task<Summary, any Error>? {
-        startSummary(for: entryID, transcript: transcript, options: options ?? summaryOptions, summarise: makeSummariser())
+        startSummary(for: entryID, transcript: transcript, options: options ?? settings.summaryOptions, summarise: makeSummariser())
     }
 
     private func startSummary(
@@ -41,7 +41,7 @@ extension AppModel {
 
     /// The autostart rule for a run that just landed: a transcript long enough gets a summary when the setting is on.
     func applyAutostartSummary(to entryID: LibraryEntry.ID, transcript: Transcript) {
-        guard autostartSummary, features.isEnabled(.ai),
+        guard settings.autostartSummary, features.isEnabled(.ai),
               transcript.textHasAtLeast(characters: CardMetadataService.minimumCharacters)
         else { return }
         summarise(entry: entryID, transcript: transcript)
@@ -108,7 +108,7 @@ extension AppModel {
         let run = aiJobs.running(.summary, for: entryID, as: Summary.self) ?? startSummary(
             for: entryID,
             transcript: transcript,
-            options: summaryOptions,
+            options: settings.summaryOptions,
             summarise: makeSummariser(for: digestTask)
         )
         guard let run else { throw CancellationError() }
@@ -123,8 +123,8 @@ extension AppModel {
     /// The bridge's write path for the saved options, so it goes through a seam like its four
     /// JSON-backed siblings; the options column binds to the property directly.
     func setSummaryOptions(_ options: SummaryOptions) {
-        guard options != summaryOptions else { return }
-        summaryOptions = options
+        guard options != settings.summaryOptions else { return }
+        settings.summaryOptions = options
     }
 
     func clearSummary() {
@@ -169,10 +169,10 @@ extension AppModel {
 
     /// A layout only shows on the Transcript pane, so picking one from Summary or Chat goes there too; Paragraphs hands Segments its selection.
     func showTranscriptLayout(_ layout: TranscriptDisplayMode) {
-        if transcriptDisplayMode == .transcript, layout == .segments {
+        if settings.transcriptDisplayMode == .transcript, layout == .segments {
             playback.noteLayoutSelection(selectedParagraphSegmentIDs, in: selectedEntryID)
         }
-        transcriptDisplayMode = layout
+        settings.transcriptDisplayMode = layout
         setTranscriptPaneMode(.transcript)
     }
 }

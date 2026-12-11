@@ -27,7 +27,7 @@ private struct SpaceRig {
     init(_ label: String, fullScreen: Bool = false) throws {
         audio = try tempWAV(label)
         let model = makeRecordingModel(label)
-        model.liveTranscriptKeepOnTop = false
+        model.settings.liveTranscriptKeepOnTop = false
         let space = SpaceStub()
         space.fullScreen = fullScreen
         panel = LiveTranscriptPanel(
@@ -113,7 +113,7 @@ struct LiveTranscriptSpaceTests {
 
         rig.model.showLiveTranscript()
         #expect(rig.model.liveTranscriptPinned)
-        #expect(!rig.model.liveTranscriptKeepOnTop)
+        #expect(!rig.model.settings.liveTranscriptKeepOnTop)
         #expect(rig.model.defaults.object(forKey: SettingKey.liveTranscriptKeepOnTop.rawValue) as? Bool == false)
         let pinned = await waitUntil { rig.panel.isShown && rig.model.liveTranscriptPanelShown && !rig.pill.isShown }
         #expect(pinned)
@@ -121,7 +121,7 @@ struct LiveTranscriptSpaceTests {
         rig.model.toggleLiveTranscriptPin()
         #expect(!rig.model.liveTranscriptPinned)
         #expect(rig.model.liveTranscriptTakePin == nil)
-        #expect(!rig.model.liveTranscriptKeepOnTop)
+        #expect(!rig.model.settings.liveTranscriptKeepOnTop)
         let unpinned = await waitUntil { !rig.panel.isShown && !rig.model.liveTranscriptPanelShown && rig.pill.isShown }
         #expect(unpinned)
 

@@ -23,27 +23,27 @@ struct SummaryOptionsSettingsTests {
     func summaryOptionsRoundTrips() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        #expect(model.summaryOptions == .default)
+        #expect(model.settings.summaryOptions == .default)
 
         var options = SummaryOptions.default
         options.bulletPoints = true
         options.outputLanguage = "it"
-        model.summaryOptions = options
+        model.settings.summaryOptions = options
 
         let reloaded = makeModel(defaults)
-        #expect(reloaded.summaryOptions == options)
+        #expect(reloaded.settings.summaryOptions == options)
     }
 
     @Test("autostartSummary defaults to false")
     func autostartSummaryDefaultsFalse() {
         let model = makeModel()
-        #expect(model.autostartSummary == false)
+        #expect(model.settings.autostartSummary == false)
     }
 
     @Test("autostart summarises exactly once when activating a long enough transcript")
     func autostartSummarisesOnActivate() async {
         let model = makeModel()
-        model.autostartSummary = true
+        model.settings.autostartSummary = true
         model.cardMetadataOperation = { _ in nil }
         let callCount = CallCounter()
         model.summariseOperation = { _, _ in
@@ -63,7 +63,7 @@ struct SummaryOptionsSettingsTests {
     @Test("autostart never runs when activate is false")
     func autostartSkipsWhenNotActivating() async {
         let model = makeModel()
-        model.autostartSummary = true
+        model.settings.autostartSummary = true
         model.cardMetadataOperation = { _ in nil }
         let callCount = CallCounter()
         model.summariseOperation = { _, _ in
@@ -110,7 +110,7 @@ struct SummaryOptionsSettingsTests {
     @Test("autostart starts when the entry lands, without waiting for its card")
     func autostartDoesNotWaitForTheCard() async {
         let model = makeModel()
-        model.autostartSummary = true
+        model.settings.autostartSummary = true
         let (release, releaser) = AsyncStream<Void>.makeStream()
         model.cardMetadataOperation = { _ in
             for await _ in release { break }
@@ -135,7 +135,7 @@ struct SummaryOptionsSettingsTests {
     @Test("autostart skips when the user moved on before the entry landed")
     func autostartSkipsOnNavigationAway() async {
         let model = makeModel()
-        model.autostartSummary = true
+        model.settings.autostartSummary = true
         model.cardMetadataOperation = { _ in nil }
         let callCount = CallCounter()
         model.summariseOperation = { _, _ in
@@ -160,7 +160,7 @@ struct SummaryOptionsSettingsTests {
         var options = SummaryOptions.default
         options.bulletPoints = true
         options.outputLanguage = "fr"
-        model.summaryOptions = options
+        model.settings.summaryOptions = options
         model.transcript = makeTranscript()
 
         let received = ReceivedOptions()

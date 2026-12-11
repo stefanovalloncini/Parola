@@ -111,7 +111,7 @@ struct MainWindowReporter: NSViewRepresentable {
 
         private func floatWindow() {
             guard let model, let window else { return }
-            let level: NSWindow.Level = model.mainWindowAlwaysOnTop ? .floating : .normal
+            let level: NSWindow.Level = model.settings.mainWindowAlwaysOnTop ? .floating : .normal
             if window.level != level { window.level = level }
         }
 

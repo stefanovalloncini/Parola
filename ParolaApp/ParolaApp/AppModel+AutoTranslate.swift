@@ -261,7 +261,7 @@ extension AppModel {
             case .besideSource(let url):
                 noteSidecarFailures(await ExportRunner.run(jobs, transcript: transcript), beside: url)
             case .autoExportFolder:
-                guard let folder = autoExportFolder, case .resolved(let url, _) = await Self.resolve(folder) else { return }
+                guard let folder = settings.autoExportFolder, case .resolved(let url, _) = await Self.resolve(folder) else { return }
                 let scoped = url.startAccessingSecurityScopedResource()
                 let results = await ExportRunner.run(jobs, transcript: transcript)
                 if scoped { url.stopAccessingSecurityScopedResource() }

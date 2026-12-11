@@ -26,7 +26,7 @@ struct EmptyLibraryHero: View {
     }
 
     var body: some View {
-        let source = Self.source(remembered: model.lastRecordSource, features: model.features)
+        let source = Self.source(remembered: model.settings.lastRecordSource, features: model.features)
         VStack(spacing: 0) {
             if let source {
                 recordButton(source)
@@ -78,8 +78,8 @@ struct EmptyLibraryHero: View {
     }
 
     private var sourcePicker: some View {
-        @Bindable var model = model
-        return Picker("Recording source", selection: $model.lastRecordSource) {
+        @Bindable var settings = model.settings
+        return Picker("Recording source", selection: $settings.lastRecordSource) {
             Text("Microphone").tag(AppModel.RecordSource.microphone)
             Text("System Audio").tag(AppModel.RecordSource.systemAudio)
         }

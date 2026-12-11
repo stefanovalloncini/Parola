@@ -26,7 +26,7 @@ final class ScratchpadController {
 
     var isOpen: Bool { panel != nil }
 
-    var keepsOnTop: Bool { model?.scratchpadKeepOnTop ?? true }
+    var keepsOnTop: Bool { model?.settings.scratchpadKeepOnTop ?? true }
 
     #if DEBUG
     var panelWindow: NSWindow? { panel }
@@ -41,7 +41,7 @@ final class ScratchpadController {
     }
 
     func toggleKeepOnTop() {
-        model?.scratchpadKeepOnTop.toggle()
+        model?.settings.scratchpadKeepOnTop.toggle()
         applyKeepOnTop()
     }
 

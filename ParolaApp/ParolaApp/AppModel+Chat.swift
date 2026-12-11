@@ -29,7 +29,7 @@ extension AppModel {
 
     /// The saved summary options with the given fields overridden, for a bridge caller that sends only what changed.
     func mergedSummaryOptions(overriding raw: [String: AutomationValue]) throws -> SummaryOptions {
-        guard let base = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(summaryOptions)) as? [String: Any] else {
+        guard let base = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(settings.summaryOptions)) as? [String: Any] else {
             throw AutomationError.invalidArgs(field: "options", reason: "could not encode the saved summary options")
         }
         var merged = base

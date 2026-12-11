@@ -20,7 +20,7 @@ extension AppModel {
             return
         }
         guard canEditTranscriptText else { return }
-        if transcriptDisplayMode != .transcript || transcriptPaneMode != .transcript { showTranscriptLayout(.transcript) }
+        if settings.transcriptDisplayMode != .transcript || transcriptPaneMode != .transcript { showTranscriptLayout(.transcript) }
         isEditingTranscriptText = true
     }
 

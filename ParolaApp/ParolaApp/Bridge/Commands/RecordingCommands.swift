@@ -256,7 +256,7 @@ extension ParolaAutomationServer {
                         "partial": .string(model.livePartialText),
                         "behind": .bool(model.recording?.liveBehind ?? false),
                         "panelShown": .bool(model.liveTranscriptPanelShown),
-                        "keepOnTop": .bool(model.liveTranscriptKeepOnTop),
+                        "keepOnTop": .bool(model.settings.liveTranscriptKeepOnTop),
                         "pinned": .bool(model.liveTranscriptPinned),
                         "desktopInFront": model.liveTranscriptDesktopInFront().map { .bool($0) } ?? .null,
                         "passes": .array(passes),

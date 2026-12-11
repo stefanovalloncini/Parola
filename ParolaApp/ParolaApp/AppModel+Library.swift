@@ -156,7 +156,7 @@ extension AppModel {
     /// A refresh runs on every library touch, most of which change nothing, and reassigning anyway repaints every reader.
     @discardableResult
     func setLibraryEntries(_ entries: [LibraryEntry]) -> Bool {
-        guard !Self.sameEntries(entries, libraryEntries, comparingLastOpened: librarySortOrder == .lastOpened) else { return false }
+        guard !Self.sameEntries(entries, libraryEntries, comparingLastOpened: settings.librarySortOrder == .lastOpened) else { return false }
         libraryEntries = entries
         return true
     }
@@ -188,7 +188,7 @@ extension AppModel {
         if let index = entries.firstIndex(where: { $0.id == entry.id }) {
             guard entries[index].manifest != entry.manifest else { return }
             entries[index] = entry
-            if librarySortOrder == .titleAZ || librarySortOrder == .titleZA {
+            if settings.librarySortOrder == .titleAZ || settings.librarySortOrder == .titleZA {
                 entries = sortedLibraryEntries(entries)
             }
             libraryEntries = entries
@@ -237,7 +237,7 @@ extension AppModel {
     }
 
     func sortedLibraryEntries(_ entries: [LibraryEntry]) -> [LibraryEntry] {
-        switch librarySortOrder {
+        switch settings.librarySortOrder {
         case .newest:
             return entries.sorted { $0.createdAt > $1.createdAt }
         case .oldest:

@@ -82,7 +82,7 @@ struct LibraryListLayoutTests {
     ) async -> Hosted {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("list-layout"))
         await model.libraryRefreshTask?.value
-        model.libraryGroupsByDate = groupsByDate
+        model.settings.libraryGroupsByDate = groupsByDate
         model.libraryEntries = entries
         model.route = .transcript
         let host = NSHostingView(rootView: AnyView(
@@ -153,10 +153,10 @@ struct LibraryListLayoutTests {
         let shelved = table.numberOfRows
         #expect(shelved == 1 + 5, "the page top with its shelf, then the five other entries: \(shelved)")
 
-        hosted.model.librarySortOrder = .oldest
+        hosted.model.settings.librarySortOrder = .oldest
         #expect(await settled(hosted) { table.numberOfRows == 1 + 8 }, "rows: \(table.numberOfRows)")
 
-        hosted.model.librarySortOrder = .newest
+        hosted.model.settings.librarySortOrder = .newest
         #expect(await settled(hosted) { table.numberOfRows == shelved }, "rows: \(table.numberOfRows)")
     }
 

@@ -108,7 +108,7 @@ struct ParolaApp: App {
                 .tint(DS.Color.accent)
                 .environment(model)
                 .serifTranscript(model.settings.serifTranscript)
-                .transcriptTextStep(model.transcriptTextSizeStep)
+                .transcriptTextStep(model.settings.transcriptTextSizeStep)
                 .environment(liveCaptions)
                 .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
                 .bindsEntryWindowOpening(to: model)
@@ -200,7 +200,7 @@ struct ParolaApp: App {
                 .tint(DS.Color.accent)
                 .environment(model)
                 .serifTranscript(model.settings.serifTranscript)
-                .transcriptTextStep(model.transcriptTextSizeStep)
+                .transcriptTextStep(model.settings.transcriptTextSizeStep)
                 .preferredColorScheme(model.settings.preferredColorScheme)
                 .bindsMainWindowOpening(to: model)
         }

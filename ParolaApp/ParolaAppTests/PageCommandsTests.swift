@@ -160,7 +160,7 @@ struct PageCommandsTests {
 
     @Test("View ▸ Sort By and Show set the library's own sort, grouping and date filter")
     func libraryListMenusDriveTheModel() {
-        model.librarySortOrder = .newest
+        model.settings.librarySortOrder = .newest
         let menus = PageListMenus.library(model)
         #expect(menus.sort.selected == LibrarySortOrder.newest.rawValue)
         #expect(menus.sort.options.map(\.id) == LibrarySortOrder.allCases.map(\.rawValue))
@@ -170,10 +170,10 @@ struct PageCommandsTests {
         menus.show?.choose(LibraryDateRangeFilter.week.rawValue)
         menus.groupsByDate?.wrappedValue = false
 
-        #expect(model.librarySortOrder == .oldest)
+        #expect(model.settings.librarySortOrder == .oldest)
         #expect(model.dateRangeFilter == .week)
-        #expect(!model.libraryGroupsByDate)
-        model.librarySortOrder = .titleAZ
+        #expect(!model.settings.libraryGroupsByDate)
+        model.settings.librarySortOrder = .titleAZ
         #expect(!PageListMenus.library(model).groupsByDateApplies)
     }
 
@@ -181,18 +181,18 @@ struct PageCommandsTests {
     func librarySortOrderPersists() {
         let defaults = temporaryDefaults()
         let first = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("sortorder"))
-        first.librarySortOrder = .longest
+        first.settings.librarySortOrder = .longest
 
         let relaunched = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("sortorder"))
-        #expect(relaunched.librarySortOrder == .longest)
+        #expect(relaunched.settings.librarySortOrder == .longest)
 
         defaults.set(LibrarySortOrder.titleAZ.rawValue, forKey: "librarySortOrder")
         relaunched.reloadSettings()
-        #expect(relaunched.librarySortOrder == .titleAZ)
+        #expect(relaunched.settings.librarySortOrder == .titleAZ)
 
         defaults.set("sideways", forKey: "librarySortOrder")
         relaunched.reloadSettings()
-        #expect(relaunched.librarySortOrder == .newest)
+        #expect(relaunched.settings.librarySortOrder == .newest)
     }
 
     @Test("Recently Deleted and the Queue hand their header's sort, and Recently Deleted its kind, to the View menu")

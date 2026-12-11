@@ -126,7 +126,7 @@ struct ModelPickerPopover: View {
                         PillPopoverSectionHeader(title: String(localized: "Pinned"))
                         row(for: pinned)
                             .contextMenu {
-                                Button("Unpin") { model.pinnedModel = "" }
+                                Button("Unpin") { model.settings.pinnedModel = "" }
                             }
                     }
                     ForEach(filtered, id: \.0) { category, variants in
@@ -134,10 +134,10 @@ struct ModelPickerPopover: View {
                         ForEach(variants, id: \.id) { variant in
                             row(for: variant)
                                 .contextMenu {
-                                    if model.pinnedModel == variant.id {
-                                        Button("Unpin") { model.pinnedModel = "" }
+                                    if model.settings.pinnedModel == variant.id {
+                                        Button("Unpin") { model.settings.pinnedModel = "" }
                                     } else {
-                                        Button("Pin to Top") { model.pinnedModel = variant.id }
+                                        Button("Pin to Top") { model.settings.pinnedModel = variant.id }
                                     }
                                 }
                         }
@@ -277,7 +277,7 @@ struct ModelPickerPopover: View {
     }
 
     private var pinnedVariant: ModelVariant? {
-        guard !model.pinnedModel.isEmpty, let pinned = ModelCatalog.variant(id: model.pinnedModel),
+        guard !model.settings.pinnedModel.isEmpty, let pinned = ModelCatalog.variant(id: model.settings.pinnedModel),
               ModelCatalog.isListed(pinned.id, installed: isInstalled(pinned), memory: model.physicalMemoryBytes)
         else { return nil }
         return pinned

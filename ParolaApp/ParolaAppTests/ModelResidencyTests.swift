@@ -819,14 +819,14 @@ struct ModelResidencyTests {
     func keepLoadedDefaultsToTenMinutes() {
         let defaults = temporaryDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("keep-loaded"))
-        #expect(model.modelKeepLoaded == .tenMinutes)
+        #expect(model.settings.modelKeepLoaded == .tenMinutes)
         #expect(ModelKeepLoaded.tenMinutes.idleTimeout == .seconds(600))
 
-        model.modelKeepLoaded = .untilQuit
+        model.settings.modelKeepLoaded = .untilQuit
         #expect(defaults.string(forKey: "modelKeepLoaded") == "untilQuit")
         defaults.set("thirtyMinutes", forKey: "modelKeepLoaded")
         model.reloadSettings()
-        #expect(model.modelKeepLoaded == .thirtyMinutes)
+        #expect(model.settings.modelKeepLoaded == .thirtyMinutes)
     }
 
     @Test("a choice reaches the transcription, dictation and live model caches alike",
@@ -834,7 +834,7 @@ struct ModelResidencyTests {
     func keepLoadedReachesEveryCache(_ choice: ModelKeepLoaded) async {
         let rig = makeRig()
 
-        rig.model.modelKeepLoaded = choice
+        rig.model.settings.modelKeepLoaded = choice
 
         let forwarded = await waitUntil { rig.streaming.idleTimeouts == [choice.idleTimeout] }
         #expect(forwarded)
@@ -850,21 +850,21 @@ struct ModelResidencyTests {
     func liveComputeDefaultsToNeuralEngine() {
         let defaults = temporaryDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("live-compute"))
-        #expect(model.liveComputeUnits == .neuralEngine)
+        #expect(model.settings.liveComputeUnits == .neuralEngine)
 
-        model.liveComputeUnits = .graphics
+        model.settings.liveComputeUnits = .graphics
         #expect(defaults.string(forKey: "liveComputeUnits") == "graphics")
         defaults.set("processor", forKey: "liveComputeUnits")
         model.reloadSettings()
-        #expect(model.liveComputeUnits == .processor)
+        #expect(model.settings.liveComputeUnits == .processor)
     }
 
     @Test("a choice reaches the live model cache, in the order it was made")
     func liveComputeReachesTheCache() async {
         let rig = makeRig()
 
-        rig.model.liveComputeUnits = .graphics
-        rig.model.liveComputeUnits = .processor
+        rig.model.settings.liveComputeUnits = .graphics
+        rig.model.settings.liveComputeUnits = .processor
 
         let forwarded = await waitUntil { rig.streaming.computeUnits == [.graphics, .processor] }
         #expect(forwarded)

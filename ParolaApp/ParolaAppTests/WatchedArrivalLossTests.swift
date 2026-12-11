@@ -813,7 +813,7 @@ extension TranscriberMockSuites {
                 let watchedLaneIsIdleWait = await waitUntil(timeoutMs: 20_000) { model.watchedLaneIsIdle }
                 #expect(watchedLaneIsIdleWait)
                 #expect(await model.library.list().count == 1)
-                #expect(!model.recentFiles.contains(file))
+                #expect(!model.settings.recentFiles.contains(file))
             }
         }
 

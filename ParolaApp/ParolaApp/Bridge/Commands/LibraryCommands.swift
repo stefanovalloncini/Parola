@@ -773,7 +773,7 @@ extension ParolaAutomationServer {
                 handler: { args, ctx in
                     let merged = try ctx.model.mergedSummaryOptions(overriding: try args.object("options"))
                     ctx.model.setSummaryOptions(merged)
-                    return .object(["summaryOptions": ParolaAutomationServer.encode(ctx.model.summaryOptions)])
+                    return .object(["summaryOptions": ParolaAutomationServer.encode(ctx.model.settings.summaryOptions)])
                 }
             ),
 

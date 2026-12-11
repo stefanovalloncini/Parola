@@ -87,18 +87,18 @@ struct BurnSubtitlesTests {
         let defaults = makeIsolatedDefaults()
         let model = makeModel(defaults: defaults)
 
-        model.burnFontSizeRaw = BurnFontSize.large.rawValue
-        model.burnTextColorRaw = BurnTextColor.yellow.rawValue
-        model.burnOutline = false
+        model.settings.burnFontSizeRaw = BurnFontSize.large.rawValue
+        model.settings.burnTextColorRaw = BurnTextColor.yellow.rawValue
+        model.settings.burnOutline = false
 
         #expect(defaults.string(forKey: "burnFontSize") == "large")
         #expect(defaults.string(forKey: "burnTextColor") == "yellow")
         #expect(defaults.bool(forKey: "burnOutline") == false)
 
         let fresh = makeModel(defaults: defaults)
-        #expect(fresh.burnFontSize == .large)
-        #expect(fresh.burnTextColor == .yellow)
-        #expect(fresh.burnOutline == false)
+        #expect(fresh.settings.burnFontSize == .large)
+        #expect(fresh.settings.burnTextColor == .yellow)
+        #expect(fresh.settings.burnOutline == false)
     }
 
     // MARK: - Flow

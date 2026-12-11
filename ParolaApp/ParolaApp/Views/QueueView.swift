@@ -222,7 +222,7 @@ struct QueueView: View {
         Menu {
             QueueFolderChoices(
                 model: model, current: .some(model.queueDefaultFolder),
-                choose: { model.queueSaveToFolder = $0 },
+                choose: { model.settings.queueSaveToFolder = $0 },
                 createFolder: { model.askForNewFolder(.queueDefault) }
             )
         } label: {

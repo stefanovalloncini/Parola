@@ -208,7 +208,7 @@ struct AutoExportTests {
     func unsetFolderSkipsWithOneNotice() async throws {
         let model = exportModel("autoexport-unset")
         model.autoExportRules = Self.txtEverywhere
-        #expect(model.autoExportFolder == nil)
+        #expect(model.settings.autoExportFolder == nil)
         #expect(model.defaults.object(forKey: "autoExportFolder") == nil)
 
         let take = model.runAutoExports(

@@ -281,7 +281,7 @@ struct KeepOnlyTranscriptTests {
         let clock = WallClock()
         let model = makeModel("export-\(outcome.rawValue)", clock: clock)
         model.settings.removesTranscribedAudio = true
-        model.autoExportRecording = true
+        model.settings.autoExportRecording = true
         let root = try makeFolder("export")
         defer {
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.appendingPathComponent("Exports").path)
@@ -768,9 +768,9 @@ struct KeepOnlyTranscriptTests {
         let withNothingChosen = model.removingAudioQuestion
         #expect(model.setAutoExportFolder(folder))
         let withRecordingsNotCopied = model.removingAudioQuestion
-        model.autoExportRecording = true
+        model.settings.autoExportRecording = true
         let copied = model.removingAudioQuestion
-        let chosen = try #require(model.autoExportFolder?.path)
+        let chosen = try #require(model.settings.autoExportFolder?.path)
 
         #expect(withNothingChosen == nowhere)
         #expect(withRecordingsNotCopied == nowhere)

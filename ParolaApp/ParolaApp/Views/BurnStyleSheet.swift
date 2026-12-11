@@ -17,10 +17,10 @@ struct BurnStyleSheet: View {
     }
 
     private var contentBody: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return VStack(alignment: .leading, spacing: DS.Spacing.regular) {
             optionRow("Font size") {
-                Picker("", selection: $model.burnFontSizeRaw) {
+                Picker("", selection: $settings.burnFontSizeRaw) {
                     ForEach(BurnFontSize.allCases) { size in
                         Text(size.displayName).tag(size.rawValue)
                     }
@@ -31,7 +31,7 @@ struct BurnStyleSheet: View {
             }
 
             optionRow("Text color") {
-                Picker("", selection: $model.burnTextColorRaw) {
+                Picker("", selection: $settings.burnTextColorRaw) {
                     ForEach(BurnTextColor.allCases) { color in
                         Text(color.displayName).tag(color.rawValue)
                     }
@@ -42,7 +42,7 @@ struct BurnStyleSheet: View {
             }
 
             optionRow("BurnStyle.Outline") {
-                Toggle("", isOn: $model.burnOutline)
+                Toggle("", isOn: $settings.burnOutline)
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .tint(DS.Color.accent)

@@ -248,7 +248,7 @@ struct TranscriptFormatItems: View {
             Toggle(isOn: model.translationSideBySideChecked) { Label("Show Translations Side by Side", systemImage: "rectangle.split.2x1") }
                 .disabled(!model.hasTranslation)
                 .axLeaf("Toolbar.Transcript.MenuItem.TranslationSideBySide")
-            Picker("Text Size", selection: $model.transcriptTextSizeStep) {
+            Picker("Text Size", selection: $settings.transcriptTextSizeStep) {
                 Text("Small").tag(TranscriptTextSize.small.step)
                 Text("Regular").tag(TranscriptTextSize.regular.step)
                 Text("Large").tag(TranscriptTextSize.large.step)
@@ -264,8 +264,8 @@ struct TranscriptFormatItems: View {
             Toggle(isOn: $model.favoritesOnly) { Label("Show Favorites Only", systemImage: "star") }
                 .disabled(!model.favoritesOnly && !model.selectedEntryHasFavorites)
                 .axLeaf("Toolbar.Transcript.MenuItem.FavoritesOnly")
-            Toggle(isOn: $model.showSubtitleQC) { Label("Subtitle Warnings", systemImage: "exclamationmark.triangle") }
-                .disabled(model.transcriptDisplayMode != .segments)
+            Toggle(isOn: $settings.showSubtitleQC) { Label("Subtitle Warnings", systemImage: "exclamationmark.triangle") }
+                .disabled(model.settings.transcriptDisplayMode != .segments)
                 .axLeaf("Toolbar.Transcript.MenuItem.SubtitleWarnings")
         }
         .menuIcons()
@@ -273,7 +273,7 @@ struct TranscriptFormatItems: View {
 
     private var layoutBinding: Binding<TranscriptDisplayMode> {
         Binding(
-            get: { model.transcriptDisplayMode },
+            get: { model.settings.transcriptDisplayMode },
             set: { model.showTranscriptLayout($0) }
         )
     }

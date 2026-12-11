@@ -165,12 +165,12 @@ struct EmptyLibraryHeroTests {
         let defaults = temporaryDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("hero-source"))
         await model.libraryRefreshTask?.value
-        #expect(model.lastRecordSource == .microphone)
+        #expect(model.settings.lastRecordSource == .microphone)
 
-        model.lastRecordSource = .systemAudio
+        model.settings.lastRecordSource = .systemAudio
         let relaunched = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("hero-source-2"))
         await relaunched.libraryRefreshTask?.value
-        #expect(relaunched.lastRecordSource == .systemAudio)
+        #expect(relaunched.settings.lastRecordSource == .systemAudio)
         #expect(UnscopedSettingsKeys.all.contains("lastRecordSource"), "a backup keeps it and a full reset clears it")
     }
 }

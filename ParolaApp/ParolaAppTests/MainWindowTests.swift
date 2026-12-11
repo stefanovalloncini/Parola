@@ -38,7 +38,7 @@ struct MainWindowTests {
     @Test("Always on Top floats the main window as it appears and follows the setting, and leaves other windows alone")
     func alwaysOnTopFollowsTheSetting() async {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("main-window-float"))
-        model.mainWindowAlwaysOnTop = true
+        model.settings.mainWindowAlwaysOnTop = true
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 120), styleMask: [.titled, .closable], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         let viewer = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
@@ -48,10 +48,10 @@ struct MainWindowTests {
         #expect(window.level == .floating)
         #expect(viewer.level == .normal)
 
-        model.mainWindowAlwaysOnTop = false
+        model.settings.mainWindowAlwaysOnTop = false
         #expect(await waitUntil { window.level == .normal })
 
-        model.mainWindowAlwaysOnTop = true
+        model.settings.mainWindowAlwaysOnTop = true
         #expect(await waitUntil { window.level == .floating })
         window.close()
     }

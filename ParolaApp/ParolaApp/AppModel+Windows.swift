@@ -151,11 +151,11 @@ extension AppModel {
     var transcriptTextSizeCommandsEnabled: Bool { keyWindowIsViewer || transcriptIsOnScreen }
 
     func changeTranscriptTextSize(by delta: Int) {
-        transcriptTextSizeStep = TranscriptTextStep.clamped(transcriptTextSizeStep + delta)
+        settings.transcriptTextSizeStep = TranscriptTextStep.clamped(settings.transcriptTextSizeStep + delta)
     }
 
     func resetTranscriptTextSize() {
-        transcriptTextSizeStep = 0
+        settings.transcriptTextSizeStep = 0
     }
 
     /// Whoever had Compact Text on lands on Small; the old switch goes once it has been read.

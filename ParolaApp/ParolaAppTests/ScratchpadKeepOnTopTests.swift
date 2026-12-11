@@ -14,14 +14,14 @@ struct ScratchpadKeepOnTopTests {
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("scratchpad-pin"))
         let scratchpad = ScratchpadController(autosaveName: nil)
         scratchpad.model = model
-        #expect(model.scratchpadKeepOnTop)
+        #expect(model.settings.scratchpadKeepOnTop)
 
         scratchpad.toggle()
         let panel = try #require(scratchpad.panelWindow)
         #expect(panel.level == .floating)
 
         scratchpad.toggleKeepOnTop()
-        #expect(!model.scratchpadKeepOnTop)
+        #expect(!model.settings.scratchpadKeepOnTop)
         #expect(defaults.object(forKey: SettingKey.scratchpadKeepOnTop.rawValue) as? Bool == false)
         #expect(panel.level == .normal)
 

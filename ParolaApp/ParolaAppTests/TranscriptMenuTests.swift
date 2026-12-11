@@ -92,7 +92,7 @@ struct TranscriptMenuTests {
     func displayOptionsAreViewToggles() throws {
         let commands = try source("Views/AppCommands")
         #expect(commands.contains(#"Toggle("Show Favorites Only", isOn: $model.favoritesOnly)"#))
-        #expect(commands.contains(#"Toggle("Subtitle Warnings", isOn: $model.showSubtitleQC)"#))
+        #expect(commands.contains(#"Toggle("Subtitle Warnings", isOn: $settings.showSubtitleQC)"#))
     }
 
     /// The Transcript menu's body, from its first item to the end of the file.
@@ -181,7 +181,7 @@ struct TranscriptMenuTests {
     @Test("the transcript view says things in plain words: no QC, no Re-Extract, no Engine, no chars")
     func plainWordsForJargon() throws {
         let format = try source("Views/Transcript/TranscriptToolbar")
-        #expect(format.contains("$model.showSubtitleQC"))
+        #expect(format.contains("$settings.showSubtitleQC"))
         #expect(format.contains(#"Label("Subtitle Warnings""#))
         #expect(!format.contains("Subtitle QC"))
         let info = try source("Views/Transcript/TranscriptDetails")
@@ -200,7 +200,7 @@ struct TranscriptMenuTests {
         let menu = String(commands[start.lowerBound..<end.lowerBound])
         #expect(menu.contains(#"Picker("Playback Speed", selection: rate)"#))
         #expect(menu.contains("ForEach(PlaybackSpeed.all, id: \\.self)"))
-        #expect(menu.contains(#"Toggle("Skip Silences", isOn: $model.skipSilences)"#))
+        #expect(menu.contains(#"Toggle("Skip Silences", isOn: $settings.skipSilences)"#))
     }
 
     @Test("next and previous segment have menu keys and one glyph pair in the mini player")

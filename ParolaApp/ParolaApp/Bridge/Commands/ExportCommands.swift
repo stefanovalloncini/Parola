@@ -182,7 +182,7 @@ extension ParolaAutomationServer {
                         switch destination {
                         case "nextToFile": options.exportsToAutoExportFolder = false
                         case "autoExportFolder":
-                            guard ctx.model.autoExportFolder != nil else {
+                            guard ctx.model.settings.autoExportFolder != nil else {
                                 throw AutomationError.invalidArgs(field: "exportTo", reason: "choose an Auto-Export folder first")
                             }
                             options.exportsToAutoExportFolder = true

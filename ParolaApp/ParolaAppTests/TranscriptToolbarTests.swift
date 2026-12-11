@@ -241,7 +241,7 @@ struct TranscriptToolbarTests {
             }
             #expect(enabled("MenuItem.SubtitleWarnings") == false)
             #expect(enabled("MenuItem.TranslationSideBySide") == false, "no translation to show beside it")
-            model.transcriptDisplayMode = .segments
+            model.settings.transcriptDisplayMode = .segments
             let flipped = await waitUntil { enabled("MenuItem.SubtitleWarnings") == true }
             #expect(flipped)
         }

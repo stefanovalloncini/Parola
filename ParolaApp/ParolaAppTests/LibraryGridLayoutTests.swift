@@ -43,8 +43,8 @@ struct LibraryGridLayoutTests {
     ) async -> Hosted {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("grid-layout"))
         await model.libraryRefreshTask?.value
-        model.libraryGroupsByDate = groupsByDate
-        model.libraryLayout = layout
+        model.settings.libraryGroupsByDate = groupsByDate
+        model.settings.libraryLayout = layout
         model.libraryEntries = entries
         model.route = .transcript
         let host = NSHostingView(rootView: AnyView(
@@ -166,7 +166,7 @@ struct LibraryGridLayoutTests {
         table.selectRowIndexes([first + 1, first + 3], byExtendingSelection: false)
         _ = await settled(hosted)
 
-        hosted.model.libraryLayout = .grid
+        hosted.model.settings.libraryLayout = .grid
         let picked: Set<String> = [shown[1].id, shown[3].id]
         #expect(await settled(hosted) { selectedCards(hosted) == picked }, "cards selected: \(selectedCards(hosted))")
 
@@ -177,7 +177,7 @@ struct LibraryGridLayoutTests {
         let run: Set<String> = [shown[2].id, shown[3].id, shown[4].id]
         #expect(await settled(hosted) { selectedCards(hosted) == run }, "after ⇧-click: \(selectedCards(hosted))")
 
-        hosted.model.libraryLayout = .list
+        hosted.model.settings.libraryLayout = .list
         let back = await settled(hosted) {
             guard let list = self.table(hosted) else { return false }
             let rows = list.numberOfRows - shown.count
@@ -301,13 +301,13 @@ struct LibraryGridLayoutTests {
     func layoutPersists() {
         let defaults = temporaryDefaults()
         let first = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("grid-persist"))
-        #expect(first.libraryLayout == .list)
-        first.libraryLayout = .grid
+        #expect(first.settings.libraryLayout == .list)
+        first.settings.libraryLayout = .grid
         let relaunched = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("grid-persist"))
-        #expect(relaunched.libraryLayout == .grid)
+        #expect(relaunched.settings.libraryLayout == .grid)
         defaults.set("mosaic", forKey: "libraryLayout")
         relaunched.reloadSettings()
-        #expect(relaunched.libraryLayout == .list)
+        #expect(relaunched.settings.libraryLayout == .list)
         #expect(UnscopedSettingsKeys.all.contains("libraryLayout"), "a full reset and a backup cover it")
     }
 
@@ -317,7 +317,7 @@ struct LibraryGridLayoutTests {
         let menus = PageListMenus.library(model)
         #expect(menus.layout?.wrappedValue == .list)
         menus.layout?.wrappedValue = .grid
-        #expect(model.libraryLayout == .grid)
+        #expect(model.settings.libraryLayout == .grid)
         #expect(PageListMenus.recentlyDeleted(sort: .constant(.deletedEarliest), kind: .constant(.all)).layout == nil)
         #expect(LibraryLayout.allCases.map(\.menuTitle) == ["as List", "as Grid"])
     }

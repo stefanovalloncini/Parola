@@ -181,7 +181,7 @@ struct EntryWindowView: View {
                 .id(model.themeRevision)
         } else {
             Group {
-                switch model.transcriptDisplayMode {
+                switch model.settings.transcriptDisplayMode {
                 case .segments: SegmentsScroll(host: .viewer(session))
                 case .transcript: ContinuousTranscriptView(host: .viewer(session))
                 }

@@ -80,13 +80,13 @@ struct LibraryListContentTests {
             entry(id: "c", title: "Cherry", offset: 200),
         ]
 
-        model.librarySortOrder = .titleAZ
+        model.settings.librarySortOrder = .titleAZ
         #expect(rows(model.libraryEntries).map(\.id) == ["b", "a", "c"])
 
-        model.librarySortOrder = .oldest
+        model.settings.librarySortOrder = .oldest
         #expect(rows(model.libraryEntries).map(\.id) == ["a", "c", "b"])
 
-        model.librarySortOrder = .newest
+        model.settings.librarySortOrder = .newest
         #expect(rows(model.libraryEntries).map(\.id) == ["b", "c", "a"])
     }
 
@@ -134,12 +134,12 @@ struct LibraryListContentTests {
         let defaults = temporaryDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("group-by-date"))
         await model.libraryRefreshTask?.value
-        #expect(model.libraryGroupsByDate)
+        #expect(model.settings.libraryGroupsByDate)
 
-        model.libraryGroupsByDate = false
+        model.settings.libraryGroupsByDate = false
         let relaunched = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("group-by-date-2"))
         await relaunched.libraryRefreshTask?.value
-        #expect(!relaunched.libraryGroupsByDate)
+        #expect(!relaunched.settings.libraryGroupsByDate)
     }
 
     /// The list recomputes on `libraryVersion`; that is how the sort menu reaches it without an `onChange` of its own.
@@ -152,11 +152,11 @@ struct LibraryListContentTests {
         ]
 
         let before = model.libraryVersion
-        model.librarySortOrder = .titleAZ
+        model.settings.librarySortOrder = .titleAZ
         #expect(model.libraryVersion > before)
 
         let afterTitle = model.libraryVersion
-        model.librarySortOrder = .oldest
+        model.settings.librarySortOrder = .oldest
         #expect(model.libraryVersion > afterTitle)
     }
 
@@ -170,7 +170,7 @@ struct LibraryListContentTests {
             entry(id: "d", title: "Date", offset: 400, pinned: true),
         ]
 
-        model.librarySortOrder = .titleAZ
+        model.settings.librarySortOrder = .titleAZ
         #expect(rows(model.libraryEntries).map(\.id) == ["b", "d", "a", "c"])
     }
 

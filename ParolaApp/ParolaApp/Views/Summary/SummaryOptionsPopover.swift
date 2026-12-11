@@ -6,21 +6,21 @@ struct SummaryOptionsPopover: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         Form {
             Section {
-                toggle("Include timestamps", isOn: $model.summaryOptions.includeTimestamps, leaf: "Summary.Toggle.IncludeTimestamps")
-                toggle("Include speakers", isOn: $model.summaryOptions.includeSpeakers, leaf: "Summary.Toggle.IncludeSpeakers")
-                toggle("Summarize automatically", isOn: $model.autostartSummary, leaf: "Summary.Toggle.Autostart")
+                toggle("Include timestamps", isOn: $settings.summaryOptions.includeTimestamps, leaf: "Summary.Toggle.IncludeTimestamps")
+                toggle("Include speakers", isOn: $settings.summaryOptions.includeSpeakers, leaf: "Summary.Toggle.IncludeSpeakers")
+                toggle("Summarize automatically", isOn: $settings.autostartSummary, leaf: "Summary.Toggle.Autostart")
             }
             Section {
-                toggle("Organize into sections", isOn: $model.summaryOptions.sections, leaf: "Summary.Toggle.Sections")
-                toggle("Bullet points", isOn: $model.summaryOptions.bulletPoints, leaf: "Summary.Toggle.BulletPoints")
-                toggle("Action items", isOn: $model.summaryOptions.actionItems, leaf: "Summary.Toggle.ActionItems")
-                toggle("Key points only", isOn: $model.summaryOptions.keyPointsOnly, leaf: "Summary.Toggle.KeyPointsOnly")
+                toggle("Organize into sections", isOn: $settings.summaryOptions.sections, leaf: "Summary.Toggle.Sections")
+                toggle("Bullet points", isOn: $settings.summaryOptions.bulletPoints, leaf: "Summary.Toggle.BulletPoints")
+                toggle("Action items", isOn: $settings.summaryOptions.actionItems, leaf: "Summary.Toggle.ActionItems")
+                toggle("Key points only", isOn: $settings.summaryOptions.keyPointsOnly, leaf: "Summary.Toggle.KeyPointsOnly")
             }
             Section {
-                languagePicker(selection: $model.summaryOptions.outputLanguage)
+                languagePicker(selection: $settings.summaryOptions.outputLanguage)
             }
             Section("Custom instructions") {
                 customPromptEditor
@@ -80,8 +80,8 @@ struct SummaryOptionsPopover: View {
 
     private var customPromptBinding: Binding<String> {
         Binding(
-            get: { model.summaryOptions.customPrompt ?? "" },
-            set: { model.summaryOptions.customPrompt = $0.isEmpty ? nil : $0 }
+            get: { model.settings.summaryOptions.customPrompt ?? "" },
+            set: { model.settings.summaryOptions.customPrompt = $0.isEmpty ? nil : $0 }
         )
     }
 }

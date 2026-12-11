@@ -30,9 +30,9 @@ struct AutoExportExtrasTests {
         model.settings.playSoundWhenFinished = false
         model.cardMetadataOperation = { _ in CardMetadata(title: "Titled", summary: "Summed up.") }
         model.sweptFolders = { [] }
-        model.autoExportRecording = recording
-        model.autoExportSummary = summary
-        model.autoExportDocument = document
+        model.settings.autoExportRecording = recording
+        model.settings.autoExportSummary = summary
+        model.settings.autoExportDocument = document
         #expect(model.setAutoExportFolder(exports))
         return Rig(model: model, root: root, exports: exports, audio: audio)
     }
@@ -370,21 +370,21 @@ struct AutoExportExtrasTests {
         defer { try? FileManager.default.removeItem(at: chosen) }
 
         await model.chooseAutoExportFolderFromPanel()
-        #expect(model.autoExportFolder == nil)
+        #expect(model.settings.autoExportFolder == nil)
 
         await picker.queueFolderResponse(chosen)
         await model.chooseAutoExportFolderFromPanel()
-        #expect(model.autoExportFolder?.path == chosen.path)
+        #expect(model.settings.autoExportFolder?.path == chosen.path)
     }
 
     @Test("the extras are off by default, are saved, and belong to the Auto-Export pane's reset")
     func defaultsAndKeys() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("extras-keys"))
-        #expect(!model.autoExportRecording)
-        #expect(!model.autoExportSummary)
-        #expect(!model.autoExportDocument)
-        model.autoExportRecording = true
-        model.autoExportDocument = true
+        #expect(!model.settings.autoExportRecording)
+        #expect(!model.settings.autoExportSummary)
+        #expect(!model.settings.autoExportDocument)
+        model.settings.autoExportRecording = true
+        model.settings.autoExportDocument = true
         #expect(model.defaults.bool(forKey: "autoExportRecording"))
         #expect(model.defaults.bool(forKey: "autoExportDocument"))
         let keys = SettingsPaneScope.autoExport.resetKeys(features: .all)

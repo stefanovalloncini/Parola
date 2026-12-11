@@ -355,19 +355,6 @@ final class AppModel {
     var liveTranscriptPanelShown = false
     /// Opened from a menu or a button: it stays up whichever app is in front, until it is closed or the take ends.
     var liveTranscriptOpenedByHand = false
-    /// The user closed the panel before, so the pill shows instead until they open it again.
-    var liveTranscriptPanelClosed: Bool = SettingKey.liveTranscriptPanelClosed.defaultBool {
-        didSet { defaults.set(liveTranscriptPanelClosed, for: .liveTranscriptPanelClosed) }
-    }
-    var liveTranscriptKeepOnTop: Bool = SettingKey.liveTranscriptKeepOnTop.defaultBool {
-        didSet { defaults.set(liveTranscriptKeepOnTop, for: .liveTranscriptKeepOnTop) }
-    }
-    var scratchpadKeepOnTop: Bool = SettingKey.scratchpadKeepOnTop.defaultBool {
-        didSet {
-            defaults.set(scratchpadKeepOnTop, for: .scratchpadKeepOnTop)
-            scratchpad?.applyKeepOnTop()
-        }
-    }
     /// The take whose panel was opened where, unpinned, it couldn't be seen: it stays pinned for that take only.
     var liveTranscriptTakePin: Int?
     /// Whether the panel, as it is pinned now, is or would be on the active Space; the panel's controller answers.
@@ -586,12 +573,7 @@ final class AppModel {
     /// Test seam: when set, replaces the rule pipeline, so a test controls the one suspension
     /// between the engine returning and the old take being overwritten.
     @ObservationIgnored var postProcessOperation: (@Sendable (Transcript) async -> Transcript)?
-    var subtitleFPS: Double = SettingKey.subtitleFPS.defaultDouble { didSet { defaults.set(subtitleFPS, for: .subtitleFPS) } }
-    var subtitleCaptionLengthRaw: String = SettingKey.subtitleCaptionLength.defaultString { didSet { defaults.set(subtitleCaptionLengthRaw, for: .subtitleCaptionLength) } }
-    var transcriptTextSizeStep: Int = SettingKey.transcriptTextSizeStep.defaultInt { didSet { defaults.set(transcriptTextSizeStep, for: .transcriptTextSizeStep) } }
-    var showSubtitleQC: Bool = SettingKey.showSubtitleQC.defaultBool { didSet { defaults.set(showSubtitleQC, for: .showSubtitleQC) } }
-    var hidesVideo: Bool = SettingKey.hidesVideo.defaultBool { didSet { defaults.set(hidesVideo, for: .hidesVideo) } }
-    var videoStripShows: Bool { hasVideo && hidesVideo }
+    var videoStripShows: Bool { hasVideo && settings.hidesVideo }
     /// A menu's check: the stored choice, shown only while a translation exists.
     var translationSideBySideChecked: Binding<Bool> {
         Binding(get: { self.hasTranslation && self.settings.translationSideBySide }, set: { self.settings.translationSideBySide = $0 })
@@ -599,30 +581,6 @@ final class AppModel {
     /// Stored, not lazily made: the host view reads its published configuration every time the body runs.
     @ObservationIgnored let translationCoordinator = TranslationCoordinator()
     @ObservationIgnored let autoTranslation = AutoTranslationQueue()
-    var skipSilences: Bool = SettingKey.skipSilences.defaultBool { didSet { defaults.set(skipSilences, for: .skipSilences) } }
-    var playbackRate: Double = SettingKey.playbackRate.defaultDouble {
-        didSet {
-            guard playbackRate != oldValue else { return }
-            defaults.set(playbackRate, for: .playbackRate)
-            playback.adoptRate(playbackRate)
-        }
-    }
-    var markdownTimestamps: Bool = SettingKey.markdownTimestamps.defaultBool { didSet { defaults.set(markdownTimestamps, for: .markdownTimestamps) } }
-    var txtExportTimestamps: Bool = SettingKey.txtExportTimestamps.defaultBool { didSet { defaults.set(txtExportTimestamps, for: .txtExportTimestamps) } }
-    var burnFontSizeRaw: String = SettingKey.burnFontSize.defaultString { didSet { defaults.set(burnFontSizeRaw, for: .burnFontSize) } }
-    var burnTextColorRaw: String = SettingKey.burnTextColor.defaultString { didSet { defaults.set(burnTextColorRaw, for: .burnTextColor) } }
-    var burnOutline: Bool = SettingKey.burnOutline.defaultBool { didSet { defaults.set(burnOutline, for: .burnOutline) } }
-    var htmlExportThemeRaw: String = SettingKey.htmlExportTheme.defaultString { didSet { defaults.set(htmlExportThemeRaw, for: .htmlExportTheme) } }
-    var autoExportFolder: AutoExportFolder? {
-        didSet {
-            if let autoExportFolder { writeJSON(autoExportFolder, for: .autoExportFolder) } else {
-                defaults.removeObject(for: .autoExportFolder)
-            }
-        }
-    }
-    var autoExportRecording: Bool = SettingKey.autoExportRecording.defaultBool { didSet { defaults.set(autoExportRecording, for: .autoExportRecording) } }
-    var autoExportSummary: Bool = SettingKey.autoExportSummary.defaultBool { didSet { defaults.set(autoExportSummary, for: .autoExportSummary) } }
-    var autoExportDocument: Bool = SettingKey.autoExportDocument.defaultBool { didSet { defaults.set(autoExportDocument, for: .autoExportDocument) } }
     @ObservationIgnored var autoExportNoticesShown: Set<String> = []
     /// Whether intake can take a file macOS can't open, like an .mkv: ffmpeg converts it on the way in. A test seam.
     @ObservationIgnored var hasFFmpeg: @Sendable () -> Bool = { MediaConversion.ffmpegPath() != nil }
@@ -631,26 +589,8 @@ final class AppModel {
     @ObservationIgnored var sweptFolders: @MainActor () -> [URL] = {
         [FileManager.default.temporaryDirectory, RecordingScratch.directory]
     }
-    var lastFindQuery: String = SettingKey.lastFindQuery.defaultString { didSet { defaults.set(lastFindQuery, for: .lastFindQuery) } }
-    var pinnedModel: String = SettingKey.pinnedModel.defaultString { didSet { defaults.set(pinnedModel, for: .pinnedModel) } }
-
-    var modelKeepLoadedRaw: String = SettingKey.modelKeepLoaded.defaultString {
-        didSet {
-            defaults.set(modelKeepLoadedRaw, for: .modelKeepLoaded)
-            if !isReloadingSettings, modelKeepLoadedRaw != oldValue { applyModelKeepLoaded() }
-        }
-    }
     @ObservationIgnored var keepLoadedApplied: Task<Void, Never>?
-
-    var liveComputeUnitsRaw: String = SettingKey.liveComputeUnits.defaultString {
-        didSet {
-            defaults.set(liveComputeUnitsRaw, for: .liveComputeUnits)
-            if !isReloadingSettings, liveComputeUnitsRaw != oldValue { applyLiveComputeUnits() }
-        }
-    }
     @ObservationIgnored var liveComputeApplied: Task<Void, Never>?
-    var mainWindowAlwaysOnTop: Bool = SettingKey.mainWindowAlwaysOnTop.defaultBool { didSet { defaults.set(mainWindowAlwaysOnTop, for: .mainWindowAlwaysOnTop) } }
-    var recentFilesRaw: String = SettingKey.recentFiles.defaultString { didSet { defaults.set(recentFilesRaw, for: .recentFiles); cachedRecentFiles = nil } }
     /// Plays one of the dictation sounds and says how long it lasts. Test mode clears it; a test stubs it to count the plays.
     @ObservationIgnored var dictationSoundPlayer: (@MainActor (DictationSound) -> TimeInterval)? = { sound in
         guard let played = NSSound(named: sound.systemName) else { return 0 }
@@ -719,34 +659,16 @@ final class AppModel {
         return remaining
     }
 
-    @ObservationIgnored private var cachedRecentFiles: [URL]?
-    var recentFiles: [URL] {
-        get {
-            // The raw read comes first so the Open Recent menu still tracks it on a cache hit.
-            let raw = recentFilesRaw
-            if let cachedRecentFiles { return cachedRecentFiles }
-            var list = RecentFilesList(capacity: 10)
-            list.decode(raw)
-            cachedRecentFiles = list.urls
-            return list.urls
-        }
-        set {
-            var list = RecentFilesList(capacity: 10)
-            for url in newValue.reversed() { list.note(url) }
-            recentFilesRaw = list.encoded
-        }
-    }
-
     func noteRecentFile(_ url: URL) {
         guard !TranscribeFileIntent.isIntentScratch(url) else { return }
         var list = RecentFilesList(capacity: 10)
-        list.decode(recentFilesRaw)
+        list.decode(settings.recentFilesRaw)
         list.note(url)
-        recentFilesRaw = list.encoded
+        settings.recentFilesRaw = list.encoded
     }
 
     func clearRecentFiles() {
-        recentFilesRaw = "[]"
+        settings.recentFilesRaw = "[]"
     }
 
     func toggleMicRecording() {
@@ -1371,19 +1293,6 @@ final class AppModel {
 
     // MARK: - Dictation
 
-    var transcriptDisplayModeRaw: String = SettingKey.transcriptDisplayMode.defaultString {
-        didSet {
-            defaults.set(transcriptDisplayModeRaw, for: .transcriptDisplayMode)
-            if oldValue != transcriptDisplayModeRaw { readAloud.layoutWillSwap() }
-            if transcriptDisplayMode != .transcript { isEditingTranscriptText = false }
-        }
-    }
-
-    var transcriptDisplayMode: TranscriptDisplayMode {
-        get { TranscriptDisplayMode(rawValue: transcriptDisplayModeRaw) ?? .transcript }
-        set { transcriptDisplayModeRaw = newValue.rawValue }
-    }
-
     @ObservationIgnored private(set) var isReloadingSettings = false
     @ObservationIgnored private(set) var activeSideEffects: Set<BootstrapSideEffect> = []
     /// Set once this model answers the system's intents, so only it writes their shared title rule.
@@ -1427,7 +1336,7 @@ final class AppModel {
         self.settings.dictationIndicatorStyleRaw = defaults.string(.dictationIndicatorStyleRaw)
         self.settings.dictationCleanupPromptID = defaults.string(.dictationCleanupPromptID)
         self.settings.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)
-        self.transcriptDisplayModeRaw = defaults.string(.transcriptDisplayMode)
+        self.settings.transcriptDisplayModeRaw = defaults.string(.transcriptDisplayMode)
         self.settings.useStreaming = defaults.bool(.useStreaming)
         self.settings.wordTimestamps = defaults.bool(.wordTimestamps)
         self.settings.karaokeHighlight = defaults.bool(.karaokeHighlight)
@@ -1456,8 +1365,8 @@ final class AppModel {
         self.settings.showAISummaries = defaults.bool(.showAISummaries)
         self.settings.customTitlePrompt = defaults.string(.customTitlePrompt)
         self.settings.customSummaryPrompt = defaults.string(.customSummaryPrompt)
-        self.summaryOptions = readJSON(SummaryOptions.self, for: .summaryOptions) ?? .default
-        self.autostartSummary = defaults.bool(.autostartSummary)
+        self.settings.summaryOptions = readJSON(SummaryOptions.self, for: .summaryOptions) ?? .default
+        self.settings.autostartSummary = defaults.bool(.autostartSummary)
         self.settings.meetingAutoRecord = defaults.bool(.meetingAutoRecord)
         self.settings.meetingAutoStop = defaults.bool(.meetingAutoStop)
         self.settings.meetingCaptureAppOnly = defaults.bool(.meetingCaptureAppOnly)
@@ -1465,43 +1374,43 @@ final class AppModel {
         self.settings.meetingLiveTranscript = defaults.bool(.meetingLiveTranscript)
         self.settings.meetingTitlesFromCalendar = defaults.bool(.meetingTitlesFromCalendar)
         self.settings.meetingSpeakersFromCalendar = defaults.bool(.meetingSpeakersFromCalendar)
-        self.liveTranscriptPanelClosed = defaults.bool(.liveTranscriptPanelClosed)
-        self.liveTranscriptKeepOnTop = defaults.bool(.liveTranscriptKeepOnTop)
-        self.scratchpadKeepOnTop = defaults.bool(.scratchpadKeepOnTop)
+        self.settings.liveTranscriptPanelClosed = defaults.bool(.liveTranscriptPanelClosed)
+        self.settings.liveTranscriptKeepOnTop = defaults.bool(.liveTranscriptKeepOnTop)
+        self.settings.scratchpadKeepOnTop = defaults.bool(.scratchpadKeepOnTop)
         self.settings.liveTextModelRaw = defaults.string(.liveTextModel)
-        self.subtitleFPS = defaults.double(.subtitleFPS)
-        self.subtitleCaptionLengthRaw = defaults.string(.subtitleCaptionLength)
-        self.transcriptTextSizeStep = Self.storedTextSizeStep(in: defaults)
-        self.showSubtitleQC = defaults.bool(.showSubtitleQC)
-        self.hidesVideo = defaults.bool(.hidesVideo)
+        self.settings.subtitleFPS = defaults.double(.subtitleFPS)
+        self.settings.subtitleCaptionLengthRaw = defaults.string(.subtitleCaptionLength)
+        self.settings.transcriptTextSizeStep = Self.storedTextSizeStep(in: defaults)
+        self.settings.showSubtitleQC = defaults.bool(.showSubtitleQC)
+        self.settings.hidesVideo = defaults.bool(.hidesVideo)
         self.settings.translationSideBySide = defaults.bool(.translationSideBySide)
         self.settings.autoTranslate = defaults.bool(.autoTranslate)
         self.settings.autoTranslateTarget = defaults.string(.autoTranslateTarget)
         self.settings.autoTranslateTakesRaw = defaults.string(.autoTranslateTakes)
         self.settings.autoTranslateEngineRaw = defaults.string(.autoTranslateEngine)
         self.settings.autoTranslateRulesJSON = defaults.string(.autoTranslateRules)
-        self.skipSilences = defaults.bool(.skipSilences)
+        self.settings.skipSilences = defaults.bool(.skipSilences)
         let storedPlaybackRate = defaults.double(.playbackRate)
-        self.playbackRate = storedPlaybackRate > 0 ? storedPlaybackRate : SettingKey.playbackRate.defaultDouble
+        self.settings.playbackRate = storedPlaybackRate > 0 ? storedPlaybackRate : SettingKey.playbackRate.defaultDouble
         self.settings.pausePlayerOnAppHidden = defaults.bool(.pausePlayerOnAppHidden)
-        self.markdownTimestamps = defaults.bool(.markdownTimestamps)
-        self.txtExportTimestamps = defaults.bool(.txtExportTimestamps)
-        self.burnFontSizeRaw = defaults.string(.burnFontSize)
-        self.burnTextColorRaw = defaults.string(.burnTextColor)
-        self.burnOutline = defaults.bool(.burnOutline)
-        self.htmlExportThemeRaw = defaults.string(.htmlExportTheme)
-        self.autoExportFolder = readJSON(AutoExportFolder.self, for: .autoExportFolder)
-        self.autoExportRecording = defaults.bool(.autoExportRecording)
-        self.autoExportSummary = defaults.bool(.autoExportSummary)
-        self.autoExportDocument = defaults.bool(.autoExportDocument)
+        self.settings.markdownTimestamps = defaults.bool(.markdownTimestamps)
+        self.settings.txtExportTimestamps = defaults.bool(.txtExportTimestamps)
+        self.settings.burnFontSizeRaw = defaults.string(.burnFontSize)
+        self.settings.burnTextColorRaw = defaults.string(.burnTextColor)
+        self.settings.burnOutline = defaults.bool(.burnOutline)
+        self.settings.htmlExportThemeRaw = defaults.string(.htmlExportTheme)
+        self.settings.autoExportFolder = readJSON(AutoExportFolder.self, for: .autoExportFolder)
+        self.settings.autoExportRecording = defaults.bool(.autoExportRecording)
+        self.settings.autoExportSummary = defaults.bool(.autoExportSummary)
+        self.settings.autoExportDocument = defaults.bool(.autoExportDocument)
         self.settings.dictationHudOpacity = defaults.double(.dictationHudOpacity)
-        self.lastFindQuery = defaults.string(.lastFindQuery)
+        self.settings.lastFindQuery = defaults.string(.lastFindQuery)
         self.settings.userPrivacyMode = defaults.bool(.userPrivacyMode)
-        self.pinnedModel = defaults.string(.pinnedModel)
-        self.modelKeepLoadedRaw = defaults.string(.modelKeepLoaded)
-        self.liveComputeUnitsRaw = defaults.string(.liveComputeUnits)
-        self.mainWindowAlwaysOnTop = defaults.bool(.mainWindowAlwaysOnTop)
-        self.recentFilesRaw = defaults.string(.recentFiles)
+        self.settings.pinnedModel = defaults.string(.pinnedModel)
+        self.settings.modelKeepLoadedRaw = defaults.string(.modelKeepLoaded)
+        self.settings.liveComputeUnitsRaw = defaults.string(.liveComputeUnits)
+        self.settings.mainWindowAlwaysOnTop = defaults.bool(.mainWindowAlwaysOnTop)
+        self.settings.recentFilesRaw = defaults.string(.recentFiles)
         self.settings.micHotkeyKeyCode = defaults.int(.micHotkeyKeyCode)
         self.settings.micHotkeyModifiers = defaults.int(.micHotkeyModifiers)
         self.settings.micHotkeyEnabled = defaults.bool(.micHotkeyEnabled)
@@ -1579,11 +1488,11 @@ final class AppModel {
         self.settings.showMostUsedPeople = defaults.bool(.showMostUsedPeople)
         self.settings.voiceRecognitionEnabled = defaults.bool(.voiceRecognitionEnabled)
         self.settings.openEntriesInNewWindow = defaults.bool(.openEntriesInNewWindow)
-        self.libraryGroupsByDate = defaults.bool(.libraryGroupsByDate)
-        self.librarySortOrder = LibrarySortOrder(rawValue: defaults.string(.librarySortOrder)) ?? .newest
-        self.libraryLayout = LibraryLayout(rawValue: defaults.string(.libraryLayout)) ?? .list
-        self.lastRecordSource = RecordSource(rawValue: defaults.string(.lastRecordSource)) ?? .microphone
-        self.queueSaveToFolder = UUID(uuidString: defaults.string(.queueSaveToFolder))
+        self.settings.libraryGroupsByDate = defaults.bool(.libraryGroupsByDate)
+        self.settings.librarySortOrder = LibrarySortOrder(rawValue: defaults.string(.librarySortOrder)) ?? .newest
+        self.settings.libraryLayout = LibraryLayout(rawValue: defaults.string(.libraryLayout)) ?? .list
+        self.settings.lastRecordSource = RecordSource(rawValue: defaults.string(.lastRecordSource)) ?? .microphone
+        self.settings.queueSaveToFolder = UUID(uuidString: defaults.string(.queueSaveToFolder))
         introduction.reloadFromDefaults()
     }
 
@@ -1603,7 +1512,7 @@ final class AppModel {
             if !isReloadingSettings { applyLiveCaptionsTranslateChange() }
         // Bumps libraryVersion in a settings reload (Reset, Import) as in a bridge write, so rows whose title or excerpt this toggle switches repaint.
         case .showAITitles:
-            if librarySortOrder == .titleAZ || librarySortOrder == .titleZA { reapplyLibrarySort() }
+            if settings.librarySortOrder == .titleAZ || settings.librarySortOrder == .titleZA { reapplyLibrarySort() }
             syncIntentEntryTitle()
             libraryVersion &+= 1
         case .showAISummaries:
@@ -1654,13 +1563,29 @@ final class AppModel {
             if !isReloadingSettings { restartDictation() }
         case .useStreaming:
             if !isReloadingSettings { applyDictationModelChange() }
+        case .scratchpadKeepOnTop:
+            scratchpad?.applyKeepOnTop()
+        case .playbackRate:
+            playback.adoptRate(settings.playbackRate)
+        case .modelKeepLoaded:
+            if !isReloadingSettings { applyModelKeepLoaded() }
+        case .liveComputeUnits:
+            if !isReloadingSettings { applyLiveComputeUnits() }
+        case .librarySortOrder:
+            reapplyLibrarySort()
+            // This is the one order that reads a field `sameEntries` masks, so it sorts on manifests it must re-read first.
+            if settings.librarySortOrder == .lastOpened, !isReloadingSettings { refreshLibrary() }
+        case .transcriptDisplayModeChanged:
+            readAloud.layoutWillSwap()
+        case .transcriptDisplayMode:
+            if settings.transcriptDisplayMode != .transcript { isEditingTranscriptText = false }
         }
     }
 
     func reloadSettings() {
         let themeBefore = themeKeySnapshot()
-        let keepLoadedBefore = modelKeepLoadedRaw
-        let liveComputeBefore = liveComputeUnitsRaw
+        let keepLoadedBefore = settings.modelKeepLoadedRaw
+        let liveComputeBefore = settings.liveComputeUnitsRaw
 
         isReloadingSettings = true
         readPersistedSettings()
@@ -1685,8 +1610,8 @@ final class AppModel {
         if themeKeySnapshot() != themeBefore {
             repaintTheme()
         }
-        if modelKeepLoadedRaw != keepLoadedBefore { applyModelKeepLoaded() }
-        if liveComputeUnitsRaw != liveComputeBefore { applyLiveComputeUnits() }
+        if settings.modelKeepLoadedRaw != keepLoadedBefore { applyModelKeepLoaded() }
+        if settings.liveComputeUnitsRaw != liveComputeBefore { applyLiveComputeUnits() }
         // Re-apply only the side effects this launch actually wired (skipped under skipBootstrap tests).
         if !settings.dictationEnabled {
             turnOffDictation()
@@ -2331,19 +2256,6 @@ final class AppModel {
     /// Which list the open transcript was opened from; read it through `transcriptOrigin`, which pairs it with the entry.
     var libraryOrigin: LibraryOrigin?
     var libraryOriginEntryID: LibraryEntry.ID?
-    var librarySortOrder: LibrarySortOrder = .newest {
-        didSet {
-            defaults.set(librarySortOrder.rawValue, for: .librarySortOrder)
-            reapplyLibrarySort()
-            // This is the one order that reads a field `sameEntries` masks, so it sorts on manifests it must re-read first.
-            if librarySortOrder == .lastOpened, !isReloadingSettings { refreshLibrary() }
-        }
-    }
-    var libraryGroupsByDate: Bool = SettingKey.libraryGroupsByDate.defaultBool { didSet { defaults.set(libraryGroupsByDate, for: .libraryGroupsByDate) } }
-    var libraryLayout: LibraryLayout = .list { didSet { defaults.set(libraryLayout.rawValue, for: .libraryLayout) } }
-    /// The empty library's Microphone | System Audio choice.
-    var lastRecordSource: RecordSource = .microphone { didSet { defaults.set(lastRecordSource.rawValue, for: .lastRecordSource) } }
-    var queueSaveToFolder: UUID? { didSet { defaults.set(queueSaveToFolder?.uuidString ?? "", for: .queueSaveToFolder) } }
     // Observed on purpose: the settings pane reads these, and refreshBundleSizes fills them asynchronously, so the assignment must re-render.
     var libraryBundleSizes: [String: Int64] = [:] {
         didSet { libraryBundleSizesVersion &+= 1 }
@@ -3082,8 +2994,8 @@ final class AppModel {
         if bootstrap.mode != .test { startTakeFileHeartbeat() }
         wireReadAloud()
         modelResidency.attach(fileSession: session) { [weak self] in self?.dictationController.fallbackSession }
-        if modelKeepLoaded != .tenMinutes { applyModelKeepLoaded() }
-        if liveComputeUnits != .neuralEngine { applyLiveComputeUnits() }
+        if settings.modelKeepLoaded != .tenMinutes { applyModelKeepLoaded() }
+        if settings.liveComputeUnits != .neuralEngine { applyLiveComputeUnits() }
         if features.isEnabled(.dictation) {
             wireDictationController()
         }
@@ -7157,7 +7069,7 @@ final class AppModel {
     /// A write has returned: a maps slot it carried empties unless a later edit refilled it, and the library is listed once if it carried maps or the list sorts by the `updatedAt` it moved.
     private func transcriptSaved(carrying carried: PendingSaveMaps?) {
         if let carried, pendingSaveMaps == carried { pendingSaveMaps = nil }
-        if carried != nil || librarySortOrder == .lastEdited { refreshLibrary() }
+        if carried != nil || settings.librarySortOrder == .lastEdited { refreshLibrary() }
     }
 
     /// Flushes a pending debounced transcript write immediately. Call at entry-switch or batch-select.
@@ -7204,8 +7116,8 @@ final class AppModel {
 
     func toggleFind() {
         find.toggle()
-        if find.isOpen, find.query.isEmpty, !lastFindQuery.isEmpty {
-            find.query = lastFindQuery
+        if find.isOpen, find.query.isEmpty, !settings.lastFindQuery.isEmpty {
+            find.query = settings.lastFindQuery
         }
     }
 
@@ -7305,14 +7217,6 @@ final class AppModel {
     /// Test seam: when set, replaces the on-device SummaryService so summarise timing is deterministic.
     @ObservationIgnored var summariseOperation: (@Sendable (Transcript, SummaryOptions) async throws -> Summary)?
 
-    var summaryOptions: SummaryOptions = .default {
-        didSet { writeJSON(summaryOptions, for: .summaryOptions) }
-    }
-
-    var autostartSummary: Bool = SettingKey.autostartSummary.defaultBool {
-        didSet { defaults.set(autostartSummary, for: .autostartSummary) }
-    }
-
     // MARK: - Transcript pane mode
 
     var transcriptPaneMode: TranscriptPaneMode = .transcript {
@@ -7341,8 +7245,6 @@ final class AppModel {
     /// The sound a burn carries for a video Apple players would stop partway; nil keeps the video's own. Test seam.
     @ObservationIgnored var burnSound: @Sendable (URL) async -> URL? = { await PlaybackCopies.shared.audio(for: $0) }
 
-    var burnFontSize: BurnFontSize { BurnFontSize(rawValue: burnFontSizeRaw) ?? .medium }
-    var burnTextColor: BurnTextColor { BurnTextColor(rawValue: burnTextColorRaw) ?? .white }
     var burnIsRunning: Bool { burnJob?.isRunning == true }
 
     func requestBurnSubtitles() {
@@ -7353,7 +7255,7 @@ final class AppModel {
     /// Burns the open transcript as it is now: opening another entry or starting a run leaves it going.
     func burnSubtitlesIntoVideo() {
         guard let transcript, burnTask == nil else { return }
-        let style = SubtitleBurner.Style.make(fontSize: burnFontSize, textColor: burnTextColor, outline: burnOutline)
+        let style = SubtitleBurner.Style.make(fontSize: settings.burnFontSize, textColor: settings.burnTextColor, outline: settings.burnOutline)
         let options = exportSpec(for: .srt).options
         let burn = burnOperation ?? { transcript, video, sound, output, style, progress in
             try await SubtitleBurner.burn(

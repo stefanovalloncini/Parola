@@ -141,11 +141,11 @@ struct ModelsSettingsPane: View {
     }
 
     private var memorySection: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return Section {
             SettingRow("Keep models loaded",
                        description: "A loaded model starts the next transcription sooner. Parola still frees it when the Mac runs low on memory.") {
-                Picker("", selection: $model.modelKeepLoaded) {
+                Picker("", selection: $settings.modelKeepLoaded) {
                     ForEach(ModelKeepLoaded.allCases) { choice in
                         Text(choice.label).tag(choice)
                     }
@@ -161,11 +161,11 @@ struct ModelsSettingsPane: View {
     }
 
     private var liveComputeSection: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return Section {
             SettingRow("Run on",
                        description: "The Neural Engine uses the least power. The GPU can be quicker on some Macs, and CPU only leaves both free. Takes effect the next time live text or dictation starts.") {
-                Picker("", selection: $model.liveComputeUnits) {
+                Picker("", selection: $settings.liveComputeUnits) {
                     ForEach(LiveComputeUnits.allCases, id: \.self) { choice in
                         Text(choice.label).tag(choice)
                     }

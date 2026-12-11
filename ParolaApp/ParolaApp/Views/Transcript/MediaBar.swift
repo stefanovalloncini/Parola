@@ -132,7 +132,7 @@ struct MediaBar: View {
                     preview: model.hasVideo ? preview : nil,
                     find: find,
                     loudness: shownLoudness,
-                    speakerPaint: speakerHost.map { SpeakerBandPaint(host: $0, displayMode: model.transcriptDisplayMode) }
+                    speakerPaint: speakerHost.map { SpeakerBandPaint(host: $0, displayMode: model.settings.transcriptDisplayMode) }
                 )
                 .padding(.horizontal, DS.Spacing.regular)
                 if columnWidth >= Self.hidesTimesBelow {
@@ -235,8 +235,8 @@ struct MediaBar: View {
     }
 
     private var skipSilencesButton: some View {
-        let isOn = model.skipSilences
-        return Button { model.skipSilences.toggle() } label: {
+        let isOn = model.settings.skipSilences
+        return Button { model.settings.skipSilences.toggle() } label: {
             Image(systemName: "waveform.badge.minus")
                 .font(.system(size: 14))
                 .foregroundStyle(isOn ? DS.Color.onAccent : DS.Color.primaryText)
@@ -268,7 +268,7 @@ struct PlaybackSpeedMenu: View {
                 }
             }
             Divider()
-            Toggle("Skip Silences", isOn: Binding(get: { model.skipSilences }, set: { model.skipSilences = $0 }))
+            Toggle("Skip Silences", isOn: Binding(get: { model.settings.skipSilences }, set: { model.settings.skipSilences = $0 }))
         } label: {
             Text(PlaybackSpeed.label(rate))
                 .font(DS.Font.bodyStrong)

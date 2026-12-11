@@ -81,7 +81,7 @@ struct ForegroundSlotTests {
         #expect(model.deferredArrivals.isEmpty)
         #expect(model.duplicateCheckTask == nil)
         #expect(model.fileTranscribeTask == nil)
-        #expect(!model.recentFiles.contains(gone))
+        #expect(!model.settings.recentFiles.contains(gone))
     }
 }
 
@@ -176,7 +176,7 @@ extension TranscriberMockSuites {
         private func secondStarted(_ model: AppModel, _ second: URL) async -> Bool {
             await model.awaitArrivalDrain()
             return await waitUntil(timeoutMs: 10_000) {
-                model.deferredArrivals.isEmpty && model.recentFiles.contains(second)
+                model.deferredArrivals.isEmpty && model.settings.recentFiles.contains(second)
             }
         }
 

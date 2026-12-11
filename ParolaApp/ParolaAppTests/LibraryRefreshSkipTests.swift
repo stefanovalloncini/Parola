@@ -117,7 +117,7 @@ struct LibraryRefreshSkipTests {
         model.setLibraryEntries([entry(id: "a", lastOpenedAt: Self.baseDate.addingTimeInterval(500)), entry(id: "b")])
         #expect(model.libraryVersion == quiet)
 
-        model.librarySortOrder = .lastOpened
+        model.settings.librarySortOrder = .lastOpened
         let sorting = model.libraryVersion
         model.setLibraryEntries([entry(id: "a", lastOpenedAt: Self.baseDate.addingTimeInterval(900)), entry(id: "b")])
 

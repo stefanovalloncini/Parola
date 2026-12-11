@@ -9,7 +9,7 @@ struct ExportFormatsPane: View {
     @State private var pendingDelete: ExportPreset?
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             SettingsSection {
                 ForEach(Array(model.exportPresets.enumerated()), id: \.element.id) { index, preset in
@@ -48,7 +48,7 @@ struct ExportFormatsPane: View {
             SettingsSection("Export options") {
                 SettingRow("Subtitle line length",
                            description: "Applied to SRT and VTT exports and to the subtitle length warnings in the transcript view.") {
-                    Picker("", selection: $model.subtitleCaptionLengthRaw) {
+                    Picker("", selection: $settings.subtitleCaptionLengthRaw) {
                         ForEach(CaptionLength.allCases) { preset in
                             Text(preset.displayName).tag(preset.rawValue)
                         }
@@ -60,17 +60,17 @@ struct ExportFormatsPane: View {
                 }
                 SettingRow("Markdown timestamps",
                            description: "Prefix each Markdown paragraph with its start time.") {
-                    Toggle("", isOn: $model.markdownTimestamps).labelsHidden()
+                    Toggle("", isOn: $settings.markdownTimestamps).labelsHidden()
                         .axLeaf("ExportFormats.Toggle.MarkdownTimestamps")
                 }
                 SettingRow("Plain text timestamps",
                            description: "Prefix each TXT line with its start time.") {
-                    Toggle("", isOn: $model.txtExportTimestamps).labelsHidden()
+                    Toggle("", isOn: $settings.txtExportTimestamps).labelsHidden()
                         .axLeaf("ExportFormats.Toggle.TxtTimestamps")
                 }
                 SettingRow("HTML theme",
                            description: "Color scheme used by the HTML export.") {
-                    Picker("", selection: $model.htmlExportThemeRaw) {
+                    Picker("", selection: $settings.htmlExportThemeRaw) {
                         ForEach(HtmlExportTheme.allCases) { theme in
                             Text(theme.displayName).tag(theme.rawValue)
                         }

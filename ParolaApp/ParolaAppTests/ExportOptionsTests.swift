@@ -67,11 +67,11 @@ struct ExportOptionsTests {
     func exportSpecHonorsTxtTimestamps() {
         let model = makeModel()
 
-        model.txtExportTimestamps = true
+        model.settings.txtExportTimestamps = true
         #expect(model.exportSpec(for: .txt).options.timestamps)
         #expect(model.makeExporter(for: .txt).spec.options.timestamps)
 
-        model.txtExportTimestamps = false
+        model.settings.txtExportTimestamps = false
         #expect(model.exportSpec(for: .txt).options.timestamps == false)
     }
 
@@ -79,14 +79,14 @@ struct ExportOptionsTests {
     func exportSpecHonorsTimestampOverride() {
         let model = makeModel()
 
-        model.txtExportTimestamps = false
-        model.markdownTimestamps = false
+        model.settings.txtExportTimestamps = false
+        model.settings.markdownTimestamps = false
         #expect(model.exportSpec(for: .txt, includeTimestamps: true).options.timestamps)
         #expect(model.exportSpec(for: .md, includeTimestamps: true).options.timestamps)
         #expect(model.exportSpec(for: .html, includeTimestamps: false).options.timestamps == false)
 
-        model.txtExportTimestamps = true
-        model.markdownTimestamps = true
+        model.settings.txtExportTimestamps = true
+        model.settings.markdownTimestamps = true
         #expect(model.exportSpec(for: .txt, includeTimestamps: false).options.timestamps == false)
         #expect(model.exportSpec(for: .md, includeTimestamps: false).options.timestamps == false)
         #expect(model.exportSpec(for: .txt).options.timestamps)
@@ -95,8 +95,8 @@ struct ExportOptionsTests {
     @Test("the export spec carries the saved caption length and HTML theme")
     func exportSpecCarriesSharedOptions() {
         let model = makeModel()
-        model.subtitleCaptionLengthRaw = CaptionLength.short.rawValue
-        model.htmlExportThemeRaw = HtmlExportTheme.sepia.rawValue
+        model.settings.subtitleCaptionLengthRaw = CaptionLength.short.rawValue
+        model.settings.htmlExportThemeRaw = HtmlExportTheme.sepia.rawValue
 
         #expect(model.exportSpec(for: .srt).options.captionLength == .short)
         #expect(model.exportSpec(for: .vtt).options.captionLength == .short)
@@ -108,16 +108,16 @@ struct ExportOptionsTests {
         let defaults = makeIsolatedDefaults()
         let model = makeModel(defaults: defaults)
 
-        model.txtExportTimestamps = true
+        model.settings.txtExportTimestamps = true
         #expect(defaults.bool(forKey: "txtExportTimestamps"))
 
-        model.txtExportTimestamps = false
+        model.settings.txtExportTimestamps = false
         model.reloadSettings()
-        #expect(model.txtExportTimestamps == false)
+        #expect(model.settings.txtExportTimestamps == false)
 
         defaults.set(true, forKey: "txtExportTimestamps")
         model.reloadSettings()
-        #expect(model.txtExportTimestamps)
+        #expect(model.settings.txtExportTimestamps)
     }
 
     @Test("a fresh model reads the persisted txt timestamps choice")
@@ -127,7 +127,7 @@ struct ExportOptionsTests {
 
         let model = makeModel(defaults: defaults)
 
-        #expect(model.txtExportTimestamps)
+        #expect(model.settings.txtExportTimestamps)
     }
 }
 

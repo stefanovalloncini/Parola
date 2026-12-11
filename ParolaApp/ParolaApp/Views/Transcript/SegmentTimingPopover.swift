@@ -10,12 +10,12 @@ struct SegmentTimingPopover: View {
     }
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return VStack(alignment: .leading, spacing: DS.Spacing.regular) {
             HStack {
                 SectionCaption("Timing")
                 Spacer()
-                Picker("", selection: $model.subtitleFPS) {
+                Picker("", selection: $settings.subtitleFPS) {
                     ForEach(Self.fpsOptions, id: \.self) { fps in
                         Text(fpsLabel(fps)).tag(fps)
                     }
@@ -90,7 +90,7 @@ struct SegmentTimingPopover: View {
 
     private func canNudge(_ bound: Bound, by delta: Int) -> Bool {
         guard let segments = model.transcript?.segments, let current else { return false }
-        let fps = model.subtitleFPS
+        let fps = model.settings.subtitleFPS
         switch bound {
         case .start:
             let target = SegmentTimingNudge.nudgedStart(segments: segments, id: segment.id, frameDelta: delta, fps: fps)

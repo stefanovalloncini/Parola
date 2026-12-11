@@ -142,7 +142,7 @@ extension TranscriberMockSuites {
                 #expect(model.phase == .ready)
                 #expect(model.route == route)
                 #expect(model.batchJobs.isEmpty)
-                #expect(!model.recentFiles.contains(arrived))
+                #expect(!model.settings.recentFiles.contains(arrived))
                 #expect(model.arrivalNotice?.state == .saved(landed.id))
                 #expect(model.arrivalNotice?.name == "Standup")
 
@@ -174,7 +174,7 @@ extension TranscriberMockSuites {
                 #expect(model.transcript?.segments.first?.text == "from the watched folder")
                 #expect(model.phase == .ready)
                 #expect(model.arrivalNotice == nil)
-                #expect(!model.recentFiles.contains(arrived))
+                #expect(!model.settings.recentFiles.contains(arrived))
             }
         }
 
@@ -203,7 +203,7 @@ extension TranscriberMockSuites {
                 #expect(watchedLaneIsIdleWait)
                 #expect(model.transcript == nil)
                 #expect(model.phase == .idle)
-                #expect(model.recentFiles.isEmpty)
+                #expect(model.settings.recentFiles.isEmpty)
                 let arrivalNoticeWait = await waitUntil(timeoutMs: 10_000) { model.arrivalNotice != nil }
                 #expect(arrivalNoticeWait)
             }

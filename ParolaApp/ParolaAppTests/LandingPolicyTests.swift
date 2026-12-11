@@ -53,7 +53,7 @@ struct LandingPolicyTests {
             await tally.card()
             return CardMetadata(title: "Titled", summary: "Summed up.")
         }
-        model.autostartSummary = true
+        model.settings.autostartSummary = true
         model.summariseOperation = { _, _ in
             await tally.summary()
             return Summary(text: "summed up")
@@ -407,7 +407,7 @@ extension LandingPolicyTests {
     func rerunOfATakeSkipsTheRecording() async throws {
         let rig = try makeRig("rerun-take")
         defer { try? FileManager.default.removeItem(at: rig.folder) }
-        rig.model.autoExportRecording = true
+        rig.model.settings.autoExportRecording = true
         let chosen = try chosenFolder(rig)
         let take = try await rig.model.library.add(
             transcript: Transcript(segments: [], language: "en", modelName: "stub"), audioSource: rig.source,

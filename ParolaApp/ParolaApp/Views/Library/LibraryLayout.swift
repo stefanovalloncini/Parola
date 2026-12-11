@@ -47,12 +47,12 @@ struct LibraryLayoutPicker: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Layout")
         .axLeaf("Picker.LibraryLayout")
-        .tip(.libraryGrid, when: model.libraryLayout == .list, used: model.libraryLayout == .grid, arrowEdge: .bottom)
+        .tip(.libraryGrid, when: model.settings.libraryLayout == .list, used: model.settings.libraryLayout == .grid, arrowEdge: .bottom)
     }
 
     private func segment(_ layout: LibraryLayout) -> some View {
-        let selected = model.libraryLayout == layout
-        return Button { model.libraryLayout = layout } label: {
+        let selected = model.settings.libraryLayout == layout
+        return Button { model.settings.libraryLayout = layout } label: {
             Image(systemName: layout.symbol)
                 .font(DS.Font.secondary)
                 .foregroundStyle(selected ? DS.Color.primaryText : DS.Color.secondaryText)

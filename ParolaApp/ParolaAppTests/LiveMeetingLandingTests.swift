@@ -151,7 +151,7 @@ extension TranscriberMockSuites {
                 await installMockTranscriber(segments: [(0, 1, "full pass words")])
                 let model = makeModel()
                 #expect(model.setAutoExportFolder(exports))
-                model.autoExportRecording = true
+                model.settings.autoExportRecording = true
                 model.settings.removesTranscribedAudio = true
                 if !folderTakesIt { try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: exports.path) }
                 try await stopLiveTake(model, session: ScriptedLiveSession(), lines: ["live words"])

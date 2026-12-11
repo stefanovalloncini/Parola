@@ -190,7 +190,7 @@ extension TranscriberMockSuites {
                 #expect(entry.manifest.source == .web)
                 #expect(entry.title == "A talk")
                 #expect(model.linkRunTitle?.file == fixture && model.linkRunTitle?.title == "A talk")
-                #expect(!model.recentFiles.contains(fixture))
+                #expect(!model.settings.recentFiles.contains(fixture))
                 #expect(fetcher.fetches == 1)
             }
         }

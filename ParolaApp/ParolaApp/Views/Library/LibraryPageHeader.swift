@@ -199,9 +199,9 @@ struct LibraryPageHeader: View {
 
     /// Idle whatever the order, since ordering isn't filtering; an order other than Newest First is named on the chip.
     private func sortMenu(_ model: AppModel) -> some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return Menu {
-            Picker("Sort", selection: $model.librarySortOrder) {
+            Picker("Sort", selection: $settings.librarySortOrder) {
                 ForEach(LibrarySortOrder.allCases) { order in
                     Text(LocalizedStringKey(order.label)).tag(order)
                 }
@@ -209,12 +209,12 @@ struct LibraryPageHeader: View {
             .pickerStyle(.inline)
             .labelsHidden()
             Divider()
-            Toggle("Group by Date", isOn: $model.libraryGroupsByDate)
-                .disabled(!model.librarySortOrder.isChronological)
+            Toggle("Group by Date", isOn: $settings.libraryGroupsByDate)
+                .disabled(!model.settings.librarySortOrder.isChronological)
                 .axLeaf("MenuItem.GroupByDate")
         } label: {
             Label(
-                model.librarySortOrder == .newest ? LocalizedStringKey("Sort") : LocalizedStringKey(model.librarySortOrder.label),
+                model.settings.librarySortOrder == .newest ? LocalizedStringKey("Sort") : LocalizedStringKey(model.settings.librarySortOrder.label),
                 systemImage: "arrow.up.arrow.down"
             )
         }
@@ -222,7 +222,7 @@ struct LibraryPageHeader: View {
         .filterChip()
         .help("Sort")
         .accessibilityLabel("Sort")
-        .accessibilityValue(model.librarySortOrder == .newest ? Text(verbatim: "") : Text(LocalizedStringKey(model.librarySortOrder.label)))
+        .accessibilityValue(model.settings.librarySortOrder == .newest ? Text(verbatim: "") : Text(LocalizedStringKey(model.settings.librarySortOrder.label)))
         .axLeaf("Menu.Sort")
     }
 }
@@ -260,7 +260,7 @@ private struct LibraryHeaderMore: View {
         return Menu {
             Group {
                 if offersLayout, let model {
-                    Picker("Layout", selection: Binding(get: { model.libraryLayout }, set: { model.libraryLayout = $0 })) {
+                    Picker("Layout", selection: Binding(get: { model.settings.libraryLayout }, set: { model.settings.libraryLayout = $0 })) {
                         ForEach(LibraryLayout.allCases) { layout in
                             Label(LocalizedStringKey(layout.title), systemImage: layout.symbol).tag(layout)
                         }

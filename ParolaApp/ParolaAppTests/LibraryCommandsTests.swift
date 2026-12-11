@@ -356,7 +356,7 @@ struct LibraryCommandsTests {
         let (model, server, context, commands) = try makeRig()
         var initial = SummaryOptions.default
         initial.includeSpeakers = true
-        model.summaryOptions = initial
+        model.settings.summaryOptions = initial
         let command = try #require(commands["setSummaryOptions"])
 
         let result = try await command.handler(
@@ -364,8 +364,8 @@ struct LibraryCommandsTests {
         )
         withExtendedLifetime(server) {}
 
-        #expect(model.summaryOptions.bulletPoints == true)
-        #expect(model.summaryOptions.includeSpeakers == true, "a field not mentioned in the call stays as saved")
+        #expect(model.settings.summaryOptions.bulletPoints == true)
+        #expect(model.settings.summaryOptions.includeSpeakers == true, "a field not mentioned in the call stays as saved")
 
         guard case .object(let fields) = result, case .object(let options) = fields["summaryOptions"] ?? .null else {
             Issue.record("setSummaryOptions should return the merged options")
@@ -381,7 +381,7 @@ struct LibraryCommandsTests {
         var initial = SummaryOptions.default
         initial.bulletPoints = true
         initial.outputLanguage = "it"
-        model.summaryOptions = initial
+        model.settings.summaryOptions = initial
         let command = try #require(commands["setSummaryOptions"])
 
         _ = try await command.handler(
@@ -392,15 +392,15 @@ struct LibraryCommandsTests {
         )
         withExtendedLifetime(server) {}
 
-        #expect(model.summaryOptions.bulletPoints == false, "null clears a Bool back to its default")
-        #expect(model.summaryOptions.outputLanguage == nil)
-        #expect(model.summaryOptions.includeTimestamps, "the fields the call did not mention keep their value")
+        #expect(model.settings.summaryOptions.bulletPoints == false, "null clears a Bool back to its default")
+        #expect(model.settings.summaryOptions.outputLanguage == nil)
+        #expect(model.settings.summaryOptions.includeTimestamps, "the fields the call did not mention keep their value")
     }
 
     @Test("setSummaryOptions rejects an options object that cannot decode as SummaryOptions")
     func setSummaryOptionsRejectsMalformedInput() async throws {
         let (model, server, context, commands) = try makeRig()
-        let before = model.summaryOptions
+        let before = model.settings.summaryOptions
         let command = try #require(commands["setSummaryOptions"])
 
         await #expect(throws: AutomationError.self) {
@@ -409,16 +409,16 @@ struct LibraryCommandsTests {
             )
         }
         withExtendedLifetime(server) {}
-        #expect(model.summaryOptions == before, "a rejected write leaves the saved options untouched")
+        #expect(model.settings.summaryOptions == before, "a rejected write leaves the saved options untouched")
     }
 
     @Test("getState reports summaryOptions and autostartSummary")
     func getStateReportsSummaryOptionsAndAutostart() async throws {
         let (model, server, _, _) = try makeRig()
-        model.autostartSummary = true
+        model.settings.autostartSummary = true
         var options = SummaryOptions.default
         options.keyPointsOnly = true
-        model.summaryOptions = options
+        model.settings.summaryOptions = options
 
         guard case .object(let fields) = server.snapshotState() else {
             Issue.record("getState should return an object")

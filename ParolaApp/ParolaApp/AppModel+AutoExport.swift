@@ -17,7 +17,7 @@ extension AppModel {
     @discardableResult
     func setAutoExportFolder(_ url: URL) -> Bool {
         guard let bookmark = Self.folderBookmark(for: url) else { return false }
-        autoExportFolder = AutoExportFolder(bookmark: bookmark, path: url.path)
+        settings.autoExportFolder = AutoExportFolder(bookmark: bookmark, path: url.path)
         autoExportNoticesShown = []
         return true
     }
@@ -27,7 +27,7 @@ extension AppModel {
     }
 
     func chooseAutoExportFolderFromPanel() async {
-        let start = autoExportFolder.map { URL(fileURLWithPath: $0.path, isDirectory: true) }
+        let start = settings.autoExportFolder.map { URL(fileURLWithPath: $0.path, isDirectory: true) }
         let chosen = await filePicker.chooseFolder(
             message: nil, startingAt: start, canCreateDirectories: true, prompt: String(localized: "Choose")
         )
@@ -154,7 +154,7 @@ extension AppModel {
             ? AutoExportEngine.plannedPresets(rules: autoExportRules, sourceExtension: fileExtension, presets: exportPresets)
             : []
         guard !(ruled.isEmpty && presets.isEmpty) else { return nil }
-        guard let folder = autoExportFolder else {
+        guard let folder = settings.autoExportFolder else {
             noteAutoExport(.autoExportFolderMissing)
             return presets.isEmpty ? nil : Task { ExportBatch(problem: .folderMissing) }
         }
@@ -164,7 +164,7 @@ extension AppModel {
                 return ExportBatch(problem: .folderUnavailable)
             }
             guard let self else { return ExportBatch() }
-            if let refreshed, autoExportFolder == folder { autoExportFolder = refreshed }
+            if let refreshed, settings.autoExportFolder == folder { settings.autoExportFolder = refreshed }
             let sidecar = SidecarSource(fileExtension: fileExtension, folder: url, baseName: name, owner: owner)
             let jobs = SidecarExportPlanner.plan(
                 presets: presets, rules: appliesRules ? autoExportRules : [], library: exportPresets, source: sidecar

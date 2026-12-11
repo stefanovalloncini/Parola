@@ -301,8 +301,8 @@ struct SegmentsScroll: View {
         QCKey(
             transcriptVersion: host.version,
             entryID: host.entryID,
-            enabled: model.showSubtitleQC,
-            captionLength: model.subtitleCaptionLength
+            enabled: model.settings.showSubtitleQC,
+            captionLength: model.settings.subtitleCaptionLength
         )
     }
 

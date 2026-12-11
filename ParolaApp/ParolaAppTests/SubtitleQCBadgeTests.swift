@@ -50,17 +50,17 @@ struct SubtitleQCBadgeTests {
     func persistsAndReloads() {
         let defaults = temporaryDefaults()
         let first = makeModel(defaults)
-        #expect(first.showSubtitleQC == false)
+        #expect(first.settings.showSubtitleQC == false)
 
-        first.showSubtitleQC = true
+        first.settings.showSubtitleQC = true
         #expect(defaults.bool(forKey: "showSubtitleQC"))
 
         let second = makeModel(defaults)
-        #expect(second.showSubtitleQC)
+        #expect(second.settings.showSubtitleQC)
 
         defaults.set(false, forKey: "showSubtitleQC")
         second.reloadSettings()
-        #expect(second.showSubtitleQC == false)
+        #expect(second.settings.showSubtitleQC == false)
     }
 
     @Test("no pane's reset clears the inspector's checkbox, but a backup and a full reset still cover it")

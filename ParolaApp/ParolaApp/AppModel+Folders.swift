@@ -547,7 +547,7 @@ extension AppModel {
     // MARK: - Queue
 
     /// Where an item added to the Queue lands when its intake names no folder.
-    var queueDefaultFolder: UUID? { libraryFolders.resolved(queueSaveToFolder) }
+    var queueDefaultFolder: UUID? { libraryFolders.resolved(settings.queueSaveToFolder) }
 
     /// A waiting or running row lands in the folder it shows, so this is the whole change; a finished row's entry is already filed.
     func setBatchJobsFolder(_ ids: Set<BatchJob.ID>, to folderID: UUID?) {
@@ -573,7 +573,7 @@ extension AppModel {
     func newFolderForQueueDefault(named name: String) {
         Task { [weak self] in
             guard let self, let folder = await self.newFolder(named: name, editing: false).value else { return }
-            self.queueSaveToFolder = folder.id
+            self.settings.queueSaveToFolder = folder.id
         }
     }
 
@@ -581,7 +581,7 @@ extension AppModel {
         for index in batchJobs.indices where batchJobs[index].folderID.map(subtree.contains) == true {
             batchJobs[index].folderID = nil
         }
-        if let chosen = queueSaveToFolder, subtree.contains(chosen) { queueSaveToFolder = nil }
+        if let chosen = settings.queueSaveToFolder, subtree.contains(chosen) { settings.queueSaveToFolder = nil }
     }
 
     // MARK: - Browsing

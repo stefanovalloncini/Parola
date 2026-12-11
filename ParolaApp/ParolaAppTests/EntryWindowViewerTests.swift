@@ -347,7 +347,7 @@ struct EntryWindowViewerTests {
     @Test("the viewer's Segments layout keeps the main window's reading width")
     func viewerSegmentsKeepTheReadingWidth() async throws {
         let model = EntryWindowTestSupport.makeModel("viewer-width")
-        model.transcriptDisplayMode = .segments
+        model.settings.transcriptDisplayMode = .segments
         let long = String(repeating: "word ", count: 300)
         let entry = try await EntryWindowTestSupport.seed(model, texts: [long], speakers: [nil], audio: nil)
         let session = await EntryWindowTestSupport.openSession(model, entry)

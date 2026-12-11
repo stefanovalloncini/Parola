@@ -135,7 +135,7 @@ struct SegmentEditingTests {
 
     @Test("nudging a segment's start shifts it by frames over the subtitle fps, leaving the end put")
     func nudgeStartShiftsBoundaryViaSubtitleFps() throws {
-        model.subtitleFPS = 30
+        model.settings.subtitleFPS = 30
         model.transcript = Transcript(
             segments: [TranscriptSegment(id: 0, start: 1, end: 2, text: "Only.")],
             language: "en",
@@ -151,7 +151,7 @@ struct SegmentEditingTests {
 
     @Test("nudging a segment's end shifts it by frames over the subtitle fps, leaving the start put")
     func nudgeEndShiftsBoundaryViaSubtitleFps() throws {
-        model.subtitleFPS = 30
+        model.settings.subtitleFPS = 30
         model.transcript = Transcript(
             segments: [TranscriptSegment(id: 0, start: 1, end: 2, text: "Only.")],
             language: "en",
@@ -178,7 +178,7 @@ struct SegmentEditingTests {
     @Test("nudging a segment boundary keeps its word timings (unlike a text edit)")
     func nudgeKeepsWordTimings() throws {
         let words = [WordTiming(id: "0-0", word: "Only.", start: 1, end: 2, probability: 1)]
-        model.subtitleFPS = 30
+        model.settings.subtitleFPS = 30
         model.transcript = Transcript(
             segments: [TranscriptSegment(id: 0, start: 1, end: 2, text: "Only.", words: words)],
             language: "en",

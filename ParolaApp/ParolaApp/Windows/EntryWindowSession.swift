@@ -41,8 +41,8 @@ final class EntryWindowSession {
         self.title = model.libraryEntry(id: entryID)
             .map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: model.settings.showAITitles) }
             ?? String(localized: "Transcript")
-        playback.adoptRate(model.playbackRate)
-        playback.skipsSilences = { [weak model] in model?.skipSilences ?? false }
+        playback.adoptRate(model.settings.playbackRate)
+        playback.skipsSilences = { [weak model] in model?.settings.skipSilences ?? false }
         playback.onStartedPlaying = { [weak model] in model?.readAloud.mediaStartedPlaying() }
         playback.publishNowPlaying(to: model.nowPlayingOwner.lane()) { [weak self] in self?.title ?? "" }
         playback.refusesRemoteCommands = { [weak model] in model?.readAloud.nowPlayingRefused ?? false }

@@ -105,7 +105,7 @@ struct MenuAccessibilityParityTests {
         await model.refreshLibraryAndWait()
         _ = try await model.openEntry(entry.id)
         model.phase = .ready
-        model.transcriptDisplayMode = .segments
+        model.settings.transcriptDisplayMode = .segments
         let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 600)
         defer { hosted.close() }
         let drawn = await waitUntil { HostedAccessibility.elements(in: hosted.host).contains { $0.actions.contains("Delete Segment") } }

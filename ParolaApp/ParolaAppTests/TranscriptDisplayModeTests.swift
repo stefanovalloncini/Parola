@@ -15,7 +15,7 @@ struct TranscriptDisplayModeTests {
     @Test("default display mode is the continuous transcript")
     func defaultsToTranscript() {
         let model = makeModel(temporaryDefaults())
-        #expect(model.transcriptDisplayMode == .transcript)
+        #expect(model.settings.transcriptDisplayMode == .transcript)
     }
 
     @Test("setting the mode persists to the model's defaults under transcriptDisplayMode")
@@ -23,9 +23,9 @@ struct TranscriptDisplayModeTests {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
 
-        model.transcriptDisplayMode = .segments
+        model.settings.transcriptDisplayMode = .segments
 
-        #expect(model.transcriptDisplayMode == .segments)
+        #expect(model.settings.transcriptDisplayMode == .segments)
         #expect(defaults.string(forKey: "transcriptDisplayMode") == TranscriptDisplayMode.segments.rawValue)
     }
 
@@ -40,11 +40,11 @@ struct TranscriptDisplayModeTests {
         model.transcriptPaneMode = .summary
 
         model.showTranscriptLayout(.segments)
-        #expect(model.transcriptDisplayMode == .segments)
+        #expect(model.settings.transcriptDisplayMode == .segments)
         #expect(model.transcriptPaneMode == .transcript)
 
         model.showTranscriptLayout(.transcript)
-        #expect(model.transcriptDisplayMode == .transcript)
+        #expect(model.settings.transcriptDisplayMode == .transcript)
     }
 
     @Test("a persisted value is read back at bootstrap")
@@ -54,19 +54,19 @@ struct TranscriptDisplayModeTests {
 
         let model = makeModel(defaults)
 
-        #expect(model.transcriptDisplayMode == .segments)
+        #expect(model.settings.transcriptDisplayMode == .segments)
     }
 
     @Test("reloadSettings reflects an external default write into the live property")
     func externalWriteReflectsAfterReload() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        #expect(model.transcriptDisplayMode == .transcript)
+        #expect(model.settings.transcriptDisplayMode == .transcript)
 
         defaults.set(TranscriptDisplayMode.segments.rawValue, forKey: "transcriptDisplayMode")
         model.reloadSettings()
 
-        #expect(model.transcriptDisplayMode == .segments)
+        #expect(model.settings.transcriptDisplayMode == .segments)
     }
 
     @Test("an unknown persisted value falls back to the continuous transcript")
@@ -76,6 +76,6 @@ struct TranscriptDisplayModeTests {
 
         let model = makeModel(defaults)
 
-        #expect(model.transcriptDisplayMode == .transcript)
+        #expect(model.settings.transcriptDisplayMode == .transcript)
     }
 }

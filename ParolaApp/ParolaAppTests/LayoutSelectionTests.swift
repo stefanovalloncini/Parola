@@ -12,7 +12,7 @@ struct LayoutSelectionTests {
         let model: AppModel
 
         var body: some View {
-            switch model.transcriptDisplayMode {
+            switch model.settings.transcriptDisplayMode {
             case .segments: SegmentsScroll(host: .main(model))
             case .transcript: ContinuousTranscriptView(host: .main(model))
             }

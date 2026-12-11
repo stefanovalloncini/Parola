@@ -498,9 +498,9 @@ extension SettingKey {
 
         case .autoExportRules: .owner(.pane(.autoExport), survives: true)
         case .autoExportFolder: .owner(.pane(.autoExport), survives: true)
-        case .autoExportRecording: .bool(false, .pane(.autoExport)) { $0.autoExportRecording = try $1.settingBool() }
-        case .autoExportSummary: .bool(false, .pane(.autoExport)) { $0.autoExportSummary = try $1.settingBool() }
-        case .autoExportDocument: .bool(false, .pane(.autoExport)) { $0.autoExportDocument = try $1.settingBool() }
+        case .autoExportRecording: .bool(false, .pane(.autoExport)) { $0.settings.autoExportRecording = try $1.settingBool() }
+        case .autoExportSummary: .bool(false, .pane(.autoExport)) { $0.settings.autoExportSummary = try $1.settingBool() }
+        case .autoExportDocument: .bool(false, .pane(.autoExport)) { $0.settings.autoExportDocument = try $1.settingBool() }
         case .destinations: .owner(.pane(.sendTo), survives: true)
 
         case .aiServices: .owner(.pane(.aiServices), survives: true)
@@ -527,9 +527,9 @@ extension SettingKey {
         case .showSubtitleQC: .bool(false, .noPane)
         case .hidesVideo: .bool(false, .noPane)
         case .transcriptTextSizeStep:
-            .int(0, .noPane) { $0.transcriptTextSizeStep = try $1.settingInt(oneOf: Array(TranscriptTextStep.range)) }
+            .int(0, .noPane) { $0.settings.transcriptTextSizeStep = try $1.settingInt(oneOf: Array(TranscriptTextStep.range)) }
         case .transcriptDisplayMode:
-            .string(TranscriptDisplayMode.transcript.rawValue, .noPane) { $0.transcriptDisplayMode = try $1.settingChoice(TranscriptDisplayMode.self) }
+            .string(TranscriptDisplayMode.transcript.rawValue, .noPane) { $0.settings.transcriptDisplayMode = try $1.settingChoice(TranscriptDisplayMode.self) }
         case .mainWindowAlwaysOnTop: .bool(false, .noPane)
         case .pinnedModel: .string("", .noPane)
         case .modelKeepLoaded: .string(ModelKeepLoaded.tenMinutes.rawValue, .noPane)
@@ -542,12 +542,12 @@ extension SettingKey {
             model.introduction.reloadFromDefaults()
         }
         case .summaryOptions: .owner(.noPane)
-        case .autostartSummary: .bool(false, .noPane) { $0.autostartSummary = try $1.settingBool() }
-        case .libraryGroupsByDate: .bool(true, .noPane) { $0.libraryGroupsByDate = try $1.settingBool() }
+        case .autostartSummary: .bool(false, .noPane) { $0.settings.autostartSummary = try $1.settingBool() }
+        case .libraryGroupsByDate: .bool(true, .noPane) { $0.settings.libraryGroupsByDate = try $1.settingBool() }
         case .librarySortOrder:
-            .string(LibrarySortOrder.newest.rawValue, .noPane) { $0.librarySortOrder = try $1.settingChoice(LibrarySortOrder.self) }
+            .string(LibrarySortOrder.newest.rawValue, .noPane) { $0.settings.librarySortOrder = try $1.settingChoice(LibrarySortOrder.self) }
         case .libraryLayout:
-            .string(LibraryLayout.list.rawValue, .noPane) { $0.libraryLayout = try $1.settingChoice(LibraryLayout.self) }
+            .string(LibraryLayout.list.rawValue, .noPane) { $0.settings.libraryLayout = try $1.settingChoice(LibraryLayout.self) }
         case .lastRecordSource: .string(AppModel.RecordSource.microphone.rawValue, .noPane)
         case .queueSaveToFolder: .string("", .noPane)
         case .shortcutsSidebarCollapsed: .owner(.noPane)
@@ -555,7 +555,7 @@ extension SettingKey {
         case .recordingPillOrigin: .owner(.dragSpot(resetBy: nil))
         case .liveTranscriptPanelClosed: .bool(false, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .liveTranscriptPanelClosed) }
         case .liveTranscriptKeepOnTop: .bool(true, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .liveTranscriptKeepOnTop) }
-        case .scratchpadKeepOnTop: .bool(true, .notBackedUp) { $0.scratchpadKeepOnTop = try $1.settingBool() }
+        case .scratchpadKeepOnTop: .bool(true, .notBackedUp) { $0.settings.scratchpadKeepOnTop = try $1.settingBool() }
         case .dictationHUDSpots: .owner(.dragSpot(resetBy: .dictation))
 
         case .inspectorDetailsExpanded: .bool(false, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .inspectorDetailsExpanded) }

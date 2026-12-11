@@ -27,12 +27,12 @@ struct SegmentCommandsTests {
 
     @Test("Edit Segment from Paragraphs brings the segments forward and asks that card for its field")
     func editFromParagraphs() throws {
-        model.transcriptDisplayMode = .transcript
+        model.settings.transcriptDisplayMode = .transcript
         model.chooseSegment(try #require(model.transcript?.segments[2]))
 
         model.editFocusedSegment()
 
-        #expect(model.transcriptDisplayMode == .segments)
+        #expect(model.settings.transcriptDisplayMode == .segments)
         #expect(model.transcriptPaneMode == .transcript)
         #expect(model.pendingSegmentEditID == 2)
         #expect(model.pendingRevealSegmentID == 2)

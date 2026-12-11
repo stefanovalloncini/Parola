@@ -191,12 +191,12 @@ struct WatchedFolderOptionsSheet: View {
             }
             SettingRow(
                 "Export To",
-                description: model.autoExportFolder == nil ? "Choose an Auto-Export folder in Auto-Export settings." : nil
+                description: model.settings.autoExportFolder == nil ? "Choose an Auto-Export folder in Auto-Export settings." : nil
             ) {
                 Picker("", selection: binding(\.exportsToAutoExportFolder)) {
                     Text("Next to the File").tag(false)
                     Text("Auto-Export Folder").tag(true)
-                        .disabled(!options.offersAutoExportFolder(chosen: model.autoExportFolder != nil))
+                        .disabled(!options.offersAutoExportFolder(chosen: model.settings.autoExportFolder != nil))
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
@@ -233,11 +233,11 @@ struct WatchedFolderOptionsSheet: View {
     }
 
     private var extrasAreAvailable: Bool {
-        model.autoExportFolder != nil && options.keepsTranscriptInLibrary
+        model.settings.autoExportFolder != nil && options.keepsTranscriptInLibrary
     }
 
     private func extraDescription(ready: LocalizedStringKey, notKept: LocalizedStringKey) -> LocalizedStringKey {
-        if model.autoExportFolder == nil { return "Choose an Auto-Export folder in Auto-Export settings." }
+        if model.settings.autoExportFolder == nil { return "Choose an Auto-Export folder in Auto-Export settings." }
         return options.keepsTranscriptInLibrary ? ready : notKept
     }
 

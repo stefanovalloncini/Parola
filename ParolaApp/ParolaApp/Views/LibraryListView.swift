@@ -464,13 +464,13 @@ private struct LibraryBrowseList: View, Equatable {
         let pageCount = LibraryListContent.pageCount(
             of: model.libraryEntries, category: category, person: filters.person, folder: scope
         )
-        let shelved = !showsRecentShelf || model.libraryLayout == .grid ? [] : RecentShelfRules.entries(
-            in: computed, pageCount: pageCount, sortOrder: model.librarySortOrder, filters: filters, tiles: shelfTiles
+        let shelved = !showsRecentShelf || model.settings.libraryLayout == .grid ? [] : RecentShelfRules.entries(
+            in: computed, pageCount: pageCount, sortOrder: model.settings.librarySortOrder, filters: filters, tiles: shelfTiles
         )
         let shelvedIDs = Set(shelved.lazy.map(\.id))
         var cache = model.libraryBrowseDisplays
         cache.prune(keeping: model.libraryEntries.lazy.map(\.id))
-        let headers = LibraryDateGroups.Headers(sortOrder: model.librarySortOrder, groupsByDate: model.libraryGroupsByDate)
+        let headers = LibraryDateGroups.Headers(sortOrder: model.settings.librarySortOrder, groupsByDate: model.settings.libraryGroupsByDate)
         let usualLanguage = model.usualLanguage
         let tree = model.libraryFolders
         let badges = Dictionary(uniqueKeysWithValues: tree.folders.map { folder in
@@ -555,7 +555,7 @@ private struct LibraryBrowseList: View, Equatable {
 
     @ViewBuilder
     private func entries(proxy: ScrollViewProxy) -> some View {
-        if model.libraryLayout == .grid {
+        if model.settings.libraryLayout == .grid {
             LibraryGrid(
                 items: rowItems,
                 selection: $selection,
@@ -643,8 +643,8 @@ private struct LibraryBrowseList: View, Equatable {
         .onChange(of: model.personFilter) { _, _ in recomputeEntries() }
         .onChange(of: model.libraryBundleSizesVersion) { _, _ in recomputeEntries() }
         .onChange(of: model.libraryExcerptsVersion) { _, _ in recomputeEntries() }
-        .onChange(of: model.libraryGroupsByDate) { _, _ in recomputeEntries() }
-        .onChange(of: model.libraryLayout) { _, _ in
+        .onChange(of: model.settings.libraryGroupsByDate) { _, _ in recomputeEntries() }
+        .onChange(of: model.settings.libraryLayout) { _, _ in
             recomputeEntries()
             // The new layout takes the keyboard, unless results cover the page.
             if !isCovered { DispatchQueue.main.async { focus.wrappedValue = .browse } }

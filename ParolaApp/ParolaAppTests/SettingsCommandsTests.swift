@@ -132,7 +132,7 @@ struct SettingsCommandsTests {
     @Test("the bridge can turn the library's date groups off, and a backup keeps the choice")
     func groupByDateIsWritable() async throws {
         let (model, server, context, commands) = try makeRig()
-        #expect(model.libraryGroupsByDate)
+        #expect(model.settings.libraryGroupsByDate)
 
         _ = try await run(
             commands,
@@ -142,7 +142,7 @@ struct SettingsCommandsTests {
         )
         withExtendedLifetime(server) {}
 
-        #expect(!model.libraryGroupsByDate)
+        #expect(!model.settings.libraryGroupsByDate)
         #expect(UnscopedSettingsKeys.all.contains("libraryGroupsByDate"))
     }
 
@@ -156,7 +156,7 @@ struct SettingsCommandsTests {
         _ = try await run(commands, "setSetting", ["key": .string("libraryGroupsByDate"), "value": .bool(false)], context)
         withExtendedLifetime(server) {}
 
-        #expect(!model.libraryGroupsByDate)
+        #expect(!model.settings.libraryGroupsByDate)
         #expect(model.settings.karaokeHighlight)
         #expect(model.libraryVersion == version)
     }

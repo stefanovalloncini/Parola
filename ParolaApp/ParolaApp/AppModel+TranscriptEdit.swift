@@ -98,7 +98,7 @@ extension AppModel {
     /// Only a card can hold the edit field, so from Paragraphs or another pane the segments come forward first.
     func editFocusedSegment() {
         guard let segment = focusedSegment else { return }
-        if transcriptDisplayMode != .segments || transcriptPaneMode != .transcript {
+        if settings.transcriptDisplayMode != .segments || transcriptPaneMode != .transcript {
             showTranscriptLayout(.segments)
         }
         pendingRevealSegmentID = segment.id
@@ -315,7 +315,7 @@ extension AppModel {
     func nudgeSegmentStart(id: TranscriptSegment.ID, frames: Int) {
         guard var t = transcript else { return }
         t.segments = SegmentTimingNudge.nudgeStart(
-            segments: t.segments, id: id, frameDelta: frames, fps: subtitleFPS
+            segments: t.segments, id: id, frameDelta: frames, fps: settings.subtitleFPS
         )
         applyTranscriptEdit(t, actionName: String(localized: "Adjust Timing"), textChanged: false)
     }
@@ -323,7 +323,7 @@ extension AppModel {
     func nudgeSegmentEnd(id: TranscriptSegment.ID, frames: Int) {
         guard var t = transcript else { return }
         t.segments = SegmentTimingNudge.nudgeEnd(
-            segments: t.segments, id: id, frameDelta: frames, fps: subtitleFPS
+            segments: t.segments, id: id, frameDelta: frames, fps: settings.subtitleFPS
         )
         applyTranscriptEdit(t, actionName: String(localized: "Adjust Timing"), textChanged: false)
     }

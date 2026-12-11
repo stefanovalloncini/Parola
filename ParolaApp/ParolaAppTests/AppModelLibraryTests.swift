@@ -464,7 +464,7 @@ struct AppModelLibraryTests {
     @Test("newest sort orders by createdAt descending")
     func sortNewest() {
         let model = makeModel()
-        model.librarySortOrder = .newest
+        model.settings.librarySortOrder = .newest
 
         let sorted = model.sortedLibraryEntries(Self.fixture()).map(\.id)
 
@@ -474,7 +474,7 @@ struct AppModelLibraryTests {
     @Test("oldest sort orders by createdAt ascending")
     func sortOldest() {
         let model = makeModel()
-        model.librarySortOrder = .oldest
+        model.settings.librarySortOrder = .oldest
 
         let sorted = model.sortedLibraryEntries(Self.fixture()).map(\.id)
 
@@ -484,7 +484,7 @@ struct AppModelLibraryTests {
     @Test("titleAZ sort uses case-insensitive comparison")
     func sortTitleAZ() {
         let model = makeModel()
-        model.librarySortOrder = .titleAZ
+        model.settings.librarySortOrder = .titleAZ
 
         let sorted = model.sortedLibraryEntries(Self.fixture()).map(\.id)
 
@@ -494,7 +494,7 @@ struct AppModelLibraryTests {
     @Test("title sort keys off the title the row shows, not the stored one")
     func sortTitleUsesTheDisplayedTitle() {
         let model = makeModel()
-        model.librarySortOrder = .titleAZ
+        model.settings.librarySortOrder = .titleAZ
 
         let generic = Self.entry(id: "generic", title: "audio", createdAt: Self.baseDate)
         let sorted = model.sortedLibraryEntries(Self.fixture() + [generic]).map(\.id)
@@ -513,7 +513,7 @@ struct AppModelLibraryTests {
         manifest.aiTitle = "Zebra talk"
         let aiTitled = LibraryEntry(id: "ai", bundleURL: URL(fileURLWithPath: "/lib/ai.parola"), manifest: manifest)
         let plain = Self.entry(id: "plain", title: "Nectar", createdAt: Self.baseDate)
-        model.librarySortOrder = .titleAZ
+        model.settings.librarySortOrder = .titleAZ
         model.settings.showAITitles = true
         model.libraryEntries = model.sortedLibraryEntries([aiTitled, plain])
         #expect(model.libraryEntries.map(\.id) == ["plain", "ai"])
@@ -526,7 +526,7 @@ struct AppModelLibraryTests {
     @Test("titleZA sort is reverse of A→Z")
     func sortTitleZA() {
         let model = makeModel()
-        model.librarySortOrder = .titleZA
+        model.settings.librarySortOrder = .titleZA
 
         let sorted = model.sortedLibraryEntries(Self.fixture()).map(\.id)
 
@@ -544,7 +544,7 @@ struct AppModelLibraryTests {
     @Test("longest sort goes by the length on the row, zero for missing")
     func sortLongest() {
         let model = makeModel()
-        model.librarySortOrder = .longest
+        model.settings.librarySortOrder = .longest
         model.libraryBundleSizes = ["a": 100, "b": 999, "c": 50]
 
         let sorted = model.sortedLibraryEntries(Self.timedFixture()).map(\.id)
@@ -555,7 +555,7 @@ struct AppModelLibraryTests {
     @Test("shortest sort goes by the length on the row")
     func sortShortest() {
         let model = makeModel()
-        model.librarySortOrder = .shortest
+        model.settings.librarySortOrder = .shortest
         model.libraryBundleSizes = ["a": 100, "b": 999, "c": 50]
 
         let sorted = model.sortedLibraryEntries(Self.timedFixture()).map(\.id)
@@ -597,7 +597,7 @@ struct AppModelLibraryTests {
             Self.entry(id: "d", title: "D", createdAt: Self.baseDate.addingTimeInterval(50)),
         ]
         let model = makeModel()
-        model.librarySortOrder = .lastOpened
+        model.settings.librarySortOrder = .lastOpened
 
         let sorted = model.sortedLibraryEntries(entries).map(\.id)
 
@@ -610,7 +610,7 @@ struct AppModelLibraryTests {
         let model = makeModel()
         model.libraryEntries = Self.fixture()
 
-        model.librarySortOrder = .titleAZ
+        model.settings.librarySortOrder = .titleAZ
 
         #expect(model.libraryEntries.map(\.id) == ["b", "a", "c"])
     }

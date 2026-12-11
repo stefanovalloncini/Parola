@@ -6,20 +6,20 @@ import ParolaCore
 extension AppModel {
 
     func wireTranscriptSurfaces() {
-        playback.skipsSilences = { [weak self] in self?.skipSilences ?? false }
+        playback.skipsSilences = { [weak self] in self?.settings.skipSilences ?? false }
         playback.onStartedPlaying = { [weak self] in self?.readAloud.mediaStartedPlaying() }
         playback.onSelectionChanged = { [weak self] in
             guard let self, let pending = pendingSegmentEditID, pending != playback.currentSegmentID else { return }
             pendingSegmentEditID = nil
         }
-        playback.onRateChanged = { [weak self] rate in self?.playbackRate = rate }
+        playback.onRateChanged = { [weak self] rate in self?.settings.playbackRate = rate }
         playback.publishNowPlaying(to: nowPlayingOwner.lane()) { [weak self] in self?.nowPlayingTitle ?? "" }
         playback.refusesRemoteCommands = { [weak self] in self?.readAloud.nowPlayingRefused ?? false }
         find.onSelect = { [weak self] id in self?.playback.currentSegmentID = id }
         find.beforeScan = { [weak self] in self?.flushTranscriptText() }
         find.onQueryScanned = { [weak self] query in
-            guard let self, lastFindQuery != query else { return }
-            lastFindQuery = query
+            guard let self, settings.lastFindQuery != query else { return }
+            settings.lastFindQuery = query
         }
     }
 

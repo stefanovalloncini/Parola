@@ -55,6 +55,8 @@ struct UserSettingsTests {
         let write: @MainActor (UserSettings) -> Void
         let storedWhenReported: Bool
         let reportsARepeat: Bool
+        var firstWriteReports: [UserSettings.Change]?
+        var repeatWriteReports: [UserSettings.Change]?
     }
 
     private func row(for change: UserSettings.Change) -> Row {
@@ -113,6 +115,28 @@ struct UserSettingsTests {
             Row(key: .dictationEditKeyModifiers, write: { $0.dictationEditKeyModifiers = SettingKey.dictationEditKeyModifiers.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
         case .useStreaming:
             Row(key: .useStreaming, write: { $0.useStreaming = !SettingKey.useStreaming.defaultBool }, storedWhenReported: true, reportsARepeat: true)
+        case .scratchpadKeepOnTop:
+            Row(key: .scratchpadKeepOnTop, write: { $0.scratchpadKeepOnTop = !SettingKey.scratchpadKeepOnTop.defaultBool }, storedWhenReported: true, reportsARepeat: true)
+        case .playbackRate:
+            Row(key: .playbackRate, write: { $0.playbackRate = SettingKey.playbackRate.defaultDouble + 1 }, storedWhenReported: true, reportsARepeat: false)
+        case .modelKeepLoaded:
+            Row(key: .modelKeepLoaded, write: { $0.modelKeepLoadedRaw = SettingKey.modelKeepLoaded.defaultString + "x" }, storedWhenReported: true, reportsARepeat: false)
+        case .liveComputeUnits:
+            Row(key: .liveComputeUnits, write: { $0.liveComputeUnitsRaw = SettingKey.liveComputeUnits.defaultString + "x" }, storedWhenReported: true, reportsARepeat: false)
+        case .librarySortOrder:
+            Row(key: .librarySortOrder, write: { $0.librarySortOrder = .oldest }, storedWhenReported: true, reportsARepeat: true)
+        case .transcriptDisplayModeChanged:
+            Row(
+                key: .transcriptDisplayMode, write: { $0.transcriptDisplayModeRaw = SettingKey.transcriptDisplayMode.defaultString + "x" },
+                storedWhenReported: true, reportsARepeat: true,
+                firstWriteReports: [.transcriptDisplayModeChanged, .transcriptDisplayMode], repeatWriteReports: [.transcriptDisplayMode]
+            )
+        case .transcriptDisplayMode:
+            Row(
+                key: .transcriptDisplayMode, write: { $0.transcriptDisplayModeRaw = SettingKey.transcriptDisplayMode.defaultString + "x" },
+                storedWhenReported: true, reportsARepeat: true,
+                firstWriteReports: [.transcriptDisplayModeChanged, .transcriptDisplayMode], repeatWriteReports: [.transcriptDisplayMode]
+            )
         }
     }
 
@@ -128,13 +152,15 @@ struct UserSettingsTests {
 
         row.write(settings)
 
-        #expect(reports.map(\.change) == [change])
-        #expect(reports.map(\.stored) == [row.storedWhenReported])
+        let firstReports = row.firstWriteReports ?? [change]
+        let repeatReports = row.repeatWriteReports ?? (row.reportsARepeat ? [change] : [])
+        #expect(reports.map(\.change) == firstReports)
+        #expect(reports.map(\.stored) == Array(repeating: row.storedWhenReported, count: firstReports.count))
         #expect(defaults.object(forKey: row.key.rawValue) != nil)
 
         row.write(settings)
 
-        #expect(reports.count == (row.reportsARepeat ? 2 : 1))
+        #expect(reports.map(\.change) == firstReports + repeatReports)
     }
 
     @Test("with no handler registered a change is stored and nothing else happens")

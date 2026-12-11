@@ -366,7 +366,7 @@ extension TranscriberMockSuites {
 
                 let kept = try #require(model.sourceFileURL)
                 #expect(!TranscribeFileIntent.isIntentScratch(kept), "the window still points at the scratch file")
-                #expect(!model.recentFilesRaw.contains(folder.lastPathComponent))
+                #expect(!model.settings.recentFilesRaw.contains(folder.lastPathComponent))
             }
         }
 
@@ -556,7 +556,7 @@ extension TranscriberMockSuites {
                 #expect(model.transcript == nil)
                 #expect(model.sourceFileURL == nil)
                 #expect(model.fileTranscribeTask == nil)
-                #expect(!model.recentFilesRaw.contains(wav.lastPathComponent))
+                #expect(!model.settings.recentFilesRaw.contains(wav.lastPathComponent))
                 #expect(model.settings.diarize && model.settings.selectedLanguage == "en", "the action changed Parola's own settings")
             }
         }
@@ -600,7 +600,7 @@ extension TranscriberMockSuites {
                 let id = try #require(await model.library.list().first?.id)
                 _ = try await model.library.setCardMetadata(aiTitle: "Words From A Shortcut", shortSummary: nil, for: id)
 
-                model.txtExportTimestamps = true
+                model.settings.txtExportTimestamps = true
                 let export = ExportTranscriptIntent()
                 export.transcript = try #require(await TranscriptEntityQuery().entities(for: [id]).first)
                 export.format = .txt

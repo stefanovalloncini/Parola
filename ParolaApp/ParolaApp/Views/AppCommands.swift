@@ -142,7 +142,7 @@ struct FileCommands: View {
         .axLeaf("Menu.File.NewFolder")
         FileShortcutsMenu(model: model)
         Menu("Open Recent") {
-            let recents = model.recentFiles
+            let recents = model.settings.recentFiles
             if recents.isEmpty {
                 Text("No Recent Files")
             } else {
@@ -294,15 +294,15 @@ struct ViewCommands: View {
             .axLeaf("Menu.View.TranslationSideBySide")
         Button("Bigger") { model.changeTranscriptTextSize(by: 1) }
             .keyboardShortcut("+", modifiers: [.command])
-            .disabled(!model.transcriptTextSizeCommandsEnabled || !TranscriptTextStep(model.transcriptTextSizeStep).canGrow)
+            .disabled(!model.transcriptTextSizeCommandsEnabled || !TranscriptTextStep(model.settings.transcriptTextSizeStep).canGrow)
             .axLeaf("Menu.View.Bigger")
         Button("Smaller") { model.changeTranscriptTextSize(by: -1) }
             .keyboardShortcut("-", modifiers: [.command])
-            .disabled(!model.transcriptTextSizeCommandsEnabled || !TranscriptTextStep(model.transcriptTextSizeStep).canShrink)
+            .disabled(!model.transcriptTextSizeCommandsEnabled || !TranscriptTextStep(model.settings.transcriptTextSizeStep).canShrink)
             .axLeaf("Menu.View.Smaller")
         Button("Actual Size") { model.resetTranscriptTextSize() }
             .keyboardShortcut("0", modifiers: [.command])
-            .disabled(!model.transcriptTextSizeCommandsEnabled || model.transcriptTextSizeStep == 0)
+            .disabled(!model.transcriptTextSizeCommandsEnabled || model.settings.transcriptTextSizeStep == 0)
             .axLeaf("Menu.View.ActualSize")
         Toggle("Show Timestamps", isOn: $settings.showTranscriptTimestamps)
             .axLeaf("Menu.View.ShowTimestamps")
@@ -312,7 +312,7 @@ struct ViewCommands: View {
         Toggle("Show Favorites Only", isOn: $model.favoritesOnly)
             .disabled(!model.mainTranscriptCommandsEnabled || (!model.favoritesOnly && !model.selectedEntryHasFavorites))
             .axLeaf("Menu.View.FavoritesOnly")
-        Button(model.hidesVideo ? "Show Video" : "Hide Video") { model.hidesVideo.toggle() }
+        Button(model.settings.hidesVideo ? "Show Video" : "Hide Video") { model.settings.hidesVideo.toggle() }
             .keyboardShortcut("v", modifiers: [.command, .shift])
             .disabled(!model.mainTranscriptCommandsEnabled || !model.hasVideo)
             .axLeaf("Menu.View.HideVideo")
@@ -321,8 +321,8 @@ struct ViewCommands: View {
             .keyboardShortcut(fullscreenVideoEnabled && model.fullscreenVideoOwnsKey ? KeyboardShortcut("f", modifiers: [.command, .control]) : nil)
             .disabled(!fullscreenVideoEnabled)
             .axLeaf("Menu.View.FullScreenVideo")
-        Toggle("Subtitle Warnings", isOn: $model.showSubtitleQC)
-            .disabled(!model.mainTranscriptCommandsEnabled || model.transcriptDisplayMode != .segments)
+        Toggle("Subtitle Warnings", isOn: $settings.showSubtitleQC)
+            .disabled(!model.mainTranscriptCommandsEnabled || model.settings.transcriptDisplayMode != .segments)
             .axLeaf("Menu.View.SubtitleWarnings")
         Divider()
         Button(InspectorVisibility.commandTitle(showing: routeInspector?.isShown ?? false)) {
@@ -331,7 +331,7 @@ struct ViewCommands: View {
         .keyboardShortcut("i", modifiers: [.command, .shift])
         .disabled(model.keyWindowIsViewer || routeInspector == nil)
         .axLeaf("Menu.View.Inspector")
-        Toggle("Always on Top", isOn: $model.mainWindowAlwaysOnTop)
+        Toggle("Always on Top", isOn: $settings.mainWindowAlwaysOnTop)
         MiniPlayerCommand()
     }
 
@@ -341,7 +341,7 @@ struct ViewCommands: View {
 
     private func layoutBinding(_ layout: TranscriptDisplayMode) -> Binding<Bool> {
         Binding(
-            get: { model.transcriptDisplayMode == layout },
+            get: { model.settings.transcriptDisplayMode == layout },
             set: { _ in model.showTranscriptLayout(layout) }
         )
     }
@@ -394,6 +394,7 @@ struct PlaybackCommands: View {
     @Bindable var model: AppModel
 
     var body: some View {
+        @Bindable var settings = model.settings
         let playback = model.keyWindowPlayback
         Button(playback.isPlaying ? "Pause" : "Play") { playback.togglePlayPause() }
             .keyboardShortcut(.space, modifiers: [])
@@ -420,7 +421,7 @@ struct PlaybackCommands: View {
             .keyboardShortcut("<", modifiers: [])
             .disabled(playback.player == nil || PlaybackSpeed.step(from: playback.rate, faster: false) == nil)
             .axLeaf("Menu.Playback.Slower")
-        Toggle("Skip Silences", isOn: $model.skipSilences)
+        Toggle("Skip Silences", isOn: $settings.skipSilences)
             .disabled(playback.player == nil)
             .axLeaf("Menu.Playback.SkipSilences")
         Divider()

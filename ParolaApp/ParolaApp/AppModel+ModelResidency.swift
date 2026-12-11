@@ -44,14 +44,9 @@ extension LiveComputeUnits {
 }
 
 extension AppModel {
-    var liveComputeUnits: LiveComputeUnits {
-        get { LiveComputeUnits(rawValue: liveComputeUnitsRaw) ?? .neuralEngine }
-        set { liveComputeUnitsRaw = newValue.rawValue }
-    }
-
     /// Hands the choice to the live model cache, in the order the choices were made.
     func applyLiveComputeUnits() {
-        let units = liveComputeUnits
+        let units = settings.liveComputeUnits
         let residency = modelResidency
         let previous = liveComputeApplied
         liveComputeApplied = Task {
@@ -60,14 +55,9 @@ extension AppModel {
         }
     }
 
-    var modelKeepLoaded: ModelKeepLoaded {
-        get { ModelKeepLoaded(rawValue: modelKeepLoadedRaw) ?? .tenMinutes }
-        set { modelKeepLoadedRaw = newValue.rawValue }
-    }
-
     /// Hands the choice to the file and dictation sessions and the live model cache, in the order the choices were made.
     func applyModelKeepLoaded() {
-        let keep = modelKeepLoaded
+        let keep = settings.modelKeepLoaded
         let sessions = [session, dictationController.fallbackSession]
         let residency = modelResidency
         let previous = keepLoadedApplied

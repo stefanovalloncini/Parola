@@ -7,8 +7,8 @@ struct AutoExportPane: View {
     @State private var selection: AutoExportRule.ID?
 
     var body: some View {
-        @Bindable var model = model
-        let hasFolder = model.autoExportFolder != nil
+        @Bindable var settings = model.settings
+        let hasFolder = model.settings.autoExportFolder != nil
         let displayed = displayedRules
         return SettingsForm {
             Section {
@@ -45,7 +45,7 @@ struct AutoExportPane: View {
             SettingsSection {
                 SettingRow(
                     "Auto-Export folder",
-                    descriptionVerbatim: model.autoExportFolder.map { ($0.path as NSString).abbreviatingWithTildeInPath }
+                    descriptionVerbatim: model.settings.autoExportFolder.map { ($0.path as NSString).abbreviatingWithTildeInPath }
                         ?? String(localized: "Not chosen: recordings and links skip Auto-Export.")
                 ) {
                     Button("Choose…") { model.chooseAutoExportFolder() }
@@ -55,20 +55,20 @@ struct AutoExportPane: View {
                     "Also Export the Recording",
                     description: "Copies a recording or meeting's audio to the Auto-Export folder, as it was saved."
                 ) {
-                    extraToggle($model.autoExportRecording, leaf: "AutoExport.Toggle.Recording", hasFolder: hasFolder)
+                    extraToggle($settings.autoExportRecording, leaf: "AutoExport.Toggle.Recording", hasFolder: hasFolder)
                 }
                 SettingRow(
                     "Also Export a Parola Document",
                     description: "Saves each new transcript with its audio to the Auto-Export folder, as a document Parola can open."
                 ) {
-                    extraToggle($model.autoExportDocument, leaf: "AutoExport.Toggle.Document", hasFolder: hasFolder)
+                    extraToggle($settings.autoExportDocument, leaf: "AutoExport.Toggle.Document", hasFolder: hasFolder)
                 }
                 if model.features.isEnabled(.ai) {
                     SettingRow(
                         "Also Export the AI Summary",
                         description: "Writes each summary to the Auto-Export folder as a Markdown file, when it is ready."
                     ) {
-                        extraToggle($model.autoExportSummary, leaf: "AutoExport.Toggle.Summary", hasFolder: hasFolder)
+                        extraToggle($settings.autoExportSummary, leaf: "AutoExport.Toggle.Summary", hasFolder: hasFolder)
                     }
                 }
             }

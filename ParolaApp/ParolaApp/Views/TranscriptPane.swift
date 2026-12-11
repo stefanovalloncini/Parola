@@ -225,7 +225,7 @@ struct TranscriptPane: View {
     @State private var titleInToolbar = false
 
     private var displayMode: TranscriptDisplayMode {
-        model.transcriptDisplayMode
+        model.settings.transcriptDisplayMode
     }
 
     var body: some View {
@@ -277,16 +277,16 @@ struct TranscriptPane: View {
             Group {
                 if let player = model.player, model.hasVideo {
                     if model.videoStripShows {
-                        VideoHiddenStrip(hasTranslation: model.transcript?.translation != nil) { model.hidesVideo = false }
+                        VideoHiddenStrip(hasTranslation: model.transcript?.translation != nil) { model.settings.hidesVideo = false }
                     } else {
                         VideoPanel(player: player, hasTranslation: model.transcript?.translation != nil, columnHeight: columnHeight) {
-                            model.hidesVideo = true
+                            model.settings.hidesVideo = true
                         }
                     }
                 }
             }
             .transition(.opacity)
-            .animation(reduceMotion ? nil : DS.Motion.resize, value: model.hidesVideo)
+            .animation(reduceMotion ? nil : DS.Motion.resize, value: model.settings.hidesVideo)
 
             if model.player != nil {
                 MediaBar(

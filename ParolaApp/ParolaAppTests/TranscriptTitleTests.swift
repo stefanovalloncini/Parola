@@ -66,7 +66,7 @@ struct TranscriptTitleTests {
     func nameHeadsTheText(layout: TranscriptDisplayMode) async {
         await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
-            model.transcriptDisplayMode = layout
+            model.settings.transcriptDisplayMode = layout
             let hosted = HostedWindow(ContentView().environment(model), width: 1180, height: 760)
             defer { hosted.close() }
             let drawn = await waitUntil { headingElement(in: hosted.host) != nil }

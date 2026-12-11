@@ -339,7 +339,7 @@ struct DeleteEntryAudioTests {
         defer { try? FileManager.default.removeItem(at: exports) }
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
-        model.autoExportDocument = true
+        model.settings.autoExportDocument = true
         #expect(model.setAutoExportFolder(exports))
         let seeded = try await seed(model, transcribed(), audio: audio)
         #expect(await model.deleteAudio(of: seeded.id))

@@ -15,7 +15,7 @@ extension AppModel {
     func showLiveTranscript() {
         guard liveTranscriptTakeIsOn else { return }
         if !liveTranscriptPinned, !liveTranscriptOnActiveSpace() { liveTranscriptTakePin = recording?.takeID }
-        liveTranscriptPanelClosed = false
+        settings.liveTranscriptPanelClosed = false
         liveTranscriptOpenedByHand = true
     }
 
@@ -25,16 +25,16 @@ extension AppModel {
 
     /// Keep on Top, or the pin this take got when its panel was opened.
     var liveTranscriptPinned: Bool {
-        liveTranscriptKeepOnTop || (liveTranscriptTakePin != nil && liveTranscriptTakePin == recording?.takeID)
+        settings.liveTranscriptKeepOnTop || (liveTranscriptTakePin != nil && liveTranscriptTakePin == recording?.takeID)
     }
 
     /// The pin button: unpinning drops this take's pin and Keep on Top together.
     func toggleLiveTranscriptPin() {
         if liveTranscriptPinned {
             liveTranscriptTakePin = nil
-            if liveTranscriptKeepOnTop { liveTranscriptKeepOnTop = false }
+            if settings.liveTranscriptKeepOnTop { settings.liveTranscriptKeepOnTop = false }
         } else {
-            liveTranscriptKeepOnTop = true
+            settings.liveTranscriptKeepOnTop = true
         }
     }
 
@@ -46,7 +46,7 @@ extension AppModel {
     /// The close button and Hide Live Transcript: the pill takes over, and the next take remembers it.
     func closeLiveTranscript() {
         liveTranscriptOpenedByHand = false
-        liveTranscriptPanelClosed = true
+        settings.liveTranscriptPanelClosed = true
     }
 
     var recordingPillHiddenForTake: Bool {

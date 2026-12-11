@@ -469,7 +469,7 @@ extension TranscriberMockSuites {
                 options.exportsRecording = true
                 options.exportsSummary = true
                 try await withRig("extras-on-\(inWindow)", options: options, chooseExportFolder: true) { rig in
-                    #expect(!rig.model.autoExportRecording && !rig.model.autoExportSummary)
+                    #expect(!rig.model.settings.autoExportRecording && !rig.model.settings.autoExportSummary)
 
                     _ = try await landAndSummarise(rig, inWindow: inWindow, summary: "What the folder heard")
 
@@ -493,8 +493,8 @@ extension TranscriberMockSuites {
                 var options = WatchedFolderOptions()
                 options.exportsSummary = false
                 try await withRig("extras-off-\(inWindow)", options: options, chooseExportFolder: true) { rig in
-                    rig.model.autoExportRecording = true
-                    rig.model.autoExportSummary = true
+                    rig.model.settings.autoExportRecording = true
+                    rig.model.settings.autoExportSummary = true
 
                     _ = try await landAndSummarise(rig, inWindow: inWindow, summary: "Kept inside")
 

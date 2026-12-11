@@ -34,11 +34,11 @@ struct AppModelPlayerTests {
     func videoStripShowsOnlyWhenHiddenWithVideo() {
         let model = makeModel()
         model.hasVideo = false
-        model.hidesVideo = true
+        model.settings.hidesVideo = true
         #expect(model.videoStripShows == false)
         model.hasVideo = true
         #expect(model.videoStripShows)
-        model.hidesVideo = false
+        model.settings.hidesVideo = false
         #expect(model.videoStripShows == false)
     }
 
@@ -46,9 +46,9 @@ struct AppModelPlayerTests {
     func hidesVideoPersists() {
         let defaults = makeIsolatedDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("player"))
-        model.hidesVideo.toggle()
+        model.settings.hidesVideo.toggle()
         #expect(defaults.bool(.hidesVideo))
-        model.hidesVideo.toggle()
+        model.settings.hidesVideo.toggle()
         #expect(defaults.bool(.hidesVideo) == false)
     }
 
@@ -370,7 +370,7 @@ struct AppModelPlayerTests {
     @Test("maybeSkipSilence does nothing when skipSilences is off")
     func skipSilenceDisabledByPreference() {
         let model = makeModel()
-        model.skipSilences = false
+        model.settings.skipSilences = false
         model.transcript = Self.makeTranscript([(0, 0, 1), (1, 5, 6)])
         model.installPlayer(for: Self.makeURL())
         let startTime = model.currentTimeSeconds
@@ -383,7 +383,7 @@ struct AppModelPlayerTests {
     @Test("maybeSkipSilence bails out without a transcript")
     func skipSilenceNoTranscript() {
         let model = makeModel()
-        model.skipSilences = true
+        model.settings.skipSilences = true
         model.transcript = nil
         model.installPlayer(for: Self.makeURL())
 
@@ -395,7 +395,7 @@ struct AppModelPlayerTests {
     @Test("maybeSkipSilence bails out without a player")
     func skipSilenceNoPlayer() {
         let model = makeModel()
-        model.skipSilences = true
+        model.settings.skipSilences = true
         model.transcript = Self.makeTranscript([(0, 0, 1), (1, 5, 6)])
 
         model.maybeSkipSilence(currentTime: 0.5)

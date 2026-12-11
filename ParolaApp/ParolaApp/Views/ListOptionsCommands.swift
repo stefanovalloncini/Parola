@@ -25,21 +25,21 @@ struct PageListMenus {
 
     static func library(_ model: AppModel) -> PageListMenus {
         // Read here, so the publisher that calls this redraws, and the menu's check moves, when the layout changes.
-        let layout = model.libraryLayout
+        let layout = model.settings.libraryLayout
         return PageListMenus(
             sort: ListMenuChoice(
                 options: LibrarySortOrder.allCases.map { .init(id: $0.rawValue, label: LocalizedStringKey($0.label)) },
-                selected: model.librarySortOrder.rawValue,
-                choose: { raw in if let order = LibrarySortOrder(rawValue: raw) { model.librarySortOrder = order } }
+                selected: model.settings.librarySortOrder.rawValue,
+                choose: { raw in if let order = LibrarySortOrder(rawValue: raw) { model.settings.librarySortOrder = order } }
             ),
             show: ListMenuChoice(
                 options: LibraryDateRangeFilter.allCases.map { .init(id: $0.rawValue, label: $0.label) },
                 selected: model.dateRangeFilter.rawValue,
                 choose: { raw in if let range = LibraryDateRangeFilter(rawValue: raw) { model.dateRangeFilter = range } }
             ),
-            groupsByDate: Binding(get: { model.libraryGroupsByDate }, set: { model.libraryGroupsByDate = $0 }),
-            groupsByDateApplies: model.librarySortOrder.isChronological,
-            layout: Binding(get: { layout }, set: { model.libraryLayout = $0 })
+            groupsByDate: Binding(get: { model.settings.libraryGroupsByDate }, set: { model.settings.libraryGroupsByDate = $0 }),
+            groupsByDateApplies: model.settings.librarySortOrder.isChronological,
+            layout: Binding(get: { layout }, set: { model.settings.libraryLayout = $0 })
         )
     }
 

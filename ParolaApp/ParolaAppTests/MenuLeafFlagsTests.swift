@@ -168,14 +168,14 @@ struct MenuLeafFlagsTests {
     @Test("recentFiles rereads after recentFilesRaw changes under it")
     func recentFilesCacheInvalidates() {
         let model = makeModel("leaf-recent")
-        model.recentFiles = [URL(fileURLWithPath: "/tmp/a.mp3")]
-        #expect(model.recentFiles.map(\.lastPathComponent) == ["a.mp3"])
+        model.settings.recentFiles = [URL(fileURLWithPath: "/tmp/a.mp3")]
+        #expect(model.settings.recentFiles.map(\.lastPathComponent) == ["a.mp3"])
 
         var list = RecentFilesList(capacity: 10)
         list.note(URL(fileURLWithPath: "/tmp/b.mp3"))
-        model.recentFilesRaw = list.encoded
+        model.settings.recentFilesRaw = list.encoded
 
-        #expect(model.recentFiles.map(\.lastPathComponent) == ["b.mp3"])
+        #expect(model.settings.recentFiles.map(\.lastPathComponent) == ["b.mp3"])
     }
 }
 

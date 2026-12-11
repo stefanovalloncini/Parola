@@ -59,12 +59,12 @@ struct QueueSaveToTests {
         let (model, first, _) = try await makeModel("queue-deleted")
         let job = BatchJob(url: try audio("queue-deleted.wav"), folderID: first)
         model.batchJobs = [job]
-        model.queueSaveToFolder = first
+        model.settings.queueSaveToFolder = first
 
         model.deleteFolder(first)
 
         #expect(model.batchJobs.first?.folderID == nil)
-        #expect(model.queueSaveToFolder == nil)
+        #expect(model.settings.queueSaveToFolder == nil)
         await model.settleFolderWork()
         #expect(try await landed(job, in: model).folderID == nil)
     }
@@ -78,10 +78,10 @@ struct QueueSaveToTests {
         let two = directory.appendingPathComponent("two.wav")
         for url in [one, two] { try Data("x".utf8).write(to: url) }
 
-        model.queueSaveToFolder = first
+        model.settings.queueSaveToFolder = first
         model.importBatchFiles([one], showsActivity: false)
         await model.awaitBatchImport()
-        model.queueSaveToFolder = second
+        model.settings.queueSaveToFolder = second
         model.importBatchFiles([two], showsActivity: false)
         await model.awaitBatchImport()
 

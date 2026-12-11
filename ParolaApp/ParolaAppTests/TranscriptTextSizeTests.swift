@@ -26,14 +26,14 @@ struct TranscriptTextSizeTests {
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("text-size"))
 
         for _ in 0..<10 { model.changeTranscriptTextSize(by: 1) }
-        #expect(model.transcriptTextSizeStep == 3)
+        #expect(model.settings.transcriptTextSizeStep == 3)
         #expect(defaults.int(.transcriptTextSizeStep) == 3)
 
         for _ in 0..<10 { model.changeTranscriptTextSize(by: -1) }
-        #expect(model.transcriptTextSizeStep == -2)
+        #expect(model.settings.transcriptTextSizeStep == -2)
 
         model.resetTranscriptTextSize()
-        #expect(model.transcriptTextSizeStep == 0)
+        #expect(model.settings.transcriptTextSizeStep == 0)
         #expect(defaults.int(.transcriptTextSizeStep) == 0)
     }
 
@@ -42,7 +42,7 @@ struct TranscriptTextSizeTests {
         let defaults = temporaryDefaults()
         defaults.set(40, for: .transcriptTextSizeStep)
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("text-size-stored"))
-        #expect(model.transcriptTextSizeStep == 3)
+        #expect(model.settings.transcriptTextSizeStep == 3)
     }
 
     @Test("Compact Text becomes Small once, and a size chosen since wins")
@@ -50,13 +50,13 @@ struct TranscriptTextSizeTests {
         let migrating = temporaryDefaults()
         migrating.set(true, forKey: "transcriptCompact")
         let model = AppModel(skipBootstrap: true, defaults: migrating, libraryURL: makeTempLibraryURL("text-size-migrating"))
-        #expect(model.transcriptTextSizeStep == TranscriptTextSize.small.step)
+        #expect(model.settings.transcriptTextSizeStep == TranscriptTextSize.small.step)
         #expect(migrating.object(forKey: "transcriptCompact") == nil)
 
         let chosen = temporaryDefaults()
         chosen.set(true, forKey: "transcriptCompact")
         chosen.set(1, for: .transcriptTextSizeStep)
         let kept = AppModel(skipBootstrap: true, defaults: chosen, libraryURL: makeTempLibraryURL("text-size-chosen"))
-        #expect(kept.transcriptTextSizeStep == 1)
+        #expect(kept.settings.transcriptTextSizeStep == 1)
     }
 }

@@ -150,7 +150,7 @@ enum ScrollBench {
         libraries.append(library)
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: library)
         model.libraryLoaded = true
-        model.transcriptDisplayMode = .segments
+        model.settings.transcriptDisplayMode = .segments
         return model
     }
 

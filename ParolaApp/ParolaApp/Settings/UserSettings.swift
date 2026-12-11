@@ -35,6 +35,13 @@ final class UserSettings {
         case dictationEditKeyCode
         case dictationEditKeyModifiers
         case useStreaming
+        case scratchpadKeepOnTop
+        case playbackRate
+        case modelKeepLoaded
+        case liveComputeUnits
+        case librarySortOrder
+        case transcriptDisplayModeChanged
+        case transcriptDisplayMode
     }
 
     private static let jsonEncoder = JSONEncoder()
@@ -586,5 +593,143 @@ final class UserSettings {
     /// A meeting take keeps the guests of the calendar event under way as names to offer for its speakers.
     var meetingSpeakersFromCalendar: Bool = SettingKey.meetingSpeakersFromCalendar.defaultBool {
         didSet { defaults.set(meetingSpeakersFromCalendar, for: .meetingSpeakersFromCalendar) }
+    }
+
+    // MARK: - Windows
+
+    /// The user closed the panel before, so the pill shows instead until they open it again.
+    var liveTranscriptPanelClosed: Bool = SettingKey.liveTranscriptPanelClosed.defaultBool {
+        didSet { defaults.set(liveTranscriptPanelClosed, for: .liveTranscriptPanelClosed) }
+    }
+    var liveTranscriptKeepOnTop: Bool = SettingKey.liveTranscriptKeepOnTop.defaultBool {
+        didSet { defaults.set(liveTranscriptKeepOnTop, for: .liveTranscriptKeepOnTop) }
+    }
+    var scratchpadKeepOnTop: Bool = SettingKey.scratchpadKeepOnTop.defaultBool {
+        didSet {
+            defaults.set(scratchpadKeepOnTop, for: .scratchpadKeepOnTop)
+            report(.scratchpadKeepOnTop)
+        }
+    }
+    var mainWindowAlwaysOnTop: Bool = SettingKey.mainWindowAlwaysOnTop.defaultBool { didSet { defaults.set(mainWindowAlwaysOnTop, for: .mainWindowAlwaysOnTop) } }
+
+    // MARK: - Transcript Display
+
+    var transcriptDisplayModeRaw: String = SettingKey.transcriptDisplayMode.defaultString {
+        didSet {
+            defaults.set(transcriptDisplayModeRaw, for: .transcriptDisplayMode)
+            report(.transcriptDisplayModeChanged, differs: oldValue != transcriptDisplayModeRaw)
+            report(.transcriptDisplayMode)
+        }
+    }
+
+    var transcriptDisplayMode: TranscriptDisplayMode {
+        get { TranscriptDisplayMode(rawValue: transcriptDisplayModeRaw) ?? .transcript }
+        set { transcriptDisplayModeRaw = newValue.rawValue }
+    }
+    var transcriptTextSizeStep: Int = SettingKey.transcriptTextSizeStep.defaultInt { didSet { defaults.set(transcriptTextSizeStep, for: .transcriptTextSizeStep) } }
+
+    // MARK: - Playback
+
+    var hidesVideo: Bool = SettingKey.hidesVideo.defaultBool { didSet { defaults.set(hidesVideo, for: .hidesVideo) } }
+    var skipSilences: Bool = SettingKey.skipSilences.defaultBool { didSet { defaults.set(skipSilences, for: .skipSilences) } }
+    var playbackRate: Double = SettingKey.playbackRate.defaultDouble {
+        didSet {
+            guard playbackRate != oldValue else { return }
+            defaults.set(playbackRate, for: .playbackRate)
+            report(.playbackRate)
+        }
+    }
+
+    // MARK: - Export
+
+    var subtitleFPS: Double = SettingKey.subtitleFPS.defaultDouble { didSet { defaults.set(subtitleFPS, for: .subtitleFPS) } }
+    var subtitleCaptionLengthRaw: String = SettingKey.subtitleCaptionLength.defaultString { didSet { defaults.set(subtitleCaptionLengthRaw, for: .subtitleCaptionLength) } }
+    var subtitleCaptionLength: CaptionLength {
+        CaptionLength(rawValue: subtitleCaptionLengthRaw) ?? .none
+    }
+    var showSubtitleQC: Bool = SettingKey.showSubtitleQC.defaultBool { didSet { defaults.set(showSubtitleQC, for: .showSubtitleQC) } }
+    var markdownTimestamps: Bool = SettingKey.markdownTimestamps.defaultBool { didSet { defaults.set(markdownTimestamps, for: .markdownTimestamps) } }
+    var txtExportTimestamps: Bool = SettingKey.txtExportTimestamps.defaultBool { didSet { defaults.set(txtExportTimestamps, for: .txtExportTimestamps) } }
+    var burnFontSizeRaw: String = SettingKey.burnFontSize.defaultString { didSet { defaults.set(burnFontSizeRaw, for: .burnFontSize) } }
+    var burnTextColorRaw: String = SettingKey.burnTextColor.defaultString { didSet { defaults.set(burnTextColorRaw, for: .burnTextColor) } }
+    var burnFontSize: BurnFontSize { BurnFontSize(rawValue: burnFontSizeRaw) ?? .medium }
+    var burnTextColor: BurnTextColor { BurnTextColor(rawValue: burnTextColorRaw) ?? .white }
+    var burnOutline: Bool = SettingKey.burnOutline.defaultBool { didSet { defaults.set(burnOutline, for: .burnOutline) } }
+    var htmlExportThemeRaw: String = SettingKey.htmlExportTheme.defaultString { didSet { defaults.set(htmlExportThemeRaw, for: .htmlExportTheme) } }
+    var autoExportFolder: AutoExportFolder? {
+        didSet {
+            if let autoExportFolder { writeJSON(autoExportFolder, for: .autoExportFolder) } else {
+                defaults.removeObject(for: .autoExportFolder)
+            }
+        }
+    }
+    var autoExportRecording: Bool = SettingKey.autoExportRecording.defaultBool { didSet { defaults.set(autoExportRecording, for: .autoExportRecording) } }
+    var autoExportSummary: Bool = SettingKey.autoExportSummary.defaultBool { didSet { defaults.set(autoExportSummary, for: .autoExportSummary) } }
+    var autoExportDocument: Bool = SettingKey.autoExportDocument.defaultBool { didSet { defaults.set(autoExportDocument, for: .autoExportDocument) } }
+
+    // MARK: - Library
+
+    var librarySortOrder: LibrarySortOrder = .newest {
+        didSet {
+            defaults.set(librarySortOrder.rawValue, for: .librarySortOrder)
+            report(.librarySortOrder)
+        }
+    }
+    var libraryGroupsByDate: Bool = SettingKey.libraryGroupsByDate.defaultBool { didSet { defaults.set(libraryGroupsByDate, for: .libraryGroupsByDate) } }
+    var libraryLayout: LibraryLayout = .list { didSet { defaults.set(libraryLayout.rawValue, for: .libraryLayout) } }
+    /// The empty library's Microphone | System Audio choice.
+    var lastRecordSource: AppModel.RecordSource = .microphone { didSet { defaults.set(lastRecordSource.rawValue, for: .lastRecordSource) } }
+    var queueSaveToFolder: UUID? { didSet { defaults.set(queueSaveToFolder?.uuidString ?? "", for: .queueSaveToFolder) } }
+    var lastFindQuery: String = SettingKey.lastFindQuery.defaultString { didSet { defaults.set(lastFindQuery, for: .lastFindQuery) } }
+    var recentFilesRaw: String = SettingKey.recentFiles.defaultString { didSet { defaults.set(recentFilesRaw, for: .recentFiles); cachedRecentFiles = nil } }
+    @ObservationIgnored private var cachedRecentFiles: [URL]?
+    var recentFiles: [URL] {
+        get {
+            // The raw read comes first so the Open Recent menu still tracks it on a cache hit.
+            let raw = recentFilesRaw
+            if let cachedRecentFiles { return cachedRecentFiles }
+            var list = RecentFilesList(capacity: 10)
+            list.decode(raw)
+            cachedRecentFiles = list.urls
+            return list.urls
+        }
+        set {
+            var list = RecentFilesList(capacity: 10)
+            for url in newValue.reversed() { list.note(url) }
+            recentFilesRaw = list.encoded
+        }
+    }
+
+    // MARK: - Models
+
+    var pinnedModel: String = SettingKey.pinnedModel.defaultString { didSet { defaults.set(pinnedModel, for: .pinnedModel) } }
+    var modelKeepLoadedRaw: String = SettingKey.modelKeepLoaded.defaultString {
+        didSet {
+            defaults.set(modelKeepLoadedRaw, for: .modelKeepLoaded)
+            report(.modelKeepLoaded, differs: modelKeepLoadedRaw != oldValue)
+        }
+    }
+    var modelKeepLoaded: ModelKeepLoaded {
+        get { ModelKeepLoaded(rawValue: modelKeepLoadedRaw) ?? .tenMinutes }
+        set { modelKeepLoadedRaw = newValue.rawValue }
+    }
+    var liveComputeUnitsRaw: String = SettingKey.liveComputeUnits.defaultString {
+        didSet {
+            defaults.set(liveComputeUnitsRaw, for: .liveComputeUnits)
+            report(.liveComputeUnits, differs: liveComputeUnitsRaw != oldValue)
+        }
+    }
+    var liveComputeUnits: LiveComputeUnits {
+        get { LiveComputeUnits(rawValue: liveComputeUnitsRaw) ?? .neuralEngine }
+        set { liveComputeUnitsRaw = newValue.rawValue }
+    }
+
+    // MARK: - Summary
+
+    var summaryOptions: SummaryOptions = .default {
+        didSet { writeJSON(summaryOptions, for: .summaryOptions) }
+    }
+    var autostartSummary: Bool = SettingKey.autostartSummary.defaultBool {
+        didSet { defaults.set(autostartSummary, for: .autostartSummary) }
     }
 }

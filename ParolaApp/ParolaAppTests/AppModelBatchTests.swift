@@ -300,8 +300,8 @@ struct AppModelBatchTests {
     @Test("batch export specs honor caption length, HTML theme, and per-batch timestamps")
     func batchExportSpecHonorsSharedOptions() {
         let model = makeModel()
-        model.subtitleCaptionLengthRaw = CaptionLength.short.rawValue
-        model.htmlExportThemeRaw = HtmlExportTheme.sepia.rawValue
+        model.settings.subtitleCaptionLengthRaw = CaptionLength.short.rawValue
+        model.settings.htmlExportThemeRaw = HtmlExportTheme.sepia.rawValue
 
         #expect(model.exportSpec(for: .srt, includeTimestamps: false).options.captionLength == .short)
         #expect(model.exportSpec(for: .html, includeTimestamps: true).options.htmlTheme == .sepia)
@@ -380,7 +380,7 @@ struct AppModelBatchTests {
         timestampedSpec.options.timestamps = true
         let timestampedMarkdown = model.addExportPreset(name: "Markdown with timestamps", spec: timestampedSpec)
         model.batchExportPresetIDs = [timestampedMarkdown.id]
-        model.markdownTimestamps = false
+        model.settings.markdownTimestamps = false
         model.autoExportRules = [
             AutoExportRule(
                 sourceExtensions: ["wav"],

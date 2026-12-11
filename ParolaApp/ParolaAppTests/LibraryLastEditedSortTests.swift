@@ -27,7 +27,7 @@ struct LibraryLastEditedSortTests {
     @Test("Last Edited puts the latest edit first and counts an entry never edited from when it was made")
     func ordersByLastEdit() throws {
         let model = makeModel()
-        model.librarySortOrder = try #require(LibrarySortOrder(rawValue: "lastEdited"))
+        model.settings.librarySortOrder = try #require(LibrarySortOrder(rawValue: "lastEdited"))
 
         let sorted = model.sortedLibraryEntries([
             Self.entry("early-edit", created: 100, edited: 200),
@@ -52,7 +52,7 @@ struct LibraryLastEditedSortTests {
         }
         let older = try await seed("older", age: 7_200)
         let newer = try await seed("newer", age: 3_600)
-        model.librarySortOrder = try #require(LibrarySortOrder(rawValue: "lastEdited"))
+        model.settings.librarySortOrder = try #require(LibrarySortOrder(rawValue: "lastEdited"))
         await model.library.dropCaches()
         await model.refreshLibraryAndWait()
         #expect(model.libraryEntries.map(\.id) == [newer.id, older.id])
