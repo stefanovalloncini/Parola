@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 extension TipID {
@@ -79,6 +80,50 @@ struct TipBubble: View {
     }
 }
 
+/// Calls `reached` once its view sits in a visible window with a real frame; a popover built but never shown has neither.
+private struct TipWindowProbe: NSViewRepresentable {
+    let reached: @MainActor () -> Void
+
+    func makeNSView(context: Context) -> ProbeView {
+        ProbeView(reached: reached)
+    }
+
+    func updateNSView(_ view: ProbeView, context: Context) {
+        view.reached = reached
+    }
+
+    final class ProbeView: NSView {
+        var reached: @MainActor () -> Void
+        private var watching: Task<Void, Never>?
+
+        init(reached: @escaping @MainActor () -> Void) {
+            self.reached = reached
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        static func isOnScreen(_ window: NSWindow) -> Bool {
+            window.isVisible && window.frame.width > 1 && window.frame.height > 1
+        }
+
+        override func viewDidMoveToWindow() {
+            watching?.cancel()
+            guard window != nil else { return }
+            watching = Task { @MainActor [weak self] in
+                for delay in [0, 100, 250, 500] as [Int] {
+                    try? await Task.sleep(for: .milliseconds(delay))
+                    guard !Task.isCancelled, let window = self?.window else { return }
+                    if Self.isOnScreen(window) {
+                        self?.reached()
+                        return
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Hangs a tip off a control: offered while `eligible`, at each visit of its window, and settled for good once `used`.
 private struct TipAnchor: ViewModifier {
     let tip: TipID
@@ -104,7 +149,7 @@ private struct TipAnchor: ViewModifier {
                     arrowEdge: arrowEdge
                 ) {
                     TipBubble(tip: tip) { center.close(tip) }
-                        .onAppear { center.shown(tip) }
+                        .background(TipWindowProbe { center.shown(tip) })
                 }
                 .task(id: Ask(visit: center.visit, open: eligible && !used)) {
                     guard eligible, !used else { return }

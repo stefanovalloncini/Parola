@@ -94,6 +94,7 @@ struct TipsTests {
         let tips = center(store, moment)
         #expect(tips.offer(.muteMicrophone) == .show)
         #expect(tips.offer(.markerLabels) == .notNow, "one is up")
+        tips.shown(.muteMicrophone)
         tips.close(.muteMicrophone)
 
         moment.advance(hours: 24)
@@ -158,7 +159,7 @@ struct TipsTests {
         #expect(tips.current == .libraryGrid)
     }
 
-    @Test("a tip closed before its popover came up leaves the ledger alone")
+    @Test("a popover built and closed before it reached the screen leaves the ledger alone and is asked for again in the same visit")
     func closedUnseen() {
         let store = Self.pastTheFirstDay()
         let moment = Moment(Self.morning)
@@ -167,7 +168,51 @@ struct TipsTests {
         tips.close(.copyTime)
         tips.shown(.copyTime)
         #expect(store.ledger.seen.isEmpty)
+        #expect(store.ledger.lastShown == nil)
         #expect(store.saves == 0)
+
+        #expect(tips.offer(.copyTime) == .show, "same visit, same day")
+        tips.shown(.copyTime)
+        #expect(store.ledger.seen == [.copyTime])
+        #expect(store.saves == 1)
+        tips.close(.copyTime)
+        #expect(tips.offer(.libraryGrid) == .notNow, "one tip a visit once one was seen")
+    }
+
+    @Test("a tip closed after it was on screen stays seen and is not asked for again")
+    func closedAfterSeen() async {
+        let store = Self.pastTheFirstDay()
+        let moment = Moment(Self.morning)
+        let tips = center(store, moment, grace: .milliseconds(100))
+        let appearance = Task { @MainActor in
+            while tips.current == nil { await Task.yield() }
+            tips.shown(.libraryGrid)
+            tips.close(.libraryGrid)
+        }
+        await tips.watch(.libraryGrid)
+        await appearance.value
+        #expect(tips.current == nil)
+        #expect(store.ledger.seen == [.libraryGrid])
+        #expect(store.saves == 1)
+    }
+
+    @Test("watching asks again after a popover that was built and closed, and records the try that reaches the screen")
+    func watchRecordsTheTryThatShows() async {
+        let store = Self.pastTheFirstDay()
+        let moment = Moment(Self.morning)
+        let tips = center(store, moment, grace: .milliseconds(100))
+        let appearance = Task { @MainActor in
+            while tips.current == nil { await Task.yield() }
+            tips.close(.libraryGrid)
+            while tips.current == nil { await Task.yield() }
+            #expect(store.saves == 0, "the first popover never reported the screen")
+            tips.shown(.libraryGrid)
+        }
+        await tips.watch(.libraryGrid)
+        await appearance.value
+        #expect(tips.current == .libraryGrid)
+        #expect(store.ledger.seen == [.libraryGrid])
+        #expect(store.saves == 1)
     }
 
     @Test("watching asks again after a popover that stays away, and gives up after three tries without writing the ledger")

@@ -123,7 +123,7 @@ final class TipCenter {
         return .show
     }
 
-    /// The tip's popover is on screen: only now does it count as seen and use the day's tip.
+    /// The tip's popover window is on screen with a real frame: only now does it count as seen and use the day's tip.
     func shown(_ tip: TipID) {
         guard current == tip, onScreen != tip else { return }
         var ledger = store.load()
@@ -132,7 +132,7 @@ final class TipCenter {
         onScreen = tip
     }
 
-    /// Takes back a tip whose popover never came up, so it can be asked for again; true when it did.
+    /// Takes back a tip whose popover is still waiting to reach the screen, so it can be asked for again; true when it did.
     @discardableResult
     func withdrawUnseen(_ tip: TipID) -> Bool {
         guard current == tip, onScreen != tip else { return false }
@@ -148,8 +148,9 @@ final class TipCenter {
             switch offer(tip) {
             case .show:
                 try? await Task.sleep(for: appearanceGrace)
+                withdrawUnseen(tip)
                 attempts += 1
-                guard withdrawUnseen(tip), attempts < Self.maxAttempts else { return }
+                guard !Task.isCancelled, !store.load().seen.contains(tip), attempts < Self.maxAttempts else { return }
             case .after(let wait):
                 try? await Task.sleep(for: Duration.seconds(wait) + Self.stagger(tip))
             case .never, .notNow:
@@ -165,10 +166,11 @@ final class TipCenter {
         .milliseconds(250 * (TipID.allCases.firstIndex(of: tip) ?? 0))
     }
 
+    /// A tip closed before its popover reached the screen was never seen: the visit can ask for it again.
     func close(_ tip: TipID) {
         guard current == tip else { return }
+        if onScreen == tip { onScreen = nil } else { tippedVisit = nil }
         current = nil
-        if onScreen == tip { onScreen = nil }
     }
 
     func noteUsed(_ tip: TipID) {
