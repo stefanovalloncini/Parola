@@ -144,7 +144,7 @@ extension LibraryStore {
         let originalEntry: LibraryEntry
     }
 
-    /// Steps B1 to B6: nothing here suspends, so no other call on this store lands between reading the entry and swapping it.
+    /// Reads the entry, lists its copy, stages the trimmed bundle and swaps it in without suspending, so no other call lands between.
     private func commitTrim(
         _ id: LibraryEntry.ID,
         source: AudioTrim.Source,

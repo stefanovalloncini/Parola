@@ -37,8 +37,7 @@ extension AppModel {
         return swapBlocker(for: id, holdingSwap: holdingSwap)
     }
 
-    /// Why the entry's content can't be swapped now: something still reads or writes it. `holdingSwap` leaves out the
-    /// caller's own hold on the entry.
+    /// Why the entry's content can't be swapped now; `holdingSwap` leaves out the caller's own hold on it.
     private func swapBlocker(for id: LibraryEntry.ID, holdingSwap: Bool = false) -> String? {
         if entryAudioIsBusy(id, holdingSwap: holdingSwap) { return Self.trimBusyNote() }
         if aiIsRunning(for: id) { return String(localized: "Wait for Parola to finish with this transcript, then trim.") }
@@ -107,8 +106,7 @@ extension AppModel {
 
     // MARK: - Trimming
 
-    /// Cuts `ranges` out of the entry's recording, in seconds of the recording as it is now. An unsaved edit is saved
-    /// first, playback of the entry stops, and the entry can't be edited until the trim lands or stops.
+    /// Cuts `ranges` (seconds of the recording as it is) after saving any edit; the entry is locked until it lands or stops.
     @discardableResult
     func trimAudio(of id: LibraryEntry.ID, removing ranges: [Range<Double>]) async throws -> LibraryStore.TrimOutcome {
         await awaitTrimSettling()
@@ -166,8 +164,7 @@ extension AppModel {
         readAloud.entryRemoved(id)
     }
 
-    /// Everything on screen that showed the entry's old content takes the new one: its row and the open transcript at
-    /// once, then its player, at `position` when given, and an entry window.
+    /// The row and the open transcript take the new content in one step, then the player (at `position`) and entry window.
     private func adoptSwappedContent(_ entry: LibraryEntry, transcript: Transcript?, position: Double?) async {
         let id = entry.id
         var installed = transcript
@@ -202,8 +199,7 @@ extension AppModel {
 
     // MARK: - Undo, redo and Restore Original
 
-    /// A step that swaps the entry back to its copy of `kind`, registering the opposite swap as it runs. Each looks the
-    /// copy up when it runs, so a redo finds the copy its undo made.
+    /// A step that swaps the entry back to its copy of `kind`, found when it runs so a redo finds the copy its undo made.
     private func registerSwapUndo(
         of entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String, target: AnyObject? = nil
     ) {
@@ -225,8 +221,7 @@ extension AppModel {
         Task { await swapBack(entryID, to: kind, actionName: actionName, token: token) }
     }
 
-    /// A copy that is gone takes every step under it too, since they were made for content the entry no longer holds;
-    /// any other failure takes back the step it registered and puts its own back on top.
+    /// A gone copy clears every step under it; any other failure drops the step it registered and puts its own back on top.
     private func swapBack(_ entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String, token: SwapUndoToken) async {
         do {
             try await restoreCopy(of: entryID, kind: kind, held: true)
@@ -302,8 +297,7 @@ extension AppModel {
         return true
     }
 
-    /// The content the open transcript was loaded from, so a save never lands on content a trim or a restore swapped in
-    /// since: while one runs, the content it started from.
+    /// The content a save of the open transcript must still find: while a trim or a restore runs, the content it started from.
     func loadedContent(of id: LibraryEntry.ID) -> ContentStamp? {
         entryTrims.swapping[id] ?? libraryEntry(id: id).map { ContentStamp($0.manifest.contentID) }
     }

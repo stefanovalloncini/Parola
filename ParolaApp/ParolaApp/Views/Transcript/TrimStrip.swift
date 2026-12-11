@@ -2,8 +2,7 @@ import AppKit
 import SwiftUI
 import ParolaCore
 
-/// The recording across the sheet's width: its loudness, flag and chapter ticks, the parts the trim removes dimmed,
-/// and a handle on each edge that can be dragged. ⌥ while dragging lets an edge land inside a word.
+/// The recording's loudness with flag and chapter ticks, the cut parts shaded and a handle per edge (⌥ while dragging: no snap).
 struct TrimStrip: View {
     @Binding var draft: TrimDraft
     @Binding var selected: TrimDraft.Edge

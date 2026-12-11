@@ -1,8 +1,7 @@
 import Foundation
 import ParolaCore
 
-/// What the Trim Audio sheet has picked so far: where the recording starts and ends, and the stretches cut out of its
-/// middle, all in seconds of the recording as it is.
+/// What the Trim Audio sheet has picked: the start, the end and the cuts in between, in seconds of the recording as it is.
 struct TrimDraft: Equatable {
     struct Cut: Identifiable, Equatable {
         let id: Int
@@ -125,8 +124,7 @@ struct TrimDraft: Equatable {
         end = min(duration, max(start, last.end + Self.speechPadding))
     }
 
-    /// One cut for each run of selected lines that sit next to each other, from midway between the line before and the
-    /// run's first line to midway between its last line and the line after, so the words around it stay whole.
+    /// One cut per run of adjacent selected lines, from midway to the line before to midway to the line after.
     mutating func addCuts(forLines ids: Set<TranscriptSegment.ID>) {
         var index = 0
         while index < lines.count {
