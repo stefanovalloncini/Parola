@@ -1,0 +1,102 @@
+import Foundation
+import ParolaCore
+
+/// The model download the introduction starts on its model page, followed until the last page.
+@MainActor
+@Observable
+final class FirstRunDownload {
+    enum Phase: Equatable {
+        case idle
+        case downloading(Double)
+        case finished
+        case failed(String)
+        case declined
+    }
+
+    typealias Fetch = @MainActor (String, @escaping @Sendable (Double) -> Void) async throws -> Void
+
+    private(set) var modelID: String?
+    private(set) var phase: Phase = .idle
+    @ObservationIgnored private let fetch: Fetch
+    @ObservationIgnored private let isInstalled: (String) -> Bool
+    @ObservationIgnored private var ticket = 0
+
+    init(
+        fetch: @escaping Fetch = { id, progress in _ = try await ModelStore.shared.download(variant: id, progress: progress) },
+        isInstalled: @escaping (String) -> Bool = { ModelStore.shared.isInstalled($0) }
+    ) {
+        self.fetch = fetch
+        self.isInstalled = isInstalled
+    }
+
+    func run(_ id: String) async {
+        ticket &+= 1
+        let current = ticket
+        modelID = id
+        guard !isInstalled(id) else {
+            phase = .idle
+            return
+        }
+        phase = .downloading(0)
+        do {
+            try await fetch(id) { [weak self] fraction in
+                Task { @MainActor in self?.advance(to: fraction, ticket: current) }
+            }
+            if current == ticket { phase = .finished }
+        } catch {
+            if current == ticket { phase = .failed(FailureText.message(for: error)) }
+        }
+    }
+
+    func decline(_ id: String) {
+        ticket &+= 1
+        modelID = id
+        phase = .declined
+    }
+
+    /// What the last page shows for `selected`: nothing once it is installed and no download of it ran here.
+    func card(for selected: String) -> DownloadCardState? {
+        DownloadCardState.make(selected: selected, modelID: modelID, phase: phase, isInstalled: isInstalled(selected))
+    }
+
+    private func advance(to fraction: Double, ticket: Int) {
+        guard ticket == self.ticket, case .downloading = phase else { return }
+        phase = .downloading(fraction)
+    }
+}
+
+enum DownloadCardState: Equatable {
+    case downloading(Double)
+    case ready
+    case failed(String)
+    case later
+
+    static func make(selected: String, modelID: String?, phase: FirstRunDownload.Phase, isInstalled: Bool) -> DownloadCardState? {
+        switch modelID == selected ? phase : .idle {
+        case .downloading(let fraction): .downloading(fraction)
+        case .finished: .ready
+        case .failed(let message): .failed(message)
+        case .idle, .declined: isInstalled ? nil : .later
+        }
+    }
+}
+
+extension FirstRunDownload {
+    /// Runs the download, then tells the app: a failure after the introduction has closed goes to the app's error banner.
+    func run(_ id: String, for model: AppModel) async {
+        await run(id)
+        model.refreshModelList()
+        if case .failed(let message) = phase, modelID == id, model.settings.onboardingComplete {
+            model.lastError = message
+        }
+    }
+
+    func retry(for model: AppModel) async {
+        guard let id = modelID else { return }
+        if await model.downloadGate.allowsDownload(of: id) {
+            await run(id, for: model)
+        } else {
+            decline(id)
+        }
+    }
+}

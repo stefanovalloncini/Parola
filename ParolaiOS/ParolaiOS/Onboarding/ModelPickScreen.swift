@@ -3,6 +3,7 @@ import ParolaCore
 
 struct ModelPickScreen: View {
     var isActive: Bool = true
+    let firstRun: FirstRunDownload
     let onContinue: () -> Void
 
     @Environment(AppModel.self) private var model
@@ -105,19 +106,17 @@ struct ModelPickScreen: View {
         model.settings.confirmModelChoice()
         let variant = model.settings.modelName
         applyDefaultLanguageIfNeeded(for: variant)
+        let appModel = model
+        let download = firstRun
         Task {
-            await FirstModelDownload.confirm(variant, gate: model.downloadGate, advance: onContinue, download: download)
+            await FirstModelDownload.confirm(
+                variant,
+                gate: appModel.downloadGate,
+                advance: onContinue,
+                decline: { download.decline(variant) },
+                download: { id in await download.run(id, for: appModel) }
+            )
             isConfirming = false
-        }
-    }
-
-    private func download(_ variant: String) async {
-        guard !ModelStore.shared.isInstalled(variant) else { return }
-        do {
-            _ = try await ModelStore.shared.download(variant: variant)
-            model.refreshModelList()
-        } catch {
-            model.lastError = FailureText.message(for: error)
         }
     }
 }
@@ -129,11 +128,12 @@ enum FirstModelDownload {
         _ variant: String,
         gate: CellularDownloadGate,
         advance: () -> Void,
+        decline: () -> Void = {},
         download: @escaping @MainActor (String) async -> Void
     ) async {
         let allowed = await gate.allowsDownload(of: variant)
         advance()
-        guard allowed else { return }
+        guard allowed else { return decline() }
         Task { await download(variant) }
     }
 }

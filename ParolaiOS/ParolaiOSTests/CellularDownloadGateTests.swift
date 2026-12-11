@@ -10,6 +10,7 @@ private final class FakePath: DownloadPathMonitoring {
 @MainActor
 private final class ModelStepRecorder {
     var advanced = false
+    var declined = false
     var downloads: [String] = []
 }
 
@@ -77,7 +78,7 @@ struct CellularDownloadGateTests {
         try await pollUntil { recorder.downloads == [model] }
     }
 
-    @Test("Not Now on the model page moves on without a download")
+    @Test("Not Now on the model page moves on without a download, and says so")
     func modelStepDeclinedAdvancesWithoutDownload() async {
         let gate = CellularDownloadGate(path: FakePath(expensive: true), isInstalled: { _ in false })
         let recorder = ModelStepRecorder()
@@ -85,6 +86,7 @@ struct CellularDownloadGateTests {
             await FirstModelDownload.confirm(
                 model, gate: gate,
                 advance: { recorder.advanced = true },
+                decline: { recorder.declined = true },
                 download: { recorder.downloads.append($0) }
             )
         }
@@ -93,6 +95,7 @@ struct CellularDownloadGateTests {
         gate.answer(false)
         await confirming.value
         #expect(recorder.advanced)
+        #expect(recorder.declined)
         await Task.yield()
         #expect(recorder.downloads.isEmpty)
     }

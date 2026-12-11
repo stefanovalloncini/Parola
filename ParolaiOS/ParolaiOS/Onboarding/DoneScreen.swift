@@ -1,10 +1,13 @@
 import SwiftUI
+import ParolaCore
 
 struct DoneScreen: View {
     var isActive: Bool = true
+    let firstRun: FirstRunDownload
     let onFinish: () -> Void
     let onTryIt: () -> Void
 
+    @Environment(AppModel.self) private var model
     @State private var openPlace: RecordAnywherePlace?
 
     var body: some View {
@@ -12,12 +15,25 @@ struct DoneScreen: View {
             OnboardingHeader(headline: "onboarding.done.headline", lines: ["onboarding.done.body"], isActive: isActive)
             VStack(spacing: 12) {
                 FirstNoteCard(action: onTryIt)
+                if let state = firstRun.card(for: model.settings.modelName) {
+                    DownloadCard(
+                        name: ModelCatalog.variant(id: model.settings.modelName)?.displayName ?? model.settings.modelName,
+                        state: state,
+                        retry: retry
+                    )
+                }
                 RecordAnywhereCard(open: { openPlace = $0 })
             }
             .padding(.top, 24)
             .onboardingEntrance(order: 2, isActive: isActive)
         }
         .sheet(item: $openPlace) { RecordAnywhereSheet(place: $0) }
+    }
+
+    private func retry() {
+        let appModel = model
+        let download = firstRun
+        Task { await download.retry(for: appModel) }
     }
 }
 
@@ -54,6 +70,77 @@ private struct FirstNoteCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("onboarding.done.try")
+    }
+}
+
+private struct DownloadCard: View {
+    let name: String
+    let state: DownloadCardState
+    let retry: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            OnboardingIconChip(symbol: symbol)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: name)
+                    .font(.headline)
+                detail
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .onboardingCard()
+        .animation(.smooth, value: state)
+    }
+
+    private var symbol: String {
+        switch state {
+        case .downloading, .later: "arrow.down"
+        case .ready: "checkmark"
+        case .failed: "exclamationmark.triangle"
+        }
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch state {
+        case .downloading(let fraction):
+            Text("onboarding.done.download.progress")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                ProgressView(value: fraction)
+                    .tint(DS.Color.brand)
+                Text(AppFormat.percent(fraction))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.top, 6)
+            .accessibilityElement(children: .combine)
+        case .ready:
+            Text("onboarding.done.download.ready")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        case .failed(let message):
+            Text(verbatim: message)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: retry) {
+                Text("Try Again")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .tint(DS.Color.accentInk)
+            .padding(.top, 6)
+        case .later:
+            Text("onboarding.done.download.later")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

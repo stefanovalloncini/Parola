@@ -4,6 +4,7 @@ struct OnboardingFlow: View {
     let onFinish: () -> Void
     @Environment(AppModel.self) private var model
     @State private var step: OnboardingStep = .initialStep
+    @State private var firstRun = FirstRunDownload()
     @State private var finishToken = 0
 
     var body: some View {
@@ -49,11 +50,11 @@ struct OnboardingFlow: View {
         case .language:
             LanguagePickScreen(isActive: step == .language, onContinue: { advance(from: .language) })
         case .model:
-            ModelPickScreen(isActive: step == .model, onContinue: { advance(from: .model) })
+            ModelPickScreen(isActive: step == .model, firstRun: firstRun, onContinue: { advance(from: .model) })
         case .microphone:
             MicrophoneScreen(isActive: step == .microphone, onContinue: { advance(from: .microphone) })
         case .done:
-            DoneScreen(isActive: step == .done, onFinish: finish, onTryIt: tryRecording)
+            DoneScreen(isActive: step == .done, firstRun: firstRun, onFinish: finish, onTryIt: tryRecording)
         }
     }
 

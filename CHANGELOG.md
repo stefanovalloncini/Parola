@@ -47,6 +47,7 @@
 - The welcome page shows the app's mark, rising once as the app opens, with the name under it and its three promises as separate lines.
 - The model page offers two cards, the quick first pick and the recommended model, each with its download size. More models opens the full list of models that can record.
 - The last introduction page says Get Started. Record a first note starts a take, and Record from anywhere shows the Action Button, Control Center and the Lock Screen as chips that each open their steps; iPad shows Control Center only.
+- The last introduction page follows the model download started on the model page: its progress, then ready, or what went wrong with Try Again. A model not downloaded yet says it will download at the first recording or file.
 
 ### Recording and meetings
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
