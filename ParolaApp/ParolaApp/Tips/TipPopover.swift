@@ -111,7 +111,7 @@ private struct TipWindowProbe: NSViewRepresentable {
             watching?.cancel()
             guard window != nil else { return }
             watching = Task { @MainActor [weak self] in
-                for delay in [0, 100, 250, 500] as [Int] {
+                for delay in [0, 100, 250, 500, 1000] as [Int] {
                     try? await Task.sleep(for: .milliseconds(delay))
                     guard !Task.isCancelled, let window = self?.window else { return }
                     if Self.isOnScreen(window) {
