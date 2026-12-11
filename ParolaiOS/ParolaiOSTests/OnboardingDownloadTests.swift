@@ -62,6 +62,26 @@ struct OnboardingDownloadTests {
         #expect(download.card(for: tiny) == .ready)
     }
 
+    @Test("starting or declining another model cancels the download still running", arguments: [false, true])
+    func anotherModelCancelsTheFirst(declined: Bool) async throws {
+        var cancelled: [String] = []
+        let download = FirstRunDownload(fetch: { id, progress in
+            progress(0.1)
+            do {
+                try await Task.sleep(for: .seconds(30))
+            } catch {
+                cancelled.append(id)
+                throw error
+            }
+        }, isInstalled: { $0 == "openai_whisper-small" })
+        let first = Task { await download.run(tiny) }
+        try await pollUntil { download.phase == .downloading(0.1) }
+        if declined { download.decline(small) } else { await download.run(small) }
+        await first.value
+        #expect(cancelled == [tiny])
+        #expect(download.modelID == small)
+    }
+
     @Test("progress that lands after the download ended leaves it ready")
     func lateProgressKeepsReady() async throws {
         let download = FirstRunDownload(fetch: { _, progress in

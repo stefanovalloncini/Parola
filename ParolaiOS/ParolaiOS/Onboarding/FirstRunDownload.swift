@@ -20,6 +20,7 @@ final class FirstRunDownload {
     @ObservationIgnored private let fetch: Fetch
     @ObservationIgnored private let isInstalled: (String) -> Bool
     @ObservationIgnored private var ticket = 0
+    @ObservationIgnored private var transfer: Task<Void, any Error>?
 
     init(
         fetch: @escaping Fetch = { id, progress in _ = try await ModelStore.shared.download(variant: id, progress: progress) },
@@ -31,6 +32,7 @@ final class FirstRunDownload {
 
     func run(_ id: String) async {
         guard !isDownloading(id) else { return }
+        dropOtherTransfer(for: id)
         ticket &+= 1
         let current = ticket
         modelID = id
@@ -39,10 +41,14 @@ final class FirstRunDownload {
             return
         }
         phase = .downloading(0)
+        let fetch = fetch
+        let report: @Sendable (Double) -> Void = { [weak self] fraction in
+            Task { @MainActor in self?.advance(to: fraction, ticket: current) }
+        }
+        let task = Task { try await fetch(id, report) }
+        transfer = task
         do {
-            try await fetch(id) { [weak self] fraction in
-                Task { @MainActor in self?.advance(to: fraction, ticket: current) }
-            }
+            try await task.value
             if current == ticket { phase = .finished }
         } catch {
             if current == ticket { phase = .failed(FailureText.message(for: error)) }
@@ -51,9 +57,17 @@ final class FirstRunDownload {
 
     func decline(_ id: String) {
         guard !isDownloading(id) else { return }
+        dropOtherTransfer(for: id)
         ticket &+= 1
         modelID = id
         phase = .declined
+    }
+
+    /// A model the person moved away from stops downloading; the store keeps the files it finished for a later try.
+    private func dropOtherTransfer(for id: String) {
+        guard modelID != id else { return }
+        transfer?.cancel()
+        transfer = nil
     }
 
     /// What the last page shows for `selected`: nothing once it is installed and no download of it ran here.
