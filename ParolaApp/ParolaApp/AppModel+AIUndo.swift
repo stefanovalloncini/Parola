@@ -43,6 +43,7 @@ extension AppModel {
     }
 
     private func restoreAIResults(_ snapshot: AIResultsSnapshot, fields: Set<AIResultsSnapshot.Field>) {
+        if let id = selectedEntryID, entryTrims.isBusy(id) { return }
         guard var restored = transcript else { return }
         if fields.contains(.summary) { restored.summary = snapshot.summary }
         if fields.contains(.chapters) { restored.chapters = snapshot.chapters }

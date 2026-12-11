@@ -22,6 +22,10 @@ struct EntryTrims {
         running[id] != nil
     }
 
+    func isSwapping(_ id: LibraryEntry.ID) -> Bool {
+        swapping[id] != nil
+    }
+
     /// A trim or a restore of the entry is under way: its transcript and audio are about to change.
     func isBusy(_ id: LibraryEntry.ID) -> Bool {
         running[id] != nil || swapping[id] != nil

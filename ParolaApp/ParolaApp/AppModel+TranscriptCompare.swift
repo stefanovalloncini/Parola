@@ -122,6 +122,10 @@ extension AppModel {
     }
 
     private func putBack(_ replaced: ReplacedByKeeping, in entryID: LibraryEntry.ID) async {
+        guard !entryTrims.isBusy(entryID) else {
+            warn(Self.trimBusyNote(), title: .undoFailed)
+            return
+        }
         aiJobs.cancelAll(for: entryID)
         voiceTranscriptReplacing(entryID)
         do {

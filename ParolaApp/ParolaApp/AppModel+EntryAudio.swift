@@ -24,11 +24,11 @@ extension AppModel {
     }
 
     /// Something is still reading or writing this entry's audio: a run, a take's full pass or mic track, or the steps after a landing.
-    func entryAudioIsBusy(_ id: LibraryEntry.ID) -> Bool {
+    func entryAudioIsBusy(_ id: LibraryEntry.ID, holdingSwap: Bool = false) -> Bool {
         if retranscribeRequest?.entryID == id || deferredReruns.contains(id) { return true }
         if micTrackRecords[id] != nil || micTracksArriving[id] != nil || entriesFinishingLanding[id] != nil { return true }
         if selectedEntryID == id, relabelState == .running { return true }
-        if entryTrims.isBusy(id) { return true }
+        if entryTrims.isTrimming(id) || (!holdingSwap && entryTrims.isSwapping(id)) { return true }
         switch livePassStates[id] {
         case .waiting, .running, .checkingSignOffs, .checkingLanguages: return true
         case .failed, nil: break

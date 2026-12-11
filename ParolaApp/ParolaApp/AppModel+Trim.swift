@@ -34,9 +34,10 @@ extension AppModel {
         return swapBlocker(for: id)
     }
 
-    /// Why the entry's content can't be swapped now: something still reads or writes it.
-    private func swapBlocker(for id: LibraryEntry.ID) -> String? {
-        if entryAudioIsBusy(id) { return Self.trimBusyNote() }
+    /// Why the entry's content can't be swapped now: something still reads or writes it. `holdingSwap` leaves out the
+    /// caller's own hold on the entry.
+    private func swapBlocker(for id: LibraryEntry.ID, holdingSwap: Bool = false) -> String? {
+        if entryAudioIsBusy(id, holdingSwap: holdingSwap) { return Self.trimBusyNote() }
         if aiIsRunning(for: id) { return String(localized: "Wait for Parola to finish with this transcript, then trim.") }
         return nil
     }
@@ -201,14 +202,16 @@ extension AppModel {
     private func registerSwapUndo(of entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String) {
         registerUndoStep(actionName: actionName) { model in
             model.registerSwapUndo(of: entryID, to: kind.opposite, actionName: actionName)
-            Task { await model.swapBack(entryID, to: kind) }
+            let holds = !model.entryTrims.isBusy(entryID)
+            if holds { model.entryTrims.swapping[entryID] = model.loadedContent(of: entryID) ?? ContentStamp(nil) }
+            Task { await model.swapBack(entryID, to: kind, held: holds) }
         }
     }
 
     /// An undo or redo whose copy is gone changes nothing, and the steps under it go too: they were made for content the entry no longer holds.
-    private func swapBack(_ entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind) async {
+    private func swapBack(_ entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, held: Bool) async {
         do {
-            try await restoreCopy(of: entryID, kind: kind)
+            try await restoreCopy(of: entryID, kind: kind, held: held)
         } catch {
             undoManager?.removeAllActions()
             warn((error as? TrimNotDone)?.reason ?? Self.trimFailure(error), title: .undoFailed)
@@ -231,16 +234,20 @@ extension AppModel {
         return copies.first { $0.id == originalID }
     }
 
-    private func restoreCopy(of entryID: LibraryEntry.ID, kind: ReplacedContent.Kind) async throws {
+    /// `held`: an undo step already holds the entry, so no other step lands on it before this runs.
+    private func restoreCopy(of entryID: LibraryEntry.ID, kind: ReplacedContent.Kind, held: Bool = false) async throws {
+        if !held {
+            if let reason = swapBlocker(for: entryID) { throw TrimNotDone(reason: reason) }
+            entryTrims.swapping[entryID] = loadedContent(of: entryID) ?? ContentStamp(nil)
+        }
+        defer { entryTrims.swapping[entryID] = nil }
         await awaitTrimSettling()
         if selectedEntryID == entryID, !(await flushPendingTranscriptSave()) {
             throw TrimNotDone(reason: String(localized: "Parola couldn't save your last change, so the recording wasn't changed."))
         }
         guard let copy = await replacedCopy(of: entryID, kind: kind) else { throw TrimRefusal.originalGone }
-        if let reason = swapBlocker(for: entryID) { throw TrimNotDone(reason: reason) }
+        if let reason = swapBlocker(for: entryID, holdingSwap: true) { throw TrimNotDone(reason: reason) }
         stopShowing(entryID)
-        entryTrims.swapping[entryID] = loadedContent(of: entryID) ?? ContentStamp(nil)
-        defer { entryTrims.swapping[entryID] = nil }
         let outcome = try await library.restoreReplacedContent(of: entryID, from: copy.id)
         keepAudio(of: entryID)
         await adoptSwappedContent(outcome.entry, transcript: nil, position: nil)

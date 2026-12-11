@@ -297,3 +297,41 @@ extension TrimEntryTests {
         #expect(model.libraryEntry(id: entry.id)?.trimmed != nil)
     }
 }
+
+extension TrimEntryTests {
+    @Test("two Undos in one turn: the second waits behind Undo Trim instead of landing pre-trim times on the trimmed recording")
+    func secondUndoWaitsForTheSwap() async throws {
+        let (model, undo) = makeModel("double-undo")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        model.editSegment(id: 0, newText: "uno due tre")
+        _ = try await model.trimAudio(of: entry.id, removing: [2..<4])
+
+        undo.undo()
+        undo.undo()
+        await waitUntil { model.transcript?.segments.count == 3 && !model.entryTrims.isBusy(entry.id) }
+
+        let trimmedCopy = try #require(model.deletedEntries.first { $0.replacedBy?.kind == .afterTrim })
+        let kept = try ParolaDocument.read(at: trimmedCopy.bundleURL).transcript
+        #expect(kept.segments.map(\.id) == [0, 2])
+        #expect(kept.segments.last?.start == 4)
+        let live = try await model.library.load(entry.id).document.transcript
+        #expect(live.segments.map(\.id) == [0, 1, 2])
+        #expect(live.segments.first?.text == "uno due tre")
+    }
+
+    @Test("Restore Original locks editing from its first step")
+    func restoreLocksEditing() async throws {
+        let (model, _) = makeModel("restore-lock")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        _ = try await model.trimAudio(of: entry.id, removing: [2..<4])
+
+        let restoring = Task { await model.restoreOriginal(of: entry.id) }
+        await Task.yield()
+
+        #expect(model.transcriptEditLockReason != nil)
+        #expect(await restoring.value)
+        #expect(model.transcriptEditLockReason == nil)
+    }
+}
