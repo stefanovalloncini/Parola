@@ -5176,31 +5176,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beliebiges Audio hineinziehen. Meetings oder Notizen aufnehmen."
+            "value": "Eine Notiz oder ein Meeting aufnehmen oder beliebiges Audio importieren."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drop in any audio. Record meetings or notes."
+            "value": "Record a note or a meeting, or import any audio."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suelta cualquier audio. Graba reuniones o notas."
+            "value": "Graba una nota o una reunión, o importa cualquier audio."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Déposez n'importe quel audio. Enregistrez des réunions ou des notes."
+            "value": "Enregistrez une note ou une réunion, ou importez n'importe quel audio."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trascina un audio. Registra riunioni o appunti."
+            "value": "Registra una nota o una riunione, o importa un audio."
           }
         }
       }
