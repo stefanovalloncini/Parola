@@ -420,6 +420,8 @@ extension LibraryStore {
         for copy in await replacedCopies(of: id) where copy.manifest.audioDeletedAt == nil {
             await beginMutation(of: copy.id)
             defer { endMutation(of: copy.id) }
+            guard let current = try? makeEntry(bundleURL: copy.bundleURL).manifest, current.deletedAt != nil,
+                  current.replacedBy?.entryID == id, current.audioDeletedAt == nil else { continue }
             guard (try? ParolaDocument.updateManifest(at: copy.bundleURL, transform: { manifest in
                 manifest.audioDeletedAt = now
                 manifest.audioFilename = nil

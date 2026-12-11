@@ -581,3 +581,23 @@ extension LibraryStoreTrimTests {
         #expect(names.isSuperset(of: ["original.parola/audio.wav", "original.parola/transcript.json", "original.parola/manifest.json"]))
     }
 }
+
+extension LibraryStoreTrimTests {
+    @Test("Delete Audio leaves the audio of a copy that was put back while it waited for the copy's turn")
+    func putBackCopyKeepsItsAudio() async throws {
+        let library = try library()
+        let entry = try await add(to: library)
+        let trim = try await library.store.trim(entry.id, removing: [2..<4])
+        await library.store.beginMutation(of: trim.original.id)
+
+        let deleting = Task { await library.store.deleteAudioOfReplacedCopies(of: entry.id) }
+        while await library.store.queuedMutationCount == 0 { await Task.yield() }
+        try await library.store.restore(trim.original.id)
+        await library.store.endMutation(of: trim.original.id)
+
+        #expect(await deleting.value.isEmpty)
+        let putBack = try #require(await library.store.list().first { $0.id == trim.original.id })
+        #expect(putBack.audioDeletedAt == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: putBack.bundleURL.path).contains("audio.wav"))
+    }
+}
