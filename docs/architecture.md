@@ -64,7 +64,7 @@ Inside `ParolaApp/ParolaApp/`:
 | `Dictation/` | Global hotkeys, text insertion into other apps, the dictation HUD |
 | `Recording/`, `Meetings/`, `Live/` | Recording sessions, call detection, live captions |
 | `ReadAloud/`, `Translation/` | The app side of Read Aloud and transcript translation |
-| `Library/` | The shortcut tiles in the sidebar and on the Library page, watched folders |
+| `Library/` | The shortcut tiles in the sidebar and on the Library page, watched folders, and `AudioRemovalController`, which deletes a new transcript's audio a day after it lands when Keep only the transcript is on |
 | `Links/` | Link tools: `LinkToolsController` (finding, setting up and updating yt-dlp and Deno) and the Homebrew updater |
 | `Introduction/` | The first-run introduction |
 | `Windows/`, `Notifications/`, `AutoUpdate/` | Window management, system notifications, Sparkle |

@@ -13,6 +13,16 @@ A feature keeps its state and its actions in a type of its own: a `@MainActor @O
 
 `LinkToolsController` in `ParolaApp/ParolaApp/Links/` is the example to read, with `YtDlpUpdateTests`, which builds it alone.
 
+A feature that needs state `AppModel` still holds takes what has a type of its own (the `LibraryStore`, `UserSettings`, the defaults, the clock, a feature that has moved) through its initializer. Everything else is one protocol in the feature's file that lists the existing `AppModel` members it uses, grouped by owner. `AppModel` conforms with an empty extension and connects the feature once in `init`, right after `settings.reportChanges`. The feature keeps the host as a weak reference, and each action that needs it starts with `guard let host else { return }`. `AudioRemovalController` in `ParolaApp/ParolaApp/Library/` works this way, and `AudioRemovalControllerTests` builds it with a fake host.
+
+```swift
+@MainActor protocol FeatureHost: AnyObject { var selectedEntryID: LibraryEntry.ID? { get } }
+extension AppModel: FeatureHost {}
+// In AppModel.init: built with its values, connected after settings.reportChanges.
+self.feature = FeatureController.make(for: bootstrap, library: library, settings: settings)
+feature.connect(to: self)
+```
+
 Older areas still live on `AppModel` and its extensions. They move out one at a time; until an area has moved, fix it where it is and add nothing new to it.
 
 ## 2. UI element
