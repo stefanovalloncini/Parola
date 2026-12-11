@@ -6,7 +6,7 @@ struct MicrophoneScreen: View {
     let onContinue: () -> Void
 
     @State private var requesting = false
-    @State private var responseMessage: LocalizedStringKey?
+    @State private var showsSettingsNote = false
 
     var body: some View {
         OnboardingScreen(
@@ -15,39 +15,43 @@ struct MicrophoneScreen: View {
                 "onboarding.mic.body",
                 "onboarding.mic.privacy"
             ],
-            primaryTitle: "onboarding.mic.cta",
-            primaryAction: { Task { await requestPermission() } },
-            secondaryTitle: "onboarding.cta.notnow",
-            secondaryAction: { onContinue() },
+            primaryTitle: "onboarding.cta.continue",
+            primaryAction: { Task { await next() } },
             hero: { MicRippleView(isActive: isActive) },
             footer: {
-                if let responseMessage {
-                    Text(responseMessage)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                if showsSettingsNote {
+                    Label("onboarding.mic.denied", systemImage: "mic.slash")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(DS.Color.accentInk)
                         .transition(.opacity)
                 }
             }
         )
-        .animation(.smooth, value: responseMessage)
+        .animation(.smooth, value: showsSettingsNote)
     }
 
-    private func requestPermission() async {
+    /// Continue leads to the system prompt while access is undecided; once it is refused, the first tap shows where to turn it on and the next one moves on.
+    private func next() async {
         guard !requesting else { return }
+        if showsSettingsNote {
+            onContinue()
+            return
+        }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
             onContinue()
         case .denied, .restricted:
-            responseMessage = "onboarding.mic.denied"
-            try? await Task.sleep(for: .milliseconds(900))
-            onContinue()
+            showsSettingsNote = true
         case .notDetermined:
             requesting = true
             let granted = await AVCaptureDevice.requestAccess(for: .audio)
             requesting = false
-            responseMessage = granted ? nil : "onboarding.mic.denied"
-            try? await Task.sleep(for: .milliseconds(granted ? 200 : 900))
-            onContinue()
+            if granted {
+                try? await Task.sleep(for: .milliseconds(200))
+                onContinue()
+            } else {
+                showsSettingsNote = true
+            }
         @unknown default:
             onContinue()
         }

@@ -4750,41 +4750,6 @@
         }
       }
     },
-    "onboarding.cta.notnow": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nicht jetzt"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not now"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ahora no"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pas maintenant"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non ora"
-          }
-        }
-      }
-    },
     "onboarding.done.body": {
       "extractionState": "manual",
       "localizations": {
@@ -4966,66 +4931,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Damit Sprachnotizen und Meetings aufgenommen werden können, ohne Parola zu verlassen."
+            "value": "Parola fragt einmal, damit Sprachnotizen und Meetings aufgenommen werden können."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "So you can record voice notes and meetings without leaving Parola."
+            "value": "Parola asks once, so you can record voice notes and meetings."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para grabar notas de voz y reuniones sin salir de Parola."
+            "value": "Parola lo pide una vez, para que puedas grabar notas de voz y reuniones."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour enregistrer des notes vocales et des réunions sans quitter Parola."
+            "value": "Parola le demande une fois, pour que vous puissiez enregistrer des notes vocales et des réunions."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Per registrare note vocali e riunioni senza uscire da Parola."
-          }
-        }
-      }
-    },
-    "onboarding.mic.cta": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mikrofon erlauben"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow microphone"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permitir micrófono"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autoriser le microphone"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consenti microfono"
+            "value": "Parola lo chiede una volta, per registrare note vocali e riunioni."
           }
         }
       }
@@ -5071,31 +5001,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zugriff auf das Mikrofon erlauben."
+            "value": "Für Aufnahmen wird das Mikrofon verwendet."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow microphone access."
+            "value": "Recording uses the microphone."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permite el acceso al micrófono."
+            "value": "Para grabar se usa el micrófono."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autorisez l'accès au microphone."
+            "value": "L'enregistrement utilise le microphone."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Consenti l'accesso al microfono."
+            "value": "La registrazione usa il microfono."
           }
         }
       }
