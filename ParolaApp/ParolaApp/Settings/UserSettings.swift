@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class UserSettings {
-    enum Change {
+    enum Change: CaseIterable {
         case readAloudRate
         case learnsFromFixes
         case voiceRecognitionEnabled
@@ -23,6 +23,7 @@ final class UserSettings {
     }
 
     func reportChanges(_ handler: @escaping @MainActor (Change) -> Void) {
+        precondition(changeHandler == nil, "UserSettings takes one change handler")
         changeHandler = handler
     }
 
