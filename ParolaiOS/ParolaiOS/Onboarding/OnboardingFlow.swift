@@ -7,44 +7,15 @@ struct OnboardingFlow: View {
     @State private var finishToken = 0
 
     var body: some View {
-        ZStack(alignment: .top) {
-            backgroundWash
-                .ignoresSafeArea()
+        GeometryReader { geometry in
+            ZStack(alignment: .top) {
+                pages(width: geometry.size.width)
 
-            TabView(selection: $step) {
-                WelcomeScreen(
-                    isActive: step == .welcome,
-                    onContinue: { advance(from: .welcome) }
-                )
-                .tag(OnboardingStep.welcome)
-
-                LanguagePickScreen(
-                    isActive: step == .language,
-                    onContinue: { advance(from: .language) }
-                )
-                .tag(OnboardingStep.language)
-
-                ModelPickScreen(
-                    isActive: step == .model,
-                    onContinue: { advance(from: .model) }
-                )
-                .tag(OnboardingStep.model)
-
-                MicrophoneScreen(
-                    isActive: step == .microphone,
-                    onContinue: { advance(from: .microphone) }
-                )
-                .tag(OnboardingStep.microphone)
-
-                DoneScreen(isActive: step == .done, onFinish: { finish() }, onTryIt: { tryRecording() })
-                    .tag(OnboardingStep.done)
+                OnboardingTopBar(step: $step)
+                    .padding(.top, OnboardingTopBar.topPadding)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .indexViewStyle(.page(backgroundDisplayMode: .never))
-
-            OnboardingTopBar(step: $step)
-                .padding(.top, OnboardingTopBar.topPadding)
         }
+        .background { backgroundWash.ignoresSafeArea() }
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: step)
         .cellularDownloadPrompt(model.downloadGate)
         .sensoryFeedback(.success, trigger: finishToken)
@@ -57,6 +28,37 @@ struct OnboardingFlow: View {
             endPoint: .center
         )
         .background(Color(.systemBackground))
+    }
+
+    /// Pages move only by Continue, Back and Skip: the model page's question and the microphone prompt can't be swiped past.
+    private func pages(width: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ForEach(OnboardingStep.allCases) { page in
+                screen(for: page)
+                    .frame(width: width)
+                    .allowsHitTesting(page == step)
+                    .accessibilityHidden(page != step)
+            }
+        }
+        .frame(width: width, alignment: .leading)
+        .offset(x: -CGFloat(step.rawValue) * width)
+        .clipped()
+    }
+
+    @ViewBuilder
+    private func screen(for page: OnboardingStep) -> some View {
+        switch page {
+        case .welcome:
+            WelcomeScreen(isActive: step == .welcome, onContinue: { advance(from: .welcome) })
+        case .language:
+            LanguagePickScreen(isActive: step == .language, onContinue: { advance(from: .language) })
+        case .model:
+            ModelPickScreen(isActive: step == .model, onContinue: { advance(from: .model) })
+        case .microphone:
+            MicrophoneScreen(isActive: step == .microphone, onContinue: { advance(from: .microphone) })
+        case .done:
+            DoneScreen(isActive: step == .done, onFinish: finish, onTryIt: tryRecording)
+        }
     }
 
     private func advance(from current: OnboardingStep) {
