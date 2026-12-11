@@ -77,12 +77,55 @@ enum AppModelMemberCounter {
         }
         return count
     }
+
+    static func extensionsWithCode(inDirectory directory: URL, named name: String) -> [String: Int]? {
+        guard let walker = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil) else {
+            return nil
+        }
+        var found: [String: Int] = [:]
+        for case let url as URL in walker where url.pathExtension == "swift" {
+            let file = url.lastPathComponent
+            guard file != name + ".swift", !file.hasPrefix(name + "+"),
+                  let source = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            let count = extensionsWithCode(of: name, in: source)
+            if count > 0 {
+                found[url.pathComponents.dropFirst(directory.pathComponents.count).joined(separator: "/")] = count
+            }
+        }
+        return found
+    }
+
+    static func extensionsWithCode(of name: String, in source: String) -> Int {
+        let opening = "extension " + name
+        var count = 0
+        for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
+            let code = line.drop { $0.isWhitespace }
+            guard code.hasPrefix(opening) else { continue }
+            let after = code.dropFirst(opening.count).first
+            guard after.map({ !($0.isLetter || $0.isNumber || $0 == "_" || $0 == ".") }) ?? true,
+                  let brace = source[line.startIndex...].firstIndex(of: "{") else { continue }
+            if source[source.index(after: brace)...].first(where: { !$0.isWhitespace }) != "}" { count += 1 }
+        }
+        return count
+    }
 }
 
 @Suite("AppModel stops growing")
 struct AppModelGrowthGuardTests {
     static let propertyCeiling = 726
     static let extensionFileCeiling = 94
+    /// Extensions of AppModel with code in files outside AppModel.swift and AppModel+*.swift, by file; none may be added.
+    static let extensionsWithCodeElsewhere: [String: Int] = [
+        "AppVisibilityMode.swift": 1,
+        "Dictation/DictationMenu.swift": 1,
+        "MoveToApplications.swift": 1,
+        "NonFatalWarning.swift": 1,
+        "Views/InspectorVisibility.swift": 4,
+        "Views/ReadAloud/ReadAloudButton.swift": 1,
+        "Views/Toolbar/NowReadingControl.swift": 1,
+        "Views/Transcript/LivePassLine.swift": 1,
+        "Windows/MainWindowCloseGuard.swift": 1,
+    ]
 
     private var appSources: URL {
         URL(fileURLWithPath: #filePath)
@@ -106,6 +149,19 @@ struct AppModelGrowthGuardTests {
         #expect(found > 0, "no AppModel+*.swift files found under \(appSources.path), so the count can't be trusted")
         #expect(found <= Self.extensionFileCeiling, Comment(rawValue: Self.rise(of: "AppModel+*.swift files", found, Self.extensionFileCeiling)))
         #expect(found >= Self.extensionFileCeiling, Comment(rawValue: Self.fall(of: "extensionFileCeiling", found)))
+    }
+
+    @Test("an extension of AppModel in any other file only declares a conformance")
+    func extensionsElsewhereStayEmpty() throws {
+        let found = try #require(AppModelMemberCounter.extensionsWithCode(inDirectory: appSources, named: "AppModel"))
+        for (file, count) in found.sorted(by: { $0.key < $1.key }) {
+            let allowed = Self.extensionsWithCodeElsewhere[file] ?? 0
+            #expect(count <= allowed, Comment(rawValue: "\(file) puts code in an extension of AppModel. Put the code in the feature's own type; a file outside AppModel+*.swift gives AppModel at most an empty conformance, `extension AppModel: FeatureHost {}`. See docs/adding-a-feature.md."))
+        }
+        for (file, allowed) in Self.extensionsWithCodeElsewhere.sorted(by: { $0.key < $1.key }) {
+            let count = found[file] ?? 0
+            #expect(count >= allowed, Comment(rawValue: "\(file) now has \(count) extension(s) of AppModel with code. Lower its entry in extensionsWithCodeElsewhere to \(count), or remove it at 0."))
+        }
     }
 
     private static func rise(of what: String, _ found: Int, _ ceiling: Int) -> String {
@@ -210,5 +266,34 @@ struct AppModelMemberCounterTests {
             """
         #expect(AppModelMemberCounter.propertyCount(inClass: "AppModel", in: source) == 2)
         #expect(AppModelMemberCounter.propertyCount(inClass: "Missing", in: source) == 0)
+    }
+
+    @Test("an extension with code counts; an empty conformance, a nested type's extension and a lookalike do not")
+    func extensionsWithCode() {
+        let source = """
+            extension AppModel: FeatureHost {}
+
+            extension AppModel: OtherHost {
+            }
+
+            extension AppModel.Route {
+                var title: String { "" }
+            }
+
+            extension AppModelling {
+                func run() {}
+            }
+
+            extension AppModel {
+                func run() {}
+            }
+
+            @MainActor
+            extension AppModel: Shown
+            {
+                var shown: Bool { true }
+            }
+            """
+        #expect(AppModelMemberCounter.extensionsWithCode(of: "AppModel", in: source) == 2)
     }
 }
