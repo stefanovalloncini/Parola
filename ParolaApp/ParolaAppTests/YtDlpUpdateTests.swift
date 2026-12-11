@@ -15,7 +15,7 @@ struct YtDlpUpdateTests {
         )
         return LinkToolsController(
             locator: YtDlpLocator(folder: folder), features: FeatureSet(enabled: Set(ParolaFeature.allCases)), dailyUpdates: false,
-            ytDlpStandIn: ytDlp, brewDeadline: brewDeadline
+            standIns: LinkToolsController.StandIns(ytDlp: ytDlp, brewDeadline: brewDeadline)
         )
     }
 

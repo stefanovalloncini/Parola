@@ -63,7 +63,8 @@ extension TranscriberMockSuites {
 
         private func makeModel(failing failure: LinkDownloadFailure = staleRefusal, ytDlp: (@MainActor () -> String?)? = nil) -> AppModel {
             let model = AppModel(
-                skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("link-failure"), ytDlpStandIn: ytDlp
+                skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("link-failure"),
+                linkToolsStandIns: LinkToolsController.StandIns(ytDlp: ytDlp)
             )
             model.linkFetcher = FixtureLinkFetcher(failure: failure)
             return model

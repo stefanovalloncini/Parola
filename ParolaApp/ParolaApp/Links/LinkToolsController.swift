@@ -12,6 +12,14 @@ final class LinkToolsController {
         case removing
     }
 
+    /// What a test puts in place of the real lookup, GitHub and Homebrew's deadline; the defaults are the real ones.
+    struct StandIns {
+        /// Where yt-dlp is; nil looks in the real places.
+        var ytDlp: (@MainActor () -> String?)?
+        var network: @Sendable (_ allowsCostlyNetwork: Bool) -> any LinkToolsNetwork = { GitHubReleaseNetwork(allowsCostlyNetwork: $0) }
+        var brewDeadline: Duration = YtDlpInstaller.upgradeDeadline
+    }
+
     var ytDlpAvailable = false
     @ObservationIgnored var ytDlpPath: String?
     private var ytDlpTool: YtDlpTool?
@@ -41,28 +49,25 @@ final class LinkToolsController {
     private let folder: LinkToolsFolder
     private let features: FeatureSet
     private let dailyUpdates: Bool
-    /// A test's stand-in for finding yt-dlp; nil looks in the real places.
-    private let ytDlpStandIn: (@MainActor () -> String?)?
-    private let network: @Sendable (_ allowsCostlyNetwork: Bool) -> any LinkToolsNetwork
-    private let brewDeadline: Duration
+    private let standIns: StandIns
 
-    init(
-        locator: YtDlpLocator,
-        features: FeatureSet,
-        dailyUpdates: Bool,
-        ytDlpStandIn: (@MainActor () -> String?)? = nil,
-        network: @escaping @Sendable (_ allowsCostlyNetwork: Bool) -> any LinkToolsNetwork = {
-            GitHubReleaseNetwork(allowsCostlyNetwork: $0)
-        },
-        brewDeadline: Duration = YtDlpInstaller.upgradeDeadline
-    ) {
+    init(locator: YtDlpLocator, features: FeatureSet, dailyUpdates: Bool, standIns: StandIns = StandIns()) {
         self.locator = locator
         self.folder = locator.folder
         self.features = features
         self.dailyUpdates = dailyUpdates
-        self.ytDlpStandIn = ytDlpStandIn
-        self.network = network
-        self.brewDeadline = brewDeadline
+        self.standIns = standIns
+    }
+
+    static func make(for bootstrap: AppBootstrap, features: FeatureSet) -> LinkToolsController {
+        let folder = bootstrap.linkToolsFolder
+        let sideEffects = bootstrap.sideEffects.subtracting(features.excludedSideEffects(mode: bootstrap.mode))
+        return LinkToolsController(
+            locator: bootstrap.parolaOnlyLinkTools ? .parolaOnly(folder: folder) : YtDlpLocator(folder: folder),
+            features: features,
+            dailyUpdates: sideEffects.contains(.refreshYtDlp) || (bootstrap.parolaOnlyLinkTools && features.isEnabled(.youtube)),
+            standIns: bootstrap.linkToolsStandIns ?? StandIns()
+        )
     }
 
     // MARK: - Finding yt-dlp
@@ -96,7 +101,7 @@ final class LinkToolsController {
     private func checkYtDlpVersion() -> Task<Void, Never>? {
         guard !ytDlpUpdating, activity == .idle else { return nil }
         versionTask?.cancel()
-        guard ytDlpStandIn == nil else {
+        guard standIns.ytDlp == nil else {
             guard let path = ytDlpPath else { return nil }
             let task = Task { [weak self] in
                 let version = await YtDlpVersion.installed(at: path)
@@ -122,8 +127,8 @@ final class LinkToolsController {
 
     /// First paint: the copy a view can assume works. A test's own locator stands in for the real places.
     private func locateYtDlpNow() -> YtDlpTool? {
-        if let ytDlpStandIn {
-            return ytDlpStandIn().map { path in
+        if let ytDlp = standIns.ytDlp {
+            return ytDlp().map { path in
                 YtDlpTool(path: path, origin: folder.contains(path: path) ? .parola : .system, folder: folder)
             }
         }
@@ -184,7 +189,7 @@ final class LinkToolsController {
         ytDlpUpdating = true
         ytDlpUpdateError = nil
         versionTask?.cancel()
-        let deadline = brewDeadline
+        let deadline = standIns.brewDeadline
         let task = Task { [weak self] in
             let outcome = await YtDlpInstaller.upgrade(formula: "yt-dlp", brewPath: brew, deadline: deadline)
             guard let self else { return }
@@ -264,7 +269,7 @@ final class LinkToolsController {
     }
 
     private func makeInstaller(allowsCostlyNetwork: Bool) -> LinkToolsInstaller {
-        LinkToolsInstaller(folder: folder, network: network(allowsCostlyNetwork))
+        LinkToolsInstaller(folder: folder, network: standIns.network(allowsCostlyNetwork))
     }
 
     /// One at a time, and a user's action first ends the daily update that may be running.

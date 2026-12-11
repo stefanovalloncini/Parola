@@ -12,7 +12,8 @@ import ParolaTestSupport
 struct SheetFooterOrderTests {
     private func makeModel(_ label: String, ytDlp: @escaping @MainActor () -> String? = { "/opt/homebrew/bin/yt-dlp" }) -> AppModel {
         let model = AppModel(
-            skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label), ytDlpStandIn: ytDlp
+            skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label),
+            linkToolsStandIns: LinkToolsController.StandIns(ytDlp: ytDlp)
         )
         model.transcript = Transcript(
             segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "Hello.", speaker: "Ada")],

@@ -17,7 +17,10 @@ struct SheetKeysTests {
     }
 
     private func makeModel(_ label: String, ytDlp: (@MainActor () -> String?)? = nil) -> AppModel {
-        AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label), ytDlpStandIn: ytDlp)
+        AppModel(
+            skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label),
+            linkToolsStandIns: LinkToolsController.StandIns(ytDlp: ytDlp)
+        )
     }
 
     private func host(_ view: some View, model: AppModel, width: CGFloat = 480, height: CGFloat = 640) -> HostedWindow {

@@ -11,7 +11,8 @@ struct SettingsCopyTests {
     private func makeModel(_ label: String, ytDlp: (@MainActor () -> String?)? = nil) -> AppModel {
         AppModel(bootstrap: AppBootstrap(
             mode: .test, library: makeTempLibraryURL(label), defaultsOverride: temporaryDefaults(),
-            sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock(), ytDlpStandIn: ytDlp
+            sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock(),
+            linkToolsStandIns: LinkToolsController.StandIns(ytDlp: ytDlp)
         ))
     }
 

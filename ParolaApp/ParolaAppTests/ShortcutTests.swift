@@ -155,7 +155,7 @@ struct SearchLinkTests {
             filePicker: TestFilePicker(),
             clock: ContinuousClock(),
             linkFetcher: fetcher,
-            ytDlpStandIn: ytDlp
+            linkToolsStandIns: LinkToolsController.StandIns(ytDlp: ytDlp)
         ))
     }
 

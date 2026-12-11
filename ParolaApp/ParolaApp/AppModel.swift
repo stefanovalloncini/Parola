@@ -3398,15 +3398,7 @@ final class AppModel {
         self.nowPlayingOwner = nowPlayingOwner
         self.readAloud = ReadAloudController(environment: readAloudEnvironment)
         self.filePicker = bootstrap.filePicker
-        let sideEffects = bootstrap.sideEffects.subtracting(resolvedFeatures.excludedSideEffects(mode: bootstrap.mode))
-        let linkTools = LinkToolsController(
-            locator: bootstrap.parolaOnlyLinkTools
-                ? YtDlpLocator.parolaOnly(folder: bootstrap.linkToolsFolder)
-                : YtDlpLocator(folder: bootstrap.linkToolsFolder),
-            features: resolvedFeatures,
-            dailyUpdates: sideEffects.contains(.refreshYtDlp) || (bootstrap.parolaOnlyLinkTools && resolvedFeatures.isEnabled(.youtube)),
-            ytDlpStandIn: bootstrap.ytDlpStandIn
-        )
+        let linkTools = LinkToolsController.make(for: bootstrap, features: resolvedFeatures)
         self.linkTools = linkTools
         self.linkFetcher = bootstrap.linkFetcher ?? linkTools.makeFetcher()
         self.mode = bootstrap.mode
@@ -3507,6 +3499,7 @@ final class AppModel {
             wireDictationController()
         }
 
+        let sideEffects = bootstrap.sideEffects.subtracting(features.excludedSideEffects(mode: bootstrap.mode))
         self.activeSideEffects = sideEffects
         automationConsent.asker = { [weak self] reason, answer in
             guard let self else {
@@ -3588,7 +3581,7 @@ final class AppModel {
         libraryURL: URL? = nil,
         features: Set<ParolaFeature>? = nil,
         apiKeyStore: (any APIKeyStore)? = nil,
-        ytDlpStandIn: (@MainActor () -> String?)? = nil
+        linkToolsStandIns: LinkToolsController.StandIns? = nil
     ) {
         let sideEffects: Set<BootstrapSideEffect> = skipBootstrap ? [] : BootstrapSideEffect.all
         let bootstrap = AppBootstrap(
@@ -3604,7 +3597,7 @@ final class AppModel {
             linkToolsFolder: skipBootstrap
                 ? LinkToolsFolder(root: URL.temporaryDirectory.appending(path: "parola-tools-\(UUID().uuidString)", directoryHint: .isDirectory))
                 : .standard,
-            ytDlpStandIn: ytDlpStandIn
+            linkToolsStandIns: linkToolsStandIns
         )
         self.init(bootstrap: bootstrap)
     }
