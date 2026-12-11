@@ -2,9 +2,16 @@
 
 When you add a user-visible feature, follow these steps.
 
-## 1. AppModel method
+## 1. The feature's own type
 
-Add to `AppModel.swift` or an extension. Make it `internal` (or `public` if another module needs it). Mark `// @AutomationSkip` on the method if it's intentionally not exposed to the agent — for example an internal helper exposed only for testing.
+A feature keeps its state and its actions in a type of its own: a `@MainActor @Observable final class` in the feature's folder, or a struct or an actor where that fits better. `AppModel` holds one `let` reference to it and nothing else of the feature. Do not add a stored property to `AppModel` and do not add an `AppModel+X.swift` file; `AppModelGrowthGuardTests` fails when either number rises.
+
+- Keep the state `private` or `private(set)` wherever its callers allow.
+- Make an action that does work `async`, so a caller and a test can wait for it. A view that needs a plain button action keeps a thin wrapper.
+- Pass in what the feature needs from the rest of the app through its initializer. A test builds the feature with its own stand-ins; the feature never asks whether it runs under a test.
+- Mark a method `// @AutomationSkip` if it is intentionally not exposed to the agent, for example a helper exposed only for testing.
+
+Older areas still live on `AppModel` and its extensions. They move out one at a time; until an area has moved, fix it where it is and add nothing new to it.
 
 ## 2. UI element
 
@@ -18,13 +25,13 @@ Scaffold the command from a terminal:
 scripts/gen-command.sh --name <method> --area <area> --args <list>
 ```
 
-The script appends a fresh `AutomationCommand` value to `ParolaApp/ParolaApp/Bridge/Commands/<Area>Commands.swift` with a TODO inside the handler. Fill in the TODO so the handler calls the AppModel method.
+The script appends a fresh `AutomationCommand` value to `ParolaApp/ParolaApp/Bridge/Commands/<Area>Commands.swift` with a TODO inside the handler. Fill in the TODO so the handler calls the feature's method, reached through `AppModel`.
 
 Use `--dry-run` to print the block to stdout without touching files.
 
 ## 4. Snapshot state (if you added an `@Observable` property)
 
-If a new stored property on `AppModel` belongs in the bridge's state snapshot, add it to `snapshotState()` in `Bridge/ParolaAutomationServer.swift` by hand.
+If an observable property the feature added belongs in the bridge's state snapshot, add it to `snapshotState()` in `Bridge/ParolaAutomationServer.swift` by hand, reached through its new path.
 
 ## 5. Mock (if your feature has an engine seam)
 
@@ -32,7 +39,7 @@ If the feature plugs into `Transcriber`, `LanguageModel`, or `AudioSource`, the 
 
 ## 6. Tests
 
-- AppModel method — unit test in `AppModel<Area>Tests.swift`.
+- The feature's type — a unit test in `<Feature>Tests.swift` that builds the type alone, with stand-ins for what it needs.
 - Automation command — integration test in `AutomationCommand<Area>Tests.swift` that dispatches the command through a test-mode bridge and verifies the resulting state slice.
 - Logging — capture with a `CapturingDiagnosticsSink` inside `ParolaLog.withSink(sink) { }`, not `ParolaLog.install`. The scope follows the task tree, so a record emitted from a `Task.detached` or a GCD hop goes to the installed sink instead: a test that asserts on one of those installs the sink itself and takes `.logFacade`.
 

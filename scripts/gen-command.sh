@@ -185,7 +185,7 @@ build_command_block() {
         printf '%s\n' "$args_block"
     fi
     printf '                handler: { args, ctx in\n'
-    printf '                    // TODO: implement %s on AppModel and call it here.\n' "$NAME"
+    printf '                    // TODO: implement %s on the feature'\''s own type and call it here.\n' "$NAME"
     printf '                    _ = args\n'
     printf '                    _ = ctx\n'
     printf '                    return .object(["ok": .bool(true)])\n'
