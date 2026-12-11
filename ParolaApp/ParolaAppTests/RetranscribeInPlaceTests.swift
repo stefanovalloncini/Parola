@@ -376,7 +376,7 @@ extension TranscriberMockSuites {
                 #expect(notice.tone == .failure)
                 #expect(notice.message.contains("the engine went down"))
                 #expect(notice.message.hasPrefix("Couldn't transcribe \(model.transcriptHeaderTitle). "))
-                #expect(notice.message.hasSuffix(" The earlier transcript was kept."))
+                #expect(notice.message.hasPrefix("Couldn't transcribe \(model.transcriptHeaderTitle). The earlier transcript was kept. "))
             }
         }
 

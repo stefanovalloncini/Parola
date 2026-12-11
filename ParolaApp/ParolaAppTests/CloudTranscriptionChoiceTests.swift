@@ -270,8 +270,8 @@ struct CloudTranscriptionChoiceTests {
     func failureWordingOverAnExistingTranscript() throws {
         let italian = try #require(Bundle.main.path(forResource: "it", ofType: "lproj").flatMap(Bundle.init(path:)))
         let error = CloudTranscriptionError.rejected(service: "Groq", part: 1, of: 1, status: 400, message: "No such file.")
-        #expect(AppModel.keptTranscriptDetail(for: error) == "Groq couldn't transcribe the audio (HTTP 400). No such file. The earlier transcript was kept.")
-        #expect(AppModel.keptTranscriptDetail(for: error, bundle: italian) == "Groq non è riuscito a trascrivere l'audio (HTTP 400). No such file. La trascrizione precedente è stata mantenuta.")
+        #expect(AppModel.keptTranscriptDetail(for: error) == "The earlier transcript was kept. Groq couldn't transcribe the audio (HTTP 400). No such file.")
+        #expect(AppModel.keptTranscriptDetail(for: error, bundle: italian) == "La trascrizione precedente è stata mantenuta. Groq non è riuscito a trascrivere l'audio (HTTP 400). No such file.")
         for error in [
             CloudTranscriptionError.rejected(service: "Groq", part: 2, of: 3, status: 500, message: nil),
             .unreachable(service: "Groq", part: 1, of: 1), .unreachable(service: "Groq", part: 2, of: 3),
@@ -280,7 +280,7 @@ struct CloudTranscriptionChoiceTests {
         ] {
             let kept = AppModel.keptTranscriptDetail(for: error)
             #expect(!kept.contains("has no transcript"), "\(kept)")
-            #expect(kept.hasSuffix("The earlier transcript was kept."))
+            #expect(kept.hasPrefix("The earlier transcript was kept. "))
         }
     }
 }

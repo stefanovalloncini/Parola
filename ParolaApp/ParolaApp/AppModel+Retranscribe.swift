@@ -407,7 +407,7 @@ extension AppModel {
         let kept = String(localized: "The earlier transcript was kept.", bundle: bundle)
         let why = (error as? CloudTranscriptionError).map { cloudFailureWithoutVerdict($0, bundle: bundle) }
             ?? errorDetail(from: transcriptionFailureMessage(for: error, bundle: bundle), bundle: bundle)
-        return why + " " + kept
+        return kept + " " + why
     }
 
     private nonisolated static func cloudFailureWithoutVerdict(_ error: CloudTranscriptionError, bundle: Bundle) -> String {
