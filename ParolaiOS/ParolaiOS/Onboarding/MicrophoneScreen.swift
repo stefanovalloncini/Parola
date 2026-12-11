@@ -7,6 +7,7 @@ struct MicrophoneScreen: View {
 
     @State private var requesting = false
     @State private var showsSettingsNote = OnboardingPreview.current == .microphoneOff
+    @State private var noteShownAt = ContinuousClock.now
 
     var body: some View {
         OnboardingScreen(primaryTitle: "onboarding.cta.continue", primaryAction: { Task { await next() } }) {
@@ -35,14 +36,15 @@ struct MicrophoneScreen: View {
     private func next() async {
         guard !requesting else { return }
         if showsSettingsNote {
-            onContinue()
+            // A double tap would otherwise show the note and leave in the same breath.
+            if noteShownAt.duration(to: .now) > .milliseconds(500) { onContinue() }
             return
         }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
             onContinue()
         case .denied, .restricted:
-            showsSettingsNote = true
+            showSettingsNote()
         case .notDetermined:
             requesting = true
             let granted = await AVCaptureDevice.requestAccess(for: .audio)
@@ -51,10 +53,15 @@ struct MicrophoneScreen: View {
                 try? await Task.sleep(for: .milliseconds(200))
                 onContinue()
             } else {
-                showsSettingsNote = true
+                showSettingsNote()
             }
         @unknown default:
             onContinue()
         }
+    }
+
+    private func showSettingsNote() {
+        noteShownAt = .now
+        showsSettingsNote = true
     }
 }
