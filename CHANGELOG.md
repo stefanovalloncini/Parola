@@ -49,6 +49,7 @@
 - The last introduction page says Get Started. Record a first note starts a take, and Record from anywhere shows the Action Button, Control Center and the Lock Screen as chips that each open their steps; iPad shows Control Center only.
 - The last introduction page follows the model download started on the model page: its progress, then ready, or what went wrong with Try Again. A model not downloaded yet says it will download at the first recording or file.
 - With VoiceOver, each introduction page starts at its headline.
+- With Reduce Motion, introduction pages change in place instead of sliding.
 
 ### Recording and meetings
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.

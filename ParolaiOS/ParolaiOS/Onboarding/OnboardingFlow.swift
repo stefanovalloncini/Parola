@@ -7,6 +7,7 @@ struct OnboardingFlow: View {
     @State private var step: OnboardingStep = .initialStep
     @State private var firstRun = FirstRunDownload()
     @State private var finishToken = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
@@ -23,7 +24,7 @@ struct OnboardingFlow: View {
             }
         }
         .background { OnboardingBackground().ignoresSafeArea() }
-        .animation(.spring(response: 0.5, dampingFraction: 0.85), value: step)
+        .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.85), value: step)
         .cellularDownloadPrompt(model.downloadGate)
         .sensoryFeedback(.success, trigger: finishToken)
         .onAppear(perform: showPreview)
