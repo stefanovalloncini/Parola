@@ -18,8 +18,10 @@ public enum TrimRefusal: Error, Equatable, Sendable {
     case transparency
     /// Subtitle, closed-caption, text or chapter tracks, which a trim would have to move too.
     case textTracks
-    /// Sound that starts more than a frame after the picture, or is laid in pieces, so it wouldn't stay with it.
-    case soundStartsLate
+    /// Tracks a trim would drop: depth, other kinds, or a timecode it can't carry over.
+    case otherTracks
+    /// Sound that isn't one stretch from the movie's start, or a picture and sound whose lengths differ past the slack.
+    case soundAndPictureApart
     /// A picture on a volume that can't clone, where staging the copies would hold the library for minutes.
     case volumeCannotClone
     /// A frame that wouldn't decode during the render.
@@ -105,13 +107,13 @@ public enum AudioTrim {
         public func bytes(keeping seconds: Double) -> Int64 {
             let share = self.seconds > 0 ? max(0, min(1, seconds / self.seconds)) : 1
             if let video {
-                guard video.bitRate > 0 else { return Int64(Double(stamp.bytes) * share * 1.05) + 65_536 }
+                guard video.bitRate > 0 else { return Int64(Double(stamp.bytes) * share * 1.3) + 65_536 }
                 let sound: Int
                 switch output {
                 case .aac(let bitRate): sound = bitRate
                 case .pcm, .alac: sound = video.soundBitRate
                 }
-                return Int64(Double(video.bitRate + sound) / 8 * seconds * 1.05) + 65_536
+                return Int64(Double(video.bitRate + sound) / 8 * seconds * 1.3) + 65_536
             }
             switch output {
             case .aac(let bitRate): return Int64(Double(bitRate) / 8 * seconds) + 65_536
@@ -185,6 +187,10 @@ public enum AudioTrim {
         guard rate > 0, channels > 0 else { throw TrimRefusal.unreadable }
         let output = try output(for: format, url: media, stamp: stamp, video: video, headerFrames: Int(file.length))
         let frames = try countFrames(file, stop: stop, progress: progress)
+        if let video {
+            let packet = max(1, Int(file.fileFormat.streamDescription.pointee.mFramesPerPacket))
+            guard abs(frames - Int((video.soundSeconds * rate).rounded())) <= packet else { throw TrimRefusal.soundAndPictureApart }
+        }
         let seconds = Double(frames) / rate
         guard frames > 0, abs(seconds - (expected ?? seconds)) <= lengthSlack, spoken <= seconds + lengthSlack else {
             throw TrimRefusal.readsShort

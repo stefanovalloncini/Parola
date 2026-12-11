@@ -34,7 +34,7 @@ struct TrimDraft: Equatable {
     /// Every timed word, in order; a line without word times counts as one word.
     let words: [Word]
     private let lines: [TranscriptSegment]
-    /// For a recording with a picture: the cuts land where frames start, as the trim will put them.
+    /// For a recording with a picture: the cuts land on the picture's ticks, as the trim will put them.
     let frames: VideoFrames?
 
     init(duration: Double, transcript: Transcript?, frames: VideoFrames? = nil) {
@@ -63,7 +63,7 @@ struct TrimDraft: Equatable {
     }
 
     func plan(sampleRate: Double) -> TrimPlan? {
-        TrimPlan(removing: frames?.snap(removed, length: duration) ?? removed, duration: duration, sampleRate: sampleRate)
+        TrimPlan(removing: frames?.onTicks(removed, length: duration) ?? removed, duration: duration, sampleRate: sampleRate)
     }
 
     /// Something would be cut and at least a second would be left.

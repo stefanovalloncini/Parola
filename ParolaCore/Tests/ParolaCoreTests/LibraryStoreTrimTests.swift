@@ -645,13 +645,15 @@ extension LibraryStoreTrimTests {
     }
 
     private func addVideo(
-        to library: Library, _ spec: TestVideo.Spec = TestVideo.Spec(seconds: 4), damaged: Int? = nil, name: String = "talk.mp4"
+        to library: Library, _ spec: TestVideo.Spec = TestVideo.Spec(seconds: 4), damaged: Int? = nil, name: String = "talk.mp4",
+        transcript: Transcript? = nil
     ) async throws -> LibraryEntry {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-trim-video-\(UUID().uuidString)-\(name)")
         defer { try? FileManager.default.removeItem(at: url) }
         try await TestVideo.write(spec, to: url)
         if let damaged { try await TestVideo.damageFrame(in: url, from: damaged) }
-        return try await library.store.add(transcript: Self.videoTranscript(seconds: spec.seconds), audioSource: url, title: "Video")
+        let words = transcript ?? Self.videoTranscript(seconds: spec.seconds)
+        return try await library.store.add(transcript: words, audioSource: url, title: "Video")
     }
 
     private final class Holds: Sendable {
@@ -668,7 +670,7 @@ extension LibraryStoreTrimTests {
         var ended: Int { counts.withLock { $0.ended } }
     }
 
-    @Test("a video is cut where frames start: the kept frames and clicks land where the plan puts them, and the length comes from the file")
+    @Test("a video is cut where asked: the kept frames and clicks land where the plan puts them, and the length comes from the file")
     func trimsAVideo() async throws {
         let library = try library()
         let entry = try await addVideo(to: library)
@@ -676,7 +678,7 @@ extension LibraryStoreTrimTests {
 
         let outcome = try await library.store.trim(entry.id, removing: [0..<0.41, 1.0..<1.26, 3.5..<4], at: Self.trimmedOn)
 
-        #expect(abs(outcome.plan.removedSeconds - (0.4 + 8.0 / 30 + 0.5)) < 1e-6)
+        #expect(abs(outcome.plan.removedSeconds - (0.41 + 0.26 + 0.5)) < 1e-6)
         let loaded = try await library.store.load(entry.id)
         let media = try #require(loaded.document.audioURL)
         #expect(media.lastPathComponent == "audio.mp4")
@@ -684,7 +686,7 @@ extension LibraryStoreTrimTests {
         #expect(readout.videoTracks == 1)
         #expect(readout.storedFrames == readout.frames.count)
         let numbers = readout.frames.map(\.number)
-        #expect(numbers == Array(12..<30) + Array(38..<105))
+        #expect(numbers == Array(12..<30) + Array(37..<105))
         #expect(readout.clicks.count == 5)
         let duration = try await AVURLAsset(url: media).load(.duration).seconds
         #expect(abs((loaded.entry.durationSeconds ?? 0) - duration) < 1e-9)
@@ -721,7 +723,7 @@ extension LibraryStoreTrimTests {
             let scratch = folder.appendingPathComponent(LibraryStore.trimFolderName)
             guard let run = try? FileManager.default.contentsOfDirectory(atPath: scratch.path).first else { return }
             let rendered = scratch.appendingPathComponent(run).appendingPathComponent("audio.mp4")
-            try? await Self.passThrough(source, keeping: [0..<1.0, 1.2666666666666666..<4], sound: rendered)
+            try? await Self.passThrough(source, keeping: [0..<1.0, 1.26..<4], sound: rendered)
         }), box: box)
         let entry = try await addVideo(to: library)
         live.withLock { $0 = entry.bundleURL.appendingPathComponent("audio.mp4") }
@@ -873,3 +875,49 @@ extension LibraryStoreTrimTests {
     }
 }
 
+extension LibraryStoreTrimTests {
+    @Test("a slide held for two minutes: a cut inside it takes its sound and words and nothing the person kept")
+    func cutInsideAHeldSlide() async throws {
+        let library = try library()
+        let spoken = Transcript(
+            segments: [
+                TranscriptSegment(id: 0, start: 1, end: 1.5, text: "uno", words: Self.words(0, [("uno", 1, 1.5)])),
+                TranscriptSegment(id: 1, start: 40, end: 41, text: "segreto", words: Self.words(1, [("segreto", 40, 41)])),
+                TranscriptSegment(id: 2, start: 100, end: 101, text: "dopo", words: Self.words(2, [("dopo", 100, 101)])),
+            ],
+            language: "it", modelName: "tiny", durationSeconds: 127
+        )
+        let slides = TestVideo.Spec.times([0, 600, 1_200, 1_800, 75_000, 75_600], timescale: 600)
+        let entry = try await addVideo(to: library, slides, name: "slides.mov", transcript: spoken)
+
+        let outcome = try await library.store.trim(entry.id, removing: [10..<70])
+
+        #expect(abs(outcome.plan.removedSeconds - 60) < 1e-9)
+        let loaded = try await library.store.load(entry.id)
+        #expect(loaded.document.transcript.segments.map(\.id) == [0, 2])
+        #expect(loaded.document.transcript.segments.last?.start == 40)
+        let readout = try await TestVideo.read(try #require(loaded.document.audioURL))
+        #expect(readout.frames.map(\.number) == [0, 1, 2, 3, 4, 5])
+        #expect(readout.frames.map(\.seconds) == [0, 1, 2, 3, 65, 66])
+        #expect(readout.storedFrames == 6)
+        #expect(readout.clicks.count == 134)
+        #expect(abs(readout.soundSeconds - 67) < 0.01)
+    }
+
+    @Test("a restore that can't clone a bundle with a picture refuses instead of copying it inside the turn, and changes nothing")
+    func restoreWontCopyVideo() async throws {
+        let library = try library()
+        let entry = try await addVideo(to: library)
+        let trim = try await library.store.trim(entry.id, removing: [1..<2])
+        let before = try files(entry.bundleURL)
+        let copying = LibraryStore(storeAt: library.folder, extraIndexer: nil, seams: LibraryStore.TestSeams(copiesBundles: true))
+
+        await #expect(throws: TrimRefusal.volumeCannotClone) {
+            _ = try await copying.restoreReplacedContent(of: entry.id, from: trim.original.id)
+        }
+
+        #expect(try files(entry.bundleURL) == before)
+        #expect(await copying.listDeleted().map(\.id) == [trim.original.id])
+        #expect(library.scratchIsEmpty())
+    }
+}

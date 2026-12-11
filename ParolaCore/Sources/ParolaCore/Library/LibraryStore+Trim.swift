@@ -82,7 +82,7 @@ extension LibraryStore {
         let read = try await readForTrim(id, stop: stop, progress: progress)
         let source = read.source
         let length = read.manifest.durationSeconds ?? read.transcript.durationSeconds ?? source.seconds
-        let reaching = source.video?.frames.snap(ranges, length: length)
+        let reaching = source.video?.frames.onTicks(ranges, length: length)
             ?? ranges.map { $0.upperBound >= length ? $0.lowerBound..<Double.infinity : $0 }
         guard let plan = TrimPlan(removing: reaching, duration: source.seconds, sampleRate: source.sampleRate) else {
             throw TrimRefusal.nothingToRemove
@@ -197,6 +197,12 @@ extension LibraryStore {
         (try? await AVURLAsset(url: media).loadTracks(withMediaType: .video).isEmpty == false) ?? false
     }
 
+    /// Whether a bundle's media has a picture, so a restore never copies gigabytes inside the entry's turn.
+    private nonisolated static func holdsPicture(_ bundle: URL) async -> Bool {
+        guard let manifest = Self.manifest(at: bundle), let media = ParolaDocument.audioURL(in: bundle, manifest: manifest) else { return false }
+        return await hasPicture(media)
+    }
+
     private struct CommittedTrim {
         let original: URL
         let transcript: Transcript
@@ -233,7 +239,7 @@ extension LibraryStore {
         let name = uniqueEntryName(at: now)
 
         let staged = scratch.appendingPathComponent("original.parola", isDirectory: true)
-        try stage(live, to: staged)
+        try stage(live, to: staged, holdingPicture: source.video != nil)
         try ParolaDocument.updateManifest(at: staged) { manifest in
             manifest.deletedAt = now
             manifest.replacedBy = ReplacedContent(entryID: id, contentID: contentID, kind: .beforeTrim, committed: false)
@@ -248,7 +254,7 @@ extension LibraryStore {
         try trimStep?(.originalListed)
 
         let next = scratch.appendingPathComponent("new.parola", isDirectory: true)
-        try stage(live, to: next, leavingMedia: true)
+        try stage(live, to: next, leavingMedia: true, holdingPicture: source.video != nil)
         Self.removeMedia(in: next)
         let audioName = "audio.\(rendered.url.pathExtension)"
         let audio = next.appendingPathComponent(audioName)
@@ -324,6 +330,8 @@ extension LibraryStore {
         guard FileManager.default.fileExists(atPath: live.path) else { throw LibraryError.notFound(id) }
         guard copyID != id else { throw TrimRefusal.originalGone }
         guard Self.volumeSupport(at: libraryURL).swap else { throw TrimRefusal.volumeCannotSwap }
+        var picture = await Self.holdsPicture(live)
+        if !picture { picture = await Self.holdsPicture(copy) }
         let turns = [id, copyID].sorted()
         for turn in turns { await beginMutation(of: turn) }
         defer { for turn in turns { endMutation(of: turn) } }
@@ -336,7 +344,9 @@ extension LibraryStore {
         let replaced: RestoreOutcome
         do {
             try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-            replaced = try commitRestore(id, copyID: copyID, scratch: scratch, at: now, listed: &listed, swapped: &swapped)
+            replaced = try commitRestore(
+                id, copyID: copyID, scratch: scratch, picture: picture, at: now, listed: &listed, swapped: &swapped
+            )
         } catch let crash as TrimCrash {
             throw crash
         } catch {
@@ -359,7 +369,7 @@ extension LibraryStore {
 
     /// The outcome it hands back is what the two entries are once the swap is done, for when one can't be read back.
     private func commitRestore(
-        _ id: LibraryEntry.ID, copyID: LibraryEntry.ID, scratch: URL, at now: Date, listed: inout URL?, swapped: inout Bool
+        _ id: LibraryEntry.ID, copyID: LibraryEntry.ID, scratch: URL, picture: Bool, at now: Date, listed: inout URL?, swapped: inout Bool
     ) throws -> RestoreOutcome {
         let fm = FileManager.default
         let live = bundle(id)
@@ -376,7 +386,7 @@ extension LibraryStore {
         let name = uniqueEntryName(at: now)
 
         let staged = scratch.appendingPathComponent("original.parola", isDirectory: true)
-        try stage(live, to: staged)
+        try stage(live, to: staged, holdingPicture: picture)
         try ParolaDocument.updateManifest(at: staged) { manifest in
             manifest.deletedAt = now
             manifest.replacedBy = ReplacedContent(entryID: id, contentID: contentID, kind: link.kind.opposite, committed: false)
@@ -391,7 +401,7 @@ extension LibraryStore {
         try trimStep?(.originalListed)
 
         let next = scratch.appendingPathComponent("new.parola", isDirectory: true)
-        try stage(copy, to: next)
+        try stage(copy, to: next, holdingPicture: picture)
         var restored = copyManifest
         restored.title = manifest.title
         restored.titleSource = manifest.titleSource
@@ -503,10 +513,10 @@ extension LibraryStore {
         return (values?.volumeSupportsSwapRenaming == true, values?.volumeSupportsFileCloning == true)
     }
 
-    /// A clone shares its blocks with the bundle until either changes; a volume that can't clone gets a copy, which
-    /// leaves out the media when `leavingMedia`, since the media is about to go.
-    private func stage(_ bundle: URL, to target: URL, leavingMedia: Bool = false) throws {
+    /// A clone shares its blocks with the bundle; a failed one is copied, without the media when `leavingMedia`, unless it holds a picture.
+    private func stage(_ bundle: URL, to target: URL, leavingMedia: Bool = false, holdingPicture: Bool = false) throws {
         if !copiesBundles, clonefile(bundle.path, target.path, 0) == 0 { return }
+        if holdingPicture { throw TrimRefusal.volumeCannotClone }
         let fm = FileManager.default
         try? fm.removeItem(at: target)
         if leavingMedia {

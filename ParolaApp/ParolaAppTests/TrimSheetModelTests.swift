@@ -135,7 +135,7 @@ extension TrimSheetModelTests {
     @Test("every refusal of a video reads in Italian, Spanish, French and German")
     func videoRefusalsAreTranslated() throws {
         let refusals: [TrimRefusal] = [
-            .videoCodec, .videoContainer, .protectedMedia, .severalVideoTracks, .transparency, .textTracks, .soundStartsLate,
+            .videoCodec, .videoContainer, .protectedMedia, .severalVideoTracks, .transparency, .textTracks, .otherTracks, .soundAndPictureApart,
             .volumeCannotClone, .unreadablePicture, .unreadable, .severalTracks, .notEnoughRoom, .wrongLength,
         ]
         for language in ["it", "es", "fr", "de"] {
@@ -152,26 +152,19 @@ extension TrimSheetModelTests {
 }
 
 extension TrimSheetModelTests {
-    @Test("with a picture, the cuts the sheet shows land where frames start, as the trim will put them")
-    func snapsToFrames() throws {
-        let frames = VideoFrames(timescale: 3_000, starts: (0..<600).map { Int64($0 * 100) }, end: 60_000)
+    @Test("with a picture, the plan keeps the cuts as typed, on the picture's ticks, inside a frame if that is where they fall")
+    func cutsStayWhereTyped() throws {
+        let frames = VideoFrames(timescale: 600, starts: [0, 600, 9_000], end: 12_000)
         var draft = TrimDraft(duration: 20, transcript: Self.transcript, frames: frames)
         draft.set(.start, to: 1.01, snapping: false)
-        draft.set(.end, to: 15.249, snapping: false)
+        draft.set(.end, to: 15.25, snapping: false)
         let cut = draft.addCut(around: 7.5)
         draft.set(.cutFrom(cut), to: 6.51, snapping: false)
 
         let plan = try #require(draft.plan(sampleRate: 48_000))
 
-        #expect(draft.start == 1.01)
-        #expect(plan.removed.count == 3)
-        for bound in plan.removed.flatMap({ [$0.lowerBound, $0.upperBound] }) where bound > 0 && bound < 20 {
-            let frame = bound * 30
-            #expect(abs(frame - frame.rounded()) < 1e-6)
-        }
-        #expect(abs(plan.removed[0].upperBound - 1.0) < 1e-9)
-        #expect(abs(plan.removed[2].lowerBound - 15.233333333333333) < 1e-9)
-        #expect(plan.removed[2].upperBound == 20)
+        #expect(plan.removed == [0..<1.01, 6.51..<8.5, 15.25..<20])
+        #expect(abs(plan.removedSeconds - (1.01 + 1.99 + 4.75)) < 1e-9)
     }
 
     @Test("the original line gives the size for a recording with a picture; the progress line adds the time left after 5 s")

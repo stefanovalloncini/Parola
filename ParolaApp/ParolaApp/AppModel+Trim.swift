@@ -83,8 +83,10 @@ extension AppModel {
             String(localized: "This recording's picture has transparency, so it can't be trimmed.", bundle: bundle)
         case .textTracks:
             String(localized: "This recording has subtitles or chapters stored in the file, so it can't be trimmed.", bundle: bundle)
-        case .soundStartsLate:
-            String(localized: "The sound in this recording doesn't start with the picture, so it can't be trimmed.", bundle: bundle)
+        case .otherTracks:
+            String(localized: "This recording has other tracks besides its picture and sound, so it can't be trimmed.", bundle: bundle)
+        case .soundAndPictureApart:
+            String(localized: "The sound and the picture in this recording don't run together from start to end, so it can't be trimmed.", bundle: bundle)
         case .volumeCannotClone:
             String(localized: "The disk the library is on can't make quick copies, so videos on it can't be trimmed.", bundle: bundle)
         case .unreadablePicture:

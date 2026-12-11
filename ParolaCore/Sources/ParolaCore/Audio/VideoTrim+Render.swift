@@ -2,12 +2,15 @@ import AVFoundation
 import Foundation
 
 extension VideoTrim {
-    /// Where a plan cuts the picture and where each kept frame lands, in ticks of the track's timescale.
+    /// Where a plan cuts the picture and where each kept frame lands, in ticks of the track's timescale. A frame a cut
+    /// starts or ends inside is kept for the part of it that is kept, so it shows up to the cut and again after the join.
     struct Cuts: Sendable, Equatable {
-        /// The kept frames' indexes, in order.
+        /// The indexes of the frames that keep any part of their time, in order.
         let kept: [Int]
         /// Where each kept frame starts after the cuts.
         let starts: [Int64]
+        /// How long each kept frame is shown after the cuts: the parts of its own time that no cut takes.
+        let lengths: [Int64]
         /// Each run of kept frames, as it sits in the source.
         let parts: [Range<Int64>]
         /// What the cut at the very start removes, 0 when there is none.
@@ -18,44 +21,60 @@ extension VideoTrim {
         var count: Int { kept.count }
     }
 
-    /// The plan's cuts on the picture's ticks; a bound more than a sample off a frame boundary is refused, or sound and picture would part.
-    static func cuts(of frames: VideoFrames, plan: TrimPlan) throws -> Cuts {
-        var removed: [Range<Int64>] = []
-        for range in plan.removed {
-            let lower = range.lowerBound <= 0 ? 0 : try onFrame(range.lowerBound, frames: frames, rate: plan.sampleRate)
-            let upper = range.upperBound >= plan.duration
-                ? Int64.max : try onFrame(range.upperBound, frames: frames, rate: plan.sampleRate)
-            if lower < upper { removed.append(lower..<upper) }
+    /// The plan's cuts on the picture's ticks, the bounds rounded to the nearest tick as the plan was made.
+    static func cuts(of frames: VideoFrames, plan: TrimPlan) -> Cuts {
+        let removed = plan.removed.compactMap { range -> Range<Int64>? in
+            let lower = range.lowerBound <= 0 ? 0 : frames.ticks(range.lowerBound)
+            let upper = range.upperBound >= plan.duration ? Int64.max : frames.ticks(range.upperBound)
+            return lower < upper ? lower..<upper : nil
         }
         var kept: [Int] = []
         var starts: [Int64] = []
+        var lengths: [Int64] = []
         var parts: [Range<Int64>] = []
         var shift: Int64 = 0
-        var next = 0
+        var passed = 0
         for (index, start) in frames.starts.enumerated() {
-            while next < removed.count, removed[next].upperBound <= start {
-                shift += removed[next].upperBound - removed[next].lowerBound
-                next += 1
-            }
-            if next < removed.count, removed[next].lowerBound <= start { continue }
             let stop = start + frames.duration(of: index)
+            guard let part = keptPart(of: start..<stop, removed: removed, from: passed) else { continue }
+            let (first, length) = part
+            while passed < removed.count, removed[passed].upperBound <= first {
+                shift += removed[passed].upperBound - removed[passed].lowerBound
+                passed += 1
+            }
             if let last = kept.last, last == index - 1, let run = parts.last {
                 parts[parts.count - 1] = run.lowerBound..<stop
             } else {
                 parts.append(start..<stop)
             }
             kept.append(index)
-            starts.append(start - shift)
+            starts.append(first - shift)
+            lengths.append(length)
         }
-        let leading = removed.first.map { $0.lowerBound == 0 ? $0.upperBound : 0 } ?? 0
-        let end = kept.last.map { starts[starts.count - 1] + frames.duration(of: $0) } ?? 0
-        return Cuts(kept: kept, starts: starts, parts: parts, leading: leading == Int64.max ? 0 : leading, end: end)
+        let leading = removed.first.map { $0.lowerBound == 0 && $0.upperBound != Int64.max ? $0.upperBound : 0 } ?? 0
+        let end = starts.last.map { $0 + lengths[lengths.count - 1] } ?? 0
+        return Cuts(kept: kept, starts: starts, lengths: lengths, parts: parts, leading: leading, end: end)
     }
 
-    private static func onFrame(_ seconds: Double, frames: VideoFrames, rate: Double) throws -> Int64 {
-        let ticks = frames.boundary(nearest: seconds)
-        guard abs(frames.seconds(ticks) - seconds) * rate <= 1.000_001 else { throw TrimRefusal.wrongLength }
-        return ticks
+    /// Where the kept part of a frame's time begins and how long it is in all; nil when the cuts take all of it.
+    private static func keptPart(of span: Range<Int64>, removed: [Range<Int64>], from passed: Int) -> (Int64, Int64)? {
+        var cursor = span.lowerBound
+        var cut = passed
+        var first: Int64?
+        var length: Int64 = 0
+        while cursor < span.upperBound {
+            while cut < removed.count, removed[cut].upperBound <= cursor { cut += 1 }
+            if cut < removed.count, removed[cut].lowerBound <= cursor {
+                cursor = min(span.upperBound, removed[cut].upperBound)
+                continue
+            }
+            let until = cut < removed.count ? min(span.upperBound, removed[cut].lowerBound) : span.upperBound
+            if first == nil { first = cursor }
+            length += until - cursor
+            cursor = until
+        }
+        guard let first, length > 0 else { return nil }
+        return (first, length)
     }
 
     /// Writes the recording without `plan`'s removed ranges to `folder/audio.<ext>`, in the source's container: the kept
@@ -71,7 +90,7 @@ extension VideoTrim {
         guard let video = source.video else { throw TrimRefusal.unreadable }
         let target = folder.appendingPathComponent("audio.\(video.fileExtension)")
         try? FileManager.default.removeItem(at: target)
-        let cuts = try cuts(of: video.frames, plan: plan)
+        let cuts = cuts(of: video.frames, plan: plan)
         let loaded = try await load(source.url)
         try await offActorThrowingIO(qos: .utility) {
             try write(loaded, source: source, video: video, plan: plan, cuts: cuts, to: target, stop: stop, progress: progress)
@@ -113,6 +132,7 @@ extension VideoTrim {
         picture.expectsMediaDataInRealTime = false
         let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: soundSettings)
         sound.expectsMediaDataInRealTime = false
+        if let language = video.soundLanguage { sound.languageCode = language }
         guard writer.canAdd(picture), writer.canAdd(sound) else { throw TrimRefusal.videoCodec }
         writer.add(picture)
         writer.add(sound)
@@ -264,7 +284,7 @@ extension VideoTrim {
     @concurrent
     public static func measured(_ url: URL, source: AudioTrim.Source, plan: TrimPlan) async throws -> AudioTrim.Rendered {
         guard let video = source.video else { return try AudioTrim.measured(url, source: source, plan: plan) }
-        let cuts = try cuts(of: video.frames, plan: plan)
+        let cuts = cuts(of: video.frames, plan: plan)
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let frames: VideoFrames
         let duration: CMTime
@@ -368,7 +388,7 @@ private final class Pictures {
         guard let index = frames.index(near: shown.value), index >= cuts.kept[position] else { return nil }
         guard index == cuts.kept[position] else { throw TrimRefusal.unreadablePicture }
         var timing = CMSampleTimingInfo(
-            duration: frames.time(frames.duration(of: index)), presentationTimeStamp: frames.time(cuts.starts[position]),
+            duration: frames.time(cuts.lengths[position]), presentationTimeStamp: frames.time(cuts.starts[position]),
             decodeTimeStamp: .invalid
         )
         var copy: CMSampleBuffer?

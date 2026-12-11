@@ -36,8 +36,8 @@ struct VideoTrimTests {
 
     private func plan(_ source: AudioTrim.Source, removing ranges: [Range<Double>]) throws -> TrimPlan {
         let video = try #require(source.video)
-        let snapped = video.frames.snap(ranges, length: video.frames.seconds(video.frames.end))
-        return try #require(TrimPlan(removing: snapped, duration: source.seconds, sampleRate: source.sampleRate))
+        let asked = video.frames.onTicks(ranges, length: max(source.seconds, video.frames.seconds(video.frames.end)))
+        return try #require(TrimPlan(removing: asked, duration: source.seconds, sampleRate: source.sampleRate))
     }
 
     private func cut(_ name: String, _ spec: TestVideo.Spec, removing ranges: [Range<Double>]) async throws -> Cut {
@@ -50,14 +50,16 @@ struct VideoTrimTests {
         return Cut(source: source, video: video, plan: plan, rendered: rendered, readout: try await TestVideo.read(rendered.url))
     }
 
-    /// The frames the plan keeps, by number, and where each should be shown.
+    /// The frames that keep any part of their time, by number, each where the first moment of it that is kept lands.
     private func expected(_ cut: Cut) -> [TestVideo.Readout.Frame] {
         let frames = cut.video.frames
         var out: [TestVideo.Readout.Frame] = []
-        for (index, start) in frames.starts.enumerated() {
-            let seconds = frames.seconds(start)
-            guard case .kept(let time) = cut.plan.position(of: seconds) else { continue }
-            out.append(TestVideo.Readout.Frame(number: index, seconds: time))
+        for index in frames.starts.indices {
+            let start = frames.seconds(frames.starts[index])
+            let stop = frames.seconds(frames.starts[index] + frames.duration(of: index))
+            let moments = [start] + cut.plan.removed.map(\.upperBound).filter { $0 > start && $0 < stop }
+            guard let first = moments.first(where: { if case .kept = cut.plan.position(of: $0) { true } else { false } }) else { continue }
+            out.append(TestVideo.Readout.Frame(number: index, seconds: cut.plan.time(of: first)))
         }
         return out
     }
@@ -101,7 +103,7 @@ struct VideoTrimTests {
         let cut = try await cut("ntsc.mp4", .ntsc(seconds: 4), removing: [1.0..<2.0, 3.0..<4.1])
         expectExact(cut, "29.97")
         let first = try #require(cut.plan.removed.first)
-        #expect(abs(first.lowerBound - 1.001) < 1e-9 && abs(first.upperBound - 2.002) < 1e-9)
+        #expect(abs(first.lowerBound - 1.0) < 1e-9 && abs(first.upperBound - 2.0) < 1e-9)
     }
 
     @Test("irregular frame times keep their rhythm")
@@ -190,16 +192,81 @@ struct VideoTrimTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: out.path).isEmpty)
     }
 
-    @Test("a plan whose bounds aren't on frames is refused, so the picture can't part from the sound")
-    func unsnappedPlanIsRefused() throws {
-        let frames = VideoFrames(timescale: 3_000, starts: (0..<90).map { Int64($0 * 100) }, end: 9_000)
-        let off = try #require(TrimPlan(removing: [1.01..<2.0], duration: 3, sampleRate: 48_000))
-        #expect(throws: TrimRefusal.wrongLength) { _ = try VideoTrim.cuts(of: frames, plan: off) }
-        let on = try #require(TrimPlan(removing: frames.snap([1.01..<2.0], length: 3), duration: 3, sampleRate: 48_000))
-        let cuts = try VideoTrim.cuts(of: frames, plan: on)
-        #expect(cuts.count == 60)
-        #expect(cuts.parts == [0..<3_000, 6_000..<9_000])
-        #expect(cuts.starts[30] == 3_000)
-        #expect(cuts.end == 6_000)
+    @Test("cuts inside frames: a frame a cut starts in shows up to it, one a cut ends in shows from the join, and lengths add up")
+    func cutsInsideFrames() throws {
+        let frames = VideoFrames(timescale: 600, starts: [0, 600, 1_200, 1_800, 18_000, 18_600], end: 19_200)
+        let plan = try #require(TrimPlan(removing: frames.onTicks([10..<20], length: 32), duration: 32, sampleRate: 48_000))
+        let cuts = VideoTrim.cuts(of: frames, plan: plan)
+        #expect(cuts.kept == [0, 1, 2, 3, 4, 5])
+        #expect(cuts.starts == [0, 600, 1_200, 1_800, 12_000, 12_600])
+        #expect(cuts.lengths == [600, 600, 600, 10_200, 600, 600])
+        #expect(cuts.parts == [0..<19_200])
+        #expect(cuts.end == 13_200)
+        let across = try #require(TrimPlan(removing: frames.onTicks([2.5..<31], length: 32), duration: 32, sampleRate: 48_000))
+        let joined = VideoTrim.cuts(of: frames, plan: across)
+        #expect(joined.kept == [0, 1, 2, 5])
+        #expect(joined.starts == [0, 600, 1_200, 1_500])
+        #expect(joined.lengths == [600, 600, 300, 600])
+        #expect(joined.parts == [0..<1_800, 18_600..<19_200])
+    }
+
+    @Test("a cut inside a frame that lasts 27 s keeps the still frame up to the cut and after it; sound and picture lose the same 10 s")
+    func cutInsideALongFrame() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let cut = try await cut("slides.mov", .times([0, 600, 1_200, 1_800, 18_000, 18_600], timescale: 600), removing: [10..<20])
+        expectExact(cut, "long frame")
+        #expect(cut.readout.frames.map(\.number) == [0, 1, 2, 3, 4, 5])
+        #expect(cut.readout.frames.map(\.seconds) == [0, 1, 2, 3, 20, 21])
+        #expect(abs(cut.readout.soundSeconds - 22) < 0.01)
+    }
+
+    @Test("a cut from inside one long frame to inside the next keeps the parts of both that stay")
+    func cutAcrossLongFrames() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let cut = try await cut("talk.mov", .times([0, 6_000, 30_000, 54_000], timescale: 600), removing: [40..<60])
+        expectExact(cut, "across frames")
+        #expect(cut.readout.frames.map(\.number) == [0, 1, 2, 3])
+        #expect(cut.readout.frames.map(\.seconds) == [0, 10, 40, 70])
+    }
+
+    @Test("past the picture's end the sound is cut where asked and the picture is left whole")
+    func cutPastThePicture() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var spec = TestVideo.Spec(seconds: 2)
+        spec.soundEnd = 2.4
+        let past = try await cut("past.mov", spec, removing: [2.1..<2.3])
+        expectExact(past, "past the picture")
+        #expect(past.readout.frames.count == 60)
+        #expect(abs(past.readout.soundSeconds - 2.2) < 0.01)
+        let across = try await cut("across.mov", spec, removing: [1.5..<2.2])
+        expectExact(across, "across the picture's end")
+        #expect(across.readout.frames.count == 45)
+        #expect(abs(across.readout.soundSeconds - 1.7) < 0.01)
+    }
+
+    @Test("PCM sound in a .mov comes out as ALAC, every frame and click in place, and the sound keeps its language")
+    func pcmSoundAndLanguage() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var spec = TestVideo.Spec(seconds: 3)
+        spec.pcmSound = true
+        spec.soundLanguage = "ita"
+        let cut = try await cut("camera.mov", spec, removing: [1.0..<1.55])
+        #expect(cut.source.output == .alac(bitDepth: 16))
+        expectExact(cut, "PCM")
+        let track = try #require(try await AVURLAsset(url: cut.rendered.url).loadTracks(withMediaType: .audio).first)
+        let (formats, language) = try await track.load(.formatDescriptions, .languageCode)
+        #expect(formats.first.map(CMFormatDescriptionGetMediaSubType) == kAudioFormatAppleLossless)
+        #expect(language == "ita")
+    }
+
+    @Test("a movie written in fragments reads its whole sample table and trims exactly")
+    func fragmentedMovie() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var spec = TestVideo.Spec(seconds: 4)
+        spec.fragmentSeconds = 1
+        let cut = try await cut("fragments.mp4", spec, removing: [1.2..<2.05])
+        #expect(cut.video.frames.count == 120)
+        expectExact(cut, "fragmented")
     }
 }
+

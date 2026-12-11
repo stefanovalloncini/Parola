@@ -63505,31 +63505,60 @@
         }
       }
     },
-    "The sound in this recording doesn't start with the picture, so it can't be trimmed.": {
+    "This recording has other tracks besides its picture and sound, so it can't be trimmed.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "In dieser Aufnahme beginnt der Ton nicht mit dem Bild, daher kann sie nicht gekürzt werden."
+            "value": "Diese Aufnahme hat außer Bild und Ton noch weitere Spuren und kann daher nicht gekürzt werden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En esta grabación el sonido no empieza con la imagen, así que no se puede recortar."
+            "value": "Esta grabación tiene otras pistas además de la imagen y el sonido, así que no se puede recortar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dans cet enregistrement, le son ne commence pas avec l'image : il ne peut pas être coupé."
+            "value": "Cet enregistrement contient d'autres pistes que l'image et le son : il ne peut pas être coupé."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "In questa registrazione il suono non parte insieme al video, quindi non si può tagliare."
+            "value": "Questa registrazione ha altre tracce oltre a video e suono, quindi non si può tagliare."
+          }
+        }
+      }
+    },
+    "The sound and the picture in this recording don't run together from start to end, so it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In dieser Aufnahme laufen Ton und Bild nicht von Anfang bis Ende zusammen, daher kann sie nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En esta grabación el sonido y la imagen no van juntos de principio a fin, así que no se puede recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans cet enregistrement, le son et l'image ne vont pas ensemble du début à la fin : il ne peut pas être coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In questa registrazione il suono e il video non vanno di pari passo dall'inizio alla fine, quindi non si può tagliare."
           }
         }
       }

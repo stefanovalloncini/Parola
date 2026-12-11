@@ -124,7 +124,25 @@ struct VideoTrimCheckTests {
         var spec = TestVideo.Spec(seconds: 2)
         spec.soundStart = 0.5
         let url = try await movie("late.mov", spec)
-        await #expect(throws: TrimRefusal.soundStartsLate) { _ = try await check(url, seconds: 2) }
+        await #expect(throws: TrimRefusal.soundAndPictureApart) { _ = try await check(url, seconds: 2) }
+    }
+
+    @Test("sound behind a gap of 10 ms is refused: reading it would start at the encoder's priming, 34 ms off the picture")
+    func refusesSoundBehindAGap() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var spec = TestVideo.Spec(seconds: 2)
+        spec.soundStart = 0.01
+        let url = try await movie("screen.mov", spec)
+        await #expect(throws: TrimRefusal.soundAndPictureApart) { _ = try await check(url, seconds: 2) }
+    }
+
+    @Test("a picture that runs 0.7 s past its sound is refused as sound and picture apart, not as a short file")
+    func refusesPictureLongerThanSound() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var spec = TestVideo.Spec(seconds: 3)
+        spec.soundEnd = 2.3
+        let url = try await movie("long-picture.mov", spec)
+        await #expect(throws: TrimRefusal.soundAndPictureApart) { _ = try await check(url, seconds: 3) }
     }
 
     @Test("the rules in order: kind of file, protection, readability, tracks, transparency, codec, then the sound")
@@ -150,12 +168,91 @@ struct VideoTrimCheckTests {
         #expect(VideoTrim.refusal(codec) == .videoCodec)
         var pieces = fine
         pieces.soundEdits = 2
-        #expect(VideoTrim.refusal(pieces) == .soundStartsLate)
-        var withinAFrame = fine
-        withinAFrame.soundStart = 0.03
-        #expect(VideoTrim.refusal(withinAFrame) == nil)
-        withinAFrame.soundStart = 0.04
-        #expect(VideoTrim.refusal(withinAFrame) == .soundStartsLate)
+        #expect(VideoTrim.refusal(pieces) == .soundAndPictureApart)
+        var late = fine
+        late.soundStart = 0.01
+        #expect(VideoTrim.refusal(late) == .soundAndPictureApart)
+        var scaled = fine
+        scaled.soundScaled = true
+        #expect(VideoTrim.refusal(scaled) == .soundAndPictureApart)
+        var apart = fine
+        apart.pictureEnd = 10
+        apart.soundEnd = 9.4
+        #expect(VideoTrim.refusal(apart) == .soundAndPictureApart)
+        apart.soundEnd = 9.6
+        #expect(VideoTrim.refusal(apart) == nil)
+        var depth = fine
+        depth.otherTracks = 1
+        #expect(VideoTrim.refusal(depth) == .otherTracks)
+        var clock = fine
+        clock.timecodeUnusable = true
+        #expect(VideoTrim.refusal(clock) == .otherTracks)
+        var anamorphic = fine
+        anamorphic.unusualPicture = true
+        #expect(VideoTrim.refusal(anamorphic) == .videoCodec)
+    }
+
+    private static func data(_ hex: String) -> Data {
+        Data(stride(from: 0, to: hex.count, by: 2).map { offset in
+            let start = hex.index(hex.startIndex, offsetBy: offset)
+            return UInt8(hex[start..<hex.index(start, offsetBy: 2)], radix: 16) ?? 0
+        })
+    }
+
+    private static let hvcC8 = data("010160000000b000000000003cf000fcfdf8f800000b03a0")
+    private static let hvcC10 = data("010220000000b000000000003cf000fcfdfafa00000b03a0")
+
+    private static func description(
+        _ codec: CMVideoCodecType = kCMVideoCodecType_HEVC, atoms: [String: Any], extra: [String: Any] = [:]
+    ) throws -> CMFormatDescription {
+        var extensions = extra
+        extensions[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms as String] = atoms
+        var out: CMFormatDescription?
+        CMVideoFormatDescriptionCreate(
+            allocator: nil, codecType: codec, width: 320, height: 180, extensions: extensions as CFDictionary, formatDescriptionOut: &out
+        )
+        return try #require(out)
+    }
+
+    @Test("spatial video and Dolby Vision profiles other than 8 are another format; HEVC with profile 8 passes")
+    func layeredAndVision() throws {
+        #expect(VideoTrim.codec(try Self.description(atoms: ["hvcC": Self.hvcC8])) == .hevc)
+        #expect(VideoTrim.codec(try Self.description(atoms: ["hvcC": Self.hvcC8, "lhvC": Self.data("01f000fcfaf8")])) == nil)
+        #expect(VideoTrim.codec(try Self.description(atoms: ["hvcC": Self.hvcC10, "dvvC": Self.data("0100100d40")])) == .hevc10)
+        #expect(VideoTrim.codec(try Self.description(atoms: ["hvcC": Self.hvcC10, "dvcC": Self.data("01000a0d40")])) == nil)
+    }
+
+    @Test("pixels that aren't square, two fields and a clean aperture smaller than the frame would change the picture")
+    func unusualPictures() throws {
+        let atoms: [String: Any] = ["hvcC": Self.hvcC8]
+        #expect(VideoTrim.isPlainPicture(try Self.description(atoms: atoms)))
+        let wide = [kCMFormatDescriptionExtension_PixelAspectRatio as String: [
+            kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing as String: 4,
+            kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing as String: 3,
+        ]]
+        #expect(!VideoTrim.isPlainPicture(try Self.description(atoms: atoms, extra: wide)))
+        let square = [kCMFormatDescriptionExtension_PixelAspectRatio as String: [
+            kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing as String: 1,
+            kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing as String: 1,
+        ]]
+        #expect(VideoTrim.isPlainPicture(try Self.description(atoms: atoms, extra: square)))
+        let fields = [kCMFormatDescriptionExtension_FieldCount as String: 2]
+        #expect(!VideoTrim.isPlainPicture(try Self.description(atoms: atoms, extra: fields)))
+        let cropped = [kCMFormatDescriptionExtension_CleanAperture as String: [
+            kCMFormatDescriptionKey_CleanApertureWidth as String: 300, kCMFormatDescriptionKey_CleanApertureHeight as String: 180,
+            kCMFormatDescriptionKey_CleanApertureHorizontalOffset as String: 0, kCMFormatDescriptionKey_CleanApertureVerticalOffset as String: 0,
+        ]]
+        #expect(!VideoTrim.isPlainPicture(try Self.description(atoms: atoms, extra: cropped)))
+    }
+
+    @Test("when the writer won't take the colour tags, SDR goes untagged and HDR is refused")
+    func colourFallback() throws {
+        let sdr = VideoTrim.Colour(primaries: "ITU_R_709_2", transfer: "ITU_R_709_2", matrix: "ITU_R_709_2")
+        #expect(try VideoTrim.colourFallback(sdr) == nil)
+        let hlg = VideoTrim.Colour(primaries: "ITU_R_2020", transfer: AVVideoTransferFunction_ITU_R_2100_HLG, matrix: "ITU_R_2020")
+        #expect(throws: TrimRefusal.videoCodec) { _ = try VideoTrim.colourFallback(hlg) }
+        let pq = VideoTrim.Colour(primaries: "ITU_R_2020", transfer: AVVideoTransferFunction_SMPTE_ST_2084_PQ, matrix: "ITU_R_2020")
+        #expect(throws: TrimRefusal.videoCodec) { _ = try VideoTrim.colourFallback(pq) }
     }
 
     @Test("the sound's bit rate comes from its own track, not from the size of a file that holds a picture too")
@@ -173,7 +270,7 @@ struct VideoTrimCheckTests {
         #expect(fromTrack != fromSize)
         #expect(source.output == .aac(bitRate: try #require(fromTrack)))
         let estimate = source.bytes(keeping: 1.5)
-        #expect(estimate >= Int64(Double(video.bitRate + (fromTrack ?? 0)) / 8 * 1.5) + 65_536)
+        #expect(estimate == Int64(Double(video.bitRate + (fromTrack ?? 0)) / 8 * 1.5 * 1.3) + 65_536)
     }
 
     @Test("a movie whose sound stops decoding partway is refused as unreadable")
@@ -185,35 +282,25 @@ struct VideoTrimCheckTests {
     }
 }
 
-@Suite("Snapping cuts to frames")
+@Suite("Cuts on a picture's ticks")
 struct VideoFramesSnapTests {
-    @Test("at 30 frames a second a bound moves to the nearest frame start, a tie to the later one; 0 stays 0, the end runs on")
-    func thirty() {
-        let frames = VideoFrames(timescale: 3_000, starts: (0..<90).map { Int64($0 * 100) }, end: 9_000)
-        let snapped = frames.snap([0..<1.01, 1.45..<1.4834, 2.9..<3], length: 3)
-        #expect(snapped == [0..<1.0, 1.4666666666666666..<1.5, 2.9..<Double.infinity])
-        #expect(frames.boundary(nearest: 0.05) == 200)
-        #expect(frames.boundary(nearest: 2.99) == 9_000)
-        #expect(frames.boundary(nearest: -1) == 0)
-        #expect(frames.boundary(nearest: 99) == 9_000)
+    @Test("a bound lands on the track's nearest tick, inside a frame if that is where it falls; 0 stays 0, the end runs on")
+    func onTicks() {
+        let frames = VideoFrames(timescale: 600, starts: [0, 600, 60_000], end: 60_600)
+        let cuts = frames.onTicks([0..<1.0004, 10.05..<20.5, 99..<101], length: 101)
+        #expect(cuts == [0..<1.0, 10.05..<20.5, 99..<Double.infinity])
+        #expect(frames.ticks(10.05) == 6_030)
     }
 
-    @Test("at 29.97 the bounds land on 1001-tick frames, exactly")
+    @Test("at 29.97 a typed time stays as typed, on the 30 000 tick clock")
     func ntsc() {
         let frames = VideoFrames(timescale: 30_000, starts: (0..<300).map { Int64($0 * 1_001) }, end: 300_300)
-        #expect(frames.boundary(nearest: 1.0) == 30_030)
-        #expect(frames.boundary(nearest: 5.0) == 150_150)
-        let snapped = frames.snap([1.0..<5.0], length: 10.01)
-        #expect(snapped == [1.001..<5.005])
+        #expect(frames.onTicks([1.0..<5.0], length: 10.01) == [1.0..<5.0])
     }
 
-    @Test("irregular frame times snap to their own starts")
+    @Test("a frame's length and the frame near a time, for matching decoded frames to the table")
     func irregular() {
         let frames = VideoFrames(timescale: 600, starts: [0, 20, 40, 80, 100, 160, 180], end: 200)
-        #expect(frames.boundary(nearest: 0.11) == 80)
-        #expect(frames.boundary(nearest: 0.2) == 100)
-        #expect(frames.boundary(nearest: 0.21) == 100)
-        #expect(frames.boundary(nearest: 0.22) == 160)
         #expect(frames.index(near: 161) == 5)
         #expect(frames.index(near: 135) == nil)
         #expect(frames.duration(of: 4) == 60)

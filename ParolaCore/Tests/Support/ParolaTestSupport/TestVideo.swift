@@ -28,6 +28,13 @@ public enum TestVideo {
         public var closedCaptions = false
         /// Where the sound starts in the movie; nil writes no sound.
         public var soundStart: Double? = 0
+        /// Where the sound ends; the picture's end when nil.
+        public var soundEnd: Double?
+        /// 16-bit PCM in place of AAC, in a QuickTime file.
+        public var pcmSound = false
+        public var soundLanguage: String?
+        /// Writes the movie in fragments of this many seconds, as some recorders do.
+        public var fragmentSeconds: Double?
         public var title: String?
         /// Fills the picture below the number with noise, so the encoder spends its whole bit rate.
         public var noise = false
@@ -87,6 +94,7 @@ public enum TestVideo {
     private static func writeNow(_ spec: Spec, to url: URL) throws {
         try? FileManager.default.removeItem(at: url)
         let writer = try AVAssetWriter(outputURL: url, fileType: fileType(of: url))
+        if let fragment = spec.fragmentSeconds { writer.movieFragmentInterval = CMTime(seconds: fragment, preferredTimescale: 600) }
         if let title = spec.title {
             let item = AVMutableMetadataItem()
             item.identifier = .commonIdentifierTitle
@@ -101,7 +109,7 @@ public enum TestVideo {
             writer.add(second.0)
             extra = second
         }
-        let sounds = spec.soundStart.map { _ in (spec.secondSoundTrack ? [soundInput(), soundInput()] : [soundInput()]) } ?? []
+        let sounds = spec.soundStart.map { _ in (spec.secondSoundTrack ? [soundInput(spec), soundInput(spec)] : [soundInput(spec)]) } ?? []
         for sound in sounds { writer.add(sound) }
         let timecode = spec.timecodeStart.map { _ in timecodeInput() }
         if let timecode {
@@ -125,7 +133,7 @@ public enum TestVideo {
         var frame = 0
         var soundFrames = 0
         let soundStartFrame = Int(((spec.soundStart ?? 0) * soundRate).rounded())
-        let soundTotal = Int((spec.seconds * soundRate).rounded()) - soundStartFrame
+        let soundTotal = Int(((spec.soundEnd ?? spec.seconds) * soundRate).rounded()) - soundStartFrame
         var videoDone = spec.frameTimes.isEmpty
         var soundDone = sounds.isEmpty
         while !videoDone || !soundDone {
@@ -161,7 +169,8 @@ public enum TestVideo {
             if writer.status == .failed { throw Failure.writer("\(String(describing: writer.error))") }
             if !moved { usleep(200) }
         }
-        writer.endSession(atSourceTime: CMTime(value: (spec.frameTimes.last ?? 0) + spec.frameDuration, timescale: spec.timescale))
+        let pictureEnd = CMTime(value: (spec.frameTimes.last ?? 0) + spec.frameDuration, timescale: spec.timescale)
+        writer.endSession(atSourceTime: CMTimeMaximum(pictureEnd, CMTime(seconds: spec.soundEnd ?? 0, preferredTimescale: 48_000)))
         let done = DispatchSemaphore(value: 0)
         writer.finishWriting { done.signal() }
         done.wait()
@@ -220,11 +229,16 @@ public enum TestVideo {
         return (input, adaptor)
     }
 
-    private static func soundInput() -> AVAssetWriterInput {
-        let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
-            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: soundRate, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 128_000,
-        ])
+    private static func soundInput(_ spec: Spec) -> AVAssetWriterInput {
+        let settings: [String: Any] = spec.pcmSound
+            ? [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: soundRate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
+            ]
+            : [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: soundRate, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 128_000]
+        let input = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
         input.expectsMediaDataInRealTime = false
+        if let language = spec.soundLanguage { input.languageCode = language }
         return input
     }
 

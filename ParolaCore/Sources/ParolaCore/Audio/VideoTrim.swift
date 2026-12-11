@@ -40,6 +40,9 @@ public enum VideoTrim {
         /// Only a `.mov` keeps one.
         public let timecode: Timecode?
         public let soundBitRate: Int
+        /// How long the sound plays in the movie: what reading it must count to.
+        public let soundSeconds: Double
+        public let soundLanguage: String?
     }
 
     /// What `check` reads from a file, for the rules alone.
@@ -49,10 +52,20 @@ public enum VideoTrim {
         var isReadable = true
         var videoTracks = 1
         var textTracks = 0
+        /// Tracks other than picture, sound, timed metadata, a `.mov`'s timecode and the text ones counted above.
+        var otherTracks = 0
+        /// A `.mov` timecode track that can't be read, or one of several, or one with more than one sample.
+        var timecodeUnusable = false
         var hasAlpha = false
+        /// A pixel shape, field order or clean aperture the writer wouldn't keep.
+        var unusualPicture = false
         var codec: Codec?
+        /// Every edit of the sound track, empty ones too.
         var soundEdits = 1
         var soundStart = 0.0
+        var soundScaled = false
+        var soundEnd = 0.0
+        var pictureEnd = 0.0
         var frameSeconds = 1.0 / 30
     }
 
@@ -66,9 +79,11 @@ public enum VideoTrim {
         if !facts.isReadable { return .unreadable }
         if facts.videoTracks > 1 { return .severalVideoTracks }
         if facts.textTracks > 0 { return .textTracks }
+        if facts.otherTracks > 0 || facts.timecodeUnusable { return .otherTracks }
         if facts.hasAlpha { return .transparency }
-        if facts.codec == nil { return .videoCodec }
-        if facts.soundEdits != 1 || facts.soundStart > facts.frameSeconds + 1e-6 { return .soundStartsLate }
+        if facts.codec == nil || facts.unusualPicture { return .videoCodec }
+        if facts.soundEdits != 1 || facts.soundStart != 0 || facts.soundScaled { return .soundAndPictureApart }
+        if abs(facts.pictureEnd - facts.soundEnd) > AudioTrim.lengthSlack { return .soundAndPictureApart }
         return nil
     }
 
@@ -84,10 +99,18 @@ public enum VideoTrim {
         }
         if let refusal = refusal(read.0) { throw refusal }
         guard let source = read.1, source.frames.count > 0 else { throw TrimRefusal.unreadable }
-        let colourless = source.with(colour: nil)
         if source.colour != nil, canWrite(pictureSettings(source), .video, as: source.fileType) { return source }
-        guard canWrite(pictureSettings(colourless), .video, as: source.fileType) else { throw TrimRefusal.videoCodec }
-        return colourless
+        let fallback = source.with(colour: try source.colour.flatMap(colourFallback))
+        guard canWrite(pictureSettings(fallback), .video, as: source.fileType) else { throw TrimRefusal.videoCodec }
+        return fallback
+    }
+
+    /// What is written when the writer won't take the source's colour tags: none for SDR, where the default reads the
+    /// same; HDR without its tags would play washed out, so it is refused.
+    static func colourFallback(_ colour: Colour) throws -> Colour? {
+        let hdr = [AVVideoTransferFunction_ITU_R_2100_HLG, AVVideoTransferFunction_SMPTE_ST_2084_PQ]
+        if hdr.contains(colour.transfer) { throw TrimRefusal.videoCodec }
+        return nil
     }
 
     private static func load(_ media: URL, asset: AVURLAsset, video: AVAssetTrack, sound: AVAssetTrack) async throws -> (Facts, Source?) {
@@ -95,33 +118,69 @@ public enum VideoTrim {
         var facts = Facts(fileExtension: fileExtension)
         (facts.isProtected, facts.isReadable) = try await asset.load(.hasProtectedContent, .isReadable)
         let tracks = try await asset.load(.tracks)
+        let quickTime = containers[fileExtension] == .mov
         facts.videoTracks = tracks.count(where: { $0.mediaType == .video })
         facts.textTracks = tracks.count(where: { [.text, .subtitle, .closedCaption].contains($0.mediaType) })
+        facts.otherTracks = tracks.count(where: { track in
+            let kept: [AVMediaType] = quickTime ? [.video, .audio, .metadata, .timecode] : [.video, .audio, .metadata]
+            return !kept.contains(track.mediaType) && ![.text, .subtitle, .closedCaption].contains(track.mediaType)
+        })
         if !(try await asset.load(.availableChapterLocales)).isEmpty { facts.textTracks += 1 }
-        let (descriptions, size, transform, bitRate, frameRate, shortest) = try await video.load(
-            .formatDescriptions, .naturalSize, .preferredTransform, .estimatedDataRate, .nominalFrameRate, .minFrameDuration
+        let (descriptions, size, transform, bitRate, frameRate, shortest, range) = try await video.load(
+            .formatDescriptions, .naturalSize, .preferredTransform, .estimatedDataRate, .nominalFrameRate, .minFrameDuration, .timeRange
         )
         if shortest.isValid, shortest.seconds > 0 { facts.frameSeconds = shortest.seconds }
+        facts.pictureEnd = range.end.seconds
         facts.hasAlpha = descriptions.contains(where: hasAlpha)
+        facts.unusualPicture = descriptions.contains { !isPlainPicture($0) }
         let codecs = descriptions.map(codec)
         facts.codec = codecs.allSatisfy { $0 == codecs.first } ? codecs.first ?? nil : nil
-        let (edits, soundRate) = try await sound.load(.segments, .estimatedDataRate)
-        let heard = edits.filter { !$0.isEmpty }
-        facts.soundEdits = heard.count
-        facts.soundStart = heard.first?.timeMapping.target.start.seconds ?? 0
+        let (edits, soundRate, language) = try await sound.load(.segments, .estimatedDataRate, .languageCode)
+        facts.soundEdits = edits.count
+        let heard = edits.first.map(\.timeMapping)
+        facts.soundStart = edits.first.map { $0.isEmpty ? -1 : $0.timeMapping.target.start.seconds } ?? 0
+        facts.soundScaled = heard.map { CMTimeCompare($0.source.duration, $0.target.duration) != 0 } ?? false
+        facts.soundEnd = heard.map { CMTimeRangeGetEnd($0.target).seconds } ?? 0
+        let clock = quickTime ? try await timecode(in: asset) : .none
+        facts.timecodeUnusable = clock == .unusable
         guard refusal(facts) == nil, let codec = facts.codec, let fileType = containers[fileExtension], let first = descriptions.first else {
             return (facts, nil)
         }
         let frames = try await VideoFrames.load(video)
-        let timecode = fileType == .mov ? try await self.timecode(in: asset) : nil
+        guard abs(frames.seconds(frames.end) - range.end.seconds) <= facts.frameSeconds + 1e-6 else { throw TrimRefusal.unreadable }
         let source = Source(
             fileType: fileType, fileExtension: fileExtension, codec: codec,
             width: Int(size.width.rounded()), height: Int(size.height.rounded()),
             fullRange: extensions(of: first)[kCMFormatDescriptionExtension_FullRangeVideo as String] as? Bool ?? false,
             transform: transform, colour: colour(of: first), bitRate: Int(bitRate), frameRate: frameRate, frames: frames,
-            timecode: timecode, soundBitRate: Int(soundRate)
+            timecode: clock.timecode, soundBitRate: Int(soundRate), soundSeconds: heard?.target.duration.seconds ?? 0,
+            soundLanguage: language.flatMap { $0 == "und" ? nil : $0 }
         )
         return (facts, source)
+    }
+
+    /// Square pixels, one field and no clean aperture smaller than the frame: what the writer keeps as it was.
+    static func isPlainPicture(_ description: CMFormatDescription) -> Bool {
+        let values = extensions(of: description)
+        if let ratio = values[kCMFormatDescriptionExtension_PixelAspectRatio as String] as? [String: Any],
+           let across = number(ratio[kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing as String]),
+           let down = number(ratio[kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing as String]),
+           abs(across - down) > 1e-6 { return false }
+        if let fields = values[kCMFormatDescriptionExtension_FieldCount as String] as? Int, fields > 1 { return false }
+        if let aperture = values[kCMFormatDescriptionExtension_CleanAperture as String] as? [String: Any] {
+            let size = CMVideoFormatDescriptionGetDimensions(description)
+            let width = number(aperture[kCMFormatDescriptionKey_CleanApertureWidth as String]) ?? Double(size.width)
+            let height = number(aperture[kCMFormatDescriptionKey_CleanApertureHeight as String]) ?? Double(size.height)
+            if width < Double(size.width) - 0.5 || height < Double(size.height) - 0.5 { return false }
+        }
+        return true
+    }
+
+    /// A number in a format description, written either as a number or as a fraction of two.
+    private static func number(_ value: Any?) -> Double? {
+        if let value = value as? NSNumber { return value.doubleValue }
+        if let pair = value as? [NSNumber], pair.count == 2, pair[1].doubleValue != 0 { return pair[0].doubleValue / pair[1].doubleValue }
+        return nil
     }
 
     private static func extensions(of description: CMFormatDescription) -> [String: Any] {
@@ -141,7 +200,10 @@ public enum VideoTrim {
             guard let avcC = atoms?["avcC"] as? Data, avcC.count > 1 else { return nil }
             return [66, 77, 88, 100].contains(avcC[avcC.startIndex + 1]) ? .h264 : nil
         case kCMVideoCodecType_HEVC, FourCharCode(0x6865_7631):
-            guard let hvcC = atoms?["hvcC"] as? Data, hvcC.count > 18 else { return nil }
+            guard let hvcC = atoms?["hvcC"] as? Data, hvcC.count > 18, atoms?["lhvC"] == nil else { return nil }
+            for key in ["dvcC", "dvvC", "dvwC"] {
+                if let vision = atoms?[key] as? Data, vision.count > 2, vision[vision.startIndex + 2] >> 1 != 8 { return nil }
+            }
             let chroma = hvcC[hvcC.startIndex + 16] & 0x3
             let depth = 8 + Int(hvcC[hvcC.startIndex + 17] & 0x7)
             guard chroma == 1 else { return nil }
@@ -160,22 +222,35 @@ public enum VideoTrim {
         return Colour(primaries: primaries, transfer: transfer, matrix: matrix)
     }
 
-    private static func timecode(in asset: AVURLAsset) async throws -> Timecode? {
-        guard let track = try await asset.loadTracks(withMediaType: .timecode).first,
-              let format = try await track.load(.formatDescriptions).first else { return nil }
+    enum Clock: Equatable {
+        case none
+        case unusable
+        case usable(Timecode)
+
+        var timecode: Timecode? {
+            if case .usable(let timecode) = self { timecode } else { nil }
+        }
+    }
+
+    /// A `.mov`'s timecode, when it has one the render can move on: a single track with a single sample it can read.
+    private static func timecode(in asset: AVURLAsset) async throws -> Clock {
+        let tracks = try await asset.loadTracks(withMediaType: .timecode)
+        guard let track = tracks.first else { return .none }
+        guard tracks.count == 1, let format = try await track.load(.formatDescriptions).first else { return .unusable }
         let subtype = CMFormatDescriptionGetMediaSubType(format)
         let width: Int
         switch subtype {
         case kCMTimeCodeFormatType_TimeCode32: width = 4
         case kCMTimeCodeFormatType_TimeCode64: width = 8
-        default: return nil
+        default: return .unusable
         }
-        guard let start = MediaTimecode.firstFrame(of: track, in: asset, width: width) else { return nil }
-        return Timecode(
+        guard let cursor = track.makeSampleCursorAtFirstSampleInDecodeOrder(), cursor.stepInDecodeOrder(byCount: 1) == 0,
+              let start = MediaTimecode.firstFrame(of: track, in: asset, width: width) else { return .unusable }
+        return .usable(Timecode(
             subtype: subtype, frameDuration: CMTimeCodeFormatDescriptionGetFrameDuration(format),
             quanta: CMTimeCodeFormatDescriptionGetFrameQuanta(format), flags: CMTimeCodeFormatDescriptionGetTimeCodeFlags(format),
             start: start
-        )
+        ))
     }
 
     /// The writer's settings for the picture: the source's codec, size, colour and average rate, a keyframe every 2 s.
@@ -222,7 +297,7 @@ extension VideoTrim.Source {
         VideoTrim.Source(
             fileType: fileType, fileExtension: fileExtension, codec: codec, width: width, height: height, fullRange: fullRange,
             transform: transform, colour: colour, bitRate: bitRate, frameRate: frameRate, frames: frames, timecode: timecode,
-            soundBitRate: soundBitRate
+            soundBitRate: soundBitRate, soundSeconds: soundSeconds, soundLanguage: soundLanguage
         )
     }
 }
