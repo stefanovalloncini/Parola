@@ -351,6 +351,22 @@ extension TrimEntryTests {
 }
 
 extension TrimEntryTests {
+    @Test("a trim of another entry leaves the open entry's chat session key alone")
+    func trimOfAnotherEntryKeepsTheChat() async throws {
+        let (model, _) = makeModel("chat-other")
+        let open = try await seed(model)
+        let other = try await seed(model)
+        _ = try await model.openEntry(open.id)
+        let before = model.chatSessionKey
+
+        _ = try await model.trimAudio(of: other.id, removing: [2..<4])
+
+        #expect(model.libraryEntry(id: other.id)?.trimmed != nil)
+        #expect(model.chatSessionKey == before)
+    }
+}
+
+extension TrimEntryTests {
     @Test("a trim of an entry that isn't open leaves the undo stack alone")
     func trimOfAnotherEntryRegistersNoUndo() async throws {
         let (model, undo) = makeModel("other-entry")

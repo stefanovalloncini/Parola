@@ -411,7 +411,7 @@ extension AppModel {
             model: resolvedLanguageModelChoice(for: .chat),
             remoteAllowed: allowsRemoteAIServices,
             servicesRevision: aiServicesRevision,
-            contentSwaps: entryTrims.swaps
+            contentID: selectedEntryID.flatMap { libraryEntry(id: $0)?.manifest.contentID }
         )
     }
 
