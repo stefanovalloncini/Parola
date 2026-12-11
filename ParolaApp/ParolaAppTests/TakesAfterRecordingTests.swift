@@ -43,10 +43,10 @@ extension TranscriberMockSuites {
             ))
         }
 
-        private func makeModel(_ label: String) -> AppModel {
+        private func makeModel(_ label: String) async -> AppModel {
             let model = makeRecordingModel(label)
             model.useStreaming = false
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             return model
         }
 
@@ -77,7 +77,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.transcriber, .audioSource]) {
                 let gate = MockTranscriberGate()
                 await installWords(gate: gate)
-                let model = makeModel("after-recording")
+                let model = await makeModel("after-recording")
                 try await startFixtureTake(model)
                 model.stopRecordingAndTranscribe()
                 await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
@@ -111,7 +111,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let log = MockTranscriberLog()
                 await installWords(log: log)
-                let model = makeModel("after-recording-order")
+                let model = await makeModel("after-recording-order")
                 let first = try await untranscribedTake(model, "first")
                 let second = try await untranscribedTake(model, "second")
                 model.installTestTake(source: .microphone, liveSource: StubSource(url: wav))
@@ -140,7 +140,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let log = MockTranscriberLog()
                 await installWords(log: log)
-                let model = makeModel("after-recording-blockers")
+                let model = await makeModel("after-recording-blockers")
                 let calls = CallYield()
                 model.callYield = calls
                 let captions = LiveCaptionsController(showsPanel: false)
@@ -175,7 +175,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let log = MockTranscriberLog()
                 await installWords(log: log)
-                let model = makeModel("after-recording-manual")
+                let model = await makeModel("after-recording-manual")
                 let captions = LiveCaptionsController(showsPanel: false)
                 model.liveCaptions = captions
                 captions.state.isActive = true
@@ -202,7 +202,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let log = MockTranscriberLog()
                 await installWords(log: log)
-                let model = makeModel("after-recording-deleted")
+                let model = await makeModel("after-recording-deleted")
                 let take = try await untranscribedTake(model, "deleted")
                 model.installTestTake(source: .microphone, liveSource: StubSource(url: wav))
                 model.transcribeAfterRecording(take)
@@ -227,7 +227,7 @@ extension TranscriberMockSuites {
                 let gate = MockTranscriberGate()
                 let log = MockTranscriberLog()
                 await installWords(gate: gate, log: log)
-                let model = makeModel("after-recording-third")
+                let model = await makeModel("after-recording-third")
                 let take = try await untranscribedTake(model, "third")
                 model.transcribeAfterRecording(take)
                 let running = await waitUntil { model.takesAfterRecording.state(of: take.id) == .transcribing }

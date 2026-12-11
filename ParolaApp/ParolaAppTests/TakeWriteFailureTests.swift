@@ -36,13 +36,13 @@ extension TranscriberMockSuites {
     @MainActor
     @Suite("Live take write failure", .serialized)
     struct LiveTakeWriteFailureTests {
-        private func startLiveTake(_ model: AppModel, writeFailure: String, audio: URL) {
+        private func startLiveTake(_ model: AppModel, writeFailure: String, audio: URL) async {
             MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
                 segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "said before the disk went away")],
                 partials: ["said"], delayMs: 200, recordedAudio: audio, writeFailure: writeFailure
             ))
             model.useStreaming = true
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             model.startRecording(source: .microphone)
         }
 
@@ -52,7 +52,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: audio) }
             try await withMocksCleared(.streaming) {
                 let model = makeRecordingModel("live-write-failure")
-                startLiveTake(model, writeFailure: FixedFailureText.recordingNotWritten, audio: audio)
+                await startLiveTake(model, writeFailure: FixedFailureText.recordingNotWritten, audio: audio)
                 let recording = await waitUntil { model.recording?.state == .recording }
                 #expect(recording)
 
@@ -72,7 +72,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: audio) }
             try await withMocksCleared(.streaming) {
                 let model = makeRecordingModel("live-disk-full")
-                startLiveTake(model, writeFailure: FixedFailureText.recordingDiskFull, audio: audio)
+                await startLiveTake(model, writeFailure: FixedFailureText.recordingDiskFull, audio: audio)
                 let recording = await waitUntil { model.recording?.state == .recording }
                 #expect(recording)
 

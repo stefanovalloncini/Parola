@@ -948,9 +948,8 @@ extension TranscriberMockSuites {
 
         private func makeModel(_ label: String) async -> AppModel {
             let model = makeRecordingModel(label)
-            await model.awaitModelListRefresh()
             model.useStreaming = false
-            model.selectedModel = Self.pinnedModel
+            await model.pinModel(Self.pinnedModel)
             return model
         }
 

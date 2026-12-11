@@ -17,7 +17,7 @@ extension TranscriberMockSuites {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "the file's words")], partials: ["the file"], gate: gate)
                 let model = makeRecordingModel("record-over-file")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.beginFileTranscription(fileURL: file, translateOverride: nil)
                 await waitUntil { model.filePartialText == "the file" }
 
@@ -41,7 +41,7 @@ extension TranscriberMockSuites {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "the file's words")], partials: ["the file"], gate: gate)
                 let model = makeRecordingModel("record-over-covers")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
 
                 let earlier = ExportNotice(
                     message: "Couldn't transcribe earlier.mp3.", failures: [], folder: nil, tone: .failure,

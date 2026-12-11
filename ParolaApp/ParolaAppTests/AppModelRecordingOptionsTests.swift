@@ -286,7 +286,7 @@ extension TranscriberMockSuites {
 
                 let model = makeRecordingModel()
                 model.useStreaming = false
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
@@ -311,7 +311,7 @@ extension TranscriberMockSuites {
 
                 let model = makeRecordingModel()
                 model.useStreaming = false
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
@@ -336,7 +336,7 @@ extension TranscriberMockSuites {
 
                 let model = makeRecordingModel()
                 model.useStreaming = false
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
@@ -359,7 +359,7 @@ extension TranscriberMockSuites {
 
                 let model = makeRecordingModel()
                 model.useStreaming = false
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)
@@ -389,7 +389,7 @@ extension TranscriberMockSuites {
 
             let model = makeRecordingModel()
             model.useStreaming = true
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             model.recordingCountInSeconds = 0
             #expect(await model.shouldUseStreamingMic(), "this test only covers the streaming branch")
 
@@ -428,7 +428,7 @@ extension TranscriberMockSuites {
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["ciao"]))
                 let model = makeRecordingModel()
                 model.useStreaming = true
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)

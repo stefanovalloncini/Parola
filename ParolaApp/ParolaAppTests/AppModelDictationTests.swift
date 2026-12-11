@@ -384,6 +384,7 @@ struct AppModelDictationTests {
     ])
     func settingsAreReadPerPress(_ setting: String) async {
         let model = makeModel()
+        await model.awaitModelListRefresh()
         let log = await pressTwice(model) {
             switch setting {
             case "language": model.selectedLanguage = "it"
@@ -921,7 +922,7 @@ struct AppModelDictationTests {
         let holder = UnloadSpy()
         model.modelResidency.attach(fileSession: UnloadSpy()) { holder }
         model.dictationController.recorderFactory = { _ in recorders.make() }
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         model.dictationEnabled = true
         model.dictationController.simulatePress()
         _ = await waitUntil { model.dictationState == .listening }

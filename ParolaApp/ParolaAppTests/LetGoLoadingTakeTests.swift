@@ -30,7 +30,7 @@ extension TranscriberMockSuites {
                 model.freeDiskSpaceProvider = { 50_000_000_000 }
                 model.cardMetadataOperation = { _ in nil }
                 model.useStreaming = true
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.startRecording(source: .microphone)
                 await waitUntil { model.activeTake?.captureRequested == true }
                 let session = try #require(model.streamingSession as? MockStreamingTranscriber)
@@ -76,7 +76,7 @@ extension TranscriberMockSuites {
                 model.freeDiskSpaceProvider = { 50_000_000_000 }
                 model.cardMetadataOperation = { _ in nil }
                 model.useStreaming = true
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.startRecording(source: .microphone)
                 await waitUntil { model.activeTake?.captureRequested == true }
                 let session = try #require(model.streamingSession as? MockStreamingTranscriber)
@@ -126,7 +126,7 @@ extension TranscriberMockSuites {
                 model.freeDiskSpaceProvider = { 50_000_000_000 }
                 model.cardMetadataOperation = { _ in nil }
                 model.useStreaming = true
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.startRecording(source: .microphone)
                 await waitUntil { model.activeTake?.captureRequested == true }
                 let session = try #require(model.streamingSession as? MockStreamingTranscriber)
@@ -171,7 +171,7 @@ extension TranscriberMockSuites {
                 model.freeDiskSpaceProvider = { 50_000_000_000 }
                 model.cardMetadataOperation = { _ in nil }
                 model.useStreaming = true
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.startRecording(source: .microphone)
                 await waitUntil { model.activeTake?.captureRequested == true }
                 let session = try #require(model.streamingSession as? MockStreamingTranscriber)

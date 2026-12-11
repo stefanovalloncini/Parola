@@ -271,7 +271,7 @@ struct ModelResidencyTests {
         let model = rig.model
         let controller = model.dictationController
         model.modelResidency.isInstalled = { _ in true }
-        model.selectedModel = Self.turbo
+        await model.pinModel(Self.turbo)
         model.useStreaming = true
         model.dictationModeRaw = mode.rawValue
         controller.hotkeyFactory = { _, _ in key }
@@ -489,7 +489,7 @@ struct ModelResidencyTests {
     @Test("a model downloaded beside the one in use stays unloaded")
     func otherDownloadStaysUnloaded() async {
         let rig = makeRig()
-        rig.model.selectedModel = Self.turbo
+        await rig.model.pinModel(Self.turbo)
         let landed = OSAllocatedUnfairLock(initialState: false)
         rig.model.modelDownloadOperation = { _, _ in landed.withLock { $0 = true } }
 
@@ -602,7 +602,7 @@ struct ModelResidencyTests {
         let rig = makeRig()
         let model = rig.model
         model.useStreaming = true
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         model.modelResidency.isInstalled = { _ in true }
         model.dictationController.recorderFactory = { [log = rig.log] _ in ListeningRecorder(log: log) }
         model.dictationEnabled = true

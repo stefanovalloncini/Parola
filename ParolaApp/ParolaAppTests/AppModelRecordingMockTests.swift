@@ -18,7 +18,7 @@ extension TranscriberMockSuites {
             await MockAudioSourceRegistry.shared.clear()
             let model = makeModel()
             model.useStreaming = true
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
 
             #expect(await model.shouldUseStreamingMic())
         }
@@ -63,7 +63,7 @@ extension TranscriberMockSuites {
             await MockAudioSourceRegistry.shared.clear()
             let model = makeModel()
             model.useStreaming = true
-            model.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
+            await model.pinModel("nvidia_parakeet-tdt-0.6b-v2")
 
             #expect(await model.shouldUseStreamingMic() == false)
         }
@@ -117,7 +117,7 @@ extension TranscriberMockSuites {
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["hello"], delayMs: 5_000))
                 let model = makeRecordingModel()
                 model.useStreaming = true
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.recordingCountInSeconds = 0
                 model.freeDiskSpaceProvider = { 50_000_000_000 }
 

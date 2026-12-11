@@ -795,7 +795,7 @@ extension TranscriberMockSuites {
     struct KeepOnlyTranscriptRunTests {
         private static let heard = [TranscriptSegmentSeed(start: 0, end: 1, text: "words from the run")]
 
-        private func makeModel(_ label: String, translating: Bool) -> AppModel {
+        private func makeModel(_ label: String, translating: Bool) async -> AppModel {
             let model = AppModel(bootstrap: AppBootstrap(
                 mode: .test, library: makeTempLibraryURL("kot-run-\(label)"), defaultsOverride: temporaryDefaults(),
                 sideEffects: [], filePicker: TestFilePicker(), enabledFeaturesOverride: Set(ParolaFeature.allCases)
@@ -804,7 +804,7 @@ extension TranscriberMockSuites {
             model.freeDiskSpaceProvider = { 50_000_000_000 }
             model.cardMetadataOperation = { _ in nil }
             model.playSoundWhenFinished = false
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             model.translate = translating
             model.removesTranscribedAudio = true
             return model
@@ -824,7 +824,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: wav) }
             try await withMocksCleared(.transcriber) {
                 await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(segments: Self.heard))
-                let model = makeModel("file-\(translating)", translating: translating)
+                let model = await makeModel("file-\(translating)", translating: translating)
 
                 model.transcribe(fileURL: wav)
 
@@ -839,7 +839,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: wav) }
             try await withMocksCleared(.transcriber) {
                 await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(segments: Self.heard))
-                let model = makeModel("take-\(translating)", translating: translating)
+                let model = await makeModel("take-\(translating)", translating: translating)
 
                 recordAndStop(model, audio: wav, seconds: 1)
 
@@ -856,7 +856,7 @@ extension TranscriberMockSuites {
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
                     segments: Self.heard, partials: ["words"], delayMs: 100, recordedAudio: wav
                 ))
-                let model = makeModel("live-\(translating)", translating: translating)
+                let model = await makeModel("live-\(translating)", translating: translating)
                 model.useStreaming = true
                 model.startRecording(source: .microphone)
                 let recording = await waitUntil(timeoutMs: 30_000) { model.recording?.state == .recording }
@@ -879,7 +879,7 @@ extension TranscriberMockSuites {
             }
             try await withMocksCleared(.transcriber) {
                 await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(segments: Self.heard))
-                let model = makeModel("later", translating: false)
+                let model = await makeModel("later", translating: false)
                 let saved = try await model.saveTake(
                     AppModel.untranscribedTranscript(of: take, language: nil), audio: take, title: "Earlier take (not transcribed)",
                     source: .microphone, category: .transcription, landingAs: .salvagedTake, recovery: nil
@@ -904,7 +904,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: wav) }
             try await withMocksCleared(.transcriber) {
                 await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(segments: Self.heard))
-                let model = makeModel("queue-\(translating)", translating: translating)
+                let model = await makeModel("queue-\(translating)", translating: translating)
 
                 model.addBatchFiles([wav])
 

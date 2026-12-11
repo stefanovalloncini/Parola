@@ -290,7 +290,7 @@ struct SessionCapsuleHostedTests {
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("capsule-cancel")
         model.useStreaming = false
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         model.takeCaptureOverride = { _ in StubSource(url: audio) }
         defer { model.cancelCurrentWork() }
         model.startRecording(source: .microphone)
@@ -1015,7 +1015,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: audio) }
             let model = makeRecordingModel("close-count-in")
             model.useStreaming = false
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             model.takeCaptureOverride = { _ in StubSource(url: audio) }
             defer { await model.discardTake() }
             let window = closableWindow()
@@ -1248,7 +1248,7 @@ extension TranscriberMockSuites {
                 ))
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
                 let model = makeRecordingModel("replaced-notice-gone")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
                 let older = try makeTakeWAV("older", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-mic")
                 defer { try? FileManager.default.removeItem(at: older) }
@@ -1295,7 +1295,7 @@ extension TranscriberMockSuites {
                     failure: MockTranscriberFailure(code: .transcriptionFailed, message: "engine boom")
                 ))
                 let model = makeRecordingModel("retry-stage-deleted")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
                 let working = try makeTakeWAV("stage", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-mic")
                 defer { try? FileManager.default.removeItem(at: working) }
@@ -1331,7 +1331,7 @@ extension TranscriberMockSuites {
                     failure: MockTranscriberFailure(code: .transcriptionFailed, message: "engine boom")
                 ))
                 let model = makeRecordingModel("reveal-stage-deleted")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
                 let working = try makeTakeWAV("reveal", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-mic")
                 defer { try? FileManager.default.removeItem(at: working) }
@@ -1431,7 +1431,7 @@ extension TranscriberMockSuites {
                 ))
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
                 let model = makeRecordingModel("way-back")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 recordAndStop(model, audio: older, seconds: 2)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
@@ -1726,7 +1726,7 @@ extension TranscriberMockSuites {
             let audio = try makeTakeWAV(label, seconds: 0.1, prefix: "parola-test")
             let model = makeRecordingModel(label)
             model.useStreaming = false
-            model.selectedModel = Self.pinnedModel
+            await model.pinModel(Self.pinnedModel)
             model.takeCaptureOverride = { _ in StubSource(url: audio) }
             model.startRecording(source: .microphone)
             let captureUp = await waitUntil { model.takeInProgress }
@@ -1755,7 +1755,7 @@ extension TranscriberMockSuites {
         func stopWhilePreparingCancels() async throws {
             try await withMocksCleared([.audioSource, .streaming]) {
                 let model = makeRecordingModel("remote-stop-preparing")
-                model.selectedModel = Self.pinnedModel
+                await model.pinModel(Self.pinnedModel)
                 let gate = MockTranscriberGate()
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
                     partials: ["hello"], downloadFractions: [0.5], delayMs: 5_000, gate: gate
@@ -1786,7 +1786,7 @@ extension TranscriberMockSuites {
         func micHotkeyWhilePreparingCancels() async throws {
             try await withMocksCleared([.audioSource, .streaming]) {
                 let model = makeRecordingModel("hotkey-stop-preparing")
-                model.selectedModel = Self.pinnedModel
+                await model.pinModel(Self.pinnedModel)
                 let gate = MockTranscriberGate()
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
                     partials: ["hello"], downloadFractions: [0.5], delayMs: 5_000, gate: gate
@@ -1820,7 +1820,7 @@ extension TranscriberMockSuites {
                 await installMockTranscriber(segments: [(0, 1, "just in time")])
                 let model = makeRecordingModel("stop-first-buffer")
                 model.useStreaming = false
-                model.selectedModel = Self.pinnedModel
+                await model.pinModel(Self.pinnedModel)
                 let capture = MeteredCapture(file: audio)
                 model.takeCaptureOverride = { _ in capture }
                 model.startRecording(source: .microphone)
@@ -1902,7 +1902,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: audio) }
             let model = makeRecordingModel("stage-holds-let-go")
             model.useStreaming = false
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             let capture = HeldCapture(file: audio)
             model.takeCaptureOverride = { _ in capture }
             model.startRecording(source: .microphone)
@@ -1937,7 +1937,7 @@ extension TranscriberMockSuites {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "words")], partials: ["some"], gate: gate)
                 let model = makeRecordingModel("stage-holds-run")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 recordAndStop(model, audio: audio, seconds: 2)
                 let onStage = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(onStage)

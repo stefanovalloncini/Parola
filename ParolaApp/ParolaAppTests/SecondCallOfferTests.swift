@@ -114,7 +114,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "hello")])
                 let model = try await recordingZoom("auto")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.meetingAutoRecord = true
                 model.meetingDetector.simulateStart(bundleID: Self.teams, host: nil)
                 let first = try #require(model.activeTake?.id)

@@ -16,10 +16,10 @@ extension TranscriberMockSuites {
     struct TakeTranscriptionProgressTests {
         private static let pinnedModel = "openai_whisper-tiny"
 
-        private func makeModel(_ label: String) -> AppModel {
+        private func makeModel(_ label: String) async -> AppModel {
             let model = makeRecordingModel(label)
             model.useStreaming = false
-            model.selectedModel = Self.pinnedModel
+            await model.pinModel(Self.pinnedModel)
             return model
         }
 
@@ -40,7 +40,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "words at last")], progressSeconds: [2, 5], gate: gate)
-                let model = makeModel("take-progress")
+                let model = await makeModel("take-progress")
 
                 recordAndStop(model, audio: audio, seconds: 10)
 
@@ -64,7 +64,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "hello there")], partials: ["hello", "hello there"], gate: gate)
-                let model = makeModel("take-partials")
+                let model = await makeModel("take-partials")
                 model.installTestTake(source: .microphone, liveSource: StubSource(url: audio))
                 model.goHome()
 
@@ -98,7 +98,7 @@ extension TranscriberMockSuites {
                 await installMockTranscriber(
                     segments: [(0, 1, "never landed")], partials: ["first words"], progressSeconds: [2], gate: gate
                 )
-                let model = makeModel("take-stop")
+                let model = await makeModel("take-stop")
                 let (held, release) = AsyncStream<Void>.makeStream()
                 defer { release.finish() }
                 model.beforeLandingSave = { for await _ in held { break } }
@@ -143,7 +143,7 @@ extension TranscriberMockSuites {
                 await installMockTranscriber(
                     segments: [(0, 1, "bridged")], partials: ["half a sentence"], progressSeconds: [5], gate: gate
                 )
-                let model = makeModel("take-bridge")
+                let model = await makeModel("take-bridge")
                 let server = try ParolaAutomationServer(model: model)
                 recordAndStop(model, audio: audio, seconds: 10)
                 let streamed = await waitUntil {
@@ -187,7 +187,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "held")], gate: gate)
-                let model = makeModel("take-batch")
+                let model = await makeModel("take-batch")
                 recordAndStop(model, audio: audio, seconds: 3)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
@@ -216,7 +216,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "held")], gate: gate)
-                let model = makeModel("take-drop")
+                let model = await makeModel("take-drop")
                 recordAndStop(model, audio: audio, seconds: 2)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
@@ -244,7 +244,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "held")], gate: gate)
-                let model = makeModel("take-late-stopped")
+                let model = await makeModel("take-late-stopped")
                 recordAndStop(model, audio: audio, seconds: 2)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
@@ -289,7 +289,7 @@ extension TranscriberMockSuites {
                 ))
                 model.cardMetadataOperation = { _ in nil }
                 model.useStreaming = false
-                model.selectedModel = Self.pinnedModel
+                await model.pinModel(Self.pinnedModel)
                 model.beginFileTranscription(fileURL: wedged, translateOverride: nil)
                 await settle(for: .milliseconds(100))
                 model.startTakeTask {
@@ -318,7 +318,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "the file's words")], partials: ["the take's words"], gate: gate)
-                let model = makeModel("take-new-work")
+                let model = await makeModel("take-new-work")
                 recordAndStop(model, audio: audio, seconds: 3)
                 let streaming = await waitUntil { model.takePartialText == "the take's words" }
                 #expect(streaming)
@@ -348,7 +348,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "the file's words")], partials: ["the take's words"], gate: gate)
-                let model = makeModel("take-quick-run")
+                let model = await makeModel("take-quick-run")
                 let saves = FetchGate()
                 model.beforeLandingSave = { await saves.wait() }
                 recordAndStop(model, audio: audio, seconds: 2)
@@ -379,7 +379,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "the earlier take")], partials: ["the take's words"], gate: gate)
-                let model = makeModel("take-retry-over")
+                let model = await makeModel("take-retry-over")
                 recordAndStop(model, audio: audio, seconds: 2)
                 let streaming = await waitUntil { model.takePartialText == "the take's words" }
                 #expect(streaming)
@@ -415,7 +415,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.transcriber, .audioSource]) {
                 await installMockTranscriber(segments: [(0, 1, "held")], gate: MockTranscriberGate())
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
-                let model = makeModel("take-hotkey")
+                let model = await makeModel("take-hotkey")
                 recordAndStop(model, audio: audio, seconds: 2)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
@@ -440,7 +440,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "held")], gate: gate)
-                let model = makeModel("take-download")
+                let model = await makeModel("take-download")
                 recordAndStop(model, audio: audio, seconds: 2)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
@@ -464,7 +464,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "docked")], gate: gate)
-                let model = makeModel("take-dock")
+                let model = await makeModel("take-dock")
                 let shown = ShownBadges()
                 let badge = DockBadge { shown.labels.append($0) }
                 badge.bind(model)

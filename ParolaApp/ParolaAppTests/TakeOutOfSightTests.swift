@@ -434,7 +434,7 @@ extension TranscriberMockSuites {
                 ))
                 let model = makeRecordingModel("out-of-sight-live")
                 model.useStreaming = true
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 let pill = RecordingPill(makesPanel: false, appIsActive: { false })
                 pill.bind(model, appActive: false)
                 let item = RecordingStatusItem(statusBar: nil, appIsActive: { false })

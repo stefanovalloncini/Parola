@@ -103,10 +103,10 @@ extension TranscriberMockSuites {
             guard recording else { throw FixtureTakeDidNotStart() }
         }
 
-        private func startLiveTake(_ model: AppModel, _ response: MockTranscriberResponse) {
+        private func startLiveTake(_ model: AppModel, _ response: MockTranscriberResponse) async {
             MockStreamingTranscriberRegistry.shared.install(response)
             model.useStreaming = true
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             model.startRecording(source: .microphone)
         }
 
@@ -240,7 +240,7 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.clear()
                 let gate = MockTranscriberGate()
                 let model = makeRecordingModel("take-pause-arming")
-                startLiveTake(model, MockTranscriberResponse(partials: ["live"], delayMs: 5_000, gate: gate))
+                await startLiveTake(model, MockTranscriberResponse(partials: ["live"], delayMs: 5_000, gate: gate))
                 let preparing = await waitUntil {
                     if case .arming(.preparingModel) = model.recording?.state { return true }
                     return false
@@ -265,7 +265,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .streaming]) {
                 await MockAudioSourceRegistry.shared.clear()
                 let model = makeRecordingModel("take-pause-stream")
-                startLiveTake(model, MockTranscriberResponse(partials: ["live"], delayMs: 5_000))
+                await startLiveTake(model, MockTranscriberResponse(partials: ["live"], delayMs: 5_000))
                 let recording = await waitUntil { model.recording?.state == .recording }
                 #expect(recording)
                 let stream = try #require(model.streamingSession as? MockStreamingTranscriber)
@@ -306,7 +306,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .streaming]) {
                 await MockAudioSourceRegistry.shared.clear()
                 let model = makeRecordingModel("take-stop-paused-live")
-                startLiveTake(model, MockTranscriberResponse(
+                await startLiveTake(model, MockTranscriberResponse(
                     segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "said before the pause")],
                     partials: ["said"], delayMs: 200, recordedAudio: audio
                 ))
@@ -489,7 +489,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .streaming]) {
                 await MockAudioSourceRegistry.shared.clear()
                 let model = makeRecordingModel("take-discard-live")
-                startLiveTake(model, MockTranscriberResponse(
+                await startLiveTake(model, MockTranscriberResponse(
                     segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "never kept")], partials: ["live"], delayMs: 300
                 ))
                 let recording = await waitUntil { model.recording?.state == .recording }
@@ -509,7 +509,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .streaming]) {
                 await MockAudioSourceRegistry.shared.clear()
                 let model = makeRecordingModel("take-discard-arming")
-                startLiveTake(model, MockTranscriberResponse(partials: ["never"], gate: MockTranscriberGate()))
+                await startLiveTake(model, MockTranscriberResponse(partials: ["never"], gate: MockTranscriberGate()))
                 // The gate holds the take preparing for good; only a loaded run's slow start hop decides how long this takes.
                 let preparing = await waitUntil(timeoutMs: 30_000) {
                     if case .arming(.preparingModel) = model.recording?.state { return true }
@@ -593,7 +593,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .streaming]) {
                 await MockAudioSourceRegistry.shared.clear()
                 let model = makeRecordingModel("take-cancel-keeps-live")
-                startLiveTake(model, MockTranscriberResponse(
+                await startLiveTake(model, MockTranscriberResponse(
                     segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "said live")], partials: ["said"], delayMs: 300
                 ))
                 let recording = await waitUntil { model.recording?.state == .recording }
@@ -761,7 +761,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .streaming]) {
                 await MockAudioSourceRegistry.shared.clear()
                 let model = makeRecordingModel("take-finishing-live")
-                startLiveTake(model, MockTranscriberResponse(
+                await startLiveTake(model, MockTranscriberResponse(
                     segments: [TranscriptSegmentSeed(start: 0, end: 30, text: "live words")],
                     partials: ["one", "two", "three", "four"], delayMs: 2_000
                 ))
@@ -788,7 +788,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .streaming]) {
                 await MockAudioSourceRegistry.shared.clear()
                 let model = makeRecordingModel("take-category-starting")
-                startLiveTake(model, MockTranscriberResponse(
+                await startLiveTake(model, MockTranscriberResponse(
                     segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "live words")], partials: ["live"], delayMs: 200
                 ))
                 model.setTakeCategory(.meeting)
@@ -833,7 +833,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .streaming]) {
                 await MockAudioSourceRegistry.shared.clear()
                 let model = makeRecordingModel("take-live-details")
-                startLiveTake(model, MockTranscriberResponse(
+                await startLiveTake(model, MockTranscriberResponse(
                     segments: [TranscriptSegmentSeed(start: 0, end: 30, text: "live words")], partials: ["live"], delayMs: 200
                 ))
                 let recording = await waitUntil { model.recording?.state == .recording }

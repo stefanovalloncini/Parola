@@ -147,7 +147,7 @@ extension TranscriberMockSuites {
         /// A take's transcription held by the gate, so the test acts while it is running.
         private func transcribingTake(_ model: AppModel, wav: URL) async {
             model.useStreaming = false
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             model.installTestTake(source: .microphone, liveSource: StubSource(url: wav))
             model.stopRecordingAndTranscribe()
             await waitUntil { ContentRoutes.stageTranscription(for: model)?.file == wav }
@@ -175,7 +175,7 @@ extension TranscriberMockSuites {
                 log: log
             ))
             model.useStreaming = true
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             model.startRecording(source: .microphone)
             await waitUntil { model.activeTake?.captureRequested == true }
         }
@@ -392,7 +392,7 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
                 let model = makeModel()
                 model.useStreaming = false
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.pendingRecordingCategory = .meeting
                 model.startRecording(source: .microphone)
                 await waitUntil { model.liveSource != nil }

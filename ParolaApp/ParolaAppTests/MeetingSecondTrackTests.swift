@@ -386,7 +386,7 @@ extension TranscriberMockSuites {
                 return transcript
             }
             try await startMeeting(model, mac: ScriptedTrack(file: files.mac), mic: mic)
-            model.selectedModel = engineModel
+            await model.pinModel(engineModel)
             let micUp = await waitForMicTrack(model)
             guard micUp else { throw FixtureTakeDidNotStart() }
 
@@ -982,7 +982,7 @@ extension TranscriberMockSuites {
                 let micUp = await waitForMicTrack(model)
                 #expect(micUp)
                 let whisper = await model.meetingFoldReserve()
-                model.selectedModel = "nvidia_parakeet-tdt-0.6b-v3"
+                await model.pinModel("nvidia_parakeet-tdt-0.6b-v3")
                 let parakeet = await model.meetingFoldReserve()
 
                 #expect(whisper > 0)

@@ -467,7 +467,7 @@ extension TranscriberMockSuites {
         func restsUnlessLive() async throws {
             try await withMocksCleared(.audioSource) {
                 let model = makeRecordingModel("stage-band-rest")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 try await startFixtureTake(model, seconds: 5)
                 let sight = BandSight()
                 let hosted = host(model, sight)
@@ -506,7 +506,7 @@ extension TranscriberMockSuites {
         func followsTheTakeAlone() async throws {
             try await withMocksCleared(.audioSource) {
                 let model = makeRecordingModel("stage-band-follow")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 try await startFixtureTake(model, seconds: 5)
                 let view = StageBand.TapeView()
                 let window = OffscreenWindow(width: 1180, height: StageBand.height, styleMask: [.borderless])
@@ -536,7 +536,7 @@ extension TranscriberMockSuites {
         func reduceMotionSteps() async throws {
             try await withMocksCleared(.audioSource) {
                 let model = makeRecordingModel("stage-band-steps")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 try await startFixtureTake(model, seconds: 5)
                 let sight = BandSight()
                 sight.shown = true
@@ -588,7 +588,7 @@ struct StageBandVoiceOverTests {
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("band-voiceover")
         model.useStreaming = false
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         model.voiceOverIsRunning = true
         let capture = BandLevelCapture(file: audio)
         model.takeCaptureOverride = { _ in capture }
@@ -624,7 +624,7 @@ struct StageBandVoiceOverTests {
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("band-voiceover-pace")
         model.useStreaming = false
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         model.voiceOverIsRunning = true
         let capture = BandLevelCapture(file: audio)
         model.takeCaptureOverride = { _ in capture }
@@ -660,7 +660,7 @@ struct StageBandVoiceOverTests {
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("band-no-voiceover")
         model.useStreaming = false
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         model.voiceOverIsRunning = false
         let capture = BandLevelCapture(file: audio)
         model.takeCaptureOverride = { _ in capture }

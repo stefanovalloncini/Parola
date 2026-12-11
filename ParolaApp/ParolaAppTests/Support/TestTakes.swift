@@ -80,6 +80,14 @@ func makeRecordingModel(_ label: String, library: URL? = nil, clock: any Clock<D
     return model
 }
 
+extension AppModel {
+    /// Pins a model once the launch scan has landed, so the scan cannot put the default back over it.
+    func pinModel(_ id: String) async {
+        await awaitModelListRefresh()
+        selectedModel = id
+    }
+}
+
 struct FixtureTakeDidNotStart: Error {}
 
 /// A mic take from a silent fixture, once its clock runs; a take treats its fixture as its own audio, so `copyingFixture` puts it in the in-flight folder, where the take may delete it.

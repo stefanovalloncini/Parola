@@ -283,7 +283,7 @@ extension TranscriberMockSuites {
                 await installMockTranscriber(segments: [(0, 0.3, "Welcome.")])
                 let model = makeRecordingModel("meeting-lane-stop")
                 model.useStreaming = false
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 let macFile = try makeTakeWAV("meeting-lane-stop-mac")
                 defer { try? FileManager.default.removeItem(at: macFile) }
                 model.takeCaptureOverride = { _ in MeteredCapture(file: macFile) }
@@ -342,7 +342,7 @@ extension TranscriberMockSuites {
                 await installMockTranscriber(segments: [(0, 0.3, "Welcome.")])
                 let (model, files) = try await meetingWithAQuietMic("lost-mic-stopped", micReadings: 10)
                 defer { for file in files { try? FileManager.default.removeItem(at: file) } }
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 #expect(model.takeMicTrackState == .stopped)
 
                 model.stopRecordingAndTranscribe()
@@ -473,7 +473,7 @@ extension TranscriberMockSuites {
                 await installMockTranscriber(segments: [(0, 0.3, "Welcome.")])
                 let model = makeRecordingModel("count-in-note")
                 model.useStreaming = false
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 let macFile = try makeTakeWAV("count-in-note-mac")
                 let micFile = try makeTakeWAV("count-in-note-mic")
                 defer {

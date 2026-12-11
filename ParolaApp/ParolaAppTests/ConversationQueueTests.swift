@@ -47,11 +47,11 @@ extension TranscriberMockSuites {
     @Suite("Multi-track conversation in the queue", .serialized)
     struct ConversationQueueTests {
 
-        private func makeModel() -> AppModel {
+        private func makeModel() async -> AppModel {
             let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("conversation"))
             model.batchExportPresetIDs = []
             model.generatesCardMetadata = false
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             return model
         }
 
@@ -97,7 +97,7 @@ extension TranscriberMockSuites {
                     ],
                     durationSeconds: 4
                 ))
-                let model = makeModel()
+                let model = await makeModel()
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
 
@@ -129,7 +129,7 @@ extension TranscriberMockSuites {
                 await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
                     segments: [TranscriptSegmentSeed(start: 0.2, end: 1.8, text: "Welcome to the show.")], durationSeconds: 4, log: log
                 ))
-                let model = makeModel()
+                let model = await makeModel()
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
                 try Data("not audio".utf8).write(to: tracks.files[1])
@@ -154,7 +154,7 @@ extension TranscriberMockSuites {
                 await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
                     segments: [TranscriptSegmentSeed(start: 0.2, end: 1.8, text: "Welcome to the show.")], durationSeconds: 4
                 ))
-                let model = makeModel()
+                let model = await makeModel()
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
                 let hold = PostProcessHold()
@@ -187,7 +187,7 @@ extension TranscriberMockSuites {
                 await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
                     segments: [TranscriptSegmentSeed(start: 0.2, end: 1.8, text: "Welcome to the show.")], gate: gate, log: log
                 ))
-                let model = makeModel()
+                let model = await makeModel()
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
 
@@ -209,7 +209,7 @@ extension TranscriberMockSuites {
                 let gate = MockTranscriberGate()
                 defer { Task { await gate.open() } }
                 await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(gate: gate))
-                let model = makeModel()
+                let model = await makeModel()
                 let files = [URL(fileURLWithPath: "/tmp/Show/Anna.wav"), URL(fileURLWithPath: "/tmp/Show/Marco.wav")]
                 model.batchJobs = files.map { BatchJob(url: $0) }
                 model.offerConversation(for: files)
@@ -234,8 +234,8 @@ extension TranscriberMockSuites {
         }
 
         @Test("the Combine offer goes once the separate runs are no longer waiting or running")
-        func offerEndsWithTheSeparateRuns() {
-            let model = makeModel()
+        func offerEndsWithTheSeparateRuns() async {
+            let model = await makeModel()
             let files = [URL(fileURLWithPath: "/tmp/Show/Anna.wav"), URL(fileURLWithPath: "/tmp/Show/Marco.wav")]
             model.batchJobs = files.map { BatchJob(url: $0) }
             model.offerConversation(for: files)
@@ -301,7 +301,7 @@ extension TranscriberMockSuites {
                 await installTwoLines(gate: gate, log: log)
                 let temp = FileManager.default.temporaryDirectory.appendingPathComponent("parola-sweep-test-\(UUID().uuidString)", isDirectory: true)
                 defer { try? FileManager.default.removeItem(at: temp) }
-                let running = makeModel()
+                let running = await makeModel()
                 running.conversationScratchRoot = temp
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
@@ -310,7 +310,7 @@ extension TranscriberMockSuites {
                 #expect(trackStarted)
                 let folder = job.url.deletingLastPathComponent()
                 try setAge(3600, of: folder)
-                let other = makeModel()
+                let other = await makeModel()
                 other.conversationScratchRoot = temp
                 let queuedID = UUID()
                 let queued = AppModel.conversationMixdownURL(title: "Earlier", folder: queuedID, in: temp).deletingLastPathComponent()
@@ -340,7 +340,7 @@ extension TranscriberMockSuites {
         func deleteWhileTheEntrySaves() async throws {
             try await withMocksCleared(.transcriber) {
                 await installTwoLines()
-                let model = makeModel()
+                let model = await makeModel()
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
                 let hold = PostProcessHold()
@@ -370,7 +370,7 @@ extension TranscriberMockSuites {
                 let log = MockTranscriberLog()
                 defer { Task { await gate.open() } }
                 await installTwoLines(gate: gate, log: log)
-                let model = makeModel()
+                let model = await makeModel()
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
 
@@ -397,7 +397,7 @@ extension TranscriberMockSuites {
         func waitsForTheRunInFront(holder: String) async throws {
             try await withMocksCleared(.transcriber) {
                 await installTwoLines()
-                let model = makeModel()
+                let model = await makeModel()
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
                 if holder == "take" { model.installTestTake(source: .microphone) } else { model.fileTranscribeTask = Task {} }
@@ -429,7 +429,7 @@ extension TranscriberMockSuites {
                 mode: .test, library: makeTempLibraryURL("conversation-stall"), defaultsOverride: temporaryDefaults(), sideEffects: [],
                 filePicker: TestFilePicker(), fileReadDeadline: .milliseconds(200)
             ))
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             let stall = DiskStall()
             let backstop = Task {
                 guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
@@ -472,7 +472,7 @@ extension TranscriberMockSuites {
         }
 
         private func sameFileFoundWhileStarting() async throws {
-            let model = makeModel()
+            let model = await makeModel()
             let links = DiskStall()
             let title = DiskStall()
             defer {
@@ -504,7 +504,7 @@ extension TranscriberMockSuites {
         func aWaitingConversationSurvivesAQuit() async throws {
             let library = makeTempLibraryURL("conversation-deferred")
             let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: library)
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             model.fileTranscribeTask = Task {}
             let files = [URL(fileURLWithPath: "/tmp/Show/Anna.wav"), URL(fileURLWithPath: "/tmp/Show/Marco.wav")]
 
@@ -529,7 +529,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
             let link = tracks.folder.appendingPathComponent("Anna again.wav")
             try FileManager.default.createSymbolicLink(at: link, withDestinationURL: tracks.files[0])
-            let model = makeModel()
+            let model = await makeModel()
 
             model.presentConversationSheet(files: [tracks.files[0], link])
             await model.conversationFilesRead?.value
@@ -538,8 +538,8 @@ extension TranscriberMockSuites {
         }
 
         @Test("a track moves up and down the sheet's list, as VoiceOver's Move Up and Move Down do")
-        func tracksMove() {
-            let model = makeModel()
+        func tracksMove() async {
+            let model = await makeModel()
             let files = ["A", "B", "C"].map { URL(fileURLWithPath: "/tmp/Show/\($0).wav") }
             model.presentConversationSheet(files: files)
             let rows = model.conversationDraft?.rows ?? []

@@ -145,7 +145,7 @@ extension TranscriberMockSuites {
                 let gate = MockTranscriberGate()
                 await installMockTranscriber(segments: [(0, 1, "held")], gate: gate)
                 let model = makeRecordingModel("stage-space-transcribing")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 recordAndStop(model, audio: audio, seconds: 1)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)

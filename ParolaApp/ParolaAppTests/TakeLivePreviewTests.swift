@@ -79,7 +79,7 @@ struct TakeLivePreviewTests {
         model.useStreaming = false
         #expect(model.micTakePreviewModel(savesAudioOnly: false) == nil)
         model.useStreaming = true
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         #expect(model.micTakePreviewModel(savesAudioOnly: false) == nil)
     }
 }

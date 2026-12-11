@@ -82,7 +82,7 @@ struct SessionChromeSightTests {
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("chrome-meter-sight")
         model.useStreaming = false
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         let capture = LevelCapture(file: audio)
         model.takeCaptureOverride = { _ in capture }
         defer { await model.discardTake() }
@@ -146,7 +146,7 @@ struct SessionChromeSightTests {
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("\(surface.rawValue)-bars-follow")
         model.useStreaming = false
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         model.voiceOverIsRunning = voiceOver
         let capture = LevelCapture(file: audio)
         model.takeCaptureOverride = { _ in capture }
@@ -200,7 +200,7 @@ struct SessionChromeSightTests {
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("\(surface.rawValue)-spoken-pace")
         model.useStreaming = false
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         model.voiceOverIsRunning = true
         let capture = LevelCapture(file: audio)
         model.takeCaptureOverride = { _ in capture }
@@ -239,7 +239,7 @@ struct SessionChromeSightTests {
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("\(surface.rawValue)-bars-pace")
         model.useStreaming = false
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         model.voiceOverIsRunning = true
         let capture = LevelCapture(file: audio)
         model.takeCaptureOverride = { _ in capture }

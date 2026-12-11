@@ -347,7 +347,7 @@ extension TranscriberMockSuites {
             let context = AutomationContext(model: model, server: server)
             let reset = try #require(server.lifecycleCommands().first { $0.name == "resetTestState" })
 
-            model.selectedModel = "openai_whisper-base"
+            await model.pinModel("openai_whisper-base")
             model.selectedLanguage = "it"
             model.translate = true
             model.wordTimestamps = true

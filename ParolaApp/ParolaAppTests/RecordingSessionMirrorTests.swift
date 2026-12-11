@@ -63,10 +63,10 @@ extension TranscriberMockSuites {
             return landed
         }
 
-        private func startLiveTake(_ model: AppModel, _ response: MockTranscriberResponse) {
+        private func startLiveTake(_ model: AppModel, _ response: MockTranscriberResponse) async {
             MockStreamingTranscriberRegistry.shared.install(response)
             model.useStreaming = true
-            model.selectedModel = "openai_whisper-tiny"
+            await model.pinModel("openai_whisper-tiny")
             model.startRecording(source: .microphone)
         }
 
@@ -131,7 +131,7 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.clear()
                 let gate = MockTranscriberGate()
                 let model = makeModel()
-                startLiveTake(model, MockTranscriberResponse(
+                await startLiveTake(model, MockTranscriberResponse(
                     segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "live words")],
                     partials: ["live"], downloadFractions: [0.42], delayMs: 200, gate: gate
                 ))
@@ -172,7 +172,7 @@ extension TranscriberMockSuites {
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["live"], gate: MockTranscriberGate()))
                 let model = makeModel()
                 model.useStreaming = true
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.recordingCountInSeconds = 60
                 model.startRecording(source: .microphone)
                 let countingIn = model.recording?.isCountingIn == true
@@ -197,7 +197,7 @@ extension TranscriberMockSuites {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
                 let model = makeModel()
                 model.useStreaming = true
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.startRecording(source: .microphone)
                 #expect(model.recording?.isStreaming == true)
 
@@ -214,7 +214,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.audioSource, .streaming]) {
                 await MockAudioSourceRegistry.shared.clear()
                 let model = makeModel()
-                startLiveTake(model, MockTranscriberResponse(
+                await startLiveTake(model, MockTranscriberResponse(
                     partials: ["never"], downloadFractions: [0.5], gate: MockTranscriberGate()
                 ))
                 let preparing = await waitUntil {

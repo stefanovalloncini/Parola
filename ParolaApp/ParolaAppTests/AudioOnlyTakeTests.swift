@@ -36,7 +36,7 @@ extension TranscriberMockSuites {
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(segments: Self.heard, log: liveLog))
                 let model = makeRecordingModel("audio-only")
                 model.useStreaming = true
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.recordingStopAction = .saveAudioOnly
                 try await startTake(model, audio: audio)
                 #expect(model.recording?.savesAudioOnly == true)

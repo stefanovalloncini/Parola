@@ -862,7 +862,7 @@ extension TranscriberMockSuites {
                 await installMockTranscriber(segments: [(0, 1, "the older take")], gate: gate)
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
                 let model = makeRecordingModel("take-landing-older")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 recordAndStop(model, audio: older, seconds: 2)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
@@ -903,7 +903,7 @@ extension TranscriberMockSuites {
                 ))
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
                 let model = makeRecordingModel("take-landing-older-fails")
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 recordAndStop(model, audio: older, seconds: 2)
                 let transcribing = await waitUntil { ContentRoutes.stageTranscription(for: model) != nil }
                 #expect(transcribing)
@@ -1151,7 +1151,7 @@ extension TranscriberMockSuites {
                 let downloading = await holdDownload(model, until: gate)
                 #expect(downloading)
                 model.useStreaming = true
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 model.startRecording(source: .microphone)
                 let recording = await waitUntil { model.recording?.state == .recording }
                 #expect(recording)

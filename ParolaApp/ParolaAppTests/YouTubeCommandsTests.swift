@@ -71,7 +71,7 @@ extension TranscriberMockSuites {
                 defer { Task { await gate.open() } }
                 await installMockTranscriber(segments: [(0, 1, "the take's words")], gate: gate)
                 let (model, server, context, commands) = try makeRig()
-                model.selectedModel = "openai_whisper-tiny"
+                await model.pinModel("openai_whisper-tiny")
                 // Fails at once when the link's turn comes, so nothing transcribes after the test.
                 model.linkFetcher = ScriptedLinkFetcher(fixture: audio, failure: LinkDownloadFailure(reason: .unreachable))
                 recordAndStop(model, audio: audio, seconds: 2)

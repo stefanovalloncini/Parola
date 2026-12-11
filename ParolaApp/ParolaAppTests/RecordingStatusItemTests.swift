@@ -608,7 +608,7 @@ struct RecordingSurfaceTests {
         defer { try? FileManager.default.removeItem(at: audio) }
         let model = makeRecordingModel("tick-arming")
         model.useStreaming = false
-        model.selectedModel = "openai_whisper-tiny"
+        await model.pinModel("openai_whisper-tiny")
         model.takeCaptureOverride = { _ in StubSource(url: audio) }
         defer { await model.discardTake() }
         let item = RecordingStatusItem(statusBar: nil)
