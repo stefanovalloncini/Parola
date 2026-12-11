@@ -12,9 +12,12 @@ struct TrimSheet: View {
     @State private var selected: TrimDraft.Edge = .start
     @State private var preview = TrimPreview()
     @State private var failure: String?
+    /// Set as the sheet opens when no cut could trim the recording; it then says why and offers only Done.
+    @State private var refusal: String?
     @State private var trimming: Task<Void, Never>?
 
     static let width: CGFloat = 600
+    static let pictureHeight: CGFloat = 220
     private static let planRate = 48_000.0
 
     struct Loaded {
@@ -22,13 +25,19 @@ struct TrimSheet: View {
         let flags: [EntryFlag]
         let media: URL
         let peaks: LoudnessPeaks?
+        var frames: VideoFrames?
+        /// What moves to Recently Deleted, shown for a recording with a picture.
+        var originalBytes: Int64?
     }
 
-    /// `loaded` and `draft` stand in for what the sheet reads from the library, and `width` for a narrow window, in a render of it.
-    init(request: TrimSheetRequest, loaded: Loaded? = nil, draft: TrimDraft? = nil, width: CGFloat = TrimSheet.width) {
+    /// `loaded`, `draft` and `refusal` stand in for what the sheet reads from the library, and `width` for a narrow window, in a render of it.
+    init(
+        request: TrimSheetRequest, loaded: Loaded? = nil, draft: TrimDraft? = nil, refusal: String? = nil, width: CGFloat = TrimSheet.width
+    ) {
         self.request = request
         self.width = width
         _loaded = State(initialValue: loaded)
+        _refusal = State(initialValue: refusal)
         _draft = State(initialValue: draft ?? TrimDraft(duration: 0, transcript: nil))
     }
 
@@ -42,6 +51,8 @@ struct TrimSheet: View {
         .sheetSize(width: width, minHeight: 360, maxHeight: 720)
         .footerHasCancel()
         .task(id: request.id) { await load() }
+        .task(id: request.id) { refusal = await model.trimSheetRefusal(for: request.entryID) }
+        .task(id: cueKey) { await cuePicture() }
         .onDisappear { preview.stop() }
         .onKeyPress(.space) {
             playAroundSelection()
@@ -58,8 +69,26 @@ struct TrimSheet: View {
 
     @ViewBuilder
     private var contentBody: some View {
-        if let loaded {
+        if let refusal {
+            Text(verbatim: refusal)
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(DS.Spacing.regular)
+                .axLeaf("TrimAudio.Text.Refusal")
+        } else if let loaded {
             VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+                if loaded.frames != nil {
+                    PlayerSurface(player: preview.player)
+                        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                        .background(.black)
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: Self.pictureHeight)
+                        .accessibilityLabel("Picture at the selected edge")
+                        .axLeaf("TrimAudio.Picture")
+                }
                 TrimStrip(
                     draft: $draft, selected: $selected, peaks: loaded.peaks,
                     flags: loaded.flags.map(\.time), chapters: loaded.transcript.chapterList.map(\.start)
@@ -144,13 +173,19 @@ struct TrimSheet: View {
                         .foregroundStyle(DS.Color.secondaryText)
                         .axLeaf("TrimAudio.Text.Stale")
                 }
+                if loaded.frames != nil {
+                    Text(verbatim: TrimSheetCopy.reencoding())
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .axLeaf("TrimAudio.Text.Reencoding")
+                }
             } else {
                 Text("Drag an edge, type a time or add a cut to choose what goes.")
                     .font(DS.Font.body)
                     .foregroundStyle(DS.Color.secondaryText)
                     .axLeaf("TrimAudio.Text.Impact")
             }
-            Text(verbatim: TrimSheetCopy.original(days: AppModel.trashRetentionDays))
+            Text(verbatim: TrimSheetCopy.original(days: AppModel.trashRetentionDays, bytes: loaded.originalBytes))
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.secondaryText)
                 .axLeaf("TrimAudio.Text.Original")
@@ -166,14 +201,33 @@ struct TrimSheet: View {
 
     // MARK: - Footer
 
+    @ViewBuilder
     private var footerBody: some View {
+        if refusal != nil {
+            HStack {
+                Spacer()
+                Button("Done", action: close)
+                    .sheetPrimaryAction()
+                    .keyboardShortcut(.defaultAction)
+                    .axLeaf("TrimAudio.Button.Done")
+            }
+        } else {
+            editingFooter
+        }
+    }
+
+    private var editingFooter: some View {
         HStack(spacing: DS.Spacing.small) {
-            if let progress = model.entryTrims.progress(of: request.entryID) {
-                ProgressView(value: progress)
-                    .frame(width: 120)
-                Text(verbatim: TrimSheetCopy.progress(progress))
+            if let running = model.entryTrims.running[request.entryID] {
+                if width >= Self.width {
+                    ProgressView(value: running.progress)
+                        .frame(width: 96)
+                }
+                Text(verbatim: TrimSheetCopy.progress(running.progress, elapsed: Date().timeIntervalSince(running.started)))
                     .font(DS.Font.secondaryDigits)
                     .foregroundStyle(DS.Color.secondaryText)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                     .axLeaf("TrimAudio.Text.Progress")
             }
             Spacer()
@@ -201,13 +255,28 @@ struct TrimSheet: View {
         }
         let transcript = opened.document.transcript
         let duration = opened.entry.durationSeconds ?? transcript.durationSeconds ?? 0
-        var fresh = TrimDraft(duration: duration, transcript: transcript)
+        let frames = try? await VideoFrames.load(media)
+        let bytes = frames == nil ? nil : LibraryStore.mediaBytes(in: opened.entry.bundleURL)
+        var fresh = TrimDraft(duration: duration, transcript: transcript, frames: frames)
         fresh.addCuts(forLines: request.lines)
         if let first = fresh.cuts.first { selected = .cutFrom(first.id) }
         draft = fresh
-        loaded = Loaded(transcript: transcript, flags: opened.entry.flags, media: media, peaks: nil)
+        loaded = Loaded(transcript: transcript, flags: opened.entry.flags, media: media, peaks: nil, frames: frames, originalBytes: bytes)
         let peaks = await model.loudness.peaks(for: media)
-        loaded = Loaded(transcript: transcript, flags: opened.entry.flags, media: media, peaks: peaks)
+        loaded = Loaded(transcript: transcript, flags: opened.entry.flags, media: media, peaks: peaks, frames: frames, originalBytes: bytes)
+    }
+
+    /// The edge's time on the trimmed recording and the parts kept, so the picture follows a drag or a typed time.
+    private var cueKey: [Double] {
+        guard loaded?.frames != nil, let kept = keptRanges(), let time = draft.time(of: selected) else { return [] }
+        return kept.flatMap { [$0.lowerBound, $0.upperBound] } + [draft.plan(sampleRate: Self.planRate)?.time(of: time) ?? time]
+    }
+
+    private func cuePicture() async {
+        guard let loaded, let at = cueKey.last, let kept = keptRanges() else { return }
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled else { return }
+        preview.cue(media: loaded.media, kept: kept, at: at)
     }
 
     private func keptRanges() -> [Range<Double>]? {

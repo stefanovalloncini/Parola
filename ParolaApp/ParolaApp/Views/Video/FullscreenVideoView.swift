@@ -104,7 +104,7 @@ private struct FullscreenControls: View {
             video.chrome.pointerOnControls = inside
             video.chrome.noteActivity()
         }
-        .task(id: playback.installedURL) { preview.attach(url: playback.installedURL) }
+        .task(id: FramePreviewSource(url: playback.installedURL, install: playback.installs)) { preview.attach(url: playback.installedURL) }
     }
 
     private func glyph(_ symbol: String, label: LocalizedStringKey, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {

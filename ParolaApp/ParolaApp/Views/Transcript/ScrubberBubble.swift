@@ -162,6 +162,12 @@ private struct BubbleShape: Shape {
     }
 }
 
+/// The media a bubble's frames come from, and which install of it: a trim leaves new frames under the same name.
+struct FramePreviewSource: Equatable {
+    let url: URL?
+    let install: Int
+}
+
 /// Frames for the bubble: one request at a time, the newest position winning, kept by whole second.
 @MainActor
 @Observable

@@ -108,9 +108,9 @@ struct MediaBar: View {
     static let hidesSkipsBelow: CGFloat = 380
     nonisolated static let bandSpace = "mediaBand"
 
-    private var previewSource: URL? {
+    private var previewSource: FramePreviewSource {
         _ = playback.player
-        return model.hasVideo ? playback.installedURL : nil
+        return FramePreviewSource(url: model.hasVideo ? playback.installedURL : nil, install: playback.installs)
     }
 
     private var loudnessMedia: URL? {
@@ -147,7 +147,7 @@ struct MediaBar: View {
         }
         .coordinateSpace(.named(Self.bandSpace))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { columnWidth = $0 }
-        .task(id: previewSource) { preview.attach(url: previewSource) }
+        .task(id: previewSource) { preview.attach(url: previewSource.url) }
         .task(id: loudnessSource) { await loadLoudness() }
         .onReadingColumn(hasTranslation: hasTranslation)
         .frame(height: Self.height)

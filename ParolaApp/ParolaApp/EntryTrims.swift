@@ -7,6 +7,7 @@ struct EntryTrims {
     struct Running {
         let stop: AudioTrim.Stop
         var progress: Double
+        var started = Date()
     }
 
     var running: [LibraryEntry.ID: Running] = [:]
@@ -18,6 +19,8 @@ struct EntryTrims {
     var settling: Task<Void, Never>?
     var restoreAsk: OriginalRestoreAsk?
     var sheet: TrimSheetRequest?
+    /// The free space on the volume of a folder; a test stands in for the disk.
+    var freeSpace: @Sendable (URL) -> Int64? = { AppModel.freeSpace(at: $0) }
 
     func isTrimming(_ id: LibraryEntry.ID) -> Bool {
         running[id] != nil
@@ -34,10 +37,6 @@ struct EntryTrims {
 
     var busyIDs: Set<LibraryEntry.ID> {
         Set(running.keys).union(swapping.keys)
-    }
-
-    func progress(of id: LibraryEntry.ID) -> Double? {
-        running[id]?.progress
     }
 }
 

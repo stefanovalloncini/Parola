@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import os
 import Testing
 @testable import Parola
 import ParolaCore
@@ -461,5 +462,77 @@ extension TrimEntryTests {
         #expect(model.libraryEntry(id: entry.id)?.trimmed != nil)
         #expect(!undo.canUndo)
         #expect(!undo.canRedo)
+    }
+}
+
+extension TrimEntryTests {
+    @Test("a video entry trims end to end: the open transcript and the player take the trimmed movie, picture and all")
+    func trimsAVideoEntry() async throws {
+        let (model, _) = makeModel("video")
+        let movie = FileManager.default.temporaryDirectory.appendingPathComponent("parola-trim-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: movie) }
+        try await TestVideo.write(TestVideo.Spec(seconds: 10), to: movie)
+        let entry = try await model.library.add(transcript: Self.transcript, audioSource: movie, title: "Video")
+        await model.refreshLibraryAndWait()
+        _ = try await model.openEntry(entry.id)
+        await waitUntil { model.hasVideo }
+
+        let outcome = try await model.trimAudio(of: entry.id, removing: [2..<4])
+
+        #expect(model.transcript?.segments.map(\.id) == [0, 2])
+        #expect(model.sourceFileURL?.lastPathComponent == "audio.mp4")
+        await waitUntil { model.hasVideo }
+        let media = try #require(model.sourceFileURL)
+        let readout = try await TestVideo.read(media)
+        #expect(readout.frames.count == 240)
+        #expect(readout.storedFrames == 240)
+        #expect(abs((outcome.entry.durationSeconds ?? 0) - 8) < 0.05)
+    }
+
+    @Test("the room a trim needs is asked of the library's own disk")
+    func roomOnTheLibraryDisk() async throws {
+        let (model, _) = makeModel("room")
+        let entry = try await seed(model)
+        let asked = OSAllocatedUnfairLock<URL?>(initialState: nil)
+        model.entryTrims.freeSpace = { url in
+            asked.withLock { $0 = url }
+            return 0
+        }
+
+        await #expect(throws: TrimNotDone.self) { try await model.trimAudio(of: entry.id, removing: [2..<4]) }
+
+        #expect(asked.withLock { $0 } == model.library.libraryURL)
+    }
+
+    private func addMovie(_ spec: TestVideo.Spec, named name: String, to model: AppModel) async throws -> LibraryEntry {
+        let movie = FileManager.default.temporaryDirectory.appendingPathComponent("parola-trim-\(UUID().uuidString)-\(name)")
+        defer { try? FileManager.default.removeItem(at: movie) }
+        try await TestVideo.write(spec, to: movie)
+        let entry = try await model.library.add(transcript: Self.transcript, audioSource: movie, title: name)
+        await model.refreshLibraryAndWait()
+        return entry
+    }
+
+    @Test("opening the sheet on a two-track file or a video the trim can't take says why at once, with nothing rendered")
+    func refusesAsTheSheetOpens() async throws {
+        let (model, _) = makeModel("upfront")
+        var twoSounds = TestVideo.Spec(seconds: 10)
+        twoSounds.secondSoundTrack = true
+        var master = TestVideo.Spec(seconds: 10)
+        master.codec = .proRes
+        let doubled = try await addMovie(twoSounds, named: "doubled.mov", to: model)
+        let prores = try await addMovie(master, named: "master.mov", to: model)
+        let fine = try await seed(model)
+
+        let doubledReason = await model.trimSheetRefusal(for: doubled.id)
+        let proresReason = await model.trimSheetRefusal(for: prores.id)
+        let fineReason = await model.trimSheetRefusal(for: fine.id)
+
+        #expect(doubledReason == AppModel.trimFailure(TrimRefusal.severalTracks))
+        #expect(proresReason == AppModel.trimFailure(TrimRefusal.videoCodec))
+        #expect(fineReason == nil)
+        #expect(model.entryTrims.running.isEmpty)
+        let scratch = model.library.libraryURL.appendingPathComponent(LibraryStore.trimFolderName)
+        #expect(!FileManager.default.fileExists(atPath: scratch.path))
     }
 }

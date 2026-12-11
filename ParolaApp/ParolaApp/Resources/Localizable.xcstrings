@@ -64520,6 +64520,151 @@
         }
       }
     },
+    "The original recording (%@) moves to Recently Deleted and stays there for %lld days.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Originalaufnahme (%@) kommt in „Zuletzt gelöscht“ und bleibt dort %lld Tage."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación original (%@) pasa a Eliminado recientemente y se queda ahí %lld días."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'enregistrement original (%@) va dans Suppressions récentes et y reste %lld jours."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione originale (%@) va in Eliminati di recente e resta lì per %lld giorni."
+          }
+        }
+      }
+    },
+    "The picture is encoded again, which can take several minutes for an hour of video.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Bild wird neu codiert, was bei einer Stunde Video mehrere Minuten dauern kann."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La imagen se codifica de nuevo, lo que puede tardar varios minutos por cada hora de vídeo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'image est encodée à nouveau, ce qui peut prendre plusieurs minutes pour une heure de vidéo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le immagini vengono codificate di nuovo: per un'ora di video possono servire diversi minuti."
+          }
+        }
+      }
+    },
+    "Trimming… %@ · about %lld min left": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird gekürzt … %@ · noch etwa %lld Min."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recortando… %@ · quedan unos %lld min"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coupe en cours… %@ · environ %lld min restantes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taglio in corso… %@ · circa %lld min rimanenti"
+          }
+        }
+      }
+    },
+    "Trimming… %@ · less than a minute left": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird gekürzt … %@ · noch weniger als eine Minute"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recortando… %@ · queda menos de un minuto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coupe en cours… %@ · moins d'une minute restante"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taglio in corso… %@ · meno di un minuto"
+          }
+        }
+      }
+    },
+    "Picture at the selected edge": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild an der gewählten Kante"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagen en el borde elegido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image au bord choisi"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Immagine al bordo scelto"
+          }
+        }
+      }
+    },
     "Trimming… %@": {
       "extractionState": "manual",
       "localizations": {

@@ -114,7 +114,7 @@ struct TrimSheetModelTests {
         ]
         let impact = TrimImpact(plan: plan, transcript: transcript, flags: flags)
 
-        #expect(TrimSheetCopy.impact(impact) == "Removes 0:08 of 1:02:13, with 2 lines, 1 flag, and 1 chapter.")
+        #expect(TrimSheetCopy.impact(impact) == "Removes 0:09 of 1:02:13, with 2 lines, 1 flag, and 1 chapter.")
         #expect(TrimSheetCopy.stale(impact.staleParts) == "Kept and marked as written before the trim: summary and chat.")
         let silence = TrimImpact(plan: try #require(TrimPlan(removing: [15..<17], duration: 20, sampleRate: 1_000)), transcript: transcript, flags: [])
         #expect(TrimSheetCopy.impact(silence) == "Removes 0:02 of 0:20.")
@@ -146,6 +146,51 @@ extension TrimSheetModelTests {
                 let translated = AppModel.trimFailure(refusal, bundle: bundle)
                 #expect(translated != english, "\(language) \(refusal)")
             }
+            #expect(TrimSheetCopy.reencoding(bundle: bundle) != TrimSheetCopy.reencoding(), "\(language)")
         }
+    }
+}
+
+extension TrimSheetModelTests {
+    @Test("with a picture, the cuts the sheet shows land where frames start, as the trim will put them")
+    func snapsToFrames() throws {
+        let frames = VideoFrames(timescale: 3_000, starts: (0..<600).map { Int64($0 * 100) }, end: 60_000)
+        var draft = TrimDraft(duration: 20, transcript: Self.transcript, frames: frames)
+        draft.set(.start, to: 1.01, snapping: false)
+        draft.set(.end, to: 15.249, snapping: false)
+        let cut = draft.addCut(around: 7.5)
+        draft.set(.cutFrom(cut), to: 6.51, snapping: false)
+
+        let plan = try #require(draft.plan(sampleRate: 48_000))
+
+        #expect(draft.start == 1.01)
+        #expect(plan.removed.count == 3)
+        for bound in plan.removed.flatMap({ [$0.lowerBound, $0.upperBound] }) where bound > 0 && bound < 20 {
+            let frame = bound * 30
+            #expect(abs(frame - frame.rounded()) < 1e-6)
+        }
+        #expect(abs(plan.removed[0].upperBound - 1.0) < 1e-9)
+        #expect(abs(plan.removed[2].lowerBound - 15.233333333333333) < 1e-9)
+        #expect(plan.removed[2].upperBound == 20)
+    }
+
+    @Test("the original line gives the size for a recording with a picture; the progress line adds the time left after 5 s")
+    func videoLines() {
+        let size = ByteCountFormatter.string(fromByteCount: 2_100_000_000, countStyle: .file)
+        #expect(TrimSheetCopy.original(days: 30, bytes: 2_100_000_000) == "The original recording (\(size)) moves to Recently Deleted and stays there for 30 days.")
+        #expect(TrimSheetCopy.original(days: 30, bytes: nil) == TrimSheetCopy.original(days: 30))
+        #expect(TrimSheetCopy.progress(0.4, elapsed: 4) == TrimSheetCopy.progress(0.4))
+        let percent = AppFormat.percent(0.4)
+        #expect(TrimSheetCopy.progress(0.4, elapsed: 160) == "Trimming… \(percent) · about 4 min left")
+        #expect(TrimSheetCopy.progress(0.4, elapsed: 20) == "Trimming… \(percent) · less than a minute left")
+        #expect(TrimSheetCopy.progress(1, elapsed: 160) == TrimSheetCopy.progress(1))
+    }
+
+    @Test("the impact line rounds to the nearest second, and a cut that rounds to nothing reads as less than a second")
+    func impactRounds() throws {
+        let short = TrimImpact(plan: try #require(TrimPlan(removing: [15..<18.6], duration: 20, sampleRate: 1_000)), transcript: Self.transcript, flags: [])
+        #expect(TrimSheetCopy.impact(short) == "Removes 0:04 of 0:20.")
+        let tiny = TrimImpact(plan: try #require(TrimPlan(removing: [15..<15.3], duration: 20, sampleRate: 1_000)), transcript: Self.transcript, flags: [])
+        #expect(TrimSheetCopy.impact(tiny) == "Removes less than a second of 0:20.")
     }
 }

@@ -144,7 +144,7 @@ extension AppModel {
         do {
             outcome = try await library.trim(
                 id, removing: ranges, stop: stop,
-                hasRoom: { [weak self] bytes in await self?.hasRoom(for: bytes) ?? true },
+                hasRoom: { [weak self] bytes in await self?.libraryHasRoom(for: bytes) ?? true },
                 progress: { [weak self, gate = TrimProgressGate()] fraction in
                     guard gate.passes(fraction) else { return }
                     Task { @MainActor in self?.noteTrimProgress(fraction, of: id) }
@@ -159,6 +159,19 @@ extension AppModel {
         await adoptSwappedContent(outcome.entry, transcript: outcome.transcript, position: position.map(outcome.plan.time(of:)))
         if selectedEntryID == id { registerSwapUndo(of: id, to: .beforeTrim, actionName: Self.trimActionName()) }
         return outcome
+    }
+
+    /// The trim writes into the library, so its room is asked of the library's disk, not the recordings' scratch.
+    func libraryHasRoom(for bytes: Int64) async -> Bool {
+        let probe = entryTrims.freeSpace
+        let url = library.libraryURL
+        guard let free = await Self.freeDiskSpace({ probe(url) }) else { return true }
+        return free - bytes >= Self.meetingFoldMarginBytes
+    }
+
+    nonisolated static func freeSpace(at url: URL) -> Int64? {
+        let values = try? existingAncestor(of: url).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return values?.volumeAvailableCapacityForImportantUsage
     }
 
     private func noteTrimProgress(_ fraction: Double, of id: LibraryEntry.ID) {

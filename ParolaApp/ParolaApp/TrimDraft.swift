@@ -34,9 +34,12 @@ struct TrimDraft: Equatable {
     /// Every timed word, in order; a line without word times counts as one word.
     let words: [Word]
     private let lines: [TranscriptSegment]
+    /// For a recording with a picture: the cuts land where frames start, as the trim will put them.
+    let frames: VideoFrames?
 
-    init(duration: Double, transcript: Transcript?) {
+    init(duration: Double, transcript: Transcript?, frames: VideoFrames? = nil) {
         self.duration = max(0, duration)
+        self.frames = frames
         end = self.duration
         lines = (transcript?.segments ?? []).filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         words = lines.flatMap { line -> [Word] in
@@ -60,7 +63,7 @@ struct TrimDraft: Equatable {
     }
 
     func plan(sampleRate: Double) -> TrimPlan? {
-        TrimPlan(removing: removed, duration: duration, sampleRate: sampleRate)
+        TrimPlan(removing: frames?.snap(removed, length: duration) ?? removed, duration: duration, sampleRate: sampleRate)
     }
 
     /// Something would be cut and at least a second would be left.
@@ -184,8 +187,9 @@ struct TrimDraft: Equatable {
 /// The sheet's lines about what a trim takes with it.
 enum TrimSheetCopy {
     static func impact(_ impact: TrimImpact, bundle: Bundle = .main) -> String {
-        let removed = AppFormat.elapsed(impact.removedSeconds)
-        let total = AppFormat.elapsed(impact.duration)
+        let removed = impact.removedSeconds.rounded() < 1
+            ? String(localized: "less than a second", bundle: bundle) : AppFormat.elapsed(impact.removedSeconds.rounded())
+        let total = AppFormat.elapsed(impact.duration.rounded())
         var items: [String] = []
         if impact.lines > 0 {
             items.append(impact.lines == 1
@@ -225,8 +229,31 @@ enum TrimSheetCopy {
         String(localized: "The original recording moves to Recently Deleted and stays there for \(days) days.", bundle: bundle)
     }
 
+    /// With the size of what moves, for a recording with a picture.
+    static func original(days: Int, bytes: Int64?, bundle: Bundle = .main) -> String {
+        guard let bytes else { return original(days: days, bundle: bundle) }
+        let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        return String(localized: "The original recording (\(size)) moves to Recently Deleted and stays there for \(days) days.", bundle: bundle)
+    }
+
+    static func reencoding(bundle: Bundle = .main) -> String {
+        String(localized: "The picture is encoded again, which can take several minutes for an hour of video.", bundle: bundle)
+    }
+
+    static let timeLeftAfter = 5.0
+
     static func progress(_ fraction: Double, bundle: Bundle = .main) -> String {
         String(localized: "Trimming… \(AppFormat.percent(fraction))", bundle: bundle)
+    }
+
+    /// Once `timeLeftAfter` has gone by, with the time left at the rate so far.
+    static func progress(_ fraction: Double, elapsed: Double, bundle: Bundle = .main) -> String {
+        guard elapsed >= timeLeftAfter, fraction > 0, fraction < 1 else { return progress(fraction, bundle: bundle) }
+        let percent = AppFormat.percent(fraction)
+        let left = elapsed * (1 - fraction) / fraction
+        guard left >= 60 else { return String(localized: "Trimming… \(percent) · less than a minute left", bundle: bundle) }
+        let minutes = Int((left / 60).rounded())
+        return String(localized: "Trimming… \(percent) · about \(minutes) min left", bundle: bundle)
     }
 
     private static func list(_ items: [String], bundle: Bundle) -> String {

@@ -9,7 +9,7 @@ final class TrimPreview {
     static let around = 3.0
 
     private(set) var isPlaying = false
-    @ObservationIgnored private let player = AVPlayer()
+    @ObservationIgnored let player = AVPlayer()
     @ObservationIgnored private var built: (media: URL, kept: [Range<Double>])?
     @ObservationIgnored private var boundary: Any?
     @ObservationIgnored private var building: Task<Void, Never>?
@@ -33,6 +33,22 @@ final class TrimPreview {
             }
             player.play()
             isPlaying = true
+        }
+    }
+
+    /// Shows the trimmed recording at `time`, paused, for the picture of a recording that has one.
+    func cue(media: URL, kept: [Range<Double>], at time: Double) {
+        guard !isPlaying else { return }
+        building?.cancel()
+        building = Task { [weak self] in
+            guard let self else { return }
+            if built?.media != media || built?.kept != kept {
+                guard let item = await Self.item(media: media, kept: kept), !Task.isCancelled else { return }
+                player.replaceCurrentItem(with: item)
+                built = (media, kept)
+            }
+            guard !Task.isCancelled else { return }
+            _ = await player.seek(to: Self.time(max(0, time)), toleranceBefore: .zero, toleranceAfter: .zero)
         }
     }
 
