@@ -1,4 +1,5 @@
 import Foundation
+import os
 import ParolaCore
 
 /// The trims and restores running now, by entry, and what the app keeps around them.
@@ -37,6 +38,19 @@ struct EntryTrims {
 
     func progress(of id: LibraryEntry.ID) -> Double? {
         running[id]?.progress
+    }
+}
+
+/// Lets a trim's progress through once it moved at least a percent since the last one let through, and the end once.
+final class TrimProgressGate: Sendable {
+    private let last = OSAllocatedUnfairLock(initialState: 0.0)
+
+    func passes(_ fraction: Double) -> Bool {
+        last.withLock { last in
+            guard fraction - last >= 0.01 || (fraction >= 1 && last < 1) else { return false }
+            last = fraction
+            return true
+        }
     }
 }
 

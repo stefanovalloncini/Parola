@@ -130,7 +130,8 @@ extension AppModel {
             outcome = try await library.trim(
                 id, removing: ranges, stop: stop,
                 hasRoom: { [weak self] bytes in await self?.hasRoom(for: bytes) ?? true },
-                progress: { [weak self] fraction in
+                progress: { [weak self, gate = TrimProgressGate()] fraction in
+                    guard gate.passes(fraction) else { return }
                     Task { @MainActor in self?.noteTrimProgress(fraction, of: id) }
                 }
             )
@@ -146,7 +147,7 @@ extension AppModel {
     }
 
     private func noteTrimProgress(_ fraction: Double, of id: LibraryEntry.ID) {
-        guard let running = entryTrims.running[id], fraction - running.progress >= 0.01 || fraction >= 1 else { return }
+        guard entryTrims.running[id] != nil else { return }
         entryTrims.running[id]?.progress = min(1, fraction)
     }
 

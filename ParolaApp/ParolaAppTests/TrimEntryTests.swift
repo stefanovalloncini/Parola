@@ -379,3 +379,12 @@ extension TrimEntryTests {
         #expect(undo.undoActionName == AppModel.trimActionName())
     }
 }
+
+extension TrimEntryTests {
+    @Test("progress goes to the main actor only when it moved a percent, and once at the end")
+    func progressIsThrottledBeforeTheHop() {
+        let gate = TrimProgressGate()
+        let passed = [0.001, 0.004, 0.011, 0.015, 0.5, 0.505, 0.999, 1, 1].filter(gate.passes)
+        #expect(passed == [0.011, 0.5, 0.999, 1])
+    }
+}
