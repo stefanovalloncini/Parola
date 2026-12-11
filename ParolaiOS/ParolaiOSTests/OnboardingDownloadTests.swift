@@ -42,6 +42,26 @@ struct OnboardingDownloadTests {
         #expect(download.card(for: tiny) == .ready)
     }
 
+    @Test("a second run or a decline for the model already downloading leaves its card to the first")
+    func repeatKeepsTheRunningDownload() async throws {
+        let hold = Hold()
+        var fetches = 0
+        let download = FirstRunDownload(fetch: { _, progress in
+            fetches += 1
+            progress(0.3)
+            await hold.wait()
+        }, isInstalled: { _ in false })
+        let first = Task { await download.run(tiny) }
+        try await pollUntil { download.phase == .downloading(0.3) }
+        await download.run(tiny)
+        download.decline(tiny)
+        #expect(fetches == 1)
+        #expect(download.card(for: tiny) == .downloading(0.3))
+        hold.release()
+        await first.value
+        #expect(download.card(for: tiny) == .ready)
+    }
+
     @Test("progress that lands after the download ended leaves it ready")
     func lateProgressKeepsReady() async throws {
         let download = FirstRunDownload(fetch: { _, progress in

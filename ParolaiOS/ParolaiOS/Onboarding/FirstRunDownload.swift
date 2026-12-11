@@ -30,6 +30,7 @@ final class FirstRunDownload {
     }
 
     func run(_ id: String) async {
+        guard !isDownloading(id) else { return }
         ticket &+= 1
         let current = ticket
         modelID = id
@@ -49,6 +50,7 @@ final class FirstRunDownload {
     }
 
     func decline(_ id: String) {
+        guard !isDownloading(id) else { return }
         ticket &+= 1
         modelID = id
         phase = .declined
@@ -66,6 +68,12 @@ final class FirstRunDownload {
         self.phase = phase
     }
     #endif
+
+    /// A second Continue or Try Again for the model already on its way waits in the store's queue and hears no progress, so the running one keeps the card.
+    private func isDownloading(_ id: String) -> Bool {
+        guard modelID == id, case .downloading = phase else { return false }
+        return true
+    }
 
     private func advance(to fraction: Double, ticket: Int) {
         guard ticket == self.ticket, case .downloading = phase else { return }
