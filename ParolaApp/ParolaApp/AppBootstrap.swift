@@ -29,6 +29,8 @@ struct AppBootstrap: @unchecked Sendable {
     let linkToolsFolder: LinkToolsFolder
     /// A sandbox that acts like a Mac without Homebrew, and still checks for tool updates the way a launch does.
     let parolaOnlyLinkTools: Bool
+    /// Tests only: stands in for looking for yt-dlp in the real places.
+    let ytDlpStandIn: (@MainActor () -> String?)?
     /// Test mode only: stands in for the free bytes on the models folder's disk.
     let freeSpace: Int64?
     /// Test mode only: stands in for the Mac's memory.
@@ -58,6 +60,7 @@ struct AppBootstrap: @unchecked Sendable {
         linkFetcher: (any LinkFetcher)? = nil,
         linkToolsFolder: LinkToolsFolder = .standard,
         parolaOnlyLinkTools: Bool = false,
+        ytDlpStandIn: (@MainActor () -> String?)? = nil,
         freeSpace: Int64? = nil,
         physicalMemory: UInt64? = nil,
         keyboardLanguage: String? = nil,
@@ -81,6 +84,7 @@ struct AppBootstrap: @unchecked Sendable {
         self.linkFetcher = linkFetcher
         self.linkToolsFolder = linkToolsFolder
         self.parolaOnlyLinkTools = parolaOnlyLinkTools
+        self.ytDlpStandIn = ytDlpStandIn
         self.freeSpace = freeSpace
         self.physicalMemory = physicalMemory
         self.keyboardLanguage = keyboardLanguage

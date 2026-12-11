@@ -8,10 +8,10 @@ import ParolaTestSupport
 @MainActor
 @Suite("Settings copy: one name and one home per setting", .serialized)
 struct SettingsCopyTests {
-    private func makeModel(_ label: String) -> AppModel {
+    private func makeModel(_ label: String, ytDlp: (@MainActor () -> String?)? = nil) -> AppModel {
         AppModel(bootstrap: AppBootstrap(
             mode: .test, library: makeTempLibraryURL(label), defaultsOverride: temporaryDefaults(),
-            sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock()
+            sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock(), ytDlpStandIn: ytDlp
         ))
     }
 
@@ -260,8 +260,7 @@ struct SettingsCopyTests {
         #expect(SettingsRoute.integrations.summary == "The tools Parola uses to download the audio of a link.")
         #expect(SettingsPaneScope.integrations.localizedLabel == "Links")
 
-        let model = makeModel("settings-copy-links")
-        model.ytDlpLocator = { nil }
+        let model = makeModel("settings-copy-links", ytDlp: { nil })
         model.refreshYtDlpAvailability()
         let buttons = elements(IntegrationsPane(), model: model)
             .filter { $0.role == NSAccessibility.Role.button.rawValue }

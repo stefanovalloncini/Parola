@@ -3403,6 +3403,7 @@ final class AppModel {
             ? YtDlpLocator.parolaOnly(folder: bootstrap.linkToolsFolder)
             : YtDlpLocator(folder: bootstrap.linkToolsFolder)
         self.linkToolLocator = linkToolLocator
+        self.ytDlpLocator = bootstrap.ytDlpStandIn
         self.linkFetcher = bootstrap.linkFetcher ?? WebLinkFetcher(features: resolvedFeatures, locator: linkToolLocator)
         self.mode = bootstrap.mode
         self.clock = bootstrap.clock
@@ -3585,7 +3586,8 @@ final class AppModel {
         filePicker: FilePicker = SystemFilePicker(),
         libraryURL: URL? = nil,
         features: Set<ParolaFeature>? = nil,
-        apiKeyStore: (any APIKeyStore)? = nil
+        apiKeyStore: (any APIKeyStore)? = nil,
+        ytDlpStandIn: (@MainActor () -> String?)? = nil
     ) {
         let sideEffects: Set<BootstrapSideEffect> = skipBootstrap ? [] : BootstrapSideEffect.all
         let bootstrap = AppBootstrap(
@@ -3600,7 +3602,8 @@ final class AppModel {
             deliverySecrets: skipBootstrap ? InMemorySecretStore() : nil,
             linkToolsFolder: skipBootstrap
                 ? LinkToolsFolder(root: URL.temporaryDirectory.appending(path: "parola-tools-\(UUID().uuidString)", directoryHint: .isDirectory))
-                : .standard
+                : .standard,
+            ytDlpStandIn: ytDlpStandIn
         )
         self.init(bootstrap: bootstrap)
     }
@@ -4533,7 +4536,7 @@ final class AppModel {
     @ObservationIgnored var ytDlpUpdateTask: Task<Void, Never>?
     @ObservationIgnored var ytDlpUpdateDeadline: Duration = YtDlpInstaller.upgradeDeadline
     /// A test's stand-in for finding yt-dlp; nil looks in the real places.
-    @ObservationIgnored var ytDlpLocator: (() -> String?)?
+    @ObservationIgnored var ytDlpLocator: (@MainActor () -> String?)?
     @ObservationIgnored var linkToolsFolder: LinkToolsFolder = .standard
     @ObservationIgnored var linkToolLocator = YtDlpLocator.standard
     @ObservationIgnored var linkToolsNetwork: @Sendable (_ allowsCostlyNetwork: Bool) -> any LinkToolsNetwork = {

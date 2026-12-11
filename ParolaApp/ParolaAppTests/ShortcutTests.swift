@@ -146,7 +146,7 @@ struct ShortcutButtonsTests {
 @MainActor
 @Suite("Link in the search field", .serialized)
 struct SearchLinkTests {
-    private func makeModel(fetcher: (any LinkFetcher)? = nil) -> AppModel {
+    private func makeModel(fetcher: (any LinkFetcher)? = nil, ytDlp: (@MainActor () -> String?)? = nil) -> AppModel {
         AppModel(bootstrap: AppBootstrap(
             mode: .test,
             library: makeTempLibraryURL("search-link"),
@@ -154,7 +154,8 @@ struct SearchLinkTests {
             sideEffects: [],
             filePicker: TestFilePicker(),
             clock: ContinuousClock(),
-            linkFetcher: fetcher
+            linkFetcher: fetcher,
+            ytDlpStandIn: ytDlp
         ))
     }
 
@@ -200,10 +201,9 @@ struct SearchLinkTests {
             let gate = FetchGate()
             defer { Task { await gate.open() } }
             let fetcher = ScriptedLinkFetcher(fixture: fixture, gate: gate)
-            let model = makeModel(fetcher: fetcher)
+            let model = makeModel(fetcher: fetcher, ytDlp: { "/usr/bin/true" })
 
             model.search("https://youtu.be/dQw4w9WgXcQ")
-            model.ytDlpLocator = { "/usr/bin/true" }
             model.submitSearchLink(on: .transcript)
 
             await waitUntil { fetcher.fetches == 1 }
@@ -224,14 +224,14 @@ struct SearchLinkTests {
     @Test("Return in another page's search leaves the link alone, and with yt-dlp missing starts nothing and keeps the field")
     func returnGuards() {
         let fetcher = ScriptedLinkFetcher(fixture: URL(fileURLWithPath: "/dev/null"))
-        let model = makeModel(fetcher: fetcher)
-        model.ytDlpLocator = { "/usr/bin/true" }
+        let ytDlp = YtDlpPathBox("/usr/bin/true")
+        let model = makeModel(fetcher: fetcher, ytDlp: { ytDlp.path })
         model.search("https://youtu.be/dQw4w9WgXcQ")
 
         model.submitSearchLink(on: .batch)
         #expect(fetcher.fetches == 0 && model.searchLink != nil, "a Batch filter's Return is not the Library's link")
 
-        model.ytDlpLocator = { nil }
+        ytDlp.path = nil
         model.submitSearchLink(on: .transcript)
         #expect(fetcher.fetches == 0 && model.searchQuery == "https://youtu.be/dQw4w9WgXcQ" && model.phase == .idle)
     }
@@ -270,8 +270,7 @@ struct SearchLinkTests {
             let gate = FetchGate()
             defer { Task { await gate.open() } }
             let fetcher = ScriptedLinkFetcher(fixture: fixture, gate: gate)
-            let model = makeModel(fetcher: fetcher)
-            model.ytDlpLocator = { "/usr/bin/true" }
+            let model = makeModel(fetcher: fetcher, ytDlp: { "/usr/bin/true" })
             let known = try await model.library.add(
                 transcript: Transcript(
                     segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "known")], language: "en", modelName: "tiny",
@@ -297,6 +296,15 @@ struct SearchLinkTests {
             }
             await gate.open()
         }
+    }
+}
+
+@MainActor
+private final class YtDlpPathBox {
+    var path: String?
+
+    init(_ path: String?) {
+        self.path = path
     }
 }
 

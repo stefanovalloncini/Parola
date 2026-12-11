@@ -16,8 +16,8 @@ struct SheetKeysTests {
         var duplicated = 0
     }
 
-    private func makeModel(_ label: String) -> AppModel {
-        AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label))
+    private func makeModel(_ label: String, ytDlp: (@MainActor () -> String?)? = nil) -> AppModel {
+        AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label), ytDlpStandIn: ytDlp)
     }
 
     private func host(_ view: some View, model: AppModel, width: CGFloat = 480, height: CGFloat = 640) -> HostedWindow {
@@ -159,11 +159,10 @@ struct SheetKeysTests {
 
     @Test("⎋ closes Burn, Speakers, Transcribe Link and Segment note through their Cancel")
     func cancelSheetsEscape() {
-        let model = makeModel("sheet-keys-cancel")
+        let model = makeModel("sheet-keys-cancel", ytDlp: { "/opt/homebrew/bin/yt-dlp" })
         let segment = TranscriptSegment(id: 0, start: 0, end: 1, text: "Hello.", speaker: "Ada")
         let transcript = Transcript(segments: [segment], language: "en", modelName: "stub")
         model.transcript = transcript
-        model.ytDlpLocator = { "/opt/homebrew/bin/yt-dlp" }
         let burn = host(BurnStyleSheet(), model: model)
         let burnEscape = burn.press(.escape)
         #expect(burnEscape, "Burn")

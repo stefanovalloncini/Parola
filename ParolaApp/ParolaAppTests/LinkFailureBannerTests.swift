@@ -61,8 +61,10 @@ extension TranscriberMockSuites {
     struct LinkFailureBannerTests {
         private static let link = "https://www.youtube.com/watch?v=9XUo28kxQt4&t=41s"
 
-        private func makeModel(failing failure: LinkDownloadFailure = staleRefusal) -> AppModel {
-            let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("link-failure"))
+        private func makeModel(failing failure: LinkDownloadFailure = staleRefusal, ytDlp: (@MainActor () -> String?)? = nil) -> AppModel {
+            let model = AppModel(
+                skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("link-failure"), ytDlpStandIn: ytDlp
+            )
             model.linkFetcher = FixtureLinkFetcher(failure: failure)
             return model
         }
@@ -116,11 +118,10 @@ extension TranscriberMockSuites {
                 try? FileManager.default.removeItem(at: brew)
                 try? FileManager.default.removeItem(at: ytDlp)
             }
-            let model = makeModel()
+            let model = makeModel(ytDlp: { ytDlp.path })
             model.transcribeYouTube(urlString: Self.link)
             await waitUntil { model.phase == .failed(message: staleRefusalMessage) }
             model.ytDlpPath = ytDlp.path
-            model.ytDlpLocator = { ytDlp.path }
             model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
             #expect(model.ytDlpUpdateOffer == .update)
 
@@ -143,11 +144,10 @@ extension TranscriberMockSuites {
                 try? FileManager.default.removeItem(at: brew)
                 try? FileManager.default.removeItem(at: ytDlp)
             }
-            let model = makeModel()
+            let model = makeModel(ytDlp: { ytDlp.path })
             model.transcribeYouTube(urlString: Self.link)
             await waitUntil { model.phase == .failed(message: staleRefusalMessage) }
             model.ytDlpPath = ytDlp.path
-            model.ytDlpLocator = { ytDlp.path }
             model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
             model.updateYtDlpViaBrew()
             let update = try #require(model.ytDlpUpdateTask)

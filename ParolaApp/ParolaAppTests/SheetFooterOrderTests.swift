@@ -10,14 +10,15 @@ import ParolaTestSupport
 @MainActor
 @Suite("Sheet footer order", .serialized)
 struct SheetFooterOrderTests {
-    private func makeModel(_ label: String) -> AppModel {
-        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label))
+    private func makeModel(_ label: String, ytDlp: @escaping @MainActor () -> String? = { "/opt/homebrew/bin/yt-dlp" }) -> AppModel {
+        let model = AppModel(
+            skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label), ytDlpStandIn: ytDlp
+        )
         model.transcript = Transcript(
             segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "Hello.", speaker: "Ada")],
             language: "en",
             modelName: "stub"
         )
-        model.ytDlpLocator = { "/opt/homebrew/bin/yt-dlp" }
         return model
     }
 
@@ -77,8 +78,7 @@ struct SheetFooterOrderTests {
     @Test("Transcribe Link's buttons show whole, with or without the setup card above them", arguments: [true, false])
     func linkFits(_ installed: Bool) throws {
         let locale = Locale(identifier: "it_IT")
-        let model = makeModel("footer-order-link-fit")
-        model.ytDlpLocator = { installed ? "/usr/bin/true" : nil }
+        let model = makeModel("footer-order-link-fit", ytDlp: { installed ? "/usr/bin/true" : nil })
         let buttons: [(leaf: String, title: LocalizedStringKey, primary: Bool)] = [
             ("YouTube.Button.UseCaptions", "Use Captions", false),
             ("YouTube.Button.Cancel", "Cancel", false),
