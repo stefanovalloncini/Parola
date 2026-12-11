@@ -19087,7 +19087,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wird im Hintergrund geladen."
+            "value": "Wird im Hintergrund heruntergeladen."
           }
         },
         "en": {
@@ -19122,7 +19122,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geladen und bereit."
+            "value": "Heruntergeladen und bereit."
           }
         },
         "en": {
@@ -19157,7 +19157,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wird bei der ersten Aufnahme oder Transkription geladen. Bei einer eingeschränkten Verbindung fragt Parola vorher."
+            "value": "Wird bei der ersten Aufnahme oder Transkription heruntergeladen. Bei einer eingeschränkten Verbindung fragt Parola vorher."
           }
         },
         "en": {
