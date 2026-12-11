@@ -89,6 +89,12 @@ public enum VideoTrim {
         return nil
     }
 
+    /// A file macOS can't open at all: a video in a container outside the list is named for its kind, anything else is unreadable.
+    static func unopenableRefusal(fileExtension: String) -> TrimRefusal {
+        let name = fileExtension.lowercased()
+        return containers[name] == nil && FolderWatcher.videoExtensions.contains(name) ? .videoContainer : .unreadable
+    }
+
     /// What a trim of the picture needs, or the first rule it breaks; a track or format that won't load is refused, not taken for no picture.
     static func check(
         _ media: URL, asset: AVURLAsset, video: AVAssetTrack, sound: AVAssetTrack,

@@ -212,7 +212,7 @@ public enum AudioTrim {
             muxed = try await asset.loadTracks(withMediaType: .muxed)
             audio = try await asset.loadTracks(withMediaType: .audio)
         } catch {
-            throw TrimRefusal.unreadable
+            throw VideoTrim.unopenableRefusal(fileExtension: media.pathExtension)
         }
         guard muxed.isEmpty, audio.count == 1, let sound = audio.first else { throw TrimRefusal.severalTracks }
         guard let picture = video.first else { return nil }

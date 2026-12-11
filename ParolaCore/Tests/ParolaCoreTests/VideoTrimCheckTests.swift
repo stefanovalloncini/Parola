@@ -91,6 +91,26 @@ struct VideoTrimCheckTests {
         await #expect(throws: TrimRefusal.videoContainer) { _ = try await check(url, seconds: 1) }
     }
 
+    @Test("a video macOS can't open is refused for its kind of file, before its sound is read")
+    func refusesUnopenableVideoContainers() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["clip.mkv", "clip.webm", "clip.avi", "clip.wmv"] {
+            let url = folder.appendingPathComponent(name)
+            try Data([0x1A, 0x45, 0xDF, 0xA3, 0x01, 0x02, 0x03, 0x04]).write(to: url)
+            await #expect(throws: TrimRefusal.videoContainer, "\(name)") { _ = try await check(url, seconds: 1) }
+        }
+    }
+
+    @Test("a file macOS can't open that is not a video, or is in a trimmable container, is refused as unreadable")
+    func refusesUnopenableFilesAsUnreadable() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["broken.mov", "broken.mp4", "broken.m4a", "broken.wav", "broken.ogg"] {
+            let url = folder.appendingPathComponent(name)
+            try Data([0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07]).write(to: url)
+            await #expect(throws: TrimRefusal.unreadable, "\(name)") { _ = try await check(url, seconds: 1) }
+        }
+    }
+
     @Test("two picture tracks are refused")
     func refusesTwoPictures() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
