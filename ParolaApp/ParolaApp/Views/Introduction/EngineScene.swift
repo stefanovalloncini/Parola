@@ -24,7 +24,7 @@ struct EngineScene: View {
                 ForEach(choices) { variant in
                     EngineCard(
                         variant: variant,
-                        isSelected: model.introduction.ringedEngineID(current: model.selectedModel) == variant.id,
+                        isSelected: model.introduction.ringedEngineID(current: model.settings.selectedModel) == variant.id,
                         isRecommended: Self.isRecommended(variant),
                         isInstalled: model.isModelInstalled(variant.id),
                         downloadProgress: downloadProgress(for: variant.id),

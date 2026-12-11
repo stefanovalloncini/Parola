@@ -53,7 +53,7 @@ extension AppModel {
 
     /// Transcribes the loaded entry's audio for the first time, with the selected model and language.
     func transcribeLoadedEntry() {
-        retranscribeCurrentEntry(model: selectedModel, language: selectedLanguage)
+        retranscribeCurrentEntry(model: settings.selectedModel, language: settings.selectedLanguage)
     }
 
     /// The pick the Not Transcribed page holds for the open entry; one made on another entry is forgotten.
@@ -64,12 +64,12 @@ extension AppModel {
 
     /// The model the Not Transcribed page's Transcribe will run.
     var firstTranscribeModel: String {
-        openEntryPick?.modelName ?? selectedModel
+        openEntryPick?.modelName ?? settings.selectedModel
     }
 
     /// nil is Auto, the same thing it means in the language picker.
     var firstTranscribeLanguage: String? {
-        guard let language = openEntryPick?.language else { return selectedLanguage }
+        guard let language = openEntryPick?.language else { return settings.selectedLanguage }
         return language.isEmpty ? nil : language
     }
 
@@ -122,7 +122,7 @@ extension AppModel {
     /// The model a re-run keeps: the entry's own, or the selected one when that one is gone.
     func transcribeAgainModel(among variants: [ModelVariant]) -> String {
         let current = transcript?.modelName ?? ""
-        return variants.contains { $0.id == current } ? current : selectedModel
+        return variants.contains { $0.id == current } ? current : settings.selectedModel
     }
 
     /// What that model can transcribe, so the language menus can shut the codes it would refuse: the engine's own scope, as the intake picker reads it.

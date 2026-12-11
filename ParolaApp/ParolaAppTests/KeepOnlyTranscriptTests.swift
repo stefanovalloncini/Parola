@@ -830,7 +830,7 @@ extension TranscriberMockSuites {
             model.cardMetadataOperation = { _ in nil }
             model.settings.playSoundWhenFinished = false
             await model.pinModel("openai_whisper-tiny")
-            model.translate = translating
+            model.settings.translate = translating
             model.settings.removesTranscribedAudio = true
             return model
         }

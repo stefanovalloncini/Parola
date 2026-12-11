@@ -14,7 +14,7 @@ struct ContinuousTranscriptView: View {
     @State private var visible = VisibleTargets()
 
     var body: some View {
-        let sideBySide = model.translationSideBySide && host.transcript?.translation != nil
+        let sideBySide = model.settings.translationSideBySide && host.transcript?.translation != nil
         let layout = readingWidth.layout(step: textStep, sideBySide: sideBySide)
         ScrollViewReader { proxy in
             ScrollView {
@@ -192,7 +192,7 @@ struct ContinuousChunks: View {
         .onChange(of: model.themeRevision) { _, _ in rebuildChunks(force: true) }
         .onChange(of: textStep) { _, _ in keepPlace() }
         .onChange(of: contrast) { _, _ in applyReadingHighlight() }
-        .onChange(of: model.translationSideBySide) { _, _ in applyReadingHighlight() }
+        .onChange(of: model.settings.translationSideBySide) { _, _ in applyReadingHighlight() }
         .background {
             ChunkFollower(
                 host: host,
@@ -563,7 +563,7 @@ struct ContinuousChunks: View {
             ? ReadingPlacement()
             : Self.readingPlacement(
                 for: model.readingHighlights(), in: updated, chunkIndexBySegment: chunkIndexBySegment,
-                sideBySide: model.translationSideBySide
+                sideBySide: model.settings.translationSideBySide
             )
         let wash = ReadingHighlightStyle.wash(increasedContrast: contrast == .increased)
         for painted in placement.painted {

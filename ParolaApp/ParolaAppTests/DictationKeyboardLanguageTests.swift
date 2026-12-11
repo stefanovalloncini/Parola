@@ -32,7 +32,7 @@ struct DictationKeyboardLanguageTests {
 
     private func model(defaults language: String?, keyboard: String?, matches: Bool) -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("keyboard-language"))
-        model.selectedLanguage = language
+        model.settings.selectedLanguage = language
         model.dictationMatchesKeyboardLanguage = matches
         model.keyboardLanguageReader = { keyboard }
         return model

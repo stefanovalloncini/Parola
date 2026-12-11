@@ -24,7 +24,7 @@ extension TranscriberMockSuites {
                 libraryURL: library,
                 features: Set(ParolaFeature.allCases)
             )
-            model.selectedModel = Self.appleSpeech
+            model.settings.selectedModel = Self.appleSpeech
             model.cardMetadataOperation = { _ in nil }
             model.sweptFolders = { [] }
             return model

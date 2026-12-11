@@ -108,14 +108,14 @@ struct ExpectedSpeakersTests {
     func defaultsToAuto() {
         let model = makeModel(temporaryDefaults())
 
-        #expect(model.expectedSpeakersRaw == 0)
+        #expect(model.settings.expectedSpeakersRaw == 0)
         #expect(model.currentOptions.expectedSpeakers == nil)
     }
 
     @Test("a positive count threads into the transcription options")
     func countThreadsIntoOptions() {
         let model = makeModel(temporaryDefaults())
-        model.expectedSpeakersRaw = 3
+        model.settings.expectedSpeakersRaw = 3
 
         #expect(model.currentOptions.expectedSpeakers == 3)
     }
@@ -124,16 +124,16 @@ struct ExpectedSpeakersTests {
     func persistsAndReloads() {
         let defaults = temporaryDefaults()
         let first = makeModel(defaults)
-        first.expectedSpeakersRaw = 4
+        first.settings.expectedSpeakersRaw = 4
 
         #expect(defaults.integer(forKey: "expectedSpeakersRaw") == 4)
 
         let second = makeModel(defaults)
-        #expect(second.expectedSpeakersRaw == 4)
+        #expect(second.settings.expectedSpeakersRaw == 4)
 
         defaults.set(5, forKey: "expectedSpeakersRaw")
         second.reloadSettings()
-        #expect(second.expectedSpeakersRaw == 5)
+        #expect(second.settings.expectedSpeakersRaw == 5)
     }
 
     @Test("the key belongs to the transcription defaults settings scope")

@@ -587,10 +587,10 @@ struct DictationReloadTests {
     @Test("a press records the model it used, so turning dictation off unloads that one")
     func pressRecordsTheModel() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("pressed"))
-        model.selectedModel = "openai_whisper-tiny"
+        model.settings.selectedModel = "openai_whisper-tiny"
 
         _ = model.pressedPipelineConfiguration()
-        model.selectedModel = "openai_whisper-base"
+        model.settings.selectedModel = "openai_whisper-base"
 
         #expect(model.lastDictationModel == "openai_whisper-tiny")
     }

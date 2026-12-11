@@ -99,7 +99,7 @@ extension AppModel {
     /// The language the text step will use for `app`: a site's or app's rule, else the dictation language. Nil on auto-detect.
     func dictationTextLanguage(for app: DictationMenuApp?) -> String? {
         let resolved = DictationWorkflowMap.resolve(in: dictationWorkflows(), bundleID: app?.bundleID, url: app?.url)
-        return resolved.language ?? selectedLanguage
+        return resolved.language ?? settings.selectedLanguage
     }
 
     /// Spoken punctuation as it runs for `app`'s style: the switch once flipped, else on only with a clean-up.
@@ -112,7 +112,7 @@ extension AppModel {
         let styleID = dictationStyleID(for: app)
         let residency = modelResidency
         let model = ModelCatalog.dictationModel(
-            picked: dictationPickedModel, language: selectedLanguage, isInstalled: { residency.isInstalled($0) }
+            picked: dictationPickedModel, language: settings.selectedLanguage, isInstalled: { residency.isInstalled($0) }
         ).model
         let cleanupLine: String
         if styleID == DictationModePreset.voiceID {

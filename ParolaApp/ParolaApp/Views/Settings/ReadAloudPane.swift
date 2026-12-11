@@ -109,7 +109,7 @@ struct ReadAloudPane: View {
     }
 
     private var languages: [String] {
-        let translations = [model.transcript?.translation?.targetLanguage].compactMap { $0 } + (model.translate ? ["en"] : [])
+        let translations = [model.transcript?.translation?.targetLanguage].compactMap { $0 } + (model.settings.translate ? ["en"] : [])
         return ReadAloudVoices.rows(
             known: model.knownLanguages(in: nil),
             saved: Array(model.settings.readAloudVoices.keys),

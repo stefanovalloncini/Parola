@@ -21,12 +21,12 @@ struct WhisperDecodingSettingsTests {
         let model = makeModel(defaults, "whisper-decoding")
         #expect(decoding(model) == .standard)
 
-        model.whisperChunksAtPauses = false
+        model.settings.whisperChunksAtPauses = false
         #expect(!decoding(model).chunksAtPauses)
         #expect(!decoding(model, source: .microphone).chunksAtPauses)
 
-        model.whisperTemperature = 0.4
-        model.whisperSamplingCandidates = 2
+        model.settings.whisperTemperature = 0.4
+        model.settings.whisperSamplingCandidates = 2
         #expect(decoding(model) == WhisperDecoding(chunksAtPauses: false, temperature: 0.4, samplingCandidates: 2))
 
         let relaunched = makeModel(defaults, "whisper-decoding-again")

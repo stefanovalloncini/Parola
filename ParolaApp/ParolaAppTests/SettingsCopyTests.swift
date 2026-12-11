@@ -61,7 +61,7 @@ struct SettingsCopyTests {
     @Test("the speaker switch is Detect speakers on the Library page and in its warning, and the Speakers sheet points at Detect Speakers Again")
     func detectSpeakersEverywhere() throws {
         let model = makeModel("settings-copy-detect-speakers")
-        model.diarize = true
+        model.settings.diarize = true
         let intake = words(IntakeSettingsPopover(), model: model)
         #expect(intake.contains("Detect speakers"), "\(intake)")
         #expect(!intake.contains { $0.localizedCaseInsensitiveContains("identify speakers") || $0.contains("diariz") }, "\(intake)")
@@ -70,7 +70,7 @@ struct SettingsCopyTests {
         let hint = "This transcript has no speakers. Choose Transcript ▸ Detect Speakers Again to find them."
         #expect(sheet.contains(hint), "\(sheet)")
 
-        model.selectedModel = "apple-speech-analyzer"
+        model.settings.selectedModel = "apple-speech-analyzer"
         let warning = try #require(model.diarizeMismatchWarning)
         #expect(warning.hasSuffix(" can't detect speakers, so speaker detection is skipped."), "\(warning)")
         let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
@@ -83,7 +83,7 @@ struct SettingsCopyTests {
     func captionsAvailability() {
         let model = makeModel("settings-copy-captions-availability")
         for id in ["openai_whisper-tiny", "nvidia_parakeet-tdt-0.6b-v2", "nvidia_parakeet-tdt-0.6b-v3", "apple-speech-analyzer"] {
-            model.selectedModel = id
+            model.settings.selectedModel = id
             #expect(model.liveCaptionsUnavailableReason == nil, "\(id)")
         }
     }
@@ -91,12 +91,12 @@ struct SettingsCopyTests {
     @Test("English-only Parakeet v2 is unavailable for captions in another language, with the translated language advice")
     func captionsLanguageAdvice() throws {
         let model = makeModel("settings-copy-captions-language")
-        model.selectedLanguage = "it"
-        model.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
+        model.settings.selectedLanguage = "it"
+        model.settings.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
         let reason = try #require(model.liveCaptionsUnavailableReason)
         #expect(reason == model.languageMismatchWarning)
         for id in ["nvidia_parakeet-tdt-0.6b-v3", "openai_whisper-tiny"] {
-            model.selectedModel = id
+            model.settings.selectedModel = id
             #expect(model.liveCaptionsUnavailableReason == nil, "\(id)")
         }
         let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
@@ -110,8 +110,8 @@ struct SettingsCopyTests {
     @Test("the Translation pane's model warning has its Italian")
     func modelWarningsAreTranslated() throws {
         let model = makeModel("settings-copy-model-warnings")
-        model.selectedModel = "apple-speech-analyzer"
-        model.translate = true
+        model.settings.selectedModel = "apple-speech-analyzer"
+        model.settings.translate = true
         let translate = try #require(model.translateMismatchWarning)
         #expect(translate.hasSuffix(" can't translate, so transcriptions stay in the source language."), "\(translate)")
         let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))

@@ -11,7 +11,7 @@ struct DictationVocabularyTests {
     private func makeModel(_ dictationModel: String) -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-vocabulary"))
         model.dictationModelRaw = dictationModel
-        model.initialPrompt = "Marco"
+        model.settings.initialPrompt = "Marco"
         model.wordRules = [
             FindReplaceRule(find: "q three", replace: "Q3", wholeWord: true, appliesTo: .dictation),
             FindReplaceRule(find: "off", replace: "Gone", enabled: false, appliesTo: .dictation),

@@ -25,7 +25,7 @@ struct ReloadSettingsTests {
 
         #expect(model.useStreaming == false)
         #expect(model.settings.appTheme == "dark")
-        #expect(model.diarize == true)
+        #expect(model.settings.diarize == true)
     }
 
     @Test("the serif transcript switch defaults off, follows an import and falls back on a reset")
@@ -108,8 +108,8 @@ struct ReloadSettingsTests {
         model.reloadSettings()
         await model.awaitModelListRefresh()
 
-        #expect(model.selectedModel != "totally-uninstalled-model")
-        #expect(model.availableModels.contains { $0.name == model.selectedModel })
+        #expect(model.settings.selectedModel != "totally-uninstalled-model")
+        #expect(model.availableModels.contains { $0.name == model.settings.selectedModel })
     }
 
     @Test("the model list lands even when the first scan has to go to disk")
@@ -128,8 +128,8 @@ struct ReloadSettingsTests {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
         #expect(model.settings.generatesCardMetadata == true)
-        #expect(model.wordTimestamps == false)
-        #expect(model.translate == false)
+        #expect(model.settings.wordTimestamps == false)
+        #expect(model.settings.translate == false)
 
         defaults.set(false, forKey: "generateCardMetadata")
         model.reloadSettings()
@@ -137,11 +137,11 @@ struct ReloadSettingsTests {
 
         defaults.set(true, forKey: "wordTimestamps")
         model.reloadSettings()
-        #expect(model.wordTimestamps == true)
+        #expect(model.settings.wordTimestamps == true)
 
         defaults.set(true, forKey: "translate")
         model.reloadSettings()
-        #expect(model.translate == true)
+        #expect(model.settings.translate == true)
     }
 
     @Test("reloading a flipped showAITitles key bumps libraryVersion so rows repaint")
@@ -226,11 +226,11 @@ struct ReloadSettingsTests {
     func karaokeOffKeepsWordTimestamps() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.wordTimestamps = true
+        model.settings.wordTimestamps = true
 
         model.settings.karaokeHighlight = false
 
-        #expect(model.wordTimestamps == true)
+        #expect(model.settings.wordTimestamps == true)
         #expect(defaults.bool(forKey: "wordTimestamps") == true)
     }
 
@@ -348,17 +348,17 @@ extension TranscriberMockSuites {
             let reset = try #require(server.lifecycleCommands().first { $0.name == "resetTestState" })
 
             await model.pinModel("openai_whisper-base")
-            model.selectedLanguage = "it"
-            model.translate = true
-            model.wordTimestamps = true
+            model.settings.selectedLanguage = "it"
+            model.settings.translate = true
+            model.settings.wordTimestamps = true
 
             _ = try await reset.handler(reset.validate(AutomationArgs([:])), context)
             withExtendedLifetime(server) {}
 
-            #expect(model.selectedModel == ModelCatalog.defaultModelID())
-            #expect(model.selectedLanguage == nil)
-            #expect(model.translate == false)
-            #expect(model.wordTimestamps == false)
+            #expect(model.settings.selectedModel == ModelCatalog.defaultModelID())
+            #expect(model.settings.selectedLanguage == nil)
+            #expect(model.settings.translate == false)
+            #expect(model.settings.wordTimestamps == false)
         }
 
         @Test("resetTestState restores the microphone recording options to their defaults")

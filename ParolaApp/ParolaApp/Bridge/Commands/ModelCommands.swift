@@ -64,7 +64,7 @@ extension ParolaAutomationServer {
                 ],
                 handler: { args, ctx in
                     let name = try args.string("name")
-                    guard name != ctx.model.selectedModel else {
+                    guard name != ctx.model.settings.selectedModel else {
                         throw AutomationError.precondition("can't delete the active model; select another model first")
                     }
                     ctx.model.deleteModel(name)

@@ -83,7 +83,7 @@ private final class LanguagesRedrawn: @unchecked Sendable {
 struct RecentLanguagesTests {
     private func makeModel() -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("recent-languages"))
-        model.selectedLanguage = nil
+        model.settings.selectedLanguage = nil
         return model
     }
 
@@ -135,7 +135,7 @@ struct RecentLanguagesTests {
 struct AppleSpeechLanguageChoicesTests {
     private func makeModel() -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("apple-speech-languages"))
-        model.selectedModel = "apple-speech-analyzer"
+        model.settings.selectedModel = "apple-speech-analyzer"
         return model
     }
 

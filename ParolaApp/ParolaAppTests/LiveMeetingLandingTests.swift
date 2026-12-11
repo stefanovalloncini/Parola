@@ -67,7 +67,7 @@ extension TranscriberMockSuites {
 
         private func startLiveTake(_ model: AppModel, session: ScriptedLiveSession) async throws {
             await model.awaitModelListRefresh()
-            model.selectedModel = "openai_whisper-tiny"
+            model.settings.selectedModel = "openai_whisper-tiny"
             model.liveTranscriberOverride = { _ in session }
             try await startMeteredTake(model, source: .systemAudio, seconds: 2)
             await waitUntil { model.liveMeeting?.session != nil && model.recording?.hasLiveText == true }
@@ -99,7 +99,7 @@ extension TranscriberMockSuites {
         /// A Mac take with a scripted live session and two lines in, stopped; the model stays on its Stage.
         private func stopLiveTake(_ model: AppModel, session: ScriptedLiveSession, lines: [String]) async throws {
             await model.awaitModelListRefresh()
-            model.selectedModel = "openai_whisper-tiny"
+            model.settings.selectedModel = "openai_whisper-tiny"
             model.liveTranscriberOverride = { _ in session }
             try await startMeteredTake(model, source: .systemAudio, seconds: 2)
             await waitUntil { model.liveMeeting?.session != nil && model.recording?.hasLiveText == true }
@@ -268,7 +268,7 @@ extension TranscriberMockSuites {
                 let model = makeModel()
                 let session = ScriptedLiveSession(holdsStart: true)
                 await model.awaitModelListRefresh()
-                model.selectedModel = "openai_whisper-tiny"
+                model.settings.selectedModel = "openai_whisper-tiny"
                 model.liveTranscriberOverride = { _ in session }
                 try await startMeteredTake(model, source: .systemAudio, seconds: 2)
 

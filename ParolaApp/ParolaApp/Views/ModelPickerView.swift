@@ -25,8 +25,8 @@ struct ModelPickerView: View {
                     }
                 }
             }
-            if !groups.contains(where: { $0.1.contains { $0.id == model.selectedModel } }) {
-                Text(verbatim: currentLabel).tag(model.selectedModel)
+            if !groups.contains(where: { $0.1.contains { $0.id == model.settings.selectedModel } }) {
+                Text(verbatim: currentLabel).tag(model.settings.selectedModel)
             }
         }
         .labelsHidden()
@@ -42,7 +42,7 @@ struct ModelPickerView: View {
 
     private var selection: Binding<String> {
         Binding(
-            get: { model.fileTranscriptionService.map { Self.serviceTag + $0.id.uuidString } ?? model.selectedModel },
+            get: { model.fileTranscriptionService.map { Self.serviceTag + $0.id.uuidString } ?? model.settings.selectedModel },
             set: { tag in
                 guard tag.hasPrefix(Self.serviceTag) else { return model.activateModel(tag) }
                 model.chooseFileTranscriptionService(UUID(uuidString: String(tag.dropFirst(Self.serviceTag.count))))
@@ -59,11 +59,11 @@ struct ModelPickerView: View {
     }
 
     private var currentLabel: String {
-        if let variant = ModelCatalog.variant(id: model.selectedModel) {
+        if let variant = ModelCatalog.variant(id: model.settings.selectedModel) {
             return variant.displayName
         }
-        let installed = model.availableModels.first(where: { $0.name == model.selectedModel })?.label
-        return Self.capped(installed ?? model.selectedModel)
+        let installed = model.availableModels.first(where: { $0.name == model.settings.selectedModel })?.label
+        return Self.capped(installed ?? model.settings.selectedModel)
     }
 
     static func shortLabel(for displayName: String) -> String {
@@ -181,7 +181,7 @@ struct ModelPickerPopover: View {
             title: variant.displayName,
             subtitle: variant.tagline,
             badge: Self.scopeBadge(for: variant),
-            isSelected: variant.id == model.selectedModel && !servicePicked,
+            isSelected: variant.id == model.settings.selectedModel && !servicePicked,
             leading: .tile(ModelEngineIcon.symbol(for: variant.engineID), tint: ModelEngineIcon.tint(for: variant.engineID)),
             trailing: Self.trailing(for: variant, isInstalled: isInstalled(variant), phase: model.phase),
             dismissesOnSelect: isInstalled(variant),

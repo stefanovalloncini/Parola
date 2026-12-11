@@ -6,7 +6,7 @@ extension AppModel {
 
     /// One pasteboard block about the selected model, shared by Help ▸ Copy Model Details and the bridge.
     func modelDetailsText() -> String {
-        let id = selectedModel
+        let id = settings.selectedModel
         guard let variant = ModelCatalog.variant(id: id) else {
             return [
                 String(localized: "Model: \(id)"),

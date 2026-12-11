@@ -695,7 +695,7 @@ extension AppModel {
     /// The engines other than WhisperKit get a mono mix of a meeting's sides; WhisperKit sums the channels itself, unless the
     /// mic heard the call through the speakers.
     func engineNeedsMonoMix(model: String? = nil) -> Bool {
-        ModelCatalog.variant(id: model ?? selectedModel)?.engineID != .whisperKit
+        ModelCatalog.variant(id: model ?? settings.selectedModel)?.engineID != .whisperKit
     }
 
     /// What a meeting's fold at Stop will write: the stereo take, and the engine's mono mix when it needs one.

@@ -78,8 +78,8 @@ struct SettingsAccessoryAlignmentTests {
     func translationRules() throws {
         try withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
-            model.autoTranslate = true
-            model.autoTranslateRules = [AutoTranslateRule(source: "it", target: "de"), AutoTranslateRule(source: "fr", target: nil)]
+            model.settings.autoTranslate = true
+            model.settings.autoTranslateRules = [AutoTranslateRule(source: "it", target: "de"), AutoTranslateRule(source: "fr", target: nil)]
             let hosted = HostedWindow(TranslationPane().environment(model), width: 760, height: 2400)
             defer { hosted.close() }
             let elements = HostedAccessibility.elements(in: hosted.host)

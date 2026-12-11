@@ -467,7 +467,7 @@ extension AppModel {
     /// Runs `prompt` on `sample` as dictation clean-up would, on its model, with no app and no context read. Nothing is kept.
     func testDictationPrompt(_ prompt: Prompt, on sample: String) async -> PromptTestResult {
         let processor = PromptDictationProcessor(
-            defaultPrompt: prompt, language: selectedLanguage, spokenPunctuation: dictationSpokenPunctuation,
+            defaultPrompt: prompt, language: settings.selectedLanguage, spokenPunctuation: dictationSpokenPunctuation,
             cleanupRunner: dictationCleanupRunner()
         ).targeting(nil)
         let processed = await processor.processReporting(sample)

@@ -291,7 +291,7 @@ struct AppModelDictationTests {
         model.dictationStripSelfCorrections = true
         model.dictationContextSelection = true
         model.dictationPasteDelayMs = 250
-        model.initialPrompt = "Parola"
+        model.settings.initialPrompt = "Parola"
         model.inputDeviceUID = "usb"
 
         let configuration = model.dictationPipelineConfiguration()
@@ -387,10 +387,10 @@ struct AppModelDictationTests {
         await model.awaitModelListRefresh()
         let log = await pressTwice(model) {
             switch setting {
-            case "language": model.selectedLanguage = "it"
-            case "model": model.selectedModel = "openai_whisper-tiny"
+            case "language": model.settings.selectedLanguage = "it"
+            case "model": model.settings.selectedModel = "openai_whisper-tiny"
             case "streaming": model.useStreaming = false
-            case "prompt": model.initialPrompt = "Parola"
+            case "prompt": model.settings.initialPrompt = "Parola"
             case "device": model.inputDeviceUID = "usb"
             case "pasteDelay": model.dictationPasteDelayMs = 300
             case "workflows": model.setDictationOverrideLanguage("it", for: "com.apple.mail")
@@ -495,7 +495,7 @@ struct AppModelDictationTests {
     @Test("startDictation threads the custom vocabulary prompt into the configuration")
     func startDictationThreadsInitialPrompt() {
         let model = makeModel()
-        model.initialPrompt = "Parola, WhisperKit, Valloncini"
+        model.settings.initialPrompt = "Parola, WhisperKit, Valloncini"
         model.startDictation()
         #expect(model.dictationController.configuration?.pipeline.initialPrompt == "Parola, WhisperKit, Valloncini")
         model.stopDictation()
@@ -504,7 +504,7 @@ struct AppModelDictationTests {
     @Test("an empty custom vocabulary reaches the recorder as nil")
     func emptyInitialPromptBecomesNil() {
         let model = makeModel()
-        model.initialPrompt = ""
+        model.settings.initialPrompt = ""
         model.startDictation()
         #expect(model.dictationController.configuration?.pipeline.initialPrompt == nil)
         model.stopDictation()
@@ -929,7 +929,7 @@ struct AppModelDictationTests {
         model.stopDictationFromIntent()
         let transcribing = await waitUntil { model.dictationState == .transcribing }
         #expect(transcribing)
-        model.selectedModel = "openai_whisper-base"
+        model.settings.selectedModel = "openai_whisper-base"
 
         model.dictationEnabled = false
 

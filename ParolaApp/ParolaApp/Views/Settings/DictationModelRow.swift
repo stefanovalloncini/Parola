@@ -9,7 +9,7 @@ struct DictationModelRow: View {
         let groups = installedGroups
         LabeledContent {
             Picker("", selection: $model.dictationModelRaw) {
-                Text("Same as transcription: \(AppModel.modelLabel(model.selectedModel))").tag("")
+                Text("Same as transcription: \(AppModel.modelLabel(model.settings.selectedModel))").tag("")
                 ForEach(groups, id: \.0) { category, variants in
                     Section(category.title) {
                         ForEach(variants, id: \.id) { Text(verbatim: $0.displayName).tag($0.id) }

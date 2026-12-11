@@ -76,9 +76,9 @@ private func autoTranslatingModel(_ label: String, takes: Set<AutoTranslateTake>
     let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label))
     model.settings.generatesCardMetadata = false
     model.batchExportPresetIDs = []
-    model.autoTranslate = true
-    model.autoTranslateTarget = "it"
-    model.autoTranslateTakes = takes
+    model.settings.autoTranslate = true
+    model.settings.autoTranslateTarget = "it"
+    model.settings.autoTranslateTakes = takes
     return model
 }
 
@@ -230,12 +230,12 @@ struct AutoTranslationTests {
         arrival.watchedOptions?.translates = true
         arrival.watchedOptions?.translationTarget = "de"
         #expect(model.autoTranslateTarget(for: entry, landing: arrival) == "de")
-        model.autoTranslateTakes = [.files, .watchedFolders]
+        model.settings.autoTranslateTakes = [.files, .watchedFolders]
         arrival.watchedOptions?.translates = false
         #expect(model.autoTranslateTarget(for: entry, landing: arrival) == nil)
         arrival.watchedOptions?.translates = nil
         #expect(model.autoTranslateTarget(for: entry, landing: arrival) == "it")
-        model.autoTranslateTarget = "en"
+        model.settings.autoTranslateTarget = "en"
         #expect(model.queueAutoTranslation(for: entry, landing: RunLanding(kind: .file, transcript: englishTranscript())) == nil)
         #expect(model.autoTranslation.isIdle)
     }
@@ -243,7 +243,7 @@ struct AutoTranslationTests {
     @Test("a rule for the spoken language picks its own language or leaves the transcript alone; a folder's own language still wins")
     func rulesBySpokenLanguage() async throws {
         let model = autoTranslatingModel("autotranslate-rules", takes: [.files, .watchedFolders])
-        model.autoTranslateRules = [AutoTranslateRule(source: "en", target: "de"), AutoTranslateRule(source: "fr", target: nil)]
+        model.settings.autoTranslateRules = [AutoTranslateRule(source: "en", target: "de"), AutoTranslateRule(source: "fr", target: nil)]
         let entry = try await model.library.add(transcript: englishTranscript(), audioSource: nil)
         func landing(_ language: String) -> RunLanding {
             var transcript = englishTranscript()
@@ -262,7 +262,7 @@ struct AutoTranslationTests {
         #expect(model.autoTranslateTarget(for: entry, landing: arrival) == "es")
 
         let relaunched = AppModel(skipBootstrap: true, defaults: model.defaults, libraryURL: makeTempLibraryURL("autotranslate-rules-2"))
-        #expect(relaunched.autoTranslateRules == model.autoTranslateRules)
+        #expect(relaunched.settings.autoTranslateRules == model.settings.autoTranslateRules)
     }
 
     @MainActor
@@ -425,7 +425,7 @@ extension TranscriberMockSuites {
                     segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "batch words")], language: "en"
                 ))
                 let model = autoTranslatingModel("autotranslate-batch", takes: [.batch])
-                model.selectedModel = "apple-speech-analyzer"
+                model.settings.selectedModel = "apple-speech-analyzer"
                 let gate = TranslatorGate()
                 model.translationCoordinator.translatorOverride = GatedTranslator(gate: gate)
                 let log = RunLog()

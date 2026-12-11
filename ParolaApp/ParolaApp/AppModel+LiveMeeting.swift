@@ -73,7 +73,7 @@ extension AppModel {
 
     var liveTextChoice: LiveTextModelChoice {
         ModelCatalog.liveTextModel(
-            picked: settings.liveTextModelRaw, transcriptionModel: selectedModel, language: selectedLanguage,
+            picked: settings.liveTextModelRaw, transcriptionModel: settings.selectedModel, language: settings.selectedLanguage,
             translatesToEnglish: settings.liveCaptionsTranslation == .whisperEnglish, isInstalled: modelResidency.isInstalled
         )
     }
@@ -109,7 +109,7 @@ extension AppModel {
             if live.landsLive { $0.hasLiveText = true } else { $0.livePreview = true }
             $0.liveTextNote = .loading
         }
-        let options = makeOptions(task: .transcribe, model: live.model, language: selectedLanguage, source: take.source.entrySource)
+        let options = makeOptions(task: .transcribe, model: live.model, language: settings.selectedLanguage, source: take.source.entrySource)
         let source: CaptionSource = take.source == .microphone
             ? .microphone(deviceUID: nil)
             : take.captureTargets.sorted().first.map { .app(bundleID: $0) } ?? .systemAudio
@@ -295,7 +295,7 @@ extension AppModel {
     }
 
     private func dictationUsesModel(_ id: String) -> Bool {
-        dictationEnabled && ModelCatalog.dictationModel(picked: dictationPickedModel, language: selectedLanguage).model == id
+        dictationEnabled && ModelCatalog.dictationModel(picked: dictationPickedModel, language: settings.selectedLanguage).model == id
     }
 
     /// A Whisper live model, or a preview's, is dropped once the session ends, since the full pass loads its own copy; dictation and Live Captions keep theirs.

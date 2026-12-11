@@ -36,7 +36,7 @@ struct LanguageOverridePicker: View {
                 scope: scope,
                 leading: names,
                 noLanguage: .init(title: noLanguageLabel, symbol: "globe"),
-                modelName: LanguagePickerPopover.modelName(for: model.selectedModel),
+                modelName: LanguagePickerPopover.modelName(for: model.settings.selectedModel),
                 allowsUnsupported: true,
                 searchLeaf: searchLeaf,
                 focusesSearch: true,
@@ -49,8 +49,8 @@ struct LanguageOverridePicker: View {
             .frame(width: 300)
             .padding(.vertical, DS.Spacing.tight)
         }
-        .task(id: model.selectedModel) {
-            guard LanguageChoices.engine(of: model.selectedModel) == .appleSpeech else { return }
+        .task(id: model.settings.selectedModel) {
+            guard LanguageChoices.engine(of: model.settings.selectedModel) == .appleSpeech else { return }
             await model.loadAppleSpeechLanguages()
         }
     }
@@ -70,7 +70,7 @@ struct LanguageOverridePicker: View {
 
     private func title(_ code: String, scope: ParolaCore.SupportedLanguages) -> String {
         let name = SupportedLanguages.displayName(for: code)
-        let modelName = LanguagePickerPopover.modelName(for: model.selectedModel)
+        let modelName = LanguagePickerPopover.modelName(for: model.settings.selectedModel)
         guard let note = LanguagePickerPopover.supportNote(for: code, scope: scope, modelName: modelName) else { return name }
         return "\(name) — \(note)"
     }

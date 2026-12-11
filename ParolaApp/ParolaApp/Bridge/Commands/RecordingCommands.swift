@@ -347,7 +347,7 @@ extension ParolaAutomationServer {
                 ],
                 handler: { args, ctx in
                     let on = try args.bool("on")
-                    ctx.model.translate = on
+                    ctx.model.settings.translate = on
                     return .object(["translate": .bool(on)])
                 }
             ),

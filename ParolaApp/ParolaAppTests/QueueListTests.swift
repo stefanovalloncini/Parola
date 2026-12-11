@@ -85,7 +85,7 @@ struct QueueListTests {
         let chosen = try await model.batchJobInput(for: waiting, options: model.currentOptions)
         #expect(chosen.options.model == "openai_whisper-base")
         let plain = try await model.batchJobInput(for: model.batchJobs[0], options: model.currentOptions)
-        #expect(plain.options.model == model.selectedModel)
+        #expect(plain.options.model == model.settings.selectedModel)
 
         model.saveBatchQueueSnapshot()
         let relaunched = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: model.library.libraryURL)

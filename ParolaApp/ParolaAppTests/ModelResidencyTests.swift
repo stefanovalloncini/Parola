@@ -472,7 +472,7 @@ struct ModelResidencyTests {
         await rig.model.modelResidency.awaitFileWarm()
         #expect(rig.log.events == ["file prewarm \(Self.turbo)"])
         #expect(downloads.withLock { $0 } == ["openai_whisper-base"])
-        #expect(rig.model.selectedModel == Self.turbo)
+        #expect(rig.model.settings.selectedModel == Self.turbo)
     }
 
     @Test("a model picked before it was on disk loads as soon as its download lands")
@@ -800,7 +800,7 @@ struct ModelResidencyTests {
 
         _ = try await select.handler(try select.validate(AutomationArgs(["name": .string("openai_whisper-base")])), context)
         await rig.model.modelResidency.awaitFileWarm()
-        #expect(rig.model.selectedModel == "openai_whisper-base")
+        #expect(rig.model.settings.selectedModel == "openai_whisper-base")
         #expect(rig.log.events.isEmpty)
     }
 

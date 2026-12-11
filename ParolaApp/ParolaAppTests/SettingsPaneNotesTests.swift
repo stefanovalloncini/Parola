@@ -110,7 +110,7 @@ struct SettingsPaneNotesTests {
     @Test("Transcription Defaults' warnings sit under its box, beside the note there")
     func transcriptionDefaultsWarnings() throws {
         let model = makeModel()
-        model.diarize = true
+        model.settings.diarize = true
         let warning = try #require(model.diarizeMismatchWarning)
         let found = elements(TranscriptionDefaultsPane(), model: model)
         expectUnder(warning, row: "App and system audio recordings", in: found)
@@ -120,7 +120,7 @@ struct SettingsPaneNotesTests {
     @Test("Translation's warning sits under the switch it is about")
     func translationWarning() {
         let model = makeModel()
-        model.translate = true
+        model.settings.translate = true
         let warning = model.translateMismatchWarning ?? "missing"
         let found = elements(TranslationPane(), model: model)
         expectUnder(warning, row: "Applies to new file, mic, batch", in: found)
@@ -129,7 +129,7 @@ struct SettingsPaneNotesTests {
     @Test("Live Captions' translate warning sits under its box with the intro")
     func liveCaptionsWarning() {
         let model = makeModel()
-        model.translate = true
+        model.settings.translate = true
         let warning = model.translateMismatchWarning ?? "missing"
         let found = elements(LiveCaptionsPane(), model: model)
         expectUnder(warning, row: "Auto-detect lists more languages", in: found)

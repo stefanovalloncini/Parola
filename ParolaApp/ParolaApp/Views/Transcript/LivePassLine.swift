@@ -55,6 +55,6 @@ extension AppModel {
     func transcribeAgainFromPassLine() {
         guard let entryID = selectedEntryID else { return }
         livePassStates[entryID] = nil
-        retranscribeCurrentEntry(model: selectedModel, language: selectedLanguage)
+        retranscribeCurrentEntry(model: settings.selectedModel, language: settings.selectedLanguage)
     }
 }

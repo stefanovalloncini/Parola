@@ -535,8 +535,8 @@ extension TranscriberMockSuites {
                 defer { clearPerformers() }
                 await model.awaitModelListRefresh()
                 model.availableModels = [modelInfo("openai_whisper-base", installed: true), modelInfo("openai_whisper-small", installed: false)]
-                model.diarize = true
-                model.selectedLanguage = "en"
+                model.settings.diarize = true
+                model.settings.selectedLanguage = "en"
                 let wav = try makeWAV("choices")
                 defer { try? FileManager.default.removeItem(at: wav) }
 
@@ -557,7 +557,7 @@ extension TranscriberMockSuites {
                 #expect(model.sourceFileURL == nil)
                 #expect(model.fileTranscribeTask == nil)
                 #expect(!model.recentFilesRaw.contains(wav.lastPathComponent))
-                #expect(model.diarize && model.selectedLanguage == "en", "the action changed Parola's own settings")
+                #expect(model.settings.diarize && model.settings.selectedLanguage == "en", "the action changed Parola's own settings")
             }
         }
 

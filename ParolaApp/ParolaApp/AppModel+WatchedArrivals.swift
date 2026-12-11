@@ -459,7 +459,7 @@ extension AppModel {
 
     private func runArrivalInBackground(_ arrival: WatchedArrival) {
         let options = makeOptions(
-            task: translate ? .translate : .transcribe, model: selectedModel, language: selectedLanguage, cloud: watchedCloudTarget(for: arrival)
+            task: settings.translate ? .translate : .transcribe, model: settings.selectedModel, language: settings.selectedLanguage, cloud: watchedCloudTarget(for: arrival)
         )
         backgroundArrivalID = arrival.id
         runningArrivalNotice = ArrivalNotice(running: arrival.url)

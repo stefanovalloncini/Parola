@@ -313,7 +313,7 @@ extension AppModel {
 
     /// The model picked for dictation, else the transcription model; the Parakeet language swap comes after, in `ModelCatalog.dictationModel`.
     var dictationPickedModel: String {
-        dictationModelRaw.isEmpty ? selectedModel : dictationModelRaw
+        dictationModelRaw.isEmpty ? settings.selectedModel : dictationModelRaw
     }
 
     func applyDictationModelChange() {
@@ -430,7 +430,7 @@ extension AppModel {
         let residency = modelResidency
         return AppModel.streamingPrewarmCandidate(
             model: dictationPickedModel,
-            language: selectedLanguage,
+            language: settings.selectedLanguage,
             useStreaming: useStreaming,
             isInstalled: { residency.isInstalled($0) }
         )
@@ -476,10 +476,10 @@ extension AppModel {
         return AppModel.dictationModelWarnings(
             model: dictationPickedModel,
             useStreaming: useStreaming,
-            language: selectedLanguage,
+            language: settings.selectedLanguage,
             isInstalled: installed,
             whisperFallbackInstalled: ModelCatalog.dictationModel(
-                picked: dictationPickedModel, language: selectedLanguage, isInstalled: { [modelResidency] in modelResidency.isInstalled($0) }
+                picked: dictationPickedModel, language: settings.selectedLanguage, isInstalled: { [modelResidency] in modelResidency.isInstalled($0) }
             ).replacedParakeet
         )
     }
@@ -532,7 +532,7 @@ extension AppModel {
             contextProvider: contextProvider,
             contextConfig: contextConfig,
             contextBudget: contextConfig.isAllDisabled ? nil : tokenBudget(for: .dictationCleanup),
-            language: selectedLanguage,
+            language: settings.selectedLanguage,
             spokenPunctuation: dictationSpokenPunctuation,
             promptLookup: { [userPrompts = cachedDictationUserPrompts] in Self.dictationPrompt(id: $0, userPrompts: userPrompts) },
             cleanupRunner: dictationCleanupRunner()
@@ -558,8 +558,8 @@ extension AppModel {
         let send = DictationSend(pressesReturn: dictationPressesReturn, endWordSends: dictationEndWordSends)
         return DictationPipelineConfiguration(
             modelName: dictationPickedModel,
-            language: selectedLanguage,
-            initialPrompt: dictationInitialPrompt(language: selectedLanguage),
+            language: settings.selectedLanguage,
+            initialPrompt: dictationInitialPrompt(language: settings.selectedLanguage),
             deviceUID: preferredInputDeviceUID,
             streamingEnabled: useStreaming,
             workflows: workflows,
@@ -631,14 +631,14 @@ extension AppModel {
         let model = ModelCatalog.dictationModel(picked: dictationPickedModel, language: language, isInstalled: { residency.isInstalled($0) }).model
         let takesPrompt = ModelCatalog.staticCapabilities(forID: model)?.supportsInitialPrompt == true
         guard takesPrompt, settings.dictationCorrectionsEnabled || !fieldWords.isEmpty else {
-            return initialPrompt.isEmpty ? nil : initialPrompt
+            return settings.initialPrompt.isEmpty ? nil : settings.initialPrompt
         }
-        return FindReplaceRule.vocabularyPrompt(vocabulary: initialPrompt, rules: dictationWordRules, words: fieldWords)
+        return FindReplaceRule.vocabularyPrompt(vocabulary: settings.initialPrompt, rules: dictationWordRules, words: fieldWords)
     }
 
     /// Where a take's language starts. A rule for the app or website replaces it later, when the take resolves its target.
     func dictationBaseLanguage() -> String? {
-        guard dictationMatchesKeyboardLanguage, let keyboard = keyboardLanguageReader() else { return selectedLanguage }
+        guard dictationMatchesKeyboardLanguage, let keyboard = keyboardLanguageReader() else { return settings.selectedLanguage }
         return keyboard
     }
 

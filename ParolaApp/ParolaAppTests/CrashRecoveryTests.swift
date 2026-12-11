@@ -114,7 +114,7 @@ extension TranscriberMockSuites {
                 let checkpoint = try await decodeRecoveryFile(model)
                 #expect(checkpoint.kind == .fileTranscription)
                 #expect(checkpoint.sourceURL == wav)
-                #expect(checkpoint.modelName == model.selectedModel)
+                #expect(checkpoint.modelName == model.settings.selectedModel)
 
                 let finished = await waitUntil { model.phase == .ready }
                 #expect(finished)
@@ -191,7 +191,7 @@ extension TranscriberMockSuites {
         @Test("writeRecordingCheckpoint snapshots the confirmed segments")
         func recordingCheckpointSnapshotsSegments() async throws {
             let model = makeModel()
-            model.selectedLanguage = "it"
+            model.settings.selectedLanguage = "it"
             model.beginRecordingRecovery()
             model.liveSegments = Self.makeSegments()
 
@@ -201,7 +201,7 @@ extension TranscriberMockSuites {
             #expect(checkpoint.kind == .recording)
             #expect(checkpoint.segments == Self.makeSegments())
             #expect(checkpoint.language == "it")
-            #expect(checkpoint.modelName == model.selectedModel)
+            #expect(checkpoint.modelName == model.settings.selectedModel)
         }
 
         @Test("no checkpoint is written without confirmed segments or an active session")

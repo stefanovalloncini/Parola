@@ -607,7 +607,7 @@ struct TranscriptCommands: View {
             .axLeaf("Menu.Transcript.Rename")
         TranscribeAgainMenu(model: model)
         CompareWithPreviousMenuItem(model: model)
-        Button("Auto-Detect Language") { model.selectedLanguage = nil }
+        Button("Auto-Detect Language") { model.settings.selectedLanguage = nil }
             .keyboardShortcut("d", modifiers: [.command, .shift])
         TranslateMenu(model: model)
         Divider()

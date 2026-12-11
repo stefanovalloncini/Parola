@@ -356,7 +356,7 @@ struct QueueModelChoices: View {
 
     var body: some View {
         Picker("Model", selection: Binding(get: { current }, set: { if let choice = $0 { choose(choice) } })) {
-            Text(verbatim: String(localized: "Default (\(AppModel.modelLabel(model.selectedModel)))")).tag(String??.some(nil))
+            Text(verbatim: String(localized: "Default (\(AppModel.modelLabel(model.settings.selectedModel)))")).tag(String??.some(nil))
             ForEach(variants, id: \.id) { variant in
                 Text(verbatim: "\(variant.displayName) — \(variant.engineID.displayName)").tag(String??.some(variant.id))
             }

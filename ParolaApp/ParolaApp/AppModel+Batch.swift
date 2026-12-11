@@ -274,8 +274,8 @@ extension AppModel {
         let queue = BatchQueue(session: session, features: features)
         // A re-run keeps what the transcript already says; translating would replace it.
         let opts = jobs.allSatisfy({ batchReruns[$0.id] != nil })
-            ? makeOptions(task: .transcribe, model: selectedModel, language: selectedLanguage) : currentOptions
-        let model = opts.model ?? selectedModel
+            ? makeOptions(task: .transcribe, model: settings.selectedModel, language: settings.selectedLanguage) : currentOptions
+        let model = opts.model ?? settings.selectedModel
         batchTask = Task { @MainActor [weak self] in
             let events = await queue.process(
                 jobs: jobs, options: opts,
@@ -453,7 +453,7 @@ extension AppModel {
             }
             let id = UUID()
             batchConversations[id] = ConversationRun(
-                model: saved.model ?? selectedModel, language: saved.model == nil ? selectedLanguage : saved.language,
+                model: saved.model ?? settings.selectedModel, language: saved.model == nil ? settings.selectedLanguage : saved.language,
                 title: saved.title ?? saved.url.deletingPathExtension().lastPathComponent
             )
             let mixdown = Self.conversationMixdownURL(fileName: saved.url.lastPathComponent, folder: id, in: conversationScratchRoot)

@@ -5,17 +5,17 @@ struct TranslationPane: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             SettingsSection("After transcribing") {
                 SettingRow("Translate new transcripts",
                            description: "The transcript opens right away and the translation fills in. A watched folder can choose otherwise in its options.") {
-                    Toggle("", isOn: $model.autoTranslate).labelsHidden()
+                    Toggle("", isOn: $settings.autoTranslate).labelsHidden()
                         .axLeaf("Translation.Toggle.AutoTranslate")
                 }
-                if model.autoTranslate {
+                if model.settings.autoTranslate {
                     SettingRow("Translate into", description: "A transcript already in this language, or in an unknown one, is left as it is.") {
-                        Picker("", selection: $model.autoTranslateTarget) {
+                        Picker("", selection: $settings.autoTranslateTarget) {
                             ForEach(targets, id: \.code) { target in
                                 Text(verbatim: target.name).tag(target.code)
                             }
@@ -49,19 +49,19 @@ struct TranslationPane: View {
                 }
                 SettingRow("Show translations side by side",
                            description: "Off puts the translation under each segment instead of beside it.") {
-                    Toggle("", isOn: $model.translationSideBySide).labelsHidden()
+                    Toggle("", isOn: $settings.translationSideBySide).labelsHidden()
                         .axLeaf("Translation.Toggle.SideBySide")
                 }
             }
             SettingHelper(text: "A finished transcript is translated with Apple Translation, on your Mac, into any language it offers.")
-            if model.autoTranslate {
+            if model.settings.autoTranslate {
                 AutoTranslateRulesSection(languages: targets)
                 SettingHelper(text: "A transcript in a language with a rule follows the rule. Every other language goes into the one picked above.")
             }
             Section {
                 SettingRow("Translate to English by default",
                            description: "Applies to new file, mic, batch, and YouTube transcriptions. Live captions has its own toggle; dictation always keeps the spoken language.") {
-                    Toggle("", isOn: $model.translate).labelsHidden()
+                    Toggle("", isOn: $settings.translate).labelsHidden()
                         .axLeaf("Translation.Toggle.TranslateByDefault")
                 }
             } header: {
@@ -84,28 +84,28 @@ struct TranslationPane: View {
 
     private var targets: [(code: String, name: String)] {
         let codes = model.translationCoordinator.knownTargets ?? SupportedLanguages.codes
-        let withChosen = codes.contains(model.autoTranslateTarget) ? codes : codes + [model.autoTranslateTarget]
+        let withChosen = codes.contains(model.settings.autoTranslateTarget) ? codes : codes + [model.settings.autoTranslateTarget]
         return TranslationTargets.named(from: withChosen, excluding: nil)
     }
 
     private var engineDescription: LocalizedStringKey {
-        guard model.autoTranslateEngine == .ai else { return "On your Mac. A language pair that isn't on this Mac yet is only downloaded when you ask." }
+        guard model.settings.autoTranslateEngine == .ai else { return "On your Mac. A language pair that isn't on this Mac yet is only downloaded when you ask." }
         let name = model.aiService(for: model.resolvedLanguageModelChoice(for: .translation))?.name
         return name.map { "Uses \($0), the service picked for Translation in AI Services." }
             ?? "Uses Apple Intelligence until you pick a service for Translation in AI Services."
     }
 
     private var engineBinding: Binding<AutoTranslateEngine> {
-        Binding(get: { model.autoTranslateEngine }, set: { model.autoTranslateEngine = $0 })
+        Binding(get: { model.settings.autoTranslateEngine }, set: { model.settings.autoTranslateEngine = $0 })
     }
 
     private func takeBinding(_ take: AutoTranslateTake) -> Binding<Bool> {
         Binding(
-            get: { model.autoTranslateTakes.contains(take) },
+            get: { model.settings.autoTranslateTakes.contains(take) },
             set: { isOn in
-                var takes = model.autoTranslateTakes
+                var takes = model.settings.autoTranslateTakes
                 if isOn { takes.insert(take) } else { takes.remove(take) }
-                model.autoTranslateTakes = takes
+                model.settings.autoTranslateTakes = takes
             }
         )
     }
@@ -129,7 +129,7 @@ private struct AutoTranslateRulesSection: View {
     @State private var selection: AutoTranslateRule.ID?
 
     var body: some View {
-        let rules = model.autoTranslateRules.sorted { name(of: $0.source).localizedStandardCompare(name(of: $1.source)) == .orderedAscending }
+        let rules = model.settings.autoTranslateRules.sorted { name(of: $0.source).localizedStandardCompare(name(of: $1.source)) == .orderedAscending }
         let unruled = languages.filter { language in !rules.contains { $0.source == language.code } }
         return Section {
             if rules.isEmpty {
@@ -175,24 +175,24 @@ private struct AutoTranslateRulesSection: View {
 
     /// A new rule starts where the transcript would have gone without it.
     private func add(_ source: String) {
-        let target = InstalledPairTranslator.sameLanguage(source, model.autoTranslateTarget) ? nil : model.autoTranslateTarget
-        model.autoTranslateRules.append(AutoTranslateRule(source: source, target: target))
+        let target = InstalledPairTranslator.sameLanguage(source, model.settings.autoTranslateTarget) ? nil : model.settings.autoTranslateTarget
+        model.settings.autoTranslateRules.append(AutoTranslateRule(source: source, target: target))
         selection = source
     }
 
     private func remove(_ source: AutoTranslateRule.ID) {
-        model.autoTranslateRules.removeAll { $0.source == source }
+        model.settings.autoTranslateRules.removeAll { $0.source == source }
         if selection == source { selection = nil }
     }
 
     private func target(of source: String) -> Binding<String?> {
         Binding(
-            get: { model.autoTranslateRules.first { $0.source == source }?.target },
+            get: { model.settings.autoTranslateRules.first { $0.source == source }?.target },
             set: { target in
-                var rules = model.autoTranslateRules
+                var rules = model.settings.autoTranslateRules
                 guard let index = rules.firstIndex(where: { $0.source == source }) else { return }
                 rules[index].target = target
-                model.autoTranslateRules = rules
+                model.settings.autoTranslateRules = rules
             }
         )
     }

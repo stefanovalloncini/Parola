@@ -112,7 +112,7 @@ extension TranscriberMockSuites {
                 )
 
                 let model = makeModel()
-                model.translate = false
+                model.settings.translate = false
                 model.transcribe(fileURL: wav, translateOverride: true)
                 let failed = await waitUntil {
                     if case .failed = model.phase { return true }

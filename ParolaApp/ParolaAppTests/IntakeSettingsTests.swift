@@ -59,7 +59,7 @@ struct IntakeSettingsTests {
     @Test("the speaker-count picker says what it counts, in words of its own in Italian")
     func speakerCountPicker() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("intake-speakers"))
-        model.diarize = true
+        model.settings.diarize = true
         let cases = [
             (locale: Locale(identifier: "en_US"), title: "Number of speakers", shared: "Speakers"),
             (locale: Locale(identifier: "it_IT"), title: "Numero di speaker", shared: "Persone"),
@@ -78,12 +78,12 @@ struct IntakeSettingsTests {
     @Test("Translate shows only while the chosen model can translate")
     func translateFollowsTheModel() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("intakesummary"))
-        model.selectedModel = "openai_whisper-large-v3_turbo"
-        model.translate = true
-        model.diarize = true
+        model.settings.selectedModel = "openai_whisper-large-v3_turbo"
+        model.settings.translate = true
+        model.settings.diarize = true
         #expect(IntakeSummary.text(for: model) == "Whisper Turbo · Auto · Translate · Speakers")
 
-        model.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
+        model.settings.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
         #expect(!IntakeSummary.text(for: model).contains("Translate"), "Parakeet can't translate, so the run won't")
         #expect(IntakeSummary.text(for: model).hasSuffix(" · Speakers"))
     }
@@ -91,16 +91,16 @@ struct IntakeSettingsTests {
     @Test("the popover explains an English-only model, on Auto and with a language it can't transcribe")
     func languageNotice() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("intakenotice"))
-        model.selectedModel = "openai_whisper-large-v3_turbo"
-        model.selectedLanguage = "it"
+        model.settings.selectedModel = "openai_whisper-large-v3_turbo"
+        model.settings.selectedLanguage = "it"
         #expect(IntakeSummary.languageNotice(for: model) == nil)
 
-        model.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
-        model.selectedLanguage = nil
+        model.settings.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
+        model.settings.selectedLanguage = nil
         #expect(IntakeSummary.languageNotice(for: model) != nil)
         #expect(IntakeSummary.languageNotice(for: model) == model.englishOnlyAutoNotice)
 
-        model.selectedLanguage = "it"
+        model.settings.selectedLanguage = "it"
         #expect(IntakeSummary.languageNotice(for: model) != nil)
         #expect(IntakeSummary.languageNotice(for: model) == model.languageMismatchWarning)
     }

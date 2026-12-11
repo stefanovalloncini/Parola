@@ -30,22 +30,22 @@ struct TranscriptCleanupSwitchesTests {
         #expect(model.currentOptions.mergesSentences)
         #expect(model.currentOptions.filtersHallucinations)
 
-        model.joinsSentences = false
-        model.removesRepeatedLines = false
+        model.settings.joinsSentences = false
+        model.settings.removesRepeatedLines = false
         let options = model.currentOptions
         #expect(!options.mergesSentences)
         #expect(!options.filtersHallucinations)
 
         let reopened = makeModel("cleanup-switches-reopened", defaults: defaults)
-        #expect(!reopened.joinsSentences)
-        #expect(!reopened.removesRepeatedLines)
+        #expect(!reopened.settings.joinsSentences)
+        #expect(!reopened.settings.removesRepeatedLines)
     }
 
     @Test("leading dashes stay unless the switch is on, and the switch reaches the run's options")
     func leadingDashesReachTheOptions() {
         let model = makeModel("cleanup-dashes")
         #expect(!model.currentOptions.removesLeadingDashes)
-        model.removesLeadingDashes = true
+        model.settings.removesLeadingDashes = true
         #expect(model.currentOptions.removesLeadingDashes)
     }
 
@@ -53,7 +53,7 @@ struct TranscriptCleanupSwitchesTests {
     func maximumLengthReachesTheOptions() throws {
         let model = makeModel("cleanup-length")
         #expect(model.currentOptions.maximumSegmentLength == nil)
-        model.maximumSegmentLength = 80
+        model.settings.maximumSegmentLength = 80
         #expect(model.currentOptions.maximumSegmentLength == 80)
 
         let hosted = HostedWindow(TranscriptionDefaultsPane().environment(model), width: 760, height: 2000)

@@ -13,7 +13,7 @@ struct LanguagePickerView: View {
     }
 
     private var currentLabel: String {
-        guard let code = model.selectedLanguage else {
+        guard let code = model.settings.selectedLanguage else {
             // Auto on an English-only model runs as English regardless (TranscriptionSession pins
             // it); showing that here beats a label that's true about the setting but not the run.
             return model.selectedModelCapabilities.supportedLanguages.isEnglishOnly
@@ -52,8 +52,8 @@ struct DefaultLanguagePicker: View {
         .labelsHidden()
         .pickerStyle(.menu)
         .fixedSize()
-        .task(id: model.selectedModel) {
-            guard LanguageChoices.engine(of: model.selectedModel) == .appleSpeech else { return }
+        .task(id: model.settings.selectedModel) {
+            guard LanguageChoices.engine(of: model.settings.selectedModel) == .appleSpeech else { return }
             await model.loadAppleSpeechLanguages()
         }
         .axLeaf(leaf)
@@ -63,11 +63,11 @@ struct DefaultLanguagePicker: View {
     private var selection: Binding<String?> {
         Binding(
             get: {
-                guard model.selectedLanguage == nil,
-                      model.selectedModelCapabilities.supportedLanguages.isEnglishOnly else { return model.selectedLanguage }
+                guard model.settings.selectedLanguage == nil,
+                      model.selectedModelCapabilities.supportedLanguages.isEnglishOnly else { return model.settings.selectedLanguage }
                 return "en"
             },
-            set: { model.selectedLanguage = $0 }
+            set: { model.settings.selectedLanguage = $0 }
         )
     }
 
@@ -78,7 +78,7 @@ struct DefaultLanguagePicker: View {
     }
 
     private var modelName: String {
-        guard let variant = ModelCatalog.variant(id: model.selectedModel) else { return model.selectedModel }
+        guard let variant = ModelCatalog.variant(id: model.settings.selectedModel) else { return model.settings.selectedModel }
         return ModelPickerView.shortLabel(for: variant.displayName)
     }
 }
@@ -92,7 +92,7 @@ struct LanguagePickerPopover: View {
 
     var body: some View {
         LanguageSearchList(
-            current: model.selectedLanguage,
+            current: model.settings.selectedLanguage,
             scope: LanguageChoices.scope(model: model),
             leading: LanguageChoices.leading(model: model),
             noLanguage: .init(
@@ -100,13 +100,13 @@ struct LanguagePickerPopover: View {
                 subtitle: String(localized: "Identified from the audio"),
                 symbol: "waveform.badge.magnifyingglass"
             ),
-            modelName: Self.modelName(for: model.selectedModel),
+            modelName: Self.modelName(for: model.settings.selectedModel),
             allowsUnsupported: true,
-            pick: { model.selectedLanguage = $0 },
+            pick: { model.settings.selectedLanguage = $0 },
             searchText: $searchText
         )
-        .task(id: model.selectedModel) {
-            guard LanguageChoices.engine(of: model.selectedModel) == .appleSpeech else { return }
+        .task(id: model.settings.selectedModel) {
+            guard LanguageChoices.engine(of: model.settings.selectedModel) == .appleSpeech else { return }
             await model.loadAppleSpeechLanguages()
         }
     }
@@ -141,7 +141,7 @@ enum LanguageChoices {
     static func scope(model: AppModel) -> ParolaCore.SupportedLanguages {
         scope(
             model.selectedModelCapabilities.supportedLanguages,
-            engine: engine(of: model.selectedModel),
+            engine: engine(of: model.settings.selectedModel),
             appleSpeech: model.appleSpeechLanguageCodes
         )
     }
@@ -161,7 +161,7 @@ enum LanguageChoices {
     @MainActor
     static func dictationScope(model: AppModel) -> ParolaCore.SupportedLanguages {
         let own = scope(model: model)
-        guard engine(of: model.selectedModel) == .parakeet else { return own }
+        guard engine(of: model.settings.selectedModel) == .parakeet else { return own }
         let installed = Set(model.availableModels.filter(\.isInstalled).map(\.name))
         let whisper = ManagedConfiguration.shared.filterAllowed(ModelCatalog.all)
             .contains { $0.engineID == .whisperKit && installed.contains($0.id) }
@@ -196,7 +196,7 @@ enum LanguageChoices {
     /// The pick in use, the Mac's own languages, then the last few the library was transcribed in.
     @MainActor
     static func leading(model: AppModel) -> [String] {
-        leading(first: model.selectedLanguage, recent: model.recentLanguages)
+        leading(first: model.settings.selectedLanguage, recent: model.recentLanguages)
     }
 
     static func leading(first: String?, recent: [String]) -> [String] {

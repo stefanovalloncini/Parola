@@ -339,14 +339,14 @@ extension TranscriberMockSuites {
             model.liveCaptions = controller
             await model.awaitModelListRefresh()
 
-            model.selectedModel = "nvidia_parakeet-tdt-0.6b-v3"
+            model.settings.selectedModel = "nvidia_parakeet-tdt-0.6b-v3"
             model.settings.liveCaptionsTranslateTarget = CaptionTranslateTarget.whisperEnglishSetting
             await waitUntil { controller.translateTarget.isWhisperTranslate }
             #expect(controller.translateTarget.isWhisperTranslate)
 
             model.settings.liveCaptionsTranslateTarget = ""
             await waitUntil { !controller.translateTarget.isWhisperTranslate }
-            model.selectedModel = "apple-speech-analyzer"
+            model.settings.selectedModel = "apple-speech-analyzer"
             model.settings.liveCaptionsTranslateTarget = CaptionTranslateTarget.whisperEnglishSetting
             await waitUntil { controller.translateTarget.isWhisperTranslate }
             #expect(controller.translateTarget.isWhisperTranslate)
@@ -511,12 +511,12 @@ extension TranscriberMockSuites {
 
                 await model.chooseLiveCaptionsLanguage("de")
 
-                #expect(model.selectedLanguage == "de")
+                #expect(model.settings.selectedLanguage == "de")
                 #expect(controller.lastOptions?.language == "de")
                 #expect(controller.state.isActive)
                 #expect(MockStreamingTranscriberRegistry.shared.madeSources().count == 2)
                 await model.chooseLiveCaptionsLanguage(nil)
-                #expect(model.selectedLanguage == nil)
+                #expect(model.settings.selectedLanguage == nil)
                 #expect(controller.lastOptions?.language == nil)
                 await controller.stop()
             }

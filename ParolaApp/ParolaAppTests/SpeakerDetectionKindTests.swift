@@ -18,14 +18,14 @@ struct SpeakerDetectionKindTests {
         let defaults = temporaryDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("speaker-kinds"))
         #expect(detects(model) == [false, false, false])
-        model.diarize = true
+        model.settings.diarize = true
         #expect(detects(model) == [true, true, true])
 
         model.setDetectsSpeakers(false, in: .microphone)
         #expect(detects(model) == [true, false, true])
-        model.diarize = false
+        model.settings.diarize = false
         #expect(detects(model) == [false, false, false])
-        model.diarize = true
+        model.settings.diarize = true
         #expect(detects(model) == [true, false, true])
         #expect(defaults.string(forKey: "diarizeMicrophone") == "off")
         #expect(defaults.string(forKey: "diarizeFiles") == "")
@@ -37,7 +37,7 @@ struct SpeakerDetectionKindTests {
     @Test("a run's options detect speakers as its kind of recording says; a link counts as a file")
     func optionsFollowTheKind() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("speaker-kinds-options"))
-        model.diarize = true
+        model.settings.diarize = true
         model.setDetectsSpeakers(false, in: .systemAudio)
         func diarizes(_ source: EntrySource) -> Bool {
             model.makeOptions(task: .transcribe, model: "stub", language: nil, source: source).diarize
@@ -53,12 +53,12 @@ struct SpeakerDetectionKindTests {
     func librarySwitchIsTheFiles() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("speaker-kinds-library"))
         model.detectsSpeakersInFiles = true
-        #expect(model.diarize)
+        #expect(model.settings.diarize)
         model.setDetectsSpeakers(false, in: .files)
         #expect(!model.detectsSpeakersInFiles)
         model.detectsSpeakersInFiles = true
         #expect(model.detectsSpeakers(in: .files))
-        model.diarize = false
+        model.settings.diarize = false
         #expect(model.detectsSpeakersInFiles)
         #expect(IntakeSummary.parts(for: model).contains(String(localized: "Intake.Option.Speakers", defaultValue: "Speakers")))
     }
@@ -66,7 +66,7 @@ struct SpeakerDetectionKindTests {
     @Test("Transcription Defaults has a switch per kind under Detect speakers, showing what each will do")
     func paneListsTheKinds() throws {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("speaker-kinds-pane"))
-        model.diarize = true
+        model.settings.diarize = true
         model.setDetectsSpeakers(false, in: .microphone)
         let hosted = HostedWindow(TranscriptionDefaultsPane().environment(model), width: 760, height: 1600)
         defer { hosted.close() }

@@ -76,6 +76,10 @@ struct UserSettingsTests {
             Row(key: .showAISummaries, write: { $0.showAISummaries = !SettingKey.showAISummaries.defaultBool }, storedWhenReported: true)
         case .appVisibilityMode:
             Row(key: .appVisibilityMode, write: { $0.appVisibilityModeRaw = SettingKey.appVisibilityMode.defaultString + "x" }, storedWhenReported: true)
+        case .selectedModel:
+            Row(key: .selectedModel, write: { $0.selectedModel = ModelCatalog.defaultModelID() + "x" }, storedWhenReported: true)
+        case .selectedLanguageRaw:
+            Row(key: .selectedLanguageRaw, write: { $0.selectedLanguageRaw = SettingKey.selectedLanguageRaw.defaultString + "x" }, storedWhenReported: true)
         }
     }
 

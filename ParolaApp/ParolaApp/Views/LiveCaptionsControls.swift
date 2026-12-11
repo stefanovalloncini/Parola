@@ -152,11 +152,11 @@ struct LiveCaptionsControls: View {
     }
 
     private var languageName: String {
-        model.selectedLanguage.map { SupportedLanguages.displayName(for: $0) } ?? LanguagePickerPopover.autoLabel
+        model.settings.selectedLanguage.map { SupportedLanguages.displayName(for: $0) } ?? LanguagePickerPopover.autoLabel
     }
 
     private var languageBinding: Binding<String?> {
-        Binding(get: { model.selectedLanguage }, set: { code in Task { await model.chooseLiveCaptionsLanguage(code) } })
+        Binding(get: { model.settings.selectedLanguage }, set: { code in Task { await model.chooseLiveCaptionsLanguage(code) } })
     }
 
     private var sourceBinding: Binding<String> {

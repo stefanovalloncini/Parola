@@ -20,7 +20,7 @@ private struct ReadingColumnAlignment: ViewModifier {
     @State private var readingWidth = ReadingWidth()
 
     func body(content: Content) -> some View {
-        let sideBySide = model.translationSideBySide && hasTranslation
+        let sideBySide = model.settings.translationSideBySide && hasTranslation
         let layout = readingWidth.layout(step: step, sideBySide: sideBySide)
         content
             .frame(maxWidth: layout.width)

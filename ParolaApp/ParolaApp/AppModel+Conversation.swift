@@ -144,8 +144,8 @@ extension AppModel {
         conversationDraft?.isStarting = true
         let tracks = draft.tracks
         let urls = tracks.map(\.url)
-        let model = selectedModel
-        let language = selectedLanguage
+        let model = settings.selectedModel
+        let language = settings.selectedLanguage
         let folderID = windowIntakeFolder ?? queueDefaultFolder
         let readTitle = conversationFileReads.title
         let read = await BoundedFileRead.run(deadline: fileReadDeadline) { readTitle(urls) }

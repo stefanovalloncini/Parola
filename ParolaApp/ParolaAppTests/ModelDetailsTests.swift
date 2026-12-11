@@ -33,7 +33,7 @@ struct ModelDetailsTests {
         let model = makeModel("details-installed")
         model.availableModels = [info(Self.turbo, installed: true, path: "/tmp/models/turbo")]
         model.modelSizes = [Self.turbo: 1_600_000_000]
-        model.selectedModel = Self.turbo
+        model.settings.selectedModel = Self.turbo
 
         let out = lines(model.modelDetailsText())
 
@@ -51,7 +51,7 @@ struct ModelDetailsTests {
     func uninstalledModelDetails() {
         let model = makeModel("details-uninstalled")
         model.availableModels = [info(Self.turbo, installed: false, path: nil)]
-        model.selectedModel = Self.turbo
+        model.settings.selectedModel = Self.turbo
 
         let out = lines(model.modelDetailsText())
 
@@ -65,7 +65,7 @@ struct ModelDetailsTests {
         let model = makeModel("details-estimate")
         model.availableModels = [info(Self.turbo, installed: true, path: "/tmp/models/turbo")]
         model.modelSizes = [:]
-        model.selectedModel = Self.turbo
+        model.settings.selectedModel = Self.turbo
 
         let out = lines(model.modelDetailsText())
         let catalogSize = ModelCatalog.variant(id: Self.turbo)?.sizeBytes ?? 0
@@ -88,7 +88,7 @@ struct ModelDetailsTests {
     @Test("a model the catalog doesn't know still names itself")
     func unknownModelDetails() {
         let model = makeModel("details-unknown")
-        model.selectedModel = "totally-made-up-model"
+        model.settings.selectedModel = "totally-made-up-model"
 
         let out = lines(model.modelDetailsText())
 
@@ -105,7 +105,7 @@ struct ModelDetailsTests {
         await model.awaitModelListRefresh()
         model.availableModels = [info(Self.turbo, installed: true, path: "/tmp/models/turbo")]
         model.modelSizes = [Self.turbo: 1_600_000_000]
-        model.selectedModel = Self.turbo
+        model.settings.selectedModel = Self.turbo
         let server = try ParolaAutomationServer(model: model)
         let context = AutomationContext(model: model, server: server)
         let commands = Dictionary(uniqueKeysWithValues: server.modelCommands().map { ($0.name, $0) })

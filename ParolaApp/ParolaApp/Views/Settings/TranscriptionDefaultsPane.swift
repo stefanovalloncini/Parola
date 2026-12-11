@@ -5,7 +5,7 @@ struct TranscriptionDefaultsPane: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         return SettingsForm {
             Section {
                 SettingRow("Default model",
@@ -19,12 +19,12 @@ struct TranscriptionDefaultsPane: View {
                 }
                 SettingRow("Word timestamps",
                            description: "Records when each word starts and ends, so the word highlight and a click on a word land exactly. Transcribing takes longer.") {
-                    Toggle("", isOn: $model.wordTimestamps).labelsHidden()
+                    Toggle("", isOn: $settings.wordTimestamps).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.WordTimestamps")
                 }
                 SettingRow("Detect speakers",
                            description: "Splits the transcript by speaker, so each one can be named. Slower, and loads a second model the first time.") {
-                    Toggle("", isOn: $model.diarize).labelsHidden()
+                    Toggle("", isOn: $settings.diarize).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.Diarize")
                 }
                 ForEach(SpeakerDetectionKind.allCases, id: \.self) { kind in
@@ -68,28 +68,28 @@ struct TranscriptionDefaultsPane: View {
             SettingsSection("Cleanup") {
                 SettingRow("Remove hesitations",
                            description: "Drops “um” and “uh” (“eh” and “ehm” in Italian) from new transcripts, with their word timings. Words such as “like” and “so” stay.") {
-                    Toggle("", isOn: $model.removeHesitations).labelsHidden()
+                    Toggle("", isOn: $settings.removeHesitations).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.RemoveHesitations")
                 }
                 SettingRow("Join sentences",
                            description: "Joins the pieces a Whisper model cuts mid-sentence back into whole sentences. Other engines write whole sentences already.") {
-                    Toggle("", isOn: $model.joinsSentences).labelsHidden()
+                    Toggle("", isOn: $settings.joinsSentences).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.JoinSentences")
                 }
                 SettingRow("Remove repeated lines",
                            description: "Drops lines the model repeats in a loop or makes up over silence, such as a subtitle credit.") {
-                    Toggle("", isOn: $model.removesRepeatedLines).labelsHidden()
+                    Toggle("", isOn: $settings.removesRepeatedLines).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.RemoveRepeatedLines")
                 }
                 SettingRow("Remove leading dashes",
                            description: "Takes the dash off lines that start with “- ”, which a model writes where the speaker changes. A dash you type in a segment stays.") {
-                    Toggle("", isOn: $model.removesLeadingDashes).labelsHidden()
+                    Toggle("", isOn: $settings.removesLeadingDashes).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.RemoveLeadingDashes")
                 }
                 SettingRow("Maximum segment length",
                            description: "Splits a longer segment at a sentence end or a pause, so the transcript and its subtitles get shorter lines.") {
-                    Picker("", selection: $model.maximumSegmentLength) {
-                        ForEach(AppModel.segmentLengthChoices, id: \.self) { length in
+                    Picker("", selection: $settings.maximumSegmentLength) {
+                        ForEach(UserSettings.segmentLengthChoices, id: \.self) { length in
                             if length == 0 {
                                 Text("No limit").tag(length)
                             } else {
@@ -108,7 +108,7 @@ struct TranscriptionDefaultsPane: View {
 
             SettingsSection("Custom vocabulary") {
                 VStack(alignment: .leading, spacing: 8) {
-                    TextField("Custom vocabulary", text: $model.initialPrompt,
+                    TextField("Custom vocabulary", text: $settings.initialPrompt,
                               prompt: Text("Names or jargon, comma-separated"), axis: .vertical)
                         .labelsHidden()
                         .lineLimit(2...6)
@@ -123,7 +123,7 @@ struct TranscriptionDefaultsPane: View {
             SettingsSection("Playback") {
                 SettingRow("Pause when app is hidden",
                            description: "Pauses the player when you switch to another app.") {
-                    Toggle("", isOn: $model.pausePlayerOnAppHidden).labelsHidden()
+                    Toggle("", isOn: $settings.pausePlayerOnAppHidden).labelsHidden()
                         .axLeaf("Playback.Toggle.PauseOnHidden")
                 }
             }
@@ -131,12 +131,12 @@ struct TranscriptionDefaultsPane: View {
             Section {
                 SettingRow("Cut long recordings at pauses",
                            description: "Whisper transcribes the stretches between pauses side by side, which is faster. Off, it reads the recording in 30-second windows, one after another. Live text ignores it.") {
-                    Toggle("", isOn: $model.whisperChunksAtPauses).labelsHidden()
+                    Toggle("", isOn: $settings.whisperChunksAtPauses).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.ChunksAtPauses")
                 }
                 SettingRow("Temperature",
                            description: "At 0, the standard, Whisper always writes the likeliest words; higher values let it pick less likely ones. A passage that comes out repetitive or unsure is decoded again, 0.2 higher each time, up to 1.") {
-                    Picker("", selection: $model.whisperTemperature) {
+                    Picker("", selection: $settings.whisperTemperature) {
                         ForEach(Self.temperatures, id: \.self) { value in
                             Text(verbatim: value.formatted(.number.precision(.fractionLength(0...1)))).tag(value)
                         }
@@ -148,7 +148,7 @@ struct TranscriptionDefaultsPane: View {
                 }
                 SettingRow("Words to choose from",
                            description: "Above temperature 0, Whisper picks each word from this many of the likeliest. Retries run above 0, so this counts for them even when Temperature is 0. The standard is 5.") {
-                    Picker("", selection: $model.whisperSamplingCandidates) {
+                    Picker("", selection: $settings.whisperSamplingCandidates) {
                         ForEach(Self.samplingCandidates, id: \.self) { count in
                             Text(verbatim: count.formatted()).tag(count)
                         }

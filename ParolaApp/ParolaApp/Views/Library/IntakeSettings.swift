@@ -48,7 +48,7 @@ enum IntakeSummary {
         parts(
             model: modelLabel(for: model),
             language: languageLabel(for: model, spellsOutAuto: spellsOutAuto),
-            translates: model.translate && model.fileModelCapabilities.supportsTranslate,
+            translates: model.settings.translate && model.fileModelCapabilities.supportsTranslate,
             identifiesSpeakers: model.detectsSpeakersInFiles
         )
     }
@@ -72,14 +72,14 @@ enum IntakeSummary {
     static func modelLabel(for model: AppModel) -> String {
         if let service = model.fileTranscriptionService { return ModelPickerView.capped(service.name) }
         return modelLabel(
-            id: model.selectedModel,
-            installedLabel: model.availableModels.first { $0.name == model.selectedModel }?.label
+            id: model.settings.selectedModel,
+            installedLabel: model.availableModels.first { $0.name == model.settings.selectedModel }?.label
         )
     }
 
     static func languageLabel(for model: AppModel, spellsOutAuto: Bool = false) -> String {
         languageLabel(
-            selected: model.selectedLanguage,
+            selected: model.settings.selectedLanguage,
             englishOnly: model.fileModelCapabilities.supportedLanguages.isEnglishOnly,
             spellsOutAuto: spellsOutAuto
         )
@@ -177,6 +177,7 @@ struct IntakeSettingsPopover: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var settings = model.settings
         return VStack(alignment: .leading, spacing: DS.Spacing.regular) {
             Grid(alignment: .leading, horizontalSpacing: DS.Spacing.regular, verticalSpacing: DS.Spacing.small) {
                 GridRow {
@@ -208,7 +209,7 @@ struct IntakeSettingsPopover: View {
                 switchRow(
                     "Translate to English",
                     detail: "Writes the transcript in English, whatever was spoken.",
-                    isOn: $model.translate,
+                    isOn: $settings.translate,
                     leaf: "Intake.Toggle.Translate"
                 )
             }
@@ -219,7 +220,7 @@ struct IntakeSettingsPopover: View {
                 leaf: "Intake.Toggle.IdentifySpeakers"
             )
             if model.detectsSpeakersInFiles {
-                Picker("Number of speakers", selection: $model.expectedSpeakersRaw) {
+                Picker("Number of speakers", selection: $settings.expectedSpeakersRaw) {
                     Text("Auto").tag(0)
                     ForEach(2...8, id: \.self) { count in
                         Text(verbatim: "\(count)").tag(count)

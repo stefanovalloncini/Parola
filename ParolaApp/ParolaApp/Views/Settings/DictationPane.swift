@@ -120,7 +120,7 @@ struct DictationPane: View {
             SettingRow("Spoken punctuation",
                        descriptionVerbatim: spokenPunctuationDescription) {
                 Toggle("", isOn: spokenPunctuationBinding).labelsHidden()
-                    .disabled(!VoiceCommands.supports(language: model.selectedLanguage))
+                    .disabled(!VoiceCommands.supports(language: model.settings.selectedLanguage))
                     .axLeaf("Dictation.Toggle.SpokenPunctuation")
             }
             SettingRow("Paste delay",
@@ -229,7 +229,7 @@ struct DictationPane: View {
 
     private var spokenPunctuationDescription: String {
         var text = String(localized: "Turns “new line”, “comma” or “question mark” into the punctuation mark, in English, Italian, Spanish, French and German. Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.")
-        if !VoiceCommands.supports(language: model.selectedLanguage) {
+        if !VoiceCommands.supports(language: model.settings.selectedLanguage) {
             text += " " + String(localized: "Set the dictation language to one of these to use it: with automatic detection the words stay as spoken.")
         }
         return text
@@ -237,7 +237,7 @@ struct DictationPane: View {
 
     private var spokenPunctuationBinding: Binding<Bool> {
         Binding(
-            get: { VoiceCommands.supports(language: model.selectedLanguage) && model.dictationSpokenPunctuationIsOn(for: nil) },
+            get: { VoiceCommands.supports(language: model.settings.selectedLanguage) && model.dictationSpokenPunctuationIsOn(for: nil) },
             set: { model.dictationSpokenPunctuation = $0 }
         )
     }

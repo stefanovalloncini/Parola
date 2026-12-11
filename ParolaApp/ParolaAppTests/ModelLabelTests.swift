@@ -184,7 +184,7 @@ struct DownloadRefusalCorrectionTests {
 
         #expect(started == false)
         #expect(model.modelActionError != nil)
-        #expect(model.selectedModel == ModelCatalog.defaultModelID())
+        #expect(model.settings.selectedModel == ModelCatalog.defaultModelID())
     }
 
     @Test("a download that fails after starting corrects the pick instead of leaving it stuck")
@@ -200,9 +200,9 @@ struct DownloadRefusalCorrectionTests {
         let started = model.downloadModel(pickedID)
         #expect(started == true)
 
-        let corrected = await waitUntil { model.selectedModel != pickedID }
+        let corrected = await waitUntil { model.settings.selectedModel != pickedID }
         #expect(corrected)
-        #expect(model.selectedModel == ModelCatalog.defaultModelID())
+        #expect(model.settings.selectedModel == ModelCatalog.defaultModelID())
         #expect(model.modelActionError != nil)
     }
 }

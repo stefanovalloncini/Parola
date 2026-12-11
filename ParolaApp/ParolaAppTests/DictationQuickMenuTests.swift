@@ -12,7 +12,7 @@ private func makeMenuModel(_ name: String) -> AppModel {
     let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(name))
     model.dictationPerAppOverridesJSON = "{}"
     model.dictationModelRaw = "openai_whisper-large-v3_turbo"
-    model.selectedLanguage = "en"
+    model.settings.selectedLanguage = "en"
     return model
 }
 

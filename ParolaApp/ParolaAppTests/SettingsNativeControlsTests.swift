@@ -161,7 +161,7 @@ struct SettingsNativeControlsTests {
             sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock()
         ))
         await model.awaitModelListRefresh()
-        model.selectedLanguage = "it"
+        model.settings.selectedLanguage = "it"
         let hosted = HostedWindow(TranscriptionDefaultsPane().environment(model), width: 760, height: 1400)
         defer { hosted.close() }
         let found = HostedAccessibility.elements(in: hosted.host)
@@ -172,7 +172,7 @@ struct SettingsNativeControlsTests {
         #expect(languagePicker.role == popUp, "the language picker reads as \(languagePicker.role ?? "nothing")")
         #expect(modelPicker.name == String(localized: "Default model"))
         #expect(languagePicker.name == String(localized: "Default language"))
-        let current = ModelCatalog.variant(id: model.selectedModel)?.displayName ?? model.selectedModel
+        let current = ModelCatalog.variant(id: model.settings.selectedModel)?.displayName ?? model.settings.selectedModel
         #expect(modelPicker.value == current)
         #expect(languagePicker.value == SupportedLanguages.displayName(for: "it"))
     }

@@ -84,7 +84,7 @@ extension AppModel {
     /// Pins a model once the launch scan has landed, so the scan cannot put the default back over it.
     func pinModel(_ id: String) async {
         await awaitModelListRefresh()
-        selectedModel = id
+        settings.selectedModel = id
     }
 }
 

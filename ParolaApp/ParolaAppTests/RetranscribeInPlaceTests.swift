@@ -511,7 +511,7 @@ extension TranscriberMockSuites {
             let model = makeModel("retranscribe-same-fallback")
             await model.awaitModelListRefresh()
             model.availableModels = [appleSpeechInfo()]
-            model.selectedModel = Self.appleSpeech
+            model.settings.selectedModel = Self.appleSpeech
             let wav = try makeWAV("same-fallback")
             defer { try? FileManager.default.removeItem(at: wav) }
             let entry = try await seed(model, audio: wav)

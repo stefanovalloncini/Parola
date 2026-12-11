@@ -67,7 +67,7 @@ extension AppModel {
     func postProcessDetached(_ transcript: Transcript, removingHesitations: Bool = true) async -> Transcript {
         if let postProcessOperation { return await postProcessOperation(transcript) }
         var processor = transcriptPostProcessor
-        processor.removesHesitations = removingHesitations && removeHesitations
+        processor.removesHesitations = removingHesitations && settings.removeHesitations
         return await processor.applyOffActor(transcript)
     }
 

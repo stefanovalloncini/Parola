@@ -37,7 +37,7 @@ struct AppModelPostProcessTests {
             FindReplaceRule(find: "parola", replace: "Parola"),
             FindReplaceRule(find: "q three", replace: "Q3", appliesTo: .dictation),
         ]
-        model.removeHesitations = true
+        model.settings.removeHesitations = true
 
         let processor = TranscriptRules.postProcessor(from: defaults)
 

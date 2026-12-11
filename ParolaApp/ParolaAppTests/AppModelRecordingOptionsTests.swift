@@ -220,7 +220,7 @@ extension TranscriberMockSuites {
                 let model = makeRecordingModel(clock: ImmediateClock())
                 model.useStreaming = false
                 // Apple Speech reads as installed without a download, so the mock catches the transcription.
-                model.selectedModel = apple.id
+                model.settings.selectedModel = apple.id
                 model.recordingCountInSeconds = 0
                 model.recordingMaxMinutes = 1
 
@@ -448,7 +448,7 @@ extension TranscriberMockSuites {
                 let apple = try #require(appleSpeech)
                 let model = makeRecordingModel()
                 model.useStreaming = true
-                model.selectedModel = apple.id
+                model.settings.selectedModel = apple.id
                 model.recordingCountInSeconds = 0
 
                 model.startRecording(source: .microphone)

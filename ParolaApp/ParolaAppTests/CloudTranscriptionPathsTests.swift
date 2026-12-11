@@ -21,7 +21,7 @@ enum CloudRuns {
             skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("cloud-runs-\(label)"),
             features: Set(ParolaFeature.allCases)
         )
-        model.selectedModel = appleSpeech
+        model.settings.selectedModel = appleSpeech
         model.cardMetadataOperation = { _ in nil }
         model.completionSoundPlayer = {}
         model.settings.playSoundWhenFinished = false
@@ -75,7 +75,7 @@ enum CloudRuns {
     }
 
     static func fallbackLabel(_ model: AppModel) -> String {
-        AppModel.modelLabel(model.selectedModel)
+        AppModel.modelLabel(model.settings.selectedModel)
     }
 }
 
@@ -341,7 +341,7 @@ extension TranscriberMockSuites {
                     mode: .test, library: makeTempLibraryURL("cloud-runs-rerun-bridge"), defaultsOverride: temporaryDefaults(),
                     sideEffects: [], filePicker: TestFilePicker(), enabledFeaturesOverride: Set(ParolaFeature.allCases)
                 ))
-                model.selectedModel = CloudRuns.appleSpeech
+                model.settings.selectedModel = CloudRuns.appleSpeech
                 model.cardMetadataOperation = { _ in nil }
                 model.completionSoundPlayer = {}
                 model.settings.playSoundWhenFinished = false

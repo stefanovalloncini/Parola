@@ -243,7 +243,7 @@ struct SettingsCommandsTests {
 
         _ = try await run(commands, "setSetting", ["key": .string("selectedModel"), "value": .string("totally-uninstalled-model")], context)
         await model.awaitModelListRefresh()
-        #expect(model.selectedModel != "totally-uninstalled-model")
+        #expect(model.settings.selectedModel != "totally-uninstalled-model")
         withExtendedLifetime(server) {}
     }
 

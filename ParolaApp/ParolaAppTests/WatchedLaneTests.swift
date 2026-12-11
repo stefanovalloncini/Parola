@@ -36,7 +36,7 @@ extension TranscriberMockSuites {
                 libraryURL: makeTempLibraryURL("watched-lane-\(label)"),
                 features: Set(ParolaFeature.allCases)
             )
-            model.selectedModel = Self.appleSpeech
+            model.settings.selectedModel = Self.appleSpeech
             let tally = Tally()
             model.cardMetadataOperation = { _ in
                 await tally.card()

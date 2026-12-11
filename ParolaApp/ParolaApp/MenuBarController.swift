@@ -140,7 +140,7 @@ final class MenuBarController: NSObject {
                 _ = model.meetingDetectedApp
             }
             if model.features.isEnabled(.liveCaptions) {
-                _ = model.selectedModel
+                _ = model.settings.selectedModel
                 _ = model.liveCaptions?.isActive
             }
         } onChange: { [weak self] in

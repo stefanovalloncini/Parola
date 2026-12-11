@@ -211,7 +211,7 @@ extension AppModel {
         writeRecoveryFile(generation: generation, RecoveryCheckpoint(
             kind: .fileTranscription,
             startedAt: Date(),
-            modelName: selectedModel,
+            modelName: settings.selectedModel,
             sourceURL: sourceURL,
             title: title,
             source: source,
@@ -256,8 +256,8 @@ extension AppModel {
         writeRecoveryFile(generation: generation, RecoveryCheckpoint(
             kind: .recording,
             startedAt: startedAt,
-            modelName: selectedModel,
-            language: selectedLanguage,
+            modelName: settings.selectedModel,
+            language: settings.selectedLanguage,
             segments: segments,
             audioURL: liveRecordingAudioURL,
             source: activeTake?.source.entrySource ?? pendingRecordingSource,

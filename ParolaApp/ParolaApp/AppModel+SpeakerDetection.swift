@@ -22,7 +22,7 @@ extension AppModel {
         switch speakerDetectionRaw(kind) {
         case "on": true
         case "off": false
-        default: diarize
+        default: settings.diarize
         }
     }
 
@@ -33,9 +33,9 @@ extension AppModel {
     func setDetectsSpeakers(_ isOn: Bool, in kind: SpeakerDetectionKind) {
         let raw = isOn ? "on" : "off"
         switch kind {
-        case .files: diarizeFilesRaw = raw
-        case .microphone: diarizeMicrophoneRaw = raw
-        case .systemAudio: diarizeSystemAudioRaw = raw
+        case .files: settings.diarizeFilesRaw = raw
+        case .microphone: settings.diarizeMicrophoneRaw = raw
+        case .systemAudio: settings.diarizeSystemAudioRaw = raw
         }
     }
 
@@ -47,8 +47,8 @@ extension AppModel {
     var detectsSpeakersInFiles: Bool {
         get { detectsSpeakers(in: .files) }
         set {
-            if diarizeFilesRaw.isEmpty {
-                diarize = newValue
+            if settings.diarizeFilesRaw.isEmpty {
+                settings.diarize = newValue
             } else {
                 setDetectsSpeakers(newValue, in: .files)
             }
@@ -57,9 +57,9 @@ extension AppModel {
 
     private func speakerDetectionRaw(_ kind: SpeakerDetectionKind) -> String {
         switch kind {
-        case .files: diarizeFilesRaw
-        case .microphone: diarizeMicrophoneRaw
-        case .systemAudio: diarizeSystemAudioRaw
+        case .files: settings.diarizeFilesRaw
+        case .microphone: settings.diarizeMicrophoneRaw
+        case .systemAudio: settings.diarizeSystemAudioRaw
         }
     }
 }

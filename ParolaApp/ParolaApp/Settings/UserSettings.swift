@@ -16,6 +16,8 @@ final class UserSettings {
         case showAITitles
         case showAISummaries
         case appVisibilityMode
+        case selectedModel
+        case selectedLanguageRaw
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -203,5 +205,90 @@ final class UserSettings {
     }
     var openEntriesInNewWindow: Bool = SettingKey.openEntriesInNewWindow.defaultBool {
         didSet { defaults.set(openEntriesInNewWindow, for: .openEntriesInNewWindow) }
+    }
+
+    // MARK: - Transcription Defaults
+
+    var wordTimestamps: Bool = SettingKey.wordTimestamps.defaultBool { didSet { defaults.set(wordTimestamps, for: .wordTimestamps) } }
+    var initialPrompt: String = SettingKey.initialPrompt.defaultString { didSet { defaults.set(initialPrompt, for: .initialPrompt) } }
+    var diarize: Bool = SettingKey.diarize.defaultBool { didSet { defaults.set(diarize, for: .diarize) } }
+    /// "on", "off", or empty to follow `diarize`: one per kind of recording.
+    var diarizeFilesRaw: String = SettingKey.diarizeFiles.defaultString { didSet { defaults.set(diarizeFilesRaw, for: .diarizeFiles) } }
+    var diarizeMicrophoneRaw: String = SettingKey.diarizeMicrophone.defaultString {
+        didSet { defaults.set(diarizeMicrophoneRaw, for: .diarizeMicrophone) }
+    }
+    var diarizeSystemAudioRaw: String = SettingKey.diarizeSystemAudio.defaultString {
+        didSet { defaults.set(diarizeSystemAudioRaw, for: .diarizeSystemAudio) }
+    }
+    var removeHesitations: Bool = SettingKey.removeHesitations.defaultBool { didSet { defaults.set(removeHesitations, for: .removeHesitations) } }
+    var whisperChunksAtPauses: Bool = SettingKey.whisperChunksAtPauses.defaultBool {
+        didSet { defaults.set(whisperChunksAtPauses, for: .whisperChunksAtPauses) }
+    }
+    var whisperTemperature: Double = SettingKey.whisperTemperature.defaultDouble {
+        didSet { defaults.set(whisperTemperature, for: .whisperTemperature) }
+    }
+    var whisperSamplingCandidates: Int = SettingKey.whisperSamplingCandidates.defaultInt {
+        didSet { defaults.set(whisperSamplingCandidates, for: .whisperSamplingCandidates) }
+    }
+    /// The AI service files opened or dropped by hand are sent to, by its id; empty keeps them on this Mac.
+    var cloudTranscriptionServiceRaw: String = SettingKey.cloudTranscriptionService.defaultString {
+        didSet { defaults.set(cloudTranscriptionServiceRaw, for: .cloudTranscriptionService) }
+    }
+    var joinsSentences: Bool = SettingKey.joinSentences.defaultBool { didSet { defaults.set(joinsSentences, for: .joinSentences) } }
+    var removesRepeatedLines: Bool = SettingKey.removeRepeatedLines.defaultBool { didSet { defaults.set(removesRepeatedLines, for: .removeRepeatedLines) } }
+    var removesLeadingDashes: Bool = SettingKey.removeLeadingDashes.defaultBool { didSet { defaults.set(removesLeadingDashes, for: .removeLeadingDashes) } }
+    /// In characters; 0 leaves segments as long as the model made them.
+    var maximumSegmentLength: Int = SettingKey.maximumSegmentLength.defaultInt { didSet { defaults.set(maximumSegmentLength, for: .maximumSegmentLength) } }
+    nonisolated static let segmentLengthChoices = [0, 40, 80, 120, 200]
+    /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
+    var expectedSpeakersRaw: Int = SettingKey.expectedSpeakersRaw.defaultInt { didSet { defaults.set(expectedSpeakersRaw, for: .expectedSpeakersRaw) } }
+    var pausePlayerOnAppHidden: Bool = SettingKey.pausePlayerOnAppHidden.defaultBool { didSet { defaults.set(pausePlayerOnAppHidden, for: .pausePlayerOnAppHidden) } }
+    var selectedModel: String = ModelCatalog.defaultModelID() {
+        didSet {
+            defaults.set(selectedModel, for: .selectedModel)
+            report(.selectedModel)
+        }
+    }
+    var selectedLanguageRaw: String = SettingKey.selectedLanguageRaw.defaultString {
+        didSet {
+            defaults.set(selectedLanguageRaw, for: .selectedLanguageRaw)
+            report(.selectedLanguageRaw)
+        }
+    }
+    var selectedLanguage: String? {
+        get { selectedLanguageRaw.isEmpty ? nil : selectedLanguageRaw }
+        set { selectedLanguageRaw = newValue ?? "" }
+    }
+
+    // MARK: - Translation
+
+    var translate: Bool = SettingKey.translate.defaultBool { didSet { defaults.set(translate, for: .translate) } }
+    var translationSideBySide: Bool = SettingKey.translationSideBySide.defaultBool { didSet { defaults.set(translationSideBySide, for: .translationSideBySide) } }
+    var autoTranslate: Bool = SettingKey.autoTranslate.defaultBool { didSet { defaults.set(autoTranslate, for: .autoTranslate) } }
+    var autoTranslateTarget: String = SettingKey.autoTranslateTarget.defaultString {
+        didSet { defaults.set(autoTranslateTarget, for: .autoTranslateTarget) }
+    }
+    var autoTranslateTakesRaw: String = SettingKey.autoTranslateTakes.defaultString {
+        didSet { defaults.set(autoTranslateTakesRaw, for: .autoTranslateTakes) }
+    }
+    var autoTranslateEngineRaw: String = SettingKey.autoTranslateEngine.defaultString {
+        didSet { defaults.set(autoTranslateEngineRaw, for: .autoTranslateEngine) }
+    }
+    var autoTranslateRulesJSON: String = SettingKey.autoTranslateRules.defaultString {
+        didSet { defaults.set(autoTranslateRulesJSON, for: .autoTranslateRules) }
+    }
+    var autoTranslateTakes: Set<AutoTranslateTake> {
+        get { AutoTranslateTake.parse(autoTranslateTakesRaw) }
+        set { autoTranslateTakesRaw = AutoTranslateTake.raw(newValue) }
+    }
+
+    var autoTranslateEngine: AutoTranslateEngine {
+        get { AutoTranslateEngine(rawValue: autoTranslateEngineRaw) ?? .apple }
+        set { autoTranslateEngineRaw = newValue.rawValue }
+    }
+
+    var autoTranslateRules: [AutoTranslateRule] {
+        get { AutoTranslateRule.parse(autoTranslateRulesJSON) }
+        set { autoTranslateRulesJSON = AutoTranslateRule.json(newValue) }
     }
 }

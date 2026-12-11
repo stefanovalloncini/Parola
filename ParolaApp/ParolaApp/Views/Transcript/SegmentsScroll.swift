@@ -67,7 +67,7 @@ struct SegmentsScroll: View {
 
     var body: some View {
         let speakers = host.speakers
-        let sideBySide = model.translationSideBySide && host.transcript?.translation != nil
+        let sideBySide = model.settings.translationSideBySide && host.transcript?.translation != nil
         let layout = readingWidth.layout(step: textStep, sideBySide: sideBySide)
         ScrollViewReader { proxy in
             let _ = BodyProbe.hit("SegmentsScroll", model)
@@ -106,7 +106,7 @@ struct SegmentsScroll: View {
                                     confidenceBucket: derived.confidenceByID[seg.id],
                                     qcIssues: qcByID[seg.id] ?? [],
                                     translation: translations[seg.id],
-                                    translationSideBySide: model.translationSideBySide,
+                                    translationSideBySide: model.settings.translationSideBySide,
                                     pairColumn: layout.pairColumn,
                                     isLast: seg.id == lastID,
                                     isSelected: selection.ids.contains(seg.id),

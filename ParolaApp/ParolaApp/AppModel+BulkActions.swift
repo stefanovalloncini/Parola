@@ -39,7 +39,7 @@ extension AppModel {
         let ready = chosen.filter { Self.hasStoredAudio($0) && !entryTrims.isBusy($0.id) }.map(\.id)
         guard !ready.isEmpty else { return }
         pendingBulkRetranscribe = BulkRetranscribeAsk(
-            entryIDs: ready, skipped: chosen.count - ready.count, modelLabel: Self.modelLabel(selectedModel),
+            entryIDs: ready, skipped: chosen.count - ready.count, modelLabel: Self.modelLabel(settings.selectedModel),
             fromTracks: chosen.contains { ready.contains($0.id) && $0.manifest.conversationSpeakers != nil }
         )
     }
@@ -92,7 +92,7 @@ extension AppModel {
         let choices = job.tracks == nil && batchReruns[job.id] == nil ? batchJobChoices[job.id] : nil
         if job.tracks == nil, batchReruns[job.id] == nil, choices == nil, let cloud = batchCloudTarget(for: job.id) {
             let options = makeOptions(
-                task: translate ? .translate : .transcribe, model: queued.model ?? selectedModel, language: queued.language, cloud: cloud
+                task: settings.translate ? .translate : .transcribe, model: queued.model ?? settings.selectedModel, language: queued.language, cloud: cloud
             )
             batchRunModel = nil
             return BatchJobInput(source: job.url, options: options)
@@ -102,9 +102,9 @@ extension AppModel {
             options.diarize = makeOptions(task: .transcribe, model: model, language: nil, source: rerun.source).diarize
         } else if job.tracks == nil, let chosen = Self.chosenModel(
             current: batchJobs.first { $0.id == job.id }?.model, queued: job.model,
-            installed: Set(transcribeAgainModels.map(\.id)), fallback: selectedModel
+            installed: Set(transcribeAgainModels.map(\.id)), fallback: settings.selectedModel
         ) {
-            options = makeOptions(task: translate ? .translate : .transcribe, model: chosen, language: options.language)
+            options = makeOptions(task: settings.translate ? .translate : .transcribe, model: chosen, language: options.language)
         }
         if let choices, choices.language != nil { options.language = choices.languageForRun }
         if job.tracks != nil {

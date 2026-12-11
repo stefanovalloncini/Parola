@@ -55,9 +55,9 @@ struct CloudTranscriptionChoiceTests {
         #expect(target.service.provider == .groq)
         #expect(target.service.name == "Groq")
         #expect(model.cloudTranscriptionNotice == "The audio of each file you open, drop or add to the queue, or link you paste, leaves this Mac and goes to Groq.")
-        let label = AppModel.modelLabel(model.selectedModel)
+        let label = AppModel.modelLabel(model.settings.selectedModel)
         #expect(model.cloudTranscriptionScopeNote == "Recordings, meetings, live text, captions and dictation stay on this Mac with \(label). Watched folders and Transcribe Again have their own choice.")
-        let options = model.makeOptions(task: .transcribe, model: model.selectedModel, language: nil, cloud: target)
+        let options = model.makeOptions(task: .transcribe, model: model.settings.selectedModel, language: nil, cloud: target)
         #expect(options.cloud?.service.model == "whisper-large-v3")
         #expect(model.currentOptions.cloud == nil)
         #expect(model.currentOptions(for: .microphone).cloud == nil)
@@ -70,7 +70,7 @@ struct CloudTranscriptionChoiceTests {
         model.setAIServices(services)
         model.chooseFileTranscriptionService(services[0].id)
 
-        model.activateModel(model.selectedModel)
+        model.activateModel(model.settings.selectedModel)
 
         #expect(model.fileTranscriptionService == nil)
         #expect(model.cloudTranscriptionFallbackNotice == nil)
@@ -86,7 +86,7 @@ struct CloudTranscriptionChoiceTests {
 
         #expect(model.transcriptionServices.isEmpty)
         #expect(model.fileCloudTarget() == nil)
-        let label = AppModel.modelLabel(model.selectedModel)
+        let label = AppModel.modelLabel(model.settings.selectedModel)
         #expect(model.cloudTranscriptionFallbackNotice == "AI stays on this Mac, so files are transcribed here with \(label).")
     }
 
@@ -99,7 +99,7 @@ struct CloudTranscriptionChoiceTests {
         model.removeAIService(id: services[0].id)
 
         #expect(model.fileCloudTarget() == nil)
-        let label = AppModel.modelLabel(model.selectedModel)
+        let label = AppModel.modelLabel(model.settings.selectedModel)
         #expect(model.cloudTranscriptionFallbackNotice == "The service picked for files is gone from AI Services, so files are transcribed on this Mac with \(label).")
     }
 
@@ -115,7 +115,7 @@ struct CloudTranscriptionChoiceTests {
         #expect(managed.transcriptionServices.isEmpty)
         #expect(managed.fileCloudTarget() == nil)
         #expect(managed.visibleAIServices.count == services.count)
-        let label = AppModel.modelLabel(managed.selectedModel)
+        let label = AppModel.modelLabel(managed.settings.selectedModel)
         #expect(managed.cloudTranscriptionFallbackNotice == "Your organization doesn't allow sending audio to an online service, so files are transcribed on this Mac with \(label).")
     }
 

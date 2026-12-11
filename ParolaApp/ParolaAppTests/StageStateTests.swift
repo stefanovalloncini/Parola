@@ -957,7 +957,7 @@ extension TranscriberMockSuites {
         func pinnedModelStreams() async {
             let model = await makeModel("stage-pinned")
             model.useStreaming = true
-            #expect(model.selectedModel == Self.pinnedModel)
+            #expect(model.settings.selectedModel == Self.pinnedModel)
             let streams = await model.shouldUseStreamingMic()
             #expect(streams, "a live take on the pinned model goes down the streaming path, where the mock lives")
         }

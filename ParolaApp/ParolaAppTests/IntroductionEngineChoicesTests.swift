@@ -173,7 +173,7 @@ struct CommitIntroductionEngineTests {
 
         model.commitIntroductionEngine()
 
-        #expect(model.selectedModel == installedEngine)
+        #expect(model.settings.selectedModel == installedEngine)
         #expect(model.modelActionError == nil)
         #expect(model.phase == .idle)
     }
@@ -200,7 +200,7 @@ struct CommitIntroductionEngineTests {
 
         model.commitIntroductionEngine()
 
-        #expect(model.selectedModel == id)
+        #expect(model.settings.selectedModel == id)
         #expect(model.modelActionError == nil)
         #expect(model.phase == .downloadingModel(name: id, progress: 0.2))
     }
@@ -216,7 +216,7 @@ struct CommitIntroductionEngineTests {
         model.commitIntroductionEngine()
 
         #expect(model.phase == .idle)
-        #expect(model.selectedModel == choices[0])
+        #expect(model.settings.selectedModel == choices[0])
         #expect(model.modelActionError == nil)
     }
 
@@ -241,12 +241,12 @@ struct CommitIntroductionEngineTests {
     @Test("nothing is committed when no engine was ever picked")
     func noPickCommitsNothing() {
         let model = makeModel()
-        let before = model.selectedModel
+        let before = model.settings.selectedModel
         model.introduction.selectedEngineID = nil
 
         model.commitIntroductionEngine()
 
-        #expect(model.selectedModel == before)
+        #expect(model.settings.selectedModel == before)
         #expect(model.modelActionError == nil)
     }
 
@@ -257,7 +257,7 @@ struct CommitIntroductionEngineTests {
 
         model.commitIntroductionEngine()
 
-        #expect(model.selectedModel == "nvidia_parakeet-tdt-0.6b-v2")
+        #expect(model.settings.selectedModel == "nvidia_parakeet-tdt-0.6b-v2")
         #expect(model.modelActionError == nil)
     }
 
@@ -277,7 +277,7 @@ struct CommitIntroductionEngineTests {
 
         model.commitIntroductionEngine()
 
-        #expect(model.selectedModel == choices[0])
+        #expect(model.settings.selectedModel == choices[0])
         #expect(model.modelActionError == nil)
     }
 
@@ -289,7 +289,7 @@ struct CommitIntroductionEngineTests {
         model.introduction.selectedEngineID = installedEngine
 
         model.advanceIntroduction()
-        #expect(model.selectedModel == "openai_whisper-tiny")
+        #expect(model.settings.selectedModel == "openai_whisper-tiny")
 
         while model.introduction.step != .engine, !model.introduction.isLastStep {
             model.advanceIntroduction()
@@ -297,7 +297,7 @@ struct CommitIntroductionEngineTests {
         #expect(model.introduction.step == .engine)
         model.advanceIntroduction()
 
-        #expect(model.selectedModel == installedEngine)
+        #expect(model.settings.selectedModel == installedEngine)
         #expect(model.introduction.step == .ready)
     }
 }

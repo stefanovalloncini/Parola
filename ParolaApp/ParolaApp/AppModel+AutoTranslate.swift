@@ -14,21 +14,6 @@ extension AppModel {
     typealias AutoTranslateJob = AutoTranslationQueue.Job
     typealias AutoTranslatePair = AutoTranslationQueue.Pair
 
-    var autoTranslateTakes: Set<AutoTranslateTake> {
-        get { AutoTranslateTake.parse(autoTranslateTakesRaw) }
-        set { autoTranslateTakesRaw = AutoTranslateTake.raw(newValue) }
-    }
-
-    var autoTranslateEngine: AutoTranslateEngine {
-        get { AutoTranslateEngine(rawValue: autoTranslateEngineRaw) ?? .apple }
-        set { autoTranslateEngineRaw = newValue.rawValue }
-    }
-
-    var autoTranslateRules: [AutoTranslateRule] {
-        get { AutoTranslateRule.parse(autoTranslateRulesJSON) }
-        set { autoTranslateRulesJSON = AutoTranslateRule.json(newValue) }
-    }
-
     var autoTranslationNotice: AutoTranslationNotice? {
         guard let id = selectedEntryID else { return nil }
         if let pair = autoTranslation.waitingForDownload[id] {
@@ -52,15 +37,15 @@ extension AppModel {
         case true?:
             break
         case nil:
-            guard autoTranslate, autoTranslateTakes.contains(take) else { return nil }
+            guard settings.autoTranslate, settings.autoTranslateTakes.contains(take) else { return nil }
         }
         let folderTarget = folder?.translates == true ? folder?.translationTarget : nil
         if let folderTarget = InstalledPairTranslator.target(folderTarget) { return folderTarget }
         if let source = InstalledPairTranslator.sourceLanguage(of: landing.transcript),
-           let rule = autoTranslateRules.first(where: { InstalledPairTranslator.sameLanguage($0.source, source) }) {
+           let rule = settings.autoTranslateRules.first(where: { InstalledPairTranslator.sameLanguage($0.source, source) }) {
             return InstalledPairTranslator.target(rule.target)
         }
-        return InstalledPairTranslator.target(autoTranslateTarget)
+        return InstalledPairTranslator.target(settings.autoTranslateTarget)
     }
 
     /// Queues the entry's translation and returns at once; nil when it isn't translated.
@@ -69,7 +54,7 @@ extension AppModel {
         guard let target = autoTranslateTarget(for: entry, landing: landing) else { return nil }
         if let source = InstalledPairTranslator.sourceLanguage(of: landing.transcript),
            InstalledPairTranslator.sameLanguage(source, target) { return nil }
-        let engine: AutoTranslateEngine = aiEnabled ? autoTranslateEngine : .apple
+        let engine: AutoTranslateEngine = aiEnabled ? settings.autoTranslateEngine : .apple
         startAutoTranslation(AutoTranslateJob(entryID: entry.id, target: target, engine: engine))
         return target
     }

@@ -478,7 +478,7 @@ struct AppModelPlayerTests {
     @Test("handleAppResignedActive does nothing when pause-on-hide is off")
     func handleResignedDisabled() {
         let model = makeModel()
-        model.pausePlayerOnAppHidden = false
+        model.settings.pausePlayerOnAppHidden = false
         model.installPlayer(for: Self.makeURL())
 
         model.handleAppResignedActive()
@@ -489,7 +489,7 @@ struct AppModelPlayerTests {
     @Test("handleAppResignedActive does nothing when there is no player")
     func handleResignedNoPlayer() {
         let model = makeModel()
-        model.pausePlayerOnAppHidden = true
+        model.settings.pausePlayerOnAppHidden = true
 
         model.handleAppResignedActive()
 

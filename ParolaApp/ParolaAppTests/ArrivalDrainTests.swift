@@ -132,7 +132,7 @@ extension TranscriberMockSuites {
                 libraryURL: makeTempLibraryURL("arrival-drain-\(label)"),
                 features: Set(ParolaFeature.allCases).subtracting([.batch])
             )
-            model.selectedModel = Self.appleSpeech
+            model.settings.selectedModel = Self.appleSpeech
             model.cardMetadataOperation = { _ in nil }
             return model
         }

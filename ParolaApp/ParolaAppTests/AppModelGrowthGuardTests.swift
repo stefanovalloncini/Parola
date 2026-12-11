@@ -81,7 +81,7 @@ enum AppModelMemberCounter {
 
 @Suite("AppModel stops growing")
 struct AppModelGrowthGuardTests {
-    static let propertyCeiling = 863
+    static let propertyCeiling = 835
     static let extensionFileCeiling = 94
 
     private var appSources: URL {

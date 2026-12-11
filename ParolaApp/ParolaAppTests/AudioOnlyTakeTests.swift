@@ -128,8 +128,8 @@ extension TranscriberMockSuites {
                 await model.refreshLibraryAndWait()
                 try await model.openEntry(entry.id)
                 #expect(model.transcriptIsUntranscribed)
-                #expect(model.firstTranscribeModel == model.selectedModel)
-                #expect(model.firstTranscribeLanguage == model.selectedLanguage)
+                #expect(model.firstTranscribeModel == model.settings.selectedModel)
+                #expect(model.firstTranscribeLanguage == model.settings.selectedLanguage)
 
                 model.pickFirstTranscribeModel("openai_whisper-base")
                 model.pickFirstTranscribeLanguage("it")

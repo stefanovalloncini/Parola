@@ -20,7 +20,7 @@ private func makeSiteModel(_ name: String, siteLanguage: String? = nil) -> AppMo
     let rules = [safari: [DictationWorkflow(promptID: promptID("Email"), language: siteLanguage, urlPattern: "mail.google.com")]]
     model.dictationPerAppOverridesJSON = String(decoding: DictationWorkflowMap.encode(rules), as: UTF8.self)
     model.dictationModelRaw = "openai_whisper-large-v3_turbo"
-    model.selectedLanguage = "en"
+    model.settings.selectedLanguage = "en"
     return model
 }
 
@@ -82,7 +82,7 @@ struct DictationMenuSiteRuleTests {
     @Test("with no language the commands can't run, so Spoken Punctuation is off and disabled; a site's language turns it back on")
     func unknownLanguage() {
         let model = makeSiteModel("dictation-site-language", siteLanguage: "it")
-        model.selectedLanguage = nil
+        model.settings.selectedLanguage = nil
         model.dictationSpokenPunctuation = true
         #expect(titles(menu(model, for: nil)).contains("(Spoken Punctuation)"))
         #expect(titles(menu(model, for: onGmail)).contains("✓ Spoken Punctuation"))

@@ -375,7 +375,7 @@ extension TranscriberMockSuites {
                 model.loadEntry(entry.id)
                 await waitUntil { model.selectedEntryID == entry.id && model.transcript != nil }
 
-                model.retranscribeCurrentEntry(model: model.selectedModel, language: "en")
+                model.retranscribeCurrentEntry(model: model.settings.selectedModel, language: "en")
                 await gate.open()
                 await settle()
                 await held.open()

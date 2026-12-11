@@ -120,7 +120,7 @@ extension ParolaAutomationServer {
                 ],
                 handler: { args, ctx in
                     let code = (try args.optionalString("code")) ?? ""
-                    ctx.model.selectedLanguage = code.isEmpty ? nil : code
+                    ctx.model.settings.selectedLanguage = code.isEmpty ? nil : code
                     return .object(["language": .string(code)])
                 }
             ),

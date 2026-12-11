@@ -9,7 +9,7 @@ import ParolaTestSupport
 private func makeSwitchModel(_ name: String) -> AppModel {
     let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(name))
     model.dictationPerAppOverridesJSON = "{}"
-    model.selectedLanguage = "en"
+    model.settings.selectedLanguage = "en"
     return model
 }
 

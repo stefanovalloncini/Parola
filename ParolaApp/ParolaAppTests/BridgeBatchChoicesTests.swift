@@ -47,7 +47,7 @@ extension TranscriberMockSuites {
         func languageStaysWithTheFiles() async throws {
             let rig = try makeRig("choices-language")
             defer { try? FileManager.default.removeItem(at: rig.folder) }
-            rig.model.selectedLanguage = "en"
+            rig.model.settings.selectedLanguage = "en"
             rig.model.pauseBatchQueue()
             let chosen = try CloudRuns.makeWAV("Lecture", in: rig.folder)
             let plain = try CloudRuns.makeWAV("Plain", in: rig.folder)
@@ -57,7 +57,7 @@ extension TranscriberMockSuites {
             await rig.model.awaitBatchImport()
 
             #expect(reply.ok)
-            #expect(rig.model.selectedLanguage == "en")
+            #expect(rig.model.settings.selectedLanguage == "en")
             let jobs = rig.model.batchJobs
             try #require(jobs.count == 2)
             #expect(rig.model.batchJobChoices[jobs[0].id]?.language == "it")
@@ -76,7 +76,7 @@ extension TranscriberMockSuites {
             let autoJob = try #require(rig.model.batchJobs.last)
             let autoInput = try await rig.model.batchJobInput(for: autoJob, options: rig.model.currentOptions)
             #expect(autoInput.options.language == nil)
-            #expect(rig.model.selectedLanguage == "en")
+            #expect(rig.model.settings.selectedLanguage == "en")
             rig.model.clearBatch()
         }
 

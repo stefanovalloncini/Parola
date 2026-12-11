@@ -662,8 +662,8 @@ struct AppModelTranslationTests {
     func sideBySidePersists() async throws {
         let (model, _) = try await loadedModel()
 
-        #expect(model.translationSideBySide)
-        model.translationSideBySide = false
+        #expect(model.settings.translationSideBySide)
+        model.settings.translationSideBySide = false
         #expect(model.defaults.bool(forKey: "translationSideBySide") == false)
     }
 

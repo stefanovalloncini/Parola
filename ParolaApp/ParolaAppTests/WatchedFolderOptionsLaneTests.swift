@@ -59,7 +59,7 @@ extension TranscriberMockSuites {
                 skipBootstrap: true, defaults: defaults,
                 libraryURL: makeTempLibraryURL("lane-options-\(label)"), features: features
             )
-            model.selectedModel = Self.appleSpeech
+            model.settings.selectedModel = Self.appleSpeech
             model.cardMetadataOperation = { _ in CardMetadata(title: "Titled", summary: "Summed up.") }
             model.completionSoundPlayer = {}
             model.settings.playSoundWhenFinished = false

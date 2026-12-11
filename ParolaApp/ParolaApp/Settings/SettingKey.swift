@@ -421,18 +421,18 @@ extension SettingKey {
         case .wordRules: .owner(.pane(.words), survives: true)
         case .correctionRules: .owner(.pane(.words), survives: true)
         case .learnedWordsRejected: .owner(.pane(.words), survives: true)
-        case .translate: .bool(false, .pane(.translation)) { $0.translate = try $1.settingBool() }
-        case .translationSideBySide: .bool(true, .pane(.translation)) { $0.translationSideBySide = try $1.settingBool() }
-        case .autoTranslate: .bool(false, .pane(.translation)) { $0.autoTranslate = try $1.settingBool() }
-        case .autoTranslateTarget: .string("en", .pane(.translation)) { $0.autoTranslateTarget = try $1.settingString() }
+        case .translate: .bool(false, .pane(.translation)) { $0.settings.translate = try $1.settingBool() }
+        case .translationSideBySide: .bool(true, .pane(.translation)) { $0.settings.translationSideBySide = try $1.settingBool() }
+        case .autoTranslate: .bool(false, .pane(.translation)) { $0.settings.autoTranslate = try $1.settingBool() }
+        case .autoTranslateTarget: .string("en", .pane(.translation)) { $0.settings.autoTranslateTarget = try $1.settingString() }
         case .autoTranslateTakes: .string(AutoTranslateTake.raw(AutoTranslateTake.all), .pane(.translation)) {
-            $0.autoTranslateTakesRaw = try $1.settingString()
+            $0.settings.autoTranslateTakesRaw = try $1.settingString()
         }
         case .autoTranslateEngine: .string(AutoTranslateEngine.apple.rawValue, .pane(.translation)) {
-            $0.autoTranslateEngineRaw = try $1.settingChoice(AutoTranslateEngine.self).rawValue
+            $0.settings.autoTranslateEngineRaw = try $1.settingChoice(AutoTranslateEngine.self).rawValue
         }
         case .autoTranslateRules:
-            .string("{}", .pane(.translation), survives: true) { $0.autoTranslateRulesJSON = try $1.settingString() }
+            .string("{}", .pane(.translation), survives: true) { $0.settings.autoTranslateRulesJSON = try $1.settingString() }
 
         case .readAloudVoices: .owner(.pane(.readAloud)) { model, value in
             let saved = try value.settingString()
@@ -451,31 +451,31 @@ extension SettingKey {
         case .voiceRecognitionEnabled: .bool(false, .pane(.people)) { $0.settings.voiceRecognitionEnabled = try $1.settingBool() }
 
         case .selectedModel: .owner(.pane(.transcriptionDefaults)) { model, value in
-            model.selectedModel = try value.settingString()
+            model.settings.selectedModel = try value.settingString()
             model.refreshModelList()
         }
         case .selectedLanguageRaw: .string("", .pane(.transcriptionDefaults)) { model, value in
             let language = try value.settingString()
-            model.selectedLanguage = language.isEmpty ? nil : language
+            model.settings.selectedLanguage = language.isEmpty ? nil : language
         }
         case .expectedSpeakersRaw: .int(0, .pane(.transcriptionDefaults))
         case .pausePlayerOnAppHidden: .bool(false, .pane(.transcriptionDefaults))
-        case .initialPrompt: .string("", .pane(.transcriptionDefaults)) { $0.initialPrompt = try $1.settingString() }
-        case .wordTimestamps: .bool(false, .pane(.transcriptionDefaults)) { $0.wordTimestamps = try $1.settingBool() }
-        case .removeHesitations: .bool(false, .pane(.transcriptionDefaults)) { $0.removeHesitations = try $1.settingBool() }
-        case .joinSentences: .bool(true, .pane(.transcriptionDefaults)) { $0.joinsSentences = try $1.settingBool() }
-        case .removeRepeatedLines: .bool(true, .pane(.transcriptionDefaults)) { $0.removesRepeatedLines = try $1.settingBool() }
-        case .removeLeadingDashes: .bool(false, .pane(.transcriptionDefaults)) { $0.removesLeadingDashes = try $1.settingBool() }
+        case .initialPrompt: .string("", .pane(.transcriptionDefaults)) { $0.settings.initialPrompt = try $1.settingString() }
+        case .wordTimestamps: .bool(false, .pane(.transcriptionDefaults)) { $0.settings.wordTimestamps = try $1.settingBool() }
+        case .removeHesitations: .bool(false, .pane(.transcriptionDefaults)) { $0.settings.removeHesitations = try $1.settingBool() }
+        case .joinSentences: .bool(true, .pane(.transcriptionDefaults)) { $0.settings.joinsSentences = try $1.settingBool() }
+        case .removeRepeatedLines: .bool(true, .pane(.transcriptionDefaults)) { $0.settings.removesRepeatedLines = try $1.settingBool() }
+        case .removeLeadingDashes: .bool(false, .pane(.transcriptionDefaults)) { $0.settings.removesLeadingDashes = try $1.settingBool() }
         case .maximumSegmentLength: .int(0, .pane(.transcriptionDefaults)) {
-            $0.maximumSegmentLength = try $1.settingInt(oneOf: AppModel.segmentLengthChoices)
+            $0.settings.maximumSegmentLength = try $1.settingInt(oneOf: UserSettings.segmentLengthChoices)
         }
-        case .diarize: .bool(false, .pane(.transcriptionDefaults)) { $0.diarize = try $1.settingBool() }
+        case .diarize: .bool(false, .pane(.transcriptionDefaults)) { $0.settings.diarize = try $1.settingBool() }
         case .diarizeFiles:
-            .string("", .pane(.transcriptionDefaults)) { $0.diarizeFilesRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
+            .string("", .pane(.transcriptionDefaults)) { $0.settings.diarizeFilesRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
         case .diarizeMicrophone:
-            .string("", .pane(.transcriptionDefaults)) { $0.diarizeMicrophoneRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
+            .string("", .pane(.transcriptionDefaults)) { $0.settings.diarizeMicrophoneRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
         case .diarizeSystemAudio:
-            .string("", .pane(.transcriptionDefaults)) { $0.diarizeSystemAudioRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
+            .string("", .pane(.transcriptionDefaults)) { $0.settings.diarizeSystemAudioRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
         case .whisperChunksAtPauses: .bool(true, .pane(.transcriptionDefaults))
         case .whisperTemperature: .double(0, .pane(.transcriptionDefaults))
         case .whisperSamplingCandidates: .int(5, .pane(.transcriptionDefaults))

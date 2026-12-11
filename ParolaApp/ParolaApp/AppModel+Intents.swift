@@ -129,7 +129,7 @@ extension AppModel {
             throw IntentActionError.notMedia
         }
         let settings = request.applied(to: TranscribeFileRequest.Settings(
-            model: selectedModel, language: selectedLanguage, detectsSpeakers: detectsSpeakers(in: .files)
+            model: self.settings.selectedModel, language: self.settings.selectedLanguage, detectsSpeakers: detectsSpeakers(in: .files)
         ))
         if request.namesModel, !isModelInstalled(settings.model) {
             throw IntentActionError.modelNotDownloaded(Self.modelLabel(settings.model))

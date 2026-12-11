@@ -575,39 +575,6 @@ final class AppModel {
     var fileEtaFraction: Double?
     @ObservationIgnored var fileWorkProfile: VoicedProfile?
     var useStreaming: Bool = SettingKey.useStreaming.defaultBool { didSet { defaults.set(useStreaming, for: .useStreaming); if !isReloadingSettings { applyDictationModelChange() } } }
-    var wordTimestamps: Bool = SettingKey.wordTimestamps.defaultBool { didSet { defaults.set(wordTimestamps, for: .wordTimestamps) } }
-    var initialPrompt: String = SettingKey.initialPrompt.defaultString { didSet { defaults.set(initialPrompt, for: .initialPrompt) } }
-    var diarize: Bool = SettingKey.diarize.defaultBool { didSet { defaults.set(diarize, for: .diarize) } }
-    /// "on", "off", or empty to follow `diarize`: one per kind of recording.
-    var diarizeFilesRaw: String = SettingKey.diarizeFiles.defaultString { didSet { defaults.set(diarizeFilesRaw, for: .diarizeFiles) } }
-    var diarizeMicrophoneRaw: String = SettingKey.diarizeMicrophone.defaultString {
-        didSet { defaults.set(diarizeMicrophoneRaw, for: .diarizeMicrophone) }
-    }
-    var diarizeSystemAudioRaw: String = SettingKey.diarizeSystemAudio.defaultString {
-        didSet { defaults.set(diarizeSystemAudioRaw, for: .diarizeSystemAudio) }
-    }
-    var removeHesitations: Bool = SettingKey.removeHesitations.defaultBool { didSet { defaults.set(removeHesitations, for: .removeHesitations) } }
-    var whisperChunksAtPauses: Bool = SettingKey.whisperChunksAtPauses.defaultBool {
-        didSet { defaults.set(whisperChunksAtPauses, for: .whisperChunksAtPauses) }
-    }
-    var whisperTemperature: Double = SettingKey.whisperTemperature.defaultDouble {
-        didSet { defaults.set(whisperTemperature, for: .whisperTemperature) }
-    }
-    var whisperSamplingCandidates: Int = SettingKey.whisperSamplingCandidates.defaultInt {
-        didSet { defaults.set(whisperSamplingCandidates, for: .whisperSamplingCandidates) }
-    }
-    /// The AI service files opened or dropped by hand are sent to, by its id; empty keeps them on this Mac.
-    var cloudTranscriptionServiceRaw: String = SettingKey.cloudTranscriptionService.defaultString {
-        didSet { defaults.set(cloudTranscriptionServiceRaw, for: .cloudTranscriptionService) }
-    }
-    var joinsSentences: Bool = SettingKey.joinSentences.defaultBool { didSet { defaults.set(joinsSentences, for: .joinSentences) } }
-    var removesRepeatedLines: Bool = SettingKey.removeRepeatedLines.defaultBool { didSet { defaults.set(removesRepeatedLines, for: .removeRepeatedLines) } }
-    var removesLeadingDashes: Bool = SettingKey.removeLeadingDashes.defaultBool { didSet { defaults.set(removesLeadingDashes, for: .removeLeadingDashes) } }
-    /// In characters; 0 leaves segments as long as the model made them.
-    var maximumSegmentLength: Int = SettingKey.maximumSegmentLength.defaultInt { didSet { defaults.set(maximumSegmentLength, for: .maximumSegmentLength) } }
-    nonisolated static let segmentLengthChoices = [0, 40, 80, 120, 200]
-    /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
-    var expectedSpeakersRaw: Int = SettingKey.expectedSpeakersRaw.defaultInt { didSet { defaults.set(expectedSpeakersRaw, for: .expectedSpeakersRaw) } }
     /// Test seam: when set, replaces CardMetadataService so a test never touches the shared mock LLM store.
     @ObservationIgnored var cardMetadataOperation: (@Sendable (Transcript) async -> CardMetadata?)?
     /// The last card job queued; the next one waits for it.
@@ -626,27 +593,13 @@ final class AppModel {
     var showSubtitleQC: Bool = SettingKey.showSubtitleQC.defaultBool { didSet { defaults.set(showSubtitleQC, for: .showSubtitleQC) } }
     var hidesVideo: Bool = SettingKey.hidesVideo.defaultBool { didSet { defaults.set(hidesVideo, for: .hidesVideo) } }
     var videoStripShows: Bool { hasVideo && hidesVideo }
-    var translationSideBySide: Bool = SettingKey.translationSideBySide.defaultBool { didSet { defaults.set(translationSideBySide, for: .translationSideBySide) } }
     /// A menu's check: the stored choice, shown only while a translation exists.
     var translationSideBySideChecked: Binding<Bool> {
-        Binding(get: { self.hasTranslation && self.translationSideBySide }, set: { self.translationSideBySide = $0 })
+        Binding(get: { self.hasTranslation && self.settings.translationSideBySide }, set: { self.settings.translationSideBySide = $0 })
     }
     /// Stored, not lazily made: the host view reads its published configuration every time the body runs.
     @ObservationIgnored let translationCoordinator = TranslationCoordinator()
     @ObservationIgnored let autoTranslation = AutoTranslationQueue()
-    var autoTranslate: Bool = SettingKey.autoTranslate.defaultBool { didSet { defaults.set(autoTranslate, for: .autoTranslate) } }
-    var autoTranslateTarget: String = SettingKey.autoTranslateTarget.defaultString {
-        didSet { defaults.set(autoTranslateTarget, for: .autoTranslateTarget) }
-    }
-    var autoTranslateTakesRaw: String = SettingKey.autoTranslateTakes.defaultString {
-        didSet { defaults.set(autoTranslateTakesRaw, for: .autoTranslateTakes) }
-    }
-    var autoTranslateEngineRaw: String = SettingKey.autoTranslateEngine.defaultString {
-        didSet { defaults.set(autoTranslateEngineRaw, for: .autoTranslateEngine) }
-    }
-    var autoTranslateRulesJSON: String = SettingKey.autoTranslateRules.defaultString {
-        didSet { defaults.set(autoTranslateRulesJSON, for: .autoTranslateRules) }
-    }
     var skipSilences: Bool = SettingKey.skipSilences.defaultBool { didSet { defaults.set(skipSilences, for: .skipSilences) } }
     var playbackRate: Double = SettingKey.playbackRate.defaultDouble {
         didSet {
@@ -655,7 +608,6 @@ final class AppModel {
             playback.adoptRate(playbackRate)
         }
     }
-    var pausePlayerOnAppHidden: Bool = SettingKey.pausePlayerOnAppHidden.defaultBool { didSet { defaults.set(pausePlayerOnAppHidden, for: .pausePlayerOnAppHidden) } }
     var markdownTimestamps: Bool = SettingKey.markdownTimestamps.defaultBool { didSet { defaults.set(markdownTimestamps, for: .markdownTimestamps) } }
     var txtExportTimestamps: Bool = SettingKey.txtExportTimestamps.defaultBool { didSet { defaults.set(txtExportTimestamps, for: .txtExportTimestamps) } }
     var burnFontSizeRaw: String = SettingKey.burnFontSize.defaultString { didSet { defaults.set(burnFontSizeRaw, for: .burnFontSize) } }
@@ -1114,27 +1066,6 @@ final class AppModel {
         inputDeviceUID.isEmpty ? nil : inputDeviceUID
     }
 
-    var selectedModel: String = ModelCatalog.defaultModelID() {
-        didSet {
-            defaults.set(selectedModel, for: .selectedModel)
-            if !isReloadingSettings {
-                applyDictationModelChange()
-                applyLiveCaptionsTranslateChange()
-            }
-        }
-    }
-    private var selectedLanguageRaw: String = SettingKey.selectedLanguageRaw.defaultString {
-        didSet {
-            defaults.set(selectedLanguageRaw, for: .selectedLanguageRaw)
-            if !isReloadingSettings {
-                applyDictationModelChange()
-                applyLiveCaptionsTranslateChange()
-                Task { await refreshCaptionTranslateLanguages() }
-                if !choosingCaptionLanguage { Task { await liveCaptions?.setLanguage(selectedLanguage) } }
-            }
-        }
-    }
-    var translate: Bool = SettingKey.translate.defaultBool { didSet { defaults.set(translate, for: .translate) } }
 
     /// What Apple Speech says it can transcribe; nil until its language list is first opened.
     var appleSpeechLanguageCodes: Set<String>?
@@ -1143,9 +1074,9 @@ final class AppModel {
     @ObservationIgnored private var cachedCapabilities: EngineCapabilities = .whisperKitDefaults
 
     var selectedModelCapabilities: EngineCapabilities {
-        if cachedSelectedModel != selectedModel {
-            cachedSelectedModel = selectedModel
-            cachedCapabilities = ModelCatalog.staticCapabilities(forID: selectedModel) ?? .whisperKitDefaults
+        if cachedSelectedModel != settings.selectedModel {
+            cachedSelectedModel = settings.selectedModel
+            cachedCapabilities = ModelCatalog.staticCapabilities(forID: settings.selectedModel) ?? .whisperKitDefaults
         }
         return cachedCapabilities
     }
@@ -1170,16 +1101,16 @@ final class AppModel {
     }
 
     var activeEngineStreamsPartials: Bool {
-        AppModel.engineStreamsPartials(selectedModel)
+        AppModel.engineStreamsPartials(settings.selectedModel)
     }
 
     /// Non-blocking advisory when the selected model rejects the explicitly chosen language; nil for Auto-detect, matching TranscriptionSession.validate.
-    var languageMismatchWarning: String? { languageMismatchWarning(for: selectedModel) }
+    var languageMismatchWarning: String? { languageMismatchWarning(for: settings.selectedModel) }
 
     func languageMismatchWarning(for model: String) -> String? {
-        let capabilities = model == selectedModel
+        let capabilities = model == settings.selectedModel
             ? selectedModelCapabilities : ModelCatalog.staticCapabilities(forID: model) ?? .whisperKitDefaults
-        guard let language = selectedLanguage, !capabilities.supportedLanguages.allows(language) else { return nil }
+        guard let language = settings.selectedLanguage, !capabilities.supportedLanguages.allows(language) else { return nil }
         let label = AppModel.modelLabel(model)
         if capabilities.supportedLanguages.isEnglishOnly {
             return String(localized: "\(label) is English-only. Pick a multilingual model (like Whisper) to transcribe other languages.")
@@ -1191,8 +1122,8 @@ final class AppModel {
     /// English-only model on Auto: TranscriptionSession pins the run to English regardless, so this
     /// only explains it — it doesn't touch `selectedLanguage`, unlike the rewrite it replaced.
     var englishOnlyAutoNotice: String? {
-        guard selectedLanguage == nil, selectedModelCapabilities.supportedLanguages.isEnglishOnly else { return nil }
-        return "\(AppModel.modelLabel(selectedModel)) only transcribes English; transcribing as English."
+        guard settings.selectedLanguage == nil, selectedModelCapabilities.supportedLanguages.isEnglishOnly else { return nil }
+        return "\(AppModel.modelLabel(settings.selectedModel)) only transcribes English; transcribing as English."
     }
 
     /// Set when the loaded transcript's language was a fallback rather than something the engine
@@ -1215,21 +1146,16 @@ final class AppModel {
 
     var diarizeMismatchWarning: String? {
         guard detectsSpeakersAnywhere, !selectedModelCapabilities.supportsDiarization else { return nil }
-        return String(localized: "\(AppModel.modelLabel(selectedModel)) can't detect speakers, so speaker detection is skipped.")
+        return String(localized: "\(AppModel.modelLabel(settings.selectedModel)) can't detect speakers, so speaker detection is skipped.")
     }
 
     var translateMismatchWarning: String? {
-        guard translate, !selectedModelCapabilities.supportsTranslate else { return nil }
-        return String(localized: "\(AppModel.modelLabel(selectedModel)) can't translate, so transcriptions stay in the source language.")
-    }
-
-    var selectedLanguage: String? {
-        get { selectedLanguageRaw.isEmpty ? nil : selectedLanguageRaw }
-        set { selectedLanguageRaw = newValue ?? "" }
+        guard settings.translate, !selectedModelCapabilities.supportsTranslate else { return nil }
+        return String(localized: "\(AppModel.modelLabel(settings.selectedModel)) can't translate, so transcriptions stay in the source language.")
     }
 
     func activateModel(_ id: String) {
-        selectedModel = id
+        settings.selectedModel = id
         chooseFileTranscriptionService(nil)
     }
 
@@ -1506,7 +1432,7 @@ final class AppModel {
             }
             liveCaptions?.optionsProvider = { [weak self] in
                 guard let self else { return TranscriptionOptions() }
-                return makeOptions(task: .transcribe, model: liveTextModel, language: selectedLanguage)
+                return makeOptions(task: .transcribe, model: liveTextModel, language: settings.selectedLanguage)
             }
             liveCaptions?.postProcessorProvider = { [weak self] in self?.transcriptPostProcessor ?? .orthographyOnly }
             liveCaptions?.unavailableReason = { [weak self] in self?.liveCaptionsUnavailableReason }
@@ -1561,7 +1487,7 @@ final class AppModel {
         Task {
             await liveCaptions.setTarget(target)
             let source = await chosenCaptionSource()
-            await liveCaptions.toggle(options: makeOptions(task: .transcribe, model: liveTextModel, language: selectedLanguage), source: source)
+            await liveCaptions.toggle(options: makeOptions(task: .transcribe, model: liveTextModel, language: settings.selectedLanguage), source: source)
         }
     }
 
@@ -1732,28 +1658,28 @@ final class AppModel {
         self.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)
         self.transcriptDisplayModeRaw = defaults.string(.transcriptDisplayMode)
         self.useStreaming = defaults.bool(.useStreaming)
-        self.wordTimestamps = defaults.bool(.wordTimestamps)
+        self.settings.wordTimestamps = defaults.bool(.wordTimestamps)
         self.settings.karaokeHighlight = defaults.bool(.karaokeHighlight)
         self.settings.seeksOnDoubleClick = defaults.bool(.seekOnDoubleClick)
         let storedRate = defaults.double(.readAloudRate)
         self.settings.readAloudRate = ReadAloudController.speeds.contains(storedRate) ? storedRate : SettingKey.readAloudRate.defaultDouble
         self.settings.readAloudVoices = ReadAloudVoices.decodeSaved(defaults.string(forKey: SettingKey.readAloudVoices.rawValue))
         self.voiceDownloads.setSpeeds(Self.storedVoiceSpeeds(in: defaults))
-        self.initialPrompt = defaults.string(.initialPrompt)
-        self.diarize = defaults.bool(.diarize)
-        self.diarizeFilesRaw = defaults.string(.diarizeFiles)
-        self.diarizeMicrophoneRaw = defaults.string(.diarizeMicrophone)
-        self.diarizeSystemAudioRaw = defaults.string(.diarizeSystemAudio)
-        self.removeHesitations = defaults.bool(.removeHesitations)
-        self.whisperChunksAtPauses = defaults.bool(.whisperChunksAtPauses)
-        self.whisperTemperature = defaults.double(.whisperTemperature)
-        self.whisperSamplingCandidates = defaults.int(.whisperSamplingCandidates)
-        self.cloudTranscriptionServiceRaw = defaults.string(.cloudTranscriptionService)
-        self.joinsSentences = defaults.bool(.joinSentences)
-        self.removesRepeatedLines = defaults.bool(.removeRepeatedLines)
-        self.removesLeadingDashes = defaults.bool(.removeLeadingDashes)
-        self.maximumSegmentLength = defaults.int(.maximumSegmentLength)
-        self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
+        self.settings.initialPrompt = defaults.string(.initialPrompt)
+        self.settings.diarize = defaults.bool(.diarize)
+        self.settings.diarizeFilesRaw = defaults.string(.diarizeFiles)
+        self.settings.diarizeMicrophoneRaw = defaults.string(.diarizeMicrophone)
+        self.settings.diarizeSystemAudioRaw = defaults.string(.diarizeSystemAudio)
+        self.settings.removeHesitations = defaults.bool(.removeHesitations)
+        self.settings.whisperChunksAtPauses = defaults.bool(.whisperChunksAtPauses)
+        self.settings.whisperTemperature = defaults.double(.whisperTemperature)
+        self.settings.whisperSamplingCandidates = defaults.int(.whisperSamplingCandidates)
+        self.settings.cloudTranscriptionServiceRaw = defaults.string(.cloudTranscriptionService)
+        self.settings.joinsSentences = defaults.bool(.joinSentences)
+        self.settings.removesRepeatedLines = defaults.bool(.removeRepeatedLines)
+        self.settings.removesLeadingDashes = defaults.bool(.removeLeadingDashes)
+        self.settings.maximumSegmentLength = defaults.int(.maximumSegmentLength)
+        self.settings.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
         self.settings.generatesCardMetadata = defaults.bool(.generateCardMetadata)
         self.settings.showAITitles = defaults.bool(.showAITitles)
         self.settings.showAISummaries = defaults.bool(.showAISummaries)
@@ -1777,16 +1703,16 @@ final class AppModel {
         self.transcriptTextSizeStep = Self.storedTextSizeStep(in: defaults)
         self.showSubtitleQC = defaults.bool(.showSubtitleQC)
         self.hidesVideo = defaults.bool(.hidesVideo)
-        self.translationSideBySide = defaults.bool(.translationSideBySide)
-        self.autoTranslate = defaults.bool(.autoTranslate)
-        self.autoTranslateTarget = defaults.string(.autoTranslateTarget)
-        self.autoTranslateTakesRaw = defaults.string(.autoTranslateTakes)
-        self.autoTranslateEngineRaw = defaults.string(.autoTranslateEngine)
-        self.autoTranslateRulesJSON = defaults.string(.autoTranslateRules)
+        self.settings.translationSideBySide = defaults.bool(.translationSideBySide)
+        self.settings.autoTranslate = defaults.bool(.autoTranslate)
+        self.settings.autoTranslateTarget = defaults.string(.autoTranslateTarget)
+        self.settings.autoTranslateTakesRaw = defaults.string(.autoTranslateTakes)
+        self.settings.autoTranslateEngineRaw = defaults.string(.autoTranslateEngine)
+        self.settings.autoTranslateRulesJSON = defaults.string(.autoTranslateRules)
         self.skipSilences = defaults.bool(.skipSilences)
         let storedPlaybackRate = defaults.double(.playbackRate)
         self.playbackRate = storedPlaybackRate > 0 ? storedPlaybackRate : SettingKey.playbackRate.defaultDouble
-        self.pausePlayerOnAppHidden = defaults.bool(.pausePlayerOnAppHidden)
+        self.settings.pausePlayerOnAppHidden = defaults.bool(.pausePlayerOnAppHidden)
         self.markdownTimestamps = defaults.bool(.markdownTimestamps)
         self.txtExportTimestamps = defaults.bool(.txtExportTimestamps)
         self.burnFontSizeRaw = defaults.string(.burnFontSize)
@@ -1863,9 +1789,9 @@ final class AppModel {
         self.inputDeviceOrder = Self.inputOrder(
             saved: readJSON([PreferredMicrophone].self, for: .inputDeviceOrder) ?? [], firstUID: defaults.string(.inputDeviceUID)
         )
-        self.selectedModel = defaults.string(forKey: SettingKey.selectedModel.rawValue) ?? ModelCatalog.defaultModelID()
-        self.selectedLanguageRaw = defaults.string(.selectedLanguageRaw)
-        self.translate = defaults.bool(.translate)
+        self.settings.selectedModel = defaults.string(forKey: SettingKey.selectedModel.rawValue) ?? ModelCatalog.defaultModelID()
+        self.settings.selectedLanguageRaw = defaults.string(.selectedLanguageRaw)
+        self.settings.translate = defaults.bool(.translate)
         self.settings.appTheme = defaults.string(.appTheme)
         self.settings.monospacedTimestamps = defaults.bool(.monospacedTimestamps)
         self.settings.serifTranscript = defaults.bool(.serifTranscript)
@@ -1913,6 +1839,18 @@ final class AppModel {
             libraryVersion &+= 1
         case .appVisibilityMode:
             applyAppVisibilityMode()
+        case .selectedModel:
+            if !isReloadingSettings {
+                applyDictationModelChange()
+                applyLiveCaptionsTranslateChange()
+            }
+        case .selectedLanguageRaw:
+            if !isReloadingSettings {
+                applyDictationModelChange()
+                applyLiveCaptionsTranslateChange()
+                Task { await refreshCaptionTranslateLanguages() }
+                if !choosingCaptionLanguage { Task { await liveCaptions?.setLanguage(settings.selectedLanguage) } }
+            }
         }
     }
 
@@ -3078,9 +3016,9 @@ final class AppModel {
     /// The captions panel's spoken language is the app's: picks it and returns once running captions have restarted in it.
     func chooseLiveCaptionsLanguage(_ code: String?) async {
         choosingCaptionLanguage = true
-        selectedLanguage = code
+        settings.selectedLanguage = code
         choosingCaptionLanguage = false
-        await liveCaptions?.setLanguage(selectedLanguage)
+        await liveCaptions?.setLanguage(settings.selectedLanguage)
     }
 
     var liveCaptionsSource: CaptionSource {
@@ -3097,7 +3035,7 @@ final class AppModel {
 
     /// The language the captions are spoken in: the one set, or on Auto-detect the one the confirmed lines were detected in.
     var captionSourceLanguage: String? {
-        SpokenLanguage.realCode(selectedLanguage)?.lowercased() ?? liveCaptions?.detectedLanguage
+        SpokenLanguage.realCode(settings.selectedLanguage)?.lowercased() ?? liveCaptions?.detectedLanguage
     }
 
     /// What the controller is told: a target the model or the spoken language can't serve reads as off.
@@ -3107,7 +3045,7 @@ final class AppModel {
             return .off
         case .whisperEnglish:
             // These engines pass so the panel reports they can't translate, instead of the switch doing nothing.
-            let reportsRefusal = [.parakeet, .appleSpeech].contains(ModelCatalog.variant(id: selectedModel)?.engineID)
+            let reportsRefusal = [.parakeet, .appleSpeech].contains(ModelCatalog.variant(id: settings.selectedModel)?.engineID)
             return selectedModelCapabilities.supportsTranslate || reportsRefusal ? .whisperEnglish : .off
         case .language(let code):
             guard let source = captionSourceLanguage, CaptionTranslateMenu.baseCode(code) != source else { return .off }
@@ -3553,9 +3491,9 @@ final class AppModel {
         addedModelFolders = scan.addedFolders
 
         if let corrected = AppModel.correctedSelectedModel(
-            selectedModel, in: availableModels, downloading: downloadingModelName
+            settings.selectedModel, in: availableModels, downloading: downloadingModelName
         ) {
-            selectedModel = corrected
+            settings.selectedModel = corrected
         }
         refreshModelSizes()
         refreshModelsDiskSpace()
@@ -3687,7 +3625,7 @@ final class AppModel {
     }
 
     func prewarmSelectedModel() {
-        modelResidency.warmFileSession(selectedModel)
+        modelResidency.warmFileSession(settings.selectedModel)
     }
 
     /// Non-nil when a download would take over UI that another job is using. Downloads render
@@ -3708,9 +3646,9 @@ final class AppModel {
     /// selection — nothing besides a scan otherwise re-applies `correctedSelectedModel`.
     private func correctSelectionIfNeeded() {
         if let corrected = AppModel.correctedSelectedModel(
-            selectedModel, in: availableModels, downloading: downloadingModelName
+            settings.selectedModel, in: availableModels, downloading: downloadingModelName
         ) {
-            selectedModel = corrected
+            settings.selectedModel = corrected
         }
     }
 
@@ -3756,7 +3694,7 @@ final class AppModel {
 
     /// Hands the phase back only while it is still the download's: a run, a take or a batch owns it too. A model picked for use loads at once.
     func finishModelDownload(_ name: String? = nil) {
-        if let name, name == selectedModel { modelResidency.warmFileSessionAfterRuns(name) }
+        if let name, name == settings.selectedModel { modelResidency.warmFileSessionAfterRuns(name) }
         if !runOwnsPhase, case .downloadingModel = phase { phase = transcript == nil ? .idle : .ready }
         refreshModelList()
         applyDictationModelChange()
@@ -3996,9 +3934,9 @@ final class AppModel {
         fileTranscribeFraction = nil
         fileTranscribeStage = nil
 
-        let task: TranscriptionTask = (translateOverride ?? translate) ? .translate : .transcribe
+        let task: TranscriptionTask = (translateOverride ?? settings.translate) ? .translate : .transcribe
         let settings = choices?.settings
-            ?? TranscribeFileRequest.Settings(model: selectedModel, language: selectedLanguage, detectsSpeakers: detectsSpeakers(in: .files))
+            ?? TranscribeFileRequest.Settings(model: self.settings.selectedModel, language: self.settings.selectedLanguage, detectsSpeakers: detectsSpeakers(in: .files))
         let cloud: CloudTranscriptionTarget? = if let watched = arrival ?? watchedRetry {
             watchedCloudTarget(for: watched)
         } else {
@@ -4278,7 +4216,7 @@ final class AppModel {
     }
 
     func currentOptions(for source: EntrySource) -> TranscriptionOptions {
-        makeOptions(task: translate ? .translate : .transcribe, model: selectedModel, language: selectedLanguage, source: source)
+        makeOptions(task: settings.translate ? .translate : .transcribe, model: settings.selectedModel, language: settings.selectedLanguage, source: source)
     }
 
     /// `source` is the kind of recording the run is on, whose Detect speakers choice it takes unless `detectsSpeakers` names one.
@@ -4293,22 +4231,22 @@ final class AppModel {
             model: modelName,
             language: language,
             task: (task == .translate && !caps.supportsTranslate) ? .transcribe : task,
-            wordTimestamps: wordTimestamps,
-            initialPrompt: initialPrompt.isEmpty ? nil : initialPrompt,
+            wordTimestamps: settings.wordTimestamps,
+            initialPrompt: settings.initialPrompt.isEmpty ? nil : settings.initialPrompt,
             diarize: (detectsSpeakers ?? self.detectsSpeakers(for: source)) && caps.supportsDiarization,
-            expectedSpeakers: expectedSpeakersRaw > 0 ? expectedSpeakersRaw : nil,
-            filtersHallucinations: removesRepeatedLines,
+            expectedSpeakers: settings.expectedSpeakersRaw > 0 ? settings.expectedSpeakersRaw : nil,
+            filtersHallucinations: settings.removesRepeatedLines,
             whisperDecoding: whisperDecoding,
-            mergesSentences: joinsSentences,
-            removesLeadingDashes: removesLeadingDashes,
-            maximumSegmentLength: maximumSegmentLength > 0 ? maximumSegmentLength : nil,
+            mergesSentences: settings.joinsSentences,
+            removesLeadingDashes: settings.removesLeadingDashes,
+            maximumSegmentLength: settings.maximumSegmentLength > 0 ? settings.maximumSegmentLength : nil,
             cloud: cloud
         )
     }
 
     var whisperDecoding: WhisperDecoding {
         WhisperDecoding(
-            chunksAtPauses: whisperChunksAtPauses, temperature: whisperTemperature, samplingCandidates: whisperSamplingCandidates
+            chunksAtPauses: settings.whisperChunksAtPauses, temperature: settings.whisperTemperature, samplingCandidates: settings.whisperSamplingCandidates
         )
     }
 
@@ -4604,7 +4542,7 @@ final class AppModel {
             do {
                 try Task.checkCancellation()
                 phase = .fetchingLink(title: nil, progress: nil)
-                let result = try await fetcher.fetchCaptions(url: url, language: selectedLanguage)
+                let result = try await fetcher.fetchCaptions(url: url, language: settings.selectedLanguage)
                 try Task.checkCancellation()
                 let processed = await postProcessDetached(result.transcript, removingHesitations: false)
                 let landing = Self.landingSignposter.beginInterval("install")
@@ -5053,7 +4991,7 @@ final class AppModel {
     }
 
     private var streamsMicTakes: Bool {
-        useStreaming && ModelCatalog.canStream(id: selectedModel, for: .take)
+        useStreaming && ModelCatalog.canStream(id: settings.selectedModel, for: .take)
     }
 
     /// A take from its count-in until its capture has wound down: arming, recording, paused or finishing.
@@ -5711,7 +5649,7 @@ final class AppModel {
         // The active copy, which holds a category chosen since Record.
         var take = activeTake ?? take
         streamingConsumer?.cancel()
-        let modelName = selectedModel
+        let modelName = settings.selectedModel
         let s = StreamingTranscriberFactory.make(clock: clock, deviceUID: deviceUID, persistAudio: true, captureMute: takeCaptureMute)
         streamingSession = s
         showTakeLevels(s.levelMeter, take: take)
@@ -5877,7 +5815,7 @@ final class AppModel {
     /// Starts a live take's text: empty, with the ignore rules as they stand now. Find and Replace waits for the finished take, which runs it once.
     func beginLiveText() {
         liveSegments = []
-        liveLineTidier = LiveLineTidier(language: selectedLanguage, postProcessor: TranscriptPostProcessor(ignoredRules: ignoredSegmentRules))
+        liveLineTidier = LiveLineTidier(language: settings.selectedLanguage, postProcessor: TranscriptPostProcessor(ignoredRules: ignoredSegmentRules))
         livePartialText = ""
     }
 
@@ -5939,7 +5877,7 @@ final class AppModel {
         if savedPartial {
             // With no words through, no model ran on it as far as the entry can tell: it opens as not transcribed.
             let finished = await StreamingTranscriptionSession.finishedTake(
-                segments: confirmed, options: currentOptions, modelName: confirmed.isEmpty ? "" : selectedModel, audioURL: audioURL
+                segments: confirmed, options: currentOptions, modelName: confirmed.isEmpty ? "" : settings.selectedModel, audioURL: audioURL
             )
             let partial = await postProcessDetached(finished)
             saving = saveTake(
@@ -7380,7 +7318,7 @@ final class AppModel {
                 }
                 if let record = self.micTrackRecords[entry.id] { await self.foldWaitingMicTrack(record, intoEntry: entry.id, notifies: false) }
                 if (try? await self.openEntry(entry.id)) != nil {
-                    self.retranscribeCurrentEntry(model: self.selectedModel, language: self.selectedLanguage, landingAs: .retriedTake)
+                    self.retranscribeCurrentEntry(model: self.settings.selectedModel, language: self.settings.selectedLanguage, landingAs: .retriedTake)
                     self.releaseTakeFile(url)
                     return
                 }

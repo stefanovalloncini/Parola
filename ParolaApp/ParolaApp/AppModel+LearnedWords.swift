@@ -12,7 +12,7 @@ extension AppModel {
         stopFixWatch()
         let field = makeField(target.processID)
         let inserted = report.finalText
-        let language = report.details.language ?? selectedLanguage
+        let language = report.details.language ?? settings.selectedLanguage
         fixWatch = Task { [weak self] in
             let pair = await FixWatch(clock: ContinuousClock()).run(inserted: inserted, field: field)
             guard let self, !Task.isCancelled else { return }

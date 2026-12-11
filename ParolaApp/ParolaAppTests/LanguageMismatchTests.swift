@@ -14,8 +14,8 @@ struct LanguageMismatchTests {
     @Test("an English-only model with a non-English language warns and suggests a multilingual model")
     func parakeetItalianWarns() {
         let model = makeModel()
-        model.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
-        model.selectedLanguage = "it"
+        model.settings.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
+        model.settings.selectedLanguage = "it"
         #expect(model.languageMismatchWarning != nil)
         #expect(model.languageMismatchWarning?.contains("multilingual") == true)
     }
@@ -23,40 +23,40 @@ struct LanguageMismatchTests {
     @Test("an English-only model with English does not warn")
     func parakeetEnglishNoWarning() {
         let model = makeModel()
-        model.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
-        model.selectedLanguage = "en"
+        model.settings.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
+        model.settings.selectedLanguage = "en"
         #expect(model.languageMismatchWarning == nil)
     }
 
     @Test("an English-only model on Auto-detect does not warn")
     func parakeetAutoNoWarning() {
         let model = makeModel()
-        model.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
-        model.selectedLanguage = nil
+        model.settings.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
+        model.settings.selectedLanguage = nil
         #expect(model.languageMismatchWarning == nil)
     }
 
     @Test("a multilingual model with a non-English language does not warn")
     func whisperItalianNoWarning() {
         let model = makeModel()
-        model.selectedModel = "openai_whisper-large-v3_turbo"
-        model.selectedLanguage = "it"
+        model.settings.selectedModel = "openai_whisper-large-v3_turbo"
+        model.settings.selectedLanguage = "it"
         #expect(model.languageMismatchWarning == nil)
     }
 
     @Test("Parakeet v3 with Italian does not warn")
     func parakeetV3ItalianNoWarning() {
         let model = makeModel()
-        model.selectedModel = "nvidia_parakeet-tdt-0.6b-v3"
-        model.selectedLanguage = "it"
+        model.settings.selectedModel = "nvidia_parakeet-tdt-0.6b-v3"
+        model.settings.selectedLanguage = "it"
         #expect(model.languageMismatchWarning == nil)
     }
 
     @Test("Parakeet v3 with a language outside its 25 names it instead of claiming English-only")
     func parakeetV3JapaneseWarnsByName() {
         let model = makeModel()
-        model.selectedModel = "nvidia_parakeet-tdt-0.6b-v3"
-        model.selectedLanguage = "ja"
+        model.settings.selectedModel = "nvidia_parakeet-tdt-0.6b-v3"
+        model.settings.selectedLanguage = "ja"
         #expect(model.languageMismatchWarning != nil)
         #expect(model.languageMismatchWarning?.contains("Japanese") == true)
         #expect(model.languageMismatchWarning?.contains("English-only") == false)

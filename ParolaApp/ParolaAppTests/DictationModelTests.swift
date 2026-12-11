@@ -13,7 +13,7 @@ struct DictationModelTests {
 
     private func makeModel(toolbar: String, dictation: String = "") -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-model"))
-        model.selectedModel = toolbar
+        model.settings.selectedModel = toolbar
         model.dictationModelRaw = dictation
         model.modelResidency.isInstalled = { [turbo = Self.turbo, v2 = Self.v2, v3 = Self.v3] in [turbo, v2, v3].contains($0) }
         return model
@@ -55,7 +55,7 @@ struct DictationModelTests {
         model.stopDictation()
 
         let idle = makeModel(toolbar: Self.turbo, dictation: Self.v2)
-        idle.selectedLanguage = "it"
+        idle.settings.selectedLanguage = "it"
         #expect(idle.dictationPrewarmCandidate() == Self.turbo, "an English-only pick warms the Whisper that will run")
         #expect(idle.dictationModelToRelease() == Self.v2)
         let expected = AppModel.dictationModelWarnings(

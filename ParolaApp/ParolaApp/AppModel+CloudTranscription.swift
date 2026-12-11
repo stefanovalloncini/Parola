@@ -89,17 +89,17 @@ extension AppModel {
 
     /// The service files opened or dropped by hand go to; nil while they stay on this Mac.
     var fileTranscriptionService: AIServiceConfig? {
-        transcriptionService(id: UUID(uuidString: cloudTranscriptionServiceRaw))
+        transcriptionService(id: UUID(uuidString: settings.cloudTranscriptionServiceRaw))
     }
 
     func chooseFileTranscriptionService(_ id: UUID?) {
         let raw = id?.uuidString ?? ""
-        guard raw != cloudTranscriptionServiceRaw else { return }
-        cloudTranscriptionServiceRaw = raw
+        guard raw != settings.cloudTranscriptionServiceRaw else { return }
+        settings.cloudTranscriptionServiceRaw = raw
     }
 
     func fileCloudTarget() -> CloudTranscriptionTarget? {
-        cloudTarget(forService: UUID(uuidString: cloudTranscriptionServiceRaw))
+        cloudTarget(forService: UUID(uuidString: settings.cloudTranscriptionServiceRaw))
     }
 
     /// What the next file run is able to do: the service's options while one is picked, the model's otherwise.
@@ -116,13 +116,13 @@ extension AppModel {
     /// Everything else keeps the model on this Mac, which the picker otherwise no longer shows as chosen.
     var cloudTranscriptionScopeNote: String? {
         guard fileTranscriptionService != nil else { return nil }
-        let label = AppModel.modelLabel(selectedModel)
+        let label = AppModel.modelLabel(settings.selectedModel)
         return String(localized: "Recordings, meetings, live text, captions and dictation stay on this Mac with \(label). Watched folders and Transcribe Again have their own choice.")
     }
 
     /// Why a service picked for files is not used, so files run on this Mac; nil when none was picked or it is used.
     var cloudTranscriptionFallbackNotice: String? {
-        guard !cloudTranscriptionServiceRaw.isEmpty, fileTranscriptionService == nil else { return nil }
+        guard !settings.cloudTranscriptionServiceRaw.isEmpty, fileTranscriptionService == nil else { return nil }
         return cloudFallbackLine
     }
 
@@ -133,7 +133,7 @@ extension AppModel {
     }
 
     private var cloudFallbackLine: String {
-        let label = AppModel.modelLabel(selectedModel)
+        let label = AppModel.modelLabel(settings.selectedModel)
         if aiEnabled, !allowsRemoteAIServices, !managedConfiguration.policyDisablesCloudLLM {
             return String(localized: "AI stays on this Mac, so files are transcribed here with \(label).")
         }

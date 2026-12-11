@@ -395,7 +395,7 @@ struct ModelsSettingsPane: View {
             DownloadedEmpty()
         } else {
             ForEach(variants) { variant in
-                let isActive = model.selectedModel == variant.id
+                let isActive = model.settings.selectedModel == variant.id
                 DownloadedRow(
                     variant: variant,
                     isActive: isActive,
