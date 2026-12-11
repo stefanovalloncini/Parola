@@ -199,7 +199,7 @@ final class UserSettings {
         self.dictationHistoryRetentionRaw = defaults.string(.dictationHistoryRetentionRaw)
         self.dictationHistoryKeepsAudio = defaults.bool(.dictationHistoryKeepsAudio)
         self.recordingMaxMinutes = defaults.int(.recordingMaxMinutes)
-        let visibility = AppModel.storedVisibilityMode(in: defaults)
+        let visibility = AppVisibilityMode.stored(in: defaults)
         defaults.set(visibility.rawValue, for: .appVisibilityMode)
         // The old toggle has had its say; leaving it behind would let it out-vote a later reset.
         defaults.removeObject(forKey: "showMenuBarExtra")

@@ -42,9 +42,11 @@ extension AppModel {
         guard !isHeadless else { return }
         activationPolicyApplier?(mode.activationPolicy)
     }
+}
 
+extension AppVisibilityMode {
     /// The stored mode, or — for an install that only ever answered the old menu-bar toggle — that answer.
-    nonisolated static func storedVisibilityMode(in defaults: UserDefaults) -> AppVisibilityMode {
+    static func stored(in defaults: UserDefaults) -> AppVisibilityMode {
         if let raw = defaults.string(forKey: SettingKey.appVisibilityMode.rawValue),
            let stored = AppVisibilityMode(rawValue: raw) {
             return stored

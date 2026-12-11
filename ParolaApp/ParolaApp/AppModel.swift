@@ -1317,11 +1317,7 @@ final class AppModel {
         if themeKeySnapshot() != before { repaintTheme() }
     }
 
-    /// Re-reads every persisted setting into its observed property after a Reset or Import, suppressing the
-    /// side-effecting didSets during the bulk read, then re-applying the side effects once. Avoids a relaunch.
-    /// The one place persisted settings are read into their observed properties.
-    /// Both init and reloadSettings call this inside an isReloadingSettings bracket,
-    /// so a key read in `UserSettings.read()` is automatically covered by Reset and Import.
+    /// Init and `reloadSettings()` both call this inside an `isReloadingSettings` bracket, so Reset and Import cover every key `UserSettings.read()` reads.
     private func readPersistedSettings() {
         settings.read()
         self.voiceDownloads.setSpeeds(Self.storedVoiceSpeeds(in: defaults))
