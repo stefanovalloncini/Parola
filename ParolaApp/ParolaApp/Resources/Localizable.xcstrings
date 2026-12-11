@@ -63360,6 +63360,267 @@
         }
       }
     },
+    "Parola trims video in H.264 or HEVC, and this recording's video is in another format.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola kürzt Video in H.264 oder HEVC, und das Video dieser Aufnahme hat ein anderes Format."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola recorta vídeo en H.264 o HEVC, y el vídeo de esta grabación está en otro formato."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola coupe les vidéos en H.264 ou HEVC, et la vidéo de cet enregistrement est dans un autre format."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola taglia video in H.264 o HEVC, e il video di questa registrazione è in un altro formato."
+          }
+        }
+      }
+    },
+    "Parola trims videos in .mov, .mp4 and .m4v files, and this recording is in another kind of file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola kürzt Videos in .mov-, .mp4- und .m4v-Dateien, und diese Aufnahme liegt in einer anderen Art von Datei."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola recorta vídeos en archivos .mov, .mp4 y .m4v, y esta grabación está en otro tipo de archivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola coupe les vidéos dans des fichiers .mov, .mp4 et .m4v, et cet enregistrement est dans un autre type de fichier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola taglia video in file .mov, .mp4 e .m4v, e questa registrazione è in un altro tipo di file."
+          }
+        }
+      }
+    },
+    "This recording is protected against copying, so it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Aufnahme ist gegen Kopieren geschützt und kann daher nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta grabación está protegida contra copia, así que no se puede recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet enregistrement est protégé contre la copie : il ne peut pas être coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa registrazione è protetta contro la copia, quindi non si può tagliare."
+          }
+        }
+      }
+    },
+    "This recording has more than one picture track, so it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Aufnahme hat mehr als eine Bildspur und kann daher nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta grabación tiene más de una pista de vídeo, así que no se puede recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet enregistrement a plus d'une piste vidéo : il ne peut pas être coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa registrazione ha più di una traccia video, quindi non si può tagliare."
+          }
+        }
+      }
+    },
+    "This recording's picture has transparency, so it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Bild dieser Aufnahme enthält Transparenz, daher kann sie nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La imagen de esta grabación tiene transparencia, así que no se puede recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'image de cet enregistrement contient de la transparence : il ne peut pas être coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il video di questa registrazione ha parti trasparenti, quindi non si può tagliare."
+          }
+        }
+      }
+    },
+    "This recording has subtitles or chapters stored in the file, so it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Aufnahme hat Untertitel oder Kapitel in der Datei und kann daher nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta grabación tiene subtítulos o capítulos guardados en el archivo, así que no se puede recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet enregistrement contient des sous-titres ou des chapitres dans le fichier : il ne peut pas être coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa registrazione ha sottotitoli o capitoli salvati nel file, quindi non si può tagliare."
+          }
+        }
+      }
+    },
+    "The sound in this recording doesn't start with the picture, so it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In dieser Aufnahme beginnt der Ton nicht mit dem Bild, daher kann sie nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En esta grabación el sonido no empieza con la imagen, así que no se puede recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans cet enregistrement, le son ne commence pas avec l'image : il ne peut pas être coupé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In questa registrazione il suono non parte insieme al video, quindi non si può tagliare."
+          }
+        }
+      }
+    },
+    "The disk the library is on can't make quick copies, so videos on it can't be trimmed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Laufwerk der Mediathek kann keine schnellen Kopien anlegen, daher können Videos darauf nicht gekürzt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El disco donde está la biblioteca no puede hacer copias rápidas, así que sus vídeos no se pueden recortar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le disque de la bibliothèque ne peut pas faire de copies rapides : ses vidéos ne peuvent pas être coupées."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il disco su cui si trova la libreria non sa fare copie rapide, quindi i video che contiene non si possono tagliare."
+          }
+        }
+      }
+    },
+    "Part of this recording's picture couldn't be read, so it was left as it was.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Teil des Bildes dieser Aufnahme ließ sich nicht lesen, daher blieb die Aufnahme, wie sie war."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una parte de la imagen de esta grabación no se pudo leer, así que la grabación se ha quedado como estaba."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une partie de l'image de cet enregistrement n'a pas pu être lue : l'enregistrement est resté tel quel."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una parte del video di questa registrazione non si è potuta leggere, quindi la registrazione è rimasta com'era."
+          }
+        }
+      }
+    },
     "This transcript was made from an audio track picked by hand, so it can't be trimmed.": {
       "extractionState": "manual",
       "localizations": {

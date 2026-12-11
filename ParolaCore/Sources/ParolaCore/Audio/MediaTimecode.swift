@@ -43,7 +43,7 @@ public enum MediaTimecode {
         return Double(labelled) / Double(quanta)
     }
 
-    private static func firstFrame(of track: AVAssetTrack, in asset: AVURLAsset, width: Int) -> Int64? {
+    static func firstFrame(of track: AVAssetTrack, in asset: AVURLAsset, width: Int) -> Int64? {
         guard let reader = try? AVAssetReader(asset: asset) else { return nil }
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
         guard reader.canAdd(output) else { return nil }

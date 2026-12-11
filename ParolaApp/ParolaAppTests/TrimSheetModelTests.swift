@@ -126,7 +126,7 @@ struct TrimSheetModelTests {
         let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
         let italian = try #require(Bundle(path: path))
         #expect(TrimSheetCopy.original(days: 30, bundle: italian).contains("Eliminati di recente"))
-        #expect(AppModel.trimFailure(TrimRefusal.video, bundle: italian) != AppModel.trimFailure(TrimRefusal.video))
+        #expect(AppModel.trimFailure(TrimRefusal.videoCodec, bundle: italian) != AppModel.trimFailure(TrimRefusal.videoCodec))
         #expect(TrimStaleNote.text(for: .summary, bundle: italian) != TrimStaleNote.text(for: .summary))
     }
 }

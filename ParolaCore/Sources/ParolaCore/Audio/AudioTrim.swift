@@ -7,9 +7,25 @@ public enum TrimRefusal: Error, Equatable, Sendable {
     case noAudio
     /// The audio is a link or something else that isn't a plain file.
     case notAFile
+    /// Not yet: the store doesn't render a picture.
     case video
     /// More than one audio track, or one muxed with others: the render reads only the first.
     case severalTracks
+    /// A picture in a codec other than H.264 or HEVC, or one the encoder can't write back as it was.
+    case videoCodec
+    /// A picture in a file other than a `.mov`, `.mp4` or `.m4v`.
+    case videoContainer
+    case protectedMedia
+    case severalVideoTracks
+    case transparency
+    /// Subtitle, closed-caption, text or chapter tracks, which a trim would have to move too.
+    case textTracks
+    /// Sound that starts more than a frame after the picture, or is laid in pieces, so it wouldn't stay with it.
+    case soundStartsLate
+    /// A picture on a volume that can't clone, where staging the copies would hold the library for minutes.
+    case volumeCannotClone
+    /// A frame that wouldn't decode during the render.
+    case unreadablePicture
     case handPickedTrack
     case skippedAudio
     /// A format only ffmpeg reads, or a part that won't decode.
@@ -82,12 +98,23 @@ public enum AudioTrim {
         public let channels: Int
         public let output: Output
         public let stamp: AudioStamp
+        /// The picture, for a recording that has one.
+        public let video: VideoTrim.Source?
 
         public var seconds: Double { Double(frames) / sampleRate }
 
         /// About how big the trimmed file will be.
         public func bytes(keeping seconds: Double) -> Int64 {
             let share = self.seconds > 0 ? max(0, min(1, seconds / self.seconds)) : 1
+            if let video {
+                guard video.bitRate > 0 else { return Int64(Double(stamp.bytes) * share * 1.05) + 65_536 }
+                let sound: Int
+                switch output {
+                case .aac(let bitRate): sound = bitRate
+                case .pcm, .alac: sound = video.soundBitRate
+                }
+                return Int64(Double(video.bitRate + sound) / 8 * seconds * 1.05) + 65_536
+            }
             switch output {
             case .aac(let bitRate): return Int64(Double(bitRate) / 8 * seconds) + 65_536
             case .pcm, .alac: return Int64(Double(stamp.bytes) * share) + 65_536
@@ -136,16 +163,21 @@ public enum AudioTrim {
             throw FileManager.default.fileExists(atPath: media.path) ? TrimRefusal.notAFile : TrimRefusal.noAudio
         }
         guard let stamp = AudioStamp(of: media) else { throw TrimRefusal.noAudio }
-        try await requireOneAudioTrack(media)
+        let video = try await requireOneAudioTrack(media)
         let expected = duration.flatMap { $0 > 0 ? $0 : nil } ?? transcript.durationSeconds
         let spoken = transcript.segments.map { max($0.start, $0.end) }.max() ?? 0
-        return try await offActorThrowingIO(qos: .utility) {
-            try measure(media, stamp: stamp, expected: expected, spoken: spoken, stop: stop, progress: progress)
+        let source = try await offActorThrowingIO(qos: .utility) {
+            try measure(media, stamp: stamp, video: video, expected: expected, spoken: spoken, stop: stop, progress: progress)
         }
+        if let video, let settings = encodedSettings(source), !VideoTrim.canWrite(settings, .audio, as: video.fileType) {
+            throw source.channels > 2 ? TrimRefusal.tooManyChannels : TrimRefusal.unreadable
+        }
+        return source
     }
 
     private static func measure(
-        _ media: URL, stamp: AudioStamp, expected: Double?, spoken: Double, stop: Stop, progress: (Double) -> Void
+        _ media: URL, stamp: AudioStamp, video: VideoTrim.Source?, expected: Double?, spoken: Double, stop: Stop,
+        progress: (Double) -> Void
     ) throws -> Source {
         let file: AVAudioFile
         do { file = try AVAudioFile(forReading: media) } catch { throw TrimRefusal.unreadable }
@@ -153,18 +185,18 @@ public enum AudioTrim {
         let rate = format.sampleRate
         let channels = Int(format.channelCount)
         guard rate > 0, channels > 0 else { throw TrimRefusal.unreadable }
-        let output = try output(for: format, url: media, stamp: stamp, headerFrames: Int(file.length))
+        let output = try output(for: format, url: media, stamp: stamp, video: video, headerFrames: Int(file.length))
         let frames = try countFrames(file, stop: stop, progress: progress)
         let seconds = Double(frames) / rate
         guard frames > 0, abs(seconds - (expected ?? seconds)) <= lengthSlack, spoken <= seconds + lengthSlack else {
             throw TrimRefusal.readsShort
         }
-        return Source(url: media, frames: frames, sampleRate: rate, channels: channels, output: output, stamp: stamp)
+        return Source(url: media, frames: frames, sampleRate: rate, channels: channels, output: output, stamp: stamp, video: video)
     }
 
-    /// The render reads one track, the first, so a file holding anything else is refused; one whose tracks won't load too.
-    private static func requireOneAudioTrack(_ media: URL) async throws {
-        let asset = AVURLAsset(url: media)
+    /// The render reads only the first audio track, so a file with more, or whose tracks won't load, is refused; a picture is checked by its own rules.
+    private static func requireOneAudioTrack(_ media: URL) async throws -> VideoTrim.Source? {
+        let asset = AVURLAsset(url: media, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let video: [AVAssetTrack]
         let muxed: [AVAssetTrack]
         let audio: [AVAssetTrack]
@@ -175,13 +207,19 @@ public enum AudioTrim {
         } catch {
             throw TrimRefusal.unreadable
         }
-        guard video.isEmpty else { throw TrimRefusal.video }
-        guard muxed.isEmpty, audio.count == 1 else { throw TrimRefusal.severalTracks }
+        guard muxed.isEmpty, audio.count == 1, let sound = audio.first else { throw TrimRefusal.severalTracks }
+        guard let picture = video.first else { return nil }
+        return try await VideoTrim.check(media, asset: asset, video: picture, sound: sound)
     }
 
-    private static func output(for format: AVAudioFormat, url: URL, stamp: AudioStamp, headerFrames: Int) throws -> Output {
+    /// The sound of a video always goes through an encoder, so PCM in a movie becomes ALAC, which keeps every sample.
+    private static func output(
+        for format: AVAudioFormat, url: URL, stamp: AudioStamp, video: VideoTrim.Source?, headerFrames: Int
+    ) throws -> Output {
         let description = format.streamDescription.pointee
         switch description.mFormatID {
+        case kAudioFormatLinearPCM where video != nil:
+            return .alac(bitDepth: min(24, max(16, Int(description.mBitsPerChannel))))
         case kAudioFormatLinearPCM:
             let ext = url.pathExtension.lowercased()
             return .pcm(fileExtension: ["wav", "aif", "aiff", "aifc", "caf"].contains(ext) ? ext : "caf")
@@ -190,7 +228,11 @@ public enum AudioTrim {
         default:
             guard format.channelCount <= 2 else { throw TrimRefusal.tooManyChannels }
             let seconds = Double(headerFrames) / format.sampleRate
-            let average = seconds > 0 ? Int(Double(stamp.bytes) * 8 / seconds) : 0
+            let average = if let video, video.soundBitRate > 0 {
+                video.soundBitRate
+            } else {
+                seconds > 0 ? Int(Double(stamp.bytes) * 8 / seconds) : 0
+            }
             guard let bitRate = nearestBitRate(to: average, offered: aacBitRates(rate: format.sampleRate, channels: format.channelCount)) else {
                 return .alac(bitDepth: 16)
             }
@@ -335,26 +377,30 @@ public enum AudioTrim {
 
     private static func writer(for source: Source, reading file: AVAudioFile, to target: URL) throws -> AVAudioFile {
         let format = file.processingFormat
-        let settings: [String: Any]
+        let settings = encodedSettings(source) ?? file.fileFormat.settings
+        return try AVAudioFile(forWriting: target, settings: settings, commonFormat: format.commonFormat, interleaved: format.isInterleaved)
+    }
+
+    /// The encoder's settings for the trimmed sound; nil for PCM, which is written in its own format.
+    static func encodedSettings(_ source: Source) -> [String: Any]? {
         switch source.output {
         case .pcm:
-            settings = file.fileFormat.settings
+            nil
         case .alac(let bitDepth):
-            settings = [
+            [
                 AVFormatIDKey: kAudioFormatAppleLossless,
                 AVSampleRateKey: source.sampleRate,
                 AVNumberOfChannelsKey: source.channels,
                 AVEncoderBitDepthHintKey: bitDepth,
             ]
         case .aac(let bitRate):
-            settings = [
+            [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVSampleRateKey: source.sampleRate,
                 AVNumberOfChannelsKey: source.channels,
                 AVEncoderBitRateKey: bitRate,
             ]
         }
-        return try AVAudioFile(forWriting: target, settings: settings, commonFormat: format.commonFormat, interleaved: format.isInterleaved)
     }
 
     /// Where kept audio meets kept audio, in frames of the trimmed file; a cut at either end leaves no join.

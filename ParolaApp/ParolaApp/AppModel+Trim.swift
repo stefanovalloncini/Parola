@@ -73,6 +73,24 @@ extension AppModel {
             String(localized: "Parola trims audio only, and this recording has video.", bundle: bundle)
         case .severalTracks:
             String(localized: "Parola trims recordings with one audio track, and this one has more.", bundle: bundle)
+        case .videoCodec:
+            String(localized: "Parola trims video in H.264 or HEVC, and this recording's video is in another format.", bundle: bundle)
+        case .videoContainer:
+            String(localized: "Parola trims videos in .mov, .mp4 and .m4v files, and this recording is in another kind of file.", bundle: bundle)
+        case .protectedMedia:
+            String(localized: "This recording is protected against copying, so it can't be trimmed.", bundle: bundle)
+        case .severalVideoTracks:
+            String(localized: "This recording has more than one picture track, so it can't be trimmed.", bundle: bundle)
+        case .transparency:
+            String(localized: "This recording's picture has transparency, so it can't be trimmed.", bundle: bundle)
+        case .textTracks:
+            String(localized: "This recording has subtitles or chapters stored in the file, so it can't be trimmed.", bundle: bundle)
+        case .soundStartsLate:
+            String(localized: "The sound in this recording doesn't start with the picture, so it can't be trimmed.", bundle: bundle)
+        case .volumeCannotClone:
+            String(localized: "The disk the library is on can't make quick copies, so videos on it can't be trimmed.", bundle: bundle)
+        case .unreadablePicture:
+            String(localized: "Part of this recording's picture couldn't be read, so it was left as it was.", bundle: bundle)
         case .handPickedTrack:
             String(localized: "This transcript was made from an audio track picked by hand, so it can't be trimmed.", bundle: bundle)
         case .skippedAudio:

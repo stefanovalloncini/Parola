@@ -223,13 +223,9 @@ struct AudioTrimTests {
         }
     }
 
-    @Test("video, a hand-picked track and skipped audio are refused")
+    @Test("a hand-picked track, skipped audio and a link are refused")
     func refusals() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        let video = try #require(Bundle.module.url(forResource: "oversized-aac-packet", withExtension: "mp4"))
-        await #expect(throws: TrimRefusal.video) {
-            _ = try await AudioTrim.check(media: video, transcript: Self.transcript(), duration: nil)
-        }
         let url = try clickFile(named: "take.wav", settings: Self.float32Mono)
         var picked = Self.transcript()
         picked.audioTrack = 2

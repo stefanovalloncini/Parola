@@ -85,6 +85,7 @@ extension LibraryStore {
         let source = try await AudioTrim.check(
             media: media, transcript: transcript, duration: manifest.durationSeconds, stop: stop
         ) { progress(0.3 * $0) }
+        guard source.video == nil else { throw TrimRefusal.video }
         let length = manifest.durationSeconds ?? transcript.durationSeconds ?? source.seconds
         let reaching = ranges.map { $0.upperBound >= length ? $0.lowerBound..<Double.infinity : $0 }
         guard let plan = TrimPlan(removing: reaching, duration: source.seconds, sampleRate: source.sampleRate) else {
