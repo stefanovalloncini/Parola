@@ -405,3 +405,45 @@ extension TrimEntryTests {
         #expect(model.transcript?.segments.last?.text == "tre quattro cinque")
     }
 }
+
+extension TrimEntryTests {
+    @Test("Trim, Undo, Redo and Undo on the open transcript, one after another and then all in one go")
+    func undoRedoUndoAfterATrim() async throws {
+        let (model, undo) = makeModel("undo-redo-undo")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        _ = try await model.trimAudio(of: entry.id, removing: [2..<4])
+
+        undo.undo()
+        await waitUntil { model.transcript?.segments.count == 3 && !model.entryTrims.isBusy(entry.id) }
+        undo.redo()
+        await waitUntil { model.transcript?.segments.count == 2 && !model.entryTrims.isBusy(entry.id) }
+        undo.undo()
+        await waitUntil { model.transcript?.segments.count == 3 && !model.entryTrims.isBusy(entry.id) }
+        #expect(model.libraryEntry(id: entry.id)?.trimmed == nil)
+        #expect(undo.canRedo)
+
+        undo.redo()
+        undo.undo()
+        undo.redo()
+        await waitUntil { !model.entryTrims.isBusy(entry.id) && undo.canUndo }
+        let rowTrimmed = model.libraryEntry(id: entry.id)?.trimmed != nil
+        #expect(rowTrimmed == (model.transcript?.segments.count == 2))
+    }
+
+    @Test("Trim, Undo, Redo and Undo after a row-menu trim of an entry that isn't open change nothing")
+    func undoRedoUndoAfterAnotherEntrysTrim() async throws {
+        let (model, undo) = makeModel("other-undo-redo")
+        let entry = try await seed(model)
+        _ = try await model.trimAudio(of: entry.id, removing: [2..<4])
+
+        undo.undo()
+        undo.redo()
+        undo.undo()
+        await waitUntil { !model.entryTrims.isBusy(entry.id) }
+
+        #expect(model.libraryEntry(id: entry.id)?.trimmed != nil)
+        #expect(!undo.canUndo)
+        #expect(!undo.canRedo)
+    }
+}

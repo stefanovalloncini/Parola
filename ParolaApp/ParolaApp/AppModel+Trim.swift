@@ -200,29 +200,33 @@ extension AppModel {
     // MARK: - Undo, redo and Restore Original
 
     /// A step that swaps the entry back to its copy of `kind`, found when it runs so a redo finds the copy its undo made.
+    /// The undo manager doesn't keep a step's target alive, so the step itself holds `target` until it runs or goes.
     private func registerSwapUndo(
-        of entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String, target: AnyObject? = nil
+        of entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String, target: SwapUndoToken? = nil
     ) {
         registerUndoStep(actionName: actionName, target: target) { model in
-            model.undoSwap(entryID, to: kind, actionName: actionName)
+            withExtendedLifetime(target) { model.undoSwap(entryID, to: kind, actionName: actionName) }
         }
     }
 
-    /// Runs as Undo or Redo and holds the entry before it returns; a step that can't run goes back on top of the stack.
+    /// Runs as Undo or Redo and holds the entry at once; a refused Undo goes back on top, a refused Redo is dropped.
     private func undoSwap(_ entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String) {
+        let redoing = undoManager?.isRedoing == true
         if let reason = swapBlocker(for: entryID) {
             warn(reason, title: .undoFailed)
-            Task { self.registerSwapUndo(of: entryID, to: kind, actionName: actionName) }
+            if !redoing { Task { self.registerSwapUndo(of: entryID, to: kind, actionName: actionName) } }
             return
         }
         let token = SwapUndoToken()
         registerSwapUndo(of: entryID, to: kind.opposite, actionName: actionName, target: token)
         entryTrims.swapping[entryID] = loadedContent(of: entryID) ?? ContentStamp(nil)
-        Task { await swapBack(entryID, to: kind, actionName: actionName, token: token) }
+        Task { await swapBack(entryID, to: kind, actionName: actionName, token: token, redoing: redoing) }
     }
 
-    /// A gone copy clears every step under it; any other failure drops the step it registered and puts its own back on top.
-    private func swapBack(_ entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String, token: SwapUndoToken) async {
+    /// A gone copy clears every step under it; any other failure drops the step it registered, and an Undo goes back on top.
+    private func swapBack(
+        _ entryID: LibraryEntry.ID, to kind: ReplacedContent.Kind, actionName: String, token: SwapUndoToken, redoing: Bool
+    ) async {
         do {
             try await restoreCopy(of: entryID, kind: kind, held: true)
         } catch {
@@ -230,7 +234,7 @@ extension AppModel {
                 undoManager?.removeAllActions()
             } else {
                 undoManager?.removeAllActions(withTarget: token)
-                registerSwapUndo(of: entryID, to: kind, actionName: actionName)
+                if !redoing { registerSwapUndo(of: entryID, to: kind, actionName: actionName) }
             }
             warn((error as? TrimNotDone)?.reason ?? Self.trimFailure(error), title: .undoFailed)
         }
