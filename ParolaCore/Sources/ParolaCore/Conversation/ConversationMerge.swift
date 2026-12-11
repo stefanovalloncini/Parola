@@ -40,7 +40,8 @@ enum ConversationMerge {
             durationSeconds: parts.compactMap(\.transcript.durationSeconds).max(),
             transcriptionSeconds: parts.contains { $0.transcript.transcriptionSeconds != nil }
                 ? parts.compactMap(\.transcript.transcriptionSeconds).reduce(0, +) : nil,
-            languageDetection: speaking?.transcript.languageDetection
+            languageDetection: speaking?.transcript.languageDetection,
+            hasUnsureTrack: parts.contains { $0.transcript.skippedAudio != nil || $0.transcript.languageDetection?.isAssumed == true } ? true : nil
         )
     }
 

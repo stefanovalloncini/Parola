@@ -13,10 +13,13 @@ private func line(_ id: Int, _ start: Double, _ end: Double, _ text: String, wor
     )
 }
 
-private func part(_ speaker: String, _ segments: [TranscriptSegment], language: String = "en", detection: LanguageDetection? = nil) -> ConversationMerge.Part {
+private func part(
+    _ speaker: String, _ segments: [TranscriptSegment], language: String = "en", detection: LanguageDetection? = nil,
+    skipped: SkippedAudio? = nil
+) -> ConversationMerge.Part {
     ConversationMerge.Part(
         speaker: speaker,
-        transcript: Transcript(segments: segments, language: language, modelName: "stub", languageDetection: detection)
+        transcript: Transcript(segments: segments, language: language, modelName: "stub", languageDetection: detection, skippedAudio: skipped)
     )
 }
 
@@ -217,6 +220,43 @@ struct ConversationTests {
 
         #expect(merged.language == "en")
         #expect(merged.languageDetection == .assumed("en"))
+    }
+
+    @Test("a track read as silence marks the merged transcript, whichever track it is")
+    func mergeCarriesASilencedTrack() {
+        let silenced = SkippedAudio(seconds: 42, places: 1)
+        for order in [[silenced, nil], [nil, silenced]] {
+            let merged = ConversationMerge.merge([
+                part("Alice", [line(0, 0, 5, "Alice talks at length here.")], skipped: order[0]),
+                part("Bob", [line(0, 5, 6, "Hm.")], skipped: order[1]),
+            ], levels: nil)
+            #expect(merged.hasUnsureTrack == true)
+        }
+    }
+
+    @Test("a track whose language was guessed marks the merged transcript, even when the track that speaks most was detected")
+    func mergeCarriesAGuessedTrack() {
+        let merged = ConversationMerge.merge([
+            part("Alice", [line(0, 0, 5, "Alice talks at length here.")], detection: .detected("en")),
+            part("Bob", [line(0, 5, 6, "Hm.")], detection: .assumed("en")),
+        ], levels: nil)
+
+        #expect(merged.languageDetection == .detected("en"))
+        #expect(merged.hasUnsureTrack == true)
+    }
+
+    @Test("tracks that all read cleanly leave the merged transcript unmarked, and the mark survives a save")
+    func mergeLeavesCleanTracksUnmarked() throws {
+        let clean = ConversationMerge.merge([
+            part("Alice", [line(0, 0, 5, "Alice talks at length here.")], detection: .detected("en")),
+            part("Bob", [line(0, 5, 6, "Hm.")]),
+        ], levels: nil)
+        var marked = clean
+        marked.hasUnsureTrack = true
+        let reloaded = try JSONDecoder().decode(Transcript.self, from: JSONEncoder().encode(marked))
+
+        #expect(clean.hasUnsureTrack == nil)
+        #expect(reloaded.hasUnsureTrack == true)
     }
 
     @Test("a voice leaking into the other microphone is dropped, two people talking at once are both kept, and a louder track with no words of its own drops nothing")

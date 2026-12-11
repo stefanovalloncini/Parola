@@ -379,7 +379,7 @@ struct KeepOnlyTranscriptTests {
         #expect(audioFiles(in: entry) == ["audio.wav"])
     }
 
-    @Test("a transcript that can't stand in for its audio keeps it: no words, audio read as silence, a guessed language")
+    @Test("a transcript that can't stand in for its audio keeps it: no words, audio read as silence, a guessed language, a merged track that was either")
     func transcriptThatCantStandInKeepsAudio() async throws {
         let clock = WallClock()
         let model = makeModel("wordless", clock: clock)
@@ -394,12 +394,15 @@ struct KeepOnlyTranscriptTests {
         let heardNothing = try await land(model, audio: audio, transcript: Transcript(segments: [], language: "en", modelName: "stub"))
         let blank = try await land(model, audio: audio, transcript: words("   "))
         let readAsSilence = try await land(model, audio: audio, transcript: silenced)
+        var unsure = words()
+        unsure.hasUnsureTrack = true
         let languageGuessed = try await land(model, audio: audio, transcript: guessed)
         let scheduled = model.pendingAudioRemovals
         await sweep(model, at: clock.now.addingTimeInterval(2 * Self.day), clock: clock)
 
         #expect(scheduled.isEmpty)
-        for entry in [heardNothing, blank, readAsSilence, languageGuessed] {
+        let trackUnsure = try await land(model, audio: audio, transcript: unsure)
+        for entry in [heardNothing, blank, readAsSilence, languageGuessed, trackUnsure] {
             #expect(audioFiles(in: entry) == ["audio.m4a"])
         }
     }

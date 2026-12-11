@@ -89,9 +89,9 @@ extension AppModel {
         batch.problem == nil && batch.results.allSatisfy { $0.error == nil }
     }
 
-    /// A transcript that can take its audio's place: it has words, no stretch of the audio was read as silence, and its language wasn't a guess.
+    /// A transcript that can take its audio's place: it has words, no stretch of the audio was read as silence, and its language wasn't a guess, on any track of a merged conversation.
     nonisolated static func standsInForAudio(_ transcript: Transcript) -> Bool {
-        transcript.skippedAudio == nil && transcript.languageDetection?.isAssumed != true
+        transcript.skippedAudio == nil && transcript.languageDetection?.isAssumed != true && transcript.hasUnsureTrack != true
             && transcript.segments.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
