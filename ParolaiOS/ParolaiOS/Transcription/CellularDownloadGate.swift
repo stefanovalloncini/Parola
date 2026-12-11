@@ -64,6 +64,8 @@ final class CellularDownloadGate {
     @ObservationIgnored private let path: any DownloadPathMonitoring
     @ObservationIgnored private let isInstalled: (String) -> Bool
     @ObservationIgnored private var waiting: [UUID: CheckedContinuation<Bool, Never>] = [:]
+    /// Models the person agreed to download while the app runs: a take started during that download doesn't ask again.
+    @ObservationIgnored private var agreed: Set<String> = []
 
     init(
         path: any DownloadPathMonitoring = NetworkPathMonitor(),
@@ -74,7 +76,7 @@ final class CellularDownloadGate {
     }
 
     func allowsDownload(of modelName: String) async -> Bool {
-        guard !isInstalled(modelName),
+        guard !isInstalled(modelName), !agreed.contains(modelName),
               let variant = ModelCatalog.variant(id: modelName), variant.sizeBytes > 0,
               await path.isExpensiveOrConstrained, !Task.isCancelled
         else { return true }
@@ -98,6 +100,7 @@ final class CellularDownloadGate {
     }
 
     func answer(_ allow: Bool) {
+        if allow, let pending { agreed.insert(pending.modelName) }
         pending = nil
         let continuations = waiting.values
         waiting = [:]

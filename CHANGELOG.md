@@ -50,6 +50,7 @@
 - The last introduction page follows the model download started on the model page: its progress, then ready, or what went wrong with Try Again. A model not downloaded yet says it will download at the first recording or file.
 - With VoiceOver, each introduction page starts at its headline.
 - With Reduce Motion, introduction pages change in place instead of sliding.
+- Once you agree to download a model over a limited connection, Parola doesn't ask again for that model until the app is closed, so a first recording during the download starts without the question.
 
 ### Recording and meetings
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.

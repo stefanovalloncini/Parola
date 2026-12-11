@@ -59,6 +59,22 @@ struct CellularDownloadGateTests {
         #expect(gate.pending == nil)
     }
 
+    @Test("after Download, the same model doesn't ask again, and another model still does")
+    func agreedModelDoesNotAskTwice() async {
+        let gate = CellularDownloadGate(path: FakePath(expensive: true), isInstalled: { _ in false })
+        let first = Task { await gate.allowsDownload(of: model) }
+        while gate.pending == nil { await Task.yield() }
+        gate.answer(true)
+        #expect(await first.value)
+        #expect(await gate.allowsDownload(of: model))
+        #expect(gate.pending == nil)
+        let other = Task { await gate.allowsDownload(of: "openai_whisper-base") }
+        while gate.pending == nil { await Task.yield() }
+        #expect(gate.pending?.modelName == "openai_whisper-base")
+        gate.answer(false)
+        #expect(await other.value == false)
+    }
+
     @Test("on a limited connection the model page asks before it moves on, then downloads")
     func modelStepAsksBeforeAdvancing() async throws {
         let gate = CellularDownloadGate(path: FakePath(expensive: true), isInstalled: { _ in false })
