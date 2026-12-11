@@ -335,3 +335,17 @@ extension TrimEntryTests {
         #expect(model.transcriptEditLockReason == nil)
     }
 }
+
+extension TrimEntryTests {
+    @Test("a trim moves the chat's session key, so an open chat is built again on what the entry now holds")
+    func trimRebuildsTheChat() async throws {
+        let (model, _) = makeModel("chat-key")
+        let entry = try await seed(model)
+        _ = try await model.openEntry(entry.id)
+        let before = model.chatSessionKey
+
+        _ = try await model.trimAudio(of: entry.id, removing: [2..<4])
+
+        #expect(model.chatSessionKey != before)
+    }
+}

@@ -410,7 +410,8 @@ extension AppModel {
             hasTranscript: transcript != nil,
             model: resolvedLanguageModelChoice(for: .chat),
             remoteAllowed: allowsRemoteAIServices,
-            servicesRevision: aiServicesRevision
+            servicesRevision: aiServicesRevision,
+            contentSwaps: entryTrims.swaps
         )
     }
 

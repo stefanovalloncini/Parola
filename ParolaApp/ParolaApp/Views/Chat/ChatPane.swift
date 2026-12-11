@@ -7,6 +7,8 @@ struct ChatSessionKey: Hashable {
     var model: LanguageModelProviderChoice = .onDevice
     var remoteAllowed = true
     var servicesRevision = 0
+    /// Moves when a trim or a restore swaps the entry's content.
+    var contentSwaps = 0
 }
 
 /// One instance per pane, so the Edit menu's item isn't handed a new value on every pass.
