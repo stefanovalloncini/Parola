@@ -61,7 +61,9 @@ struct OnboardingFlow: View {
         }
     }
 
+    /// The model page and the microphone page call this after an await, by which time Back or Skip may have moved on.
     private func advance(from current: OnboardingStep) {
+        guard step == current else { return }
         if let next = current.next {
             step = next
         } else {
