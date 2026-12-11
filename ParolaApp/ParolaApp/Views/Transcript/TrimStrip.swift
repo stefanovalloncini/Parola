@@ -17,6 +17,7 @@ struct TrimStrip: View {
     private static let tick: CGFloat = 6
 
     @State private var memo = LoudnessBarMemo()
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         GeometryReader { proxy in
@@ -28,7 +29,7 @@ struct TrimStrip: View {
                 ForEach(Array(shaded.enumerated()), id: \.offset) { _, range in
                     ZStack {
                         Rectangle().fill(DS.Color.surfaceElevated.opacity(0.72))
-                        Rectangle().fill(Color.black.opacity(0.12))
+                        Rectangle().fill(Color.black.opacity(colorScheme == .dark ? 0.42 : 0.12))
                     }
                     .frame(width: max(1, x(range.upperBound, width) - x(range.lowerBound, width)), height: Self.height)
                     .offset(x: x(range.lowerBound, width))
