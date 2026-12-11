@@ -2,8 +2,8 @@ import Foundation
 
 enum OnboardingStep: Int, CaseIterable, Hashable, Identifiable {
     case welcome
-    case model
     case language
+    case model
     case microphone
     case done
 
@@ -32,3 +32,4 @@ enum OnboardingStep: Int, CaseIterable, Hashable, Identifiable {
         return .welcome
     }
 }
+

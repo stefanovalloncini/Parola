@@ -4,12 +4,18 @@ import Testing
 
 @Suite("OnboardingStep")
 struct OnboardingStepTests {
+    @Test("the pages run welcome, language, model, microphone, done, numbered from 0 for PAROLA_ONBOARDING_STEP")
+    func order() {
+        #expect(OnboardingStep.allCases == [.welcome, .language, .model, .microphone, .done])
+        #expect(OnboardingStep.allCases.map(\.rawValue) == [0, 1, 2, 3, 4])
+    }
+
     @Test(
         "next returns the following step",
         arguments: [
-            (OnboardingStep.welcome, OnboardingStep.model),
-            (.model, .language),
-            (.language, .microphone),
+            (OnboardingStep.welcome, OnboardingStep.language),
+            (.language, .model),
+            (.model, .microphone),
             (.microphone, .done),
         ]
     )
@@ -67,9 +73,9 @@ struct OnboardingStepTests {
     @Test(
         "previous returns the preceding step",
         arguments: [
-            (OnboardingStep.model, OnboardingStep.welcome),
-            (.language, .model),
-            (.microphone, .language),
+            (OnboardingStep.language, OnboardingStep.welcome),
+            (.model, .language),
+            (.microphone, .model),
             (.done, .microphone),
         ]
     )

@@ -18,17 +18,17 @@ struct OnboardingFlow: View {
                 )
                 .tag(OnboardingStep.welcome)
 
-                ModelPickScreen(
-                    isActive: step == .model,
-                    onContinue: { advance(from: .model) }
-                )
-                .tag(OnboardingStep.model)
-
                 LanguagePickScreen(
                     isActive: step == .language,
                     onContinue: { advance(from: .language) }
                 )
                 .tag(OnboardingStep.language)
+
+                ModelPickScreen(
+                    isActive: step == .model,
+                    onContinue: { advance(from: .model) }
+                )
+                .tag(OnboardingStep.model)
 
                 MicrophoneScreen(
                     isActive: step == .microphone,
