@@ -98,6 +98,12 @@ struct OnboardingPagesTests {
         #expect(cards(selected: "apple-speech-analyzer", firstRunPick: "apple-speech-analyzer") == [tiny, turbo])
     }
 
+    @Test("iPhone offers the Action Button, Control Center and the Lock Screen; iPad only Control Center")
+    func recordAnywhereChips() {
+        #expect(RecordAnywherePlace.places(for: .phone) == [.actionButton, .controlCenter, .lockScreen])
+        #expect(RecordAnywherePlace.places(for: .pad) == [.controlCenter])
+    }
+
     @Test("the welcome page names the device it runs on")
     func welcomeNamesTheDevice() throws {
         #expect(WelcomeScreen.staysOnDevice(for: .phone) == "onboarding.welcome.body.3")

@@ -5,82 +5,90 @@ struct DoneScreen: View {
     let onFinish: () -> Void
     let onTryIt: () -> Void
 
+    @State private var openPlace: RecordAnywherePlace?
+
     var body: some View {
         OnboardingScreen(primaryTitle: "onboarding.done.cta", primaryAction: onFinish) {
             OnboardingHeader(headline: "onboarding.done.headline", lines: ["onboarding.done.body"], isActive: isActive)
-            VStack(alignment: .leading, spacing: DS.Spacing.medium) {
-                TryItRow(action: onTryIt)
-                RecordAnywhereSteps()
+            VStack(spacing: 12) {
+                FirstNoteCard(action: onTryIt)
+                RecordAnywhereCard(open: { openPlace = $0 })
             }
             .padding(.top, 24)
             .onboardingEntrance(order: 2, isActive: isActive)
         }
+        .sheet(item: $openPlace) { RecordAnywhereSheet(place: $0) }
     }
 }
 
-private struct TryItRow: View {
+private struct FirstNoteCard: View {
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: DS.Spacing.regular) {
-                Image(systemName: "mic.fill")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(DS.Color.onAccent)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(DS.Color.accentFill))
-                Text("onboarding.done.try")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+            HStack(spacing: 14) {
+                Circle()
+                    .fill(Color(.secondarySystemFill))
+                    .frame(width: 56, height: 56)
+                    .overlay {
+                        Circle()
+                            .fill(DS.Color.recordingFill)
+                            .frame(width: 20, height: 20)
+                    }
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("onboarding.done.first.title")
+                        .font(.headline)
+                    Text("onboarding.done.first.body")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(DS.Spacing.regular)
-            .background(RoundedRectangle(cornerRadius: DS.Radius.control, style: .continuous).fill(.quaternary.opacity(0.5)))
-            .contentShape(Rectangle())
+            .padding(16)
+            .onboardingCard()
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("onboarding.done.try")
     }
 }
 
-private struct RecordAnywhereSteps: View {
-    private struct Step: Identifiable {
-        let symbol: String
-        let text: LocalizedStringKey
-        var id: String { symbol }
-    }
-
-    private var steps: [Step] {
-        var steps = [
-            Step(symbol: "switch.2", text: "onboarding.done.anywhere.control"),
-            Step(symbol: "lock.iphone", text: "onboarding.done.anywhere.lock")
-        ]
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            steps.insert(Step(symbol: "button.programmable", text: "onboarding.done.anywhere.action"), at: 0)
-        }
-        return steps
-    }
+private struct RecordAnywhereCard: View {
+    let open: (RecordAnywherePlace) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.small) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("onboarding.done.anywhere")
-                .font(.subheadline.weight(.semibold))
-            ForEach(steps) { step in
-                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.regular) {
-                    Image(systemName: step.symbol)
+                .font(.headline)
+            FlowLayout(spacing: 8) {
+                ForEach(RecordAnywherePlace.places(for: UIDevice.current.userInterfaceIdiom)) { place in
+                    Button {
+                        open(place)
+                    } label: {
+                        Label {
+                            Text(place.title)
+                        } icon: {
+                            Image(systemName: place.symbol)
+                        }
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(DS.Color.accentInk)
-                        .frame(width: 22)
-                        .accessibilityHidden(true)
-                    Text(step.text)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 34)
+                        .background(Capsule().fill(DS.Color.selectionWash))
+                        .padding(.vertical, 5)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .font(.footnote)
             }
         }
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .onboardingCard()
     }
 }

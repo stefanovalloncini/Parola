@@ -4791,31 +4791,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola öffnen"
+            "value": "Loslegen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Parola"
+            "value": "Get Started"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir Parola"
+            "value": "Empezar"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrir Parola"
+            "value": "Commencer"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri Parola"
+            "value": "Inizia"
           }
         }
       }
@@ -18051,41 +18051,6 @@
         }
       }
     },
-    "onboarding.done.try": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jetzt ausprobieren: ein paar Worte aufnehmen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Try it now: record a few words"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pruébalo ahora: graba unas palabras"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Essayez maintenant : enregistrez quelques mots"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prova ora: registra qualche parola"
-          }
-        }
-      }
-    },
     "onboarding.done.anywhere": {
       "extractionState": "manual",
       "localizations": {
@@ -18117,111 +18082,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Registra da ovunque"
-          }
-        }
-      }
-    },
-    "onboarding.done.anywhere.action": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aktionstaste: in Einstellungen ▸ Aktionstaste „Steuerelemente“ wählen, dann „Aufnehmen“ von Parola."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Action Button: in Settings ▸ Action Button, choose Controls, then Parola Record."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Botón de Acción: en Ajustes ▸ Botón de Acción, elige Controles y luego Grabar de Parola."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bouton Action : dans Réglages ▸ Bouton Action, choisissez Commandes, puis Enregistrer de Parola."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tasto Azione: in Impostazioni ▸ Tasto Azione, scegli Controlli, poi Registra di Parola."
-          }
-        }
-      }
-    },
-    "onboarding.done.anywhere.control": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontrollzentrum: nach unten streichen, + tippen, „Steuerelement hinzufügen“, dann „Aufnehmen“ von Parola."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Control Center: swipe down, tap +, Add a Control, then Parola Record."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Centro de control: desliza hacia abajo, toca +, Añadir un control y luego Grabar de Parola."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Centre de contrôle : balayez vers le bas, touchez +, Ajouter une commande, puis Enregistrer de Parola."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Centro di Controllo: scorri giù, tocca +, Aggiungi un controllo, poi Registra di Parola."
-          }
-        }
-      }
-    },
-    "onboarding.done.anywhere.lock": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sperrbildschirm: lange drücken, „Anpassen“ tippen, dann ein Steuerelement unten durch „Aufnehmen“ von Parola ersetzen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lock Screen: touch and hold it, tap Customize, then swap a bottom control for Parola Record."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pantalla bloqueada: mantenla pulsada, toca Personalizar y cambia un control de abajo por Grabar de Parola."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Écran verrouillé : maintenez le doigt dessus, touchez Personnaliser, puis remplacez une commande du bas par Enregistrer de Parola."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schermata di blocco: tienila premuta, tocca Personalizza, poi sostituisci un controllo in basso con Registra di Parola."
           }
         }
       }
@@ -18797,6 +18657,426 @@
           "stringUnit": {
             "state": "translated",
             "value": "Già installato."
+          }
+        }
+      }
+    },
+    "onboarding.done.first.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine erste Notiz aufnehmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record a first note"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graba una primera nota"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrez une première note"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra una prima nota"
+          }
+        }
+      }
+    },
+    "onboarding.done.first.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwas sagen und zusehen, wie die Wörter erscheinen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say something and watch the words appear."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di algo y mira cómo aparecen las palabras."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dites quelque chose et regardez les mots apparaître."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di' qualcosa e guarda le parole comparire."
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.action.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktionstaste"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action Button"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botón de Acción"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bouton Action"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasto Azione"
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.control.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontrollzentrum"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control Center"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centro de control"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centre de contrôle"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centro di Controllo"
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.lock.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperrbildschirm"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock Screen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pantalla bloqueada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écran verrouillé"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schermata di blocco"
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.action.1": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen ▸ Aktionstaste öffnen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings ▸ Action Button."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Ajustes ▸ Botón de Acción."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez Réglages ▸ Bouton Action."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri Impostazioni ▸ Tasto Azione."
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.action.2": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Steuerelemente“ wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Controls."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Controles."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez Commandes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli Controlli."
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.control.1": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach unten streichen, um das Kontrollzentrum zu öffnen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe down to open Control Center."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza hacia abajo para abrir el Centro de control."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balayez vers le bas pour ouvrir le Centre de contrôle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorri verso il basso per aprire Centro di Controllo."
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.control.2": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+ tippen, dann „Steuerelement hinzufügen“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap +, then Add a Control."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca + y luego Añadir un control."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchez +, puis Ajouter une commande."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocca +, poi Aggiungi un controllo."
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.lock.1": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Sperrbildschirm lange drücken, dann „Anpassen“ tippen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch and hold the Lock Screen, then tap Customize."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsada la pantalla bloqueada y toca Personalizar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenez le doigt sur l'écran verrouillé, puis touchez Personnaliser."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tieni premuta la schermata di blocco, poi tocca Personalizza."
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.lock.2": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Steuerelement unten durch „Aufnehmen“ von Parola ersetzen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swap a bottom control for Parola Record."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia un control de abajo por Grabar de Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacez une commande du bas par Enregistrer de Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisci un controllo in basso con Registra di Parola."
+          }
+        }
+      }
+    },
+    "onboarding.done.anywhere.pick": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Aufnehmen“ von Parola wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Parola Record."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Grabar de Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez Enregistrer de Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli Registra di Parola."
           }
         }
       }
