@@ -1627,7 +1627,11 @@ extension TranscriberMockSuites {
 
                 model.stopRecordingAndTranscribe()
 
-                let running = await waitUntil { model.takeRun != nil }
+                let running = await waitUntil {
+                    model.takeRun != nil && (try? checkpointsOnDisk(library)).map {
+                        $0.count == 1 && $0.first?.kind == .fileTranscription && $0.first?.companionAudioURL == files.mic
+                    } == true
+                }
                 #expect(running)
                 await model.pendingRecoveryWrite?.value
                 let checkpoints = try checkpointsOnDisk(library)
@@ -1710,7 +1714,11 @@ extension TranscriberMockSuites {
                 let micUp = await waitForMicTrack(model)
                 #expect(micUp)
                 model.stopRecordingAndTranscribe()
-                let running = await waitUntil { model.takeRun != nil }
+                let running = await waitUntil {
+                    model.takeRun != nil && (try? checkpointsOnDisk(library)).map {
+                        $0.count == 1 && $0.first?.kind == .fileTranscription && $0.first?.companionAudioURL == files.mic
+                    } == true
+                }
                 #expect(running)
                 await model.pendingRecoveryWrite?.value
                 let recovery = model.recoveryDirectoryURL

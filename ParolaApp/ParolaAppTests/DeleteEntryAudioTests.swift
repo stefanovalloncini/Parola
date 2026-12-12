@@ -54,7 +54,7 @@ struct DeleteEntryAudioTests {
         #expect(model.pendingAudioDeletion?.entryID == entry.id)
         #expect(audioFiles(in: entry) == ["audio.m4a"], "nothing goes before the alert is answered")
         model.confirmDeleteAudio()
-        await waitUntil { model.selectedEntryAudioDeletedAt != nil }
+        await waitUntil { model.selectedEntryAudioDeletedAt != nil && model.sourceFileURL == nil && model.player == nil }
 
         let deleted = try #require(model.selectedEntryAudioDeletedAt)
         #expect(audioFiles(in: entry).isEmpty)

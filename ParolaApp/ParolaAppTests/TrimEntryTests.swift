@@ -88,13 +88,19 @@ struct TrimEntryTests {
         #expect(undo.undoActionName == AppModel.trimActionName())
 
         undo.undo()
-        await waitUntil { model.transcript?.segments.count == 3 }
+        await waitUntil {
+            model.transcript?.segments.count == 3 && model.libraryEntry(id: entry.id)?.trimmed == nil
+                && model.originalCopy(of: entry.id) == nil && undo.canRedo
+        }
         #expect(model.libraryEntry(id: entry.id)?.trimmed == nil)
         #expect(model.originalCopy(of: entry.id) == nil)
         #expect(undo.canRedo)
 
         undo.redo()
-        await waitUntil { model.transcript?.segments.count == 2 }
+        await waitUntil {
+            model.transcript?.segments.count == 2 && abs((model.libraryEntry(id: entry.id)?.durationSeconds ?? 0) - 8) < 0.01
+                && model.originalCopy(of: entry.id) != nil && undo.canUndo
+        }
         #expect(abs((model.libraryEntry(id: entry.id)?.durationSeconds ?? 0) - 8) < 0.01)
         #expect(model.originalCopy(of: entry.id) != nil)
         #expect(undo.canUndo)
@@ -310,7 +316,10 @@ extension TrimEntryTests {
 
         undo.undo()
         undo.undo()
-        await waitUntil { model.transcript?.segments.count == 3 && !model.entryTrims.isBusy(entry.id) }
+        await waitUntil {
+            model.transcript?.segments.count == 3 && !model.entryTrims.isBusy(entry.id)
+                && model.deletedEntries.contains { $0.replacedBy?.kind == .afterTrim }
+        }
 
         let trimmedCopy = try #require(model.deletedEntries.first { $0.replacedBy?.kind == .afterTrim })
         let kept = try ParolaDocument.read(at: trimmedCopy.bundleURL).transcript
