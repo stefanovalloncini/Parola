@@ -845,6 +845,19 @@ extension AppModel {
         showList()
     }
 
+    /// A sidebar or bridge destination: shows everything the person has, and re-navigates unless that's already on screen.
+    func browsePerson(_ id: UUID?) {
+        guard let id else {
+            guard personFilter != nil else { return }
+            personFilter = nil
+            return
+        }
+        guard SidebarSelection.destination(of: sidebarPage) != .person(id) else { return }
+        leaveFailedPhase()
+        browseAll()
+        personFilter = id
+    }
+
     /// Not `dismissError()`: that also cancels an in-flight yt-dlp update, which navigating away must not do.
     func leaveFailedPhase() {
         guard case .failed(let message) = phase else { return }

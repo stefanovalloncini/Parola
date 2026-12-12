@@ -678,21 +678,6 @@ extension AppModel {
             message: String(localized: "Every speaker has a name."), failures: [], folder: nil, tone: .info
         )
     }
-
-    // MARK: - The Person filter
-
-    /// A sidebar or bridge destination: shows everything the person has, and re-navigates unless that's already on screen.
-    func browsePerson(_ id: UUID?) {
-        guard let id else {
-            guard personFilter != nil else { return }
-            personFilter = nil
-            return
-        }
-        guard SidebarSelection.destination(of: sidebarPage) != .person(id) else { return }
-        leaveFailedPhase()
-        browseAll()
-        personFilter = id
-    }
 }
 
 /// Where Jump to Next Unnamed Speaker lands: the next first line of a speaker with no person and a detected label.
