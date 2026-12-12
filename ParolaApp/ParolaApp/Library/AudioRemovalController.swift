@@ -12,12 +12,12 @@ struct PendingAudioRemoval: Codable, Equatable, Sendable {
     let audioFileNumber: UInt64
 }
 
-struct AudioFileStamp: Equatable, Sendable {
+private struct AudioFileStamp: Equatable, Sendable {
     let bytes: Int64
     let fileNumber: UInt64
 }
 
-enum AudioRemovalVerdict: Equatable, Sendable {
+private enum AudioRemovalVerdict: Equatable, Sendable {
     case remove
     case wait
     case keep
@@ -106,7 +106,7 @@ final class AudioRemovalController {
     /// How long a new transcript keeps its audio, so one that came out wrong can still be transcribed again.
     nonisolated static let audioRemovalGrace: TimeInterval = 24 * 60 * 60
     /// How soon a due removal looks again at an entry that is playing or still in use.
-    nonisolated static let audioRemovalRetry: TimeInterval = 10 * 60
+    private nonisolated static let audioRemovalRetry: TimeInterval = 10 * 60
     /// Set when the list on disk may still name an audio something here kept: the next launch drops the list instead of reading it.
     nonisolated static let audioRemovalsUnsureKey = "audioRemovalsListUnsure"
 
@@ -164,12 +164,12 @@ final class AudioRemovalController {
     // MARK: - After a landing
 
     /// A transcript that can take its audio's place: it has words, no stretch of the audio was read as silence, and its language wasn't a guess, on any track of a merged conversation.
-    nonisolated static func standsInForAudio(_ transcript: Transcript) -> Bool {
+    private nonisolated static func standsInForAudio(_ transcript: Transcript) -> Bool {
         transcript.skippedAudio == nil && transcript.languageDetection?.isAssumed != true && transcript.hasUnsureTrack != true
             && transcript.segments.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
-    nonisolated static func audioFileStamp(_ file: URL) async -> AudioFileStamp? {
+    private nonisolated static func audioFileStamp(_ file: URL) async -> AudioFileStamp? {
         try? await OffMain.io {
             let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
             guard let bytes = (attributes[.size] as? NSNumber)?.int64Value, bytes > 0,

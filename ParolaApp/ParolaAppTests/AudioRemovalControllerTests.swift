@@ -48,7 +48,6 @@ struct AudioRemovalControllerTests {
         return (controller, library)
     }
 
-    /// A new entry with words and audio, landed and settled as a landing does.
     private func land(_ controller: AudioRemovalController, in library: LibraryStore, host: FakeHost?) async throws -> LibraryEntry {
         let audio = FileManager.default.temporaryDirectory.appendingPathComponent("parola-arc-\(UUID().uuidString).m4a")
         try Data(repeating: 7, count: 4096).write(to: audio)
@@ -76,6 +75,7 @@ struct AudioRemovalControllerTests {
         #expect(controller.pendingAudioRemovals.isEmpty)
         #expect(controller.entriesKeepingAudio.contains(entry.id))
         #expect(listed.isEmpty)
+        withExtendedLifetime(host) {}
     }
 
     @Test("an entry playing when its day is over waits, and its audio goes once it stops")
@@ -99,6 +99,7 @@ struct AudioRemovalControllerTests {
         #expect(waitedWhilePlaying)
         #expect(host.removed == [entry.id])
         #expect(controller.pendingAudioRemovals.isEmpty)
+        withExtendedLifetime(host) {}
     }
 
     @Test("once its host is gone, a landing schedules nothing and a sweep removes nothing")
@@ -109,6 +110,7 @@ struct AudioRemovalControllerTests {
         controller.connect(to: try #require(host))
         let scheduled = try await land(controller, in: library, host: host)
         let row = try #require(controller.pendingAudioRemovals[scheduled.id])
+        withExtendedLifetime(host) {}
         weak let goneHost = host
         host = nil
 
@@ -136,5 +138,6 @@ struct AudioRemovalControllerTests {
         #expect(removedAMinuteBefore.isEmpty)
         #expect(host.removed == [entry.id])
         #expect(controller.now() == clock.now, "the look leaves the clock as it was")
+        withExtendedLifetime(host) {}
     }
 }
