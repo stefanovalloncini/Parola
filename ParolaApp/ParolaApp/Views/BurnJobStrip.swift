@@ -12,7 +12,7 @@ struct BurnJobStrip: View {
             message: message,
             actions: actions,
             axPrefix: "BurnStrip",
-            dismiss: job.isRunning ? nil : { model.dismissBurnJob() }
+            dismiss: job.isRunning ? nil : { model.burn.dismissBurnJob() }
         )
         .axBranch("BurnStrip")
     }
@@ -29,7 +29,7 @@ struct BurnJobStrip: View {
     private var actions: [ToastAction] {
         switch job.state {
         case .running:
-            [ToastAction(id: "Cancel", title: "Cancel") { model.cancelBurn() }]
+            [ToastAction(id: "Cancel", title: "Cancel") { model.burn.cancelBurn() }]
         case .finished:
             [ToastAction(id: "Reveal", title: "Reveal") { NSWorkspace.shared.activateFileViewerSelecting([job.output]) }]
         case .failed:

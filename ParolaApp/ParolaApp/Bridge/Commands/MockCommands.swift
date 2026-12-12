@@ -470,12 +470,12 @@ extension ParolaAutomationServer {
                     guard let picker = ctx.model.filePicker as? TestFilePicker else {
                         throw AutomationError.precondition("file picker is not a TestFilePicker")
                     }
-                    guard ctx.model.transcript != nil, !ctx.model.burnIsRunning else {
+                    guard ctx.model.transcript != nil, !ctx.model.burn.burnIsRunning else {
                         throw AutomationError.precondition("no transcript open, or a burn is already running")
                     }
                     await picker.queueInputResponse([URL(fileURLWithPath: try args.string("video"))])
                     await picker.queueSaveResponse(URL(fileURLWithPath: try args.string("output")))
-                    ctx.model.burnSubtitlesIntoVideo()
+                    ctx.model.burn.burnSubtitlesIntoVideo()
                     return .object(["started": .bool(true)])
                 }
             ),
@@ -486,8 +486,8 @@ extension ParolaAutomationServer {
                 summary: "Test mode: the burn strip's Cancel. Replies {burn}.",
                 kind: .mutating,
                 handler: { _, ctx in
-                    ctx.model.cancelBurn()
-                    return .object(["burn": ParolaAutomationServer.burnState(ctx.model.burnJob)])
+                    ctx.model.burn.cancelBurn()
+                    return .object(["burn": ParolaAutomationServer.burnState(ctx.model.burn.burnJob)])
                 }
             ),
         ]

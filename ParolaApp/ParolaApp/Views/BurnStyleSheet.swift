@@ -74,7 +74,7 @@ struct BurnStyleSheet: View {
 
             Button("Choose Video…") {
                 dismiss()
-                model.burnSubtitlesIntoVideo()
+                model.burn.burnSubtitlesIntoVideo()
             }
             .sheetPrimaryAction()
             .keyboardShortcut(.defaultAction)

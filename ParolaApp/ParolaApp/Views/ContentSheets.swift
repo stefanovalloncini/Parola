@@ -7,6 +7,7 @@ struct ContentSheetsModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         @Bindable var model = model
+        @Bindable var burn = model.burn
         return content
             .sheet(isPresented: $model.youtubeSheetOpen) { YouTubeURLSheet() }
             .sheet(item: $model.conversationDraft) { _ in MultiTrackSheet() }
@@ -36,7 +37,7 @@ struct ContentSheetsModifier: ViewModifier {
             }
             .sheet(isPresented: $model.showingPeopleSheet) { ManagePeopleSheet() }
             .sheet(isPresented: $model.exportSheetOpen) { ExportSheet() }
-            .sheet(isPresented: $model.burnSheetOpen) { BurnStyleSheet() }
+            .sheet(isPresented: $burn.burnSheetOpen) { BurnStyleSheet() }
             .sheet(item: $model.entryTrims.sheet) { request in
                 TrimSheet(request: request)
             }

@@ -14,13 +14,15 @@ struct BurnSubtitlesTests {
 
     private func makeModel(
         defaults: UserDefaults? = nil,
-        filePicker: FilePicker? = nil
+        filePicker: FilePicker? = nil,
+        burn: BurnController.StandIns? = nil
     ) -> AppModel {
         AppModel(
             skipBootstrap: true,
             defaults: defaults ?? makeIsolatedDefaults(),
             filePicker: filePicker ?? TestFilePicker(),
-            libraryURL: makeTempLibraryURL("burn")
+            libraryURL: makeTempLibraryURL("burn"),
+            burnStandIns: burn
         )
     }
 
@@ -106,136 +108,139 @@ struct BurnSubtitlesTests {
     @Test("requestBurnSubtitles opens the style sheet only with a transcript")
     func requestOpensSheet() {
         let model = makeModel()
-        model.requestBurnSubtitles()
-        #expect(model.burnSheetOpen == false)
+        model.burn.requestBurnSubtitles()
+        #expect(model.burn.burnSheetOpen == false)
 
         model.transcript = Self.makeTranscript()
-        model.requestBurnSubtitles()
-        #expect(model.burnSheetOpen)
+        model.burn.requestBurnSubtitles()
+        #expect(model.burn.burnSheetOpen)
     }
 
-    private func startBurn(
-        _ model: AppModel, picker: TestFilePicker, output: String = "out.mp4",
+    private func makeBurnModel(
+        picker: TestFilePicker,
         operation: @escaping @Sendable (Transcript, URL, URL, SubtitleBurner.Style, @escaping @Sendable (Double) -> Void) async throws -> Void
-    ) async {
+    ) -> AppModel {
+        makeModel(filePicker: picker, burn: .init(operation: { transcript, video, _, output, style, progress in
+            try await operation(transcript, video, output, style, progress)
+        }))
+    }
+
+    @discardableResult
+    private func startBurn(_ model: AppModel, picker: TestFilePicker, output: String = "out.mp4") async -> Task<Void, Never>? {
         let dir = FileManager.default.temporaryDirectory
         await picker.queueInputResponse([dir.appendingPathComponent("in.mp4")])
         await picker.queueSaveResponse(dir.appendingPathComponent(output))
-        model.burnOperation = { transcript, video, _, output, style, progress in
-            try await operation(transcript, video, output, style, progress)
-        }
-        model.burnSubtitlesIntoVideo()
+        return model.burn.burnSubtitlesIntoVideo()
     }
 
     @Test("a burn reports its progress in its own job and leaves the phase alone")
     func burnReportsProgressAndFinishes() async {
         let picker = TestFilePicker()
-        let model = makeModel(filePicker: picker)
-        model.transcript = Self.makeTranscript()
-        model.phase = .ready
-
         let (release, letGo) = AsyncStream<Void>.makeStream()
-        await startBurn(model, picker: picker) { _, _, _, _, progress in
+        let model = makeBurnModel(picker: picker) { _, _, _, _, progress in
             progress(0.5)
             for await _ in release { break }
             progress(1.0)
         }
+        model.transcript = Self.makeTranscript()
+        model.phase = .ready
 
-        await Self.waitUntil { model.burnJob?.state == .running(progress: 0.5) }
-        #expect(model.burnJob?.state == .running(progress: 0.5))
+        let burning = await startBurn(model, picker: picker)
+
+        await Self.waitUntil { model.burn.burnJob?.state == .running(progress: 0.5) }
+        #expect(model.burn.burnJob?.state == .running(progress: 0.5))
         #expect(model.phase == .ready)
         #expect(model.canCancel)
 
         letGo.finish()
-        await Self.waitUntil { model.burnJob?.state == .finished }
-        #expect(model.burnJob?.state == .finished)
-        #expect(model.burnJob?.output.lastPathComponent == "out.mp4")
+        await burning?.value
+        #expect(model.burn.burnJob?.state == .finished)
+        #expect(model.burn.burnJob?.output.lastPathComponent == "out.mp4")
         #expect(model.phase == .ready)
         #expect(model.canCancel == false)
 
-        model.dismissBurnJob()
-        #expect(model.burnJob == nil)
+        model.burn.dismissBurnJob()
+        #expect(model.burn.burnJob == nil)
     }
 
     @Test("a progress report that lands after the burn ended doesn't bring it back")
     func lateProgressIsIgnored() async {
         let picker = TestFilePicker()
-        let model = makeModel(filePicker: picker)
-        model.transcript = Self.makeTranscript()
         let late = LateProgress()
-
-        await startBurn(model, picker: picker) { _, _, _, _, progress in
+        let model = makeBurnModel(picker: picker) { _, _, _, _, progress in
             await late.keep(progress)
         }
-        await Self.waitUntil { model.burnJob?.state == .finished }
+        model.transcript = Self.makeTranscript()
+
+        await startBurn(model, picker: picker)?.value
 
         await late.fire(0.3)
         await settle()
-        #expect(model.burnJob?.state == .finished)
+        #expect(model.burn.burnJob?.state == .finished)
     }
 
     @Test("with only a burn running, Cancel stops it and the transcript stays open")
     func cancelStopsBurn() async {
         let picker = TestFilePicker()
-        let model = makeModel(filePicker: picker)
-        model.transcript = Self.makeTranscript()
-        model.phase = .ready
-
-        await startBurn(model, picker: picker) { _, _, _, _, progress in
+        let model = makeBurnModel(picker: picker) { _, _, _, _, progress in
             progress(0.25)
             try await Task.sleep(for: .seconds(60))
         }
-        await Self.waitUntil { model.burnIsRunning }
+        model.transcript = Self.makeTranscript()
+        model.phase = .ready
+
+        await startBurn(model, picker: picker)
+        await Self.waitUntil { model.burn.burnIsRunning }
         #expect(model.canCancel)
 
         model.cancelCurrentWork()
 
-        await Self.waitUntil { model.burnJob == nil && !model.canCancel }
+        await Self.waitUntil { model.burn.burnJob == nil && !model.canCancel }
         #expect(model.phase == .ready)
-        #expect(model.burnJob == nil)
+        #expect(model.burn.burnJob == nil)
         #expect(model.canCancel == false)
     }
 
     @Test("Cancel for a run in the window leaves a burn behind it running")
     func cancelLeavesABackgroundBurn() async {
         let picker = TestFilePicker()
-        let model = makeModel(filePicker: picker)
-        model.transcript = Self.makeTranscript()
-
-        await startBurn(model, picker: picker) { _, _, _, _, progress in
+        let model = makeBurnModel(picker: picker) { _, _, _, _, progress in
             progress(0.25)
             try await Task.sleep(for: .seconds(60))
         }
-        await Self.waitUntil { model.burnIsRunning }
+        model.transcript = Self.makeTranscript()
+
+        await startBurn(model, picker: picker)
+        await Self.waitUntil { model.burn.burnIsRunning }
         model.batchTask = Task { try? await Task.sleep(for: .seconds(60)) }
 
         model.cancelCurrentWork()
         await settle()
 
-        #expect(model.burnIsRunning)
+        #expect(model.burn.burnIsRunning)
         #expect(model.canCancel)
 
-        model.cancelBurn()
-        await Self.waitUntil { model.burnJob == nil }
-        #expect(model.burnJob == nil)
+        model.burn.cancelBurn()
+        await Self.waitUntil { model.burn.burnJob == nil }
+        #expect(model.burn.burnJob == nil)
     }
 
     @Test("a burn holds back no arrival, download or open")
     func burnBlocksNothing() async {
         let picker = TestFilePicker()
-        let model = makeModel(filePicker: picker)
-        model.transcript = Self.makeTranscript()
-        model.phase = .ready
-
-        await startBurn(model, picker: picker) { _, _, _, _, progress in
+        let model = makeBurnModel(picker: picker) { _, _, _, _, progress in
             progress(0.25)
             try await Task.sleep(for: .seconds(60))
         }
-        await Self.waitUntil { model.burnIsRunning }
+        model.transcript = Self.makeTranscript()
+        model.phase = .ready
+
+        await startBurn(model, picker: picker)
+        await Self.waitUntil { model.burn.burnIsRunning }
 
         #expect(!model.takeIsRunning)
         #expect(model.downloadBlockedReason == nil)
-        model.cancelBurn()
+        model.burn.cancelBurn()
     }
 
     @Test("the sheet's Outline has a key of its own, apart from the transcript's outline")
@@ -250,42 +255,35 @@ struct BurnSubtitlesTests {
     @Test("dismissing the save panel abandons the burn without starting a job")
     func abandonedSavePanelLeavesPhase() async {
         let picker = TestFilePicker()
-        let model = makeModel(filePicker: picker)
+        let model = makeModel(filePicker: picker, burn: .init(operation: { _, _, _, _, _, _ in
+            Issue.record("burn must not start without a destination")
+        }))
         model.transcript = Self.makeTranscript()
         model.phase = .ready
 
         await picker.queueInputResponse([FileManager.default.temporaryDirectory.appendingPathComponent("in.mp4")])
         await picker.queueSaveResponse(nil)
 
-        model.burnOperation = { _, _, _, _, _, _ in
-            Issue.record("burn must not start without a destination")
-        }
+        await model.burn.burnSubtitlesIntoVideo()?.value
 
-        model.burnSubtitlesIntoVideo()
-
-        await Self.waitUntil { !model.canCancel }
         #expect(model.phase == .ready)
-        #expect(model.burnJob == nil)
+        #expect(model.burn.burnJob == nil)
         #expect(model.canCancel == false)
     }
 
     @Test("a failed burn says so in its strip and leaves the open transcript on screen")
     func failedBurnReportsInItsJob() async {
         let picker = TestFilePicker()
-        let model = makeModel(filePicker: picker)
+        let model = makeBurnModel(picker: picker) { _, _, _, _, _ in
+            throw ParolaError.ioError("boom")
+        }
         model.transcript = Self.makeTranscript()
         model.phase = .ready
 
-        await startBurn(model, picker: picker) { _, _, _, _, _ in
-            throw ParolaError.ioError("boom")
-        }
+        await startBurn(model, picker: picker)?.value
 
-        await Self.waitUntil {
-            if case .failed = model.burnJob?.state { return true }
-            return false
-        }
-        guard case .failed(let message) = model.burnJob?.state else {
-            Issue.record("expected a failed burn, got \(String(describing: model.burnJob))")
+        guard case .failed(let message) = model.burn.burnJob?.state else {
+            Issue.record("expected a failed burn, got \(String(describing: model.burn.burnJob))")
             return
         }
         #expect(message.contains("boom"))
@@ -297,18 +295,18 @@ struct BurnSubtitlesTests {
     func burnCarriesTheCopysSound() async {
         for copy in [URL(fileURLWithPath: "/tmp/playback-copy.m4a"), nil] {
             let picker = TestFilePicker()
-            let model = makeModel(filePicker: picker)
-            model.transcript = Self.makeTranscript()
             let video = FileManager.default.temporaryDirectory.appendingPathComponent("in.mp4")
             let asked = BurnSounds()
-            model.burnSound = { url in await asked.note(url); return copy }
+            let burned = BurnSounds()
+            let model = makeModel(filePicker: picker, burn: .init(
+                operation: { _, _, sound, _, _, _ in await burned.note(sound) },
+                sound: { url in await asked.note(url); return copy }
+            ))
+            model.transcript = Self.makeTranscript()
             await picker.queueInputResponse([video])
             await picker.queueSaveResponse(FileManager.default.temporaryDirectory.appendingPathComponent("out.mp4"))
-            let burned = BurnSounds()
-            model.burnOperation = { _, _, sound, _, _, _ in await burned.note(sound) }
 
-            model.burnSubtitlesIntoVideo()
-            await Self.waitUntil { model.burnJob?.state == .finished }
+            await model.burn.burnSubtitlesIntoVideo()?.value
 
             #expect(await asked.seen == [video])
             #expect(await burned.seen == [copy])
@@ -318,18 +316,18 @@ struct BurnSubtitlesTests {
     @Test("a second burn can't start while one runs")
     func oneBurnAtATime() async {
         let picker = TestFilePicker()
-        let model = makeModel(filePicker: picker)
-        model.transcript = Self.makeTranscript()
-
-        await startBurn(model, picker: picker) { _, _, _, _, progress in
+        let model = makeBurnModel(picker: picker) { _, _, _, _, progress in
             progress(0.25)
             try await Task.sleep(for: .seconds(60))
         }
-        await Self.waitUntil { model.burnIsRunning }
+        model.transcript = Self.makeTranscript()
 
-        model.requestBurnSubtitles()
-        #expect(model.burnSheetOpen == false)
-        model.cancelBurn()
+        await startBurn(model, picker: picker)
+        await Self.waitUntil { model.burn.burnIsRunning }
+
+        model.burn.requestBurnSubtitles()
+        #expect(model.burn.burnSheetOpen == false)
+        model.burn.cancelBurn()
     }
 }
 

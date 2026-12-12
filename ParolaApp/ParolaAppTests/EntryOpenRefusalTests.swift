@@ -89,8 +89,15 @@ struct EntryOpenRefusalTests {
     @Test("a burn doesn't stop an entry from opening, and keeps going once it has", .timeLimit(.minutes(1)))
     func openingDuringABurn() async throws {
         let picker = TestFilePicker()
+        let burned = BurnedTranscripts()
+        let (release, letGo) = AsyncStream<Void>.makeStream()
         let model = AppModel(
-            skipBootstrap: true, defaults: temporaryDefaults(), filePicker: picker, libraryURL: makeTempLibraryURL("refuse-burn")
+            skipBootstrap: true, defaults: temporaryDefaults(), filePicker: picker, libraryURL: makeTempLibraryURL("refuse-burn"),
+            burnStandIns: .init(operation: { transcript, _, _, _, _, progress in
+                await burned.record(transcript.text)
+                progress(0.25)
+                for await _ in release { break }
+            })
         )
         let entry = try await addEntry(to: model)
         model.transcript = Transcript(
@@ -99,23 +106,16 @@ struct EntryOpenRefusalTests {
         model.phase = .ready
         await picker.queueInputResponse([FileManager.default.temporaryDirectory.appendingPathComponent("in.mp4")])
         await picker.queueSaveResponse(FileManager.default.temporaryDirectory.appendingPathComponent("burn-open.mp4"))
-        let burned = BurnedTranscripts()
-        let (release, letGo) = AsyncStream<Void>.makeStream()
-        model.burnOperation = { transcript, _, _, _, _, progress in
-            await burned.record(transcript.text)
-            progress(0.25)
-            for await _ in release { break }
-        }
-        model.burnSubtitlesIntoVideo()
-        await waitUntil { model.burnJob?.state == .running(progress: 0.25) }
+        let burning = model.burn.burnSubtitlesIntoVideo()
+        await waitUntil { model.burn.burnJob?.state == .running(progress: 0.25) }
 
         #expect(model.openEntryFromLibrary(entry.id, inNewWindow: false))
         await waitUntil { model.selectedEntryID == entry.id && model.transcript?.text == "an older take" }
-        #expect(model.burnIsRunning)
+        #expect(model.burn.burnIsRunning)
 
         letGo.finish()
-        await waitUntil { model.burnJob?.state == .finished }
-        #expect(model.burnJob?.state == .finished)
+        await burning?.value
+        #expect(model.burn.burnJob?.state == .finished)
         #expect(await burned.texts == ["the burned one"])
     }
 

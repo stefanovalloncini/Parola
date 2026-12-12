@@ -229,7 +229,7 @@ enum ToastItem: Equatable {
         if let saved = model.takeSavedNotice, model.takeSavedToastIsOnItsTake { candidates.append(.takeSaved(saved)) }
         if let notice = model.exportNotice { candidates.append(.export(notice)) }
         if let notice = model.arrivalNotice ?? model.runningArrivalNotice { candidates.append(.arrival(notice)) }
-        if let job = model.burnJob { candidates.append(.burn(job)) }
+        if let job = model.burn.burnJob { candidates.append(.burn(job)) }
         if let notice = model.visibleDeliveryNotice { candidates.append(.delivery(notice)) }
         return candidates.first(where: \.needsAttention) ?? candidates.first
     }

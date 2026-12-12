@@ -2198,6 +2198,7 @@ final class AppModel {
     /// Saved entries whose landing steps (exports, voice naming, sends) haven't all returned, counted: one entry can land twice at once.
     @ObservationIgnored var entriesFinishingLanding: [LibraryEntry.ID: Int] = [:]
     @ObservationIgnored let audioRemoval: AudioRemovalController
+    @ObservationIgnored let burn: BurnController
     /// Test seam: runs before a landing's library add, and a throw fails the save.
     @ObservationIgnored var beforeLandingSave: (@Sendable () async throws -> Void)?
     @ObservationIgnored let fileReadDeadline: Duration
@@ -2326,7 +2327,7 @@ final class AppModel {
     }
 
     var canCancel: Bool {
-        hasForegroundWork || burnTask != nil
+        hasForegroundWork || burn.burnInFlight
     }
 
     /// Everything Cancel stops ahead of a burn, which runs beside the rest and has its own Cancel. A live take's stream is the take itself while it records.
@@ -2402,7 +2403,7 @@ final class AppModel {
         let keepsTake = takeIsCapturing
         let hadWork = hasForegroundWork || (liveSource != nil && !keepsTake)
         let endsStartingTake = !keepsTake && activeTake.map { take in recording?.takeID == take.id && recording?.isArming == true } ?? false
-        let endsBurn = !hadWork && burnTask != nil
+        let endsBurn = !hadWork && burn.burnInFlight
         // A new pass reports on its own runs only: one abandoned an hour ago must not make an
         // honest cancel look like it never finished.
         cancelPass &+= 1
@@ -2423,7 +2424,7 @@ final class AppModel {
         cancelAndTrack(&youtubeTranscribeTask)
         cancelAndTrack(&youtubeSubsTask)
         // Cancel stops what the window shows; a burn behind a run is stopped from its own strip.
-        if !hadWork { cancelBurn() }
+        if !hadWork { burn.cancelBurn() }
         if !keepsTake {
             let ending = activeTake?.id ?? recording?.takeID
             teardownActiveCapture()
@@ -2471,7 +2472,7 @@ final class AppModel {
         endTakeTranscription()
         youtubeTranscribeTask?.cancel(); youtubeTranscribeTask = nil
         youtubeSubsTask?.cancel(); youtubeSubsTask = nil
-        burnTask?.cancel(); burnTask = nil
+        burn.appWillQuit()
         teardownActiveCapture()
         resolveEveryRecordingOutcome(.failure(IntentActionError.cancelled))
     }
@@ -2721,6 +2722,7 @@ final class AppModel {
             mirrorsToSpotlight: Self.mirrorsToSpotlight(bootstrap)
         )
         self.audioRemoval = AudioRemovalController.make(for: bootstrap, library: library, settings: settings, defaults: defaults)
+        self.burn = BurnController.make(for: bootstrap, settings: settings)
         self.dictationHistory = DictationHistoryModel(store: Self.dictationHistoryStore(for: bootstrap))
         self.dictationAudio = DictationAudioPlayer(makeClip: DictationAudioPlayer.clipMaker(for: bootstrap))
         self.capturePermissions = SystemCapturePermissions.forLaunch(sideEffects: bootstrap.sideEffects)
@@ -2758,6 +2760,7 @@ final class AppModel {
         Self.keepF5DictationKey(in: defaults)
         settings.reportChanges { [weak self] in self?.settingChanged($0) }
         audioRemoval.connect(to: self)
+        burn.connect(to: self)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.
@@ -2889,7 +2892,8 @@ final class AppModel {
         libraryURL: URL? = nil,
         features: Set<ParolaFeature>? = nil,
         apiKeyStore: (any APIKeyStore)? = nil,
-        linkToolsStandIns: LinkToolsController.StandIns? = nil
+        linkToolsStandIns: LinkToolsController.StandIns? = nil,
+        burnStandIns: BurnController.StandIns? = nil
     ) {
         let sideEffects: Set<BootstrapSideEffect> = skipBootstrap ? [] : BootstrapSideEffect.all
         let bootstrap = AppBootstrap(
@@ -2905,7 +2909,8 @@ final class AppModel {
             linkToolsFolder: skipBootstrap
                 ? LinkToolsFolder(root: URL.temporaryDirectory.appending(path: "parola-tools-\(UUID().uuidString)", directoryHint: .isDirectory))
                 : .standard,
-            linkToolsStandIns: linkToolsStandIns
+            linkToolsStandIns: linkToolsStandIns,
+            burnStandIns: burnStandIns
         )
         self.init(bootstrap: bootstrap)
     }
@@ -7040,92 +7045,6 @@ final class AppModel {
     @ObservationIgnored var transcriptEditorObserver: DefaultsKeyObserver?
     nonisolated static let transcriptEditorEnabledKey = "transcriptEditorEnabled"
     var transcriptSpellingChoice: Bool?
-
-    // MARK: - Burn subtitles into video
-
-    var burnSheetOpen: Bool = false
-    /// The burn running beside everything else, or how the last one ended until it is dismissed.
-    var burnJob: BurnJob?
-    @ObservationIgnored private var burnTask: Task<Void, Never>?
-    /// Test seam: replaces SubtitleBurner.burn so burn timing and progress are deterministic.
-    @ObservationIgnored var burnOperation: (@Sendable (Transcript, URL, URL?, URL, SubtitleBurner.Style, @escaping @Sendable (Double) -> Void) async throws -> Void)?
-    /// The sound a burn carries for a video Apple players would stop partway; nil keeps the video's own. Test seam.
-    @ObservationIgnored var burnSound: @Sendable (URL) async -> URL? = { await PlaybackCopies.shared.audio(for: $0) }
-
-    var burnIsRunning: Bool { burnJob?.isRunning == true }
-
-    func requestBurnSubtitles() {
-        guard transcript != nil, burnTask == nil else { return }
-        burnSheetOpen = true
-    }
-
-    /// Burns the open transcript as it is now: opening another entry or starting a run leaves it going.
-    func burnSubtitlesIntoVideo() {
-        guard let transcript, burnTask == nil else { return }
-        let style = SubtitleBurner.Style.make(fontSize: settings.burnFontSize, textColor: settings.burnTextColor, outline: settings.burnOutline)
-        let options = exportSpec(for: .srt).options
-        let burn = burnOperation ?? { transcript, video, sound, output, style, progress in
-            try await SubtitleBurner.burn(
-                transcript: transcript, video: video, sound: sound, to: output, style: style, options: options, progress: progress
-            )
-        }
-        burnTask = Task { [weak self] in
-            guard let self else { return }
-            let inputURLs = await self.filePicker.chooseInputFiles(
-                allowedTypes: [.movie, .mpeg4Movie, .quickTimeMovie],
-                allowsMultiple: false,
-                message: "Pick the video to burn subtitles into."
-            )
-            guard let videoURL = inputURLs.first else { self.burnTask = nil; return }
-            let suggested = videoURL.deletingPathExtension().lastPathComponent + " (captioned).mp4"
-            guard let outputURL = await self.filePicker.chooseSaveDestination(
-                suggestedName: suggested,
-                allowedTypes: [.mpeg4Movie]
-            ) else { self.burnTask = nil; return }
-
-            let job = BurnJob(id: UUID(), output: outputURL, state: .running(progress: 0))
-            self.burnJob = job
-            let startedAt = ContinuousClock.now
-            do {
-                let sound = await self.burnSound(videoURL)
-                try Task.checkCancellation()
-                try await burn(transcript, videoURL, sound, outputURL, style) { [weak self] fraction in
-                    Task { @MainActor in self?.updateBurn(job.id, to: .running(progress: fraction)) }
-                }
-                self.updateBurn(job.id, to: .finished)
-            } catch is CancellationError {
-                try? FileManager.default.removeItem(at: outputURL)
-                if self.burnJob?.id == job.id { self.burnJob = nil }
-            } catch {
-                ParolaLog.error(
-                    .export, "burn failed",
-                    [.elapsed: .duration(startedAt.duration(to: .now)), .error: .error(error)]
-                )
-                self.updateBurn(job.id, to: .failed(message: Self.burnFailureMessage(for: error)))
-            }
-            if !Task.isCancelled { self.burnTask = nil }
-        }
-    }
-
-    /// A progress report that arrives after its burn ended must not bring it back.
-    private func updateBurn(_ id: BurnJob.ID, to state: BurnJob.State) {
-        guard burnJob?.id == id else { return }
-        if case .running = state, burnJob?.isRunning != true { return }
-        burnJob?.state = state
-    }
-
-    func cancelBurn() {
-        cancelAndTrack(&burnTask)
-    }
-
-    func dismissBurnJob() {
-        guard !burnIsRunning else { return }
-        burnJob = nil
-    }
-
-    nonisolated static func burnFailureMessage(for error: Error, bundle: Bundle = .main) -> String {
-        String(localized: "Burn failed: \(FailureText.message(for: error, bundle: bundle))", bundle: bundle)
-    }
 }
 
 extension AppModel.Phase: LogSafe {

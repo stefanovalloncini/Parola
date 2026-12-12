@@ -156,7 +156,7 @@ enum AppModelMemberCounter {
 
 @Suite("AppModel stops growing")
 struct AppModelGrowthGuardTests {
-    static let propertyCeiling = 719
+    static let propertyCeiling = 714
     static let extensionFileCeiling = 93
     /// Extensions of AppModel with code in files outside AppModel.swift and AppModel+*.swift, by file; none may be added.
     static let extensionsWithCodeElsewhere: [String: Int] = [

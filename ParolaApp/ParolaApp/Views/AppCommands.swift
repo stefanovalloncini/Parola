@@ -708,8 +708,8 @@ struct TranscriptCommands: View {
         .axLeaf("Menu.Transcript.DeleteAudio")
         Button("Export Segment Notes…") { model.exportSegmentNotesAsMarkdown() }
             .disabled(!model.canExportSegmentNotes)
-        Button("Burn Subtitles into Video…") { model.requestBurnSubtitles() }
-            .disabled(!model.mainTranscriptCommandsEnabled || model.burnIsRunning)
+        Button("Burn Subtitles into Video…") { model.burn.requestBurnSubtitles() }
+            .disabled(!model.mainTranscriptCommandsEnabled || model.burn.burnIsRunning)
         Divider()
         Button("Share…") { model.shareTranscriptAsTextFile() }
             .disabled(!model.mainTranscriptCommandsEnabled)

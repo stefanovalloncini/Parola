@@ -33,6 +33,8 @@ struct AppBootstrap: @unchecked Sendable {
     let linkToolsStandIns: LinkToolsController.StandIns?
     /// Tests only: the wall clock audio removal is due by.
     let audioRemovalStandIns: AudioRemovalController.StandIns?
+    /// Tests only: what burning subtitles uses in place of the burner and of the sound a burn carries.
+    let burnStandIns: BurnController.StandIns?
     /// Test mode only: stands in for the free bytes on the models folder's disk.
     let freeSpace: Int64?
     /// Test mode only: stands in for the Mac's memory.
@@ -64,6 +66,7 @@ struct AppBootstrap: @unchecked Sendable {
         parolaOnlyLinkTools: Bool = false,
         linkToolsStandIns: LinkToolsController.StandIns? = nil,
         audioRemovalStandIns: AudioRemovalController.StandIns? = nil,
+        burnStandIns: BurnController.StandIns? = nil,
         freeSpace: Int64? = nil,
         physicalMemory: UInt64? = nil,
         keyboardLanguage: String? = nil,
@@ -89,6 +92,7 @@ struct AppBootstrap: @unchecked Sendable {
         self.parolaOnlyLinkTools = parolaOnlyLinkTools
         self.linkToolsStandIns = linkToolsStandIns
         self.audioRemovalStandIns = audioRemovalStandIns
+        self.burnStandIns = burnStandIns
         self.freeSpace = freeSpace
         self.physicalMemory = physicalMemory
         self.keyboardLanguage = keyboardLanguage

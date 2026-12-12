@@ -31,12 +31,13 @@ struct ExportLoggingTests {
         return nil
     }
 
-    private func makeModel(filePicker: FilePicker? = nil) -> AppModel {
+    private func makeModel(filePicker: FilePicker? = nil, burn: BurnController.StandIns? = nil) -> AppModel {
         AppModel(
             skipBootstrap: true,
             defaults: temporaryDefaults("test-export-logging-"),
             filePicker: filePicker ?? TestFilePicker(),
-            libraryURL: makeTempLibraryURL("export-logging")
+            libraryURL: makeTempLibraryURL("export-logging"),
+            burnStandIns: burn
         )
     }
 
@@ -78,17 +79,16 @@ struct ExportLoggingTests {
     func burnFailure() async throws {
         try await withSink { sink in
             let picker = TestFilePicker()
-            let model = makeModel(filePicker: picker)
+            let model = makeModel(filePicker: picker, burn: .init(operation: { _, _, _, _, _, _ in
+                throw NSError(domain: exportFailureDomain, code: 7)
+            }))
             model.transcript = makeTranscript()
             model.phase = .ready
             let directory = FileManager.default.temporaryDirectory
             await picker.queueInputResponse([directory.appendingPathComponent("in.mp4")])
             await picker.queueSaveResponse(directory.appendingPathComponent("out.mp4"))
-            model.burnOperation = { _, _, _, _, _, _ in
-                throw NSError(domain: exportFailureDomain, code: 7)
-            }
 
-            model.burnSubtitlesIntoVideo()
+            model.burn.burnSubtitlesIntoVideo()
 
             let record = try #require(await waitForRecord(sink, message: "burn failed"))
             #expect(record.level == .error)

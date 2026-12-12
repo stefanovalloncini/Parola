@@ -419,7 +419,7 @@ final class DockBadge {
             display(Self.recordingBadge(for: take, now: model.takeClockNow(following: take.state == .recording)))
         } else {
             let takeTranscribing = model.recording?.isTranscribing ?? false
-            display(Self.badge(for: model.phase, takeTranscribing: takeTranscribing, burnProgress: model.burnJob?.progress))
+            display(Self.badge(for: model.phase, takeTranscribing: takeTranscribing, burnProgress: model.burn.burnJob?.progress))
         }
     }
 
