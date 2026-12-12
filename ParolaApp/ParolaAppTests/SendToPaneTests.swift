@@ -33,15 +33,15 @@ struct SendToPaneTests {
         let defaults = temporaryDefaults()
         let library = makeTempLibraryURL("sendto")
         let first = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: library)
-        first.setDestinations([obsidian(name: "Vault", autoSend: true)])
+        first.delivery.setDestinations([obsidian(name: "Vault", autoSend: true)])
 
         let second = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: library)
-        second.loadDestinations()
+        second.delivery.loadDestinations()
 
-        #expect(second.destinations.count == 1)
-        #expect(second.destinations.first?.name == "Vault")
-        #expect(second.destinations.first?.autoSend == true)
-        guard case .obsidianFolder(let destination)? = second.destinations.first else {
+        #expect(second.delivery.destinations.count == 1)
+        #expect(second.delivery.destinations.first?.name == "Vault")
+        #expect(second.delivery.destinations.first?.autoSend == true)
+        guard case .obsidianFolder(let destination)? = second.delivery.destinations.first else {
             Issue.record("expected an Obsidian destination")
             return
         }
@@ -51,20 +51,20 @@ struct SendToPaneTests {
     @Test("a network destination is wired to the app's secrets, and removing it deletes them")
     func secretsFollowTheList() async throws {
         let model = makeModel()
-        let secrets = model.deliveryEnvironment.secrets
+        let secrets = model.delivery.deliveryEnvironment.secrets
         let header = WebhookHeader(name: "X-Key", secretRef: "ref-header")
         try await secrets.set("header-value", for: "ref-header")
         try await secrets.set("notion-secret", for: "ref-notion")
         let hook = WebhookDestination(name: "Hook", urlText: "https://example.com/h", headers: [header])
         let notion = NotionDestination(name: "Notion", parentPageID: "p", secretRef: "ref-notion")
 
-        model.setDestinations([.webhook(hook), .notion(notion)])
-        #expect(model.destinations.flatMap(\.secretRefs).sorted() == ["ref-header", "ref-notion"])
-        let stored = String(decoding: try JSONEncoder().encode(model.destinations), as: UTF8.self)
+        model.delivery.setDestinations([.webhook(hook), .notion(notion)])
+        #expect(model.delivery.destinations.flatMap(\.secretRefs).sorted() == ["ref-header", "ref-notion"])
+        let stored = String(decoding: try JSONEncoder().encode(model.delivery.destinations), as: UTF8.self)
         #expect(!stored.contains("header-value"))
         #expect(!stored.contains("notion-secret"))
 
-        model.removeDestination(id: notion.id)
+        model.delivery.removeDestination(id: notion.id)
         var gone = false
         for _ in 0..<3_000 where !gone {
             gone = try await secrets.get("ref-notion") == nil
@@ -77,16 +77,16 @@ struct SendToPaneTests {
     @Test("a header removed in an edit loses its secret")
     func removedHeaderLosesItsSecret() async throws {
         let model = makeModel()
-        let secrets = model.deliveryEnvironment.secrets
+        let secrets = model.delivery.deliveryEnvironment.secrets
         let keep = WebhookHeader(name: "A", secretRef: "ref-a")
         let drop = WebhookHeader(name: "B", secretRef: "ref-b")
         try await secrets.set("a", for: "ref-a")
         try await secrets.set("b", for: "ref-b")
         var hook = WebhookDestination(name: "Hook", urlText: "https://example.com/h", headers: [keep, drop])
-        model.setDestinations([.webhook(hook)])
+        model.delivery.setDestinations([.webhook(hook)])
 
         hook.headers = [keep]
-        model.updateDestination(.webhook(hook))
+        model.delivery.updateDestination(.webhook(hook))
 
         var gone = false
         for _ in 0..<3_000 where !gone {
@@ -101,14 +101,14 @@ struct SendToPaneTests {
     func rowSettingsOnNetworkKinds() {
         let model = makeModel()
         let hook = WebhookDestination(name: "Hook", urlText: "https://example.com/h")
-        model.setDestinations([.webhook(hook)])
+        model.delivery.setDestinations([.webhook(hook)])
 
-        model.updateDestination(model.destination(id: hook.id)!.updating(autoSend: true, categories: [.meeting]))
+        model.delivery.updateDestination(model.delivery.destination(id: hook.id)!.updating(autoSend: true, categories: [.meeting]))
 
-        #expect(model.destinations.first?.autoSend == true)
-        #expect(model.destinations.first?.categories == [.meeting])
-        #expect(model.hasAutoSendDestination)
-        #expect(model.sendableDestinations.count == 1)
+        #expect(model.delivery.destinations.first?.autoSend == true)
+        #expect(model.delivery.destinations.first?.categories == [.meeting])
+        #expect(model.delivery.hasAutoSendDestination)
+        #expect(model.delivery.sendableDestinations.count == 1)
     }
 
     @Test("add, update, remove and move all go through setDestinations")
@@ -117,34 +117,34 @@ struct SendToPaneTests {
         let a = obsidian(name: "A")
         let b = obsidian(name: "B")
 
-        model.addDestination(a)
-        model.addDestination(b)
-        #expect(model.destinations.map(\.name) == ["A", "B"])
+        model.delivery.addDestination(a)
+        model.delivery.addDestination(b)
+        #expect(model.delivery.destinations.map(\.name) == ["A", "B"])
 
-        model.moveDestination(id: b.id, by: -1)
-        #expect(model.destinations.map(\.name) == ["B", "A"])
+        model.delivery.moveDestination(id: b.id, by: -1)
+        #expect(model.delivery.destinations.map(\.name) == ["B", "A"])
 
-        model.moveDestination(id: b.id, by: -1)
-        #expect(model.destinations.map(\.name) == ["B", "A"], "a move off the end changes nothing")
+        model.delivery.moveDestination(id: b.id, by: -1)
+        #expect(model.delivery.destinations.map(\.name) == ["B", "A"], "a move off the end changes nothing")
 
         guard case .obsidianFolder(var edited) = a else {
             Issue.record("the destination the test built is not an obsidianFolder")
             return
         }
         edited.name = "A renamed"
-        model.updateDestination(.obsidianFolder(edited))
-        #expect(model.destinations.map(\.name) == ["B", "A renamed"])
+        model.delivery.updateDestination(.obsidianFolder(edited))
+        #expect(model.delivery.destinations.map(\.name) == ["B", "A renamed"])
 
-        model.removeDestination(id: b.id)
-        #expect(model.destinations.map(\.name) == ["A renamed"])
+        model.delivery.removeDestination(id: b.id)
+        #expect(model.delivery.destinations.map(\.name) == ["A renamed"])
         #expect(model.defaults.readJSON([AnyDestination].self, forKey: "destinations")?.count == 1)
     }
 
     @Test("updating a destination the list does not hold adds it")
     func updateAddsWhenMissing() {
         let model = makeModel()
-        model.updateDestination(obsidian(name: "New"))
-        #expect(model.destinations.map(\.name) == ["New"])
+        model.delivery.updateDestination(obsidian(name: "New"))
+        #expect(model.delivery.destinations.map(\.name) == ["New"])
     }
 
     @Test("a kind this build cannot run stays in the list and is never offered")
@@ -152,10 +152,10 @@ struct SendToPaneTests {
         let model = makeModel()
         let raw = #"[{"kind":"notion","config":{"id":"6C9C1E1E-0000-0000-0000-0000000000AA","token":"x"}}]"#
         let stored = try! JSONDecoder().decode([AnyDestination].self, from: Data(raw.utf8))
-        model.setDestinations(stored + [obsidian(name: "Vault")])
+        model.delivery.setDestinations(stored + [obsidian(name: "Vault")])
 
-        #expect(model.destinations.count == 2)
-        #expect(model.sendableDestinations.map(\.name) == ["Vault"])
+        #expect(model.delivery.destinations.count == 2)
+        #expect(model.delivery.sendableDestinations.map(\.name) == ["Vault"])
     }
 
     @Test("a destination that is switched off is not offered in the menus")
@@ -165,18 +165,18 @@ struct SendToPaneTests {
             name: "Off", vaultBookmark: Data([0x01]), vaultPath: "/tmp/off"
         )
         destination.isEnabled = false
-        model.setDestinations([.obsidianFolder(destination)])
-        #expect(model.sendableDestinations.isEmpty)
+        model.delivery.setDestinations([.obsidianFolder(destination)])
+        #expect(model.delivery.sendableDestinations.isEmpty)
     }
 
     @Test("with the feature off the list stays empty and nothing is written")
     func featureOffKeepsTheListEmpty() {
         let model = makeModel(features: Set(ParolaFeature.allCases).subtracting([.destinations]))
-        model.setDestinations([obsidian(name: "Vault")])
-        #expect(model.destinations.isEmpty)
+        model.delivery.setDestinations([obsidian(name: "Vault")])
+        #expect(model.delivery.destinations.isEmpty)
         #expect(model.defaults.readJSON([AnyDestination].self, forKey: "destinations") == nil)
-        #expect(!model.destinationsEnabled)
-        #expect(model.sendableDestinations.isEmpty)
+        #expect(!model.delivery.destinationsEnabled)
+        #expect(model.delivery.sendableDestinations.isEmpty)
     }
 
     @Test("the stored list belongs to the Send To pane")
@@ -190,7 +190,7 @@ struct SendToPaneTests {
 
     @Test("the sample note the editor sends carries text in both segments")
     func samplePayload() {
-        let payload = AppModel.sampleDeliveryPayload()
+        let payload = DeliveryController.sampleDeliveryPayload()
         #expect(payload.transcript.segments.count == 2)
         #expect(payload.speakers.count == 2)
         #expect(!payload.title.isEmpty)
@@ -210,7 +210,7 @@ struct SendToPaneTests {
             subfolder: "Inbox"
         )
 
-        guard case .written(let url) = await model.sendTestNote(to: destination) else {
+        guard case .written(let url) = await model.delivery.sendTestNote(to: destination) else {
             Issue.record("expected the test note to be written")
             return
         }
@@ -234,7 +234,7 @@ struct SendToPaneTests {
         )
         try FileManager.default.removeItem(at: vault)
 
-        guard case .failed(let message) = await model.sendTestNote(to: destination) else {
+        guard case .failed(let message) = await model.delivery.sendTestNote(to: destination) else {
             Issue.record("expected the test note to fail")
             return
         }
@@ -244,7 +244,7 @@ struct SendToPaneTests {
     @Test("a queue under a library override stays out of Application Support")
     func queueFollowsTheLibrary() {
         let model = makeModel()
-        #expect(model.deliveryDirectory.path.hasPrefix(model.library.libraryURL.path))
-        #expect(model.deliveryDirectory.lastPathComponent == "Delivery")
+        #expect(model.delivery.deliveryDirectory.path.hasPrefix(model.library.libraryURL.path))
+        #expect(model.delivery.deliveryDirectory.lastPathComponent == "Delivery")
     }
 }

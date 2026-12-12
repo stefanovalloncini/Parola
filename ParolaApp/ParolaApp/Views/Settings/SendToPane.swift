@@ -45,25 +45,25 @@ struct SendToPane: View {
     var body: some View {
         SettingsForm {
             Section {
-                if model.destinations.isEmpty {
+                if model.delivery.destinations.isEmpty {
                     InlineEmptyText("No destinations yet")
                 } else {
                     RuleListRows(
-                        model.destinations, selection: $selection, leaf: "SendTo.Row", label: \.name,
+                        model.delivery.destinations, selection: $selection, leaf: "SendTo.Row", label: \.name,
                         removeLabel: "Remove Destination", onRemove: remove
                     ) { stored in
-                        let position = model.destinations.firstIndex { $0.id == stored.id } ?? 0
+                        let position = model.delivery.destinations.firstIndex { $0.id == stored.id } ?? 0
                         DestinationRow(
                             stored: stored,
                             canMoveUp: position > 0,
-                            canMoveDown: position < model.destinations.count - 1,
+                            canMoveDown: position < model.delivery.destinations.count - 1,
                             onEdit: { edit(stored) }
                         )
                     }
                 }
                 RuleListBar(
                     leafPrefix: "SendTo", addLabel: "Add Destination", removeLabel: "Remove Destination",
-                    canRemove: model.destinations.contains { $0.id == selection },
+                    canRemove: model.delivery.destinations.contains { $0.id == selection },
                     addMenu: {
                         addButton(
                             "Obsidian Vault Folder", line: "Writes a note into a vault folder on this Mac.",
@@ -90,9 +90,9 @@ struct SendToPane: View {
 
             ResetPaneButton(scope: .sendTo)
         }
-        .onChange(of: model.destinationEditorRequest, initial: true) { _, request in
+        .onChange(of: model.delivery.destinationEditorRequest, initial: true) { _, request in
             guard let request else { return }
-            model.destinationEditorRequest = nil
+            model.delivery.destinationEditorRequest = nil
             open(request.target)
         }
         .sheet(item: $editing) { draft in
@@ -144,7 +144,7 @@ struct SendToPane: View {
             isNew = true
             editing = Self.blank(kind)
         case .existing(let id):
-            guard let stored = model.destination(id: id), let draft = DestinationDraft(stored) else { return }
+            guard let stored = model.delivery.destination(id: id), let draft = DestinationDraft(stored) else { return }
             isNew = false
             editing = draft
         }
@@ -162,9 +162,9 @@ struct SendToPane: View {
 
     private func commit(_ saved: AnyDestination) {
         if isNew {
-            model.addDestination(saved)
+            model.delivery.addDestination(saved)
         } else {
-            model.updateDestination(saved)
+            model.delivery.updateDestination(saved)
         }
         editing = nil
     }
@@ -175,7 +175,7 @@ struct SendToPane: View {
     }
 
     private func remove(_ id: AnyDestination.ID) {
-        model.removeDestination(id: id)
+        model.delivery.removeDestination(id: id)
         if selection == id { selection = nil }
     }
 
@@ -227,7 +227,7 @@ private struct DestinationRow: View {
             Spacer(minLength: 8)
             if stored.destination != nil {
                 Button {
-                    model.moveDestination(id: stored.id, by: -1)
+                    model.delivery.moveDestination(id: stored.id, by: -1)
                 } label: {
                     Image(systemName: "chevron.up")
                 }
@@ -236,7 +236,7 @@ private struct DestinationRow: View {
                 .help("Move up")
                 .axLeaf(leaf("Button.MoveUp"))
                 Button {
-                    model.moveDestination(id: stored.id, by: 1)
+                    model.delivery.moveDestination(id: stored.id, by: 1)
                 } label: {
                     Image(systemName: "chevron.down")
                 }
@@ -350,8 +350,8 @@ private struct DestinationRow: View {
     // Resolved by id on every write: the row's position can change under a move before the
     // toggle's write lands.
     private func mutate(_ change: (AnyDestination) -> AnyDestination) {
-        guard let current = model.destination(id: stored.id) else { return }
-        model.updateDestination(change(current))
+        guard let current = model.delivery.destination(id: stored.id) else { return }
+        model.delivery.updateDestination(change(current))
     }
 }
 

@@ -1118,11 +1118,6 @@ final class AppModel {
 
     // MARK: - Send To
 
-    /// Written only through `setDestinations(_:)`.
-    var destinations: [AnyDestination] = []
-    var deliveryNotice: DeliveryNotice?
-    /// Set by the test bridge to open a Send To editor without a click.
-    var destinationEditorRequest: DestinationEditorRequest?
     var exportNotice: ExportNotice? {
         didSet {
             guard exportNotice == nil, let covered = coveredNotice else { return }
@@ -1132,19 +1127,6 @@ final class AppModel {
     }
     /// A notice waiting to be dismissed that a newer one went over: it comes back once the strip is clear again. One deep, never a queue.
     @ObservationIgnored var coveredNotice: ExportNotice?
-    @ObservationIgnored lazy var deliveryEngine: DeliveryEngine = makeDeliveryEngine()
-    @ObservationIgnored lazy var deliveryEnvironment = DeliveryEnvironment(
-        secrets: deliverySecrets,
-        transport: { URLSessionTransport.shared(trust: $0) },
-        clock: clock,
-        notionHeadings: NotionHeadings(
-            summary: String(localized: "Summary"),
-            actionItems: String(localized: "Action Items"),
-            chapters: String(localized: "Chapters"),
-            transcript: String(localized: "Transcript")
-        )
-    )
-    @ObservationIgnored var volumeMountObservation: NotificationObservation?
 
     // MARK: - Watched folders
 
@@ -1421,7 +1403,7 @@ final class AppModel {
         if !settings.removesTranscribedAudio { audioRemoval.cancelAudioRemovals() }
         loadAutoExportRules()
         loadAIServices()
-        loadDestinations()
+        delivery.loadDestinations()
         loadExportPresets()
         loadIgnoredSegmentRules()
         loadWordRules()
@@ -2176,6 +2158,7 @@ final class AppModel {
     @ObservationIgnored var entriesFinishingLanding: [LibraryEntry.ID: Int] = [:]
     @ObservationIgnored let audioRemoval: AudioRemovalController
     @ObservationIgnored let burn: BurnController
+    @ObservationIgnored let delivery: DeliveryController
     /// Test seam: runs before a landing's library add, and a throw fails the save.
     @ObservationIgnored var beforeLandingSave: (@Sendable () async throws -> Void)?
     @ObservationIgnored let fileReadDeadline: Duration
@@ -2638,7 +2621,6 @@ final class AppModel {
     @ObservationIgnored let clock: any Clock<Duration>
     @ObservationIgnored let managedConfiguration: ManagedConfiguration
     @ObservationIgnored let apiKeyStore: any APIKeyStore
-    @ObservationIgnored let deliverySecrets: any SecretStore
 
     // MARK: - Bootstrap
 
@@ -2657,8 +2639,6 @@ final class AppModel {
         // A sandbox or a test never reaches the real keychain: test mode keeps keys in memory unless --test-keychain-service names a service of its own.
         self.apiKeyStore = bootstrap.apiKeyStore
             ?? (bootstrap.mode == .test ? InMemoryAPIKeyStore() : KeychainAPIKeyStore.shared)
-        self.deliverySecrets = bootstrap.deliverySecrets
-            ?? (bootstrap.mode == .test ? InMemorySecretStore() : KeychainSecretStore.shared)
         let resolvedFeatures = bootstrap.enabledFeaturesOverride.map(FeatureSet.init(enabled:))
             ?? FeatureSet.resolve(managed: managed)
         self.features = resolvedFeatures
@@ -2700,6 +2680,7 @@ final class AppModel {
         )
         self.audioRemoval = AudioRemovalController.make(for: bootstrap, library: library, settings: settings, defaults: defaults)
         self.burn = BurnController.make(for: bootstrap, settings: settings)
+        self.delivery = DeliveryController.make(for: bootstrap, library: library, features: resolvedFeatures, defaults: defaults)
         self.dictationHistory = DictationHistoryModel(store: Self.dictationHistoryStore(for: bootstrap))
         self.dictationAudio = DictationAudioPlayer(makeClip: DictationAudioPlayer.clipMaker(for: bootstrap))
         self.capturePermissions = SystemCapturePermissions.forLaunch(sideEffects: bootstrap.sideEffects)
@@ -2738,6 +2719,7 @@ final class AppModel {
         settings.reportChanges { [weak self] in self?.settingChanged($0) }
         audioRemoval.connect(to: self)
         burn.connect(to: self)
+        delivery.connect(to: self)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.
@@ -2748,12 +2730,12 @@ final class AppModel {
         applyTheme()
         loadAutoExportRules()
         loadAIServices()
-        loadDestinations()
+        delivery.loadDestinations()
         // Built here, not on first send: its init reloads the queue from disk and re-arms the
         // timers, so a delivery queued by an earlier launch does not wait for an unrelated send.
         if features.isEnabled(.destinations) {
-            _ = deliveryEngine
-            observeVolumeMounts()
+            _ = delivery.deliveryEngine
+            delivery.observeVolumeMounts()
         }
         loadExportPresets()
         loadIgnoredSegmentRules()

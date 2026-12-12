@@ -327,7 +327,7 @@ struct TranscriptShareItems: View {
             Divider()
             Button { model.shareTranscriptAsTextFile() } label: { Label("Share…", systemImage: "square.and.arrow.up") }
             Button { model.shareTranscriptViaMail() } label: { Label("Send via Mail…", systemImage: "envelope") }
-            if model.destinationsEnabled {
+            if model.delivery.destinationsEnabled {
                 SendToMenu(model: model, entryID: model.selectedEntryID, symbol: "paperplane")
             }
             Button { model.printTranscript() } label: { Label("Print Transcript…", systemImage: "printer") }

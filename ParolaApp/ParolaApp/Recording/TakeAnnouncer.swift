@@ -76,7 +76,7 @@ final class TakeAnnouncer {
             saved: model.takeSavedNotice,
             notice: model.exportNotice,
             arrival: model.arrivalNotice,
-            delivery: model.deliveryNotice,
+            delivery: model.delivery.deliveryNotice,
             callEnd: model.callEndPrompt,
             micMuted: model.takeMicMuted,
             markers: model.recording?.markers.count ?? 0,

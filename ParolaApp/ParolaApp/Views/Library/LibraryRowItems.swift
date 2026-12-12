@@ -19,7 +19,7 @@ enum LibraryRowItem: Hashable {
         var organise: [LibraryRowItem] = one ? [.rename, .pin, .labels, .moveToFolder] : [.pin, .labels, .moveToFolder]
         if !LibraryRowMenu.moveTargets(for: entries, features: model.features).isEmpty { organise.append(.category) }
         var send: [LibraryRowItem] = one ? [.export, .exportAudio, .share] : [.exportFormats, .share]
-        if model.destinationsEnabled { send.append(.sendTo) }
+        if model.delivery.destinationsEnabled { send.append(.sendTo) }
         let linked = one && AppModel.sourceLink(of: entries[0]) != nil
         let open: [LibraryRowItem] = one ? [.open, .openInNewWindow, .reveal] + (linked ? [.copySourceLink] : []) : [.reveal]
         let audio: [LibraryRowItem] = one ? [.trimAudio, .deleteAudio, .delete] : [.deleteAudio, .delete]
@@ -29,7 +29,7 @@ enum LibraryRowItem: Hashable {
     /// What a page header's More offers for a selection.
     @MainActor
     static func selectionGroups(model: AppModel) -> [[LibraryRowItem]] {
-        [[.labels] + (model.destinationsEnabled ? [.sendTo] : []), redoItems(model: model), askItems(model: model)].filter { !$0.isEmpty }
+        [[.labels] + (model.delivery.destinationsEnabled ? [.sendTo] : []), redoItems(model: model), askItems(model: model)].filter { !$0.isEmpty }
     }
 
     @MainActor

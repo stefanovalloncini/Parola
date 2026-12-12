@@ -84,7 +84,7 @@ struct DeliveryCommandsTests {
             let installed = try await run(commands, "installMockDestination", ["name": .string("Bridge mock")], context)
 
             #expect(try field(installed, "installed") == .bool(true))
-            #expect(model.destinations.count == 1)
+            #expect(model.delivery.destinations.count == 1)
             guard case .array(let rows) = ParolaAutomationServer.destinationsState(model) else {
                 Issue.record("expected a destination array")
                 return
@@ -180,8 +180,8 @@ struct DeliveryCommandsTests {
             context
         )
 
-        guard case .obsidianFolder(let destination)? = model.destinations.first else {
-            Issue.record("expected an Obsidian destination, got \(model.destinations)")
+        guard case .obsidianFolder(let destination)? = model.delivery.destinations.first else {
+            Issue.record("expected an Obsidian destination, got \(model.delivery.destinations)")
             return
         }
         #expect(!destination.vaultBookmark.isEmpty)
@@ -211,12 +211,12 @@ struct DeliveryCommandsTests {
         )
         _ = try await run(commands, "setDestinationSecret", ["reference": .string("bridge-ref"), "value": .string("hunter2")], context)
 
-        guard case .webhook(let hook)? = model.destinations.first else {
-            Issue.record("expected a webhook, got \(model.destinations)")
+        guard case .webhook(let hook)? = model.delivery.destinations.first else {
+            Issue.record("expected a webhook, got \(model.delivery.destinations)")
             return
         }
         #expect(hook.headers.map(\.secretRef) == ["bridge-ref"])
-        #expect(try await model.deliveryEnvironment.secrets.get("bridge-ref") == "hunter2")
+        #expect(try await model.delivery.deliveryEnvironment.secrets.get("bridge-ref") == "hunter2")
         let state = ParolaAutomationServer.destinationsState(model)
         #expect(!String(describing: state).contains("hunter2"))
         withExtendedLifetime(server) {}
@@ -226,11 +226,11 @@ struct DeliveryCommandsTests {
     func openEditorRequest() async throws {
         let (model, server, context, commands) = try makeRig()
         _ = try await run(commands, "openDestinationEditor", ["kind": .string("notion")], context)
-        #expect(model.destinationEditorRequest?.target == .new(.notion))
+        #expect(model.delivery.destinationEditorRequest?.target == .new(.notion))
 
         let id = UUID()
         _ = try await run(commands, "openDestinationEditor", ["destinationID": .string(id.uuidString)], context)
-        #expect(model.destinationEditorRequest?.target == .existing(id))
+        #expect(model.delivery.destinationEditorRequest?.target == .existing(id))
 
         await #expect(throws: AutomationError.self) {
             _ = try await run(commands, "openDestinationEditor", ["kind": .string("carrierPigeon")], context)
@@ -257,8 +257,8 @@ struct DeliveryCommandsTests {
             context
         )
 
-        guard case .obsidianFolder(let destination)? = model.destinations.first else {
-            Issue.record("expected an Obsidian destination, got \(model.destinations)")
+        guard case .obsidianFolder(let destination)? = model.delivery.destinations.first else {
+            Issue.record("expected an Obsidian destination, got \(model.delivery.destinations)")
             return
         }
         #expect(destination.vaultBookmark.isEmpty)

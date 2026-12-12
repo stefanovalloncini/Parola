@@ -66,6 +66,7 @@ Inside `ParolaApp/ParolaApp/`:
 | `ReadAloud/`, `Translation/` | The app side of Read Aloud and transcript translation |
 | `Library/` | The shortcut tiles in the sidebar and on the Library page, watched folders, and `AudioRemovalController`, which deletes a new transcript's audio a day after it lands when Keep only the transcript is on |
 | `Export/` | `BurnController`, which burns the open transcript into a video as hard subtitles |
+| `Delivery/` | `DeliveryController`, which sends a transcript to the Send To destinations, keeps their list and the queue behind it, and says how the last send went |
 | `Links/` | Link tools: `LinkToolsController` (finding, setting up and updating yt-dlp and Deno) and the Homebrew updater |
 | `Introduction/` | The first-run introduction |
 | `Windows/`, `Notifications/`, `AutoUpdate/` | Window management, system notifications, Sparkle |

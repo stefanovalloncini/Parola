@@ -34,7 +34,7 @@ struct UnreadableListsTests {
             case .autoExportRules: try JSONEncoder().encode(model.autoExportRules)
             case .ignoredSegmentRules: try JSONEncoder().encode(model.ignoredSegmentRules)
             case .exportPresets: try JSONEncoder().encode(model.exportPresets)
-            case .destinations: try JSONEncoder().encode(model.destinations.filter(\.isPersistable))
+            case .destinations: try JSONEncoder().encode(model.delivery.destinations.filter(\.isPersistable))
             case .aiServices: try JSONEncoder().encode(model.aiServices.filter { !$0.isManaged })
             }
         }
@@ -66,7 +66,7 @@ struct UnreadableListsTests {
             case .exportPresets:
                 model.addExportPreset(name: "Mine", spec: .standard(for: .txt))
             case .destinations:
-                model.addDestination(.obsidianFolder(ObsidianVaultFolderDestination(
+                model.delivery.addDestination(.obsidianFolder(ObsidianVaultFolderDestination(
                     name: "Vault", vaultBookmark: Data([0x01]), vaultPath: "/tmp/parola-unreadable-lists/Vault"
                 )))
             case .aiServices:

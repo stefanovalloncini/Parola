@@ -15,7 +15,7 @@ struct WatchedFolderOptionsSheet: View {
                 transcriptionSection
                 translationSection
                 exportSection
-                if model.destinationsEnabled {
+                if model.delivery.destinationsEnabled {
                     sendSection
                 }
             }
@@ -242,7 +242,7 @@ struct WatchedFolderOptionsSheet: View {
     }
 
     private var sendSection: some View {
-        let destinations = model.sendableDestinations
+        let destinations = model.delivery.sendableDestinations
         return SettingsSection("Send To") {
             SettingRow("Send", descriptionVerbatim: sendDescription(hasDestinations: !destinations.isEmpty)) {
                 Picker("", selection: Binding(

@@ -189,10 +189,10 @@ extension AppModel {
     func sendEntries(_ ids: [LibraryEntry.ID], to destinationID: UUID) async {
         var failure: DeliveryNotice?
         for id in ids {
-            _ = await sendEntry(id, to: destinationID)
-            if failure == nil, case .failed = deliveryNotice?.state { failure = deliveryNotice }
+            _ = await delivery.sendEntry(id, to: destinationID)
+            if failure == nil, case .failed = delivery.deliveryNotice?.state { failure = delivery.deliveryNotice }
         }
-        if let failure { deliveryNotice = failure }
+        if let failure { delivery.sendsEnded(firstFailure: failure) }
     }
 
     // MARK: - Labels

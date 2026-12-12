@@ -528,8 +528,8 @@ extension AppModel {
         }
         // Delivery sends the AI title, so only a send waits for the card.
         let targets = landing.watchedOptions?.sendTargets
-        guard policy.autoSend, canAutoSend(to: targets) else { return }
+        guard policy.autoSend, delivery.canAutoSend(to: targets) else { return }
         await card?.value
-        await autoSendEntry(entry.id, to: targets)
+        await delivery.autoSendEntry(entry.id, to: targets)
     }
 }

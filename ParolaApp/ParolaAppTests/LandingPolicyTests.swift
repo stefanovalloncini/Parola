@@ -63,7 +63,7 @@ struct LandingPolicyTests {
             AutoExportRule(sourceExtensions: ["wav"], presetIDs: [ExportPreset.builtIn(for: .txt)!.id])
         ]
         model.batchExportPresetIDs = [ExportPreset.builtIn(for: .srt)!.id]
-        model.setDestinations([.mock(MockDestination(
+        model.delivery.setDestinations([.mock(MockDestination(
             name: "Mock vault", autoSend: true, categories: Set(EntryCategory.allCases), recorder: recorder
         ))])
         let folder = FileManager.default.temporaryDirectory
@@ -220,7 +220,7 @@ struct LandingPolicyTests {
         let rig = try makeRig("folder-destinations")
         defer { try? FileManager.default.removeItem(at: rig.folder) }
         let other = MockDestination(name: "Other vault", autoSend: false, recorder: rig.recorder)
-        rig.model.setDestinations(rig.model.destinations + [.mock(other)])
+        rig.model.delivery.setDestinations(rig.model.delivery.destinations + [.mock(other)])
 
         func land(_ options: WatchedFolderOptions) async throws -> [String] {
             var landing = RunLanding(kind: .arrival, transcript: Self.transcript(), audioSource: rig.source)

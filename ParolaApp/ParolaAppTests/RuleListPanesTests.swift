@@ -95,7 +95,7 @@ struct RuleListPanesTests {
             case .ignoredSegments: model.ignoredSegmentRules.map(\.pattern)
             case .autoExport: model.autoExportRules.map { $0.sourceExtensions.sorted().joined() }
             case .watchedFolders: model.watchedFolders.folders.map(\.displayName)
-            case .sendTo: model.destinations.map(\.name)
+            case .sendTo: model.delivery.destinations.map(\.name)
             case .prompts: await model.promptLibrary.userPrompts.map(\.name)
             }
         }
@@ -125,7 +125,7 @@ struct RuleListPanesTests {
         case .ignoredSegments: model.ignoredSegmentRules = words.map { IgnoredSegmentRule(pattern: $0) }
         case .autoExport: model.autoExportRules = words.map { AutoExportRule(sourceExtensions: [$0], presetIDs: []) }
         case .sendTo:
-            model.setDestinations(words.map {
+            model.delivery.setDestinations(words.map {
                 .obsidianFolder(ObsidianVaultFolderDestination(
                     name: $0, vaultBookmark: Data([0x01]), vaultPath: "/tmp/parola-rule-lists/\($0)"
                 ))

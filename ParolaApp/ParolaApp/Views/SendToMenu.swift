@@ -41,14 +41,14 @@ struct SendToItems: View {
 
     var body: some View {
         Group {
-            if model.sendableDestinations.isEmpty {
+            if model.delivery.sendableDestinations.isEmpty {
                 Button(String(localized: "Set Up Destinations…")) {
                     model.openSettings(route: .sendTo)
                 }
                 .accessibilityIdentifier("SendTo.MenuItem.SetUp")
                 .axLeaf("SendTo.MenuItem.SetUp")
             } else {
-                ForEach(model.sendableDestinations, id: \.id) { destination in
+                ForEach(model.delivery.sendableDestinations, id: \.id) { destination in
                     Button {
                         let ids = entryIDs
                         Task { await model.sendEntries(ids, to: destination.id) }

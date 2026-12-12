@@ -114,8 +114,8 @@ extension AppModel {
 
     /// The delivery ring that goes into the report. Read here so the store stays behind the model.
     func deliveryLogEntries() -> [DeliveryLogEntry] {
-        guard destinationsEnabled else { return [] }
-        return DeliveryQueueStore(directory: deliveryDirectory).loadLog().entries
+        guard delivery.destinationsEnabled else { return [] }
+        return DeliveryQueueStore(directory: delivery.deliveryDirectory).loadLog().entries
     }
 
     static func diagnosticsEngines(registry: EngineRegistry) async -> [EngineID: Bool] {

@@ -146,7 +146,7 @@ struct ObsidianDestinationEditor: View {
 
     /// Built once: the example is recomputed on every keystroke in the template field, and the
     /// payload carries a rendered Markdown export.
-    private static let samplePayload = AppModel.sampleDeliveryPayload()
+    private static let samplePayload = DeliveryController.sampleDeliveryPayload()
 
     private var filenameHelp: String {
         let example = ObsidianNoteRenderer.filename(
@@ -176,7 +176,7 @@ struct ObsidianDestinationEditor: View {
         isSendingTestNote = true
         let destination = draft
         Task {
-            testNote = await model.sendTestNote(to: destination)
+            testNote = await model.delivery.sendTestNote(to: destination)
             isSendingTestNote = false
         }
     }

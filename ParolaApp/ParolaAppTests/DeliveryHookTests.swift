@@ -40,7 +40,7 @@ struct DeliveryHookTests {
             categories: categories,
             recorder: recorder
         )
-        model.setDestinations([.mock(mock)])
+        model.delivery.setDestinations([.mock(mock)])
         return mock
     }
 
@@ -123,7 +123,7 @@ struct DeliveryHookTests {
         let libraryHasOne = await waitUntil(timeoutMs: 10_000) { await model.library.list().count == 1 }
         #expect(libraryHasOne)
         #expect(await recorder.recorded().isEmpty)
-        #expect(model.deliveryNotice == nil)
+        #expect(model.delivery.deliveryNotice == nil)
     }
 
     @Test("a destination that does not take this category is left out")
@@ -137,7 +137,7 @@ struct DeliveryHookTests {
         let libraryHasOne = await waitUntil(timeoutMs: 10_000) { await model.library.list().count == 1 }
         #expect(libraryHasOne)
         #expect(await recorder.recorded().isEmpty)
-        #expect(model.deliveryNotice == nil)
+        #expect(model.delivery.deliveryNotice == nil)
     }
 
     @Test("a delivery queued by an earlier launch runs at the next launch")
@@ -187,13 +187,13 @@ struct DeliveryHookTests {
         )
         let loadQueueWait = await waitUntil(timeoutMs: 10_000) { store.loadQueue().isEmpty }
         #expect(loadQueueWait)
-        #expect(model.destinations.count == 1)
+        #expect(model.delivery.destinations.count == 1)
     }
 
     @Test("the toast belongs to the entry it was raised for")
     func noticeIsKeyedToItsEntry() {
         let model = makeModel()
-        model.deliveryNotice = DeliveryNotice(
+        model.delivery.deliveryNotice = DeliveryNotice(
             entryID: "entry-A",
             destinationID: UUID(),
             destinationName: "Vault",
@@ -201,13 +201,13 @@ struct DeliveryHookTests {
         )
 
         model.selectedEntryID = "entry-B"
-        #expect(model.visibleDeliveryNotice == nil, "another entry's send must not show here")
+        #expect(model.delivery.visibleDeliveryNotice == nil, "another entry's send must not show here")
 
         model.selectedEntryID = "entry-A"
-        #expect(model.visibleDeliveryNotice != nil)
+        #expect(model.delivery.visibleDeliveryNotice != nil)
 
         model.selectedEntryID = nil
-        #expect(model.visibleDeliveryNotice != nil, "a library-row send stays visible with nothing open")
+        #expect(model.delivery.visibleDeliveryNotice != nil, "a library-row send stays visible with nothing open")
     }
 
     @Test("a send that failed for good stays until dismissed; a sent or queued one leaves on its own")
@@ -254,15 +254,15 @@ struct DeliveryHookTests {
             outcome: .queued(attempt: 1, nextAt: Date().addingTimeInterval(60))
         )
 
-        let one = try #require(AppModel.notice(for: [delivered], entryID: "entry-1"))
+        let one = try #require(DeliveryController.notice(for: [delivered], entryID: "entry-1"))
         #expect(one.destinationName == "Vault A")
         #expect(one.state == .sent(URL(fileURLWithPath: "/tmp/parola-fanout/A.md")))
 
-        let both = try #require(AppModel.notice(for: [delivered, alsoDelivered], entryID: "entry-1"))
+        let both = try #require(DeliveryController.notice(for: [delivered, alsoDelivered], entryID: "entry-1"))
         #expect(both.destinationName == "Vault A, Vault B")
         #expect(both.state == .sent(nil), "Reveal can only point at one note")
 
-        let mixed = try #require(AppModel.notice(for: [delivered, queued], entryID: "entry-1"))
+        let mixed = try #require(DeliveryController.notice(for: [delivered, queued], entryID: "entry-1"))
         #expect(mixed.destinationName == "Vault B")
         #expect(mixed.destinationID == second)
         if case .queued = mixed.state {} else {
@@ -279,19 +279,19 @@ struct DeliveryHookTests {
             transcript: Self.transcript(), audioSource: nil, category: .transcription, title: "Riunione"
         )
 
-        let outcome = await model.sendEntry(seeded.id, to: mock.id)
+        let outcome = await model.delivery.sendEntry(seeded.id, to: mock.id)
 
         guard case .delivered = outcome else {
             Issue.record("expected a delivery, got \(String(describing: outcome))")
             return
         }
-        #expect(model.deliveryNotice?.destinationName == "Mock vault")
-        #expect(model.deliveryNotice?.entryID == seeded.id)
-        if case .sent = model.deliveryNotice?.state {} else {
-            Issue.record("expected a sent notice, got \(String(describing: model.deliveryNotice?.state))")
+        #expect(model.delivery.deliveryNotice?.destinationName == "Mock vault")
+        #expect(model.delivery.deliveryNotice?.entryID == seeded.id)
+        if case .sent = model.delivery.deliveryNotice?.state {} else {
+            Issue.record("expected a sent notice, got \(String(describing: model.delivery.deliveryNotice?.state))")
         }
-        model.dismissDeliveryNotice()
-        #expect(model.deliveryNotice == nil)
+        model.delivery.dismissDeliveryNotice()
+        #expect(model.delivery.deliveryNotice == nil)
     }
 
     @Test("a failure queues the send and the toast offers a retry")
@@ -304,17 +304,17 @@ struct DeliveryHookTests {
             transcript: Self.transcript(), audioSource: nil, category: .transcription
         )
 
-        let outcome = await model.sendEntry(seeded.id, to: mock.id)
+        let outcome = await model.delivery.sendEntry(seeded.id, to: mock.id)
 
         guard case .queued(let attempt, _) = outcome else {
             Issue.record("expected the send to be queued, got \(String(describing: outcome))")
             return
         }
         #expect(attempt == 1)
-        if case .queued = model.deliveryNotice?.state {} else {
-            Issue.record("expected a queued notice, got \(String(describing: model.deliveryNotice?.state))")
+        if case .queued = model.delivery.deliveryNotice?.state {} else {
+            Issue.record("expected a queued notice, got \(String(describing: model.delivery.deliveryNotice?.state))")
         }
-        #expect(await model.deliveryEngine.pending().count == 1)
+        #expect(await model.delivery.deliveryEngine.pending().count == 1)
     }
 
     @Test("fixing a destination in Settings sends what queued for it at once")
@@ -326,15 +326,15 @@ struct DeliveryHookTests {
         let seeded = try await model.library.add(
             transcript: Self.transcript(), audioSource: nil, category: .transcription
         )
-        _ = await model.sendEntry(seeded.id, to: mock.id)
-        #expect(await model.deliveryEngine.pending().count == 1)
+        _ = await model.delivery.sendEntry(seeded.id, to: mock.id)
+        #expect(await model.delivery.deliveryEngine.pending().count == 1)
 
         await recorder.setReachable(true, for: mock.id)
         var fixed = mock
         fixed.name = "Mock vault, found"
-        model.updateDestination(.mock(fixed))
+        model.delivery.updateDestination(.mock(fixed))
 
-        let deliveryEngineIdle = await waitUntil(timeoutMs: 10_000) { await model.deliveryEngine.pending().isEmpty }
+        let deliveryEngineIdle = await waitUntil(timeoutMs: 10_000) { await model.delivery.deliveryEngine.pending().isEmpty }
         #expect(deliveryEngineIdle)
         #expect(await recorder.recorded().map(\.entryID) == [seeded.id])
     }
@@ -355,20 +355,20 @@ struct DeliveryHookTests {
         let seeded = try await model.library.add(
             transcript: Self.transcript(), audioSource: nil, category: .transcription
         )
-        _ = await model.sendEntry(seeded.id, to: mock.id)
-        #expect(model.volumeMountObservation != nil, "the launch listens for mounts")
+        _ = await model.delivery.sendEntry(seeded.id, to: mock.id)
+        #expect(model.delivery.volumeMountObservation != nil, "the launch listens for mounts")
         // A private center: a mount posted on the workspace's would reach the test host's own model too.
         let center = NotificationCenter()
-        model.observeVolumeMounts(on: center)
+        model.delivery.observeVolumeMounts(on: center)
 
         center.post(name: NSWorkspace.didMountNotification, object: nil)
         await settle()
-        #expect(await model.deliveryEngine.pending().count == 1, "still unreachable: nothing moves")
+        #expect(await model.delivery.deliveryEngine.pending().count == 1, "still unreachable: nothing moves")
 
         await recorder.setReachable(true, for: mock.id)
         center.post(name: NSWorkspace.didMountNotification, object: nil)
 
-        let deliveryEngineIdle = await waitUntil(timeoutMs: 10_000) { await model.deliveryEngine.pending().isEmpty }
+        let deliveryEngineIdle = await waitUntil(timeoutMs: 10_000) { await model.delivery.deliveryEngine.pending().isEmpty }
         #expect(deliveryEngineIdle)
         #expect(await recorder.recorded().map(\.entryID) == [seeded.id])
     }

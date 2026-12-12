@@ -63,7 +63,7 @@ struct ObsidianRESTDestinationEditor: View {
         }
         .sheetSize(width: 560, minHeight: 520, maxHeight: 720)
         .footerHasCancel()
-        .task(id: draft.secretRef) { isKeySaved = await model.hasSavedSecret(draft.secretRef) }
+        .task(id: draft.secretRef) { isKeySaved = await model.delivery.hasSavedSecret(draft.secretRef) }
     }
 
     // MARK: - Sections
@@ -137,7 +137,7 @@ struct ObsidianRESTDestinationEditor: View {
 
     // MARK: - State
 
-    private static let samplePayload = AppModel.sampleDeliveryPayload()
+    private static let samplePayload = DeliveryController.sampleDeliveryPayload()
 
     private var filenameHelp: String {
         let example = ObsidianNoteRenderer.filename(template: draft.filenameTemplate, payload: Self.samplePayload)
@@ -165,11 +165,11 @@ struct ObsidianRESTDestinationEditor: View {
     }
 
     private func check() async -> EditorCheckResult {
-        await model.checkObsidianRESTConnection(draft, unsavedSecrets: unsavedSecrets)
+        await model.delivery.checkObsidianRESTConnection(draft, unsavedSecrets: unsavedSecrets)
     }
 
     private func sendTestNote() async -> EditorCheckResult {
-        await model.sendObsidianRESTTestNote(draft, unsavedSecrets: unsavedSecrets)
+        await model.delivery.sendObsidianRESTTestNote(draft, unsavedSecrets: unsavedSecrets)
     }
 
     private func cancel() {
@@ -185,7 +185,7 @@ struct ObsidianRESTDestinationEditor: View {
         let secrets = unsavedSecrets
         Task {
             do {
-                try await model.writeDestinationSecrets(secrets)
+                try await model.delivery.writeDestinationSecrets(secrets)
                 onSave(cleaned)
             } catch {
                 saveError = FailureText.message(for: error)

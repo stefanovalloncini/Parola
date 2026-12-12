@@ -15,13 +15,13 @@ struct DeliveryToast: View {
             message: messageText,
             actions: actions,
             axPrefix: "Delivery",
-            dismiss: { model.dismissDeliveryNotice() }
+            dismiss: { model.delivery.dismissDeliveryNotice() }
         )
         .task(id: notice) {
             guard notice.autoDismisses else { return }
             try? await Task.sleep(for: Self.dismissAfter)
-            guard !Task.isCancelled, model.deliveryNotice == notice else { return }
-            model.dismissDeliveryNotice()
+            guard !Task.isCancelled, model.delivery.deliveryNotice == notice else { return }
+            model.delivery.dismissDeliveryNotice()
         }
         .axBranch("DeliveryToast")
     }
@@ -40,7 +40,7 @@ struct DeliveryToast: View {
             }
             return actions
         case .queued, .failed:
-            return [ToastAction(id: "Retry", title: "Retry", kind: .primary) { Task { await model.retryDelivery() } }]
+            return [ToastAction(id: "Retry", title: "Retry", kind: .primary) { Task { await model.delivery.retryDelivery() } }]
         }
     }
 

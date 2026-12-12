@@ -295,7 +295,7 @@ struct AutomationConsentTests {
             vaultBookmark: try ObsidianVaultFolderDestination.bookmark(for: vault),
             vaultPath: "/Users/someone/Documents"
         )
-        rig.model.setDestinations([.obsidianFolder(destination)])
+        rig.model.delivery.setDestinations([.obsidianFolder(destination)])
         let command = try #require(rig.server.command(named: "sendEntry"))
         let args = AutomationArgs(["entryID": .string("e"), "destinationID": .string(destination.id.uuidString)])
 

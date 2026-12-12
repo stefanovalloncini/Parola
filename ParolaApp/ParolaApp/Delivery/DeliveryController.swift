@@ -39,7 +39,68 @@ struct DestinationEditorRequest: Equatable {
     let token = UUID()
 }
 
-extension AppModel {
+/// What sending a transcript to a destination reads and calls on the rest of the app, each an existing member of `AppModel`.
+@MainActor
+protocol DeliveryHost: AnyObject {
+    // MARK: - Library
+    var selectedEntryID: LibraryEntry.ID? { get }
+    // MARK: - Open entry
+    @discardableResult
+    func flushPendingTranscriptSave() async -> Bool
+}
+
+extension AppModel: DeliveryHost {}
+
+/// Sends a transcript to the destinations the person set up, keeps the list and the queue behind it, and says how the last send went.
+@MainActor
+@Observable
+final class DeliveryController {
+    /// Written only through `setDestinations(_:)`.
+    private(set) var destinations: [AnyDestination] = []
+    var deliveryNotice: DeliveryNotice?
+    /// Set by the test bridge to open a Send To editor without a click.
+    var destinationEditorRequest: DestinationEditorRequest?
+    @ObservationIgnored lazy var deliveryEngine: DeliveryEngine = makeDeliveryEngine()
+    @ObservationIgnored lazy var deliveryEnvironment = DeliveryEnvironment(
+        secrets: deliverySecrets,
+        transport: { URLSessionTransport.shared(trust: $0) },
+        clock: clock,
+        notionHeadings: NotionHeadings(
+            summary: String(localized: "Summary"),
+            actionItems: String(localized: "Action Items"),
+            chapters: String(localized: "Chapters"),
+            transcript: String(localized: "Transcript")
+        )
+    )
+    @ObservationIgnored private(set) var volumeMountObservation: NotificationObservation?
+    @ObservationIgnored private weak var host: (any DeliveryHost)?
+
+    private let library: LibraryStore
+    private let clock: any Clock<Duration>
+    private let features: FeatureSet
+    private let defaults: UserDefaults
+    private let deliverySecrets: any SecretStore
+
+    init(library: LibraryStore, clock: any Clock<Duration>, features: FeatureSet, defaults: UserDefaults, deliverySecrets: any SecretStore) {
+        self.library = library
+        self.clock = clock
+        self.features = features
+        self.defaults = defaults
+        self.deliverySecrets = deliverySecrets
+    }
+
+    static func make(for bootstrap: AppBootstrap, library: LibraryStore, features: FeatureSet, defaults: UserDefaults) -> DeliveryController {
+        DeliveryController(
+            library: library, clock: bootstrap.clock, features: features, defaults: defaults,
+            deliverySecrets: bootstrap.deliverySecrets
+                ?? (bootstrap.mode == .test ? InMemorySecretStore() : KeychainSecretStore.shared)
+        )
+    }
+
+    func connect(to host: any DeliveryHost) {
+        precondition(self.host == nil, "delivery connects to its host once")
+        self.host = host
+    }
 
     var destinationsEnabled: Bool { features.isEnabled(.destinations) }
 
@@ -66,8 +127,9 @@ extension AppModel {
     /// The notice the transcript column shows: the one raised for the entry on screen, or any
     /// notice while nothing is open (a send from a library row).
     var visibleDeliveryNotice: DeliveryNotice? {
+        guard let host else { return nil }
         guard let notice = deliveryNotice else { return nil }
-        guard let selected = selectedEntryID else { return notice }
+        guard let selected = host.selectedEntryID else { return notice }
         return notice.entryID == selected ? notice : nil
     }
 
@@ -146,13 +208,13 @@ extension AppModel {
         }
     }
 
-    func retryDeliveriesAfterMount() {
+    private func retryDeliveriesAfterMount() {
         guard destinationsEnabled else { return }
         let engine = deliveryEngine
         Task { await engine.retryNow() }
     }
 
-    func makeDeliveryEngine() -> DeliveryEngine {
+    private func makeDeliveryEngine() -> DeliveryEngine {
         let library = self.library
         return DeliveryEngine(
             destinations: { [weak self] in await self?.destinations ?? [] },
@@ -176,10 +238,11 @@ extension AppModel {
     /// The one entry point for a manual send: both menus, the toast's Retry and the bridge call this.
     @discardableResult
     func sendEntry(_ entryID: LibraryEntry.ID, to destinationID: UUID) async -> DeliveryOutcome? {
+        guard let host else { return nil }
         guard destinationsEnabled else { return nil }
         let name = destination(id: destinationID)?.name ?? ""
         // The payload is read from the library, which is up to a second behind an edit.
-        if entryID == selectedEntryID { await flushPendingTranscriptSave() }
+        if entryID == host.selectedEntryID { await host.flushPendingTranscriptSave() }
         let outcome = await deliveryEngine.send(entryID: entryID, to: destinationID)
         deliveryNotice = DeliveryNotice(
             entryID: entryID,
@@ -238,6 +301,10 @@ extension AppModel {
 
     func dismissDeliveryNotice() {
         deliveryNotice = nil
+    }
+
+    func sendsEnded(firstFailure: DeliveryNotice) {
+        deliveryNotice = firstFailure
     }
 
     /// Writes one sample note so the editor can prove the folder and the template work. It never

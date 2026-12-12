@@ -117,7 +117,7 @@ extension TranscriberMockSuites {
                 )
                 let model = makeRecordingModel("first-run")
                 let recorder = MockDeliveryRecorder()
-                model.setDestinations([.mock(MockDestination(
+                model.delivery.setDestinations([.mock(MockDestination(
                     name: "Mock vault", autoSend: true, categories: Set(EntryCategory.allCases), recorder: recorder
                 ))])
                 let entry = try await model.library.add(

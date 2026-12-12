@@ -70,7 +70,7 @@ struct SecretFieldRow: View {
                 .frame(width: 240)
                 .axLeaf(leaf)
         }
-        .task(id: reference) { isSaved = await model.hasSavedSecret(reference) }
+        .task(id: reference) { isSaved = await model.delivery.hasSavedSecret(reference) }
     }
 }
 

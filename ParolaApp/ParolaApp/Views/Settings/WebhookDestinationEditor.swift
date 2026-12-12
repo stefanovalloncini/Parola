@@ -58,7 +58,7 @@ struct WebhookDestinationEditor: View {
         }
         .sheetSize(width: 560, minHeight: 480, maxHeight: 720)
         .footerHasCancel()
-        .task(id: draft.headers.map(\.secretRef)) { savedRefs = await model.savedSecretReferences(draft.headers.map(\.secretRef)) }
+        .task(id: draft.headers.map(\.secretRef)) { savedRefs = await model.delivery.savedSecretReferences(draft.headers.map(\.secretRef)) }
     }
 
     // MARK: - Sections
@@ -193,7 +193,7 @@ struct WebhookDestinationEditor: View {
     // MARK: - Actions
 
     private func sendTest() async -> EditorCheckResult {
-        await model.sendWebhookTest(draft, unsavedSecrets: unsavedSecrets)
+        await model.delivery.sendWebhookTest(draft, unsavedSecrets: unsavedSecrets)
     }
 
     private func cancel() {
@@ -210,7 +210,7 @@ struct WebhookDestinationEditor: View {
         let secrets = unsavedSecrets
         Task {
             do {
-                try await model.writeDestinationSecrets(secrets)
+                try await model.delivery.writeDestinationSecrets(secrets)
                 onSave(cleaned)
             } catch {
                 saveError = FailureText.message(for: error)
@@ -231,7 +231,7 @@ private struct HeaderValueField: View {
             .labelsHidden()
             .textFieldStyle(.roundedBorder)
             .axLeaf("SendTo.SecureField.HeaderValue.\(header.id.uuidString)")
-            .task(id: header.secretRef) { isSaved = await model.hasSavedSecret(header.secretRef) }
+            .task(id: header.secretRef) { isSaved = await model.delivery.hasSavedSecret(header.secretRef) }
     }
 }
 

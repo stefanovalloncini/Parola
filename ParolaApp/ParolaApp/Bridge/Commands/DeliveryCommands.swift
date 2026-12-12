@@ -16,7 +16,7 @@ extension ParolaAutomationServer {
                 asksFirst: { args, model in
                     guard let raw = try? args.string("destinationID"),
                           let id = UUID(uuidString: raw),
-                          case .obsidianFolder(let folder)? = model.destination(id: id)
+                          case .obsidianFolder(let folder)? = model.delivery.destination(id: id)
                     else { return nil }
                     return .file(folder.resolvedVaultPath ?? folder.vaultPath)
                 },
@@ -26,7 +26,7 @@ extension ParolaAutomationServer {
                     guard let destinationID = UUID(uuidString: raw) else {
                         throw AutomationError.invalidArgs(field: "destinationID", reason: "must be a UUID")
                     }
-                    guard let outcome = await ctx.model.sendEntry(entryID, to: destinationID) else {
+                    guard let outcome = await ctx.model.delivery.sendEntry(entryID, to: destinationID) else {
                         throw AutomationError.precondition("Send To is disabled in this build")
                     }
                     return Self.encodeOutcome(outcome)
@@ -67,7 +67,7 @@ extension ParolaAutomationServer {
                           let decoded = try? JSONDecoder().decode([AnyDestination].self, from: data) else {
                         throw AutomationError.invalidArgs(field: "destinations", reason: "could not decode the given destinations")
                     }
-                    ctx.model.setDestinations(decoded)
+                    ctx.model.delivery.setDestinations(decoded)
                     return .object(["destinations": ParolaAutomationServer.destinationsState(ctx.model)])
                 }
             ),
@@ -94,7 +94,7 @@ extension ParolaAutomationServer {
                     )
                     let failures = try args.optionalInt("failuresBeforeSuccess") ?? 0
                     await MockDeliveryRecorder.shared.setFailures(failures, for: mock.id)
-                    ctx.model.setDestinations(ctx.model.destinations + [.mock(mock)])
+                    ctx.model.delivery.setDestinations(ctx.model.delivery.destinations + [.mock(mock)])
                     return .object([
                         "installed": .bool(true),
                         "destinationID": .string(mock.id.uuidString),
@@ -112,7 +112,7 @@ extension ParolaAutomationServer {
                     .init(name: "value", kind: .string(), required: true, summary: "The secret"),
                 ],
                 handler: { args, ctx in
-                    try await ctx.model.deliveryEnvironment.secrets.set(try args.string("value"), for: try args.string("reference"))
+                    try await ctx.model.delivery.deliveryEnvironment.secrets.set(try args.string("value"), for: try args.string("reference"))
                     return .object(["stored": .bool(true)])
                 }
             ),
@@ -131,12 +131,12 @@ extension ParolaAutomationServer {
                         guard let id = UUID(uuidString: raw) else {
                             throw AutomationError.invalidArgs(field: "destinationID", reason: "must be a UUID")
                         }
-                        ctx.model.destinationEditorRequest = DestinationEditorRequest(target: .existing(id))
+                        ctx.model.delivery.destinationEditorRequest = DestinationEditorRequest(target: .existing(id))
                     } else {
                         guard let kind = DestinationKind(rawValue: try args.optionalString("kind") ?? "") else {
                             throw AutomationError.invalidArgs(field: "kind", reason: "must be one of the destination kinds")
                         }
-                        ctx.model.destinationEditorRequest = DestinationEditorRequest(target: .new(kind))
+                        ctx.model.delivery.destinationEditorRequest = DestinationEditorRequest(target: .new(kind))
                     }
                     return .object(["requested": .bool(true)])
                 }
@@ -196,7 +196,7 @@ extension ParolaAutomationServer {
     }
 
     static func destinationsState(_ model: AppModel) -> AutomationValue {
-        .array(model.destinations.map { destination in
+        .array(model.delivery.destinations.map { destination in
             .object([
                 "id": .string(destination.id.uuidString),
                 "kind": destination.kind.map { .string($0.rawValue) } ?? .null,

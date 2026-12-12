@@ -60,7 +60,7 @@ struct SettingsControlNamesTests {
         model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "uh")]
         model.wordRules = [FindReplaceRule(find: "magazzino", replace: "deposito")]
         model.snippets = [Snippet(trigger: "brb", replacement: "be right back")]
-        model.setDestinations([.obsidianFolder(ObsidianVaultFolderDestination(
+        model.delivery.setDestinations([.obsidianFolder(ObsidianVaultFolderDestination(
             name: "Vault", autoSend: false, vaultBookmark: Data([0x01]), vaultPath: "/tmp/parola-settings-names/Vault"
         ))])
         let captions = LiveCaptionsController(showsPanel: false)

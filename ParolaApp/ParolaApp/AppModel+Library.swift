@@ -642,7 +642,7 @@ extension AppModel {
             audioRemoval.keepAudio(of: id)
             readAloud.entryRemoved(id)
             if selectedEntryID == id { clearLoadedEntry() }
-            if destinationsEnabled { await deliveryEngine.cancel(entryID: id) }
+            if delivery.destinationsEnabled { await delivery.deliveryEngine.cancel(entryID: id) }
         } catch {
             noteLibraryFailure(String(localized: "Couldn't delete"), error)
         }
@@ -658,7 +658,7 @@ extension AppModel {
                 voiceEntryPurged(id)
                 readAloud.entryRemoved(id)
                 if selectedEntryID == id { clearLoadedEntry() }
-                if destinationsEnabled { await deliveryEngine.cancel(entryID: id) }
+                if delivery.destinationsEnabled { await delivery.deliveryEngine.cancel(entryID: id) }
             } catch {
                 noteLibraryFailure(String(localized: "Couldn't permanently delete"), error)
             }

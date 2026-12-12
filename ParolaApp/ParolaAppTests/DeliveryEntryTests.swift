@@ -20,7 +20,7 @@ struct DeliveryEntryTests {
     private func installMock(on model: AppModel, recorder: MockDeliveryRecorder, failures: Int = 0) async -> MockDestination {
         let mock = MockDestination(name: "Mock vault", autoSend: false, recorder: recorder)
         await recorder.setFailures(failures, for: mock.id)
-        model.setDestinations([.mock(mock)])
+        model.delivery.setDestinations([.mock(mock)])
         return mock
     }
 
@@ -44,7 +44,7 @@ struct DeliveryEntryTests {
         try await model.openEntry(entry.id)
 
         model.editSegment(id: 0, newText: "the corrected line")
-        let outcome = await model.sendEntry(entry.id, to: mock.id)
+        let outcome = await model.delivery.sendEntry(entry.id, to: mock.id)
 
         #expect(outcome?.isDelivered == true)
         #expect(await recorder.recorded().first?.transcript.text == "the corrected line")
@@ -56,7 +56,7 @@ struct DeliveryEntryTests {
         let recorder = MockDeliveryRecorder()
         let mock = await installMock(on: model, recorder: recorder, failures: 1)
         let entry = try await addEntry(to: model, text: "the vault was offline")
-        let outcome = await model.sendEntry(entry.id, to: mock.id)
+        let outcome = await model.delivery.sendEntry(entry.id, to: mock.id)
         guard case .queued = outcome else {
             Issue.record("expected the failed send to queue, got \(String(describing: outcome))")
             return
@@ -64,8 +64,8 @@ struct DeliveryEntryTests {
 
         model.deleteEntry(entry.id)
 
-        await waitUntil { await model.deliveryEngine.pending().isEmpty }
-        #expect(await model.deliveryEngine.recentLog().last?.event == .dropped)
+        await waitUntil { await model.delivery.deliveryEngine.pending().isEmpty }
+        #expect(await model.delivery.deliveryEngine.recentLog().last?.event == .dropped)
         #expect(await recorder.recorded().isEmpty)
     }
 }

@@ -716,7 +716,7 @@ struct TranscriptCommands: View {
         Button("Send via Mail…") { model.shareTranscriptViaMail() }
             .keyboardShortcut("m", modifiers: [.command, .shift])
             .disabled(!model.mainTranscriptCommandsEnabled)
-        if model.destinationsEnabled {
+        if model.delivery.destinationsEnabled {
             SendToMenu(model: model, entryID: model.selectedEntryID)
         }
         Button("Print Transcript…") { model.printTranscript() }

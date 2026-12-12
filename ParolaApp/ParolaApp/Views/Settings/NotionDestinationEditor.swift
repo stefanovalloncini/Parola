@@ -85,7 +85,7 @@ struct NotionDestinationEditor: View {
         }
         .sheetSize(width: 560, minHeight: 420, maxHeight: 640)
         .footerHasCancel()
-        .task(id: draft.secretRef) { isSecretSaved = await model.hasSavedSecret(draft.secretRef) }
+        .task(id: draft.secretRef) { isSecretSaved = await model.delivery.hasSavedSecret(draft.secretRef) }
     }
 
     private var parsedPage: String? { NotionPageID.parse(pageLink) }
@@ -97,7 +97,7 @@ struct NotionDestinationEditor: View {
     private func check() async -> EditorCheckResult {
         var candidate = draft
         candidate.parentPageID = parsedPage ?? ""
-        return await model.checkNotionConnection(candidate, unsavedSecrets: unsavedSecrets)
+        return await model.delivery.checkNotionConnection(candidate, unsavedSecrets: unsavedSecrets)
     }
 
     private func cancel() {
@@ -113,7 +113,7 @@ struct NotionDestinationEditor: View {
         let secrets = unsavedSecrets
         Task {
             do {
-                try await model.writeDestinationSecrets(secrets)
+                try await model.delivery.writeDestinationSecrets(secrets)
                 onSave(cleaned)
             } catch {
                 saveError = FailureText.message(for: error)

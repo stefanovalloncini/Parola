@@ -7,7 +7,7 @@ struct EditorCheckResult: Equatable {
     let message: String
 }
 
-extension AppModel {
+extension DeliveryController {
 
     func writeDestinationSecrets(_ values: [String: String]) async throws {
         for (reference, value) in values where !value.isEmpty {
