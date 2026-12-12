@@ -99,7 +99,7 @@ enum AppModelMemberCounter {
         let opening = "extension " + name
         var count = 0
         for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
-            let code = line.drop { $0.isWhitespace }
+            let code = droppingAttributesAndModifiers(line)
             guard code.hasPrefix(opening) else { continue }
             let after = code.dropFirst(opening.count).first
             guard after.map({ !($0.isLetter || $0.isNumber || $0 == "_" || $0 == ".") }) ?? true,
@@ -107,6 +107,50 @@ enum AppModelMemberCounter {
             if source[source.index(after: brace)...].first(where: { !$0.isWhitespace }) != "}" { count += 1 }
         }
         return count
+    }
+
+    static func hostConformances(inDirectory directory: URL, named name: String) -> Int? {
+        guard let walker = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil) else {
+            return nil
+        }
+        var count = 0
+        for case let url as URL in walker where url.pathExtension == "swift" {
+            guard let source = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            count += hostConformances(of: name, in: source)
+        }
+        return count
+    }
+
+    static func hostConformances(of name: String, in source: String) -> Int {
+        let opening = "extension " + name + ":"
+        var count = 0
+        for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
+            let code = droppingAttributesAndModifiers(line)
+            guard code.hasPrefix(opening) else { continue }
+            let conformances = code.dropFirst(opening.count).prefix { $0 != "{" && $0 != "/" }.split(separator: ",")
+            if conformances.contains(where: { $0.trimmingCharacters(in: .whitespaces).hasSuffix("Host") }) { count += 1 }
+        }
+        return count
+    }
+
+    static func connectCalls(in source: String) -> Int {
+        source.components(separatedBy: ".connect(to: self)").count - 1
+    }
+
+    private static func droppingAttributesAndModifiers(_ line: Substring) -> Substring {
+        var rest = line.drop { $0.isWhitespace }
+        while let first = rest.first {
+            if first == "@" {
+                rest = rest.dropFirst().drop { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "." }
+                rest = dropParenthesised(rest)
+            } else {
+                let word = rest.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+                guard modifiers.contains(word) else { return rest }
+                rest = dropParenthesised(rest.dropFirst(word.count))
+            }
+            rest = rest.drop { $0.isWhitespace }
+        }
+        return rest
     }
 }
 
@@ -162,6 +206,14 @@ struct AppModelGrowthGuardTests {
             let count = found[file] ?? 0
             #expect(count >= allowed, Comment(rawValue: "\(file) now has \(count) extension(s) of AppModel with code. Lower its entry in extensionsWithCodeElsewhere to \(count), or remove it at 0."))
         }
+    }
+
+    @Test("every feature host AppModel conforms to is connected in AppModel.swift")
+    func everyHostIsConnected() throws {
+        let source = try String(contentsOf: appSources.appendingPathComponent("AppModel.swift"), encoding: .utf8)
+        let connects = AppModelMemberCounter.connectCalls(in: source)
+        let hosts = try #require(AppModelMemberCounter.hostConformances(inDirectory: appSources, named: "AppModel"))
+        #expect(hosts == connects, Comment(rawValue: "AppModel conforms to \(hosts) feature host(s) and AppModel.swift has \(connects) `.connect(to: self)` line(s). Connect each feature with a host once in AppModel.init, right after settings.reportChanges: `feature.connect(to: self)`. See docs/adding-a-feature.md."))
     }
 
     private static func rise(of what: String, _ found: Int, _ ceiling: Int) -> String {
@@ -293,7 +345,32 @@ struct AppModelMemberCounterTests {
             {
                 var shown: Bool { true }
             }
+
+            @MainActor extension AppModel: OneLineHost { var shown: Bool { true } }
+
+            private extension AppModel { func hidden() {} }
+
+            @MainActor extension AppModel: EmptyHost {}
             """
-        #expect(AppModelMemberCounter.extensionsWithCode(of: "AppModel", in: source) == 2)
+        #expect(AppModelMemberCounter.extensionsWithCode(of: "AppModel", in: source) == 4)
+    }
+
+    @Test("host conformances and connect calls are counted as the AppModel.swift check needs")
+    func hostConformancesAndConnects() {
+        let source = """
+            extension AppModel: FeatureHost {}
+            @MainActor extension AppModel: OtherHost {}
+            extension AppModel: PaletteBackend {
+            }
+            extension AppModel.Route: RouteHost {}
+            extension AppModel: Sendable, ThirdHost {}
+            """
+        let calls = """
+                feature.connect(to: self)
+                other.connect(to: model)
+                third.connect(to: self)
+            """
+        #expect(AppModelMemberCounter.hostConformances(of: "AppModel", in: source) == 3)
+        #expect(AppModelMemberCounter.connectCalls(in: calls) == 2)
     }
 }
