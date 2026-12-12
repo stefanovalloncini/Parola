@@ -3,7 +3,7 @@ import AppKit
 import UniformTypeIdentifiers
 import ParolaCore
 
-extension AppModel {
+extension RuleListsController {
 
     func presentTermPackImporter() {
         Task { [weak self] in
@@ -19,6 +19,7 @@ extension AppModel {
     }
 
     func importRulesFile(from url: URL) async {
+        guard let host else { return }
         guard url.pathExtension.lowercased() != "json" else {
             await importTermPack(from: url)
             return
@@ -35,7 +36,7 @@ extension AppModel {
             let added = TermPackIO.merge(pack: pack, into: wordRules).count - wordRules.count
             pendingRuleImport = PendingRuleImport(fileName: url.lastPathComponent, pack: pack, newRuleCount: added, skippedLines: list.skippedLines)
         } catch {
-            phase = .failed(message: String(localized: "Couldn't import term pack: \(FailureText.message(for: error))"))
+            host.phase = .failed(message: String(localized: "Couldn't import term pack: \(FailureText.message(for: error))"))
         }
     }
 
@@ -50,6 +51,7 @@ extension AppModel {
     }
 
     func importTermPack(from url: URL) async {
+        guard let host else { return }
         do {
             let pack = try await OffMain.io {
                 let data = try Data(contentsOf: url)
@@ -57,13 +59,14 @@ extension AppModel {
             }
             wordRules = TermPackIO.merge(pack: pack, into: wordRules)
         } catch {
-            phase = .failed(message: String(localized: "Couldn't import term pack: \(FailureText.message(for: error))"))
+            host.phase = .failed(message: String(localized: "Couldn't import term pack: \(FailureText.message(for: error))"))
         }
     }
 
     func importBundledTermPack(named identifier: String) {
+        guard let host else { return }
         guard let pack = BundledTermPacks.load(identifier) else {
-            phase = .failed(message: "Bundled pack \(identifier) not found.")
+            host.phase = .failed(message: "Bundled pack \(identifier) not found.")
             return
         }
         wordRules = TermPackIO.merge(pack: pack, into: wordRules)
@@ -88,7 +91,7 @@ extension AppModel {
                 OutputMarker.mark(url)
             } catch {
                 ParolaLog.error(.export, "term pack export failed", [.error: .error(error)])
-                self.exportNotice = .failed(error)
+                self.host?.exportNotice = .failed(error)
             }
         }
     }

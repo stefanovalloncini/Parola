@@ -123,7 +123,7 @@ struct ExportNoticeTests {
         model.phase = .ready
         await picker.queueSaveResponse(unwritable("terms.json"))
 
-        model.presentTermPackExporter()
+        model.ruleLists.presentTermPackExporter()
         await waitUntil { model.exportNotice != nil }
 
         #expect(model.exportNotice?.message.hasPrefix("Export failed:") == true)

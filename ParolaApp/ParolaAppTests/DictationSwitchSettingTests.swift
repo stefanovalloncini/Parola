@@ -6,8 +6,8 @@ import ParolaDictation
 import ParolaTestSupport
 
 @MainActor
-private func makeSwitchModel(_ name: String) -> AppModel {
-    let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(name))
+private func makeSwitchModel(_ name: String, ruleListsStandIns: RuleListsController.StandIns? = nil) -> AppModel {
+    let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(name), ruleListsStandIns: ruleListsStandIns)
     model.settings.dictationPerAppOverridesJSON = "{}"
     model.settings.selectedLanguage = "en"
     return model
@@ -28,11 +28,11 @@ struct DictationSwitchSettingTests {
     @Test("with the word list off for dictation, none of its entries runs on a take; snippets still do, and transcripts keep the list")
     func correctionsOff() async {
         let model = makeSwitchModel("dictation-switch-corrections")
-        model.wordRules = [
+        model.ruleLists.wordRules = [
             FindReplaceRule(find: "teh", replace: "the", wholeWord: true, appliesTo: .dictation),
             FindReplaceRule(find: "cat", replace: "dog", wholeWord: true),
         ]
-        model.snippets = [Snippet(trigger: "sig", replacement: "the end")]
+        model.ruleLists.snippets = [Snippet(trigger: "sig", replacement: "the end")]
 
         let on = await model.dictationPipelineConfiguration().postProcessor.process("teh cat sig")
         model.settings.dictationCorrectionsEnabled = false
@@ -40,9 +40,9 @@ struct DictationSwitchSettingTests {
 
         #expect(on == "the dog the end")
         #expect(off == "teh cat the end")
-        let allEnabled = model.wordRules.allSatisfy(\.enabled)
+        let allEnabled = model.ruleLists.wordRules.allSatisfy(\.enabled)
         #expect(allEnabled)
-        #expect(model.transcriptPostProcessor.findReplaceRules.map(\.find) == ["cat"])
+        #expect(model.ruleLists.transcriptPostProcessor.findReplaceRules.map(\.find) == ["cat"])
     }
 
     @Test("on the Voice style, new line becomes a line break only with spoken punctuation on")
@@ -68,21 +68,20 @@ struct DictationSwitchSettingTests {
 
     @Test("a learned word joins the list for dictation; Undo removes it and the pair is never learned again, nor with the switch off")
     func learnedWordUndo() throws {
-        let model = makeSwitchModel("dictation-switch-learned")
-        model.canAnnounceLearnedWord = { true }
+        let model = makeSwitchModel("dictation-switch-learned", ruleListsStandIns: .init(canAnnounceLearnedWord: { true }))
         #expect(model.settings.learnsFromFixes)
         let pair = LearnedPair(heard: "cubernetes", written: "Kubernetes")
-        let entry = try #require(model.learnFix(pair))
-        #expect(model.wordRules.map(\.id) == [entry.id])
+        let entry = try #require(model.ruleLists.learnFix(pair))
+        #expect(model.ruleLists.wordRules.map(\.id) == [entry.id])
         #expect(entry.source == .learned && entry.appliesTo == .dictation)
 
-        model.undoLearnedWord(entry.id)
-        #expect(model.wordRules.isEmpty)
-        #expect(model.learnFix(pair) == nil)
-        #expect(model.learnFix(LearnedPair(heard: "Cubernetes", written: "kubernetes")) == nil)
+        model.ruleLists.undoLearnedWord(entry.id)
+        #expect(model.ruleLists.wordRules.isEmpty)
+        #expect(model.ruleLists.learnFix(pair) == nil)
+        #expect(model.ruleLists.learnFix(LearnedPair(heard: "Cubernetes", written: "kubernetes")) == nil)
 
         model.settings.learnsFromFixes = false
-        #expect(model.learnFix(LearnedPair(heard: "jon smyth", written: "John Smith")) == nil)
-        #expect(model.wordRules.isEmpty)
+        #expect(model.ruleLists.learnFix(LearnedPair(heard: "jon smyth", written: "John Smith")) == nil)
+        #expect(model.ruleLists.wordRules.isEmpty)
     }
 }

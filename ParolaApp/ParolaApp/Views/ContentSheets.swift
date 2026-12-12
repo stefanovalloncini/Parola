@@ -93,16 +93,16 @@ struct ContentSheetsModifier: ViewModifier {
             } message: { ask in
                 Text(verbatim: Self.retranscribeMessage(for: ask))
             }
-            .alert("Ignore this phrase?", isPresented: Binding(get: { model.ignoredPhraseDraft != nil }, set: { _ in })) {
+            .alert("Ignore this phrase?", isPresented: Binding(get: { model.ruleLists.ignoredPhraseDraft != nil }, set: { _ in })) {
                 TextField("Phrase", text: Binding(
-                    get: { model.ignoredPhraseDraft?.text ?? "" },
-                    set: { model.ignoredPhraseDraft?.text = $0 }
+                    get: { model.ruleLists.ignoredPhraseDraft?.text ?? "" },
+                    set: { model.ruleLists.ignoredPhraseDraft?.text = $0 }
                 ))
                 .axLeaf("IgnorePhrase.TextField.Phrase")
-                Button("Cancel", role: .cancel) { model.cancelIgnoredPhrase() }
+                Button("Cancel", role: .cancel) { model.ruleLists.cancelIgnoredPhrase() }
                     .axLeaf("IgnorePhrase.Button.Cancel")
-                Button("Ignore Phrase") { model.confirmIgnoredPhrase() }
-                    .disabled(model.ignoredPhraseDraft?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+                Button("Ignore Phrase") { model.ruleLists.confirmIgnoredPhrase() }
+                    .disabled(model.ruleLists.ignoredPhraseDraft?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
                     .axLeaf("IgnorePhrase.Button.Confirm")
             } message: {
                 Text("New transcripts will leave out any line that says only this. This transcript stays as it is.")

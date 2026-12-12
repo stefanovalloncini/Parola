@@ -3,7 +3,7 @@ import Foundation
 import ParolaCore
 import ParolaDictation
 
-extension AppModel {
+extension RuleListsController {
     /// Watches the field a typed take went into, so a word the user fixes there joins the word list.
     func watchForFix(after report: DictationTakeReport) {
         guard settings.learnsFromFixes, report.outcome == .inserted, report.edit == nil, !report.finalText.isEmpty,

@@ -2,7 +2,7 @@ import Foundation
 import ParolaCore
 import ParolaDictation
 
-extension AppModel {
+extension RuleListsController {
     static let wordRulesMigratedKey = "didMoveToWordList"
 
     /// The entries file and meeting transcripts run, in list order.

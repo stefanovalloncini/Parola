@@ -18,8 +18,8 @@ struct SuggestedIgnoredPhrasesAppTests {
     @Test("a new install is seeded with the suggested phrases, enabled")
     func seedsWhenKeyAbsent() {
         let model = makeModel(temporaryDefaults())
-        #expect(model.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
-        #expect(model.ignoredSegmentRules.allSatisfy { $0.enabled })
+        #expect(model.ruleLists.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
+        #expect(model.ruleLists.ignoredSegmentRules.allSatisfy { $0.enabled })
     }
 
     @Test("the seeded list is saved, so the next launch reads it back")
@@ -27,7 +27,7 @@ struct SuggestedIgnoredPhrasesAppTests {
         let defaults = temporaryDefaults()
         let first = makeModel(defaults)
         let second = makeModel(defaults)
-        #expect(second.ignoredSegmentRules == first.ignoredSegmentRules)
+        #expect(second.ruleLists.ignoredSegmentRules == first.ruleLists.ignoredSegmentRules)
     }
 
     @Test("an empty saved list is left empty")
@@ -35,7 +35,7 @@ struct SuggestedIgnoredPhrasesAppTests {
         let defaults = temporaryDefaults()
         defaults.set(try encoded([]), forKey: "ignoredSegmentRules")
         let model = makeModel(defaults)
-        #expect(model.ignoredSegmentRules.isEmpty)
+        #expect(model.ruleLists.ignoredSegmentRules.isEmpty)
     }
 
     @Test("add-suggested fills the gaps, skips duplicates and reports the count")
@@ -47,40 +47,40 @@ struct SuggestedIgnoredPhrasesAppTests {
         ]), forKey: "ignoredSegmentRules")
         let model = makeModel(defaults)
 
-        let added = model.addSuggestedIgnoredPhrases()
+        let added = model.ruleLists.addSuggestedIgnoredPhrases()
 
         #expect(added == SuggestedIgnoredPhrases.defaults.count - 1)
-        #expect(model.ignoredSegmentRules.count == 2 + added)
-        #expect(model.ignoredSegmentRules.prefix(2).map(\.pattern) == ["thanks for watching", "uh"])
-        #expect(model.addSuggestedIgnoredPhrases() == 0)
+        #expect(model.ruleLists.ignoredSegmentRules.count == 2 + added)
+        #expect(model.ruleLists.ignoredSegmentRules.prefix(2).map(\.pattern) == ["thanks for watching", "uh"])
+        #expect(model.ruleLists.addSuggestedIgnoredPhrases() == 0)
     }
 
     @Test("a pane reset brings the suggested list back")
     func paneResetRestoresList() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "mine")]
+        model.ruleLists.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "mine")]
 
         for key in SettingsPaneScope.ignoredSegments.resetKeys(features: .all) {
             defaults.removeObject(forKey: key)
         }
-        model.loadIgnoredSegmentRules()
+        model.ruleLists.loadIgnoredSegmentRules()
 
-        #expect(model.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
+        #expect(model.ruleLists.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
     }
 
     @Test("reset-all clears the key, so the next load seeds the list again")
     func resetAllRestoresList() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.ignoredSegmentRules = []
+        model.ruleLists.ignoredSegmentRules = []
 
         for key in SettingsPaneScope.allCases.flatMap(\.defaultsKeys) {
             defaults.removeObject(forKey: key)
         }
-        model.loadIgnoredSegmentRules()
+        model.ruleLists.loadIgnoredSegmentRules()
 
-        #expect(model.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
+        #expect(model.ruleLists.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
     }
 
     @Test("importing settings keeps exactly the rules in the file")
@@ -91,13 +91,13 @@ struct SuggestedIgnoredPhrasesAppTests {
         let envelope: [String: Any] = ["__type": "data", "value": try encoded(fileRules).base64EncodedString()]
 
         SettingsExportService.apply(["ignoredSegmentRules": envelope], defaults: defaults)
-        model.loadIgnoredSegmentRules()
-        #expect(model.ignoredSegmentRules == fileRules)
+        model.ruleLists.loadIgnoredSegmentRules()
+        #expect(model.ruleLists.ignoredSegmentRules == fileRules)
 
         let emptyEnvelope: [String: Any] = ["__type": "data", "value": try encoded([]).base64EncodedString()]
         SettingsExportService.apply(["ignoredSegmentRules": emptyEnvelope], defaults: defaults)
-        model.loadIgnoredSegmentRules()
-        #expect(model.ignoredSegmentRules.isEmpty)
+        model.ruleLists.loadIgnoredSegmentRules()
+        #expect(model.ruleLists.ignoredSegmentRules.isEmpty)
     }
 
     @Test("a transcript loses the invented lines and keeps real speech")
@@ -106,7 +106,7 @@ struct SuggestedIgnoredPhrasesAppTests {
         let segments = ["Hello there", "Thanks for watching!", "[Music]", "Thank you."].enumerated().map {
             TranscriptSegment(id: $0.offset, start: Double($0.offset), end: Double($0.offset) + 1, text: $0.element)
         }
-        let out = model.postProcess(Transcript(segments: segments, language: "en", modelName: "tiny"))
+        let out = model.ruleLists.postProcess(Transcript(segments: segments, language: "en", modelName: "tiny"))
         #expect(out.segments.map(\.text) == ["Hello there", "Thank you."])
     }
 
@@ -117,12 +117,12 @@ struct SuggestedIgnoredPhrasesAppTests {
         DefaultsStore.current = defaults
         defer { DefaultsStore.current = previous }
         let model = makeModel(defaults)
-        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "mine")]
+        model.ruleLists.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "mine")]
 
         SettingsResetService.reset(scope: .ignoredSegments)
         model.reloadSettings()
 
-        #expect(model.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
+        #expect(model.ruleLists.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
     }
 
     @Test("importing a subtitle file keeps its tags with the suggested rules on")
@@ -151,7 +151,7 @@ struct SuggestedIgnoredPhrasesAppTests {
         let url = scratch.appendingPathComponent("tags.srt")
         try Data(srt.utf8).write(to: url)
         let model = makeModel(temporaryDefaults())
-        #expect(model.ignoredSegmentRules.count == SuggestedIgnoredPhrases.defaults.count)
+        #expect(model.ruleLists.ignoredSegmentRules.count == SuggestedIgnoredPhrases.defaults.count)
 
         model.importSubtitle(fileURL: url)
 

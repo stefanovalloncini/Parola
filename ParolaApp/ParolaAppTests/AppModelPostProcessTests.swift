@@ -31,9 +31,9 @@ struct AppModelPostProcessTests {
     func savedRulesReadBackThroughCore() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "Thanks for watching")]
-        model.saveIgnoredSegmentRules()
-        model.wordRules = [
+        model.ruleLists.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "Thanks for watching")]
+        model.ruleLists.saveIgnoredSegmentRules()
+        model.ruleLists.wordRules = [
             FindReplaceRule(find: "parola", replace: "Parola"),
             FindReplaceRule(find: "q three", replace: "Q3", appliesTo: .dictation),
         ]
@@ -41,21 +41,21 @@ struct AppModelPostProcessTests {
 
         let processor = TranscriptRules.postProcessor(from: defaults)
 
-        #expect(processor.ignoredRules == model.ignoredSegmentRules)
-        #expect(processor.findReplaceRules == model.transcriptWordRules)
+        #expect(processor.ignoredRules == model.ruleLists.ignoredSegmentRules)
+        #expect(processor.findReplaceRules == model.ruleLists.transcriptWordRules)
         #expect(processor.findReplaceRules.map(\.find) == ["parola"])
         #expect(processor.removesHesitations)
         let reloaded = makeModel(defaults)
-        #expect(reloaded.ignoredSegmentRules == model.ignoredSegmentRules)
-        #expect(reloaded.wordRules == model.wordRules)
+        #expect(reloaded.ruleLists.ignoredSegmentRules == model.ruleLists.ignoredSegmentRules)
+        #expect(reloaded.ruleLists.wordRules == model.ruleLists.wordRules)
     }
 
     @Test("postProcess drops segments that exactly match an ignored pattern")
     func dropsIgnoredSegments() {
         let model = makeModel()
-        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "uh")]
+        model.ruleLists.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "uh")]
 
-        let out = model.postProcess(Self.transcript(["Uh", "real content", " uh "]))
+        let out = model.ruleLists.postProcess(Self.transcript(["Uh", "real content", " uh "]))
 
         #expect(out.segments.map(\.text) == ["real content"])
     }
@@ -63,9 +63,9 @@ struct AppModelPostProcessTests {
     @Test("postProcess keeps a disabled ignore rule from filtering")
     func disabledIgnoreRuleNoOp() {
         let model = makeModel()
-        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "uh", enabled: false)]
+        model.ruleLists.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "uh", enabled: false)]
 
-        let out = model.postProcess(Self.transcript(["uh", "content"]))
+        let out = model.ruleLists.postProcess(Self.transcript(["uh", "content"]))
 
         #expect(out.segments.count == 2)
     }
@@ -73,9 +73,9 @@ struct AppModelPostProcessTests {
     @Test("postProcess applies find/replace to surviving segments")
     func appliesFindReplace() {
         let model = makeModel()
-        model.wordRules = [FindReplaceRule(find: "color", replace: "colour")]
+        model.ruleLists.wordRules = [FindReplaceRule(find: "color", replace: "colour")]
 
-        let out = model.postProcess(Self.transcript(["the color is bright", "no match here"]))
+        let out = model.ruleLists.postProcess(Self.transcript(["the color is bright", "no match here"]))
 
         #expect(out.segments[0].text == "the colour is bright")
         #expect(out.segments[1].text == "no match here")
@@ -84,10 +84,10 @@ struct AppModelPostProcessTests {
     @Test("postProcess filters first, then rewrites the remaining text")
     func filtersThenRewrites() {
         let model = makeModel()
-        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "noise")]
-        model.wordRules = [FindReplaceRule(find: "teh", replace: "the")]
+        model.ruleLists.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "noise")]
+        model.ruleLists.wordRules = [FindReplaceRule(find: "teh", replace: "the")]
 
-        let out = model.postProcess(Self.transcript(["noise", "teh end"]))
+        let out = model.ruleLists.postProcess(Self.transcript(["noise", "teh end"]))
 
         #expect(out.segments.map(\.text) == ["the end"])
     }
@@ -95,11 +95,11 @@ struct AppModelPostProcessTests {
     @Test("postProcess leaves the transcript untouched when no rules are set")
     func noRulesIsIdentity() {
         let model = makeModel()
-        model.ignoredSegmentRules = []
-        model.wordRules = []
+        model.ruleLists.ignoredSegmentRules = []
+        model.ruleLists.wordRules = []
         let input = Self.transcript(["one", "two", "three"])
 
-        let out = model.postProcess(input)
+        let out = model.ruleLists.postProcess(input)
 
         #expect(out.segments == input.segments)
         #expect(out.language == input.language)
@@ -109,9 +109,9 @@ struct AppModelPostProcessTests {
     @Test("case-sensitive find/replace only matches the exact casing")
     func caseSensitiveFindReplace() {
         let model = makeModel()
-        model.wordRules = [FindReplaceRule(find: "ios", replace: "iOS", caseSensitive: true)]
+        model.ruleLists.wordRules = [FindReplaceRule(find: "ios", replace: "iOS", caseSensitive: true)]
 
-        let out = model.postProcess(Self.transcript(["ios and IOS"]))
+        let out = model.ruleLists.postProcess(Self.transcript(["ios and IOS"]))
 
         #expect(out.segments[0].text == "iOS and IOS")
     }
@@ -120,65 +120,65 @@ struct AppModelPostProcessTests {
     func ignoredRulesRoundTrip() {
         let defaults = temporaryDefaults()
         let first = makeModel(defaults)
-        first.ignoredSegmentRules = [
+        first.ruleLists.ignoredSegmentRules = [
             IgnoredSegmentRule(pattern: "um"),
             IgnoredSegmentRule(pattern: "[music]", enabled: false),
         ]
 
         let reloaded = makeModel(defaults)
 
-        #expect(reloaded.ignoredSegmentRules.map(\.pattern) == ["um", "[music]"])
-        #expect(reloaded.ignoredSegmentRules.last?.enabled == false)
+        #expect(reloaded.ruleLists.ignoredSegmentRules.map(\.pattern) == ["um", "[music]"])
+        #expect(reloaded.ruleLists.ignoredSegmentRules.last?.enabled == false)
     }
 
     @Test("a fresh model reloads the find/replace rules a prior model saved")
     func findReplaceRulesRoundTrip() {
         let defaults = temporaryDefaults()
         let first = makeModel(defaults)
-        first.wordRules = [
+        first.ruleLists.wordRules = [
             FindReplaceRule(find: "gmt", replace: "GMT"),
             FindReplaceRule(find: #"\d+"#, replace: "N", regex: true),
         ]
 
         let reloaded = makeModel(defaults)
 
-        #expect(reloaded.wordRules.map(\.find) == ["gmt", #"\d+"#])
-        #expect(reloaded.wordRules.last?.regex == true)
+        #expect(reloaded.ruleLists.wordRules.map(\.find) == ["gmt", #"\d+"#])
+        #expect(reloaded.ruleLists.wordRules.last?.regex == true)
     }
 
     @Test("reloading restores the suggested ignore rules once the defaults key is gone")
     func ignoredRulesResetWhenKeyAbsent() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "secret")]
+        model.ruleLists.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "secret")]
 
         defaults.removeObject(forKey: "ignoredSegmentRules")
-        model.loadIgnoredSegmentRules()
+        model.ruleLists.loadIgnoredSegmentRules()
 
-        #expect(model.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
+        #expect(model.ruleLists.ignoredSegmentRules.map(\.pattern) == SuggestedIgnoredPhrases.defaults)
     }
 
     @Test("reloading clears the in-memory word list once the defaults key is gone")
     func findReplaceRulesResetWhenKeyAbsent() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.wordRules = [FindReplaceRule(find: "color", replace: "colour")]
+        model.ruleLists.wordRules = [FindReplaceRule(find: "color", replace: "colour")]
 
         defaults.removeObject(forKey: "wordRules")
-        model.loadWordRules()
+        model.ruleLists.loadWordRules()
 
-        #expect(model.wordRules.isEmpty)
+        #expect(model.ruleLists.wordRules.isEmpty)
     }
 
     @Test("user rules run before the Italian orthography pass")
     func rulesRunBeforeOrthography() async {
         let model = makeModel()
-        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "noise")]
-        model.wordRules = [FindReplaceRule(find: "perchè", replace: "per quale motivo")]
+        model.ruleLists.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "noise")]
+        model.ruleLists.wordRules = [FindReplaceRule(find: "perchè", replace: "per quale motivo")]
         var input = Self.transcript(["noise", "perchè no", "un pò"])
         input.language = "it"
 
-        let synchronous = model.postProcess(input)
+        let synchronous = model.ruleLists.postProcess(input)
         let detached = await model.postProcessDetached(input)
 
         #expect(synchronous.segments.map(\.text) == ["per quale motivo no", "un po'"])
@@ -192,7 +192,7 @@ struct StageLiveTextRulesTests {
 
     private func makeModel() -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("livetidy"))
-        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "see you at the stand"), IgnoredSegmentRule(pattern: "[Music]")]
+        model.ruleLists.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "see you at the stand"), IgnoredSegmentRule(pattern: "[Music]")]
         model.beginLiveText()
         return model
     }
@@ -209,7 +209,7 @@ struct StageLiveTextRulesTests {
         let finished = TranscriptCleanup.apply(to: Transcript(
             segments: raw.enumerated().map { TranscriptSegment(id: $0, start: 0, end: 1, text: $1) }, language: "en", modelName: ""
         ))
-        #expect(model.postProcess(finished).segments.map(\.text) == model.liveSegments.map(\.text))
+        #expect(model.ruleLists.postProcess(finished).segments.map(\.text) == model.liveSegments.map(\.text))
     }
 
     @Test("a partial the rules would drop whole is hidden, and a normal one shows")

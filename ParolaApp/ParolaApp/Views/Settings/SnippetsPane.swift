@@ -12,7 +12,7 @@ struct SnippetsPane: View {
         let visible = visibleSnippets
         return SettingsForm {
             Section {
-                if model.snippets.isEmpty {
+                if model.ruleLists.snippets.isEmpty {
                     InlineEmptyText("No snippets yet")
                 } else if visible.isEmpty {
                     InlineEmptyText("No snippets match.")
@@ -31,14 +31,14 @@ struct SnippetsPane: View {
                     canRemove: visible.contains { $0.id == selection },
                     onAdd: add, onRemove: removeSelected
                 ) {
-                    Button("Import…") { Task { await model.importSnippetsFromFile() } }
+                    Button("Import…") { Task { await model.ruleLists.importSnippetsFromFile() } }
                         .axLeaf("Snippets.MenuItem.Import")
-                    Button("Export…") { Task { await model.exportSnippetsToFile() } }
-                        .disabled(model.snippets.isEmpty)
+                    Button("Export…") { Task { await model.ruleLists.exportSnippetsToFile() } }
+                        .disabled(model.ruleLists.snippets.isEmpty)
                         .axLeaf("Snippets.MenuItem.Export")
                 }
             } header: {
-                if query.showsToolbar(ruleCount: model.snippets.count) {
+                if query.showsToolbar(ruleCount: model.ruleLists.snippets.count) {
                     RuleListToolbar(query: $query, placeholder: "Search snippets…", leafPrefix: "Snippets")
                 }
             } footer: {
@@ -57,7 +57,7 @@ struct SnippetsPane: View {
     private func add() {
         query.showNewRule()
         let snippet = Snippet(trigger: "", replacement: "")
-        model.snippets.append(snippet)
+        model.ruleLists.snippets.append(snippet)
         selection = snippet.id
     }
 
@@ -67,23 +67,23 @@ struct SnippetsPane: View {
     }
 
     private func remove(_ id: Snippet.ID) {
-        model.removeRule(id, from: \.snippets, undoManager: undoManager, actionName: String(localized: "Remove Snippet"))
+        model.ruleLists.removeRule(id, from: \.snippets, undoManager: undoManager, actionName: String(localized: "Remove Snippet"))
         if selection == id { selection = nil }
     }
 
     private var visibleSnippets: [Snippet] {
-        query.arrange(model.snippets, fields: { [$0.trigger, $0.replacement] }, isEnabled: SnippetRow.isEffectivelyEnabled)
+        query.arrange(model.ruleLists.snippets, fields: { [$0.trigger, $0.replacement] }, isEnabled: SnippetRow.isEffectivelyEnabled)
     }
 
     // Resolved by id on every access: an index captured at render time can go stale
     // when a row is deleted before a pending write lands.
     private func binding(for id: Snippet.ID) -> Binding<Snippet>? {
-        guard let current = model.snippets.first(where: { $0.id == id }) else { return nil }
+        guard let current = model.ruleLists.snippets.first(where: { $0.id == id }) else { return nil }
         return Binding(
-            get: { model.snippets.first(where: { $0.id == id }) ?? current },
+            get: { model.ruleLists.snippets.first(where: { $0.id == id }) ?? current },
             set: { newValue in
-                guard let idx = model.snippets.firstIndex(where: { $0.id == id }) else { return }
-                model.snippets[idx] = newValue
+                guard let idx = model.ruleLists.snippets.firstIndex(where: { $0.id == id }) else { return }
+                model.ruleLists.snippets[idx] = newValue
             }
         )
     }

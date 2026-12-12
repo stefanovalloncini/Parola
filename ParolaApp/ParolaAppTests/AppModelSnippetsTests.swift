@@ -16,12 +16,12 @@ struct AppModelSnippetsTests {
     @Test("setting snippets persists them under the snippets key")
     func snippetsPersistOnSet() {
         let model = makeModel()
-        model.snippets = [
+        model.ruleLists.snippets = [
             Snippet(trigger: "brb", replacement: "be right back"),
             Snippet(trigger: "omw", replacement: "on my way"),
         ]
 
-        let stored = model.defaults.readJSON([Snippet].self, forKey: AppModel.snippetsDefaultsKey)
+        let stored = model.defaults.readJSON([Snippet].self, forKey: RuleListsController.snippetsDefaultsKey)
         #expect(stored?.map(\.trigger) == ["brb", "omw"])
     }
 
@@ -29,21 +29,21 @@ struct AppModelSnippetsTests {
     func snippetsRoundTrip() {
         let defaults = temporaryDefaults()
         let first = makeModel(defaults)
-        first.snippets = [Snippet(trigger: "sig", replacement: "Best,\nStefano")]
+        first.ruleLists.snippets = [Snippet(trigger: "sig", replacement: "Best,\nStefano")]
 
         let reloaded = makeModel(defaults)
 
-        #expect(reloaded.snippets.count == 1)
-        #expect(reloaded.snippets.first?.trigger == "sig")
-        #expect(reloaded.snippets.first?.replacement == "Best,\nStefano")
+        #expect(reloaded.ruleLists.snippets.count == 1)
+        #expect(reloaded.ruleLists.snippets.first?.trigger == "sig")
+        #expect(reloaded.ruleLists.snippets.first?.replacement == "Best,\nStefano")
     }
 
     @Test("makeSnippetExpander expands an enabled, immediate trigger")
     func expanderExpandsImmediate() async {
         let model = makeModel()
-        model.snippets = [Snippet(trigger: "ty", replacement: "thank you")]
+        model.ruleLists.snippets = [Snippet(trigger: "ty", replacement: "thank you")]
 
-        let expander = model.makeSnippetExpander()
+        let expander = model.ruleLists.makeSnippetExpander()
         let output = await expander.process("ty for the help")
 
         #expect(output == "thank you for the help")
@@ -52,9 +52,9 @@ struct AppModelSnippetsTests {
     @Test("makeSnippetExpander skips disabled snippets")
     func expanderSkipsDisabled() async {
         let model = makeModel()
-        model.snippets = [Snippet(trigger: "ty", replacement: "thank you", enabled: false)]
+        model.ruleLists.snippets = [Snippet(trigger: "ty", replacement: "thank you", enabled: false)]
 
-        let output = await model.makeSnippetExpander().process("ty")
+        let output = await model.ruleLists.makeSnippetExpander().process("ty")
 
         #expect(output == "ty")
     }
@@ -70,25 +70,25 @@ struct AppModelSnippetsTests {
         defaults.set(ruleData, forKey: SettingKey.findReplaceRules.rawValue)
 
         let first = makeModel(defaults)
-        #expect(first.wordRules.map(\.find) == ["macos", "teh"])
-        #expect(first.wordRules.map(\.appliesTo) == [.dictation, .both])
-        #expect(first.wordRules.first?.caseSensitive == true)
+        #expect(first.ruleLists.wordRules.map(\.find) == ["macos", "teh"])
+        #expect(first.ruleLists.wordRules.map(\.appliesTo) == [.dictation, .both])
+        #expect(first.ruleLists.wordRules.first?.caseSensitive == true)
         #expect(defaults.data(forKey: SettingKey.correctionRules.rawValue) == correctionData)
         #expect(defaults.data(forKey: SettingKey.findReplaceRules.rawValue) == ruleData)
 
-        first.wordRules.removeFirst()
+        first.ruleLists.wordRules.removeFirst()
         let second = makeModel(defaults)
-        #expect(second.wordRules.map(\.find) == ["teh"], "a removed correction came back from the old list")
+        #expect(second.ruleLists.wordRules.map(\.find) == ["teh"], "a removed correction came back from the old list")
     }
 
     @Test("a backup from before the word list brings its rules in, next to the entries already there")
     func olderBackupJoinsTheList() throws {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.wordRules = [FindReplaceRule(find: "kept", replace: "Kept")]
+        model.ruleLists.wordRules = [FindReplaceRule(find: "kept", replace: "Kept")]
         let old = [CorrectionRule(from: "q three", to: "Q3")]
         SettingsExportService.apply(["correctionRules": ["__type": "data", "value": try JSONEncoder().encode(old).base64EncodedString()]], defaults: defaults)
         model.reloadSettings()
-        #expect(model.wordRules.map(\.find) == ["kept", "q three"])
+        #expect(model.ruleLists.wordRules.map(\.find) == ["kept", "q three"])
     }
 }

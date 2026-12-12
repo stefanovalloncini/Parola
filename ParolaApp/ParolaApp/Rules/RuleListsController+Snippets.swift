@@ -3,7 +3,7 @@ import AppKit
 import ParolaCore
 import ParolaDictation
 
-extension AppModel {
+extension RuleListsController {
 
     static let snippetsDefaultsKey = SettingKey.snippets.rawValue
 
@@ -16,6 +16,7 @@ extension AppModel {
     }
 
     func exportSnippetsToFile() async {
+        guard let host else { return }
         guard let url = await filePicker.chooseSaveDestination(suggestedName: "parola-snippets.json", allowedTypes: [.json]) else { return }
         let items = snippets
         do {
@@ -26,11 +27,12 @@ extension AppModel {
             }
         } catch {
             ParolaLog.error(.export, "snippets export failed", [.error: .error(error)])
-            exportNotice = .failed(error)
+            host.exportNotice = .failed(error)
         }
     }
 
     func importSnippetsFromFile() async {
+        guard let host else { return }
         guard let url = await filePicker.chooseInputFiles(allowedTypes: [.json], allowsMultiple: false).first else { return }
         do {
             let imported = try await OffMain.io {
@@ -39,7 +41,7 @@ extension AppModel {
             let existing = Set(snippets.map { $0.trigger.lowercased() })
             snippets += imported.filter { !existing.contains($0.trigger.lowercased()) }
         } catch {
-            phase = .failed(message: String(localized: "Import failed: \(FailureText.message(for: error))"))
+            host.phase = .failed(message: String(localized: "Import failed: \(FailureText.message(for: error))"))
         }
     }
 

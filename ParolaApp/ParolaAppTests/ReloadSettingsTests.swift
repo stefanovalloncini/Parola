@@ -281,12 +281,12 @@ struct ReloadSettingsTests {
     func snippetsResetWhenKeyAbsent() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.snippets = [Snippet(trigger: "omw", replacement: "on my way")]
+        model.ruleLists.snippets = [Snippet(trigger: "omw", replacement: "on my way")]
 
-        defaults.removeObject(forKey: AppModel.snippetsDefaultsKey)
-        model.loadSnippets()
+        defaults.removeObject(forKey: RuleListsController.snippetsDefaultsKey)
+        model.ruleLists.loadSnippets()
 
-        #expect(model.snippets.isEmpty)
+        #expect(model.ruleLists.snippets.isEmpty)
     }
 
     @Test("reloading clears in-memory auto-export rules once the defaults key is gone")

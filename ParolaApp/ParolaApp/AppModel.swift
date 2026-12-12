@@ -604,11 +604,6 @@ final class AppModel {
     /// Read when a take starts. Only a launch that owns the dictation hotkey reaches the real input source; test mode reads `--test-keyboard-language`.
     @ObservationIgnored var keyboardLanguageReader: @MainActor () -> String? = { nil }
     @ObservationIgnored var fieldTextSource: any DictationContextSource = MacContextSource()
-    /// The field a take went into, watched for a hand fix; nil leaves fixes unwatched, as in tests and the sandbox.
-    @ObservationIgnored var fixWatchField: (@Sendable (Int32) -> any FixWatchField)?
-    @ObservationIgnored var fixWatch: Task<Void, Never>?
-    @ObservationIgnored var spellingKnows: @MainActor (String, String?) -> Bool = { SpellingCheck.knows($0, language: $1) }
-    @ObservationIgnored lazy var canAnnounceLearnedWord: @MainActor () -> Bool = { [weak self] in self?.dictationController.canShowLearned ?? false }
     /// Reads what the app with this process has selected, for an edit by voice.
     @ObservationIgnored var editSelectionReader: @Sendable (Int32?) async -> EditSelection = { await EditSelectionReader(targetProcessID: $0).read() }
     /// What Accessibility says is selected now, asked again just before an edit's text goes in.
@@ -1001,30 +996,6 @@ final class AppModel {
     var exportSheetSpec: ExportSpec = .standard(for: .txt)
     @ObservationIgnored var hasChosenExportSpec = false
 
-    // MARK: - Post-process rules
-
-    var ignoredSegmentRules: [IgnoredSegmentRule] = [] {
-        didSet { saveIgnoredSegmentRules() }
-    }
-    var ignoredPhraseDraft: IgnoredPhraseDraft?
-
-    /// The word list: corrections for dictation and find and replace rules for transcripts, in the order they run.
-    var wordRules: [FindReplaceRule] = [] {
-        didSet { saveWordRules() }
-    }
-    @ObservationIgnored lazy var wordRuleHits = WordRuleHits { [weak self] in
-        Task { @MainActor in self?.scheduleWordRuleHitsSave() }
-    }
-    @ObservationIgnored var wordRuleHitsSave: Task<Void, Never>?
-
-    var pendingRuleImport: PendingRuleImport?
-
-    var snippets: [Snippet] = [] {
-        didSet {
-            saveSnippets()
-        }
-    }
-
     // MARK: - People (speakers)
 
     @ObservationIgnored let peopleStore: PeopleStore
@@ -1215,7 +1186,7 @@ final class AppModel {
                 guard let self else { return TranscriptionOptions() }
                 return makeOptions(task: .transcribe, model: liveTextModel, language: settings.selectedLanguage)
             }
-            liveCaptions?.postProcessorProvider = { [weak self] in self?.transcriptPostProcessor ?? .orthographyOnly }
+            liveCaptions?.postProcessorProvider = { [weak self] in self?.ruleLists.transcriptPostProcessor ?? .orthographyOnly }
             liveCaptions?.unavailableReason = { [weak self] in self?.liveCaptionsUnavailableReason }
             liveCaptions?.translatorProvider = { [weak self] source, target in
                 await self?.captionTranslator(source: source, target: target)
@@ -1312,7 +1283,7 @@ final class AppModel {
         case .readAloudRate:
             readAloud.setSpeed(settings.readAloudRate)
         case .learnsFromFixes:
-            if !settings.learnsFromFixes { stopFixWatch() }
+            if !settings.learnsFromFixes { ruleLists.stopFixWatch() }
         case .voiceRecognitionEnabled:
             voiceRecognitionSwitched()
         case .sparkleAutomatic:
@@ -1405,9 +1376,9 @@ final class AppModel {
         loadAIServices()
         delivery.loadDestinations()
         loadExportPresets()
-        loadIgnoredSegmentRules()
-        loadWordRules()
-        loadSnippets()
+        ruleLists.loadIgnoredSegmentRules()
+        ruleLists.loadWordRules()
+        ruleLists.loadSnippets()
         shortcuts.reload()
         isReloadingSettings = false
         Task { await liveCaptions?.setSource(chosenCaptionSource()) }
@@ -2159,6 +2130,7 @@ final class AppModel {
     @ObservationIgnored let audioRemoval: AudioRemovalController
     @ObservationIgnored let burn: BurnController
     @ObservationIgnored let delivery: DeliveryController
+    @ObservationIgnored let ruleLists: RuleListsController
     /// Test seam: runs before a landing's library add, and a throw fails the save.
     @ObservationIgnored var beforeLandingSave: (@Sendable () async throws -> Void)?
     @ObservationIgnored let fileReadDeadline: Duration
@@ -2681,6 +2653,7 @@ final class AppModel {
         self.audioRemoval = AudioRemovalController.make(for: bootstrap, library: library, settings: settings, defaults: defaults)
         self.burn = BurnController.make(for: bootstrap, settings: settings)
         self.delivery = DeliveryController.make(for: bootstrap, library: library, features: resolvedFeatures, defaults: defaults)
+        self.ruleLists = RuleListsController.make(for: bootstrap, settings: settings, defaults: defaults, dictationController: dictationController)
         self.dictationHistory = DictationHistoryModel(store: Self.dictationHistoryStore(for: bootstrap))
         self.dictationAudio = DictationAudioPlayer(makeClip: DictationAudioPlayer.clipMaker(for: bootstrap))
         self.capturePermissions = SystemCapturePermissions.forLaunch(sideEffects: bootstrap.sideEffects)
@@ -2713,13 +2686,13 @@ final class AppModel {
             self.keyboardLanguageReader = { keyboardLanguage }
         } else if bootstrap.sideEffects.contains(.dictationHotkey) {
             self.keyboardLanguageReader = { KeyboardLanguage.current() }
-            self.fixWatchField = { FocusedFixField(processID: $0) }
         }
         Self.keepF5DictationKey(in: defaults)
         settings.reportChanges { [weak self] in self?.settingChanged($0) }
         audioRemoval.connect(to: self)
         burn.connect(to: self)
         delivery.connect(to: self)
+        ruleLists.connect(to: self)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.
@@ -2738,9 +2711,9 @@ final class AppModel {
             delivery.observeVolumeMounts()
         }
         loadExportPresets()
-        loadIgnoredSegmentRules()
-        loadWordRules()
-        loadSnippets()
+        ruleLists.loadIgnoredSegmentRules()
+        ruleLists.loadWordRules()
+        ruleLists.loadSnippets()
         refreshModelList()
         Task {
             await refreshPeople()
@@ -2851,7 +2824,8 @@ final class AppModel {
         features: Set<ParolaFeature>? = nil,
         apiKeyStore: (any APIKeyStore)? = nil,
         linkToolsStandIns: LinkToolsController.StandIns? = nil,
-        burnStandIns: BurnController.StandIns? = nil
+        burnStandIns: BurnController.StandIns? = nil,
+        ruleListsStandIns: RuleListsController.StandIns? = nil
     ) {
         let sideEffects: Set<BootstrapSideEffect> = skipBootstrap ? [] : BootstrapSideEffect.all
         let bootstrap = AppBootstrap(
@@ -2868,7 +2842,8 @@ final class AppModel {
                 ? LinkToolsFolder(root: URL.temporaryDirectory.appending(path: "parola-tools-\(UUID().uuidString)", directoryHint: .isDirectory))
                 : .standard,
             linkToolsStandIns: linkToolsStandIns,
-            burnStandIns: burnStandIns
+            burnStandIns: burnStandIns,
+            ruleListsStandIns: ruleListsStandIns
         )
         self.init(bootstrap: bootstrap)
     }
@@ -3290,7 +3265,7 @@ final class AppModel {
             phase = .failed(message: "No subtitles found in \(fileURL.lastPathComponent).")
             return
         }
-        let processed = TranscriptPostProcessor(ignoredRules: [], findReplaceRules: transcriptWordRules, hits: wordRuleHits).apply(imported)
+        let processed = TranscriptPostProcessor(ignoredRules: [], findReplaceRules: ruleLists.transcriptWordRules, hits: ruleLists.wordRuleHits).apply(imported)
         let landing = Self.landingSignposter.beginInterval("install")
         defer { Self.landingSignposter.endInterval("install", landing) }
         clearDerivedArtifacts()
@@ -5271,7 +5246,7 @@ final class AppModel {
     /// Starts a live take's text: empty, with the ignore rules as they stand now. Find and Replace waits for the finished take, which runs it once.
     func beginLiveText() {
         liveSegments = []
-        liveLineTidier = LiveLineTidier(language: settings.selectedLanguage, postProcessor: TranscriptPostProcessor(ignoredRules: ignoredSegmentRules))
+        liveLineTidier = LiveLineTidier(language: settings.selectedLanguage, postProcessor: TranscriptPostProcessor(ignoredRules: ruleLists.ignoredSegmentRules))
         livePartialText = ""
     }
 

@@ -13,7 +13,7 @@ struct WordsPane: View {
     @State private var addedNotice: (count: Int, total: Int)?
 
     var body: some View {
-        let visible = query.arrange(model.wordRules)
+        let visible = query.arrange(model.ruleLists.wordRules)
         @Bindable var settings = model.settings
         return SettingsForm {
             if model.features.isEnabled(.dictation) {
@@ -35,7 +35,7 @@ struct WordsPane: View {
                     Button("Paste a List…") { pastedList = .fromClipboard() }
                         .help("Add several words at once, one per line.")
                         .axLeaf("Words.Button.PasteList")
-                    if let addedNotice, addedNotice.total == model.wordRules.count {
+                    if let addedNotice, addedNotice.total == model.ruleLists.wordRules.count {
                         Text("Words added: \(addedNotice.count)")
                             .foregroundStyle(.secondary)
                             .axLeaf("Words.Text.AddedCount")
@@ -43,7 +43,7 @@ struct WordsPane: View {
                 }
             }
             Section {
-                if model.wordRules.isEmpty {
+                if model.ruleLists.wordRules.isEmpty {
                     InlineEmptyText("No words yet")
                 } else if visible.isEmpty {
                     InlineEmptyText("No words match.")
@@ -52,7 +52,7 @@ struct WordsPane: View {
                     RuleListRows(
                         visible, selection: $selection, leaf: "Words.Row", label: { "\($0.find) → \($0.replace)" },
                         removeLabel: "Remove Word", onRemove: remove,
-                        onMove: query.narrowsTheList ? nil : { model.moveWordRules(fromOffsets: $0, toOffset: $1) }
+                        onMove: query.narrowsTheList ? nil : { model.ruleLists.moveWordRules(fromOffsets: $0, toOffset: $1) }
                     ) { rule in
                         if let binding = binding(for: rule.id) {
                             WordRuleRow(rule: binding)
@@ -65,21 +65,21 @@ struct WordsPane: View {
                     onAdd: add, onRemove: removeSelected
                 ) {
                     Menu("Import Pack") {
-                        Button("Tech Terms (English)") { model.importBundledTermPack(named: "tech-terms-en") }
+                        Button("Tech Terms (English)") { model.ruleLists.importBundledTermPack(named: "tech-terms-en") }
                             .axLeaf("Words.MenuItem.PackTechTermsEn")
-                        Button("Termini tecnici (Italiano)") { model.importBundledTermPack(named: "tech-terms-it") }
+                        Button("Termini tecnici (Italiano)") { model.ruleLists.importBundledTermPack(named: "tech-terms-it") }
                             .axLeaf("Words.MenuItem.PackTechTermsIt")
                         Divider()
-                        Button("Import from File…") { model.presentTermPackImporter() }
+                        Button("Import from File…") { model.ruleLists.presentTermPackImporter() }
                             .axLeaf("Words.MenuItem.ImportFromFile")
                     }
                     .axLeaf("Words.Menu.ImportPack")
-                    Button("Export Pack") { model.presentTermPackExporter() }
-                        .disabled(model.wordRules.isEmpty)
+                    Button("Export Pack") { model.ruleLists.presentTermPackExporter() }
+                        .disabled(model.ruleLists.wordRules.isEmpty)
                         .axLeaf("Words.MenuItem.ExportPack")
                 }
             } header: {
-                if query.showsToolbar(ruleCount: model.wordRules.count) {
+                if query.showsToolbar(ruleCount: model.ruleLists.wordRules.count) {
                     WordListToolbar(query: $query)
                 }
             }
@@ -87,14 +87,14 @@ struct WordsPane: View {
             SettingHelper(text: Self.note(dictation: model.features.isEnabled(.dictation)))
             ResetPaneButton(scope: .words)
         }
-        .onAppear { model.saveWordRuleHits() }
+        .onAppear { model.ruleLists.saveWordRuleHits() }
         .sheet(item: $pastedList) { list in
             PasteListSheet(
                 text: list.text,
                 instructions: "One entry per line, as heard → written. A tab, a comma, = or -> between the two also works.",
                 addTitle: "Add Words", leaf: "Words",
-                summary: { Self.pasteSummary(CorrectionList($0, words: model.wordRules)) },
-                canAdd: { !CorrectionList($0, words: model.wordRules).pairs.isEmpty },
+                summary: { Self.pasteSummary(CorrectionList($0, words: model.ruleLists.wordRules)) },
+                canAdd: { !CorrectionList($0, words: model.ruleLists.wordRules).pairs.isEmpty },
                 accessory: AnyView(
                     Picker("Applies to", selection: $pastedAppliesTo) {
                         ForEach(FindReplaceRule.AppliesTo.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -104,27 +104,27 @@ struct WordsPane: View {
                 )
             ) { text in
                 pastedList = nil
-                let added = model.addWords(fromList: text, appliesTo: pastedAppliesTo, undoManager: undoManager)
-                addedNotice = (added, model.wordRules.count)
+                let added = model.ruleLists.addWords(fromList: text, appliesTo: pastedAppliesTo, undoManager: undoManager)
+                addedNotice = (added, model.ruleLists.wordRules.count)
             } cancel: {
                 pastedList = nil
             }
         }
         .alert(
-            model.pendingRuleImport?.title ?? "",
+            model.ruleLists.pendingRuleImport?.title ?? "",
             isPresented: Binding(
-                get: { model.pendingRuleImport != nil },
-                set: { if !$0 { model.cancelRuleImport() } }
+                get: { model.ruleLists.pendingRuleImport != nil },
+                set: { if !$0 { model.ruleLists.cancelRuleImport() } }
             ),
-            presenting: model.pendingRuleImport
+            presenting: model.ruleLists.pendingRuleImport
         ) { pending in
             if pending.newRuleCount > 0 {
-                Button("Import") { model.confirmRuleImport() }
+                Button("Import") { model.ruleLists.confirmRuleImport() }
                     .axLeaf("Words.Button.ImportConfirm")
-                Button("Cancel", role: .cancel) { model.cancelRuleImport() }
+                Button("Cancel", role: .cancel) { model.ruleLists.cancelRuleImport() }
                     .axLeaf("Words.Button.ImportCancel")
             } else {
-                Button("OK", role: .cancel) { model.cancelRuleImport() }
+                Button("OK", role: .cancel) { model.ruleLists.cancelRuleImport() }
                     .axLeaf("Words.Button.ImportOK")
             }
         } message: { pending in
@@ -152,7 +152,7 @@ struct WordsPane: View {
     private func add() {
         query.showNewRule()
         let rule = FindReplaceRule(find: "", replace: "")
-        model.wordRules.append(rule)
+        model.ruleLists.wordRules.append(rule)
         selection = rule.id
     }
 
@@ -162,19 +162,19 @@ struct WordsPane: View {
     }
 
     private func remove(_ id: FindReplaceRule.ID) {
-        model.removeRule(id, from: \.wordRules, undoManager: undoManager, actionName: String(localized: "Remove Word"))
+        model.ruleLists.removeRule(id, from: \.wordRules, undoManager: undoManager, actionName: String(localized: "Remove Word"))
         if selection == id { selection = nil }
     }
 
     // Resolved by id on every access: an index captured at render time can go stale
     // when a row is deleted before a pending write lands.
     private func binding(for id: FindReplaceRule.ID) -> Binding<FindReplaceRule>? {
-        guard let current = model.wordRules.first(where: { $0.id == id }) else { return nil }
+        guard let current = model.ruleLists.wordRules.first(where: { $0.id == id }) else { return nil }
         return Binding(
-            get: { model.wordRules.first(where: { $0.id == id }) ?? current },
+            get: { model.ruleLists.wordRules.first(where: { $0.id == id }) ?? current },
             set: { newValue in
-                guard let idx = model.wordRules.firstIndex(where: { $0.id == id }) else { return }
-                model.wordRules[idx] = newValue
+                guard let idx = model.ruleLists.wordRules.firstIndex(where: { $0.id == id }) else { return }
+                model.ruleLists.wordRules[idx] = newValue
             }
         )
     }

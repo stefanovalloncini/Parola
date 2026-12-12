@@ -90,9 +90,9 @@ struct RuleListPanesTests {
         /// The names of the listed rules, in list order.
         @MainActor func names(_ model: AppModel) async -> [String] {
             switch self {
-            case .snippets: model.snippets.map(\.trigger)
-            case .words: model.wordRules.map(\.find)
-            case .ignoredSegments: model.ignoredSegmentRules.map(\.pattern)
+            case .snippets: model.ruleLists.snippets.map(\.trigger)
+            case .words: model.ruleLists.wordRules.map(\.find)
+            case .ignoredSegments: model.ruleLists.ignoredSegmentRules.map(\.pattern)
             case .autoExport: model.autoExportRules.map { $0.sourceExtensions.sorted().joined() }
             case .watchedFolders: model.watchedFolders.folders.map(\.displayName)
             case .sendTo: model.delivery.destinations.map(\.name)
@@ -120,9 +120,9 @@ struct RuleListPanesTests {
 
     private func fill(_ list: EditableList, _ model: AppModel, words: [String]) async {
         switch list {
-        case .snippets: model.snippets = words.map { Snippet(trigger: $0, replacement: $0.uppercased()) }
-        case .words: model.wordRules = words.map { FindReplaceRule(find: $0, replace: $0.uppercased()) }
-        case .ignoredSegments: model.ignoredSegmentRules = words.map { IgnoredSegmentRule(pattern: $0) }
+        case .snippets: model.ruleLists.snippets = words.map { Snippet(trigger: $0, replacement: $0.uppercased()) }
+        case .words: model.ruleLists.wordRules = words.map { FindReplaceRule(find: $0, replace: $0.uppercased()) }
+        case .ignoredSegments: model.ruleLists.ignoredSegmentRules = words.map { IgnoredSegmentRule(pattern: $0) }
         case .autoExport: model.autoExportRules = words.map { AutoExportRule(sourceExtensions: [$0], presetIDs: []) }
         case .sendTo:
             model.delivery.setDestinations(words.map {
@@ -616,32 +616,32 @@ struct RuleListPanesTests {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
         let rules = ["one", "two", "three"].map { FindReplaceRule(find: $0, replace: $0.uppercased()) }
-        model.wordRules = rules
+        model.ruleLists.wordRules = rules
         let undo = UndoManager()
         undo.groupsByEvent = false
 
-        model.removeRule(rules[1].id, from: \.wordRules, undoManager: undo, actionName: "Remove Rule")
-        #expect(model.wordRules.map(\.find) == ["one", "three"])
+        model.ruleLists.removeRule(rules[1].id, from: \.wordRules, undoManager: undo, actionName: "Remove Rule")
+        #expect(model.ruleLists.wordRules.map(\.find) == ["one", "three"])
         #expect(undo.undoActionName == "Remove Rule")
 
         undo.undo()
-        #expect(model.wordRules == rules)
-        #expect(makeModel(defaults).wordRules == rules)
+        #expect(model.ruleLists.wordRules == rules)
+        #expect(makeModel(defaults).ruleLists.wordRules == rules)
 
         undo.redo()
-        #expect(model.wordRules.map(\.find) == ["one", "three"])
+        #expect(model.ruleLists.wordRules.map(\.find) == ["one", "three"])
     }
 
     @Test("a dragged word keeps its new place after a relaunch")
     func movedRuleOrderIsSaved() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
-        model.wordRules = ["one", "two", "three"].map { FindReplaceRule(find: $0, replace: "") }
+        model.ruleLists.wordRules = ["one", "two", "three"].map { FindReplaceRule(find: $0, replace: "") }
 
-        model.moveWordRules(fromOffsets: IndexSet(integer: 2), toOffset: 0)
+        model.ruleLists.moveWordRules(fromOffsets: IndexSet(integer: 2), toOffset: 0)
 
-        #expect(model.wordRules.map(\.find) == ["three", "one", "two"])
-        #expect(makeModel(defaults).wordRules.map(\.find) == ["three", "one", "two"])
+        #expect(model.ruleLists.wordRules.map(\.find) == ["three", "one", "two"])
+        #expect(makeModel(defaults).ruleLists.wordRules.map(\.find) == ["three", "one", "two"])
     }
 }
 

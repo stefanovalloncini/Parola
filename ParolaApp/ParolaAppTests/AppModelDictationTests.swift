@@ -286,8 +286,8 @@ struct AppModelDictationTests {
     @Test("each press builds its configuration from the current settings")
     func pipelineConfigurationReadsCurrentSettings() async {
         let model = makeModel()
-        model.wordRules = [FindReplaceRule(find: "q three", replace: "Q3", wholeWord: true, appliesTo: .dictation)]
-        model.snippets = [Snippet(trigger: "omw", replacement: "on my way")]
+        model.ruleLists.wordRules = [FindReplaceRule(find: "q three", replace: "Q3", wholeWord: true, appliesTo: .dictation)]
+        model.ruleLists.snippets = [Snippet(trigger: "omw", replacement: "on my way")]
         model.settings.dictationStripSelfCorrections = true
         model.settings.dictationContextSelection = true
         model.settings.dictationPasteDelayMs = 250
@@ -394,8 +394,8 @@ struct AppModelDictationTests {
             case "device": model.inputDeviceUID = "usb"
             case "pasteDelay": model.settings.dictationPasteDelayMs = 300
             case "workflows": model.setDictationOverrideLanguage("it", for: "com.apple.mail")
-            case "rules": model.wordRules = [FindReplaceRule(find: "teh", replace: "the", wholeWord: true, appliesTo: .dictation)]
-            case "snippets": model.snippets = [Snippet(trigger: "omw", replacement: "on my way")]
+            case "rules": model.ruleLists.wordRules = [FindReplaceRule(find: "teh", replace: "the", wholeWord: true, appliesTo: .dictation)]
+            case "snippets": model.ruleLists.snippets = [Snippet(trigger: "omw", replacement: "on my way")]
             case "selfCorrection": model.settings.dictationStripSelfCorrections = true
             case "contextSelection": model.settings.dictationContextSelection = true
             case "contextClipboard": model.settings.dictationContextClipboard = true

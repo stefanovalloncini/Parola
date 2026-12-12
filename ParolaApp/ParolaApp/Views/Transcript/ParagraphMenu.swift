@@ -134,10 +134,10 @@ struct ParagraphMenu {
                 isEnabled: { hasEntry }, leaf: "Chunk.MenuItem.Favorite"
             ) { model.toggleSegmentFavorite(segment.id) },
         ]
-        if model.offersIgnorePhrase(segment) {
+        if model.ruleLists.offersIgnorePhrase(segment) {
             items.append(MenuActionItem(
                 id: "ignorePhrase", title: Text("Ignore This Phrase…"), symbol: "eye.slash", leaf: "Chunk.MenuItem.IgnorePhrase"
-            ) { model.beginIgnoringPhrase(of: segment) })
+            ) { model.ruleLists.beginIgnoringPhrase(of: segment) })
         }
         return items
     }

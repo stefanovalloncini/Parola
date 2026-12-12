@@ -13,27 +13,27 @@ struct CorrectionPasteTests {
         let defaults = temporaryDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("corrections-paste"))
         let existing = FindReplaceRule(find: "q three", replace: "Q3", wholeWord: true, appliesTo: .dictation)
-        model.wordRules = [existing]
+        model.ruleLists.wordRules = [existing]
         let undo = UndoManager()
         undo.groupsByEvent = false
 
-        let added = model.addWords(fromList: "Q THREE = Q 3\nkay pee eye → KPI\nsee ess vee\tCSV\nlonely", appliesTo: .transcripts, undoManager: undo)
+        let added = model.ruleLists.addWords(fromList: "Q THREE = Q 3\nkay pee eye → KPI\nsee ess vee\tCSV\nlonely", appliesTo: .transcripts, undoManager: undo)
         #expect(added == 2)
-        #expect(model.wordRules.map(\.find) == ["q three", "kay pee eye", "see ess vee"])
-        #expect(model.wordRules.map(\.replace) == ["Q3", "KPI", "CSV"])
-        #expect(model.wordRules.map(\.appliesTo) == [.dictation, .transcripts, .transcripts])
-        let addedAsImported = model.wordRules.dropFirst().allSatisfy { $0.wholeWord && $0.source == .imported }
+        #expect(model.ruleLists.wordRules.map(\.find) == ["q three", "kay pee eye", "see ess vee"])
+        #expect(model.ruleLists.wordRules.map(\.replace) == ["Q3", "KPI", "CSV"])
+        #expect(model.ruleLists.wordRules.map(\.appliesTo) == [.dictation, .transcripts, .transcripts])
+        let addedAsImported = model.ruleLists.wordRules.dropFirst().allSatisfy { $0.wholeWord && $0.source == .imported }
         #expect(addedAsImported)
-        #expect(AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("corrections-paste-2")).wordRules.count == 3)
+        #expect(AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("corrections-paste-2")).ruleLists.wordRules.count == 3)
         #expect(undo.undoActionName == String(localized: "Add Words"))
 
         undo.undo()
-        #expect(model.wordRules == [existing])
+        #expect(model.ruleLists.wordRules == [existing])
         undo.redo()
-        #expect(model.wordRules.map(\.find) == ["q three", "kay pee eye", "see ess vee"])
+        #expect(model.ruleLists.wordRules.map(\.find) == ["q three", "kay pee eye", "see ess vee"])
 
-        #expect(model.addWords(fromList: "q three = Q3\n", appliesTo: .both, undoManager: undo) == 0)
-        #expect(model.wordRules.count == 3)
+        #expect(model.ruleLists.addWords(fromList: "q three = Q3\n", appliesTo: .both, undoManager: undo) == 0)
+        #expect(model.ruleLists.wordRules.count == 3)
     }
 
     @Test("the sheet says how many pairs go in and, in one line, how many lines it skips and why")

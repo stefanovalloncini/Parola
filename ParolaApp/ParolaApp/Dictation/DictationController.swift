@@ -757,7 +757,7 @@ final class DictationController {
         lastOutcome = report.outcome
         lastCleanupFailure = report.cleanupFailure
         lastRecordID = appModel?.recordDictationTake(report)
-        appModel?.watchForFix(after: report)
+        appModel?.ruleLists.watchForFix(after: report)
         if report.outcome == .notInserted(reason: FixedFailureText.dictationHeldForLock) { heldText = report.finalText }
     }
 
@@ -826,7 +826,7 @@ final class DictationController {
 
     func undoLearned() {
         guard case .learned(_, let entry)? = beat else { return }
-        appModel?.undoLearnedWord(entry)
+        appModel?.ruleLists.undoLearnedWord(entry)
         endBeat()
     }
 

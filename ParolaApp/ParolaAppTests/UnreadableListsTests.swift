@@ -29,10 +29,10 @@ struct UnreadableListsTests {
         @MainActor
         func saved(by model: AppModel) throws -> Data {
             switch self {
-            case .snippets: try JSONEncoder().encode(model.snippets)
-            case .wordRules: try JSONEncoder().encode(model.wordRules)
+            case .snippets: try JSONEncoder().encode(model.ruleLists.snippets)
+            case .wordRules: try JSONEncoder().encode(model.ruleLists.wordRules)
             case .autoExportRules: try JSONEncoder().encode(model.autoExportRules)
-            case .ignoredSegmentRules: try JSONEncoder().encode(model.ignoredSegmentRules)
+            case .ignoredSegmentRules: try JSONEncoder().encode(model.ruleLists.ignoredSegmentRules)
             case .exportPresets: try JSONEncoder().encode(model.exportPresets)
             case .destinations: try JSONEncoder().encode(model.delivery.destinations.filter(\.isPersistable))
             case .aiServices: try JSONEncoder().encode(model.aiServices.filter { !$0.isManaged })
@@ -56,13 +56,13 @@ struct UnreadableListsTests {
         func edit(_ model: AppModel) {
             switch self {
             case .snippets:
-                model.snippets.append(Snippet(trigger: "brb", replacement: "be right back"))
+                model.ruleLists.snippets.append(Snippet(trigger: "brb", replacement: "be right back"))
             case .wordRules:
-                model.wordRules.append(FindReplaceRule(find: "parola", replace: "Parola", wholeWord: true))
+                model.ruleLists.wordRules.append(FindReplaceRule(find: "parola", replace: "Parola", wholeWord: true))
             case .autoExportRules:
                 model.autoExportRules.append(AutoExportRule(sourceExtensions: ["wav"], presetIDs: []))
             case .ignoredSegmentRules:
-                model.addIgnoredPhrases(fromList: "see you next week")
+                model.ruleLists.addIgnoredPhrases(fromList: "see you next week")
             case .exportPresets:
                 model.addExportPreset(name: "Mine", spec: .standard(for: .txt))
             case .destinations:

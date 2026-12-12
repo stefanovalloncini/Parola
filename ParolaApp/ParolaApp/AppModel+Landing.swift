@@ -344,7 +344,7 @@ extension AppModel {
     /// Completion paths await this so a long regex pass can't hitch the UI as results land. Captions and subtitles fetched from a link say no to hesitations; every other path takes the Transcription Defaults switch.
     func postProcessDetached(_ transcript: Transcript, removingHesitations: Bool = true) async -> Transcript {
         if let postProcessOperation { return await postProcessOperation(transcript) }
-        var processor = transcriptPostProcessor
+        var processor = ruleLists.transcriptPostProcessor
         processor.removesHesitations = removingHesitations && settings.removeHesitations
         return await processor.applyOffActor(transcript)
     }

@@ -20,8 +20,8 @@ struct IgnoredSegmentsPane: View {
             Section {
                 HStack {
                     Button("Add Suggested Phrases") {
-                        let added = model.addSuggestedIgnoredPhrases()
-                        addedNotice = AddedNotice(count: added, total: model.ignoredSegmentRules.count)
+                        let added = model.ruleLists.addSuggestedIgnoredPhrases()
+                        addedNotice = AddedNotice(count: added, total: model.ruleLists.ignoredSegmentRules.count)
                     }
                     .disabled(!hasMissingSuggestions)
                     .help(hasMissingSuggestions ? "" : String(localized: "Every suggested phrase is already in the list."))
@@ -29,7 +29,7 @@ struct IgnoredSegmentsPane: View {
                     Button("Paste a List…") { pastedList = .fromClipboard() }
                     .help("Add several phrases at once, one per line.")
                     .axLeaf("IgnoredSegments.Button.PasteList")
-                    if let addedNotice, addedNotice.total == model.ignoredSegmentRules.count {
+                    if let addedNotice, addedNotice.total == model.ruleLists.ignoredSegmentRules.count {
                         Text("Phrases added: \(addedNotice.count)")
                             .foregroundStyle(.secondary)
                             .axLeaf("IgnoredSegments.Text.AddedCount")
@@ -38,7 +38,7 @@ struct IgnoredSegmentsPane: View {
             }
 
             Section {
-                if model.ignoredSegmentRules.isEmpty {
+                if model.ruleLists.ignoredSegmentRules.isEmpty {
                     InlineEmptyText("No patterns yet")
                 } else if displayed.isEmpty {
                     InlineEmptyText("No matches")
@@ -58,7 +58,7 @@ struct IgnoredSegmentsPane: View {
                     onAdd: add, onRemove: removeSelected
                 )
             } header: {
-                if query.showsToolbar(ruleCount: model.ignoredSegmentRules.count) {
+                if query.showsToolbar(ruleCount: model.ruleLists.ignoredSegmentRules.count) {
                     RuleListToolbar(query: $query, placeholder: "Search patterns…", leafPrefix: "IgnoredSegments")
                 }
             }
@@ -72,8 +72,8 @@ struct IgnoredSegmentsPane: View {
                 addTitle: "Add Phrases", leaf: "Phrases"
             ) { text in
                 pastedList = nil
-                let added = model.addIgnoredPhrases(fromList: text)
-                addedNotice = AddedNotice(count: added, total: model.ignoredSegmentRules.count)
+                let added = model.ruleLists.addIgnoredPhrases(fromList: text)
+                addedNotice = AddedNotice(count: added, total: model.ruleLists.ignoredSegmentRules.count)
             } cancel: {
                 pastedList = nil
             }
@@ -81,13 +81,13 @@ struct IgnoredSegmentsPane: View {
     }
 
     private var hasMissingSuggestions: Bool {
-        !SuggestedIgnoredPhrases.missing(from: model.ignoredSegmentRules).isEmpty
+        !SuggestedIgnoredPhrases.missing(from: model.ruleLists.ignoredSegmentRules).isEmpty
     }
 
     private func add() {
         query.showNewRule()
         let rule = IgnoredSegmentRule(pattern: "")
-        model.ignoredSegmentRules.append(rule)
+        model.ruleLists.ignoredSegmentRules.append(rule)
         selection = rule.id
     }
 
@@ -97,23 +97,23 @@ struct IgnoredSegmentsPane: View {
     }
 
     private func remove(_ id: IgnoredSegmentRule.ID) {
-        model.removeRule(id, from: \.ignoredSegmentRules, undoManager: undoManager, actionName: String(localized: "Remove Pattern"))
+        model.ruleLists.removeRule(id, from: \.ignoredSegmentRules, undoManager: undoManager, actionName: String(localized: "Remove Pattern"))
         if selection == id { selection = nil }
     }
 
     private var displayedRules: [IgnoredSegmentRule] {
-        query.arrange(model.ignoredSegmentRules, fields: { [$0.pattern] }, isEnabled: IgnoredRuleRow.isEffectivelyEnabled)
+        query.arrange(model.ruleLists.ignoredSegmentRules, fields: { [$0.pattern] }, isEnabled: IgnoredRuleRow.isEffectivelyEnabled)
     }
 
     // Resolved by id on every access: an index captured at render time can go stale
     // when a row is deleted before a pending write lands.
     private func binding(for id: IgnoredSegmentRule.ID) -> Binding<IgnoredSegmentRule>? {
-        guard let current = model.ignoredSegmentRules.first(where: { $0.id == id }) else { return nil }
+        guard let current = model.ruleLists.ignoredSegmentRules.first(where: { $0.id == id }) else { return nil }
         return Binding(
-            get: { model.ignoredSegmentRules.first(where: { $0.id == id }) ?? current },
+            get: { model.ruleLists.ignoredSegmentRules.first(where: { $0.id == id }) ?? current },
             set: { newValue in
-                guard let idx = model.ignoredSegmentRules.firstIndex(where: { $0.id == id }) else { return }
-                model.ignoredSegmentRules[idx] = newValue
+                guard let idx = model.ruleLists.ignoredSegmentRules.firstIndex(where: { $0.id == id }) else { return }
+                model.ruleLists.ignoredSegmentRules[idx] = newValue
             }
         )
     }

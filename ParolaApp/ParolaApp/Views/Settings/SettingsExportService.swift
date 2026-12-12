@@ -80,7 +80,7 @@ enum SettingsExportService {
         }
         let carriesOldLists = payload.keys.contains(SettingKey.correctionRules.rawValue) || payload.keys.contains(SettingKey.findReplaceRules.rawValue)
         if carriesOldLists, !payload.keys.contains(SettingKey.wordRules.rawValue) {
-            defaults.removeObject(forKey: AppModel.wordRulesMigratedKey)
+            defaults.removeObject(forKey: RuleListsController.wordRulesMigratedKey)
         }
         NotificationCenter.default.post(name: .parolaSettingsReset, object: nil)
     }

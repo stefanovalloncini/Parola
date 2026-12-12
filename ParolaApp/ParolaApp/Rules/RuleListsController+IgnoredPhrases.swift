@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import ParolaCore
 
-extension AppModel {
+extension RuleListsController {
 
     func loadIgnoredSegmentRules() {
         let stored = defaults.storedJSON([IgnoredSegmentRule].self, for: .ignoredSegmentRules)

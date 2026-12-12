@@ -314,8 +314,8 @@ struct AppModelBatchTests {
     func completedBatchJobIsPostProcessed() async {
         let model = makeModel()
         model.batchExportPresetIDs = []
-        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "uh")]
-        model.wordRules = [FindReplaceRule(find: "acme", replace: "Acme")]
+        model.ruleLists.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "uh")]
+        model.ruleLists.wordRules = [FindReplaceRule(find: "acme", replace: "Acme")]
         let job = Self.makeJob("clip", status: .transcribing)
         model.batchJobs = [job]
 

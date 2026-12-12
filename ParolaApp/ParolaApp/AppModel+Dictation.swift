@@ -529,11 +529,11 @@ extension AppModel {
         if settings.dictationStripSelfCorrections {
             before.append(SelfCorrectionCleaner())
         }
-        let words = FindReplacePostProcessor(rules: dictationWordRules, hits: wordRuleHits)
+        let words = FindReplacePostProcessor(rules: ruleLists.dictationWordRules, hits: ruleLists.wordRuleHits)
         if !words.isEmpty {
             before.append(words)
         }
-        let expander = snippets.contains(where: { $0.enabled }) ? makeSnippetExpander() : nil
+        let expander = ruleLists.snippets.contains(where: { $0.enabled }) ? ruleLists.makeSnippetExpander() : nil
         return DictationProcessorPieces(prompt: prompt, before: before, snippets: expander)
     }
 
@@ -620,7 +620,7 @@ extension AppModel {
         guard takesPrompt, settings.dictationCorrectionsEnabled || !fieldWords.isEmpty else {
             return settings.initialPrompt.isEmpty ? nil : settings.initialPrompt
         }
-        return FindReplaceRule.vocabularyPrompt(vocabulary: settings.initialPrompt, rules: dictationWordRules, words: fieldWords)
+        return FindReplaceRule.vocabularyPrompt(vocabulary: settings.initialPrompt, rules: ruleLists.dictationWordRules, words: fieldWords)
     }
 
     /// Where a take's language starts. A rule for the app or website replaces it later, when the take resolves its target.

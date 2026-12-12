@@ -12,7 +12,7 @@ struct DictationVocabularyTests {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-vocabulary"))
         model.settings.dictationModelRaw = dictationModel
         model.settings.initialPrompt = "Marco"
-        model.wordRules = [
+        model.ruleLists.wordRules = [
             FindReplaceRule(find: "q three", replace: "Q3", wholeWord: true, appliesTo: .dictation),
             FindReplaceRule(find: "off", replace: "Gone", enabled: false, appliesTo: .dictation),
             FindReplaceRule(find: "ios", replace: "iOS", appliesTo: .transcripts, starred: true),

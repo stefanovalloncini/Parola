@@ -18,7 +18,7 @@ struct AppModelDictationChainTests {
     func termPackReachesDictation() async throws {
         let model = makeModel()
         let pack = try #require(BundledTermPacks.load("tech-terms-en"))
-        model.wordRules = TermPackIO.merge(pack: pack, into: [])
+        model.ruleLists.wordRules = TermPackIO.merge(pack: pack, into: [])
 
         let out = await model.dictationPipelineConfiguration().postProcessor.process("the therapist tests the api on ios")
 
@@ -28,12 +28,12 @@ struct AppModelDictationChainTests {
     @Test("the word list runs top to bottom, then snippets, which the word list never rewrites")
     func chainOrder() async {
         let model = makeModel()
-        model.wordRules = [
+        model.ruleLists.wordRules = [
             FindReplaceRule(find: "teh", replace: "the", wholeWord: true, appliesTo: .dictation),
             FindReplaceRule(find: "the", replace: "THE", wholeWord: true),
             FindReplaceRule(find: "cat", replace: "dog", appliesTo: .transcripts),
         ]
-        model.snippets = [Snippet(trigger: "sig", replacement: "the end")]
+        model.ruleLists.snippets = [Snippet(trigger: "sig", replacement: "the end")]
 
         let out = await model.dictationPipelineConfiguration().postProcessor.process("teh cat sig")
 
@@ -43,7 +43,7 @@ struct AppModelDictationChainTests {
     @Test("a disabled or empty rule list leaves the text alone")
     func noRulesNoChange() async {
         let model = makeModel()
-        model.wordRules = [FindReplaceRule(find: "cat", replace: "dog", enabled: false)]
+        model.ruleLists.wordRules = [FindReplaceRule(find: "cat", replace: "dog", enabled: false)]
 
         let out = await model.dictationPipelineConfiguration().postProcessor.process("a cat\nsleeps")
 
@@ -53,7 +53,7 @@ struct AppModelDictationChainTests {
     @Test("{{APP}} expands to the app the take was dictated into")
     func appPlaceholderFollowsTheTarget() async {
         let model = makeModel()
-        model.snippets = [Snippet(trigger: "where", replacement: "typing in {{APP}}")]
+        model.ruleLists.snippets = [Snippet(trigger: "where", replacement: "typing in {{APP}}")]
         let bind = model.dictationPipelineConfiguration().bind
 
         let mail = await bind?(DictationTarget(processID: 1, bundleID: "com.mail", appName: "Mail")).postProcessor.process("where")
@@ -66,7 +66,7 @@ struct AppModelDictationChainTests {
     @Test("the take's snippet expander reads the selection from its own app only")
     func selectionIsScopedToTheTarget() throws {
         let model = makeModel()
-        model.snippets = [Snippet(trigger: "quote", replacement: "{{SELECTION}}")]
+        model.ruleLists.snippets = [Snippet(trigger: "quote", replacement: "{{SELECTION}}")]
         let bind = try #require(model.dictationPipelineConfiguration().bind)
 
         let processor = try #require(bind(DictationTarget(processID: 5, bundleID: "com.mail", appName: "Mail")).postProcessor as? CompositePostProcessor)
@@ -80,8 +80,8 @@ struct AppModelDictationChainTests {
     @Test("a take outside any app has no selection source")
     func baseExpanderHasNoSelectionSource() {
         let model = makeModel()
-        model.snippets = [Snippet(trigger: "quote", replacement: "{{SELECTION}}")]
-        #expect(model.makeSnippetExpander().selectionSource == nil)
+        model.ruleLists.snippets = [Snippet(trigger: "quote", replacement: "{{SELECTION}}")]
+        #expect(model.ruleLists.makeSnippetExpander().selectionSource == nil)
     }
 
     @Test("a stale prompt id shows as unset in the app row's picker binding")

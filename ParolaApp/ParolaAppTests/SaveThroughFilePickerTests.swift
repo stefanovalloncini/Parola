@@ -30,9 +30,9 @@ struct SaveThroughFilePickerTests {
         defer { try? FileManager.default.removeItem(at: url) }
         await picker.queueSaveResponse(url)
         let model = makeModel(picker: picker)
-        model.snippets = [Snippet(trigger: "brb", replacement: "be right back")]
+        model.ruleLists.snippets = [Snippet(trigger: "brb", replacement: "be right back")]
 
-        await model.exportSnippetsToFile()
+        await model.ruleLists.exportSnippetsToFile()
 
         #expect(await picker.saveRequests == [.init(suggestedName: "parola-snippets.json", allowedTypes: [.json])])
         let written = try JSONDecoder().decode([Snippet].self, from: Data(contentsOf: url))
@@ -43,9 +43,9 @@ struct SaveThroughFilePickerTests {
     func snippetsCancelled() async {
         let picker = TestFilePicker()
         let model = makeModel(picker: picker)
-        model.snippets = [Snippet(trigger: "a", replacement: "b")]
+        model.ruleLists.snippets = [Snippet(trigger: "a", replacement: "b")]
 
-        await model.exportSnippetsToFile()
+        await model.ruleLists.exportSnippetsToFile()
 
         #expect(await picker.saveRequests.count == 1)
         #expect(model.exportNotice == nil)
@@ -135,12 +135,12 @@ struct OpenThroughFilePickerTests {
         defer { try? FileManager.default.removeItem(at: url) }
         await picker.queueInputResponse([url])
         let model = makeModel(picker: picker)
-        model.snippets = [Snippet(trigger: "brb", replacement: "be right back")]
+        model.ruleLists.snippets = [Snippet(trigger: "brb", replacement: "be right back")]
 
-        await model.importSnippetsFromFile()
+        await model.ruleLists.importSnippetsFromFile()
 
-        #expect(model.snippets.map(\.trigger) == ["brb", "ty"])
-        #expect(model.snippets.first?.replacement == "be right back")
+        #expect(model.ruleLists.snippets.map(\.trigger) == ["brb", "ty"])
+        #expect(model.ruleLists.snippets.first?.replacement == "be right back")
     }
 
     @Test("Import Settings applies the file's keys to the defaults it is given")

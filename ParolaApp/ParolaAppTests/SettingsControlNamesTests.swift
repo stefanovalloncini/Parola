@@ -57,9 +57,9 @@ struct SettingsControlNamesTests {
             mode: .test, library: makeTempLibraryURL("settings-names"), defaultsOverride: temporaryDefaults(),
             sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock()
         ))
-        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "uh")]
-        model.wordRules = [FindReplaceRule(find: "magazzino", replace: "deposito")]
-        model.snippets = [Snippet(trigger: "brb", replacement: "be right back")]
+        model.ruleLists.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "uh")]
+        model.ruleLists.wordRules = [FindReplaceRule(find: "magazzino", replace: "deposito")]
+        model.ruleLists.snippets = [Snippet(trigger: "brb", replacement: "be right back")]
         model.delivery.setDestinations([.obsidianFolder(ObsidianVaultFolderDestination(
             name: "Vault", autoSend: false, vaultBookmark: Data([0x01]), vaultPath: "/tmp/parola-settings-names/Vault"
         ))])
