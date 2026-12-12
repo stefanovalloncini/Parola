@@ -8,11 +8,11 @@ extension AppModel {
     static let snippetsDefaultsKey = SettingKey.snippets.rawValue
 
     func loadSnippets() {
-        snippets = readJSON([Snippet].self, for: .snippets) ?? []
+        snippets = defaults.readJSON([Snippet].self, for: .snippets) ?? []
     }
 
     func saveSnippets() {
-        writeJSON(snippets, for: .snippets)
+        defaults.writeJSON(snippets, for: .snippets)
     }
 
     func exportSnippetsToFile() async {

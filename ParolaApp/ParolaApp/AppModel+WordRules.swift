@@ -15,11 +15,11 @@ extension AppModel {
 
     func loadWordRules() {
         moveToWordListIfNeeded()
-        wordRules = readJSON([FindReplaceRule].self, for: .wordRules) ?? []
+        wordRules = defaults.readJSON([FindReplaceRule].self, for: .wordRules) ?? []
     }
 
     func saveWordRules() {
-        writeJSON(wordRules, for: .wordRules)
+        defaults.writeJSON(wordRules, for: .wordRules)
     }
 
     /// Once per settings domain: the corrections and the Find & Replace rules join the word list. Both old lists stay where they were, so the version before this one still reads them.
@@ -31,7 +31,7 @@ extension AppModel {
             findReplace: defaults.data(forKey: SettingKey.findReplaceRules.rawValue),
             correctionsEnabled: defaults.bool(.dictationCorrectionsEnabled)
         )
-        writeJSON(moved.rules, for: .wordRules)
+        defaults.writeJSON(moved.rules, for: .wordRules)
         if moved.correctionsEnabled != defaults.bool(.dictationCorrectionsEnabled) {
             defaults.set(moved.correctionsEnabled, for: .dictationCorrectionsEnabled)
             settings.dictationCorrectionsEnabled = moved.correctionsEnabled

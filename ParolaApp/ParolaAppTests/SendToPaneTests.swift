@@ -137,7 +137,7 @@ struct SendToPaneTests {
 
         model.removeDestination(id: b.id)
         #expect(model.destinations.map(\.name) == ["A renamed"])
-        #expect(model.readJSON([AnyDestination].self, forKey: "destinations")?.count == 1)
+        #expect(model.defaults.readJSON([AnyDestination].self, forKey: "destinations")?.count == 1)
     }
 
     @Test("updating a destination the list does not hold adds it")
@@ -174,7 +174,7 @@ struct SendToPaneTests {
         let model = makeModel(features: Set(ParolaFeature.allCases).subtracting([.destinations]))
         model.setDestinations([obsidian(name: "Vault")])
         #expect(model.destinations.isEmpty)
-        #expect(model.readJSON([AnyDestination].self, forKey: "destinations") == nil)
+        #expect(model.defaults.readJSON([AnyDestination].self, forKey: "destinations") == nil)
         #expect(!model.destinationsEnabled)
         #expect(model.sendableDestinations.isEmpty)
     }

@@ -845,7 +845,7 @@ final class AppModel {
     @ObservationIgnored var batchJobsTranscribing: Set<BatchJob.ID> = []
 
     var exportPresets: [ExportPreset] = ExportPreset.builtIns { didSet { saveExportPresets() } }
-    var batchExportPresetIDs: [UUID] = [] { didSet { writeJSON(batchExportPresetIDs, for: .batchExportPresets) } }
+    var batchExportPresetIDs: [UUID] = [] { didSet { defaults.writeJSON(batchExportPresetIDs, for: .batchExportPresets) } }
 
     /// Bumped by Edit › Find… while Chat shows; the chat pane opens its message filter on each.
     var chatSearchRequests: Int = 0
@@ -1496,7 +1496,7 @@ final class AppModel {
     }
 
     func applyCustomPalette(_ palette: ThemePalette) {
-        guard let data = try? AppModel.sharedJSONEncoder.encode(palette),
+        guard let data = try? JSONEncoder().encode(palette),
               let json = String(data: data, encoding: .utf8) else { return }
         settings.themeCustomPaletteJSON = json
         settings.themeIsCustom = true
@@ -1519,7 +1519,7 @@ final class AppModel {
 
     /// Saved at once but painted only when the edit ends: repainting mid-edit pulls the well from under the open colour panel.
     func previewCustomPalette(_ palette: ThemePalette) {
-        guard let data = try? AppModel.sharedJSONEncoder.encode(palette),
+        guard let data = try? JSONEncoder().encode(palette),
               let json = String(data: data, encoding: .utf8) else { return }
         settings.themeCustomPaletteJSON = json
         settings.themeIsCustom = true
@@ -1626,28 +1626,6 @@ final class AppModel {
         let takeID: Int
         var remaining: Duration
         var runningSince: ContinuousClock.Instant?
-    }
-
-    private static let sharedJSONDecoder = JSONDecoder()
-    private static let sharedJSONEncoder = JSONEncoder()
-
-    func readJSON<T: Decodable>(_ type: T.Type, forKey key: String) -> T? {
-        guard let data = defaults.data(forKey: key) else { return nil }
-        return try? AppModel.sharedJSONDecoder.decode(T.self, from: data)
-    }
-
-    func readJSON<T: Decodable>(_ type: T.Type, for key: SettingKey) -> T? {
-        readJSON(type, forKey: key.rawValue)
-    }
-
-    func writeJSON<T: Encodable>(_ value: T, forKey key: String) {
-        if let data = try? AppModel.sharedJSONEncoder.encode(value) {
-            defaults.set(data, forKey: key)
-        }
-    }
-
-    func writeJSON<T: Encodable>(_ value: T, for key: SettingKey) {
-        writeJSON(value, forKey: key.rawValue)
     }
 
     // MARK: - Meeting detection

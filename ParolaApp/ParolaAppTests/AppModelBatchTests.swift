@@ -294,7 +294,7 @@ struct AppModelBatchTests {
 
         model.batchExportPresetIDs = [vtt]
 
-        #expect(model.readJSON([UUID].self, forKey: "batchExportPresets") == [vtt])
+        #expect(model.defaults.readJSON([UUID].self, forKey: "batchExportPresets") == [vtt])
     }
 
     @Test("batch export specs honor caption length, HTML theme, and per-batch timestamps")

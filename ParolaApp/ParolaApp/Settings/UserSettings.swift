@@ -44,9 +44,6 @@ final class UserSettings {
         case transcriptDisplayMode
     }
 
-    private static let jsonDecoder = JSONDecoder()
-    private static let jsonEncoder = JSONEncoder()
-
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var changeHandler: (@MainActor (Change) -> Void)?
 
@@ -62,17 +59,6 @@ final class UserSettings {
     private func report(_ change: Change, differs: Bool = true) {
         guard differs else { return }
         changeHandler?(change)
-    }
-
-    private func readJSON<T: Decodable>(_ type: T.Type, for key: SettingKey) -> T? {
-        guard let data = defaults.data(forKey: key.rawValue) else { return nil }
-        return try? Self.jsonDecoder.decode(T.self, from: data)
-    }
-
-    private func writeJSON<T: Encodable>(_ value: T, for key: SettingKey) {
-        if let data = try? Self.jsonEncoder.encode(value) {
-            defaults.set(data, forKey: key.rawValue)
-        }
     }
 
     func read() {
@@ -117,7 +103,7 @@ final class UserSettings {
         self.showAISummaries = defaults.bool(.showAISummaries)
         self.customTitlePrompt = defaults.string(.customTitlePrompt)
         self.customSummaryPrompt = defaults.string(.customSummaryPrompt)
-        self.summaryOptions = readJSON(SummaryOptions.self, for: .summaryOptions) ?? .default
+        self.summaryOptions = defaults.readJSON(SummaryOptions.self, for: .summaryOptions) ?? .default
         self.autostartSummary = defaults.bool(.autostartSummary)
         self.meetingAutoRecord = defaults.bool(.meetingAutoRecord)
         self.meetingAutoStop = defaults.bool(.meetingAutoStop)
@@ -151,7 +137,7 @@ final class UserSettings {
         self.burnTextColorRaw = defaults.string(.burnTextColor)
         self.burnOutline = defaults.bool(.burnOutline)
         self.htmlExportThemeRaw = defaults.string(.htmlExportTheme)
-        self.autoExportFolder = readJSON(AutoExportFolder.self, for: .autoExportFolder)
+        self.autoExportFolder = defaults.readJSON(AutoExportFolder.self, for: .autoExportFolder)
         self.autoExportRecording = defaults.bool(.autoExportRecording)
         self.autoExportSummary = defaults.bool(.autoExportSummary)
         self.autoExportDocument = defaults.bool(.autoExportDocument)
@@ -216,9 +202,9 @@ final class UserSettings {
         self.autoPauseMediaWhileRecording = defaults.bool(.autoPauseMediaWhileRecording)
         self.showRecordingStatusItem = defaults.bool(.showRecordingStatusItem)
         self.showRecordingPill = defaults.bool(.showRecordingPill)
-        self.markerLabels = readJSON([String].self, for: .markerLabels) ?? MarkerLabels.defaults()
+        self.markerLabels = defaults.readJSON([String].self, for: .markerLabels) ?? MarkerLabels.defaults()
         self.inputDeviceOrder = Self.inputOrder(
-            saved: readJSON([PreferredMicrophone].self, for: .inputDeviceOrder) ?? [], firstUID: defaults.string(.inputDeviceUID)
+            saved: defaults.readJSON([PreferredMicrophone].self, for: .inputDeviceOrder) ?? [], firstUID: defaults.string(.inputDeviceUID)
         )
         self.selectedModel = defaults.string(forKey: SettingKey.selectedModel.rawValue) ?? ModelCatalog.defaultModelID()
         self.selectedLanguageRaw = defaults.string(.selectedLanguageRaw)
@@ -778,11 +764,11 @@ final class UserSettings {
     var showRecordingStatusItem: Bool = SettingKey.showRecordingStatusItem.defaultBool { didSet { defaults.set(showRecordingStatusItem, for: .showRecordingStatusItem) } }
     var showRecordingPill: Bool = SettingKey.showRecordingPill.defaultBool { didSet { defaults.set(showRecordingPill, for: .showRecordingPill) } }
     /// The names a marker can be given while a take records, as typed in Settings; an empty list leaves markers plain.
-    var markerLabels: [String] = [] { didSet { writeJSON(markerLabels, for: .markerLabels) } }
+    var markerLabels: [String] = [] { didSet { defaults.writeJSON(markerLabels, for: .markerLabels) } }
     /// The microphones a take tries, first to last; empty means the system default.
     var inputDeviceOrder: [PreferredMicrophone] = [] {
         didSet {
-            writeJSON(inputDeviceOrder, for: .inputDeviceOrder)
+            defaults.writeJSON(inputDeviceOrder, for: .inputDeviceOrder)
             defaults.set(inputDeviceOrder.first?.uid ?? "", for: .inputDeviceUID)
         }
     }
@@ -869,7 +855,7 @@ final class UserSettings {
     var htmlExportThemeRaw: String = SettingKey.htmlExportTheme.defaultString { didSet { defaults.set(htmlExportThemeRaw, for: .htmlExportTheme) } }
     var autoExportFolder: AutoExportFolder? {
         didSet {
-            if let autoExportFolder { writeJSON(autoExportFolder, for: .autoExportFolder) } else {
+            if let autoExportFolder { defaults.writeJSON(autoExportFolder, for: .autoExportFolder) } else {
                 defaults.removeObject(for: .autoExportFolder)
             }
         }
@@ -938,7 +924,7 @@ final class UserSettings {
     // MARK: - Summary
 
     var summaryOptions: SummaryOptions = .default {
-        didSet { writeJSON(summaryOptions, for: .summaryOptions) }
+        didSet { defaults.writeJSON(summaryOptions, for: .summaryOptions) }
     }
     var autostartSummary: Bool = SettingKey.autostartSummary.defaultBool {
         didSet { defaults.set(autostartSummary, for: .autostartSummary) }

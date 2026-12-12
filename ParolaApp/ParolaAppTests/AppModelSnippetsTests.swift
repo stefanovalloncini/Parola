@@ -21,7 +21,7 @@ struct AppModelSnippetsTests {
             Snippet(trigger: "omw", replacement: "on my way"),
         ]
 
-        let stored = model.readJSON([Snippet].self, forKey: AppModel.snippetsDefaultsKey)
+        let stored = model.defaults.readJSON([Snippet].self, forKey: AppModel.snippetsDefaultsKey)
         #expect(stored?.map(\.trigger) == ["brb", "omw"])
     }
 

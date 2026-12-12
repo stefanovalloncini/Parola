@@ -52,7 +52,7 @@ extension AppModel {
     }
 
     func saveIgnoredSegmentRules() {
-        writeJSON(ignoredSegmentRules, for: .ignoredSegmentRules)
+        defaults.writeJSON(ignoredSegmentRules, for: .ignoredSegmentRules)
     }
 
     var transcriptPostProcessor: TranscriptPostProcessor {

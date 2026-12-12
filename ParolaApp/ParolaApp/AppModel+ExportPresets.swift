@@ -32,11 +32,11 @@ private struct LegacyBatchFormatOptions: Codable {
 extension AppModel {
 
     func loadExportPresets() {
-        setExportPresets(readJSON([ExportPreset].self, for: .exportPresets) ?? ExportPreset.builtIns)
+        setExportPresets(defaults.readJSON([ExportPreset].self, for: .exportPresets) ?? ExportPreset.builtIns)
     }
 
     func saveExportPresets() {
-        writeJSON(exportPresets, for: .exportPresets)
+        defaults.writeJSON(exportPresets, for: .exportPresets)
     }
 
     /// The one way the preset library changes: every add, rename, delete and move lands here.
@@ -182,7 +182,7 @@ extension AppModel {
     }
 
     func loadBatchExportSelection() {
-        if let stored = readJSON([UUID].self, for: .batchExportPresets) {
+        if let stored = defaults.readJSON([UUID].self, for: .batchExportPresets) {
             batchExportPresetIDs = stored
         } else {
             let migrated = AppModel.migratedBatchSelection(

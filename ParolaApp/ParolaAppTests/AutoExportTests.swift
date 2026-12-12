@@ -91,9 +91,9 @@ struct AutoExportTests {
             AutoExportRule(sourceExtensions: ["mp4", "mov"], presetIDs: [srt, vtt]),
             AutoExportRule(sourceExtensions: ["wav"], presetIDs: [ExportPreset.builtIn(for: .txt)!.id], enabled: false),
         ]
-        model.writeJSON(written, forKey: key)
+        model.defaults.writeJSON(written, forKey: key)
 
-        let read = model.readJSON([AutoExportRule].self, forKey: key)
+        let read = model.defaults.readJSON([AutoExportRule].self, forKey: key)
         #expect(read?.count == 2)
         #expect(read?.first?.sourceExtensions == ["mp4", "mov"])
         #expect(read?.first?.presetIDs == [srt, vtt])
@@ -106,7 +106,7 @@ struct AutoExportTests {
         let defaults = temporaryDefaults()
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("autoexport"))
         let key = "autoExportTests.absent"
-        let result = model.readJSON([AutoExportRule].self, forKey: key)
+        let result = model.defaults.readJSON([AutoExportRule].self, forKey: key)
         #expect(result == nil)
     }
 
@@ -238,7 +238,7 @@ struct AutoExportTests {
         )?.value
 
         #expect(OutputMarker.isMarked(chosen.appendingPathComponent("A talk.srt")))
-        let stored = try #require(model.readJSON(AutoExportFolder.self, forKey: "autoExportFolder"))
+        let stored = try #require(model.defaults.readJSON(AutoExportFolder.self, forKey: "autoExportFolder"))
         #expect(stored.path == chosen.path)
         #expect(!stored.bookmark.isEmpty)
     }
