@@ -2472,7 +2472,7 @@ final class AppModel {
         endTakeTranscription()
         youtubeTranscribeTask?.cancel(); youtubeTranscribeTask = nil
         youtubeSubsTask?.cancel(); youtubeSubsTask = nil
-        burn.appWillQuit()
+        burn.abandonBurn()
         teardownActiveCapture()
         resolveEveryRecordingOutcome(.failure(IntentActionError.cancelled))
     }

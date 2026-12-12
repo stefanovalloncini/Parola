@@ -125,7 +125,7 @@ final class BurnController {
         host.cancelAndTrack(&burnTask)
     }
 
-    func appWillQuit() {
+    func abandonBurn() {
         burnTask?.cancel(); burnTask = nil
     }
 
