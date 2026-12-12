@@ -68,6 +68,7 @@ Inside `ParolaApp/ParolaApp/`:
 | `Export/` | `BurnController`, which burns the open transcript into a video as hard subtitles |
 | `Delivery/` | `DeliveryController`, which sends a transcript to the Send To destinations, keeps their list and the queue behind it, and says how the last send went |
 | `Rules/` | `RuleListsController`, which holds the word list, the ignored phrases and the snippets, term pack import and export, and the words learned from a fix |
+| `People/` | `PeopleController`, which holds the people directory and who is "me", assigns the open transcript's speakers to people, renames, merges and deletes a person with undo, keeps their photos, and opens the People sheet |
 | `Links/` | Link tools: `LinkToolsController` (finding, setting up and updating yt-dlp and Deno) and the Homebrew updater |
 | `Introduction/` | The first-run introduction |
 | `Windows/`, `Notifications/`, `AutoUpdate/` | Window management, system notifications, Sparkle |
