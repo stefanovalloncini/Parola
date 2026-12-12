@@ -13,13 +13,19 @@ A feature keeps its state and its actions in a type of its own: a `@MainActor @O
 
 `LinkToolsController` in `ParolaApp/ParolaApp/Links/` is the example to read, with `YtDlpUpdateTests`, which builds it alone.
 
-A feature that needs state `AppModel` still holds takes what has a type of its own (the `LibraryStore`, `UserSettings`, the defaults, the clock, a feature that has moved) through its initializer. Everything else is one protocol in the feature's file that lists the existing `AppModel` members it uses, grouped by owner. `AppModel` conforms with an empty extension and connects the feature once in `init`, right after `settings.reportChanges`. The feature keeps the host as a weak reference, and each action that needs it starts with `guard let host else { return }`. `AudioRemovalController` in `ParolaApp/ParolaApp/Library/` works this way, and `AudioRemovalControllerTests` builds it with a fake host.
+A feature that needs state `AppModel` still holds takes what has a type of its own (the `LibraryStore`, `UserSettings`, the defaults, the clock, a feature that has moved) through its initializer, as the very objects `AppModel` holds rather than new ones read from the bootstrap. Everything else is one protocol in the feature's file that lists the existing `AppModel` members it uses, grouped by owner. `AppModel` conforms with an empty extension and connects the feature once in `init`, right after `settings.reportChanges`. The feature keeps the host as a weak reference:
+
+- Only entry points read it: each starts with `guard let host else { return }` and passes `host` to the private helpers it calls.
+- An entry point that returns a value says what it returns when the host is gone, such as `nil` for a task.
+- The initializer does no work that needs the host; loading happens in an action called after `connect`.
+
+`AudioRemovalController` in `ParolaApp/ParolaApp/Library/` works this way. `AudioRemovalControllerTests` builds it with a fake host, which each test keeps alive with `withExtendedLifetime(host) {}` because the feature holds it weakly.
 
 ```swift
 @MainActor protocol FeatureHost: AnyObject { var selectedEntryID: LibraryEntry.ID? { get } }
 extension AppModel: FeatureHost {}
-// In AppModel.init: built with its values, connected after settings.reportChanges.
-self.feature = FeatureController.make(for: bootstrap, library: library, settings: settings)
+// In AppModel.init: built with the objects AppModel holds, connected after settings.reportChanges.
+self.feature = FeatureController.make(for: bootstrap, library: library, settings: settings, defaults: defaults)
 feature.connect(to: self)
 ```
 
