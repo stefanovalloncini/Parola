@@ -342,11 +342,11 @@ struct TranscriptRenderBreadthTests {
             #expect(model.favoriteSegmentIDs == [1, 4])
             #expect(model.currentSegmentNote(for: 2) == "check this")
             #expect(model.currentSegmentNote(for: 1) == nil)
-            #expect(model.speakerAssignments == ["SPEAKER_00": person])
+            #expect(model.peopleController.speakerAssignments == ["SPEAKER_00": person])
             #expect(model.selectedEntryHasFavorites)
 
             model.selectedEntryID = nil
-            #expect(model.selectedEntryFavorites.isEmpty && model.selectedEntryNotes.isEmpty && model.speakerAssignments.isEmpty)
+            #expect(model.selectedEntryFavorites.isEmpty && model.selectedEntryNotes.isEmpty && model.peopleController.speakerAssignments.isEmpty)
             #expect(!model.selectedEntryHasFavorites)
             model.selectedEntryID = entry.id
             #expect(model.selectedEntryFavorites == [1, 4])
@@ -360,26 +360,26 @@ struct TranscriptRenderBreadthTests {
             let people = (0..<25).map { index in
                 Person(name: "Person \(String(format: "%02d", (index * 7) % 25))", lastUsedAt: Date(timeIntervalSince1970: Double(index * 100)))
             }
-            model.people = people
-            let builds = model.peopleOrderBuilds
+            model.peopleController.people = people
+            let builds = model.peopleController.peopleOrderBuilds
             for _ in 0..<50 {
-                _ = model.peopleByUse
-                _ = model.personMenuChoices(limit: 10)
-                _ = model.segmentSpeakerChoices(peopleLimit: 10)
+                _ = model.peopleController.peopleByUse
+                _ = model.peopleController.personMenuChoices(limit: 10)
+                _ = model.peopleController.segmentSpeakerChoices(peopleLimit: 10)
             }
-            #expect(model.peopleOrderBuilds == builds)
+            #expect(model.peopleController.peopleOrderBuilds == builds)
 
             let newest = people.sorted { $0.lastUsedAt > $1.lastUsedAt }
-            #expect(model.peopleByUse == newest)
-            let choices = model.personMenuChoices(excluding: [newest[0].name], limit: 10)
+            #expect(model.peopleController.peopleByUse == newest)
+            let choices = model.peopleController.personMenuChoices(excluding: [newest[0].name], limit: 10)
             let offered = newest.filter { $0.name != newest[0].name }
             #expect(choices.top == Array(offered.prefix(10)))
             let expectedMore = offered.dropFirst(10).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             #expect(choices.more == expectedMore)
 
-            model.people = people + [Person(name: "Zed")]
-            #expect(model.peopleOrderBuilds == builds + 1)
-            let hasZed = model.peopleByUse.contains { $0.name == "Zed" }
+            model.peopleController.people = people + [Person(name: "Zed")]
+            #expect(model.peopleController.peopleOrderBuilds == builds + 1)
+            let hasZed = model.peopleController.peopleByUse.contains { $0.name == "Zed" }
             #expect(hasZed)
         }
     }

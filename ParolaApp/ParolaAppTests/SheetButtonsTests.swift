@@ -106,8 +106,8 @@ struct SheetButtonsTests {
     @Test("Speakers' Recent names show whole, each on one line")
     func recentNamesShowWhole() async throws {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("sheet-buttons-recent"))
-        await model.addPerson(named: "Marco Bianchi")
-        await model.addPerson(named: "Alessandra Ferraresi")
+        await model.peopleController.addPerson(named: "Marco Bianchi")
+        await model.peopleController.addPerson(named: "Alessandra Ferraresi")
         let transcript = Transcript(
             segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "Ciao.", speaker: "Speaker 1")],
             language: "it",

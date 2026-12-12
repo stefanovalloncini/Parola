@@ -183,8 +183,8 @@ struct EntryWindowViewerTests {
         let entry = try await EntryWindowTestSupport.seed(
             model, texts: ["alpha", "beta"], speakers: ["Ada", "SPEAKER_01"], audio: nil
         )
-        await model.addPerson(named: "Ada")
-        let ada = try #require(model.person(named: "Ada"))
+        await model.peopleController.addPerson(named: "Ada")
+        let ada = try #require(model.peopleController.person(named: "Ada"))
         try await EntryWindowTestSupport.store(model).setSpeakerAssignments(["Ada": ada.id], for: entry.id)
         await model.refreshLibraryAndWait()
 
@@ -204,8 +204,8 @@ struct EntryWindowViewerTests {
         let other = try await EntryWindowTestSupport.seed(
             model, texts: ["beta"], speakers: ["Grace"], audio: nil
         )
-        await model.addPerson(named: "Grace")
-        let grace = try #require(model.person(named: "Grace"))
+        await model.peopleController.addPerson(named: "Grace")
+        let grace = try #require(model.peopleController.person(named: "Grace"))
         try await EntryWindowTestSupport.store(model).setSpeakerAssignments(["Grace": grace.id], for: other.id)
         await model.refreshLibraryAndWait()
         model.loadEntry(other.id)
@@ -214,7 +214,7 @@ struct EntryWindowViewerTests {
         let session = await EntryWindowTestSupport.openSession(model, shown)
 
         #expect(session.speakerColorIndices == ["Ada": SpeakerColorSlots.contrastOrder[0]], "nobody in this entry is Grace")
-        #expect(model.speakerColorIndices == ["Grace": grace.colorIndex])
+        #expect(model.peopleController.speakerColorIndices == ["Grace": grace.colorIndex])
     }
 
     @Test("a search match is painted, the rest of the line is not")

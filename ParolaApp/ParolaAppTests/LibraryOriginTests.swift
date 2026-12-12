@@ -277,14 +277,14 @@ struct LibraryOriginTests {
     @Test("back from an entry opened on a person's page shows that person's page, and Back names them")
     func backToAPerson() async throws {
         let model = makeModel()
-        await model.addPerson(named: "Giulia Rossi")
-        let giulia = try #require(model.person(named: "Giulia Rossi"))
+        await model.peopleController.addPerson(named: "Giulia Rossi")
+        let giulia = try #require(model.peopleController.person(named: "Giulia Rossi"))
         let entry = try await seedEntry(in: model, text: "call with Giulia")
         model.browsePerson(giulia.id)
         #expect(await openEntry(entry.id, in: model))
 
         #expect(model.transcriptOrigin == .person(giulia.id))
-        let name = model.person(id: giulia.id)?.name
+        let name = model.peopleController.person(id: giulia.id)?.name
         #expect(TranscriptBackCopy.help(for: .person(giulia.id), personName: name) == "Back to Giulia Rossi")
 
         #expect(await goBack(in: model))
@@ -304,14 +304,14 @@ struct LibraryOriginTests {
     @Test("back from a person deleted while their entry was open lands on the whole library")
     func backFromADeletedPerson() async throws {
         let model = makeModel()
-        await model.addPerson(named: "Giulia Rossi")
-        let giulia = try #require(model.person(named: "Giulia Rossi"))
+        await model.peopleController.addPerson(named: "Giulia Rossi")
+        let giulia = try #require(model.peopleController.person(named: "Giulia Rossi"))
         let entry = try await seedEntry(in: model, text: "call with Giulia")
         model.browsePerson(giulia.id)
         #expect(await openEntry(entry.id, in: model))
         #expect(model.transcriptOrigin == .person(giulia.id))
 
-        await model.deletePerson(giulia.id)
+        await model.peopleController.deletePerson(giulia.id)
         #expect(await goBack(in: model))
 
         #expect(model.personFilter == nil, "no chip for a person who is gone")

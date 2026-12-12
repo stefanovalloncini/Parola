@@ -448,7 +448,7 @@ extension AppModel {
 
     var sheetIsUp: Bool {
         youtubeSheetOpen || duplicateImport != nil || promptOutput != nil || showingSpeakersSheet || showingRelabelSheet
-            || showingTranscribeAgainLanguages || editingSegmentNote != nil || showingPeopleSheet || exportSheetOpen || burn.burnSheetOpen
+            || showingTranscribeAgainLanguages || editingSegmentNote != nil || peopleController.showingPeopleSheet || exportSheetOpen || burn.burnSheetOpen
             || meetingDetectedApp != nil || pendingRecovery != nil || pendingLargeDrop != nil || pendingSeveralFiles != nil
     }
 

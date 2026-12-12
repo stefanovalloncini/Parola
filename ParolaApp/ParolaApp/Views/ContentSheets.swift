@@ -8,6 +8,7 @@ struct ContentSheetsModifier: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var model = model
         @Bindable var burn = model.burn
+        @Bindable var peopleController = model.peopleController
         return content
             .sheet(isPresented: $model.youtubeSheetOpen) { YouTubeURLSheet() }
             .sheet(item: $model.conversationDraft) { _ in MultiTrackSheet() }
@@ -35,7 +36,7 @@ struct ContentSheetsModifier: ViewModifier {
             .sheet(item: $model.editingSegmentNote) { target in
                 SegmentNoteSheet(target: target)
             }
-            .sheet(isPresented: $model.showingPeopleSheet) { ManagePeopleSheet() }
+            .sheet(isPresented: $peopleController.showingPeopleSheet) { ManagePeopleSheet() }
             .sheet(isPresented: $model.exportSheetOpen) { ExportSheet() }
             .sheet(isPresented: $burn.burnSheetOpen) { BurnStyleSheet() }
             .sheet(item: $model.entryTrims.sheet) { request in

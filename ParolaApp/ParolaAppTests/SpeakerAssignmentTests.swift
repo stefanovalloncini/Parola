@@ -77,11 +77,11 @@ struct SpeakerAssignmentTests {
     @Test("assignment round-trips through undo and updates the speaker list")
     func undoRoundTripAndSpeakerList() {
         model.assignSpeaker("Alice", toSegmentID: 1)
-        #expect(model.transcriptSpeakers == ["Speaker 1", "Alice", "Speaker 2"])
+        #expect(model.peopleController.transcriptSpeakers == ["Speaker 1", "Alice", "Speaker 2"])
 
         undo.undo()
         #expect(model.transcript?.segments[1].speaker == nil)
-        #expect(model.transcriptSpeakers == ["Speaker 1", "Speaker 2"])
+        #expect(model.peopleController.transcriptSpeakers == ["Speaker 1", "Speaker 2"])
 
         undo.redo()
         #expect(model.transcript?.segments[1].speaker == "Alice")

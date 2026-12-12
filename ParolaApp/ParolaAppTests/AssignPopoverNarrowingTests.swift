@@ -34,7 +34,7 @@ struct AssignPopoverNarrowingTests {
     @Test("a saved transcript's popover narrows the people as a name is typed, and a name nobody has leaves the field and the footer")
     func savedTranscriptNarrows() async throws {
         let model = PeopleTestSupport.makeModel("assign-narrowing")
-        for name in ["Anna", "Bruno", "Marianna"] { await model.addPerson(named: name) }
+        for name in ["Anna", "Bruno", "Marianna"] { await model.peopleController.addPerson(named: name) }
         let hosted = HostedWindow(AssignSpeakerPopover(label: "Speaker 1") {}.environment(model), width: 280, height: 420)
         defer { hosted.close() }
         #expect(offered(in: hosted) == ["Anna", "Bruno", "Marianna"])

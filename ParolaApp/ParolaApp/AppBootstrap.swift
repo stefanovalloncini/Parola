@@ -37,6 +37,8 @@ struct AppBootstrap: @unchecked Sendable {
     let burnStandIns: BurnController.StandIns?
     /// Tests only: what the rule lists use in place of the field watch, the spell checker and the learned-word notice's check.
     let ruleListsStandIns: RuleListsController.StandIns?
+    /// Tests only: what runs inside the people's queued work, before a rename's cascade and after each speaker-map write.
+    let peopleStandIns: PeopleController.StandIns?
     /// Test mode only: stands in for the free bytes on the models folder's disk.
     let freeSpace: Int64?
     /// Test mode only: stands in for the Mac's memory.
@@ -70,6 +72,7 @@ struct AppBootstrap: @unchecked Sendable {
         audioRemovalStandIns: AudioRemovalController.StandIns? = nil,
         burnStandIns: BurnController.StandIns? = nil,
         ruleListsStandIns: RuleListsController.StandIns? = nil,
+        peopleStandIns: PeopleController.StandIns? = nil,
         freeSpace: Int64? = nil,
         physicalMemory: UInt64? = nil,
         keyboardLanguage: String? = nil,
@@ -97,6 +100,7 @@ struct AppBootstrap: @unchecked Sendable {
         self.audioRemovalStandIns = audioRemovalStandIns
         self.burnStandIns = burnStandIns
         self.ruleListsStandIns = ruleListsStandIns
+        self.peopleStandIns = peopleStandIns
         self.freeSpace = freeSpace
         self.physicalMemory = physicalMemory
         self.keyboardLanguage = keyboardLanguage

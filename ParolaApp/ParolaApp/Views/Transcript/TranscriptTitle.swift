@@ -25,7 +25,7 @@ enum TranscriptMeta {
         line(
             createdAt: model.selectedEntryID.flatMap { model.libraryEntry(id: $0) }?.createdAt,
             seconds: model.transcript?.durationSeconds,
-            speakers: model.transcriptSpeakers.count,
+            speakers: model.peopleController.transcriptSpeakers.count,
             language: model.transcript?.language
         )
     }

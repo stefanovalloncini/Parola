@@ -809,7 +809,7 @@ private struct LibraryBrowseList: View, Equatable {
     }
 
     private var selectedPerson: Person? {
-        model.personFilter.flatMap(model.person(id:))
+        model.personFilter.flatMap(model.peopleController.person(id:))
     }
 
     private var pageTitle: String {

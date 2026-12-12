@@ -1115,7 +1115,7 @@ struct TranscriptEditorPane: View {
             Button("Rename") {
                 let trimmed = draftSpeakerName.trimmingCharacters(in: .whitespacesAndNewlines)
                 renamingSpeaker = nil
-                model.renameSpeakerLabel(current, to: trimmed)
+                model.peopleController.renameSpeakerLabel(current, to: trimmed)
             }
         }
     }
@@ -1201,7 +1201,7 @@ struct TranscriptEditorPane: View {
     }
 
     static func assignItem(ids: Set<TranscriptSegment.ID>, model: AppModel) -> MenuActionItem {
-        let choices = model.segmentSpeakerChoices(peopleLimit: 10)
+        let choices = model.peopleController.segmentSpeakerChoices(peopleLimit: 10)
         return MenuActionItem(
             id: "assignSpeaker", title: Text("Assign Speaker"), symbol: "person.crop.circle",
             submenu: AnyView(Group {

@@ -49,14 +49,14 @@ extension AppModel {
 
     func livePerson(showing shown: String) -> Person? {
         guard let live = liveMeeting else { return nil }
-        return liveSpeakerLabels(showing: shown).lazy.compactMap { live.names[$0]?.personID }.first.flatMap(person(id:))
+        return liveSpeakerLabels(showing: shown).lazy.compactMap { live.names[$0]?.personID }.first.flatMap(peopleController.person(id:))
     }
 
     /// A typed name that someone in the directory already has stands for them. A take other than `takeID` is left alone.
     func nameLiveSpeaker(_ shown: String, to name: String, inTake takeID: Int? = nil) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        if let known = person(named: trimmed) {
+        if let known = peopleController.person(named: trimmed) {
             nameLiveSpeaker(shown, to: known, inTake: takeID)
         } else {
             setLiveName(LiveSpeakerName(name: trimmed), for: shown, inTake: takeID)
@@ -93,7 +93,7 @@ extension AppModel {
     /// The names offered under the field: the calendar's guests, then the most used people, narrowed to those that hold what is typed.
     var liveNamingMatches: [SpeakerChoice] {
         guard let edit = liveNaming else { return [] }
-        let choices = Self.speakerChoices(guests: liveSpeakerCandidates(inTake: edit.takeID), people: peopleByUse, typed: edit.text)
+        let choices = Self.speakerChoices(guests: liveSpeakerCandidates(inTake: edit.takeID), people: peopleController.peopleByUse, typed: edit.text)
         return Array(choices.prefix(Self.liveNamingMatchLimit))
     }
 
@@ -145,17 +145,17 @@ extension AppModel {
         var settled: [String: Person] = [:]
         var counted: [String: Person] = [:]
         for (name, personID) in given.sorted(by: { $0.key < $1.key }) {
-            let stored = personID.flatMap(person(id:))?.name ?? name
+            let stored = personID.flatMap(peopleController.person(id:))?.name ?? name
             let key = Person.normalizedName(stored)
             if let person = counted[key] {
                 settled[name] = person
                 continue
             }
-            let person = await peopleStore.recordUsage(name: stored, email: Self.guestEmail(for: stored, in: guests))
+            let person = await peopleController.peopleStore.recordUsage(name: stored, email: Self.guestEmail(for: stored, in: guests))
             counted[key] = person
             settled[name] = person
         }
-        if !given.isEmpty { await refreshPeople() }
+        if !given.isEmpty { await peopleController.refreshPeople() }
         return settled
     }
 

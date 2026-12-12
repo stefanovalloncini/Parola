@@ -2290,9 +2290,9 @@ extension TranscriberMockSuites {
         func meTakesTheMarkedPersonsName() async throws {
             try await withMocksCleared([.audioSource, .transcriber]) {
                 let model = makeModel()
-                await model.addPerson(named: "Stefano")
-                let me = try #require(model.person(named: "Stefano"))
-                await model.setMePerson(me.id)
+                await model.peopleController.addPerson(named: "Stefano")
+                let me = try #require(model.peopleController.person(named: "Stefano"))
+                await model.peopleController.setMePerson(me.id)
                 #expect(model.meetingMeLabel == "Stefano")
                 let files = try meetingFiles(model)
                 await installMockTranscriber(segments: [(0, 1, "Welcome, everyone"), (1, 2, "Thanks, glad to be here")])
@@ -2307,7 +2307,7 @@ extension TranscriberMockSuites {
                 #expect(speakers == [nil, "Stefano"])
                 let assigned = await waitUntil { model.libraryEntry(id: entry.id)?.speakerAssignments["Stefano"] == me.id }
                 #expect(assigned)
-                await model.awaitSpeakerAssignmentWrites()
+                await model.peopleController.awaitSpeakerAssignmentWrites()
                 let stored = try await model.library.load(entry.id).entry.speakerAssignments
                 #expect(stored["Stefano"] == me.id)
             }
@@ -2318,31 +2318,31 @@ extension TranscriberMockSuites {
             let library = makeTempLibraryURL("second-track-me")
             let defaults = temporaryDefaults()
             let model = makeModel(libraryURL: library, defaults: defaults)
-            await model.addPerson(named: "Stefano")
-            await model.addPerson(named: "Stefano V")
-            let me = try #require(model.person(named: "Stefano V"))
-            let other = try #require(model.person(named: "Stefano"))
-            #expect(model.mePerson == nil)
+            await model.peopleController.addPerson(named: "Stefano")
+            await model.peopleController.addPerson(named: "Stefano V")
+            let me = try #require(model.peopleController.person(named: "Stefano V"))
+            let other = try #require(model.peopleController.person(named: "Stefano"))
+            #expect(model.peopleController.mePerson == nil)
             #expect(model.meetingMeLabel == AppModel.meLabel())
 
-            await model.setMePerson(me.id)
-            #expect(model.mePerson?.id == me.id)
+            await model.peopleController.setMePerson(me.id)
+            #expect(model.peopleController.mePerson?.id == me.id)
             #expect(defaults.object(forKey: "mePersonID") == nil)
             #expect(!SettingsPaneScope.people.defaultsKeys.contains("mePersonID"))
 
             let elsewhere = makeModel(libraryURL: library)
-            await elsewhere.refreshPeople()
-            #expect(elsewhere.mePerson?.id == me.id)
+            await elsewhere.peopleController.refreshPeople()
+            #expect(elsewhere.peopleController.mePerson?.id == me.id)
             #expect(elsewhere.meetingMeLabel == "Stefano V")
 
-            await model.mergePerson(me.id, into: other.id)
-            #expect(model.mePerson?.id == other.id)
+            await model.peopleController.mergePerson(me.id, into: other.id)
+            #expect(model.peopleController.mePerson?.id == other.id)
             #expect(model.meetingMeLabel == "Stefano")
 
-            await model.deletePerson(other.id)
-            #expect(model.mePerson == nil)
-            await model.addPerson(named: "Stefano")
-            #expect(model.mePerson == nil)
+            await model.peopleController.deletePerson(other.id)
+            #expect(model.peopleController.mePerson == nil)
+            await model.peopleController.addPerson(named: "Stefano")
+            #expect(model.peopleController.mePerson == nil)
         }
 
         @Test("the microphone notices and the Me label read in Italian")

@@ -164,7 +164,7 @@ extension AppModel {
     func awaitVoiceWork() async {
         let voices = speakerVoices
         while true {
-            await awaitSpeakerAssignmentWrites()
+            await peopleController.awaitSpeakerAssignmentWrites()
             if let naming = voices.namings.first {
                 _ = await naming.value.task.value
                 if voices.namings[naming.key]?.serial == naming.value.serial { voices.namings[naming.key] = nil }
@@ -277,7 +277,7 @@ extension AppModel {
     /// The Me side of a two-channel meeting is known by its channel, never by its voice.
     private func isMeSide(label: String?, person: UUID?, in voiceEntry: VoiceEntry) -> Bool {
         guard voiceEntry.twoChannel else { return false }
-        if let person, person == mePerson?.id { return true }
+        if let person, person == peopleController.mePerson?.id { return true }
         guard let label else { return false }
         return label == meetingMeLabel || label == Self.meLabel()
     }
@@ -289,7 +289,7 @@ extension AppModel {
         var pairs: [UUID: String] = [:]
         for (label, person) in map.sorted(by: { $0.key < $1.key }) where pairs[person] == nil {
             guard state.named[person] == nil, !speakerVoices.peopleNotRecognized.contains(person),
-                  self.person(id: person) != nil, !isMeSide(label: label, person: person, in: voiceEntry) else { continue }
+                  self.peopleController.person(id: person) != nil, !isMeSide(label: label, person: person, in: voiceEntry) else { continue }
             pairs[person] = label
         }
         return pairs
@@ -370,7 +370,7 @@ extension AppModel {
                 speakerVoices.traces[entryID, default: [:]][person, default: VoiceNameTrace(label: label)].label = label
                 continue
             }
-            let label = speakerVoices.traces[entryID]?[person]?.label ?? self.person(id: person)?.name ?? mark.previousSpeaker
+            let label = speakerVoices.traces[entryID]?[person]?.label ?? self.peopleController.person(id: person)?.name ?? mark.previousSpeaker
             speakerVoices.traces[entryID, default: [:]][person, default: VoiceNameTrace(label: label)].detached = mark
             editVoiceState(entryID) { $0.named[person] = nil }
             queueVoiceStore { _ = await $0.unassign(entryID: entryID, person: person) }
@@ -409,7 +409,7 @@ extension AppModel {
         guard let entryID = selectedEntryID, let current = transcript,
               let crossed = speakerVoices.traces[entryID]?.filter({ $0.value.afterUndoStep >= step }), !crossed.isEmpty
         else { return }
-        let map = speakerAssignments
+        let map = peopleController.speakerAssignments
         let labels = Set(current.uniqueSpeakers)
         var stale: [String] = []
         var dropped = false
@@ -426,7 +426,7 @@ extension AppModel {
             stale += keys.filter { !labels.contains($0) }
             dropped = true
         }
-        if !stale.isEmpty { applySpeakerAssignmentEdit(SpeakerAssignmentEdit(clear: stale)) }
+        if !stale.isEmpty { peopleController.applySpeakerAssignmentEdit(SpeakerAssignmentEdit(clear: stale)) }
         if dropped { requestVoiceReconcile(entryID) }
     }
 
@@ -555,7 +555,7 @@ extension AppModel {
         let detected = transcript.uniqueSpeakers.filter { Self.isDetectedSpeakerLabel($0) && $0 != VoiceMatcher.unknownSpeaker }
         guard settings.voiceRecognitionEnabled, !speakerVoices.peopleWithVoice.isEmpty, !detected.isEmpty else { return [:] }
         let known = await withVoiceStore { await $0.voices }
-            .filter { person(id: $0.key) != nil && !speakerVoices.peopleNotRecognized.contains($0.key) }
+            .filter { peopleController.person(id: $0.key) != nil && !speakerVoices.peopleNotRecognized.contains($0.key) }
         guard !known.isEmpty, let voiceEntry = await voiceEntry(entryID), voiceEntry.hearable,
               let audio = voiceEntry.audio else { return [:] }
         let map = voiceSpeakerMap(of: entryID, fallback: voiceEntry.entry.speakerAssignments)
@@ -583,8 +583,8 @@ extension AppModel {
         }
         guard !Task.isCancelled, settings.voiceRecognitionEnabled else { return [:] }
         var present = Set(map.values)
-        for label in transcript.uniqueSpeakers { if let named = person(named: label) { present.insert(named.id) } }
-        if voiceEntry.twoChannel, let me = mePerson { present.insert(me.id) }
+        for label in transcript.uniqueSpeakers { if let named = peopleController.person(named: label) { present.insert(named.id) } }
+        if voiceEntry.twoChannel, let me = peopleController.mePerson { present.insert(me.id) }
         let rejected = speakerVoices.entryStates[entryID]?.rejected ?? []
         let matches = VoiceMatcher.match(heard, against: known, present: present, rejected: rejected)
         ParolaLog.info(
@@ -679,7 +679,7 @@ extension AppModel {
         guard !names.renames.isEmpty else { return names }
         noteVoiceNames(names, in: entryID, segments: segments)
         patchLibraryEntry(id: entryID) { names.edit.apply(to: &$0.speakerAssignments) }
-        scheduleAssignmentWrite(for: entryID) { names.edit.apply(to: &$0) }
+        peopleController.scheduleAssignmentWrite(for: entryID) { names.edit.apply(to: &$0) }
         if selectedEntryID == entryID, let current = transcript {
             applyTranscriptEdit(
                 current.renamingSpeakers(names.renames), actionName: String(localized: "Assign Speaker"), undoable: false
@@ -709,7 +709,7 @@ extension AppModel {
         var taken = Set(map.values)
         var names = VoiceNames()
         for match in matches {
-            guard settings.voiceRecognitionEnabled, let person = person(id: match.person), !taken.contains(person.id),
+            guard settings.voiceRecognitionEnabled, let person = peopleController.person(id: match.person), !taken.contains(person.id),
                   !state.rejected.contains(person.id), !speakerVoices.peopleNotRecognized.contains(person.id),
                   map[match.speaker] == nil, !labels.contains(person.name), names.edit.assign[person.name] == nil,
                   Self.segmentIDs(of: match.speaker, in: transcript) == segments[match.speaker] else { continue }
@@ -763,14 +763,14 @@ extension AppModel {
         await awaitVoiceStore()
         guard let entryID = selectedEntryID, let mark = voiceNames(inEntry: entryID)[person] else { return }
         notThem(person, mark: mark, in: entryID)
-        await awaitSpeakerAssignmentWrites()
+        await peopleController.awaitSpeakerAssignmentWrites()
     }
 
     private static var notThemActionName: String { String(localized: "Not Them") }
 
     private func notThem(_ person: UUID, mark: NamedByVoice, in entryID: LibraryEntry.ID) {
         guard selectedEntryID == entryID, let current = transcript else { return }
-        let labels = speakerAssignments.filter { $0.value == person }.map(\.key).sorted()
+        let labels = peopleController.speakerAssignments.filter { $0.value == person }.map(\.key).sorted()
         let inUse = Set(current.uniqueSpeakers).subtracting(labels)
         let restored = inUse.contains(mark.previousSpeaker) ? Self.freeSpeakerLabel(avoiding: inUse) : mark.previousSpeaker
         editVoiceState(entryID) { state in
@@ -783,7 +783,7 @@ extension AppModel {
         if renamed != current {
             applyTranscriptEdit(renamed, actionName: Self.notThemActionName, assignments: edit, undoable: false)
         } else {
-            applySpeakerAssignmentEdit(edit)
+            peopleController.applySpeakerAssignmentEdit(edit)
         }
         guard let label = labels.first else { return }
         registerUndoStep(actionName: Self.notThemActionName) { model in
@@ -793,7 +793,7 @@ extension AppModel {
 
     private func undoNotThem(_ person: UUID, mark: NamedByVoice, in entryID: LibraryEntry.ID, label: String, restored: String) {
         guard selectedEntryID == entryID, let current = transcript, current.uniqueSpeakers.contains(restored),
-              speakerAssignments[restored] == nil, !speakerAssignments.values.contains(person),
+              peopleController.speakerAssignments[restored] == nil, !peopleController.speakerAssignments.values.contains(person),
               !current.uniqueSpeakers.contains(label) else { return }
         editVoiceState(entryID) { state in
             state.rejected.remove(person)

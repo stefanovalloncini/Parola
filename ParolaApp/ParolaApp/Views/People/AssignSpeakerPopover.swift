@@ -27,21 +27,21 @@ struct AssignSpeakerPopover: View {
         liveTakeID = takeID
     }
 
-    private var assigned: Person? { namesLiveTake ? model.livePerson(showing: label) : model.person(forSpeaker: label) }
+    private var assigned: Person? { namesLiveTake ? model.livePerson(showing: label) : model.peopleController.person(forSpeaker: label) }
 
     private var guests: [SpeakerCandidate] {
         namesLiveTake ? model.liveSpeakerCandidates(inTake: liveTakeID) : model.selectedEntrySpeakerCandidates
     }
 
     private var choices: [SpeakerChoice] {
-        AppModel.speakerChoices(guests: guests, people: model.peopleByUse, typed: newName)
+        AppModel.speakerChoices(guests: guests, people: model.peopleController.peopleByUse, typed: newName)
     }
 
     /// A typed name nobody offered matches: only the field is left, to make them.
-    private var typedPastEveryone: Bool { choices.isEmpty && !(model.people.isEmpty && guests.isEmpty) }
+    private var typedPastEveryone: Bool { choices.isEmpty && !(model.peopleController.people.isEmpty && guests.isEmpty) }
 
     private var labelColor: Color {
-        namesLiveTake ? LiveTurns.colors(for: model.liveSegments, in: model)(label) : model.speakerColor(for: label)
+        namesLiveTake ? LiveTurns.colors(for: model.liveSegments, in: model)(label) : model.peopleController.speakerColor(for: label)
     }
 
     var body: some View {
@@ -114,7 +114,7 @@ struct AssignSpeakerPopover: View {
         } content: {
             PersonAvatar(
                 name: choice.name, colorIndex: choice.person?.colorIndex ?? 0, side: 16,
-                photo: choice.person.flatMap { model.personPhotos[$0.id] }
+                photo: choice.person.flatMap { model.peopleController.personPhotos[$0.id] }
             )
             Text(verbatim: choice.name)
                 .font(DS.Font.body)
@@ -129,7 +129,7 @@ struct AssignSpeakerPopover: View {
                     .opacity(0.7)
                     .lineLimit(1)
             } else if let person = choice.person {
-                Text(verbatim: "\(model.usageCount(of: person))")
+                Text(verbatim: "\(model.peopleController.usageCount(of: person))")
                     .font(DS.Font.caption)
                     .opacity(0.7)
             }
@@ -141,9 +141,9 @@ struct AssignSpeakerPopover: View {
         if namesLiveTake {
             model.nameLiveSpeaker(label, to: choice, inTake: liveTakeID)
         } else if let person = choice.person {
-            Task { await model.assignSpeaker(label: label, to: person, email: choice.guest?.email) }
+            Task { await model.peopleController.assignSpeaker(label: label, to: person, email: choice.guest?.email) }
         } else {
-            Task { await model.assignSpeaker(label: label, toNewPersonNamed: choice.name, email: choice.guest?.email) }
+            Task { await model.peopleController.assignSpeaker(label: label, toNewPersonNamed: choice.name, email: choice.guest?.email) }
         }
     }
 
@@ -166,7 +166,7 @@ struct AssignSpeakerPopover: View {
             }
             .axLeaf("Assign.Button.RenameLabel")
             footerButton("No Speaker") {
-                Task { await model.clearSpeaker(label: label) }
+                Task { await model.peopleController.clearSpeaker(label: label) }
                 dismiss()
             }
             .axLeaf("Assign.Button.ClearSpeaker")
@@ -188,7 +188,7 @@ struct AssignSpeakerPopover: View {
         if namesLiveTake {
             model.nameLiveSpeaker(label, to: trimmed, inTake: liveTakeID)
         } else {
-            Task { await model.assignSpeaker(label: label, toNewPersonNamed: trimmed) }
+            Task { await model.peopleController.assignSpeaker(label: label, toNewPersonNamed: trimmed) }
         }
         newName = ""
         dismiss()

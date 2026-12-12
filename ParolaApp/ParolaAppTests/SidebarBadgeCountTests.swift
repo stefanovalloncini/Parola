@@ -66,20 +66,20 @@ struct SidebarBadgeCountTests {
     func personBadgeCountsTranscripts() async {
         let model = await makeModel()
         let ada = Person(name: "Ada")
-        model.people = [ada]
+        model.peopleController.people = [ada]
         model.libraryEntries = [
             entry("a", assigning: ["SPEAKER_00": ada.id, "SPEAKER_01": ada.id]),
             entry("b", assigning: ["SPEAKER_00": ada.id]),
             entry("c"),
         ]
 
-        #expect(model.transcriptCount(of: ada) == 2)
+        #expect(model.peopleController.transcriptCount(of: ada) == 2)
     }
 
     @Test("past five people the section ends on All People…, which opens the directory")
     func allPeopleRow() async {
         let model = await makeModel()
-        model.people = (0..<6).map { Person(name: "Person \($0)") }
+        model.peopleController.people = (0..<6).map { Person(name: "Person \($0)") }
         let sidebar = HostedWindow(LibrarySidebar().environment(model), width: 240, height: 760)
         defer { sidebar.close() }
         _ = await waitUntil { sidebar.rowCount > 8 }
@@ -88,10 +88,10 @@ struct SidebarBadgeCountTests {
         #expect(words.contains("All People…"), "\(words)")
         let pressed = HostedAccessibility.press(endingWith: "Row.AllPeople", in: sidebar.host)
         #expect(pressed)
-        #expect(model.showingPeopleSheet)
+        #expect(model.peopleController.showingPeopleSheet)
 
-        model.showingPeopleSheet = false
-        model.people = Array(model.people.prefix(5))
+        model.peopleController.showingPeopleSheet = false
+        model.peopleController.people = Array(model.peopleController.people.prefix(5))
         _ = await waitUntil { !HostedAccessibility.words(in: sidebar.host).contains("All People…") }
         #expect(!HostedAccessibility.words(in: sidebar.host).contains("All People…"), "five fit, so nothing is left out")
     }
@@ -100,18 +100,18 @@ struct SidebarBadgeCountTests {
     func personMenu() throws {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("person-menu"))
         let ada = Person(name: "Ada")
-        model.people = [ada]
+        model.peopleController.people = [ada]
         let menu = NSHostingMenu(rootView: PersonRowMenu(model: model, person: ada))
         menu.update()
 
         #expect(titles(menu) == ["Show Transcripts", "Rename…", "This Is Me", "|", "Manage People…", "|", "Delete…"])
 
         menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title == "Rename…" }))
-        #expect(model.peopleSheetRequest == .rename(ada.id))
-        #expect(model.showingPeopleSheet)
+        #expect(model.peopleController.peopleSheetRequest == .rename(ada.id))
+        #expect(model.peopleController.showingPeopleSheet)
 
         menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title == "Delete…" }))
-        #expect(model.peopleSheetRequest == .delete(ada.id))
+        #expect(model.peopleController.peopleSheetRequest == .delete(ada.id))
 
         menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title == "Show Transcripts" }))
         #expect(model.personFilter == ada.id)
@@ -121,13 +121,13 @@ struct SidebarBadgeCountTests {
     func untakenRequestGoesWithTheSheet() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("person-request"))
         let ada = Person(name: "Ada")
-        model.people = [ada]
+        model.peopleController.people = [ada]
 
-        model.managePerson(.rename(ada.id))
-        model.showingPeopleSheet = false
-        model.showingPeopleSheet = true
+        model.peopleController.managePerson(.rename(ada.id))
+        model.peopleController.showingPeopleSheet = false
+        model.peopleController.showingPeopleSheet = true
 
-        #expect(model.peopleSheetRequest == nil)
+        #expect(model.peopleController.peopleSheetRequest == nil)
     }
 
     @Test("the queue badge follows a status changed in place")

@@ -43,7 +43,7 @@ struct TurnHeader: View {
 
     /// Confirm and Not Them, while the speaker's name is one Parola gave by voice.
     private var voiceItems: [MenuActionItem] {
-        guard canAssign, let speaker, let person = model.person(forSpeaker: speaker),
+        guard canAssign, let speaker, let person = model.peopleController.person(forSpeaker: speaker),
               model.openEntryVoiceNames[person.id] != nil else { return [] }
         return VoiceNameAnswers.items(person: person.id, model: model, leafPrefix: "Chunk.MenuItem")
     }

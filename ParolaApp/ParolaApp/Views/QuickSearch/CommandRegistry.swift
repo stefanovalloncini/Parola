@@ -99,7 +99,7 @@ enum CommandRegistry {
             id: "managePeople", title: String(localized: "Manage People…"), symbol: DS.Symbol.people, isEnabled: idle
         ) {
             model.bringMainWindowForward()
-            model.showingPeopleSheet = true
+            model.peopleController.showingPeopleSheet = true
         })
         commands.append(AppCommand(
             id: "keyboardShortcuts", title: String(localized: "Keyboard Shortcuts…"), symbol: DS.Symbol.keyboardShortcuts,

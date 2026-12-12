@@ -100,9 +100,9 @@ struct BulkLibraryActionsTests {
     @Test("a bulk re-run of a meeting gives your side to the person marked as you")
     func bulkRerunAssignsMe() async throws {
         let model = makeModel("bulkrerunme")
-        await model.addPerson(named: "Stefano")
-        let me = try #require(model.person(named: "Stefano"))
-        await model.setMePerson(me.id)
+        await model.peopleController.addPerson(named: "Stefano")
+        let me = try #require(model.peopleController.person(named: "Stefano"))
+        await model.peopleController.setMePerson(me.id)
         let entry = try await seed(model, audio: nil)
         await model.refreshLibraryAndWait()
         let job = BatchJob(url: FileManager.default.temporaryDirectory.appendingPathComponent("bulkrerunme.wav"))
@@ -116,7 +116,7 @@ struct BulkLibraryActionsTests {
 
         await model.landBatchRerun(job, BatchRerun(entryID: entry.id, title: "Call", source: .systemAudio), transcript: rerun)
         await model.awaitLandingSteps()
-        await model.awaitSpeakerAssignmentWrites()
+        await model.peopleController.awaitSpeakerAssignmentWrites()
 
         #expect(try await model.library.load(entry.id).entry.speakerAssignments == ["Stefano": me.id])
         let listed = await waitUntil { model.libraryEntry(id: entry.id)?.speakerAssignments["Stefano"] == me.id }

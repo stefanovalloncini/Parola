@@ -23,7 +23,7 @@ private struct StatRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let color = model.speakerColor(for: stats.speaker)
+        let color = model.peopleController.speakerColor(for: stats.speaker)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: DS.Spacing.small) {
                 Circle()

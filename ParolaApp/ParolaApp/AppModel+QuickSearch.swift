@@ -84,7 +84,7 @@ extension AppModel {
 
     func browsePerson(named name: String) {
         let key = LibraryFolder.normalizedName(name)
-        guard let person = people.first(where: { LibraryFolder.normalizedName($0.name) == key }) else { return }
+        guard let person = peopleController.people.first(where: { LibraryFolder.normalizedName($0.name) == key }) else { return }
         bringMainWindowForward()
         browsePerson(person.id)
     }
@@ -121,7 +121,7 @@ extension AppModel {
 
 extension AppModel: PaletteBackend {
     private var searchContext: LibrarySearchContext {
-        LibrarySearchContext(people: people, folders: libraryFolders)
+        LibrarySearchContext(people: peopleController.people, folders: libraryFolders)
     }
 
     func answer(for query: String) async -> PaletteAnswer {

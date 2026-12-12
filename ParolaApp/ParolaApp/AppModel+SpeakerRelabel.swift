@@ -33,7 +33,7 @@ extension AppModel {
         return count
     }
 
-    var detectSpeakersClearsNames: Bool { !speakerAssignments.isEmpty }
+    var detectSpeakersClearsNames: Bool { !peopleController.speakerAssignments.isEmpty }
 
     /// Gone once any segment has a speaker, from Detect Speakers Again or by hand.
     var speakersSkippedNotice: String? {
@@ -96,8 +96,8 @@ extension AppModel {
         showingRelabelSheet = false
         guard selectedEntryID == entryID, let current = transcript else { return }
         let relabelled = current.takingSpeakers(from: labelled)
-        var clearing = SpeakerAssignmentEdit(clear: Array(speakerAssignments.keys))
-        if let me = meAssignment(in: relabelled) { clearing.assign = me.assign }
+        var clearing = SpeakerAssignmentEdit(clear: Array(peopleController.speakerAssignments.keys))
+        if let me = peopleController.meAssignment(in: relabelled) { clearing.assign = me.assign }
         applyTranscriptEdit(
             relabelled,
             actionName: String(localized: "Detect Speakers Again"),

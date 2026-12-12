@@ -900,7 +900,7 @@ extension AppModel {
         case .person(let id):
             libraryFilter = nil
             folderFilter = nil
-            personFilter = person(id: id) != nil ? id : nil
+            personFilter = peopleController.person(id: id) != nil ? id : nil
         case .folder(let id):
             libraryFilter = nil
             personFilter = nil
@@ -1030,7 +1030,7 @@ extension AppModel {
             guard !Task.isCancelled, let self else { return }
             let matches = await library.search(
                 q, snippetLimit: LibrarySearchResults.pageSize,
-                context: LibrarySearchContext(people: people, folders: libraryFolders)
+                context: LibrarySearchContext(people: peopleController.people, folders: libraryFolders)
             )
             guard !Task.isCancelled else { return }
             // Rows resolve against the published list; a hit it has yet to catch up with would drop out of the bridge's reply.

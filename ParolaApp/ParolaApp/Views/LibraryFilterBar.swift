@@ -147,7 +147,7 @@ struct LibraryFilterBar: View {
                 }
             }
             Divider()
-            Button("Manage People…") { model?.showingPeopleSheet = true }
+            Button("Manage People…") { model?.peopleController.showingPeopleSheet = true }
                 .axLeaf("MenuItem.ManagePeople")
         } label: {
             menuLabel(title(Text("People"), value: selectedName) { Text("People: \($0)") }, symbol: DS.Symbol.people)
@@ -220,7 +220,7 @@ struct LibraryFilterBar: View {
     /// Falls back to the full directory: a filtered person can be absent from this category's own options.
     private var selectedName: String? {
         guard let personFilter else { return nil }
-        return (peopleOptions.first { $0.id == personFilter } ?? model?.person(id: personFilter))?.name
+        return (peopleOptions.first { $0.id == personFilter } ?? model?.peopleController.person(id: personFilter))?.name
     }
 
     private func languageName(_ code: String) -> String {

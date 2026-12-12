@@ -39,7 +39,7 @@ struct UnnamedSpeakerFilterTests {
         )
         model.openInMainWindow(entry.id) {}
         _ = await waitUntil { model.selectedEntryID == entry.id && model.transcript != nil }
-        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.peopleController.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
 
         let host = TranscriptHost.main(model)
         #expect(host.unnamedSpeakers == ["Speaker 1"])

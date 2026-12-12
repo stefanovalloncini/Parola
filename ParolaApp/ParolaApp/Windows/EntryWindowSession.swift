@@ -78,13 +78,13 @@ final class EntryWindowSession {
 
     /// The colour index of the person a speaker label is assigned to, read through the people directory when drawn.
     func colorIndex(forSpeaker label: String) -> Int? {
-        speakerAssignments[label].flatMap { model.person(id: $0)?.colorIndex }
+        speakerAssignments[label].flatMap { model.peopleController.person(id: $0)?.colorIndex }
     }
 
     var speakerColorIndices: [String: Int] {
         SpeakerColorSlots.indices(
             labels: speakers,
-            assigned: speakerAssignments.compactMapValues { model.person(id: $0)?.colorIndex }
+            assigned: speakerAssignments.compactMapValues { model.peopleController.person(id: $0)?.colorIndex }
         )
     }
 

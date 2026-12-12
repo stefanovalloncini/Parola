@@ -152,7 +152,7 @@ struct UndoTranscriptEditsTests {
 
     @Test("speaker rename round-trips through undo")
     func speakerRenameUndo() {
-        model.applySpeakerRenames(["Speaker 1": "Alice"])
+        model.peopleController.applySpeakerRenames(["Speaker 1": "Alice"])
         #expect(model.transcript?.segments[0].speaker == "Alice")
         #expect(model.transcript?.segments[2].speaker == "Alice")
         #expect(model.transcript?.segments[1].speaker == "Speaker 2")
@@ -168,7 +168,7 @@ struct UndoTranscriptEditsTests {
         model.editSegment(id: 0, newText: "   ")
         model.nudgeSegmentEnd(id: 2, frames: 0)
         model.deleteSegment(id: 99)
-        model.applySpeakerRenames(["Speaker 1": "   "])
+        model.peopleController.applySpeakerRenames(["Speaker 1": "   "])
         #expect(!undo.canUndo)
     }
 
@@ -194,7 +194,7 @@ struct UndoTranscriptEditsTests {
         model.replaceAllMatches()
         #expect(undo.undoActionName == "Replace All")
 
-        model.applySpeakerRenames(["Speaker 1": "Alice"])
+        model.peopleController.applySpeakerRenames(["Speaker 1": "Alice"])
         #expect(undo.undoActionName == "Rename Speaker")
 
         undo.undo()

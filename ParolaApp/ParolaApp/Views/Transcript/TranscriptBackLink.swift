@@ -9,7 +9,7 @@ struct TranscriptBackLink: View {
 
     private var personName: String? {
         guard case .person(let id) = origin else { return nil }
-        return model.person(id: id)?.name
+        return model.peopleController.person(id: id)?.name
     }
 
     private var folderName: String? {

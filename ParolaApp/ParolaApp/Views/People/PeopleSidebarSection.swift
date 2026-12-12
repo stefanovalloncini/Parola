@@ -21,13 +21,13 @@ struct PeopleSidebarSection: View {
                 } icon: {
                     SidebarPersonMark(person: person)
                 }
-                .badge(model.transcriptCount(of: person))
+                .badge(model.peopleController.transcriptCount(of: person))
                 .tag(SidebarItem.person(person.id))
                 .contextMenu { PersonRowMenu(model: model, person: person) }
                 .axLeaf("Row.Person.\(person.name)")
             }
-            if model.people.count > people.count {
-                Button { model.showingPeopleSheet = true } label: {
+            if model.peopleController.people.count > people.count {
+                Button { model.peopleController.showingPeopleSheet = true } label: {
                     Label("All People…", systemImage: "ellipsis.circle")
                         .foregroundStyle(DS.Color.secondaryText)
                 }
@@ -50,7 +50,7 @@ private struct SidebarPersonMark: View {
             colorIndex: person.colorIndex,
             side: DS.Library.avatarSidebar,
             form: backgroundProminence == .increased ? .header : .list,
-            photo: model.personPhotos[person.id]
+            photo: model.peopleController.personPhotos[person.id]
         )
     }
 }
@@ -69,18 +69,18 @@ struct PersonRowMenu: View {
         Group {
             Button("Show Transcripts", systemImage: "doc.text") { model.browsePerson(person.id) }
                 .axLeaf("MenuItem.ShowTranscripts")
-            Button("Rename…", systemImage: "pencil") { model.managePerson(.rename(person.id)) }
+            Button("Rename…", systemImage: "pencil") { model.peopleController.managePerson(.rename(person.id)) }
                 .axLeaf("MenuItem.Rename")
             Toggle("This Is Me", isOn: Binding(
                 get: { person.isMe },
-                set: { isMe in Task { await model.setMePerson(isMe ? person.id : nil) } }
+                set: { isMe in Task { await model.peopleController.setMePerson(isMe ? person.id : nil) } }
             ))
             .axLeaf("MenuItem.ThisIsMe")
             Divider()
-            Button("Manage People…", systemImage: DS.Symbol.people) { model.showingPeopleSheet = true }
+            Button("Manage People…", systemImage: DS.Symbol.people) { model.peopleController.showingPeopleSheet = true }
                 .axLeaf("MenuItem.ManagePeople")
             Divider()
-            Button("Delete…", systemImage: "trash", role: .destructive) { model.managePerson(.delete(person.id)) }
+            Button("Delete…", systemImage: "trash", role: .destructive) { model.peopleController.managePerson(.delete(person.id)) }
                 .axLeaf("MenuItem.Delete")
         }
         .menuIcons()

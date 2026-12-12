@@ -183,8 +183,8 @@ struct SpeakerBandTests {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("speaker-band-colours"))
         model.transcript = Transcript(segments: Self.twoSpeakers, language: "en", modelName: "tiny")
         let paint = SpeakerBandPaint(host: .main(model), displayMode: .segments)
-        #expect(paint.color(for: "Anna") == model.speakerColor(for: "Anna"))
-        #expect(paint.color(for: "Bruno") == model.speakerColor(for: "Bruno"))
+        #expect(paint.color(for: "Anna") == model.peopleController.speakerColor(for: "Anna"))
+        #expect(paint.color(for: "Bruno") == model.peopleController.speakerColor(for: "Bruno"))
         #expect(paint.color(for: "Anna") != paint.color(for: "Bruno"))
     }
 

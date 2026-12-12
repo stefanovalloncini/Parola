@@ -19,7 +19,7 @@ extension AppModel {
         let resolvedFavorites = favorites ?? (favoriteSegmentIDs, favoriteSegmentIDs)
         let resolvedNotes = notes ?? (segmentNotesByID, segmentNotesByID)
         // Read before the edit lands: the inverse has to restore what the map held a moment ago.
-        let inverseAssignments = assignments.map { $0.inverse(of: speakerAssignments) }
+        let inverseAssignments = assignments.map { $0.inverse(of: peopleController.speakerAssignments) }
         transcript = new
         let mapsChanged = resolvedFavorites.new != resolvedFavorites.old || resolvedNotes.new != resolvedNotes.old
         if mapsChanged { patchEntryMaps(favorites: resolvedFavorites.new, notes: resolvedNotes.new) }
@@ -27,7 +27,7 @@ extension AppModel {
             textChanged: textChanged,
             carrying: mapsChanged ? (resolvedFavorites.new, resolvedNotes.new) : nil
         )
-        if let assignments { applySpeakerAssignmentEdit(assignments) }
+        if let assignments { peopleController.applySpeakerAssignmentEdit(assignments) }
         guard undoable else { return }
         registerTranscriptUndo(
             restoring: old, translationsAfterEdit: new.translations, favorites: resolvedFavorites,
@@ -184,11 +184,11 @@ extension AppModel {
     func assignSpeaker(_ name: String?, toSegmentIDs ids: Set<TranscriptSegment.ID>) {
         // Only a name the directory already knows: picking a raw diarizer label off the submenu
         // must not mint a person out of "SPEAKER_01".
-        let known = name.flatMap { person(named: $0) }
+        let known = name.flatMap { peopleController.person(named: $0) }
         guard applySegmentSpeaker(name, toSegmentIDs: ids, recording: known) != nil, let known else { return }
-        Task { [peopleStore] in
+        Task { [peopleStore = peopleController.peopleStore] in
             _ = await peopleStore.recordUsage(name: known.name)
-            await refreshPeople()
+            await peopleController.refreshPeople()
         }
     }
 
@@ -224,11 +224,11 @@ extension AppModel {
             }
         }
         var assignment: SpeakerAssignmentEdit?
-        if let speaker, let person, speakerAssignments[speaker] != person.id {
+        if let speaker, let person, peopleController.speakerAssignments[speaker] != person.id {
             assignment = SpeakerAssignmentEdit(assign: [speaker: person.id])
         }
         if t == transcript {
-            if let assignment { applySpeakerAssignmentEdit(assignment) }
+            if let assignment { peopleController.applySpeakerAssignmentEdit(assignment) }
         } else {
             applyTranscriptEdit(
                 t, actionName: String(localized: "Assign Speaker"), textChanged: false, assignments: assignment

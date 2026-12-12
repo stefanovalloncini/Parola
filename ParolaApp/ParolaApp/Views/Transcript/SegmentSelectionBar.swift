@@ -11,7 +11,7 @@ struct SegmentSelectionBar: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let choices = model.segmentSpeakerChoices(peopleLimit: 10)
+        let choices = model.peopleController.segmentSpeakerChoices(peopleLimit: 10)
         HStack(spacing: DS.Spacing.small) {
             Text("\(ids.count) selected")
                 .font(DS.Font.bodyStrong)

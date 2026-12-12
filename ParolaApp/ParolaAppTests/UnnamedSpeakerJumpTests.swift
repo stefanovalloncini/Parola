@@ -31,18 +31,18 @@ struct UnnamedSpeakerJumpTests {
         let model = try await openEntry(
             ["Speaker 1", "Anna", "Speaker 2", "Speaker 1", "Speaker 3", "Speaker 4", "Speaker 5", "Speaker 2"], label: "walk"
         )
-        await model.assignSpeaker(label: "Speaker 3", toNewPersonNamed: "Bruno")
-        await model.assignSpeaker(label: "Speaker 4", toNewPersonNamed: "Speaker 4")
+        await model.peopleController.assignSpeaker(label: "Speaker 3", toNewPersonNamed: "Bruno")
+        await model.peopleController.assignSpeaker(label: "Speaker 4", toNewPersonNamed: "Speaker 4")
 
-        model.jumpToNextUnnamedSpeaker()
+        model.peopleController.jumpToNextUnnamedSpeaker()
         #expect(model.currentSegmentID == 0)
         #expect(model.pendingRevealSegmentID == 0)
-        model.jumpToNextUnnamedSpeaker()
+        model.peopleController.jumpToNextUnnamedSpeaker()
         #expect(model.currentSegmentID == 2)
         #expect(model.currentTimeSeconds == 20)
-        model.jumpToNextUnnamedSpeaker()
+        model.peopleController.jumpToNextUnnamedSpeaker()
         #expect(model.currentSegmentID == 6)
-        model.jumpToNextUnnamedSpeaker()
+        model.peopleController.jumpToNextUnnamedSpeaker()
         #expect(model.currentSegmentID == 0)
         #expect(model.exportNotice == nil)
     }
@@ -50,10 +50,10 @@ struct UnnamedSpeakerJumpTests {
     @Test("with every speaker named, nothing moves and the window says so")
     func saysWhenEverySpeakerHasAName() async throws {
         let model = try await openEntry(["Speaker 1", "Anna", "Speaker 1"], label: "none")
-        await model.assignSpeaker(label: "Speaker 1", toNewPersonNamed: "Bruno")
+        await model.peopleController.assignSpeaker(label: "Speaker 1", toNewPersonNamed: "Bruno")
         model.currentSegmentID = 1
 
-        model.jumpToNextUnnamedSpeaker()
+        model.peopleController.jumpToNextUnnamedSpeaker()
 
         #expect(model.currentSegmentID == 1)
         #expect(model.exportNotice?.message == "Every speaker has a name.")
@@ -72,7 +72,7 @@ struct UnnamedSpeakerJumpTests {
         let commands = try source("Views/AppCommands")
         let next = try #require(commands.range(of: #"Button("Jump to Next Speaker")"#))
         let unnamed = try #require(commands.range(
-            of: #"Button("Jump to Next Unnamed Speaker") { model.jumpToNextUnnamedSpeaker() } .keyboardShortcut("j", modifiers: [.command, .option])"#
+            of: #"Button("Jump to Next Unnamed Speaker") { model.peopleController.jumpToNextUnnamedSpeaker() } .keyboardShortcut("j", modifiers: [.command, .option])"#
         ))
         let time = try #require(commands.range(of: #"Button("Jump to Time…")"#))
         #expect(next.upperBound < unnamed.lowerBound && unnamed.upperBound < time.lowerBound)

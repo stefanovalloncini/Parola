@@ -63,7 +63,7 @@ struct TranscriptMenuTests {
         #expect(card.contains(#"Button("New Person…", action: onNewPerson)"#))
         #expect(card.contains(#"Button("No Speaker") { model.assignSpeaker(nil, toSegmentID: segment.id) }"#))
         let inspector = try source("Views/Transcript/OverviewPeople")
-        #expect(inspector.contains(#"Button("Remove Speaker from All Segments") { Task { await model.clearSpeaker(label: label) } }"#))
+        #expect(inspector.contains(#"Button("Remove Speaker from All Segments") { Task { await model.peopleController.clearSpeaker(label: label) } }"#))
         let popover = try source("Views/People/AssignSpeakerPopover")
         #expect(popover.contains(#"footerButton("No Speaker")"#))
     }
@@ -73,7 +73,7 @@ struct TranscriptMenuTests {
         let inspector = try source("Views/Transcript/OverviewPeople")
         #expect(!inspector.contains("TextField(\"Add"))
         #expect(!inspector.contains("Add a speaker…"))
-        #expect(inspector.contains("model.assignSpeaker(label: label, toNewPersonNamed: draftName)"))
+        #expect(inspector.contains("model.peopleController.assignSpeaker(label: label, toNewPersonNamed: draftName)"))
         let sheet = try source("Views/People/ManagePeopleSheet")
         #expect(sheet.contains(#"TextField("Add a person…""#))
     }
@@ -85,7 +85,7 @@ struct TranscriptMenuTests {
         let inspector = try source("Views/Transcript/OverviewPeople")
         #expect(inspector.contains("MorePeopleMenu(people: choices.more)"))
         #expect(inspector.contains(#"Button("New Person…")"#))
-        #expect(inspector.contains("model.assignSpeaker(label: label, toNewPersonNamed: draftName)"))
+        #expect(inspector.contains("model.peopleController.assignSpeaker(label: label, toNewPersonNamed: draftName)"))
     }
 
     @Test("the display options are checked View menu items")

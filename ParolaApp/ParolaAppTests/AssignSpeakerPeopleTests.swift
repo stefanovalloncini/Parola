@@ -7,8 +7,8 @@ import ParolaTestSupport
 /// Seeds a library entry with two speakers, opens it, and waits for the model to settle on it.
 @MainActor
 enum PeopleTestSupport {
-    static func makeModel(_ label: String) -> AppModel {
-        AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label))
+    static func makeModel(_ label: String, standIns: PeopleController.StandIns? = nil) -> AppModel {
+        AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label), peopleStandIns: standIns)
     }
 
     static func transcript(text: String = "hello") -> Transcript {
@@ -58,13 +58,13 @@ struct AssignSpeakerPeopleTests {
         let model = PeopleTestSupport.makeModel("assignpeople")
         let entry = try await PeopleTestSupport.openSeededEntry(model)
 
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
 
         #expect(model.transcript?.segments.map(\.speaker) == ["Ada", "SPEAKER_01", "Ada"])
         #expect(model.transcript?.segments.first?.words?.map(\.speaker) == ["Ada"])
-        let person = try #require(model.person(forSpeaker: "Ada"))
+        let person = try #require(model.peopleController.person(forSpeaker: "Ada"))
         #expect(person.usageCount == 1)
-        #expect(model.speakerAssignments == ["Ada": person.id])
+        #expect(model.peopleController.speakerAssignments == ["Ada": person.id])
         #expect(model.libraryEntry(id: entry.id)?.personIDs == [person.id])
     }
 
@@ -72,15 +72,15 @@ struct AssignSpeakerPeopleTests {
     func existingPersonKeepsSpelling() async throws {
         let model = PeopleTestSupport.makeModel("assigncasing")
         _ = try await PeopleTestSupport.openSeededEntry(model)
-        await model.addPerson(named: "Alice")
+        await model.peopleController.addPerson(named: "Alice")
 
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "alice")
-        await model.assignSegment(1, toNewPersonNamed: "ALICE")
-        await model.addPerson(named: "alice")
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "alice")
+        await model.peopleController.assignSegment(1, toNewPersonNamed: "ALICE")
+        await model.peopleController.addPerson(named: "alice")
 
         #expect(model.transcript?.segments.map(\.speaker) == ["Alice", "Alice", "Alice"])
-        #expect(model.people.map(\.name) == ["Alice"])
-        #expect(model.people.first?.usageCount == 3)
+        #expect(model.peopleController.people.map(\.name) == ["Alice"])
+        #expect(model.peopleController.people.first?.usageCount == 3)
     }
 
     @Test("the map reaches the bundle on disk")
@@ -88,8 +88,8 @@ struct AssignSpeakerPeopleTests {
         let model = PeopleTestSupport.makeModel("assignpersist")
         let entry = try await PeopleTestSupport.openSeededEntry(model)
 
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        let assigned = try #require(model.speakerAssignments["Ada"])
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        let assigned = try #require(model.peopleController.speakerAssignments["Ada"])
 
         let stored = try await model.library.load(entry.id).entry.speakerAssignments
         #expect(stored == ["Ada": assigned])
@@ -100,14 +100,14 @@ struct AssignSpeakerPeopleTests {
         let model = PeopleTestSupport.makeModel("assignexisting")
         _ = try await PeopleTestSupport.openSeededEntry(model)
 
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        let ada = try #require(model.person(forSpeaker: "Ada"))
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        let ada = try #require(model.peopleController.person(forSpeaker: "Ada"))
 
-        await model.assignSpeaker(label: "SPEAKER_01", to: ada)
+        await model.peopleController.assignSpeaker(label: "SPEAKER_01", to: ada)
 
-        #expect(model.people.first?.usageCount == 2)
+        #expect(model.peopleController.people.first?.usageCount == 2)
         #expect(model.transcript?.segments.map(\.speaker) == ["Ada", "Ada", "Ada"])
-        #expect(model.speakerAssignments == ["Ada": ada.id])
+        #expect(model.peopleController.speakerAssignments == ["Ada": ada.id])
     }
 
     @Test("the assignment is one undo step, and undo puts the labels back")
@@ -118,7 +118,7 @@ struct AssignSpeakerPeopleTests {
         model.undoManager = undo
         _ = try await PeopleTestSupport.openSeededEntry(model)
 
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
         #expect(undo.undoActionName == "Assign Speaker")
 
         undo.undo()
@@ -130,37 +130,37 @@ struct AssignSpeakerPeopleTests {
         let model = PeopleTestSupport.makeModel("assignclear")
         _ = try await PeopleTestSupport.openSeededEntry(model)
 
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
 
-        await model.clearSpeaker(label: "Ada")
+        await model.peopleController.clearSpeaker(label: "Ada")
 
         #expect(model.transcript?.segments.map(\.speaker) == [nil, "SPEAKER_01", nil])
         #expect(model.transcript?.segments.first?.words?.map(\.speaker) == [nil])
-        #expect(model.speakerAssignments.isEmpty)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
     }
 
     @Test("unassigning keeps the label on its segments and drops the person, as one undo step")
     func unassignKeepsTheLabel() async throws {
         let model = PeopleTestSupport.makeModel("assignunassign")
         let entry = try await PeopleTestSupport.openSeededEntry(model)
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        let ada = try #require(model.person(forSpeaker: "Ada"))
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        let ada = try #require(model.peopleController.person(forSpeaker: "Ada"))
         let undo = UndoManager()
         undo.groupsByEvent = false
         model.undoManager = undo
 
-        await model.unassignSpeaker(label: "Ada")
+        await model.peopleController.unassignSpeaker(label: "Ada")
 
         #expect(model.transcript?.segments.map(\.speaker) == ["Ada", "SPEAKER_01", "Ada"])
-        #expect(model.speakerAssignments.isEmpty)
-        #expect(model.person(forSpeaker: "Ada") == nil)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
+        #expect(model.peopleController.person(forSpeaker: "Ada") == nil)
         #expect(try await model.library.load(entry.id).entry.speakerAssignments.isEmpty)
         #expect(undo.undoActionName == "Unassign Speaker")
 
         undo.undo()
-        #expect(model.speakerAssignments == ["Ada": ada.id])
+        #expect(model.peopleController.speakerAssignments == ["Ada": ada.id])
         undo.redo()
-        #expect(model.speakerAssignments.isEmpty)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
     }
 
     @Test("an assignment outside the library rewrites the transcript and records nothing")
@@ -168,11 +168,11 @@ struct AssignSpeakerPeopleTests {
         let model = PeopleTestSupport.makeModel("assignnoentry")
         model.transcript = PeopleTestSupport.transcript()
 
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
 
         #expect(model.transcript?.segments.first?.speaker == "Ada")
-        #expect(model.speakerAssignments.isEmpty)
-        #expect(model.people.map(\.name) == ["Ada"])
+        #expect(model.peopleController.speakerAssignments.isEmpty)
+        #expect(model.peopleController.people.map(\.name) == ["Ada"])
     }
 
     @Test("an assigned label wears the person's colour, an unassigned one its own")
@@ -180,27 +180,27 @@ struct AssignSpeakerPeopleTests {
         let model = PeopleTestSupport.makeModel("assigncolour")
         _ = try await PeopleTestSupport.openSeededEntry(model)
 
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        let ada = try #require(model.person(forSpeaker: "Ada"))
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        let ada = try #require(model.peopleController.person(forSpeaker: "Ada"))
 
         #expect(DS.speakerColor(for: "Ada", colorIndex: ada.colorIndex) == DS.speakerPalette[ada.colorIndex])
         #expect(DS.speakerPalette.contains(DS.speakerColor(for: "SPEAKER_01", colorIndex: nil)))
     }
 
-    /// SpeakerFilterRow, SegmentCard and the inspector's People rows all wear `model.speakerColor(for:)`, so this checks that one function rather than retyping its expression.
+    /// SpeakerFilterRow, SegmentCard and the inspector's People rows all wear `model.peopleController.speakerColor(for:)`, so this checks that one function rather than retyping its expression.
     @Test("an assigned speaker's colour is the palette entry their person owns")
     func assignedSpeakerColorsAgreeAcrossSurfaces() async throws {
         let model = PeopleTestSupport.makeModel("assignspeakerchips")
         _ = try await PeopleTestSupport.openSeededEntry(model)
 
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        await model.assignSpeaker(label: "SPEAKER_01", toNewPersonNamed: "Grace")
-        let ada = try #require(model.person(forSpeaker: "Ada"))
-        let grace = try #require(model.person(forSpeaker: "Grace"))
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        await model.peopleController.assignSpeaker(label: "SPEAKER_01", toNewPersonNamed: "Grace")
+        let ada = try #require(model.peopleController.person(forSpeaker: "Ada"))
+        let grace = try #require(model.peopleController.person(forSpeaker: "Grace"))
         #expect(ada.colorIndex != grace.colorIndex)
 
-        #expect(model.speakerColor(for: "Ada") == DS.speakerPalette[ada.colorIndex])
-        #expect(model.speakerColor(for: "Grace") == DS.speakerPalette[grace.colorIndex])
+        #expect(model.peopleController.speakerColor(for: "Ada") == DS.speakerPalette[ada.colorIndex])
+        #expect(model.peopleController.speakerColor(for: "Grace") == DS.speakerPalette[grace.colorIndex])
     }
 
     @Test("no transcript surface colours a speaker by its label alone")
@@ -215,7 +215,7 @@ struct AssignSpeakerPeopleTests {
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
             let hits = text.matches(of: labelOnly).count
-            #expect(hits == 0, "\(file.lastPathComponent) uses the label hash; use model.speakerColor(for:)")
+            #expect(hits == 0, "\(file.lastPathComponent) uses the label hash; use model.peopleController.speakerColor(for:)")
         }
     }
 
@@ -228,20 +228,20 @@ struct AssignSpeakerPeopleTests {
     func renamingTheLabelKeepsTheAssignment() async throws {
         let model = PeopleTestSupport.makeModel("assignrenamelabel")
         let entry = try await PeopleTestSupport.openSeededEntry(model)
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        let ada = try #require(model.person(forSpeaker: "Ada"))
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        let ada = try #require(model.peopleController.person(forSpeaker: "Ada"))
 
-        model.renameSpeakerLabel("Ada", to: "Ada L.")
-        await model.awaitSpeakerAssignmentWrites()
+        model.peopleController.renameSpeakerLabel("Ada", to: "Ada L.")
+        await model.peopleController.awaitSpeakerAssignmentWrites()
 
         #expect(model.transcript?.segments.map(\.speaker) == ["Ada L.", "SPEAKER_01", "Ada L."])
-        #expect(model.speakerAssignments == ["Ada L.": ada.id])
-        #expect(model.person(forSpeaker: "Ada L.")?.id == ada.id)
-        #expect(SpeakerRowState.of(person: model.person(forSpeaker: "Ada L."), label: "Ada L.") == .person("Ada"))
-        #expect(model.speakerColorIndices["Ada L."] == ada.colorIndex)
-        #expect(model.entries(withPerson: ada.id).map(\.id) == [entry.id])
+        #expect(model.peopleController.speakerAssignments == ["Ada L.": ada.id])
+        #expect(model.peopleController.person(forSpeaker: "Ada L.")?.id == ada.id)
+        #expect(SpeakerRowState.of(person: model.peopleController.person(forSpeaker: "Ada L."), label: "Ada L.") == .person("Ada"))
+        #expect(model.peopleController.speakerColorIndices["Ada L."] == ada.colorIndex)
+        #expect(model.peopleController.entries(withPerson: ada.id).map(\.id) == [entry.id])
         // The rename carried the person over instead of minting one under the new text.
-        #expect(model.people.map(\.name) == ["Ada"])
+        #expect(model.peopleController.people.map(\.name) == ["Ada"])
         #expect(try await model.library.load(entry.id).entry.speakerAssignments == ["Ada L.": ada.id])
     }
 
@@ -250,44 +250,44 @@ struct AssignSpeakerPeopleTests {
         let model = PeopleTestSupport.makeModel("assignrenamefresh")
         _ = try await PeopleTestSupport.openSeededEntry(model)
 
-        model.renameSpeakerLabel("SPEAKER_01", to: "Grace")
-        await model.awaitSpeakerAssignmentWrites()
+        model.peopleController.renameSpeakerLabel("SPEAKER_01", to: "Grace")
+        await model.peopleController.awaitSpeakerAssignmentWrites()
 
         #expect(model.transcript?.segments.map(\.speaker) == ["SPEAKER_00", "Grace", "SPEAKER_00"])
-        #expect(model.people.isEmpty)
-        #expect(model.speakerAssignments.isEmpty)
+        #expect(model.peopleController.people.isEmpty)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
     }
 
     @Test("renaming a label to someone the directory knows assigns them")
     func renamingAnUnassignedLabelToAKnownPersonAssigns() async throws {
         let model = PeopleTestSupport.makeModel("assignrenameknown")
         _ = try await PeopleTestSupport.openSeededEntry(model)
-        await model.addPerson(named: "Grace")
-        let grace = try #require(model.person(named: "Grace"))
+        await model.peopleController.addPerson(named: "Grace")
+        let grace = try #require(model.peopleController.person(named: "Grace"))
 
-        model.renameSpeakerLabel("SPEAKER_01", to: "Grace")
-        await pollUntil("the rename to count as a second use") { model.people.first?.usageCount == 2 }
+        model.peopleController.renameSpeakerLabel("SPEAKER_01", to: "Grace")
+        await pollUntil("the rename to count as a second use") { model.peopleController.people.first?.usageCount == 2 }
 
         #expect(model.transcript?.segments.map(\.speaker) == ["SPEAKER_00", "Grace", "SPEAKER_00"])
-        #expect(model.speakerAssignments == ["Grace": grace.id])
-        #expect(model.person(forSpeaker: "Grace")?.id == grace.id)
-        #expect(model.speakerColorIndices["Grace"] == grace.colorIndex)
-        #expect(model.people.map(\.name) == ["Grace"])
+        #expect(model.peopleController.speakerAssignments == ["Grace": grace.id])
+        #expect(model.peopleController.person(forSpeaker: "Grace")?.id == grace.id)
+        #expect(model.peopleController.speakerColorIndices["Grace"] == grace.colorIndex)
+        #expect(model.peopleController.people.map(\.name) == ["Grace"])
     }
 
     @Test("a name that only differs in case still lands on the same person")
     func renamingToADifferentSpellingAssignsTheSamePerson() async throws {
         let model = PeopleTestSupport.makeModel("assignrenamecase")
         _ = try await PeopleTestSupport.openSeededEntry(model)
-        await model.addPerson(named: "Grace Hopper")
-        let grace = try #require(model.person(named: "Grace Hopper"))
+        await model.peopleController.addPerson(named: "Grace Hopper")
+        let grace = try #require(model.peopleController.person(named: "Grace Hopper"))
 
-        model.renameSpeakerLabel("SPEAKER_01", to: "grace hopper")
-        await pollUntil("the rename to count as a second use") { model.people.first?.usageCount == 2 }
+        model.peopleController.renameSpeakerLabel("SPEAKER_01", to: "grace hopper")
+        await pollUntil("the rename to count as a second use") { model.peopleController.people.first?.usageCount == 2 }
 
-        #expect(model.speakerAssignments == ["grace hopper": grace.id])
+        #expect(model.peopleController.speakerAssignments == ["grace hopper": grace.id])
         // Counting the use must not rewrite the person to the typed spelling.
-        #expect(model.people.map(\.name) == ["Grace Hopper"])
+        #expect(model.peopleController.people.map(\.name) == ["Grace Hopper"])
     }
 
     @Test("the Speakers sheet's renames come back on one undo")
@@ -297,20 +297,20 @@ struct AssignSpeakerPeopleTests {
         undo.groupsByEvent = false
         model.undoManager = undo
         _ = try await PeopleTestSupport.openSeededEntry(model)
-        await model.addPerson(named: "Ada")
-        await model.addPerson(named: "Grace")
-        let ada = try #require(model.person(named: "Ada"))
-        let grace = try #require(model.person(named: "Grace"))
+        await model.peopleController.addPerson(named: "Ada")
+        await model.peopleController.addPerson(named: "Grace")
+        let ada = try #require(model.peopleController.person(named: "Ada"))
+        let grace = try #require(model.peopleController.person(named: "Grace"))
 
-        model.applySpeakerRenames(["SPEAKER_00": "Ada", "SPEAKER_01": "Grace"])
-        await model.awaitSpeakerAssignmentWrites()
+        model.peopleController.applySpeakerRenames(["SPEAKER_00": "Ada", "SPEAKER_01": "Grace"])
+        await model.peopleController.awaitSpeakerAssignmentWrites()
         #expect(model.transcript?.segments.map(\.speaker) == ["Ada", "Grace", "Ada"])
-        #expect(model.speakerAssignments == ["Ada": ada.id, "Grace": grace.id])
+        #expect(model.peopleController.speakerAssignments == ["Ada": ada.id, "Grace": grace.id])
 
         undo.undo()
 
         #expect(model.transcript?.segments.map(\.speaker) == ["SPEAKER_00", "SPEAKER_01", "SPEAKER_00"])
-        #expect(model.speakerAssignments.isEmpty)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
     }
 
     @Test("a rename onto a label the same pass renames does not chain")
@@ -318,8 +318,8 @@ struct AssignSpeakerPeopleTests {
         let model = PeopleTestSupport.makeModel("assignchainedrename")
         _ = try await PeopleTestSupport.openSeededEntry(model)
 
-        model.applySpeakerRenames(["SPEAKER_00": "SPEAKER_01", "SPEAKER_01": "Anna"])
-        await model.awaitSpeakerAssignmentWrites()
+        model.peopleController.applySpeakerRenames(["SPEAKER_00": "SPEAKER_01", "SPEAKER_01": "Anna"])
+        await model.peopleController.awaitSpeakerAssignmentWrites()
 
         #expect(model.transcript?.segments.map(\.speaker) == ["SPEAKER_01", "Anna", "SPEAKER_01"])
         #expect(model.transcript?.segments.first?.words?.first?.speaker == "SPEAKER_01")
@@ -333,17 +333,17 @@ struct AssignSpeakerPeopleTests {
         model.undoManager = undo
         _ = try await PeopleTestSupport.openSeededEntry(model)
 
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        let ada = try #require(model.person(forSpeaker: "Ada"))
-        #expect(model.speakerAssignments == ["Ada": ada.id])
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        let ada = try #require(model.peopleController.person(forSpeaker: "Ada"))
+        #expect(model.peopleController.speakerAssignments == ["Ada": ada.id])
 
         undo.undo()
         #expect(model.transcript?.segments.first?.speaker == "SPEAKER_00")
-        #expect(model.speakerAssignments.isEmpty)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
 
         undo.redo()
         #expect(model.transcript?.segments.first?.speaker == "Ada")
-        #expect(model.speakerAssignments == ["Ada": ada.id])
+        #expect(model.peopleController.speakerAssignments == ["Ada": ada.id])
     }
 
     @Test("undo of a label rename re-keys the map back")
@@ -353,15 +353,15 @@ struct AssignSpeakerPeopleTests {
         undo.groupsByEvent = false
         model.undoManager = undo
         _ = try await PeopleTestSupport.openSeededEntry(model)
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        let ada = try #require(model.person(forSpeaker: "Ada"))
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        let ada = try #require(model.peopleController.person(forSpeaker: "Ada"))
 
-        model.renameSpeakerLabel("Ada", to: "Ada L.")
-        await model.awaitSpeakerAssignmentWrites()
+        model.peopleController.renameSpeakerLabel("Ada", to: "Ada L.")
+        await model.peopleController.awaitSpeakerAssignmentWrites()
         undo.undo()
 
         #expect(model.transcript?.segments.first?.speaker == "Ada")
-        #expect(model.speakerAssignments == ["Ada": ada.id])
+        #expect(model.peopleController.speakerAssignments == ["Ada": ada.id])
     }
 
     @Test("two assignments in flight both land in the map")
@@ -369,12 +369,12 @@ struct AssignSpeakerPeopleTests {
         let model = PeopleTestSupport.makeModel("assignconcurrent")
         let entry = try await PeopleTestSupport.openSeededEntry(model)
 
-        async let first: Void = model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        async let second: Void = model.assignSpeaker(label: "SPEAKER_01", toNewPersonNamed: "Grace")
+        async let first: Void = model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        async let second: Void = model.peopleController.assignSpeaker(label: "SPEAKER_01", toNewPersonNamed: "Grace")
         _ = await (first, second)
-        await model.awaitSpeakerAssignmentWrites()
+        await model.peopleController.awaitSpeakerAssignmentWrites()
 
-        #expect(Set(model.speakerAssignments.keys) == ["Ada", "Grace"])
+        #expect(Set(model.peopleController.speakerAssignments.keys) == ["Ada", "Grace"])
         let stored = try await model.library.load(entry.id).entry.speakerAssignments
         #expect(Set(stored.keys) == ["Ada", "Grace"])
     }
@@ -383,12 +383,12 @@ struct AssignSpeakerPeopleTests {
     func rePickingCountsNothing() async throws {
         let model = PeopleTestSupport.makeModel("assignrepick")
         _ = try await PeopleTestSupport.openSeededEntry(model)
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        let ada = try #require(model.person(forSpeaker: "Ada"))
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        let ada = try #require(model.peopleController.person(forSpeaker: "Ada"))
 
-        await model.assignSpeaker(label: "Ada", to: ada)
+        await model.peopleController.assignSpeaker(label: "Ada", to: ada)
 
-        #expect(model.people.first?.usageCount == 1)
+        #expect(model.peopleController.people.first?.usageCount == 1)
     }
 
     @Test("picking a raw label for one segment mints nobody")
@@ -401,8 +401,8 @@ struct AssignSpeakerPeopleTests {
         await settle()
 
         #expect(model.transcript?.segments.map(\.speaker) == ["SPEAKER_01", "SPEAKER_01", "SPEAKER_00"])
-        #expect(model.people.isEmpty)
-        #expect(model.speakerAssignments.isEmpty)
+        #expect(model.peopleController.people.isEmpty)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
     }
 
     @Test("naming a segment's speaker makes the person and records the map")
@@ -410,26 +410,26 @@ struct AssignSpeakerPeopleTests {
         let model = PeopleTestSupport.makeModel("assignsegmentnew")
         _ = try await PeopleTestSupport.openSeededEntry(model)
 
-        await model.assignSegment(1, toNewPersonNamed: "Grace")
+        await model.peopleController.assignSegment(1, toNewPersonNamed: "Grace")
 
         #expect(model.transcript?.segments.map(\.speaker) == ["SPEAKER_00", "Grace", "SPEAKER_00"])
-        let grace = try #require(model.person(forSpeaker: "Grace"))
+        let grace = try #require(model.peopleController.person(forSpeaker: "Grace"))
         #expect(grace.usageCount == 1)
-        #expect(model.speakerAssignments == ["Grace": grace.id])
+        #expect(model.peopleController.speakerAssignments == ["Grace": grace.id])
     }
 
     @Test("a per-segment pick of a name the directory knows records the map")
     func perSegmentKnownPersonRecordsTheMap() async throws {
         let model = PeopleTestSupport.makeModel("assignknownperson")
         _ = try await PeopleTestSupport.openSeededEntry(model)
-        await model.addPerson(named: "Grace")
+        await model.peopleController.addPerson(named: "Grace")
 
         model.assignSpeaker("Grace", toSegmentID: 1)
-        await pollUntil("the pick to count as a second use") { model.person(forSpeaker: "Grace")?.usageCount == 2 }
+        await pollUntil("the pick to count as a second use") { model.peopleController.person(forSpeaker: "Grace")?.usageCount == 2 }
 
-        let grace = try #require(model.person(forSpeaker: "Grace"))
+        let grace = try #require(model.peopleController.person(forSpeaker: "Grace"))
         #expect(grace.usageCount == 2)
-        #expect(model.people.map(\.name) == ["Grace"])
+        #expect(model.peopleController.people.map(\.name) == ["Grace"])
     }
 
     @Test("undoing a per-segment new person takes its assignment back and keeps the person")
@@ -440,19 +440,19 @@ struct AssignSpeakerPeopleTests {
         model.undoManager = undo
         _ = try await PeopleTestSupport.openSeededEntry(model)
 
-        await model.assignSegment(1, toNewPersonNamed: "Grace")
-        let grace = try #require(model.person(forSpeaker: "Grace"))
-        #expect(model.usageCount(of: grace) == 1)
+        await model.peopleController.assignSegment(1, toNewPersonNamed: "Grace")
+        let grace = try #require(model.peopleController.person(forSpeaker: "Grace"))
+        #expect(model.peopleController.usageCount(of: grace) == 1)
 
         undo.undo()
         #expect(model.transcript?.segments.map(\.speaker) == ["SPEAKER_00", "SPEAKER_01", "SPEAKER_00"])
-        #expect(model.speakerAssignments.isEmpty)
-        #expect(model.usageCount(of: grace) == 0)
-        #expect(model.people.map(\.name) == ["Grace"])
+        #expect(model.peopleController.speakerAssignments.isEmpty)
+        #expect(model.peopleController.usageCount(of: grace) == 0)
+        #expect(model.peopleController.people.map(\.name) == ["Grace"])
 
         undo.redo()
-        #expect(model.speakerAssignments == ["Grace": grace.id])
-        #expect(model.usageCount(of: grace) == 1)
+        #expect(model.peopleController.speakerAssignments == ["Grace": grace.id])
+        #expect(model.peopleController.usageCount(of: grace) == 1)
     }
 
     @Test("undoing a per-segment pick of a known person takes its assignment back")
@@ -462,15 +462,15 @@ struct AssignSpeakerPeopleTests {
         undo.groupsByEvent = false
         model.undoManager = undo
         _ = try await PeopleTestSupport.openSeededEntry(model)
-        await model.addPerson(named: "Grace")
-        let grace = try #require(model.person(named: "Grace"))
+        await model.peopleController.addPerson(named: "Grace")
+        let grace = try #require(model.peopleController.person(named: "Grace"))
 
         model.assignSpeaker("Grace", toSegmentID: 1)
-        #expect(model.speakerAssignments == ["Grace": grace.id])
+        #expect(model.peopleController.speakerAssignments == ["Grace": grace.id])
 
         undo.undo()
-        #expect(model.speakerAssignments.isEmpty)
-        #expect(model.usageCount(of: grace) == 0)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
+        #expect(model.peopleController.usageCount(of: grace) == 0)
     }
 
     @Test("a person's count is the labels standing for them, so undoing an assignment lowers it")
@@ -480,16 +480,16 @@ struct AssignSpeakerPeopleTests {
         undo.groupsByEvent = false
         model.undoManager = undo
         _ = try await PeopleTestSupport.openSeededEntry(model)
-        await model.addPerson(named: "Ada")
-        let ada = try #require(model.person(named: "Ada"))
-        #expect(model.usageCount(of: ada) == 0)
+        await model.peopleController.addPerson(named: "Ada")
+        let ada = try #require(model.peopleController.person(named: "Ada"))
+        #expect(model.peopleController.usageCount(of: ada) == 0)
 
-        await model.assignSpeaker(label: "SPEAKER_00", to: ada)
-        #expect(model.usageCount(of: ada) == 1)
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", to: ada)
+        #expect(model.peopleController.usageCount(of: ada) == 1)
 
         undo.undo()
-        #expect(model.speakerAssignments.isEmpty)
-        #expect(model.usageCount(of: ada) == 0)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
+        #expect(model.peopleController.usageCount(of: ada) == 0)
     }
 
     @Test("the row names the person only when the label differs")
@@ -505,7 +505,7 @@ struct AssignSpeakerPeopleTests {
         let model = PeopleTestSupport.makeModel("assigncounts")
         _ = try await PeopleTestSupport.openSeededEntry(model)
 
-        let rows = model.speakerSegmentCounts
+        let rows = model.peopleController.speakerSegmentCounts
         #expect(rows.map(\.label) == ["SPEAKER_00", "SPEAKER_01"])
         #expect(rows.map(\.count) == [2, 1])
     }
@@ -514,10 +514,10 @@ struct AssignSpeakerPeopleTests {
     func segmentMenuListsSpeakersThenPeople() async throws {
         let model = PeopleTestSupport.makeModel("segmentchoices")
         _ = try await PeopleTestSupport.openSeededEntry(model)
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        await model.addPerson(named: "Grace")
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        await model.peopleController.addPerson(named: "Grace")
 
-        let choices = model.segmentSpeakerChoices(peopleLimit: 10)
+        let choices = model.peopleController.segmentSpeakerChoices(peopleLimit: 10)
 
         #expect(Set(choices.speakers) == ["Ada", "SPEAKER_01"])
         #expect(choices.people.top.map(\.name) == ["Grace"])
@@ -528,11 +528,11 @@ struct AssignSpeakerPeopleTests {
     func peopleMenusReachEveryone() async {
         let model = PeopleTestSupport.makeModel("peoplemore")
         let names = ["Zoe", "Ada", "Mia", "Bea", "Kim", "Lou", "Max", "Ned", "Oli", "Pat", "Ray", "Sam"]
-        for name in names { await model.addPerson(named: name) }
+        for name in names { await model.peopleController.addPerson(named: name) }
 
-        let choices = model.personMenuChoices(limit: 10)
+        let choices = model.peopleController.personMenuChoices(limit: 10)
 
-        #expect(choices.top.map(\.name) == model.peopleByUse.prefix(10).map(\.name))
+        #expect(choices.top.map(\.name) == model.peopleController.peopleByUse.prefix(10).map(\.name))
         let more = choices.more.map(\.name)
         #expect(more.count == 2)
         #expect(more == more.sorted())
@@ -552,9 +552,9 @@ struct AssignSpeakerPeopleTests {
     @Test("a full pass that replaces the live transcript gives your side to the person marked as you")
     func livePassAssignsMe() async throws {
         let model = PeopleTestSupport.makeModel("livepassme")
-        await model.addPerson(named: "Stefano")
-        let me = try #require(model.person(named: "Stefano"))
-        await model.setMePerson(me.id)
+        await model.peopleController.addPerson(named: "Stefano")
+        let me = try #require(model.peopleController.person(named: "Stefano"))
+        await model.peopleController.setMePerson(me.id)
         let entry = try await PeopleTestSupport.seed(model)
         let snapshot = try await model.library.edits(of: entry.id)
 
@@ -567,11 +567,11 @@ struct AssignSpeakerPeopleTests {
     @Test("a full pass dropped because the entry was edited leaves its speaker map as the edit left it")
     func refusedLivePassAssignsNobody() async throws {
         let model = PeopleTestSupport.makeModel("livepassrefusedme")
-        await model.addPerson(named: "Stefano")
-        await model.addPerson(named: "Ada")
-        let me = try #require(model.person(named: "Stefano"))
-        let ada = try #require(model.person(named: "Ada"))
-        await model.setMePerson(me.id)
+        await model.peopleController.addPerson(named: "Stefano")
+        await model.peopleController.addPerson(named: "Ada")
+        let me = try #require(model.peopleController.person(named: "Stefano"))
+        let ada = try #require(model.peopleController.person(named: "Ada"))
+        await model.peopleController.setMePerson(me.id)
         let entry = try await PeopleTestSupport.seed(model)
         let snapshot = try await model.library.edits(of: entry.id)
         try await model.library.mutateSpeakerAssignments(for: entry.id) { $0["SPEAKER_00"] = ada.id }

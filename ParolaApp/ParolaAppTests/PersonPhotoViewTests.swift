@@ -40,61 +40,61 @@ struct PersonPhotoViewTests {
     func chooseAndRemove() async throws {
         let picker = TestFilePicker()
         let model = makeModel("choose", picker: picker)
-        await model.addPerson(named: "Ada")
-        let ada = try #require(model.person(named: "Ada"))
+        await model.peopleController.addPerson(named: "Ada")
+        let ada = try #require(model.peopleController.person(named: "Ada"))
         let menu = NSHostingMenu(rootView: PersonPhotoMenuItems(person: ada).environment(model))
         menu.update()
         #expect(titles(menu) == ["Choose Photo…"])
 
         await picker.queueInputResponse([try Self.pictureFile()])
         menu.performActionForItem(at: 0)
-        #expect(await waitUntil { model.personPhotos[ada.id] != nil })
+        #expect(await waitUntil { model.peopleController.personPhotos[ada.id] != nil })
         let file = model.library.libraryURL.appendingPathComponent("People Photos/\(ada.id.uuidString).png")
         #expect(FileManager.default.fileExists(atPath: file.path))
-        let photo = model.personPhotos[ada.id]
+        let photo = model.peopleController.personPhotos[ada.id]
         #expect(photo?.size == NSSize(width: PersonPhoto.side, height: PersonPhoto.side))
 
         menu.update()
         #expect(titles(menu) == ["Choose Photo…", "Remove Photo"])
         menu.performActionForItem(at: 1)
-        #expect(await waitUntil { model.personPhotos[ada.id] == nil })
+        #expect(await waitUntil { model.peopleController.personPhotos[ada.id] == nil })
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
     @Test("a dropped picture becomes the photo; a dropped file that isn't one is turned down")
     func dropTakesOnlyPictures() async throws {
         let model = makeModel("drop")
-        await model.addPerson(named: "Ada")
-        let ada = try #require(model.person(named: "Ada"))
+        await model.peopleController.addPerson(named: "Ada")
+        let ada = try #require(model.peopleController.person(named: "Ada"))
         let text = FileManager.default.temporaryDirectory.appendingPathComponent("parola-photo-\(UUID().uuidString).txt")
         try Data("hello".utf8).write(to: text)
 
-        #expect(!model.dropPersonPhoto([text], for: ada.id))
-        #expect(model.dropPersonPhoto([text, try Self.pictureFile()], for: ada.id))
-        #expect(await waitUntil { model.personPhotos[ada.id] != nil })
+        #expect(!model.peopleController.dropPersonPhoto([text], for: ada.id))
+        #expect(model.peopleController.dropPersonPhoto([text, try Self.pictureFile()], for: ada.id))
+        #expect(await waitUntil { model.peopleController.personPhotos[ada.id] != nil })
     }
 
     @Test("the photo goes with a deleted person and comes back with the undo; a merge moves it to the kept person")
     func photoFollowsThePerson() async throws {
         let model = makeModel("follow")
-        await model.addPerson(named: "Ada")
-        await model.addPerson(named: "Grace")
-        let ada = try #require(model.person(named: "Ada"))
-        let grace = try #require(model.person(named: "Grace"))
-        await model.setPersonPhoto(from: try Self.pictureFile(), for: ada.id)
+        await model.peopleController.addPerson(named: "Ada")
+        await model.peopleController.addPerson(named: "Grace")
+        let ada = try #require(model.peopleController.person(named: "Ada"))
+        let grace = try #require(model.peopleController.person(named: "Grace"))
+        await model.peopleController.setPersonPhoto(from: try Self.pictureFile(), for: ada.id)
         let undo = UndoManager()
         undo.groupsByEvent = false
         model.undoManager = undo
 
-        await model.deletePerson(ada.id)
-        #expect(model.personPhotos[ada.id] == nil)
+        await model.peopleController.deletePerson(ada.id)
+        #expect(model.peopleController.personPhotos[ada.id] == nil)
         undo.undo()
-        await model.personRenameTask?.value
-        #expect(model.personPhotos[ada.id] != nil)
+        await model.peopleController.personRenameTask?.value
+        #expect(model.peopleController.personPhotos[ada.id] != nil)
 
-        await model.mergePerson(ada.id, into: grace.id)
-        #expect(model.personPhotos[ada.id] == nil)
-        #expect(model.personPhotos[grace.id] != nil)
+        await model.peopleController.mergePerson(ada.id, into: grace.id)
+        #expect(model.peopleController.personPhotos[ada.id] == nil)
+        #expect(model.peopleController.personPhotos[grace.id] != nil)
     }
 
     @Test("the People list, the sidebar, a person's page and the transcript's People list draw the photo in place of the mark")

@@ -200,8 +200,7 @@ final class AppModel {
             if !Self.sameText(oldValue, transcript) {
                 transcriptTextVersion &+= 1
             }
-            let speakers = transcript?.uniqueSpeakers ?? []
-            if speakers != transcriptSpeakers { transcriptSpeakers = speakers }
+            peopleController.openTranscriptChanged(transcript)
             if hasTranscript != (transcript != nil) { hasTranscript = transcript != nil }
             if hasTranslation != (transcript?.translation != nil) { hasTranslation = transcript?.translation != nil }
             transcriptVersion &+= 1
@@ -211,7 +210,6 @@ final class AppModel {
     /// Menu enablement reads this instead of the transcript itself, so a segment edit doesn't rebuild the whole command tree.
     private(set) var hasTranscript: Bool = false
     private(set) var hasTranslation: Bool = false
-    private(set) var transcriptSpeakers: [String] = []
     private(set) var transcriptVersion: Int = 0
     /// Moves only when the segment texts or the language change: timing, speakers and chat leave it alone.
     private(set) var transcriptTextVersion: Int = 0
@@ -998,7 +996,6 @@ final class AppModel {
 
     // MARK: - People (speakers)
 
-    @ObservationIgnored let peopleStore: PeopleStore
     @ObservationIgnored let folderStore: LibraryFolderStore
     var showingSpeakersSheet: Bool = false
     var showingRelabelSheet: Bool = false
@@ -1009,37 +1006,12 @@ final class AppModel {
     var showingTranscribeAgainLanguages: Bool = false
     var languageSheetIsForFirstRun = false
     @ObservationIgnored var pickedTranscribeAgainLanguage: TranscribeAgainLanguagePick?
-    var showingPeopleSheet: Bool = false {
-        didSet { if !showingPeopleSheet { peopleSheetRequest = nil } }
-    }
-    /// What the directory asks first when it opens: set from a sidebar person's menu, taken by the sheet.
-    var peopleSheetRequest: PeopleSheetRequest?
-    /// The people directory, mirrored from the store so views read it without awaiting the actor.
-    var people: [Person] = [] {
-        didSet { rebuildPeopleOrder() }
-    }
-    /// The directory in the order every list shows it: most assigned, then most recently used.
-    private(set) var peopleByUse: [Person] = []
-    @ObservationIgnored private(set) var peopleByName: [Person] = []
-    /// Each person's photo, read from the store at launch and kept in step by the edits that change one.
-    var personPhotos: [UUID: NSImage] = [:]
-    #if DEBUG
-    @ObservationIgnored private(set) var peopleOrderBuilds = 0
-    #endif
 
     /// Which person the library list is filtered to, set from the sidebar, the filter bar or the bridge.
     var personFilter: UUID?
     /// Bumped when a sidebar pick opens nothing; @Observable skips the same-value writes such a pick makes, so this makes the list look again.
     var sidebarRefusedPicks = 0
     @ObservationIgnored let speakerVoices: SpeakerVoiceRecognition
-    /// The speaker-map writes in flight, kept in order so the bundle never sees them out of turn.
-    @ObservationIgnored var speakerAssignmentWriteTask: Task<Void, Never>?
-    /// The person renames in flight, run in order so a quick undo and redo never interleave their rewrites.
-    @ObservationIgnored var personRenameTask: Task<Void, Never>?
-    @ObservationIgnored var personRenameCascadeHook: (@MainActor () async -> Void)?
-    @ObservationIgnored var speakerAssignmentWriteHook: (@MainActor () async -> Void)?
-    /// The newest speaker-map write queued per entry; an older write that lands after it must not patch the list.
-    @ObservationIgnored var speakerAssignmentWriteSerials: [LibraryEntry.ID: Int] = [:]
 
     // MARK: - Prompt library
 
@@ -1385,8 +1357,8 @@ final class AppModel {
 
         refreshModelList()
         Task {
-            await refreshPeople()
-            await refreshPersonPhotos()
+            await peopleController.refreshPeople()
+            await peopleController.refreshPersonPhotos()
         }
         if themeKeySnapshot() != themeBefore {
             repaintTheme()
@@ -1675,10 +1647,7 @@ final class AppModel {
         didSet {
             rebuildLibraryIndex()
             libraryVersion &+= 1
-            let counts = Self.personUsageCounts(in: libraryEntries)
-            if counts != personUsageCounts { personUsageCounts = counts }
-            let transcripts = Self.personTranscriptCounts(in: libraryEntries)
-            if transcripts != personTranscriptCounts { personTranscriptCounts = transcripts }
+            peopleController.libraryEntriesChanged(libraryEntries)
             let badges = LibraryCounts(libraryEntries)
             if badges != libraryCounts { libraryCounts = badges }
             rebuildFolderCounts()
@@ -1693,26 +1662,6 @@ final class AppModel {
     private(set) var usualLanguage: String?
     /// The library's last few languages, newest first, for the language pickers to lead with.
     private(set) var recentLanguages: [String] = []
-    /// How many speaker labels across the library stand for each person. Read off the maps, so an assignment an undo takes back stops counting.
-    private(set) var personUsageCounts: [UUID: Int] = [:] {
-        didSet { rebuildPeopleOrder() }
-    }
-
-    private func rebuildPeopleOrder() {
-        #if DEBUG
-        peopleOrderBuilds &+= 1
-        #endif
-        let counts = personUsageCounts
-        let byUse = people.sorted {
-            let left = counts[$0.id] ?? 0
-            let right = counts[$1.id] ?? 0
-            return left == right ? $0.lastUsedAt > $1.lastUsedAt : left > right
-        }
-        if byUse != peopleByUse { peopleByUse = byUse }
-        peopleByName = people.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-    /// How many transcripts stand for each person, for the sidebar's badges.
-    private(set) var personTranscriptCounts: [UUID: Int] = [:]
     /// The sidebar's counts, set only when one moves, so a rename or an open repaints no badge.
     private(set) var libraryCounts = LibraryCounts()
     private(set) var libraryVersion: Int = 0
@@ -1939,7 +1888,7 @@ final class AppModel {
     /// The people with at least one entry in one category or folder, in the order every people list shows them.
     func knownPeople(in category: EntryCategory?, folder: UUID? = nil) -> [Person] {
         let ids = Set(vocabulary(in: category, folder: folder).personIDs)
-        return peopleByUse.filter { ids.contains($0.id) }
+        return peopleController.peopleByUse.filter { ids.contains($0.id) }
     }
 
     func invalidateVocabulary() {
@@ -2131,6 +2080,7 @@ final class AppModel {
     @ObservationIgnored let burn: BurnController
     @ObservationIgnored let delivery: DeliveryController
     @ObservationIgnored let ruleLists: RuleListsController
+    @ObservationIgnored let peopleController: PeopleController
     /// Test seam: runs before a landing's library add, and a throw fails the save.
     @ObservationIgnored var beforeLandingSave: (@Sendable () async throws -> Void)?
     @ObservationIgnored let fileReadDeadline: Duration
@@ -2663,11 +2613,7 @@ final class AppModel {
         self.recoveryOwner = RecoveryOwner(
             directory: library.libraryURL.appendingPathComponent("recovery/owners", isDirectory: true)
         )
-        // A --library override (tests, sandbox) must keep people suggestions out of the real store too.
-        self.peopleStore = PeopleStore(
-            storageURL: bootstrap.library.map { $0.appendingPathComponent("People.json") }
-                ?? PeopleStore.defaultStorageURL
-        )
+        self.peopleController = PeopleController.make(for: bootstrap, library: library, playback: playback)
         self.speakerVoices = SpeakerVoiceRecognition(directory: Self.speakerVoicesDirectory(bootstrap))
         let folders = LibraryFolderStore(libraryURL: library.libraryURL)
         self.folderStore = folders
@@ -2693,6 +2639,7 @@ final class AppModel {
         burn.connect(to: self)
         delivery.connect(to: self)
         ruleLists.connect(to: self)
+        peopleController.connect(to: self)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.
@@ -2716,8 +2663,8 @@ final class AppModel {
         ruleLists.loadSnippets()
         refreshModelList()
         Task {
-            await refreshPeople()
-            await refreshPersonPhotos()
+            await peopleController.refreshPeople()
+            await peopleController.refreshPersonPhotos()
         }
         Task { [library] in
             await library.warmSearchIndex()
@@ -2825,7 +2772,8 @@ final class AppModel {
         apiKeyStore: (any APIKeyStore)? = nil,
         linkToolsStandIns: LinkToolsController.StandIns? = nil,
         burnStandIns: BurnController.StandIns? = nil,
-        ruleListsStandIns: RuleListsController.StandIns? = nil
+        ruleListsStandIns: RuleListsController.StandIns? = nil,
+        peopleStandIns: PeopleController.StandIns? = nil
     ) {
         let sideEffects: Set<BootstrapSideEffect> = skipBootstrap ? [] : BootstrapSideEffect.all
         let bootstrap = AppBootstrap(
@@ -2843,7 +2791,8 @@ final class AppModel {
                 : .standard,
             linkToolsStandIns: linkToolsStandIns,
             burnStandIns: burnStandIns,
-            ruleListsStandIns: ruleListsStandIns
+            ruleListsStandIns: ruleListsStandIns,
+            peopleStandIns: peopleStandIns
         )
         self.init(bootstrap: bootstrap)
     }
@@ -5799,7 +5748,7 @@ final class AppModel {
             let placed = await placeKeptLiveNames(liveNames, onto: transcribed)
             let processed = placed.transcript
             let linkNames: @MainActor (LibraryEntry) -> Void = { [weak self] entry in
-                self?.assignSpeakers(placed.assignment, in: entry.id)
+                self?.peopleController.assignSpeakers(placed.assignment, in: entry.id)
                 self?.noteUnplacedLiveNames(placed.unplaced)
             }
             // A run stopped after its words were ready keeps them, out of the way of whatever stopped it.
@@ -6118,7 +6067,7 @@ final class AppModel {
             guard let self, let entry else { return }
             onSaved?(entry)
             self.recoveryReferencedFiles.formUnion(heldForMic)
-            self.assignMePerson(in: entry.id, transcript: transcript)
+            self.peopleController.assignMePerson(in: entry.id, transcript: transcript)
             if let audio {
                 if let entryAudio, self.sourceFileURL == audio, self.selectedEntryID == entry.id {
                     self.movePlayback(to: entryAudio)

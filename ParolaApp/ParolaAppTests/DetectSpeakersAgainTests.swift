@@ -66,8 +66,8 @@ struct DetectSpeakersAgainTests {
     func undoRestoresLabelsAndAssignments() async throws {
         _ = try await openWithAudio()
         #expect(!model.detectSpeakersClearsNames)
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        let assigned = model.speakerAssignments
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        let assigned = model.peopleController.speakerAssignments
         let labelled = try #require(model.transcript)
         #expect(model.detectSpeakersClearsNames)
         model.speakerRelabelerOverride = Self.relabeller()
@@ -75,27 +75,27 @@ struct DetectSpeakersAgainTests {
         await run(count: nil)
 
         #expect(model.transcript?.segments.map(\.speaker) == ["Speaker 1", "Speaker 2", "Speaker 1"])
-        #expect(model.speakerAssignments.isEmpty)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
 
         undo.undo()
 
         #expect(model.transcript == labelled)
-        #expect(model.speakerAssignments == assigned)
+        #expect(model.peopleController.speakerAssignments == assigned)
     }
 
     @Test("a failure leaves the transcript and the names as they were and says why")
     func failureChangesNothing() async throws {
         struct Boom: Error {}
         _ = try await openWithAudio()
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
         let before = try #require(model.transcript)
-        let assigned = model.speakerAssignments
+        let assigned = model.peopleController.speakerAssignments
         model.speakerRelabelerOverride = { _, _, _ in throw Boom() }
 
         await run(count: 2)
 
         #expect(model.transcript == before)
-        #expect(model.speakerAssignments == assigned)
+        #expect(model.peopleController.speakerAssignments == assigned)
         guard case .failed = model.relabelState else {
             Issue.record("expected a failure in the sheet, got \(model.relabelState)")
             return

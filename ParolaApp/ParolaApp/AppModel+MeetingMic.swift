@@ -586,7 +586,7 @@ extension AppModel {
                 transcript.segments[index].words = side.words
             }
         }) else { return }
-        assignMePerson(in: entryID, transcript: updated)
+        peopleController.assignMePerson(in: entryID, transcript: updated)
         guard selectedEntryID == entryID else { return }
         installStoredTranscript(updated)
         installPlayer(for: stereo)
@@ -824,7 +824,7 @@ extension AppModel {
 
     /// The speaker label your own words take in a meeting: the name of the person marked as you, or Me.
     var meetingMeLabel: String {
-        mePerson?.name ?? Self.meLabel()
+        peopleController.mePerson?.name ?? Self.meLabel()
     }
 
     nonisolated static func meLabel(bundle: Bundle = .main) -> String {

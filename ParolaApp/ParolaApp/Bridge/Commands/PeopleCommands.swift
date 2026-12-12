@@ -28,13 +28,13 @@ extension ParolaAutomationServer {
                     guard transcript.uniqueSpeakers.contains(label) else {
                         throw AutomationError.notFound(kind: "speaker", id: label)
                     }
-                    await ctx.model.assignSpeaker(label: label, toNewPersonNamed: name)
-                    guard let person = await ctx.model.peopleStore.person(named: name) else {
+                    await ctx.model.peopleController.assignSpeaker(label: label, toNewPersonNamed: name)
+                    guard let person = await ctx.model.peopleController.peopleStore.person(named: name) else {
                         throw AutomationError.internal("the person was not recorded")
                     }
                     return .object([
                         "speakerLabel": .string(person.name),
-                        "person": Self.personState(person, usageCount: ctx.model.usageCount(of: person)),
+                        "person": Self.personState(person, usageCount: ctx.model.peopleController.usageCount(of: person)),
                         "speakerAssignments": Self.speakerAssignmentsState(ctx.model),
                     ])
                 }
@@ -66,13 +66,13 @@ extension ParolaAutomationServer {
                     guard case .string(let text) = raw, let id = UUID(uuidString: text) else {
                         throw AutomationError.invalidArgs(field: "personID", reason: "must be a UUID or null")
                     }
-                    guard ctx.model.person(id: id) != nil else {
+                    guard ctx.model.peopleController.person(id: id) != nil else {
                         throw AutomationError.notFound(kind: "person", id: text)
                     }
                     ctx.model.browsePerson(id)
                     return .object([
                         "personFilter": .string(id.uuidString),
-                        "entryCount": .int(ctx.model.entries(withPerson: id).count),
+                        "entryCount": .int(ctx.model.peopleController.entries(withPerson: id).count),
                     ])
                 }
             ),
@@ -89,11 +89,11 @@ extension ParolaAutomationServer {
     }
 
     static func peopleState(_ model: AppModel) -> AutomationValue {
-        .array(model.peopleByUse.map { personState($0, usageCount: model.usageCount(of: $0)) })
+        .array(model.peopleController.peopleByUse.map { personState($0, usageCount: model.peopleController.usageCount(of: $0)) })
     }
 
     /// The open entry's map, as label → person id.
     static func speakerAssignmentsState(_ model: AppModel) -> AutomationValue {
-        .object(model.speakerAssignments.mapValues { .string($0.uuidString) })
+        .object(model.peopleController.speakerAssignments.mapValues { .string($0.uuidString) })
     }
 }

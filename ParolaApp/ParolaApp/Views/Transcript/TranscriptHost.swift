@@ -45,7 +45,7 @@ enum TranscriptHost {
 
     var speakers: [String] {
         switch self {
-        case .main(let model): model.transcriptSpeakers
+        case .main(let model): model.peopleController.transcriptSpeakers
         case .viewer(let session): session.speakers
         }
     }
@@ -82,14 +82,14 @@ enum TranscriptHost {
     /// The colour index each assigned speaker label wears, resolved through the people directory when read.
     var speakerColorIndices: [String: Int] {
         switch self {
-        case .main(let model): model.speakerColorIndices
+        case .main(let model): model.peopleController.speakerColorIndices
         case .viewer(let session): session.speakerColorIndices
         }
     }
 
     func speakerColor(for label: String) -> Color {
         switch self {
-        case .main(let model): model.speakerColor(for: label)
+        case .main(let model): model.peopleController.speakerColor(for: label)
         case .viewer(let session): DS.speakerColor(for: label, colorIndex: session.speakerColorIndices[label])
         }
     }
@@ -101,7 +101,7 @@ enum TranscriptHost {
 
     func hasPerson(forSpeaker label: String) -> Bool {
         switch self {
-        case .main(let model): model.person(forSpeaker: label) != nil
+        case .main(let model): model.peopleController.person(forSpeaker: label) != nil
         case .viewer(let session): session.colorIndex(forSpeaker: label) != nil
         }
     }

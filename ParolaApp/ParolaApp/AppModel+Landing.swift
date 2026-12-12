@@ -410,7 +410,7 @@ extension AppModel {
                 for segmentID in landing.clearingNotes.keys.compactMap(Int.init) {
                     try await library.setSegmentNote(nil, segmentID: segmentID, for: entryID)
                 }
-                let me = self?.meAssignment(in: transcript)
+                let me = self?.peopleController.meAssignment(in: transcript)
                 let assigning = landing.assigning
                 try await library.mutateSpeakerAssignments(for: entryID) { map in
                     map = [:]

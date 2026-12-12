@@ -76,7 +76,7 @@ private struct FullscreenControls: View {
             .axLeaf("FullscreenVideo.Button.PlayPause")
             FullscreenTimeline(
                 playback: playback, live: live, scrubbingTo: $scrubbingTo, preview: preview,
-                speakerPaint: SpeakerBandPaint(colorIndices: model.speakerColorIndices)
+                speakerPaint: SpeakerBandPaint(colorIndices: model.peopleController.speakerColorIndices)
             )
             HStack(spacing: 2) {
                 if model.canAddFlags {

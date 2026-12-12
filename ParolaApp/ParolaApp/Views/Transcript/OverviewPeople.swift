@@ -21,13 +21,13 @@ struct OverviewPeople: View {
         // Counting walks every segment; the body re-runs on the favourites toggle and on translation
         // progress, neither of which can change the count.
         .task(id: model.transcriptVersion) {
-            speakerRows = model.speakerSegmentCounts
+            speakerRows = model.peopleController.speakerSegmentCounts
             firstLines = SpeakerFirstLine.lines(in: model.transcript?.segments ?? [])
         }
     }
 
     private func hasPhoto(_ row: (label: String, count: Int)) -> Bool {
-        model.person(forSpeaker: row.label).map { model.personPhotos[$0.id] != nil } ?? false
+        model.peopleController.person(forSpeaker: row.label).map { model.peopleController.personPhotos[$0.id] != nil } ?? false
     }
 }
 
@@ -84,7 +84,7 @@ struct PeopleActions: View {
     var body: some View {
         Button { model.showingSpeakersSheet = true } label: { Label("Rename Speakers…", systemImage: "pencil") }
             .axLeaf("Inspector.Button.RenameSpeakers")
-        Button { model.showingPeopleSheet = true } label: { Label("Manage People…", systemImage: DS.Symbol.people) }
+        Button { model.peopleController.showingPeopleSheet = true } label: { Label("Manage People…", systemImage: DS.Symbol.people) }
             .axLeaf("Inspector.Button.ManagePeople")
     }
 }
@@ -113,7 +113,7 @@ struct SpeakerPersonRow: View {
     @State private var draftName = ""
     @State private var hovering = false
 
-    private var person: Person? { model.person(forSpeaker: label) }
+    private var person: Person? { model.peopleController.person(forSpeaker: label) }
     private var state: SpeakerRowState { SpeakerRowState.of(person: person, label: label) }
 
     /// The person whose name Parola gave this speaker by voice, while the user hasn't answered.
@@ -137,7 +137,7 @@ struct SpeakerPersonRow: View {
         .alert("Assign speaker", isPresented: $naming) {
             TextField("Name", text: $draftName)
             Button("Cancel", role: .cancel) {}
-            Button("Assign") { Task { await model.assignSpeaker(label: label, toNewPersonNamed: draftName) } }
+            Button("Assign") { Task { await model.peopleController.assignSpeaker(label: label, toNewPersonNamed: draftName) } }
         }
     }
 
@@ -197,7 +197,7 @@ struct SpeakerPersonRow: View {
     /// The count stays at the trailing edge on every row, so `accessory` goes between the name and it.
     private func identity<Accessory: View>(@ViewBuilder accessory: () -> Accessory) -> some View {
         HStack(spacing: DS.Spacing.small) {
-            SpeakerMark(color: model.speakerColor(for: label), photo: person.flatMap { model.personPhotos[$0.id] }, side: markSide)
+            SpeakerMark(color: model.peopleController.speakerColor(for: label), photo: person.flatMap { model.peopleController.personPhotos[$0.id] }, side: markSide)
             Text(verbatim: label)
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.primaryText)
@@ -229,18 +229,18 @@ struct SpeakerPersonRow: View {
             }
             Divider()
         }
-        let choices = model.personMenuChoices(limit: 10)
+        let choices = model.peopleController.personMenuChoices(limit: 10)
         ForEach(choices.top) { candidate in
             Toggle(isOn: Binding(
                 get: { person?.id == candidate.id },
-                set: { _ in Task { await model.assignSpeaker(label: label, to: candidate) } }
+                set: { _ in Task { await model.peopleController.assignSpeaker(label: label, to: candidate) } }
             )) {
                 Text(verbatim: candidate.name)
             }
             .axLeaf("Inspector.MenuItem.AssignPerson.\(candidate.name)")
         }
         MorePeopleMenu(people: choices.more) { candidate in
-            Task { await model.assignSpeaker(label: label, to: candidate) }
+            Task { await model.peopleController.assignSpeaker(label: label, to: candidate) }
         }
         Button("New Person…") {
             draftName = ""
@@ -249,13 +249,13 @@ struct SpeakerPersonRow: View {
         .axLeaf("Inspector.MenuItem.NewPerson")
         if let person {
             Divider()
-            Button("Unassign \(person.name)") { Task { await model.unassignSpeaker(label: label) } }
+            Button("Unassign \(person.name)") { Task { await model.peopleController.unassignSpeaker(label: label) } }
                 .axLeaf("Inspector.MenuItem.UnassignPerson")
-            Button("Remove Speaker from All Segments") { Task { await model.clearSpeaker(label: label) } }
+            Button("Remove Speaker from All Segments") { Task { await model.peopleController.clearSpeaker(label: label) } }
                 .axLeaf("Inspector.MenuItem.ClearSpeaker")
         }
         Divider()
-        Button("Manage People…") { model.showingPeopleSheet = true }
+        Button("Manage People…") { model.peopleController.showingPeopleSheet = true }
             .axLeaf("Inspector.MenuItem.ManagePeople")
     }
 }

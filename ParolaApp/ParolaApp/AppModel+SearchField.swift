@@ -58,7 +58,7 @@ extension AppModel {
         guard isBrowsingLibrary else { return [] }
         var tokens: [LibrarySearchQuery.Token] = []
         if let folder = folderPage { tokens.append(searchToken(for: folder)) }
-        if let id = personFilter, let person = person(id: id) { tokens.append(.init(kind: .person, value: person.name)) }
+        if let id = personFilter, let person = peopleController.person(id: id) { tokens.append(.init(kind: .person, value: person.name)) }
         return tokens
     }
 

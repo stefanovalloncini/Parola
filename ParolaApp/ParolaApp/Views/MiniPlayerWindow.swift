@@ -19,7 +19,7 @@ struct MiniPlayerWindow: View {
         VStack(spacing: DS.Spacing.small) {
             titleRow
             currentSegment
-            PlaybackProgressView(playback: model.playback, scrubbingTo: $scrubbingTo, style: .compact, speakerPaint: SpeakerBandPaint(colorIndices: model.speakerColorIndices))
+            PlaybackProgressView(playback: model.playback, scrubbingTo: $scrubbingTo, style: .compact, speakerPaint: SpeakerBandPaint(colorIndices: model.peopleController.speakerColorIndices))
             controls
         }
         .id(model.themeRevision)
@@ -90,7 +90,7 @@ struct MiniPlayerWindow: View {
             if primary, let speaker = segment.speaker, let name = SegmentCard.speakerLabel(for: speaker) {
                 Text(verbatim: name)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(model.speakerColor(for: speaker))
+                    .foregroundStyle(model.peopleController.speakerColor(for: speaker))
                     .lineLimit(1)
             }
             Text(verbatim: segment.text.trimmingCharacters(in: .whitespacesAndNewlines))

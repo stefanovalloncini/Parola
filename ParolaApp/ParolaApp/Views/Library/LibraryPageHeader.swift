@@ -101,13 +101,13 @@ struct LibraryPageHeader: View {
             if let personPage {
                 PersonAvatar(
                     name: personPage.name, colorIndex: personPage.colorIndex, side: DS.Library.avatarPage, form: .header,
-                    photo: model?.personPhotos[personPage.id]
+                    photo: model?.peopleController.personPhotos[personPage.id]
                 )
                 .overlay {
                     if photoDropTargeted { Circle().strokeBorder(DS.Color.accent, lineWidth: 2) }
                 }
                 .dropDestination(for: URL.self) { urls, _ in
-                    model?.dropPersonPhoto(urls, for: personPage.id) ?? false
+                    model?.peopleController.dropPersonPhoto(urls, for: personPage.id) ?? false
                 } isTargeted: { photoDropTargeted = $0 }
             } else if let folderPage {
                 FolderTile(symbol: folderPage.symbolName, tint: folderPage.tint, side: DS.Library.avatarPage)
@@ -282,7 +282,7 @@ private struct LibraryHeaderMore: View {
                     .axLeaf("MenuItem.ShowShortcuts")
                 }
                 if let personPage {
-                    Button { model?.managePerson(.rename(personPage.id)) } label: {
+                    Button { model?.peopleController.managePerson(.rename(personPage.id)) } label: {
                         Label("Rename…", systemImage: "pencil")
                     }
                     .axLeaf("MenuItem.RenamePerson")
@@ -290,7 +290,7 @@ private struct LibraryHeaderMore: View {
                         Label("Show in Settings", systemImage: "gearshape")
                     }
                     .axLeaf("MenuItem.ShowPersonInSettings")
-                    Button { model?.showingPeopleSheet = true } label: {
+                    Button { model?.peopleController.showingPeopleSheet = true } label: {
                         Label("Manage People…", systemImage: DS.Symbol.people)
                     }
                     .axLeaf("MenuItem.ManagePeople")

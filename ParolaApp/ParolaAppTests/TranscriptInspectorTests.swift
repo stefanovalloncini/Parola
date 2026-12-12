@@ -267,8 +267,8 @@ struct TranscriptInspectorTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             _ = try await open(Self.meeting(), in: model)
-            await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-            await model.awaitSpeakerAssignmentWrites()
+            await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+            await model.peopleController.awaitSpeakerAssignmentWrites()
             let hosted = host(model)
             defer { hosted.close() }
 

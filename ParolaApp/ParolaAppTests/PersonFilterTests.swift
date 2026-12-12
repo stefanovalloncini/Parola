@@ -51,9 +51,9 @@ struct PersonFilterTests {
     func entriesWithPerson() async {
         let model = await makeModel()
 
-        #expect(model.entries(withPerson: ada).map(\.id) == ["a", "b"])
-        #expect(model.entries(withPerson: grace).map(\.id) == ["b"])
-        #expect(model.entries(withPerson: UUID()).isEmpty)
+        #expect(model.peopleController.entries(withPerson: ada).map(\.id) == ["a", "b"])
+        #expect(model.peopleController.entries(withPerson: grace).map(\.id) == ["b"])
+        #expect(model.peopleController.entries(withPerson: UUID()).isEmpty)
     }
 
     @Test("the rows keep only the entries assigned to the filtered person")
@@ -251,7 +251,7 @@ struct PersonFilterTests {
         let adaPerson = Person(id: ada, name: "Ada")
         let gracePerson = Person(id: grace, name: "Grace")
         let stranger = Person(name: "Nobody here")
-        model.people = [adaPerson, gracePerson, stranger]
+        model.peopleController.people = [adaPerson, gracePerson, stranger]
         model.libraryEntries = [
             entry(id: "a", offset: 100, assignments: ["Ada": ada]),
             entry(id: "b", offset: 200, assignments: ["Grace": grace], category: .meeting),
@@ -283,13 +283,13 @@ struct PersonFilterTests {
             (Person(name: "Seven", lastUsedAt: base), 7),
             (Person(name: "Three", lastUsedAt: base), 3),
         ]
-        model.people = uses.map(\.person)
+        model.peopleController.people = uses.map(\.person)
         model.libraryEntries = uses.map { use in
             let labels = (0..<use.labels).map { ("\(use.person.name) \($0)", use.person.id) }
             return entry(id: use.person.name, offset: 0, assignments: Dictionary(uniqueKeysWithValues: labels))
         }
 
-        let rows = model.mostUsedPeople(limit: PeopleSidebarSection.rowLimit)
+        let rows = model.peopleController.mostUsedPeople(limit: PeopleSidebarSection.rowLimit)
         #expect(rows.map(\.name) == ["Nine", "Seven", "Five", "Three", "Six"])
     }
 

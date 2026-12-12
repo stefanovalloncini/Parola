@@ -68,7 +68,7 @@ enum LiveTurns {
             guard let label = SegmentCard.speakerLabel(for: segment.speaker), !order.contains(label) else { continue }
             order.append(label)
         }
-        let assigned = model.mePerson.map { [$0.name: $0.colorIndex] } ?? [:]
+        let assigned = model.peopleController.mePerson.map { [$0.name: $0.colorIndex] } ?? [:]
         let indices = SpeakerColorSlots.indices(labels: order, assigned: assigned)
         return { DS.speakerColor(for: $0, colorIndex: indices[$0]) }
     }

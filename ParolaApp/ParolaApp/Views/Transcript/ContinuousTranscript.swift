@@ -210,7 +210,7 @@ struct ContinuousChunks: View {
             Button("Rename") {
                 let trimmed = draftSpeakerName.trimmingCharacters(in: .whitespacesAndNewlines)
                 renamingSpeaker = nil
-                model.renameSpeakerLabel(current, to: trimmed)
+                model.peopleController.renameSpeakerLabel(current, to: trimmed)
             }
         }
     }

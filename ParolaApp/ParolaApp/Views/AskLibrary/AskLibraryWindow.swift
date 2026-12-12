@@ -296,9 +296,9 @@ struct AskLibraryScopePicker: View {
                     Text(verbatim: folder.path).tag(AskLibraryModel.ScopeChoice.folder(folder.folder.id))
                 }
             }
-            if !model.people.isEmpty {
+            if !model.peopleController.people.isEmpty {
                 Divider()
-                ForEach(model.people) { person in
+                ForEach(model.peopleController.people) { person in
                     Text(verbatim: person.name).tag(AskLibraryModel.ScopeChoice.person(person.id))
                 }
             }

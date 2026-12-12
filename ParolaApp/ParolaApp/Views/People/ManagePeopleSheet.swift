@@ -50,7 +50,7 @@ struct PeopleDirectoryList: View {
         var id: UUID { source.id }
     }
 
-    private var people: [Person] { model.peopleByUse }
+    private var people: [Person] { model.peopleController.peopleByUse }
 
     var body: some View {
         if inForm {
@@ -114,7 +114,7 @@ struct PeopleDirectoryList: View {
             Button("Cancel", role: .cancel) { merging = nil }
                 .axLeaf("People.Button.MergeCancel")
             Button("Merge") {
-                Task { await model.mergePerson(pair.source.id, into: pair.target.id) }
+                Task { await model.peopleController.mergePerson(pair.source.id, into: pair.target.id) }
                 merging = nil
             }
             .axLeaf("People.Button.MergeConfirm")
@@ -125,7 +125,7 @@ struct PeopleDirectoryList: View {
             Button("Cancel", role: .cancel) { deleting = nil }
                 .axLeaf("People.Button.DeleteCancel")
             Button("Delete", role: .destructive) {
-                Task { await model.deletePerson(person.id) }
+                Task { await model.peopleController.deletePerson(person.id) }
                 deleting = nil
             }
             .axLeaf("People.Button.DeleteConfirm")
@@ -140,7 +140,7 @@ struct PeopleDirectoryList: View {
 
     private func row(_ person: Person) -> some View {
         HStack(spacing: DS.Spacing.small) {
-            PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 22, photo: model.personPhotos[person.id])
+            PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 22, photo: model.peopleController.personPhotos[person.id])
                 .overlay {
                     if photoDropTarget == person.id {
                         Circle().strokeBorder(DS.Color.accent, lineWidth: 2)
@@ -158,7 +158,7 @@ struct PeopleDirectoryList: View {
                     .axLeaf("People.Image.Voice.\(person.name)")
             }
             Spacer(minLength: DS.Spacing.small)
-            Text(verbatim: SegmentCount.assignments(model.usageCount(of: person)))
+            Text(verbatim: SegmentCount.assignments(model.peopleController.usageCount(of: person)))
                 .font(DS.Font.caption)
                 .monospacedDigit()
                 .foregroundStyle(DS.Color.secondaryText)
@@ -192,7 +192,7 @@ struct PeopleDirectoryList: View {
         }
         .contentShape(Rectangle())
         .dropDestination(for: URL.self) { urls, _ in
-            model.dropPersonPhoto(urls, for: person.id)
+            model.peopleController.dropPersonPhoto(urls, for: person.id)
         } isTargeted: { targeted in
             if targeted {
                 photoDropTarget = person.id
@@ -223,7 +223,7 @@ struct PeopleDirectoryList: View {
 
     private var draftIsEmpty: Bool { newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    private var draftIsKnown: Bool { !draftIsEmpty && model.person(named: newName) != nil }
+    private var draftIsKnown: Bool { !draftIsEmpty && model.peopleController.person(named: newName) != nil }
 
     @ViewBuilder private var addField: some View {
         if inForm {
@@ -244,31 +244,31 @@ struct PeopleDirectoryList: View {
         let draft = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         renaming = nil
         guard !draft.isEmpty else { return }
-        if let existing = model.person(named: draft), existing.id != person.id {
+        if let existing = model.peopleController.person(named: draft), existing.id != person.id {
             // Next turn: a second alert raised while the first is still dismissing is dropped.
             Task { @MainActor in merging = MergePair(source: person, target: existing) }
             return
         }
-        Task { await model.renamePerson(person.id, to: draft) }
+        Task { await model.peopleController.renamePerson(person.id, to: draft) }
     }
 
     private func takeRequest() {
-        guard let request = model.peopleSheetRequest else { return }
-        model.peopleSheetRequest = nil
+        guard let request = model.peopleController.peopleSheetRequest else { return }
+        model.peopleController.peopleSheetRequest = nil
         switch request {
         case .rename(let id):
-            guard let person = model.person(id: id) else { return }
+            guard let person = model.peopleController.person(id: id) else { return }
             renameDraft = person.name
             renaming = person
         case .delete(let id):
-            deleting = model.person(id: id)
+            deleting = model.peopleController.person(id: id)
         }
     }
 
     private func add() {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !draftIsKnown else { return }
-        Task { await model.addPerson(named: trimmed) }
+        Task { await model.peopleController.addPerson(named: trimmed) }
         newName = ""
     }
 
@@ -282,7 +282,7 @@ struct PeopleDirectoryList: View {
 
     /// Your side of a meeting takes this person's name.
     private func isMe(_ person: Person) -> Binding<Bool> {
-        Binding(get: { person.isMe }, set: { isMe in Task { await model.setMePerson(isMe ? person.id : nil) } })
+        Binding(get: { person.isMe }, set: { isMe in Task { await model.peopleController.setMePerson(isMe ? person.id : nil) } })
     }
 
     private var isDeleting: Binding<Bool> {
@@ -296,10 +296,10 @@ struct PersonPhotoMenuItems: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button("Choose Photo…") { Task { await model.choosePersonPhoto(for: person.id) } }
+        Button("Choose Photo…") { Task { await model.peopleController.choosePersonPhoto(for: person.id) } }
             .axLeaf("People.MenuItem.ChoosePhoto.\(person.name)")
-        if model.personPhotos[person.id] != nil {
-            Button("Remove Photo") { Task { await model.removePersonPhoto(for: person.id) } }
+        if model.peopleController.personPhotos[person.id] != nil {
+            Button("Remove Photo") { Task { await model.peopleController.removePersonPhoto(for: person.id) } }
                 .axLeaf("People.MenuItem.RemovePhoto.\(person.name)")
         }
     }

@@ -60,7 +60,7 @@ struct PeopleCommandsTests {
         #expect(model.transcript?.segments.map(\.speaker) == ["Ada", "SPEAKER_01", "Ada"])
 
         let state = server.snapshotState()
-        let person = try #require(model.people.first)
+        let person = try #require(model.peopleController.people.first)
         #expect(try field(field(state, "speakerAssignments"), "Ada") == .string(person.id.uuidString))
         guard case .array(let people) = try field(state, "people") else {
             Issue.record("expected an array of people")
@@ -72,9 +72,9 @@ struct PeopleCommandsTests {
     @Test("listPeople returns the directory most used first")
     func listPeople() async throws {
         let (model, server, context, commands) = try makeRig("peoplelist")
-        await model.addPerson(named: "Ada")
-        await model.addPerson(named: "Grace")
-        await model.addPerson(named: "Grace")
+        await model.peopleController.addPerson(named: "Ada")
+        await model.peopleController.addPerson(named: "Grace")
+        await model.peopleController.addPerson(named: "Grace")
 
         let reply = try await run(commands, "listPeople", [:], context)
         guard case .array(let people) = try field(reply, "people") else {
@@ -115,7 +115,7 @@ struct PeopleCommandsTests {
                 context
             )
         }
-        #expect(model.people.isEmpty)
+        #expect(model.peopleController.people.isEmpty)
         withExtendedLifetime(server) {}
     }
 
@@ -124,8 +124,8 @@ struct PeopleCommandsTests {
         let (model, server, context, commands) = try makeRig("peoplefilter")
         let entry = try await PeopleTestSupport.seed(model)
         try await PeopleTestSupport.open(model, entry: entry)
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        let ada = try #require(model.people.first)
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        let ada = try #require(model.peopleController.people.first)
 
         let set = try await run(commands, "setPersonFilter", ["personID": .string(ada.id.uuidString)], context)
         #expect(model.personFilter == ada.id)

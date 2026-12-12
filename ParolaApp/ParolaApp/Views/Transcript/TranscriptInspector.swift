@@ -117,7 +117,7 @@ struct OverviewSections: View {
                     .id(InspectorAnchor.actionItems)
                     .transition(.opacity)
             }
-            if !model.transcriptSpeakers.isEmpty {
+            if !model.peopleController.transcriptSpeakers.isEmpty {
                 OverviewPeople()
             }
             LabelsSection()

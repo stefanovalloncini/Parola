@@ -587,9 +587,9 @@ struct TranscriptCommands: View {
         Button("Jump to Next Speaker") { model.jumpToNextSpeaker() }
             .keyboardShortcut("j", modifiers: [.command, .shift])
             .disabled(!model.mainTranscriptCommandsEnabled)
-        Button("Jump to Next Unnamed Speaker") { model.jumpToNextUnnamedSpeaker() }
+        Button("Jump to Next Unnamed Speaker") { model.peopleController.jumpToNextUnnamedSpeaker() }
             .keyboardShortcut("j", modifiers: [.command, .option])
-            .disabled(!model.mainTranscriptCommandsEnabled || model.transcriptSpeakers.isEmpty)
+            .disabled(!model.mainTranscriptCommandsEnabled || model.peopleController.transcriptSpeakers.isEmpty)
             .axLeaf("Menu.Transcript.JumpToNextUnnamedSpeaker")
         Button("Jump to Time…") { model.jumpToTimeRequests &+= 1 }
             .keyboardShortcut("j", modifiers: [.command])
@@ -741,7 +741,7 @@ struct WindowCommands: View {
     let model: AppModel
 
     var body: some View {
-        Button("Manage People…") { model.showingPeopleSheet = true }
+        Button("Manage People…") { model.peopleController.showingPeopleSheet = true }
         Divider()
         Button("Close All Transcript Windows") { model.closeAllEntryWindows() }
             .disabled(model.openEntryWindowIDs.isEmpty)

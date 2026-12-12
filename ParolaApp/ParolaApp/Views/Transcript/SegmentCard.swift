@@ -861,7 +861,7 @@ private struct SegmentCardAlerts: ViewModifier {
                     Button("Cancel", role: .cancel) {}
                     Button("Rename") {
                         let trimmed = draftSpeakerName.trimmingCharacters(in: .whitespacesAndNewlines)
-                        model.renameSpeakerLabel(current, to: trimmed)
+                        model.peopleController.renameSpeakerLabel(current, to: trimmed)
                     }
                 }
                 .alert("Assign speaker", isPresented: $assigningSpeaker) {
@@ -869,7 +869,7 @@ private struct SegmentCardAlerts: ViewModifier {
                     Button("Cancel", role: .cancel) {}
                     Button("Assign") {
                         let trimmed = draftAssignSpeakerName.trimmingCharacters(in: .whitespacesAndNewlines)
-                        Task { await model.assignSegment(segmentID, toNewPersonNamed: trimmed) }
+                        Task { await model.peopleController.assignSegment(segmentID, toNewPersonNamed: trimmed) }
                     }
                 }
         } else {
@@ -890,7 +890,7 @@ private struct SegmentAssignItems: View, Equatable {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let choices = model.segmentSpeakerChoices(peopleLimit: 10)
+        let choices = model.peopleController.segmentSpeakerChoices(peopleLimit: 10)
         ForEach(choices.speakers, id: \.self) { name in
             Toggle(isOn: Binding(
                 get: { name == segment.speaker },

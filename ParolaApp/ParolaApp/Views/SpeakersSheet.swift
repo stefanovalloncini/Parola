@@ -19,7 +19,7 @@ struct SpeakersSheet: View {
         )
         .footerHasCancel()
         .task {
-            suggestions = await model.peopleStore.suggestions(limit: 8)
+            suggestions = await model.peopleController.peopleStore.suggestions(limit: 8)
         }
     }
 
@@ -82,7 +82,7 @@ struct SpeakersSheet: View {
                 .axLeaf("Speakers.Button.Cancel")
 
             Button("Done") {
-                model.applySpeakerRenames(renames.filter { $0.key != $0.value })
+                model.peopleController.applySpeakerRenames(renames.filter { $0.key != $0.value })
                 dismiss()
             }
             .sheetPrimaryAction()

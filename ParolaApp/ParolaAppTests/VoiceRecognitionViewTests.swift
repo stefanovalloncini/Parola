@@ -90,7 +90,7 @@ struct VoiceNameViewTests {
         let after = VoiceViewSupport.elements(in: hosted)
         #expect(VoiceViewSupport.leaf("Inspector.Button.ConfirmVoiceName", in: after) == nil)
         #expect(VoiceViewSupport.spoken(VoiceViewSupport.leaf("Inspector.Menu.Person", in: after)) == "Anna, 2 segments")
-        #expect(model.speakerAssignments == ["Anna": anna.id])
+        #expect(model.peopleController.speakerAssignments == ["Anna": anna.id])
     }
 
     @Test("Not Them from the row puts the old label back and undoes as Not Them")
@@ -108,7 +108,7 @@ struct VoiceNameViewTests {
         await model.awaitVoiceWork()
 
         #expect(model.openEntryVoiceNames.isEmpty)
-        #expect(model.speakerAssignments.isEmpty)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
         #expect(undo.undoActionName == "Not Them")
     }
 
@@ -218,7 +218,7 @@ struct VoiceRecognitionSettingsTests {
         for _ in 0..<2 {
             let entry = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]))
             try await VoiceTestSupport.open(model, entry)
-            await model.assignSpeaker(label: "Anna", to: anna)
+            await model.peopleController.assignSpeaker(label: "Anna", to: anna)
         }
         await model.awaitVoiceWork()
         model.settings.voiceRecognitionEnabled = true

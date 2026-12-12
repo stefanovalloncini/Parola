@@ -32,7 +32,7 @@ struct InspectorPeopleActionsTests {
         #expect(HostedAccessibility.press(endingWith: "Inspector.Button.RenameSpeakers", in: hosted.host))
         #expect(model.showingSpeakersSheet)
         #expect(HostedAccessibility.press(endingWith: "Inspector.Button.ManagePeople", in: hosted.host))
-        #expect(model.showingPeopleSheet)
+        #expect(model.peopleController.showingPeopleSheet)
     }
 
     @Test("Assign… stays whole beside a long speaker label, inside the inspector's margin", arguments: ["en_US", "it_IT"])

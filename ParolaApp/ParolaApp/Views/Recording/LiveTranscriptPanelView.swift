@@ -366,7 +366,7 @@ private struct LiveNameEditor: View {
                     HStack(spacing: DS.Spacing.small) {
                         PersonAvatar(
                             name: choice.name, colorIndex: choice.person?.colorIndex ?? 0, side: 16,
-                            photo: choice.person.flatMap { model.personPhotos[$0.id] }
+                            photo: choice.person.flatMap { model.peopleController.personPhotos[$0.id] }
                         )
                         Text(verbatim: choice.name)
                             .font(DS.Font.body)

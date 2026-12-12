@@ -295,7 +295,7 @@ struct TranscriptDetails: View {
     }
 
     private var speakerCount: Int {
-        model.transcriptSpeakers.count
+        model.peopleController.transcriptSpeakers.count
     }
 
     private var readingTimeLabel: String? {

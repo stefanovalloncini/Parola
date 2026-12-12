@@ -20,34 +20,34 @@ struct PersonDeleteUndoTests {
         let first = try await PeopleTestSupport.seed(model, text: "first")
         let second = try await PeopleTestSupport.seed(model, text: "second")
         try await PeopleTestSupport.open(model, entry: second)
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
         try await PeopleTestSupport.open(model, entry: first)
-        await model.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
-        await model.assignSpeaker(label: "SPEAKER_01", toNewPersonNamed: "Grace")
-        let ada = try #require(model.person(named: "Ada"))
-        let grace = try #require(model.person(named: "Grace"))
-        let directory = model.people
+        await model.peopleController.assignSpeaker(label: "SPEAKER_00", toNewPersonNamed: "Ada")
+        await model.peopleController.assignSpeaker(label: "SPEAKER_01", toNewPersonNamed: "Grace")
+        let ada = try #require(model.peopleController.person(named: "Ada"))
+        let grace = try #require(model.peopleController.person(named: "Grace"))
+        let directory = model.peopleController.people
         let undo = undoManager(for: model)
 
-        await model.deletePerson(ada.id)
+        await model.peopleController.deletePerson(ada.id)
         #expect(undo.undoActionName == "Delete Person")
-        #expect(model.people.map(\.name) == ["Grace"])
+        #expect(model.peopleController.people.map(\.name) == ["Grace"])
         #expect(model.libraryEntry(id: first.id)?.speakerAssignments == ["Grace": grace.id])
 
         undo.undo()
         #expect(await waitUntil {
-            model.people == directory
+            model.peopleController.people == directory
                 && model.libraryEntry(id: first.id)?.speakerAssignments == ["Ada": ada.id, "Grace": grace.id]
                 && model.libraryEntry(id: second.id)?.speakerAssignments == ["Ada": ada.id]
         })
-        await model.personRenameTask?.value
+        await model.peopleController.personRenameTask?.value
         #expect(model.transcript?.segments.map(\.speaker) == ["Ada", "Grace", "Ada"])
         #expect(!undo.canUndo)
 
         undo.redo()
         #expect(undo.undoActionName == "Delete Person")
         #expect(await waitUntil {
-            model.people.map(\.name) == ["Grace"]
+            model.peopleController.people.map(\.name) == ["Grace"]
                 && model.libraryEntry(id: second.id)?.speakerAssignments.isEmpty == true
         })
     }
@@ -60,18 +60,18 @@ struct PersonDeleteUndoTests {
         await model.setVoiceRecognition(false, for: bruno.id)
         let undo = undoManager(for: model)
 
-        await model.deletePerson(anna.id)
-        await model.deletePerson(bruno.id)
+        await model.peopleController.deletePerson(anna.id)
+        await model.peopleController.deletePerson(bruno.id)
         await model.awaitVoiceWork()
         #expect(model.peopleWithVoice.isEmpty)
         #expect(model.peopleNotRecognized.isEmpty)
 
         undo.undo()
         undo.undo()
-        await model.personRenameTask?.value
+        await model.peopleController.personRenameTask?.value
         await model.awaitVoiceWork()
 
-        #expect(model.people.map(\.name) == ["Anna", "Bruno"])
+        #expect(model.peopleController.people.map(\.name) == ["Anna", "Bruno"])
         let samples = await model.withVoiceStore { await $0.samples(for: anna.id) }
         #expect(samples.map(\.entryID) == ["elsewhere-Anna"])
         #expect(model.peopleWithVoice == [anna.id])

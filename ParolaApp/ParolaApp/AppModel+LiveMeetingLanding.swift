@@ -59,7 +59,7 @@ extension AppModel {
             processed, audio: url, title: title, source: source, category: category,
             landingAs: inPlace ? .liveTake : .backgroundLiveTake, recovery: recovery, take: take, annotations: annotations
         ) { [weak self] entry in
-            self?.assignSpeakers(naming.assignment, in: entry.id)
+            self?.peopleController.assignSpeakers(naming.assignment, in: entry.id)
             self?.scheduleLivePass(
                 for: entry,
                 pass: LivePass(
@@ -80,7 +80,7 @@ extension AppModel {
         Task { @MainActor [weak self] in
             guard let self else { return }
             var pass = pass
-            await awaitSpeakerAssignmentWrites()
+            await peopleController.awaitSpeakerAssignmentWrites()
             let unfolded = micTrackRecords[entry.id] != nil
             guard !unfolded, let edits = try? await library.edits(of: entry.id) else {
                 finishLiveLanding(of: pass, entry: entry, using: pass.live)

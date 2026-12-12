@@ -48,7 +48,148 @@ struct SpeakerAssignmentEdit: Equatable, Sendable {
     }
 }
 
-extension AppModel {
+/// What the people code reads and calls on the rest of the app, each an existing member of `AppModel`.
+@MainActor
+protocol PeopleHost: AnyObject {
+    // MARK: - Library
+    var selectedEntryID: LibraryEntry.ID? { get }
+    var selectedEntrySpeakerAssignments: [String: UUID] { get }
+    var libraryEntries: [LibraryEntry] { get }
+    var personFilter: UUID? { get set }
+    func patchLibraryEntry(id: LibraryEntry.ID, _ edit: (inout ParolaDocument.Manifest) -> Void)
+    // MARK: - Open entry
+    var transcript: Transcript? { get }
+    func applyTranscriptEdit(
+        _ new: Transcript,
+        actionName: String,
+        textChanged: Bool,
+        favorites: (old: Set<Int>, new: Set<Int>)?,
+        notes: (old: [Int: String], new: [Int: String])?,
+        assignments: SpeakerAssignmentEdit?,
+        undoable: Bool
+    )
+    @discardableResult
+    func applySegmentSpeaker(_ name: String?, toSegmentID id: TranscriptSegment.ID, recording person: Person?) -> String?
+    func registerUndoStep(actionName: String, target: AnyObject?, _ revert: @escaping @MainActor @Sendable (AppModel) -> Void)
+    // MARK: - Export
+    var exportNotice: ExportNotice? { get set }
+    // MARK: - Speaker voices
+    @discardableResult
+    func withVoiceStore<T: Sendable>(_ work: @escaping @Sendable (SpeakerVoiceStore) async -> T) async -> T
+    func refreshVoiceMirrors() async
+    func voiceMapChanged(_ entryID: LibraryEntry.ID)
+    func voicePeopleMerged(_ source: UUID, into target: UUID)
+    func voicePersonDeleted(_ person: UUID)
+}
+
+extension AppModel: PeopleHost {}
+
+/// The people directory and who is "me", speakers of the open transcript assigned to people, renames, merges and deletes with undo, photos, and the People sheet.
+@MainActor
+@Observable
+final class PeopleController {
+    /// What a test runs inside the queued work: before a rename's cascade reads the store, and after each speaker-map write.
+    struct StandIns {
+        var personRenameCascadeHook: (@MainActor () async -> Void)?
+        var speakerAssignmentWriteHook: (@MainActor () async -> Void)?
+    }
+
+    var showingPeopleSheet: Bool = false {
+        didSet { if !showingPeopleSheet { peopleSheetRequest = nil } }
+    }
+    /// What the directory asks first when it opens: set from a sidebar person's menu, taken by the sheet.
+    var peopleSheetRequest: PeopleSheetRequest?
+    /// The people directory, mirrored from the store so views read it without awaiting the actor.
+    var people: [Person] = [] {
+        didSet { rebuildPeopleOrder() }
+    }
+    /// The directory in the order every list shows it: most assigned, then most recently used.
+    private(set) var peopleByUse: [Person] = []
+    @ObservationIgnored private var peopleByName: [Person] = []
+    /// Each person's photo, read from the store at launch and kept in step by the edits that change one.
+    private(set) var personPhotos: [UUID: NSImage] = [:]
+    #if DEBUG
+    @ObservationIgnored private(set) var peopleOrderBuilds = 0
+    #endif
+    /// How many speaker labels across the library stand for each person. Read off the maps, so an assignment an undo takes back stops counting.
+    private var personUsageCounts: [UUID: Int] = [:] {
+        didSet { rebuildPeopleOrder() }
+    }
+    /// How many transcripts stand for each person, for the sidebar's badges.
+    private var personTranscriptCounts: [UUID: Int] = [:]
+    private(set) var transcriptSpeakers: [String] = []
+    /// The speaker-map writes in flight, kept in order so the bundle never sees them out of turn.
+    @ObservationIgnored private var speakerAssignmentWriteTask: Task<Void, Never>?
+    /// The person renames in flight, run in order so a quick undo and redo never interleave their rewrites.
+    @ObservationIgnored private(set) var personRenameTask: Task<Void, Never>?
+    /// The newest speaker-map write queued per entry; an older write that lands after it must not patch the list.
+    @ObservationIgnored private var speakerAssignmentWriteSerials: [LibraryEntry.ID: Int] = [:]
+    @ObservationIgnored private weak var host: (any PeopleHost)?
+
+    @ObservationIgnored let peopleStore: PeopleStore
+    private let library: LibraryStore
+    private let filePicker: FilePicker
+    private let playback: TranscriptPlayback
+    private let personRenameCascadeHook: (@MainActor () async -> Void)?
+    private let speakerAssignmentWriteHook: (@MainActor () async -> Void)?
+
+    init(
+        peopleStore: PeopleStore, library: LibraryStore, filePicker: FilePicker, playback: TranscriptPlayback,
+        standIns: StandIns = StandIns()
+    ) {
+        self.peopleStore = peopleStore
+        self.library = library
+        self.filePicker = filePicker
+        self.playback = playback
+        self.personRenameCascadeHook = standIns.personRenameCascadeHook
+        self.speakerAssignmentWriteHook = standIns.speakerAssignmentWriteHook
+    }
+
+    static func make(for bootstrap: AppBootstrap, library: LibraryStore, playback: TranscriptPlayback) -> PeopleController {
+        PeopleController(
+            // A --library override (tests, sandbox) must keep people suggestions out of the real store too.
+            peopleStore: PeopleStore(
+                storageURL: bootstrap.library.map { $0.appendingPathComponent("People.json") }
+                    ?? PeopleStore.defaultStorageURL
+            ),
+            library: library, filePicker: bootstrap.filePicker, playback: playback,
+            standIns: bootstrap.peopleStandIns ?? StandIns()
+        )
+    }
+
+    func connect(to host: any PeopleHost) {
+        precondition(self.host == nil, "people connect to their host once")
+        self.host = host
+    }
+
+    func openTranscriptChanged(_ transcript: Transcript?) {
+        let speakers = transcript?.uniqueSpeakers ?? []
+        if speakers != transcriptSpeakers { transcriptSpeakers = speakers }
+    }
+
+    func libraryEntriesChanged(_ libraryEntries: [LibraryEntry]) {
+        let counts = Self.personUsageCounts(in: libraryEntries)
+        if counts != personUsageCounts { personUsageCounts = counts }
+        let transcripts = Self.personTranscriptCounts(in: libraryEntries)
+        if transcripts != personTranscriptCounts { personTranscriptCounts = transcripts }
+    }
+
+    private func rebuildPeopleOrder() {
+        #if DEBUG
+        peopleOrderBuilds &+= 1
+        #endif
+        let counts = personUsageCounts
+        let byUse = people.sorted {
+            let left = counts[$0.id] ?? 0
+            let right = counts[$1.id] ?? 0
+            return left == right ? $0.lastUsedAt > $1.lastUsedAt : left > right
+        }
+        if byUse != peopleByUse { peopleByUse = byUse }
+        peopleByName = people.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}
+
+extension PeopleController {
 
     // MARK: - The directory
 
@@ -81,8 +222,9 @@ extension AppModel {
 
     /// An edit to an entry that need not be open, as a landing makes it.
     func assignSpeakers(_ edit: SpeakerAssignmentEdit, in entryID: LibraryEntry.ID) {
+        guard let host else { return }
         guard !edit.isEmpty else { return }
-        patchLibraryEntry(id: entryID) { edit.apply(to: &$0.speakerAssignments) }
+        host.patchLibraryEntry(id: entryID) { edit.apply(to: &$0.speakerAssignments) }
         scheduleAssignmentWrite(for: entryID) { edit.apply(to: &$0) }
     }
 
@@ -108,7 +250,7 @@ extension AppModel {
         personTranscriptCounts[person.id] ?? 0
     }
 
-    static func personTranscriptCounts(in entries: [LibraryEntry]) -> [UUID: Int] {
+    private static func personTranscriptCounts(in entries: [LibraryEntry]) -> [UUID: Int] {
         var counts: [UUID: Int] = [:]
         for entry in entries {
             for id in entry.personIDs { counts[id, default: 0] += 1 }
@@ -122,7 +264,7 @@ extension AppModel {
         showingPeopleSheet = true
     }
 
-    static func personUsageCounts(in entries: [LibraryEntry]) -> [UUID: Int] {
+    private static func personUsageCounts(in entries: [LibraryEntry]) -> [UUID: Int] {
         var counts: [UUID: Int] = [:]
         for entry in entries {
             for id in entry.speakerAssignments.values { counts[id, default: 0] += 1 }
@@ -149,7 +291,10 @@ extension AppModel {
     }
 
     /// The open entry's speaker map. A transcript that isn't in the library carries none.
-    var speakerAssignments: [String: UUID] { selectedEntrySpeakerAssignments }
+    var speakerAssignments: [String: UUID] {
+        guard let host else { return [:] }
+        return host.selectedEntrySpeakerAssignments
+    }
 
     func person(forSpeaker label: String) -> Person? {
         guard let id = speakerAssignments[label] else { return nil }
@@ -173,7 +318,8 @@ extension AppModel {
 
     /// How many segments carry each speaker label, in the order the labels first appear.
     var speakerSegmentCounts: [(label: String, count: Int)] {
-        guard let transcript else { return [] }
+        guard let host else { return [] }
+        guard let transcript = host.transcript else { return [] }
         var counts: [String: Int] = [:]
         for segment in transcript.segments {
             guard let speaker = segment.speaker, !speaker.isEmpty else { continue }
@@ -183,7 +329,8 @@ extension AppModel {
     }
 
     func entries(withPerson id: UUID) -> [LibraryEntry] {
-        libraryEntries.filter { $0.personIDs.contains(id) }
+        guard let host else { return [] }
+        return host.libraryEntries.filter { $0.personIDs.contains(id) }
     }
 
     // MARK: - Assigning a speaker
@@ -191,7 +338,8 @@ extension AppModel {
     /// The one way a speaker label becomes a person: every segment (and word) carrying the label
     /// takes the person's name, and the open entry records whose name it now is.
     func assignSpeaker(label: String, to person: Person, email: String? = nil) async {
-        guard applyAssignment(label: label, to: person) else { return }
+        guard let host else { return }
+        guard applyAssignment(label: label, to: person, host: host) else { return }
         _ = await peopleStore.recordUsage(name: person.name, email: email)
         await refreshPeople()
         await awaitSpeakerAssignmentWrites()
@@ -200,29 +348,31 @@ extension AppModel {
     /// Creates the person (or reuses one already under that name) and assigns the label to them.
     /// Creating them is the use that gets counted, so the assignment adds none of its own.
     func assignSpeaker(label: String, toNewPersonNamed name: String, email: String? = nil) async {
+        guard let host else { return }
         let personName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !personName.isEmpty else { return }
         let person = await peopleStore.recordUsage(name: personName, email: email)
         await refreshPeople()
-        applyAssignment(label: label, to: person)
+        applyAssignment(label: label, to: person, host: host)
         await awaitSpeakerAssignmentWrites()
     }
 
     /// Names one segment's speaker and makes a person of that name. The submenu's plain picks go
     /// through ``assignSpeaker(_:toSegmentID:)`` instead, which mints nobody.
     func assignSegment(_ id: TranscriptSegment.ID, toNewPersonNamed name: String) async {
+        guard let host else { return }
         let personName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !personName.isEmpty else { return }
         let person = await peopleStore.recordUsage(name: personName)
         await refreshPeople()
-        applySegmentSpeaker(person.name, toSegmentID: id, recording: person)
+        host.applySegmentSpeaker(person.name, toSegmentID: id, recording: person)
         await awaitSpeakerAssignmentWrites()
     }
 
     @discardableResult
-    private func applyAssignment(label: String, to person: Person) -> Bool {
+    private func applyAssignment(label: String, to person: Person, host: any PeopleHost) -> Bool {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let current = transcript else { return false }
+        guard !trimmed.isEmpty, let current = host.transcript else { return false }
         guard trimmed != person.name || speakerAssignments[person.name] != person.id else { return false }
         let edit = SpeakerAssignmentEdit(
             assign: [person.name: person.id],
@@ -230,7 +380,10 @@ extension AppModel {
         )
         let renamed = current.renamingSpeaker(trimmed, to: person.name)
         if renamed != current {
-            applyTranscriptEdit(renamed, actionName: String(localized: "Assign Speaker"), assignments: edit)
+            host.applyTranscriptEdit(
+                renamed, actionName: String(localized: "Assign Speaker"), textChanged: true, favorites: nil, notes: nil,
+                assignments: edit, undoable: true
+            )
         } else {
             applySpeakerAssignmentEdit(edit)
         }
@@ -240,17 +393,19 @@ extension AppModel {
     /// Whether ``renameSpeakerLabel(_:to:)`` would do anything, so a sheet that changed nothing
     /// leaves no empty undo step behind.
     func renamesSomething(_ label: String, to newName: String) -> Bool {
+        guard let host else { return false }
         let from = label.trimmingCharacters(in: .whitespacesAndNewlines)
         let to = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !from.isEmpty, !to.isEmpty, from != to else { return false }
-        return transcript?.uniqueSpeakers.contains(from) ?? false
+        return host.transcript?.uniqueSpeakers.contains(from) ?? false
     }
 
     /// The one way a speaker label's text changes: the segments and the entry's map move together, inside the same undo step.
     func renameSpeakerLabel(_ label: String, to newName: String) {
+        guard let host else { return }
         let from = label.trimmingCharacters(in: .whitespacesAndNewlines)
         let to = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !from.isEmpty, !to.isEmpty, from != to, let current = transcript else { return }
+        guard !from.isEmpty, !to.isEmpty, from != to, let current = host.transcript else { return }
         var edit: SpeakerAssignmentEdit?
         var used: Person?
         if let assigned = speakerAssignments[from] {
@@ -263,7 +418,10 @@ extension AppModel {
         }
         let renamed = current.renamingSpeaker(from, to: to)
         guard renamed != current else { return }
-        applyTranscriptEdit(renamed, actionName: String(localized: "Rename Speaker"), assignments: edit)
+        host.applyTranscriptEdit(
+            renamed, actionName: String(localized: "Rename Speaker"), textChanged: true, favorites: nil, notes: nil,
+            assignments: edit, undoable: true
+        )
         guard let used else { return }
         Task { [peopleStore] in
             // The stored spelling, not the typed one: counting a use must not rename the person.
@@ -276,12 +434,13 @@ extension AppModel {
     /// `["Speaker 1": "Speaker 2", "Speaker 2": "Anna"]` cannot collapse both speakers into Anna:
     /// every segment's new label is read from the label it carried before the pass.
     func applySpeakerRenames(_ renames: [String: String]) {
+        guard let host else { return }
         var targets: [String: String] = [:]
         for (from, to) in renames where renamesSomething(from, to: to) {
             targets[from.trimmingCharacters(in: .whitespacesAndNewlines)] =
                 to.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        guard !targets.isEmpty, let current = transcript else { return }
+        guard !targets.isEmpty, let current = host.transcript else { return }
         var edit = SpeakerAssignmentEdit()
         var reused: [Person] = []
         for (from, to) in targets {
@@ -295,10 +454,12 @@ extension AppModel {
         }
         let renamed = current.renamingSpeakers(targets)
         guard renamed != current else { return }
-        applyTranscriptEdit(
+        host.applyTranscriptEdit(
             renamed,
             actionName: String(localized: "Rename Speaker"),
-            assignments: edit.isEmpty ? nil : edit
+            textChanged: true, favorites: nil, notes: nil,
+            assignments: edit.isEmpty ? nil : edit,
+            undoable: true
         )
         guard !reused.isEmpty else { return }
         Task { [peopleStore] in
@@ -310,8 +471,9 @@ extension AppModel {
 
     /// Drops the speaker from every segment carrying the label, and the label from the map.
     func clearSpeaker(label: String) async {
+        guard let host else { return }
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, var updated = transcript else { return }
+        guard !trimmed.isEmpty, var updated = host.transcript else { return }
         var changed = false
         for index in updated.segments.indices where updated.segments[index].speaker == trimmed {
             updated.segments[index].speaker = nil
@@ -322,36 +484,40 @@ extension AppModel {
             changed = true
         }
         guard changed else { return }
-        applyTranscriptEdit(
+        host.applyTranscriptEdit(
             updated,
             actionName: String(localized: "Clear Speaker"),
-            assignments: SpeakerAssignmentEdit(clear: [trimmed])
+            textChanged: true, favorites: nil, notes: nil,
+            assignments: SpeakerAssignmentEdit(clear: [trimmed]),
+            undoable: true
         )
         await awaitSpeakerAssignmentWrites()
     }
 
     /// Takes the person off a label and leaves the label on its segments, as one undo step.
     func unassignSpeaker(label: String) async {
+        guard let host else { return }
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard speakerAssignments[trimmed] != nil else { return }
-        applyAssignmentEditWithUndo(SpeakerAssignmentEdit(clear: [trimmed]), actionName: String(localized: "Unassign Speaker"))
+        applyAssignmentEditWithUndo(SpeakerAssignmentEdit(clear: [trimmed]), actionName: String(localized: "Unassign Speaker"), host: host)
         await awaitSpeakerAssignmentWrites()
     }
 
-    private func applyAssignmentEditWithUndo(_ edit: SpeakerAssignmentEdit, actionName: String) {
+    private func applyAssignmentEditWithUndo(_ edit: SpeakerAssignmentEdit, actionName: String, host: any PeopleHost) {
         let inverse = edit.inverse(of: speakerAssignments)
-        let entryID = selectedEntryID
+        let entryID = host.selectedEntryID
         applySpeakerAssignmentEdit(edit)
-        registerUndoStep(actionName: actionName) { model in
+        host.registerUndoStep(actionName: actionName, target: nil) { [weak self] model in
             guard model.selectedEntryID == entryID else { return }
-            model.applyAssignmentEditWithUndo(inverse, actionName: actionName)
+            self?.applyAssignmentEditWithUndo(inverse, actionName: actionName, host: model)
         }
     }
 
     /// Applies one edit to the open entry: to the cached map now, to the bundle next.
     func applySpeakerAssignmentEdit(_ edit: SpeakerAssignmentEdit) {
-        guard !edit.isEmpty, let id = selectedEntryID else { return }
-        patchLibraryEntry(id: id) { edit.apply(to: &$0.speakerAssignments) }
+        guard let host else { return }
+        guard !edit.isEmpty, let id = host.selectedEntryID else { return }
+        host.patchLibraryEntry(id: id) { edit.apply(to: &$0.speakerAssignments) }
         scheduleAssignmentWrite(for: id) { edit.apply(to: &$0) }
     }
 
@@ -366,31 +532,34 @@ extension AppModel {
 
     /// Renames a person in every entry that names them, as one undo step; folding into someone else's name has none, like a merge.
     func renamePerson(_ id: UUID, to newName: String) async {
+        guard let host else { return }
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let previous = person(id: id)?.name, previous != trimmed else { return }
         if let holder = person(named: trimmed), holder.id != id {
             queuePersonRename {
                 let targets = self.entries(withPerson: id)
                 guard let renamed = await self.peopleStore.rename(id, to: trimmed) else { return }
-                self.voicePeopleMerged(id, into: renamed.id)
+                host.voicePeopleMerged(id, into: renamed.id)
                 await self.refreshPeople()
                 await self.refreshPersonPhotos()
-                await self.rewriteEntries(targets, from: id, toName: renamed.name, keeping: renamed.id)
+                await self.rewriteEntries(targets, from: id, toName: renamed.name, keeping: renamed.id, host: host)
             }
         } else {
-            stepPersonRename(id, ledger: PersonRenameLedger(), target: trimmed, inverseTarget: previous, restore: false)
+            stepPersonRename(id, ledger: PersonRenameLedger(), target: trimmed, inverseTarget: previous, restore: false, host: host)
         }
         await personRenameTask?.value
     }
 
     /// Renames the open transcript and registers the undo step before any await, so undo stays in order with the edits around it.
-    private func stepPersonRename(_ id: UUID, ledger: PersonRenameLedger, target: String, inverseTarget: String, restore: Bool) {
+    private func stepPersonRename(
+        _ id: UUID, ledger: PersonRenameLedger, target: String, inverseTarget: String, restore: Bool, host: any PeopleHost
+    ) {
         if let holder = person(named: target), holder.id != id { return }
-        registerUndoStep(actionName: String(localized: "Rename Person")) { model in
-            model.stepPersonRename(id, ledger: ledger, target: inverseTarget, inverseTarget: target, restore: !restore)
+        host.registerUndoStep(actionName: String(localized: "Rename Person"), target: nil) { [weak self] model in
+            self?.stepPersonRename(id, ledger: ledger, target: inverseTarget, inverseTarget: target, restore: !restore, host: model)
         }
-        let openID = selectedEntryID
-        if let openID, let old = relabelOpenTranscript(of: id, to: { restore ? (ledger.labels[openID] ?? target) : target }),
+        let openID = host.selectedEntryID
+        if let openID, let old = relabelOpenTranscript(of: id, to: { restore ? (ledger.labels[openID] ?? target) : target }, host: host),
            !restore, ledger.labels[openID] == nil {
             ledger.labels[openID] = old
         }
@@ -404,8 +573,8 @@ extension AppModel {
                 guard let first = oldNames.first else { continue }
                 if !restore, ledger.labels[entry.id] == nil { ledger.labels[entry.id] = first }
                 let label = restore ? (ledger.labels[entry.id] ?? target) : target
-                if entry.id == selectedEntryID {
-                    relabelOpenTranscript(of: id, to: { label })
+                if entry.id == host.selectedEntryID {
+                    relabelOpenTranscript(of: id, to: { label }, host: host)
                     await awaitSpeakerAssignmentWrites()
                     continue
                 }
@@ -430,17 +599,18 @@ extension AppModel {
 
     /// Gives the open transcript's labels for this person one new label, now. Returns the label it carried before.
     @discardableResult
-    private func relabelOpenTranscript(of personID: UUID, to newLabel: () -> String) -> String? {
+    private func relabelOpenTranscript(of personID: UUID, to newLabel: () -> String, host: any PeopleHost) -> String? {
         let oldNames = speakerAssignments.filter { $0.value == personID }.map(\.key).sorted()
-        guard let first = oldNames.first, let current = transcript else { return nil }
+        guard let first = oldNames.first, let current = host.transcript else { return nil }
         let label = newLabel()
         let renames = oldNames.filter { $0 != label }
         var updated = current
         for name in renames { updated = updated.renamingSpeaker(name, to: label) }
         let edit = SpeakerAssignmentEdit(assign: [label: personID], clear: renames)
         if updated != current {
-            applyTranscriptEdit(
-                updated, actionName: String(localized: "Rename Person"), assignments: edit, undoable: false
+            host.applyTranscriptEdit(
+                updated, actionName: String(localized: "Rename Person"), textChanged: true, favorites: nil, notes: nil,
+                assignments: edit, undoable: false
             )
         } else {
             applySpeakerAssignmentEdit(edit)
@@ -458,37 +628,39 @@ extension AppModel {
 
     /// Folds one person into another, rewriting the source's name to the target's everywhere.
     func mergePerson(_ source: UUID, into target: UUID) async {
+        guard let host else { return }
         guard source != target, person(id: source) != nil, person(id: target) != nil else { return }
         let targets = entries(withPerson: source)
         guard let merged = await peopleStore.merge(source, into: target) else { return }
-        voicePeopleMerged(source, into: merged.id)
+        host.voicePeopleMerged(source, into: merged.id)
         await refreshPeople()
         await refreshPersonPhotos()
-        await rewriteEntries(targets, from: source, toName: merged.name, keeping: merged.id)
+        await rewriteEntries(targets, from: source, toName: merged.name, keeping: merged.id, host: host)
     }
 
     /// Forgets a person as one undo step; the names already written into the transcripts stay, only the map keys go.
     func deletePerson(_ id: UUID) async {
+        guard let host else { return }
         guard person(id: id) != nil else { return }
-        stepPersonDeletion(DeletedPerson(id: id), restore: false)
+        stepPersonDeletion(DeletedPerson(id: id), restore: false, host: host)
         await personRenameTask?.value
     }
 
-    private func stepPersonDeletion(_ deleted: DeletedPerson, restore: Bool) {
-        registerUndoStep(actionName: String(localized: "Delete Person")) { model in
-            model.stepPersonDeletion(deleted, restore: !restore)
+    private func stepPersonDeletion(_ deleted: DeletedPerson, restore: Bool, host: any PeopleHost) {
+        host.registerUndoStep(actionName: String(localized: "Delete Person"), target: nil) { [weak self] model in
+            self?.stepPersonDeletion(deleted, restore: !restore, host: model)
         }
         queuePersonRename { [self] in
-            if restore { await putBack(deleted) } else { await takeAway(deleted) }
+            if restore { await putBack(deleted, host: host) } else { await takeAway(deleted, host: host) }
         }
     }
 
-    private func takeAway(_ deleted: DeletedPerson) async {
+    private func takeAway(_ deleted: DeletedPerson, host: any PeopleHost) async {
         let id = deleted.id
         let stored = await peopleStore.people
         guard let position = stored.firstIndex(where: { $0.id == id }) else { return }
         let targets = entries(withPerson: id)
-        let voice = await withVoiceStore { store in (await store.samples(for: id), !(await store.recognizes(id))) }
+        let voice = await host.withVoiceStore { store in (await store.samples(for: id), !(await store.recognizes(id))) }
         let photo = await peopleStore.photo(for: id)
         guard await peopleStore.delete(id) else { return }
         deleted.person = stored[position]
@@ -499,8 +671,8 @@ extension AppModel {
             (entry.id, entry.speakerAssignments.filter { $0.value == id }.map(\.key))
         })
         (deleted.voice, deleted.voiceOff) = voice
-        voicePersonDeleted(id)
-        if personFilter == id { personFilter = nil }
+        host.voicePersonDeleted(id)
+        if host.personFilter == id { host.personFilter = nil }
         await refreshPeople()
         for entry in targets {
             await mutateAssignments(for: entry.id) { map in
@@ -510,18 +682,18 @@ extension AppModel {
     }
 
     /// Recognition off goes back before the map does, so the map's reconcile learns nothing the person had refused.
-    private func putBack(_ deleted: DeletedPerson) async {
+    private func putBack(_ deleted: DeletedPerson, host: any PeopleHost) async {
         guard let person = deleted.person,
               await peopleStore.restore(person, at: deleted.position, photo: deleted.photo) else { return }
         await refreshPeople()
         if let photo = deleted.photo { personPhotos[person.id] = NSImage(data: photo) }
         let (voice, voiceOff) = (deleted.voice, deleted.voiceOff)
         if voiceOff || !voice.isEmpty {
-            await withVoiceStore { store in
+            await host.withVoiceStore { store in
                 if voiceOff { await store.setRecognition(false, for: person.id) }
                 for sample in voice { await store.add(sample, for: person.id) }
             }
-            await refreshVoiceMirrors()
+            await host.refreshVoiceMirrors()
         }
         for (entryID, labels) in deleted.labels {
             await mutateAssignments(for: entryID) { map in
@@ -554,7 +726,7 @@ extension AppModel {
         return true
     }
 
-    nonisolated static func isPicture(_ url: URL) -> Bool {
+    private nonisolated static func isPicture(_ url: URL) -> Bool {
         let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: url.pathExtension)
         return type?.conforms(to: .image) == true
     }
@@ -578,18 +750,20 @@ extension AppModel {
         _ entries: [LibraryEntry],
         from personID: UUID,
         toName newName: String,
-        keeping survivor: UUID
+        keeping survivor: UUID,
+        host: any PeopleHost
     ) async {
         for entry in entries {
             let oldNames = entry.speakerAssignments.filter { $0.value == personID }.map(\.key)
             let renames = oldNames.filter { $0 != newName }
-            if entry.id == selectedEntryID, let current = transcript {
+            if entry.id == host.selectedEntryID, let current = host.transcript {
                 var updated = current
                 for name in renames { updated = updated.renamingSpeaker(name, to: newName) }
                 let edit = SpeakerAssignmentEdit(assign: [newName: survivor], clear: renames)
                 if updated != current {
-                    applyTranscriptEdit(
-                        updated, actionName: String(localized: "Rename Person"), assignments: edit, undoable: false
+                    host.applyTranscriptEdit(
+                        updated, actionName: String(localized: "Rename Person"), textChanged: true, favorites: nil, notes: nil,
+                        assignments: edit, undoable: false
                     )
                 } else {
                     applySpeakerAssignmentEdit(edit)
@@ -629,6 +803,7 @@ extension AppModel {
         for entryID: LibraryEntry.ID,
         _ transform: @escaping @Sendable (inout [String: UUID]) -> Void
     ) {
+        guard let host else { return }
         let previous = speakerAssignmentWriteTask
         let serial = (speakerAssignmentWriteSerials[entryID] ?? 0) &+ 1
         speakerAssignmentWriteSerials[entryID] = serial
@@ -637,9 +812,9 @@ extension AppModel {
             do {
                 let updated = try await library.mutateSpeakerAssignments(for: entryID, transform)
                 if speakerAssignmentWriteSerials[entryID] == serial {
-                    patchLibraryEntry(id: entryID) { $0.speakerAssignments = updated }
+                    host.patchLibraryEntry(id: entryID) { $0.speakerAssignments = updated }
                 }
-                voiceMapChanged(entryID)
+                host.voiceMapChanged(entryID)
             } catch {
                 ParolaLog.error(.library, "speaker assignments not written", Self.entryFields(entryID, error))
             }
@@ -651,7 +826,7 @@ extension AppModel {
         await speakerAssignmentWriteTask?.value
     }
 
-    static func entryFields(_ entryID: LibraryEntry.ID, _ error: any Error) -> [LogField: LogValue] {
+    private static func entryFields(_ entryID: LibraryEntry.ID, _ error: any Error) -> [LogField: LogValue] {
         var fields: [LogField: LogValue] = [.error: .error(error)]
         if let uuid = UUID(uuidString: entryID) { fields[.entry] = .id(uuid) }
         return fields
@@ -661,20 +836,21 @@ extension AppModel {
 
     /// Selects the first line of the next speaker with no person and a detected label, wrapping; says so when none is left.
     func jumpToNextUnnamedSpeaker() {
-        guard let transcript else { return }
+        guard let host else { return }
+        guard let transcript = host.transcript else { return }
         let named = Set(speakerAssignments.filter { person(id: $0.value) != nil }.keys)
-        guard let line = UnnamedSpeakers.nextFirstLine(after: currentSegmentID, in: transcript.segments, named: named) else {
-            noteEverySpeakerNamed()
+        guard let line = UnnamedSpeakers.nextFirstLine(after: playback.currentSegmentID, in: transcript.segments, named: named) else {
+            noteEverySpeakerNamed(host: host)
             return
         }
         playback.jump(toSeconds: line.start)
-        currentSegmentID = line.id
-        pendingRevealSegmentID = line.id
+        playback.currentSegmentID = line.id
+        playback.pendingRevealSegmentID = line.id
     }
 
-    private func noteEverySpeakerNamed() {
-        guard exportNotice.map({ $0.actions.isEmpty && $0.tone != .failure }) ?? true else { return }
-        exportNotice = ExportNotice(
+    private func noteEverySpeakerNamed(host: any PeopleHost) {
+        guard host.exportNotice.map({ $0.actions.isEmpty && $0.tone != .failure }) ?? true else { return }
+        host.exportNotice = ExportNotice(
             message: String(localized: "Every speaker has a name."), failures: [], folder: nil, tone: .info
         )
     }

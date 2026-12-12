@@ -175,8 +175,8 @@ enum VoiceTestSupport {
     }
 
     static func person(_ model: AppModel, _ name: String, voice: Int? = nil) async throws -> Person {
-        await model.addPerson(named: name)
-        let person = try #require(model.person(named: name))
+        await model.peopleController.addPerson(named: name)
+        let person = try #require(model.peopleController.person(named: name))
         if let voice {
             let sample = VoiceSample(
                 embedding: Self.voice(voice), seconds: 30, entryID: "elsewhere-\(name)", speaker: name, source: .file
@@ -206,9 +206,9 @@ struct SpeakerVoiceLearningTests {
         let entry = try await VoiceTestSupport.seed(model)
         try await VoiceTestSupport.open(model, entry)
 
-        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.peopleController.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
         await model.awaitVoiceWork()
-        let anna = try #require(model.person(named: "Anna"))
+        let anna = try #require(model.peopleController.person(named: "Anna"))
         let learned = await VoiceTestSupport.entriesWithSample(of: anna.id, in: model)
         #expect(learned == [entry.id])
         #expect(fake.calls.map(\.speaker) == ["Anna"])
@@ -226,11 +226,11 @@ struct SpeakerVoiceLearningTests {
         fake.hear("Anna", as: VoiceTestSupport.voice(2))
         let entry = try await VoiceTestSupport.seed(model)
         try await VoiceTestSupport.open(model, entry)
-        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.peopleController.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
         await model.awaitVoiceWork()
-        let anna = try #require(model.person(named: "Anna"))
+        let anna = try #require(model.peopleController.person(named: "Anna"))
 
-        await model.unassignSpeaker(label: "Anna")
+        await model.peopleController.unassignSpeaker(label: "Anna")
         await model.awaitVoiceWork()
 
         let learned = await VoiceTestSupport.entriesWithSample(of: anna.id, in: model)
@@ -246,7 +246,7 @@ struct SpeakerVoiceLearningTests {
         let entry = try await VoiceTestSupport.seed(model)
         try await VoiceTestSupport.open(model, entry)
 
-        await model.assignSpeaker(label: "Speaker 2", to: anna)
+        await model.peopleController.assignSpeaker(label: "Speaker 2", to: anna)
         await model.awaitVoiceWork()
 
         #expect(fake.calls.isEmpty)
@@ -260,15 +260,15 @@ struct SpeakerVoiceLearningTests {
         fake.hear("Stefano", as: VoiceTestSupport.voice(1))
         fake.hear("Anna", as: VoiceTestSupport.voice(2))
         let me = try await VoiceTestSupport.person(model, "Stefano")
-        await model.setMePerson(me.id)
+        await model.peopleController.setMePerson(me.id)
         let entry = try await VoiceTestSupport.seed(
             model, transcript: VoiceTestSupport.transcript(["Stefano", "Speaker 1", "Stefano"]), stereo: true,
             source: .systemAudio
         )
         try await VoiceTestSupport.open(model, entry)
 
-        await model.assignSpeaker(label: "Stefano", to: me)
-        await model.assignSpeaker(label: "Speaker 1", toNewPersonNamed: "Anna")
+        await model.peopleController.assignSpeaker(label: "Stefano", to: me)
+        await model.peopleController.assignSpeaker(label: "Speaker 1", toNewPersonNamed: "Anna")
         await model.awaitVoiceWork()
 
         #expect(fake.calls == [.init(speaker: "Anna", entryID: entry.id, channel: .left, source: .farSide)])
@@ -283,7 +283,7 @@ struct SpeakerVoiceLearningTests {
         let entry = try await VoiceTestSupport.seed(model)
         try await VoiceTestSupport.open(model, entry)
 
-        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.peopleController.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
         await model.awaitVoiceWork()
 
         #expect(fake.calls.isEmpty)
@@ -296,7 +296,7 @@ struct SpeakerVoiceLearningTests {
         let entry = try await VoiceTestSupport.seed(model, source: .systemAudio)
         try await VoiceTestSupport.open(model, entry)
 
-        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.peopleController.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
         await model.awaitVoiceWork()
 
         #expect(fake.calls == [.init(speaker: "Anna", entryID: entry.id, channel: .mixed, source: .farSide)])
@@ -308,11 +308,11 @@ struct SpeakerVoiceLearningTests {
         fake.hear("Anna", as: VoiceTestSupport.voice(2))
         let entry = try await VoiceTestSupport.seed(model)
         try await VoiceTestSupport.open(model, entry)
-        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.peopleController.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
         await model.awaitVoiceWork()
-        let anna = try #require(model.person(named: "Anna"))
+        let anna = try #require(model.peopleController.person(named: "Anna"))
 
-        await model.renamePerson(anna.id, to: "Anna Rossi")
+        await model.peopleController.renamePerson(anna.id, to: "Anna Rossi")
         await model.awaitVoiceWork()
 
         #expect(fake.calls.map(\.speaker) == ["Anna"])
@@ -325,13 +325,13 @@ struct SpeakerVoiceLearningTests {
         fake.hear("Anna", as: VoiceTestSupport.voice(2))
         let entry = try await VoiceTestSupport.seed(model)
         try await VoiceTestSupport.open(model, entry)
-        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.peopleController.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
         await model.awaitVoiceWork()
-        let anna = try #require(model.person(named: "Anna"))
+        let anna = try #require(model.peopleController.person(named: "Anna"))
         let stored = try #require(model.libraryEntry(id: entry.id))
         try FileManager.default.removeItem(at: try AppModel.storedAudioURL(of: stored))
 
-        await model.assignSpeaker(label: "Speaker 1", toNewPersonNamed: "Bruno")
+        await model.peopleController.assignSpeaker(label: "Speaker 1", toNewPersonNamed: "Bruno")
         await model.awaitVoiceWork()
 
         #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model) == [entry.id])
@@ -347,7 +347,7 @@ struct SpeakerVoiceLearningTests {
         for _ in 0..<2 {
             let entry = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]))
             try await VoiceTestSupport.open(model, entry)
-            await model.assignSpeaker(label: "Anna", to: anna)
+            await model.peopleController.assignSpeaker(label: "Anna", to: anna)
             entries.append(entry)
         }
         await model.awaitVoiceWork()
@@ -417,7 +417,7 @@ struct SpeakerVoiceNamingTests {
             model, transcript: VoiceTestSupport.transcript(["Speaker 1", "Carla", "Speaker 2", "Unknown"])
         )
         try await VoiceTestSupport.open(model, entry)
-        await model.assignSpeaker(label: "Speaker 2", to: anna)
+        await model.peopleController.assignSpeaker(label: "Speaker 2", to: anna)
         await model.awaitVoiceWork()
 
         model.nameSpeakersByVoice(afterDetectingIn: entry.id)
@@ -618,13 +618,13 @@ struct SpeakerVoiceNamingTests {
         model.editSegment(id: 1, newText: "fixed")
         model.nameSpeakersByVoice(afterDetectingIn: entry.id)
         await model.awaitVoiceWork()
-        #expect(model.speakerAssignments == ["Anna": anna.id])
+        #expect(model.peopleController.speakerAssignments == ["Anna": anna.id])
 
         undo.undo()
         await model.awaitVoiceWork()
 
         #expect(model.transcript?.segments.map(\.speaker) == ["Speaker 1", "Speaker 2", "Speaker 1"])
-        #expect(model.speakerAssignments.isEmpty)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
         #expect(model.voiceNames(inEntry: entry.id).isEmpty)
         #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model).isEmpty)
     }
@@ -642,9 +642,9 @@ struct SpeakerVoiceNamingTests {
             model, transcript: VoiceTestSupport.transcript(["Speaker 1", "Speaker 2", "Speaker 1", "Speaker 2"])
         )
         try await VoiceTestSupport.open(model, entry)
-        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.peopleController.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
         await model.awaitVoiceWork()
-        let anna = try #require(model.person(named: "Anna"))
+        let anna = try #require(model.peopleController.person(named: "Anna"))
         model.speakerRelabelerOverride = { transcript, _, _ in
             var labelled = transcript
             for index in labelled.segments.indices { labelled.segments[index].speaker = index < 2 ? "Speaker 1" : "Speaker 2" }
@@ -660,7 +660,7 @@ struct SpeakerVoiceNamingTests {
         await model.awaitVoiceWork()
 
         #expect(model.transcript?.segments.map(\.speaker) == ["Speaker 1", "Anna", "Speaker 1", "Anna"])
-        #expect(model.speakerAssignments == ["Anna": anna.id])
+        #expect(model.peopleController.speakerAssignments == ["Anna": anna.id])
         #expect(model.voiceNames(inEntry: entry.id).isEmpty)
         #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model) == [entry.id])
     }
@@ -712,7 +712,7 @@ struct SpeakerVoiceAnswerTests {
         await model.awaitVoiceWork()
 
         #expect(model.transcript?.segments.map(\.speaker) == ["Speaker 1", "Speaker 2", "Speaker 1"])
-        #expect(model.speakerAssignments.isEmpty)
+        #expect(model.peopleController.speakerAssignments.isEmpty)
         #expect(model.openEntryVoiceNames.isEmpty)
         #expect(await model.withVoiceStore { await $0.state(for: entry.id).rejected } == [anna.id])
         #expect(undo.undoActionName == "Not Them")
@@ -722,7 +722,7 @@ struct SpeakerVoiceAnswerTests {
         await model.awaitVoiceWork()
 
         #expect(model.transcript?.segments.map(\.speaker) == ["Anna", "Speaker 2", "Anna"])
-        #expect(model.speakerAssignments == ["Anna": anna.id])
+        #expect(model.peopleController.speakerAssignments == ["Anna": anna.id])
         #expect(model.openEntryVoiceNames[anna.id]?.previousSpeaker == "Speaker 1")
         #expect(await model.withVoiceStore { await $0.state(for: entry.id).rejected }.isEmpty)
         #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model).isEmpty, "a voice name teaches nothing")
@@ -736,7 +736,7 @@ struct SpeakerVoiceAnswerTests {
     func notThemPicksAFreeLabel() async throws {
         let (model, fake) = VoiceTestSupport.makeModel("answer-free")
         let (_, anna) = try await landNamed(model, fake)
-        model.renameSpeakerLabel("Speaker 2", to: "Speaker 1")
+        model.peopleController.renameSpeakerLabel("Speaker 2", to: "Speaker 1")
 
         await model.rejectVoiceName(person: anna.id)
 
@@ -748,7 +748,7 @@ struct SpeakerVoiceAnswerTests {
         let (model, fake) = VoiceTestSupport.makeModel("answer-unassign")
         let (_, anna) = try await landNamed(model, fake)
 
-        await model.unassignSpeaker(label: "Anna")
+        await model.peopleController.unassignSpeaker(label: "Anna")
         await model.awaitVoiceWork()
 
         #expect(model.openEntryVoiceNames.isEmpty)
@@ -762,14 +762,14 @@ struct SpeakerVoiceAnswerTests {
         undo.groupsByEvent = false
         model.undoManager = undo
         let (entry, anna) = try await landNamed(model, fake)
-        await model.unassignSpeaker(label: "Anna")
+        await model.peopleController.unassignSpeaker(label: "Anna")
         await model.awaitVoiceWork()
         #expect(model.openEntryVoiceNames.isEmpty)
 
         undo.undo()
         await model.awaitVoiceWork()
 
-        #expect(model.speakerAssignments == ["Anna": anna.id])
+        #expect(model.peopleController.speakerAssignments == ["Anna": anna.id])
         #expect(model.openEntryVoiceNames[anna.id]?.previousSpeaker == "Speaker 1")
         #expect(await model.speakerVoices.store.state(for: entry.id).named[anna.id] != nil)
         #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model).isEmpty, "a voice name teaches nothing")
@@ -787,8 +787,8 @@ struct SpeakerVoiceLibraryTests {
         let annaBis = try await VoiceTestSupport.person(model, "Anna B", voice: 2)
         let bruno = try await VoiceTestSupport.person(model, "Bruno", voice: 3)
 
-        await model.mergePerson(annaBis.id, into: anna.id)
-        await model.deletePerson(bruno.id)
+        await model.peopleController.mergePerson(annaBis.id, into: anna.id)
+        await model.peopleController.deletePerson(bruno.id)
         await model.awaitVoiceWork()
 
         let voices = await model.withVoiceStore { await $0.voices }
@@ -814,7 +814,7 @@ struct SpeakerVoiceLibraryTests {
         await model.awaitVoiceWork()
         #expect(model.voiceNames(inEntry: entry.id)[ann.id] != nil)
 
-        await model.renamePerson(ann.id, to: "Anna")
+        await model.peopleController.renamePerson(ann.id, to: "Anna")
         await model.awaitVoiceWork()
 
         let voices = await model.withVoiceStore { await $0.voices }
@@ -833,7 +833,7 @@ struct SpeakerVoiceLibraryTests {
         for _ in 0..<2 {
             let entry = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]))
             try await VoiceTestSupport.open(model, entry)
-            await model.assignSpeaker(label: "Anna", to: anna)
+            await model.peopleController.assignSpeaker(label: "Anna", to: anna)
         }
         await model.awaitVoiceWork()
         fake.removeModel()
@@ -873,7 +873,7 @@ struct SpeakerVoiceLibraryTests {
         let anna = try await VoiceTestSupport.person(model, "Anna")
         for entry in [kept, purged, deleted] {
             try await VoiceTestSupport.open(model, entry)
-            await model.assignSpeaker(label: "Speaker 1", to: anna)
+            await model.peopleController.assignSpeaker(label: "Speaker 1", to: anna)
             await model.awaitVoiceWork()
         }
         await model.withVoiceStore { store in
@@ -903,7 +903,7 @@ struct SpeakerVoiceLibraryTests {
         for entry in [named, silent] {
             try await VoiceTestSupport.open(model, entry)
             for person in [anna, bruno] where model.transcript?.uniqueSpeakers.contains(person.name) == true {
-                await model.assignSpeaker(label: person.name, to: person)
+                await model.peopleController.assignSpeaker(label: person.name, to: person)
             }
         }
         await model.awaitVoiceWork()
@@ -932,7 +932,7 @@ struct SpeakerVoiceLibraryTests {
         for _ in 0..<2 {
             let entry = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]))
             try await VoiceTestSupport.open(model, entry)
-            await model.assignSpeaker(label: "Anna", to: anna)
+            await model.peopleController.assignSpeaker(label: "Anna", to: anna)
         }
         await model.awaitVoiceWork()
         model.settings.voiceRecognitionEnabled = true

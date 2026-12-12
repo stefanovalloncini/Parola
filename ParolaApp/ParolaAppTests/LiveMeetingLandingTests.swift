@@ -210,7 +210,7 @@ extension TranscriberMockSuites {
                 let entry = try #require(await landedEntry(model))
                 let speakers = try await storedSpeakers(model, entry.id)
                 #expect(Set(speakers) == ["Anna", "Speaker 3"])
-                let named = model.people.first { $0.name == "Anna" }
+                let named = model.peopleController.people.first { $0.name == "Anna" }
                 let anna = try #require(named)
                 let linked = await waitUntil { (try? await model.library.load(entry.id).entry.speakerAssignments) == ["Anna": anna.id] }
                 #expect(linked)
@@ -234,7 +234,7 @@ extension TranscriberMockSuites {
                 let replaced = await waitUntil { (try? await storedTexts(model, entry.id)) == ["full one", "full two"] }
                 #expect(replaced)
                 #expect(try await storedSpeakers(model, entry.id) == ["Anna", "Speaker 2"])
-                let named = model.people.first { $0.name == "Anna" }
+                let named = model.peopleController.people.first { $0.name == "Anna" }
                 let anna = try #require(named)
                 let linked = await waitUntil { (try? await model.library.load(entry.id).entry.speakerAssignments) == ["Anna": anna.id] }
                 #expect(linked)
@@ -306,7 +306,7 @@ extension TranscriberMockSuites {
                 let entry = try #require(await landedEntry(model))
                 let named = await waitUntil { (try? await storedSpeakers(model, entry.id)) == ["Anna", "Speaker 2"] }
                 #expect(named)
-                let person = model.people.first { $0.name == "Anna" }
+                let person = model.peopleController.people.first { $0.name == "Anna" }
                 let anna = try #require(person)
                 let linked = await waitUntil { (try? await model.library.load(entry.id).entry.speakerAssignments) == ["Anna": anna.id] }
                 #expect(linked)
@@ -328,7 +328,7 @@ extension TranscriberMockSuites {
             #expect(placed.transcript == result)
             #expect(placed.unplaced == ["Anna", "Bruno"])
             #expect(placed.assignment.isEmpty)
-            #expect(model.people.isEmpty)
+            #expect(model.peopleController.people.isEmpty)
             model.noteUnplacedLiveNames(placed.unplaced)
             #expect(model.exportNotice?.message == AppModel.unplacedLiveNamesMessage(["Anna", "Bruno"]))
             #expect(AppModel.unplacedLiveNamesMessage(["Anna", "Bruno"]) == "Couldn't match these names to a speaker: Anna and Bruno")
@@ -365,8 +365,8 @@ extension TranscriberMockSuites {
         func panelNamingEdit() async throws {
             try await withMocksCleared(.transcriber) {
                 let model = makeModel()
-                await model.addPerson(named: "Anna Ferri")
-                await model.addPerson(named: "Bruno")
+                await model.peopleController.addPerson(named: "Anna Ferri")
+                await model.peopleController.addPerson(named: "Bruno")
                 let session = ScriptedLiveSession()
                 try await startLiveTake(model, session: session)
                 session.push(line(0, "hello", speaker: "Speaker 2"))

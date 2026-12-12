@@ -295,7 +295,7 @@ private struct ChapterRow: View {
                     if let speaker, let name = SegmentCard.speakerLabel(for: speaker) {
                         Text(name)
                             .font(DS.Font.caption)
-                            .foregroundStyle(model.speakerColor(for: speaker))
+                            .foregroundStyle(model.peopleController.speakerColor(for: speaker))
                     }
                 }
                 Spacer(minLength: 0)

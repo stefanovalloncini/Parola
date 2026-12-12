@@ -85,7 +85,7 @@ extension AppModel {
     func keepPreviousTranscript() async -> Bool {
         guard let entryID = selectedEntryID, let entry = libraryEntry(id: entryID), entry.previousTranscript != nil else { return false }
         await flushPendingTranscriptSave()
-        let maps = (favorites: favoriteSegmentIDs, notes: segmentNotesByID, assignments: speakerAssignments)
+        let maps = (favorites: favoriteSegmentIDs, notes: segmentNotesByID, assignments: peopleController.speakerAssignments)
         do {
             guard let swap = try await restorePrevious(of: entryID, keepingUndo: false) else { return false }
             let replaced = ReplacedByKeeping(
@@ -110,7 +110,7 @@ extension AppModel {
         for segmentID in notes.keys.compactMap(Int.init) {
             try await library.setSegmentNote(nil, segmentID: segmentID, for: entryID)
         }
-        let me = meAssignment(in: restored)
+        let me = peopleController.meAssignment(in: restored)
         try await library.mutateSpeakerAssignments(for: entryID) { map in
             map = [:]
             me?.apply(to: &map)
