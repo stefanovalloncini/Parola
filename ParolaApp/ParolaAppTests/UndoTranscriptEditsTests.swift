@@ -45,9 +45,9 @@ struct UndoTranscriptEditsTests {
     }
 
     private func openFind(query: String) {
-        model.findIsOpen = true
-        model.findQuery = query
-        model.recomputeMatches()
+        model.find.isOpen = true
+        model.find.query = query
+        model.find.rescanNow()
     }
 
     @Test("edit segment round-trips through undo and redo")
@@ -122,8 +122,8 @@ struct UndoTranscriptEditsTests {
     @Test("replace current match round-trips through undo")
     func replaceCurrentMatchUndo() throws {
         openFind(query: "Hello")
-        try #require(model.matches.count == 2)
-        model.findReplacement = "Ciao"
+        try #require(model.find.matches.count == 2)
+        model.find.replacement = "Ciao"
 
         model.replaceCurrentMatch()
         #expect(model.transcript?.segments[0].text == "Ciao world.")
@@ -135,8 +135,8 @@ struct UndoTranscriptEditsTests {
     @Test("replace all round-trips through undo and redo")
     func replaceAllUndoRedoRoundTrip() throws {
         openFind(query: "world")
-        try #require(!model.matches.isEmpty)
-        model.findReplacement = "planet"
+        try #require(!model.find.matches.isEmpty)
+        model.find.replacement = "planet"
 
         model.replaceAllMatches()
         #expect(model.transcript?.segments[0].text == "Hello planet.")
@@ -184,13 +184,13 @@ struct UndoTranscriptEditsTests {
         #expect(undo.undoActionName == "Delete Segment")
 
         openFind(query: "Changed")
-        try #require(!model.matches.isEmpty)
-        model.findReplacement = "Edited"
+        try #require(!model.find.matches.isEmpty)
+        model.find.replacement = "Edited"
         model.replaceCurrentMatch()
         #expect(undo.undoActionName == "Replace")
 
         openFind(query: "world")
-        try #require(!model.matches.isEmpty)
+        try #require(!model.find.matches.isEmpty)
         model.replaceAllMatches()
         #expect(undo.undoActionName == "Replace All")
 

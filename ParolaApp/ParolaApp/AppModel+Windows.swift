@@ -196,7 +196,7 @@ extension AppModel {
             chatSearchRequests &+= 1
         case .summary, .transcript:
             setTranscriptPaneMode(.transcript)
-            if !findIsOpen { toggleFind() }
+            if !find.isOpen { toggleFind() }
             find.begin()
         }
     }
@@ -208,7 +208,7 @@ extension AppModel {
     var keyWindowFind: TranscriptFinder { keyViewerSession?.find ?? find }
 
     /// Find stays open behind Summary and Chat, so coming back finds the query where it was.
-    var transcriptFindBarShows: Bool { findIsOpen && transcriptPaneMode == .transcript }
+    var transcriptFindBarShows: Bool { find.isOpen && transcriptPaneMode == .transcript }
 
     /// The main window's Find as its media bar sees it: only while the bar shows, so Summary and Chat keep a bare scrubber.
     var mediaBarFind: TranscriptFinder? { transcriptFindBarShows ? find : nil }

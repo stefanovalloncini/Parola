@@ -4,58 +4,6 @@ import ParolaCore
 
 extension AppModel {
 
-    // MARK: - The main window's Find, kept under the names the app and its tests know
-
-    var findIsOpen: Bool {
-        get { find.isOpen }
-        set { find.isOpen = newValue }
-    }
-
-    var findQuery: String {
-        get { find.query }
-        set { find.query = newValue }
-    }
-
-    var findCaseSensitive: Bool {
-        get { find.caseSensitive }
-        set { find.caseSensitive = newValue }
-    }
-
-    var findWholeWords: Bool {
-        get { find.wholeWords }
-        set { find.wholeWords = newValue }
-    }
-
-    var findReplacement: String {
-        get { find.replacement }
-        set { find.replacement = newValue }
-    }
-
-    var matches: [TranscriptMatch] { find.matches }
-
-    var currentMatchIndex: Int {
-        get { find.currentMatchIndex }
-        set { find.currentMatchIndex = newValue }
-    }
-
-    var currentMatch: TranscriptMatch? { find.currentMatch }
-
-    var hasMatches: Bool { find.hasMatches }
-
-    /// Counts Edit › Find…; the find bar watches it, so a second ⌘F puts the caret back too.
-    var findFocusRequests: Int { find.focusRequests }
-
-    /// Counts every replacement, so the find bar lets go of its field and the next ⌘Z reaches the transcript.
-    var findReplacements: Int { find.replacementCount }
-
-    func match(in segmentID: TranscriptSegment.ID) -> [TranscriptMatch] { find.matches(in: segmentID) }
-
-    func goToNextMatch() { find.next() }
-
-    func goToPreviousMatch() { find.previous() }
-
-    func recomputeMatches() { find.rescanNow() }
-
     // MARK: - What only the main window does with Find
 
     /// The index matches tokens, not substrings, so the jump stands alone and Find opens only on a query a segment holds.
@@ -75,14 +23,14 @@ extension AppModel {
             currentSegmentID = id
             pendingRevealSegmentID = id
         }
-        guard Self.transcriptHasMatch(query, caseSensitive: findCaseSensitive, wholeWords: findWholeWords, in: transcript.segments) else { return }
+        guard Self.transcriptHasMatch(query, caseSensitive: find.caseSensitive, wholeWords: find.wholeWords, in: transcript.segments) else { return }
         if let target {
             find.open(at: target)
             return
         }
         find.open()
         // The 150 ms rescan this starts re-selects the first Find match.
-        if findQuery == query { find.scheduleRescan(startingOver: true) } else { findQuery = query }
+        if find.query == query { find.scheduleRescan(startingOver: true) } else { find.query = query }
     }
 
     /// Stops at the first hit instead of collecting every one, so a Find-closed jump doesn't rescan the whole transcript twice.
@@ -100,7 +48,7 @@ extension AppModel {
     func replaceCurrentMatch() {
         guard let transcript, let match = find.currentMatch else { return }
         applyTranscriptEdit(
-            transcript.applying(replacement: findReplacement, to: match).droppingTranslations(ofLinesChangedFrom: transcript),
+            transcript.applying(replacement: find.replacement, to: match).droppingTranslations(ofLinesChangedFrom: transcript),
             actionName: String(localized: "Replace")
         )
         find.rescanNow(selecting: true)
@@ -108,11 +56,11 @@ extension AppModel {
     }
 
     func replaceAllMatches() {
-        guard let transcript, !findQuery.isEmpty else { return }
+        guard let transcript, !find.query.isEmpty else { return }
         applyTranscriptEdit(
             transcript.replacingAll(
-                findQuery, with: findReplacement,
-                caseSensitive: findCaseSensitive, wholeWords: findWholeWords, foldingAccents: !findCaseSensitive
+                find.query, with: find.replacement,
+                caseSensitive: find.caseSensitive, wholeWords: find.wholeWords, foldingAccents: !find.caseSensitive
             ).droppingTranslations(ofLinesChangedFrom: transcript),
             actionName: String(localized: "Replace All")
         )

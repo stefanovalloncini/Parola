@@ -499,12 +499,12 @@ struct ContinuousChunksTests {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("chunkfind"))
         let segments = [segment(0, " Hello world."), segment(1, "Hello again, world.", speaker: "Ada")]
         model.transcript = Transcript(segments: segments, language: "en", modelName: "tiny")
-        model.findIsOpen = true
-        model.findQuery = "world"
-        model.recomputeMatches()
+        model.find.isOpen = true
+        model.find.query = "world"
+        model.find.rescanNow()
         let chunks = build(segments)
 
-        let text = ContinuousChunks.searched(chunks[0], matches: model.match(in:), currentMatchID: model.currentMatch?.id)
+        let text = ContinuousChunks.searched(chunks[0], matches: model.find.matches(in:), currentMatchID: model.find.currentMatch?.id)
 
         let marks = painted(text)
         #expect(marks.map(\.0) == ["world", "world"])

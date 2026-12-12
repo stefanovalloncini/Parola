@@ -138,8 +138,8 @@ struct TranslationRemapTests {
         let undo = withUndo(model)
         let before = model.transcript?.translation
 
-        model.findQuery = "segment"
-        model.findReplacement = "part"
+        model.find.query = "segment"
+        model.find.replacement = "part"
         model.replaceAllMatches()
         #expect(model.transcript?.segments.last?.text == "second part")
         #expect(model.transcript?.translation?.segments == [0: "ciao mondo"])

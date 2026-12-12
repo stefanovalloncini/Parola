@@ -217,7 +217,7 @@ struct OpenInNewWindowSettingTests {
         model.beginFind()
 
         #expect(session.find.isOpen)
-        #expect(model.findIsOpen == false)
+        #expect(model.find.isOpen == false)
 
         let requests = session.find.focusRequests
         model.beginFind()
@@ -227,6 +227,6 @@ struct OpenInNewWindowSettingTests {
         model.entryWindowKeyChanged(entry.id, isKey: false)
         model.beginFind()
 
-        #expect(model.findIsOpen)
+        #expect(model.find.isOpen)
     }
 }

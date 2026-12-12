@@ -44,17 +44,17 @@ struct MenuLeafFlagsTests {
     func hasMatchesFollowsFind() throws {
         let model = makeModel("leaf-matches")
         model.transcript = makeTranscript()
-        #expect(model.hasMatches == false)
+        #expect(model.find.hasMatches == false)
 
-        model.findIsOpen = true
-        model.findQuery = "Hello"
-        model.recomputeMatches()
-        try #require(model.matches.isEmpty == false)
-        #expect(model.hasMatches)
+        model.find.isOpen = true
+        model.find.query = "Hello"
+        model.find.rescanNow()
+        try #require(model.find.matches.isEmpty == false)
+        #expect(model.find.hasMatches)
 
         model.toggleFind()
-        #expect(model.matches.isEmpty)
-        #expect(model.hasMatches == false)
+        #expect(model.find.matches.isEmpty)
+        #expect(model.find.hasMatches == false)
     }
 
     /// Everything the menu bar, the content route and the toolbar decide from.

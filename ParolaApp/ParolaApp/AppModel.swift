@@ -6976,7 +6976,7 @@ final class AppModel {
                 tearDownPlayer()
             }
             phase = .ready
-            recomputeMatches()
+            find.rescanNow()
         } catch {
             phase = .failed(message: String(localized: "Couldn't open document: \(FailureText.message(for: error))"))
         }

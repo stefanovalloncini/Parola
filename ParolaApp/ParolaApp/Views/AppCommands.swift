@@ -366,7 +366,7 @@ struct EditCommands: View {
             .disabled(!model.keyWindowFindIsOpen || !model.keyWindowFind.hasMatches)
         Button("Replace All") { model.replaceAllMatches() }
             .keyboardShortcut("e", modifiers: [.command, .option])
-            .disabled(!model.transcriptFindBarShows || !model.hasMatches || model.keyWindowIsViewer)
+            .disabled(!model.transcriptFindBarShows || !model.find.hasMatches || model.keyWindowIsViewer)
         Divider()
         let searchTitle = model.searchMenuTitle
         Button(searchTitle ?? String(localized: "Search Library")) { model.focusLibrarySearch() }

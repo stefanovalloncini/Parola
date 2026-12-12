@@ -156,17 +156,17 @@ struct AppModelLibraryTests {
             audioSource: nil,
             category: .transcription
         )
-        model.findIsOpen = true
-        model.findQuery = "previous entry"
+        model.find.isOpen = true
+        model.find.query = "previous entry"
 
         model.loadEntry(seeded.id)
         for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
 
-        #expect(!model.findIsOpen)
-        #expect(model.findQuery.isEmpty)
-        #expect(model.matches.isEmpty)
+        #expect(!model.find.isOpen)
+        #expect(model.find.query.isEmpty)
+        #expect(model.find.matches.isEmpty)
     }
 
     @Test("a row opened from a search result still lands on its match")
@@ -190,8 +190,8 @@ struct AppModelLibraryTests {
             try await Task.sleep(for: .milliseconds(10))
         }
 
-        #expect(model.findIsOpen)
-        #expect(model.findQuery == "quarterly")
+        #expect(model.find.isOpen)
+        #expect(model.find.query == "quarterly")
     }
 
     @Test("a page opened while an entry loads keeps the window, and the transcript lands behind it")

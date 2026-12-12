@@ -33,7 +33,7 @@ struct PageCommandsTests {
         model.beginFind()
 
         #expect(model.librarySearchFocusRequests == before &+ 1)
-        #expect(!model.findIsOpen)
+        #expect(!model.find.isOpen)
     }
 
     @Test("⌘F searches the Queue while a transcript waits behind it, and is off where no page searches")
@@ -45,7 +45,7 @@ struct PageCommandsTests {
         #expect(model.findCommandEnabled)
         model.beginFind()
         #expect(model.librarySearchFocusRequests == before &+ 1)
-        #expect(!model.findIsOpen)
+        #expect(!model.find.isOpen)
 
         model.route = .statistics
         #expect(!model.findCommandEnabled)
@@ -57,13 +57,13 @@ struct PageCommandsTests {
         let before = model.librarySearchFocusRequests
 
         model.beginFind()
-        #expect(model.findIsOpen)
+        #expect(model.find.isOpen)
         #expect(model.librarySearchFocusRequests == before)
 
         model.toggleFind()
         model.searchRanking = []
         model.beginFind()
-        #expect(!model.findIsOpen)
+        #expect(!model.find.isOpen)
         #expect(model.librarySearchFocusRequests == before &+ 1)
     }
 
