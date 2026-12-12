@@ -1423,7 +1423,6 @@ final class AppModel {
         loadAIServices()
         loadDestinations()
         loadExportPresets()
-        loadBatchExportSelection()
         loadIgnoredSegmentRules()
         loadWordRules()
         loadSnippets()
@@ -2757,7 +2756,6 @@ final class AppModel {
             observeVolumeMounts()
         }
         loadExportPresets()
-        loadBatchExportSelection()
         loadIgnoredSegmentRules()
         loadWordRules()
         loadSnippets()

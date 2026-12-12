@@ -15,7 +15,7 @@ extension AppModel {
 
     func loadWordRules() {
         moveToWordListIfNeeded()
-        wordRules = defaults.readJSON([FindReplaceRule].self, for: .wordRules) ?? []
+        if let stored = defaults.storedJSON([FindReplaceRule].self, for: .wordRules).loaded(ifAbsent: []) { wordRules = stored }
     }
 
     func saveWordRules() {
@@ -24,7 +24,8 @@ extension AppModel {
 
     /// Once per settings domain: the corrections and the Find & Replace rules join the word list. Both old lists stay where they were, so the version before this one still reads them.
     func moveToWordListIfNeeded() {
-        guard !defaults.bool(forKey: Self.wordRulesMigratedKey) else { return }
+        guard !defaults.bool(forKey: Self.wordRulesMigratedKey),
+              defaults.storedJSON([FindReplaceRule].self, for: .wordRules) != .unreadable else { return }
         let moved = WordListMigration.merged(
             wordRules: defaults.data(forKey: SettingKey.wordRules.rawValue),
             corrections: defaults.data(forKey: SettingKey.correctionRules.rawValue),

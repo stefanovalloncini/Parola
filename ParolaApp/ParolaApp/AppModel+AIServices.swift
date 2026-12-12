@@ -180,7 +180,7 @@ extension AppModel {
     /// Reads the configured services and the per-task selection, then fills in each row's key
     /// status from the key store.
     func loadAIServices() {
-        setAIServices(defaults.readJSON([AIServiceConfig].self, for: .aiServices) ?? [])
+        if let stored = defaults.storedJSON([AIServiceConfig].self, for: .aiServices).loaded(ifAbsent: []) { setAIServices(stored) }
         setLanguageModelSelection(defaults.readJSON(LanguageModelSelection.self, for: .languageModelSelection) ?? .onDevice)
         refreshAIServiceKeyStatus()
     }

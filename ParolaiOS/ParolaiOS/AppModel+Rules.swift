@@ -5,24 +5,16 @@ import ParolaDictation
 
 extension AppModel {
     func loadAutoExportRules() {
-        guard let data = defaults.data(forKey: "autoExportRules"),
-              let rules = try? JSONDecoder().decode([AutoExportRule].self, from: data) else { return }
-        autoExportRules = rules
+        if let rules = defaults.readJSON([AutoExportRule].self, forKey: "autoExportRules") { autoExportRules = rules }
     }
 
     func saveAutoExportRules() {
-        if let data = try? JSONEncoder().encode(autoExportRules) {
-            defaults.set(data, forKey: "autoExportRules")
-        }
+        defaults.writeJSON(autoExportRules, forKey: "autoExportRules")
     }
 
     func loadIgnoredSegmentRules() {
-        guard let data = defaults.data(forKey: "ignoredSegmentRules"),
-              let rules = try? JSONDecoder().decode([IgnoredSegmentRule].self, from: data) else {
-            ignoredSegmentRules = SuggestedIgnoredPhrases.rules()
-            return
-        }
-        ignoredSegmentRules = rules
+        let stored = defaults.storedJSON([IgnoredSegmentRule].self, forKey: "ignoredSegmentRules")
+        if let rules = stored.loaded(ifAbsent: SuggestedIgnoredPhrases.rules()) { ignoredSegmentRules = rules }
     }
 
     @discardableResult
@@ -42,9 +34,7 @@ extension AppModel {
     }
 
     func saveIgnoredSegmentRules() {
-        if let data = try? JSONEncoder().encode(ignoredSegmentRules) {
-            defaults.set(data, forKey: "ignoredSegmentRules")
-        }
+        defaults.writeJSON(ignoredSegmentRules, forKey: "ignoredSegmentRules")
     }
 
     static let wordRulesKey = "wordRules"
@@ -56,29 +46,24 @@ extension AppModel {
 
     func loadWordRules() {
         moveToWordListIfNeeded()
-        guard let data = defaults.data(forKey: Self.wordRulesKey),
-              let rules = try? JSONDecoder().decode([FindReplaceRule].self, from: data) else { return }
-        wordRules = rules
+        if let rules = defaults.readJSON([FindReplaceRule].self, forKey: Self.wordRulesKey) { wordRules = rules }
     }
 
     func saveWordRules() {
-        if let data = try? JSONEncoder().encode(wordRules) {
-            defaults.set(data, forKey: Self.wordRulesKey)
-        }
+        defaults.writeJSON(wordRules, forKey: Self.wordRulesKey)
     }
 
     /// Once: the Find & Replace rules join the word list and apply to both. The old list stays where it was.
     func moveToWordListIfNeeded() {
-        guard !defaults.bool(forKey: Self.wordRulesMigratedKey) else { return }
+        guard !defaults.bool(forKey: Self.wordRulesMigratedKey),
+              defaults.storedJSON([FindReplaceRule].self, forKey: Self.wordRulesKey) != .unreadable else { return }
         let moved = WordListMigration.merged(
             wordRules: defaults.data(forKey: Self.wordRulesKey),
             corrections: nil,
             findReplace: defaults.data(forKey: "findReplaceRules"),
             correctionsEnabled: true
         )
-        if let data = try? JSONEncoder().encode(moved.rules) {
-            defaults.set(data, forKey: Self.wordRulesKey)
-        }
+        defaults.writeJSON(moved.rules, forKey: Self.wordRulesKey)
         defaults.set(true, forKey: Self.wordRulesMigratedKey)
     }
 
@@ -100,15 +85,11 @@ extension AppModel {
     }
 
     func loadSnippets() {
-        guard let data = defaults.data(forKey: "snippets"),
-              let stored = try? JSONDecoder().decode([Snippet].self, from: data) else { return }
-        snippets = stored
+        if let stored = defaults.readJSON([Snippet].self, forKey: "snippets") { snippets = stored }
     }
 
     func saveSnippets() {
-        if let data = try? JSONEncoder().encode(snippets) {
-            defaults.set(data, forKey: "snippets")
-        }
+        defaults.writeJSON(snippets, forKey: "snippets")
     }
 
     @discardableResult

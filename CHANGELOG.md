@@ -111,6 +111,7 @@
 - A warning alert is titled for what failed. "Parola kept the audio" no longer comes up as "Couldn't save to your library", and dictation, translation, favorites, flags, Compare with Previous and Delete Audio each get a title of their own.
 - A failed Transcribe Again says the earlier transcript was kept, where it said the file has no transcript, and names the transcript by the title the page shows.
 - Switching Read Aloud between two kinds of downloaded voice no longer waits for the old voice to finish a sentence that won't be played.
+- A list of yours that Parola can't read, such as snippets or Words after going back to an older version, is left as it is instead of being replaced by an empty one.
 
 ## 1.0.0 — 2026-12-05
 

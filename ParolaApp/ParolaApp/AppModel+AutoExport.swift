@@ -6,7 +6,7 @@ import ParolaCore
 extension AppModel {
 
     func loadAutoExportRules() {
-        autoExportRules = defaults.readJSON([AutoExportRule].self, for: .autoExportRules) ?? []
+        if let stored = defaults.storedJSON([AutoExportRule].self, for: .autoExportRules).loaded(ifAbsent: []) { autoExportRules = stored }
     }
 
     func saveAutoExportRules() {

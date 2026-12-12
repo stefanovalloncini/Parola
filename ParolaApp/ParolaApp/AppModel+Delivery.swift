@@ -74,7 +74,7 @@ extension AppModel {
     // MARK: - The list
 
     func loadDestinations() {
-        setDestinations(defaults.readJSON([AnyDestination].self, for: .destinations) ?? [])
+        if let stored = defaults.storedJSON([AnyDestination].self, for: .destinations).loaded(ifAbsent: []) { setDestinations(stored) }
     }
 
     /// The one way the destination list changes: add, edit, remove and move all land here, and so

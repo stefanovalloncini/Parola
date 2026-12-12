@@ -31,8 +31,16 @@ private struct LegacyBatchFormatOptions: Codable {
 
 extension AppModel {
 
+    /// The preset library, then the batch selection, which names presets in it.
     func loadExportPresets() {
-        setExportPresets(defaults.readJSON([ExportPreset].self, for: .exportPresets) ?? ExportPreset.builtIns)
+        let stored = defaults.storedJSON([ExportPreset].self, for: .exportPresets)
+        guard let presets = stored.loaded(ifAbsent: ExportPreset.builtIns) else {
+            // Migrating the selection and normalising after it both save the library, so only a stored selection is read.
+            if let ids = defaults.readJSON([UUID].self, for: .batchExportPresets) { batchExportPresetIDs = ids }
+            return
+        }
+        setExportPresets(presets)
+        loadBatchExportSelection()
     }
 
     func saveExportPresets() {
@@ -181,7 +189,7 @@ extension AppModel {
         batchExportPresetIDs = batchExportPresetIDs + [id]
     }
 
-    func loadBatchExportSelection() {
+    private func loadBatchExportSelection() {
         if let stored = defaults.readJSON([UUID].self, for: .batchExportPresets) {
             batchExportPresetIDs = stored
         } else {

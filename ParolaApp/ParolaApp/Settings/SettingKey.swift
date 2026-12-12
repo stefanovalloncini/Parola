@@ -680,11 +680,15 @@ extension UserDefaults {
         removeObject(forKey: key.rawValue)
     }
 
+    func storedJSON<T: Decodable>(_ type: T.Type, for key: SettingKey) -> StoredJSON<T> {
+        storedJSON(type, forKey: key.rawValue)
+    }
+
     func readJSON<T: Decodable>(_ type: T.Type, for key: SettingKey) -> T? {
         readJSON(type, forKey: key.rawValue)
     }
 
-    func writeJSON<T: Encodable>(_ value: T, for key: SettingKey) {
+    func writeJSON<T: Codable>(_ value: T, for key: SettingKey) {
         writeJSON(value, forKey: key.rawValue)
     }
 }

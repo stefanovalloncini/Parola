@@ -5,7 +5,8 @@ import ParolaCore
 extension AppModel {
 
     func loadIgnoredSegmentRules() {
-        ignoredSegmentRules = TranscriptRules.ignoredSegmentRules(from: defaults)
+        let stored = defaults.storedJSON([IgnoredSegmentRule].self, for: .ignoredSegmentRules)
+        if let rules = stored.loaded(ifAbsent: SuggestedIgnoredPhrases.rules()) { ignoredSegmentRules = rules }
     }
 
     @discardableResult

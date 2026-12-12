@@ -13,12 +13,7 @@ public actor PeopleStore {
 
     public init(storageURL: URL = PeopleStore.defaultStorageURL) {
         self.storageURL = storageURL
-        if let data = try? Data(contentsOf: storageURL),
-           let decoded = try? JSONDecoder().decode([Person].self, from: data) {
-            self.people = decoded
-        } else {
-            self.people = []
-        }
+        self.people = Self.readPeople(at: storageURL)
         if Self.spreadDefaultColours(&people) {
             Self.write(people, to: storageURL)
         }
@@ -27,7 +22,15 @@ public actor PeopleStore {
     /// The people stored at `url`, read without touching the file, for a process that only looks people up.
     public static func readPeople(at url: URL) -> [Person] {
         guard let data = try? Data(contentsOf: url) else { return [] }
-        return (try? JSONDecoder().decode([Person].self, from: data)) ?? []
+        guard let people = decoded(data) else {
+            ParolaLog.error(.library, "the people file does not decode and is left as it is")
+            return []
+        }
+        return people
+    }
+
+    private static func decoded(_ data: Data) -> [Person]? {
+        try? JSONDecoder().decode([Person].self, from: data)
     }
 
     /// A directory written before people carried a colour decodes with everybody on the first one.
@@ -248,8 +251,26 @@ public actor PeopleStore {
     private static func write(_ people: [Person], to url: URL) {
         let parent = url.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-        if let data = try? JSONEncoder().encode(people) {
-            try? data.write(to: url, options: .atomic)
+        guard let data = try? JSONEncoder().encode(people), setAsideUnreadable(at: url) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    /// Moves a file that doesn't read as people to `<name>.unreadable` unless an earlier one is there; false if it can't.
+    private static func setAsideUnreadable(at url: URL) -> Bool {
+        let files = FileManager.default
+        guard files.fileExists(atPath: url.path), (try? Data(contentsOf: url)).flatMap(decoded) == nil else { return true }
+        let aside = url.deletingLastPathComponent().appending(path: url.lastPathComponent + ".unreadable")
+        guard !files.fileExists(atPath: aside.path) else {
+            ParolaLog.error(.library, "the people file did not decode and was replaced; an earlier copy stays set aside")
+            return true
+        }
+        do {
+            try files.moveItem(at: url, to: aside)
+            ParolaLog.error(.library, "the people file did not decode and was set aside before it was replaced")
+            return true
+        } catch {
+            ParolaLog.error(.library, "the people file did not decode and could not be set aside", [.error: .error(error)])
+            return false
         }
     }
 }

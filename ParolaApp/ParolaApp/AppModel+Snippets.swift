@@ -8,7 +8,7 @@ extension AppModel {
     static let snippetsDefaultsKey = SettingKey.snippets.rawValue
 
     func loadSnippets() {
-        snippets = defaults.readJSON([Snippet].self, for: .snippets) ?? []
+        if let stored = defaults.storedJSON([Snippet].self, for: .snippets).loaded(ifAbsent: []) { snippets = stored }
     }
 
     func saveSnippets() {

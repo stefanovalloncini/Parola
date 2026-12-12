@@ -52,6 +52,7 @@ public enum LogCategory: String, Sendable, CaseIterable {
     case readAloud = "read-aloud"
     case youtube
     case ai
+    case settings
     case appLifecycle = "app.lifecycle"
     case appPermissions = "app.permissions"
     case appBridge = "app.bridge"

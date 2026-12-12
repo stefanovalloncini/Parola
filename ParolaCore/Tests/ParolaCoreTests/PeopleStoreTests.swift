@@ -432,4 +432,48 @@ struct PeopleStoreTests {
 
         #expect(await store.people.filter(\.isMe).map(\.id) == [grace.id])
     }
+
+    private func unreadableFile() throws -> (url: URL, bytes: Data) {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "parola-people-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: "People.json")
+        let bytes = Data(#"{"format":2,"people":[]}"#.utf8)
+        try bytes.write(to: url)
+        return (url, bytes)
+    }
+
+    @Test("a file that doesn't decode survives start-up")
+    func unreadableFileSurvivesStartUp() async throws {
+        let (url, bytes) = try unreadableFile()
+
+        let store = PeopleStore(storageURL: url)
+
+        #expect(await store.people.isEmpty)
+        #expect(try Data(contentsOf: url) == bytes)
+    }
+
+    @Test("the first save moves a file that doesn't decode aside, then writes the new one")
+    func firstSaveSetsUnreadableFileAside() async throws {
+        let (url, bytes) = try unreadableFile()
+        let aside = url.deletingLastPathComponent().appending(path: "People.json.unreadable")
+        let store = PeopleStore(storageURL: url)
+
+        _ = await store.recordUsage(name: "Ada")
+
+        #expect(try Data(contentsOf: aside) == bytes)
+        #expect(PeopleStore.readPeople(at: url).map(\.name) == ["Ada"])
+    }
+
+    @Test("a file set aside earlier stays when another one that doesn't decode is replaced")
+    func earlierSetAsideFileStays() async throws {
+        let (url, bytes) = try unreadableFile()
+        let aside = url.deletingLastPathComponent().appending(path: "People.json.unreadable")
+        _ = await PeopleStore(storageURL: url).recordUsage(name: "Ada")
+        try Data("later".utf8).write(to: url)
+
+        _ = await PeopleStore(storageURL: url).recordUsage(name: "Grace")
+
+        #expect(try Data(contentsOf: aside) == bytes)
+        #expect(PeopleStore.readPeople(at: url).map(\.name) == ["Grace"])
+    }
 }
