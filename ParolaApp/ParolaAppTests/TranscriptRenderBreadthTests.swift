@@ -414,7 +414,7 @@ struct TranscriptRenderBreadthTests {
     }
 
     private func startReading(_ model: AppModel, from segment: Int? = nil) async {
-        model.readAloud.mockVoice?.install(msPerUnit: 600_000, failAtUnit: nil)
+        model.readAloud.mockVoice?.install(msPerUnit: 60_000, failAtUnit: nil)
         await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: segment))
         await waitUntil { model.readAloud.state == .reading }
     }
