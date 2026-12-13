@@ -113,7 +113,7 @@ actor AppleSpeechTranscriber: Transcriber {
             locale: locale,
             transcriptionOptions: [],
             reportingOptions: [],
-            attributeOptions: resolution.needsRunConfidence
+            attributeOptions: resolution.needsRunConfidence || options.wordTimestamps
                 ? [.audioTimeRange, .transcriptionConfidence]
                 : [.audioTimeRange]
         )
@@ -156,12 +156,15 @@ actor AppleSpeechTranscriber: Transcriber {
                 let start = result.range.start.seconds
                 let end = result.range.end.seconds
                 if let reported = progress.offer(end) { handlers.onProgress?(reported) }
+                let words = options.wordTimestamps
+                    ? SpeechRunWords.words(from: Self.speechRuns(result.text), segmentID: nextID)
+                    : []
                 segments.append(TranscriptSegment(
                     id: nextID,
                     start: start,
                     end: end,
                     text: text,
-                    words: nil
+                    words: words.isEmpty ? nil : words
                 ))
                 nextID += 1
                 meter.add(result.text)
@@ -250,6 +253,18 @@ actor AppleSpeechTranscriber: Transcriber {
     }
 
     #if canImport(Speech)
+    @available(macOS 26.0, iOS 26.0, *)
+    static func speechRuns(_ text: AttributedString) -> [SpeechRun] {
+        text.runs.map {
+            SpeechRun(
+                text: String(text[$0.range].characters),
+                start: $0.audioTimeRange?.start.seconds,
+                end: $0.audioTimeRange?.end.seconds,
+                confidence: $0.transcriptionConfidence
+            )
+        }
+    }
+
     @available(macOS 26.0, iOS 26.0, *)
     private func detectLocale(
         url: URL,

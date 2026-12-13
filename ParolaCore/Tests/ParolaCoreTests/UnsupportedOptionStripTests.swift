@@ -5,8 +5,8 @@ import Testing
 @Suite("The session drops options an engine can't honor", .serialized)
 struct UnsupportedOptionStripTests {
     private actor OptionsRecorder: Transcriber {
-        static let engineID = EngineID.appleSpeech
-        static let capabilities = EngineCapabilities.appleSpeechDefaults
+        static let engineID = EngineID.whisperKit
+        static let capabilities = EngineCapabilities.withoutPromptOrWordTimings
 
         private(set) var received: TranscriptionOptions?
         private var loaded: String?
@@ -48,14 +48,14 @@ struct UnsupportedOptionStripTests {
         return await recorder.received
     }
 
-    @Test("Apple Speech runs without the prompt and the word timings it can't use, and says so")
-    func appleSpeechDropsPromptAndWords() async throws {
+    @Test("An engine with no prompt and no word timings runs without them, and says so")
+    func engineWithoutPromptOrWordsDropsBoth() async throws {
         let sink = CapturingDiagnosticsSink()
         let received = try await ParolaLog.withSink(sink) {
             try await run(
-                engine: .appleSpeech,
-                capabilities: .appleSpeechDefaults,
-                model: AppleSpeechTranscriber.syntheticModelID,
+                engine: .whisperKit,
+                capabilities: .withoutPromptOrWordTimings,
+                model: "openai_whisper-tiny",
                 options: TranscriptionOptions(language: "it", wordTimestamps: true, initialPrompt: "Parola")
             )
         }
@@ -63,8 +63,8 @@ struct UnsupportedOptionStripTests {
         #expect(received?.initialPrompt == nil)
         #expect(received?.wordTimestamps == false)
         let notices = sink.records.filter { $0.category == .models && $0.level == .notice }.map(\.message.rendered)
-        #expect(notices.contains("engine apple-speech takes no prompt; dropped it"))
-        #expect(notices.contains("engine apple-speech emits no word timings; dropped the request"))
+        #expect(notices.contains("engine whisperkit takes no prompt; dropped it"))
+        #expect(notices.contains("engine whisperkit emits no word timings; dropped the request"))
     }
 
     @Test("Parakeet keeps word timings and drops only the prompt")
@@ -92,4 +92,14 @@ struct UnsupportedOptionStripTests {
         #expect(received?.initialPrompt == "Parola")
         #expect(received?.wordTimestamps == true)
     }
+}
+
+private extension EngineCapabilities {
+    static let withoutPromptOrWordTimings = EngineCapabilities(
+        supportedLanguages: .all,
+        supportsTranslate: false,
+        supportsInitialPrompt: false,
+        supportsWordTimestamps: false,
+        supportsDiarization: false
+    )
 }

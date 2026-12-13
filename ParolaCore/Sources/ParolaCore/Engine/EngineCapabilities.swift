@@ -84,7 +84,7 @@ public struct EngineCapabilities: Sendable, Hashable {
         supportedLanguages: .all,
         supportsTranslate: false,
         supportsInitialPrompt: false,
-        supportsWordTimestamps: false,
+        supportsWordTimestamps: true,
         supportsDiarization: false
     )
 

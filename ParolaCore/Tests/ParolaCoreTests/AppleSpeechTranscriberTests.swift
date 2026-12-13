@@ -5,6 +5,11 @@ import Testing
 
 @Suite("Apple Speech transcriber")
 struct AppleSpeechTranscriberTests {
+    @Test("Apple Speech says it can time words")
+    func timesWords() {
+        #expect(EngineCapabilities.appleSpeechDefaults.supportsWordTimestamps)
+    }
+
     @Test("pickLocale honors an explicit language code")
     func pickLocaleExplicit() {
         let locale = AppleSpeechTranscriber.pickLocale(language: "it")
