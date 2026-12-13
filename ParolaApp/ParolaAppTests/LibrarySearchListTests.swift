@@ -51,7 +51,7 @@ struct LibrarySearchListTests {
         window.contentView = host
         window.orderFront(nil)
         let hosted = Hosted(model: model, host: host, window: window)
-        _ = await settled(hosted) { !tables(hosted).isEmpty }
+        #expect(await settled(hosted) { !tables(hosted).isEmpty }, "the search list never showed a table")
         return hosted
     }
 
@@ -126,7 +126,7 @@ struct LibrarySearchListTests {
         let rows = browse.numberOfRows
 
         search(Array(hosted.model.libraryEntries.map(\.id).prefix(5)), in: hosted.model)
-        _ = await settled(hosted) { tables(hosted).count == 2 }
+        #expect(await settled(hosted) { tables(hosted).count == 2 }, "tables: \(tables(hosted).count)")
         #expect(hosted.model.escapeSearchField())
 
         let oneTable = await settled(hosted) { tables(hosted).count == 1 }

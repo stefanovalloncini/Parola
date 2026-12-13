@@ -60,9 +60,10 @@ struct LibraryGridLayoutTests {
         window.contentView = host
         window.orderFront(nil)
         let hosted = Hosted(model: model, host: host, window: window)
-        _ = await settled(hosted) {
+        let laidOut = await settled(hosted) {
             layout == .grid ? !cards(hosted).isEmpty : table(hosted).map { $0.numberOfRows > 0 } ?? false
         }
+        #expect(laidOut, "the page never laid out")
         return hosted
     }
 

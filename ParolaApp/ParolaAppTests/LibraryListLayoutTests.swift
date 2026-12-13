@@ -97,7 +97,9 @@ struct LibraryListLayoutTests {
         window.contentView = host
         window.orderFront(nil)
         let hosted = Hosted(model: model, host: host, window: window)
-        _ = await settled(hosted) { table(hosted).map { $0.numberOfRows >= entries.count } ?? false }
+        let listed = entries.count - (withShelf ? RecentShelfRules.maximumTiles : 0)
+        let laidOut = await settled(hosted) { table(hosted).map { $0.numberOfRows >= listed } ?? false }
+        #expect(laidOut, "the list never laid out \(listed) rows")
         return hosted
     }
 
@@ -393,7 +395,7 @@ struct LibraryListLayoutTests {
         model.libraryEntries = entries(1)
         model.libraryLoaded = true
 
-        _ = await settled(hosted) { (table(hosted)?.numberOfRows ?? 0) > 0 }
+        #expect(await settled(hosted) { (table(hosted)?.numberOfRows ?? 0) > 0 }, "the list never showed a row")
         #expect(passes.count == before + 1, "version and loaded landing together rebuilt \(passes.count - before) times")
     }
 
@@ -438,7 +440,7 @@ struct LibraryListLayoutTests {
         )
         hosted.model.phase = .ready
         #expect(await settled(hosted) { ContentRoutes.routeID(for: hosted.model) == .phase })
-        _ = await settled(hosted) { table(hosted) == nil }
+        #expect(await settled(hosted) { table(hosted) == nil }, "the list is still up")
 
         hosted.model.transcript = nil
         hosted.model.phase = .idle
