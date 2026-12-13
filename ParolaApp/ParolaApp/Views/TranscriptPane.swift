@@ -415,6 +415,7 @@ struct TranscriptPane: View {
                         }
                     }
                 }
+                .background(DS.Palette.page)
                 .findMarks(model.find)
             }
         }
