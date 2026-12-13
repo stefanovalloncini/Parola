@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Link download failure")
 struct LinkDownloadFailureTests {
-    /// What Homebrew's yt-dlp 2026.03.17 printed for https://www.youtube.com/watch?v=9XUo28kxQt4 on 2026-09-23.
+    /// What Homebrew's yt-dlp 2026.03.17 printed for a YouTube link on 2026-09-23.
     static let refused403 = """
         WARNING: Your yt-dlp version (2026.03.17) is older than 90 days!
                  It is strongly recommended to always use the latest version.
@@ -53,21 +53,21 @@ struct LinkDownloadFailureTests {
     }
 
     @Test("yt-dlp's error lines are classified by what the person can do about them", arguments: [
-        ("ERROR: [youtube] 9XUo28kxQt4: Sign in to confirm you\u{2019}re not a bot. Use --cookies-from-browser or --cookies for the authentication.", LinkDownloadFailure.Reason.botCheck),
-        ("ERROR: [youtube] 9XUo28kxQt4: Requested format is not available. Use --list-formats for a list of available formats", .refused(httpStatus: nil)),
+        ("ERROR: [youtube] abcdefghijk: Sign in to confirm you\u{2019}re not a bot. Use --cookies-from-browser or --cookies for the authentication.", LinkDownloadFailure.Reason.botCheck),
+        ("ERROR: [youtube] abcdefghijk: Requested format is not available. Use --list-formats for a list of available formats", .refused(httpStatus: nil)),
         ("ERROR: unable to download video data: HTTP Error 429: Too Many Requests", .refused(httpStatus: 429)),
-        ("ERROR: [youtube] 9XUo28kxQt4: Video unavailable. This video has been removed by the uploader", .unavailable(.removed)),
-        ("ERROR: [youtube] 9XUo28kxQt4: Private video. Sign in if you've been granted access to this video. Use --cookies-from-browser or --cookies for the authentication.", .unavailable(.privateVideo)),
-        ("ERROR: [youtube] 9XUo28kxQt4: Join this channel to get access to members-only content like this video, and other exclusive perks.", .unavailable(.membersOnly)),
-        ("ERROR: [youtube] 9XUo28kxQt4: Sign in to confirm your age. This video may be inappropriate for some users. Use --cookies-from-browser or --cookies for the authentication.", .unavailable(.ageRestricted)),
-        ("ERROR: [youtube] 9XUo28kxQt4: The uploader has not made this video available in your country", .unavailable(.regionLocked)),
-        ("ERROR: [youtube] 9XUo28kxQt4: Video unavailable. This video contains content from SME, who has blocked it in your country on copyright grounds", .unavailable(.regionLocked)),
-        ("ERROR: [youtube] 9XUo28kxQt4: Video unavailable. This video contains content from SME, who has blocked it on copyright grounds", .unavailable(.blocked)),
-        ("ERROR: [youtube] 9XUo28kxQt4: Video unavailable. This video is no longer available due to a copyright claim by SME", .unavailable(.blocked)),
+        ("ERROR: [youtube] abcdefghijk: Video unavailable. This video has been removed by the uploader", .unavailable(.removed)),
+        ("ERROR: [youtube] abcdefghijk: Private video. Sign in if you've been granted access to this video. Use --cookies-from-browser or --cookies for the authentication.", .unavailable(.privateVideo)),
+        ("ERROR: [youtube] abcdefghijk: Join this channel to get access to members-only content like this video, and other exclusive perks.", .unavailable(.membersOnly)),
+        ("ERROR: [youtube] abcdefghijk: Sign in to confirm your age. This video may be inappropriate for some users. Use --cookies-from-browser or --cookies for the authentication.", .unavailable(.ageRestricted)),
+        ("ERROR: [youtube] abcdefghijk: The uploader has not made this video available in your country", .unavailable(.regionLocked)),
+        ("ERROR: [youtube] abcdefghijk: Video unavailable. This video contains content from SME, who has blocked it in your country on copyright grounds", .unavailable(.regionLocked)),
+        ("ERROR: [youtube] abcdefghijk: Video unavailable. This video contains content from SME, who has blocked it on copyright grounds", .unavailable(.blocked)),
+        ("ERROR: [youtube] abcdefghijk: Video unavailable. This video is no longer available due to a copyright claim by SME", .unavailable(.blocked)),
         ("ERROR: [vimeo] 76979871: Unable to download JSON metadata: HTTP Error 404: Not Found", .unavailable(.removed)),
-        ("ERROR: [youtube] 9XUo28kxQt4: Unable to download API page: <urlopen error [Errno 8] nodename nor servname provided, or not known> (caused by TransportError('<urlopen error [Errno 8] nodename nor servname provided, or not known>'))", .unreachable),
-        ("ERROR: [youtube] 9XUo28kxQt4: Unable to download webpage: HTTPSConnectionPool(host='www.youtube.com', port=443): Max retries exceeded with url: /watch?v=9XUo28kxQt4 (Caused by NameResolutionError(\"Failed to resolve 'www.youtube.com'\"))", .unreachable),
-        ("ERROR: [youtube] 9XUo28kxQt4: Unable to download webpage: The read operation timed out", .unreachable),
+        ("ERROR: [youtube] abcdefghijk: Unable to download API page: <urlopen error [Errno 8] nodename nor servname provided, or not known> (caused by TransportError('<urlopen error [Errno 8] nodename nor servname provided, or not known>'))", .unreachable),
+        ("ERROR: [youtube] abcdefghijk: Unable to download webpage: HTTPSConnectionPool(host='www.youtube.com', port=443): Max retries exceeded with url: /watch?v=abcdefghijk (Caused by NameResolutionError(\"Failed to resolve 'www.youtube.com'\"))", .unreachable),
+        ("ERROR: [youtube] abcdefghijk: Unable to download webpage: The read operation timed out", .unreachable),
         ("ERROR: [generic] Unsupported URL: https://example.com/page", .unsupportedLink),
         ("ERROR: unable to write data: [Errno 28] No space left on device", .diskFull),
         ("ERROR: Postprocessing: Error opening output files: No space left on device", .diskFull),
@@ -77,7 +77,7 @@ struct LinkDownloadFailureTests {
     }
 
     @Test("anything else keeps yt-dlp's error line, without the extractor prefix or the command-line hints", arguments: [
-        ("ERROR: [youtube] 9XUo28kxQt4: Unable to extract uploader id; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U", "Unable to extract uploader id."),
+        ("ERROR: [youtube] abcdefghijk: Unable to extract uploader id; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U", "Unable to extract uploader id."),
         ("ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location", "Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location."),
     ])
     func keepsTheCleanedErrorLine(stderr: String, detail: String) {
@@ -109,7 +109,7 @@ struct LinkDownloadFailureTests {
 
     @Test("with warnings silenced, the version alone marks yt-dlp stale")
     func staleFromVersionAlone() {
-        let stderr = "ERROR: [youtube] 9XUo28kxQt4: Requested format is not available. Use --list-formats for a list of available formats"
+        let stderr = "ERROR: [youtube] abcdefghijk: Requested format is not available. Use --list-formats for a list of available formats"
         let failure = read(stderr, installedVersion: "2026.03.17\n")
 
         #expect(failure.ytDlpIsStale)
@@ -165,7 +165,7 @@ struct LinkDownloadFailureTests {
     @Test("a video an update can't unlock doesn't ask for one")
     func staleButNotWorthRetrying() {
         let failure = read(
-            "ERROR: [youtube] 9XUo28kxQt4: Private video. Sign in if you've been granted access to this video",
+            "ERROR: [youtube] abcdefghijk: Private video. Sign in if you've been granted access to this video",
             installedVersion: "2026.03.17"
         )
 
@@ -191,13 +191,13 @@ struct LinkDownloadFailureTests {
         #expect(error.description == read(Self.refused403).message)
         #expect(error.logKind == "ParolaError.linkDownloadFailed(refused.403,yt-dlp.2026.03.17,stale)")
         #expect(LogErrorKind.describe(ParolaError.linkDownloadFailed(
-            read("ERROR: [youtube] 9XUo28kxQt4: Unable to extract uploader id", installedVersion: "2026.09.20")
+            read("ERROR: [youtube] abcdefghijk: Unable to extract uploader id", installedVersion: "2026.09.20")
         )) == "ParolaError.linkDownloadFailed(toolError,yt-dlp.2026.09.20)")
     }
 
     @Test("the site is YouTube for YouTube links and the bare host elsewhere", arguments: [
-        ("https://www.youtube.com/watch?v=9XUo28kxQt4&t=41s", "YouTube"),
-        ("https://youtu.be/9XUo28kxQt4", "YouTube"),
+        ("https://www.youtube.com/watch?v=abcdefghijk&t=41s", "YouTube"),
+        ("https://youtu.be/abcdefghijk", "YouTube"),
         ("https://www.vimeo.com/76979871", "vimeo.com"),
         ("https://m.facebook.com/watch/?v=1", "facebook.com"),
         ("https://soundcloud.com/artist/track", "soundcloud.com"),
@@ -281,7 +281,7 @@ struct YtDlpProcessTests {
         let reading = GuardedTask {
             await YouTubeProcess.failure(
                 exitStatus: 1,
-                stderr: "ERROR: [youtube] 9XUo28kxQt4: Requested format is not available",
+                stderr: "ERROR: [youtube] abcdefghijk: Requested format is not available",
                 stdout: "",
                 tool: YtDlpTool(path: fake.path),
                 site: "YouTube",

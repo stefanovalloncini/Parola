@@ -59,7 +59,7 @@ extension TranscriberMockSuites {
     @MainActor
     @Suite("Link failure banner", .timeLimit(.minutes(1)))
     struct LinkFailureBannerTests {
-        private static let link = "https://www.youtube.com/watch?v=9XUo28kxQt4&t=41s"
+        private static let link = "https://www.youtube.com/watch?v=abcdefghijk&t=41s"
 
         private func makeModel(failing failure: LinkDownloadFailure = staleRefusal, ytDlp: (@MainActor () -> String?)? = nil) -> AppModel {
             let model = AppModel(
@@ -204,7 +204,7 @@ extension TranscriberMockSuites {
     @Suite("A run starting over an unseen failure")
     struct UnseenFailureBeforeARunTests {
         private static let pinnedModel = "openai_whisper-tiny"
-        private static let link = "https://www.youtube.com/watch?v=9XUo28kxQt4&t=41s"
+        private static let link = "https://www.youtube.com/watch?v=abcdefghijk&t=41s"
 
         @Test("beginFileTranscription posts the failure nobody saw as a notice")
         func fileRunPostsTheFailure() async throws {
