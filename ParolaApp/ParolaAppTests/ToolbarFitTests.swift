@@ -327,10 +327,11 @@ struct ToolbarFitHostedTests {
         HostedWindow(ContentView().environment(model), width: width, height: MainWindowLayout.minimumHeight, toolbar: true, fullSizeContent: true)
     }
 
+    /// The toolbar takes a new width within two turns of the run loop, however long each takes; the rest are margin.
     private func resize(_ hosted: HostedWindow, to width: CGFloat) {
         hosted.window.setContentSize(NSSize(width: width, height: MainWindowLayout.minimumHeight))
         hosted.host.layoutSubtreeIfNeeded()
-        ToolbarSweepTests.pump(0.04)
+        for _ in 0..<10 { ToolbarSweepTests.pump(0.002) }
     }
 
     private func overflowed(_ hosted: HostedWindow) -> [String] {
@@ -462,7 +463,6 @@ struct ToolbarFitHostedTests {
         let narrowing = Array(stride(from: 1720, through: 920, by: -20))
         for width in narrowing + narrowing.reversed() {
             resize(hosted, to: CGFloat(width))
-            for _ in 0..<3 { ToolbarSweepTests.pump(0.03) }
             let tier = model.toolbarFit.tier
             #expect(overflowed(hosted).isEmpty, "\(state) at \(width) pt, tier \(tier) needs \(model.toolbarFit.table?.threshold(tier) ?? 0): \(overflowed(hosted))")
         }
