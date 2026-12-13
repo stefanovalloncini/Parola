@@ -112,8 +112,8 @@ enum HostedAccessibility {
         let role: String?
         /// In screen coordinates.
         let frame: CGRect
-        /// The named actions VoiceOver lists in its Actions rotor.
-        let actions: [String]
+        /// The named actions VoiceOver lists in its Actions rotor, read when asked: a transcript text view builds a menu to answer.
+        @MainActor var actions: [String] { HostedAccessibility.actionNames(of: object) }
         /// Whether VoiceOver reads it as the chosen one.
         let isSelected: Bool
         /// False for a control VoiceOver reads as dimmed.
@@ -164,6 +164,12 @@ enum HostedAccessibility {
         }
     }
 
+    fileprivate static func actionNames(of object: NSObject) -> [String] {
+        withAssistiveApp {
+            (read("accessibilityCustomActions", of: object) as? [NSAccessibilityCustomAction])?.map(\.name) ?? []
+        }
+    }
+
     private static func withAssistiveApp<T>(_ body: () -> T) -> T {
         setAssistiveApp(true)
         defer { setAssistiveApp(false) }
@@ -197,7 +203,6 @@ enum HostedAccessibility {
                     role: (read("accessibilityRole", of: child) as? NSAccessibility.Role)?.rawValue
                         ?? read("accessibilityRole", of: child) as? String,
                     frame: (read("accessibilityFrame", of: child) as? NSValue)?.rectValue ?? .zero,
-                    actions: (read("accessibilityCustomActions", of: child) as? [NSAccessibilityCustomAction])?.map(\.name) ?? [],
                     isSelected: (read("isAccessibilitySelected", of: child) as? Bool) ?? false,
                     isEnabled: (read("isAccessibilityEnabled", of: child) as? Bool) ?? true,
                     placeholder: read("accessibilityPlaceholderValue", of: child) as? String
