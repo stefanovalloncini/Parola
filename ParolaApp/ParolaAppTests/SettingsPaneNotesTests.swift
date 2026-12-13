@@ -109,9 +109,16 @@ struct SettingsPaneNotesTests {
 
     @Test("Transcription Defaults' warnings sit under its box, beside the note there")
     func transcriptionDefaultsWarnings() throws {
-        let model = makeModel()
-        model.settings.diarize = true
-        let warning = try #require(model.diarizeMismatchWarning)
+        let model = AppModel(bootstrap: AppBootstrap(
+            mode: .test, library: makeTempLibraryURL("settings-notes"), defaultsOverride: temporaryDefaults(),
+            sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock(),
+            enabledFeaturesOverride: Set(ParolaFeature.allCases), apiKeyStore: InMemoryAPIKeyStore()
+        ))
+        let service = AIServiceConfig(kind: .openAI, name: "Work OpenAI", model: "gpt-4o-mini")
+        model.setAIServices([service])
+        model.chooseFileTranscriptionService(service.id)
+        model.settings.userPrivacyMode = true
+        let warning = try #require(model.cloudTranscriptionFallbackNotice)
         let found = elements(TranscriptionDefaultsPane(), model: model)
         expectUnder(warning, row: "App and system audio recordings", in: found)
         expectUnder("The Library page shows these same settings", row: warning, in: found)

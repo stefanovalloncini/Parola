@@ -85,7 +85,7 @@ public struct EngineCapabilities: Sendable, Hashable {
         supportsTranslate: false,
         supportsInitialPrompt: false,
         supportsWordTimestamps: true,
-        supportsDiarization: false
+        supportsDiarization: true
     )
 
     /// An online service: Whisper behind an endpoint, with speakers detected on this Mac afterwards.

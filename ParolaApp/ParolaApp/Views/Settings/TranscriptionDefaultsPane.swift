@@ -55,10 +55,6 @@ struct TranscriptionDefaultsPane: View {
                         SettingsWarning(notice)
                             .axLeaf("TranscriptionDefaults.Label.EnglishOnlyAutoNotice")
                     }
-                    if let warning = model.diarizeMismatchWarning {
-                        SettingsWarning(warning)
-                            .axLeaf("TranscriptionDefaults.Label.DiarizeWarning")
-                    }
                     Text("The Library page shows these same settings; a change in either place persists.")
                         .foregroundStyle(.secondary)
                 }

@@ -58,8 +58,8 @@ struct SettingsCopyTests {
         }
     }
 
-    @Test("the speaker switch is Detect speakers on the Library page and in its warning, and the Speakers sheet points at Detect Speakers Again")
-    func detectSpeakersEverywhere() throws {
+    @Test("the speaker switch is Detect speakers on the Library page, and the Speakers sheet points at Detect Speakers Again")
+    func detectSpeakersEverywhere() {
         let model = makeModel("settings-copy-detect-speakers")
         model.settings.diarize = true
         let intake = words(IntakeSettingsPopover(), model: model)
@@ -69,14 +69,6 @@ struct SettingsCopyTests {
         let sheet = words(SpeakersSheet(transcript: Transcript(segments: [], language: "en", modelName: "mock")), model: model)
         let hint = "This transcript has no speakers. Choose Transcript ▸ Detect Speakers Again to find them."
         #expect(sheet.contains(hint), "\(sheet)")
-
-        model.settings.selectedModel = "apple-speech-analyzer"
-        let warning = try #require(model.diarizeMismatchWarning)
-        #expect(warning.hasSuffix(" can't detect speakers, so speaker detection is skipped."), "\(warning)")
-        let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
-        let italian = try #require(Bundle(path: path))
-        let key = "%@ can't detect speakers, so speaker detection is skipped."
-        #expect(italian.localizedString(forKey: key, value: "MISSING", table: nil) != "MISSING")
     }
 
     @Test("Live Captions are available on every engine, so no model is refused for its engine")

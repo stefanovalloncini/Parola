@@ -936,11 +936,6 @@ final class AppModel {
         return String(localized: "Parola couldn't decode \(length) of this file's audio and read it as silence, so words spoken there are missing.")
     }
 
-    var diarizeMismatchWarning: String? {
-        guard detectsSpeakersAnywhere, !selectedModelCapabilities.supportsDiarization else { return nil }
-        return String(localized: "\(AppModel.modelLabel(settings.selectedModel)) can't detect speakers, so speaker detection is skipped.")
-    }
-
     var translateMismatchWarning: String? {
         guard settings.translate, !selectedModelCapabilities.supportsTranslate else { return nil }
         return String(localized: "\(AppModel.modelLabel(settings.selectedModel)) can't translate, so transcriptions stay in the source language.")

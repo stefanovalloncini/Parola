@@ -8429,35 +8429,6 @@
         }
       }
     },
-    "%@ can't detect speakers, so speaker detection is skipped.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ kann keine Sprecher erkennen, daher wird die Sprechererkennung übersprungen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ no puede detectar hablantes, así que se omite la detección de hablantes."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ne peut pas détecter les intervenants ; la détection des intervenants est donc ignorée."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ non sa distinguere gli speaker, quindi l'identificazione degli speaker viene saltata."
-          }
-        }
-      }
-    },
     "%@ can't label speakers.": {
       "extractionState": "manual",
       "localizations": {

@@ -72,6 +72,7 @@
 - A custom AI service can transcribe files once you name its transcription model in Settings ▸ AI Services, with a largest upload size that sets how big each part is. A server with no key gets none, and one on this Mac or your network is named as such where the choice is. Replies without word or line times still give a transcript, and Details says its timing is per segment or approximate.
 - A custom AI service set up by your organization can transcribe files too, when its managed entry names a `transcriptionModel`; `largestUploadMB` sets the size of each part.
 - Apple Speech transcripts have word timings when Word timestamps is on: the word highlight, click a word to play from it, and word-level captions.
+- Detect speakers works on Apple Speech transcripts.
 
 ### Working with transcripts
 - Trim Audio…, in the Transcript menu and a row's menu, cuts parts out of a recording: the dead air before the first word and after the last with Trim to Speech, or any stretch in the middle. Cut from Recording… in the selection bar cuts the selected lines. The sheet plays the result before anything is cut. Lines, flags and chapters move with the audio, and the original stays in Recently Deleted for 30 days; Edit ▸ Undo or Restore Original, under the title, brings it back. A recording with video is cut where asked and its picture is encoded again, which can take several minutes for an hour of video.

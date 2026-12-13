@@ -1,3 +1,4 @@
+import Clocks
 import Foundation
 import Testing
 @testable import ParolaCore
@@ -28,7 +29,13 @@ struct CapabilityGuardTests {
 
     actor StubAppleSpeechTranscriber: Transcriber {
         static let engineID = EngineID.appleSpeech
-        static let capabilities = EngineCapabilities.appleSpeechDefaults
+        static let capabilities = EngineCapabilities(
+            supportedLanguages: .all,
+            supportsTranslate: false,
+            supportsInitialPrompt: false,
+            supportsWordTimestamps: false,
+            supportsDiarization: false
+        )
         func load(model: String) async throws {}
         func transcribe(url: URL, options: TranscriptionOptions, handlers: TranscribeHandlers) async throws -> Transcript {
             Transcript(segments: [], language: "en", modelName: "stub", sourceURL: url)
@@ -214,8 +221,8 @@ struct CapabilityGuardTests {
         }
     }
 
-    @Test("Apple Speech rejects diarization before attempting any download")
-    func appleSpeechRejectsDiarize() async throws {
+    @Test("an engine that can't label speakers rejects diarization before attempting any download")
+    func engineWithoutSpeakersRejectsDiarize() async throws {
         let session = await makeSession()
         let audio = DummyAudioSource(url: FileManager.default.temporaryDirectory.appendingPathComponent("none.wav"))
 
@@ -234,11 +241,52 @@ struct CapabilityGuardTests {
         }
     }
 
+    @Test("an Apple Speech run with Detect speakers on is labelled instead of refused")
+    func appleSpeechLabelsSpeakers() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-guard-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("input.wav")
+        try Data("RIFFstub".utf8).write(to: url)
+        let registry = EngineRegistry()
+        let response = MockTranscriberResponse(
+            segments: [TranscriptSegmentSeed(start: 0, end: 1.5, text: "Hello there.")],
+            language: "en", modelName: "mock"
+        )
+        await registry.register(
+            engineID: .appleSpeech,
+            capabilities: .appleSpeechDefaults,
+            factory: { _ in MockTranscriber.make(response: response, clock: ImmediateClock()) }
+        )
+        let session = TranscriptionSession(
+            modelStore: ModelStore(modelsDirectory: dir), registry: registry, observesMemoryPressure: false
+        )
+        await session.useDiarization { transcript, _, _ in
+            var labelled = transcript
+            labelled.segments = transcript.segments.map { segment in
+                var segment = segment
+                segment.speaker = "Speaker 1"
+                return segment
+            }
+            return labelled
+        }
+
+        let transcript = try await session.transcribe(
+            source: FileAudioSource(url: url),
+            options: TranscriptionOptions(model: AppleSpeechTranscriber.syntheticModelID, diarize: true)
+        )
+        await session.unloadModel()
+
+        #expect(transcript.segments.count == 1)
+        #expect(transcript.segments.allSatisfy { $0.speaker == "Speaker 1" })
+    }
+
     @Test("diarization support is declared per engine")
     func diarizationCapabilityByEngine() {
         #expect(EngineCapabilities.whisperKitDefaults.supportsDiarization)
         #expect(EngineCapabilities.parakeetDefaults.supportsDiarization)
-        #expect(EngineCapabilities.appleSpeechDefaults.supportsDiarization == false)
+        #expect(EngineCapabilities.appleSpeechDefaults.supportsDiarization)
     }
 
     @Test("English-only engine accepts language=en explicitly")

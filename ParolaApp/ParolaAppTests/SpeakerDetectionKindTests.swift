@@ -49,6 +49,14 @@ struct SpeakerDetectionKindTests {
         #expect(!model.currentOptions(for: .systemAudio).diarize)
     }
 
+    @Test("with Detect speakers on, a run on Apple Speech asks for speakers")
+    func appleSpeechRunsAskForSpeakers() {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("speaker-kinds-apple"))
+        model.settings.diarize = true
+        let options = model.makeOptions(task: .transcribe, model: "apple-speech-analyzer", language: nil)
+        #expect(options.diarize)
+    }
+
     @Test("the Library page's switch shows the files' choice and moves the main switch only while files follow it")
     func librarySwitchIsTheFiles() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("speaker-kinds-library"))

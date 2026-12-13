@@ -228,7 +228,7 @@ struct ModelCatalogLookupTests {
         #expect(id == "openai_whisper-large-v3_turbo")
     }
 
-    @Test("defaultModelID(for:) falls back to Whisper when the default can't honor the request")
+    @Test("defaultModelID(for:) falls back to Whisper when the default can't translate, and keeps Apple Speech for speakers")
     func optionsAwareDefaultFallsBack() {
         guard ModelCatalog.variant(id: "apple-speech-analyzer") != nil else { return }
         let config = makeConfig(["defaultModel": "apple-speech-analyzer"])
@@ -237,7 +237,7 @@ struct ModelCatalogLookupTests {
         ) == ModelCatalog.fallbackModelID)
         #expect(ModelCatalog.defaultModelID(
             for: TranscriptionOptions(diarize: true), configuration: config
-        ) == ModelCatalog.fallbackModelID)
+        ) == "apple-speech-analyzer")
         #expect(ModelCatalog.defaultModelID(
             for: TranscriptionOptions(), configuration: config
         ) == "apple-speech-analyzer")

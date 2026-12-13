@@ -39,10 +39,6 @@ extension AppModel {
         }
     }
 
-    var detectsSpeakersAnywhere: Bool {
-        SpeakerDetectionKind.allCases.contains { detectsSpeakers(in: $0) }
-    }
-
     /// The Library page's switch: what a dropped file gets, moving the main switch while files still follow it.
     var detectsSpeakersInFiles: Bool {
         get { detectsSpeakers(in: .files) }
