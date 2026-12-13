@@ -57,21 +57,19 @@ struct SpeakerPaletteTests {
         #expect(DS.speakerPalette.contains(DS.speakerColor(for: "Giulio", colorIndex: nil)))
     }
 
-    /// Steel blue (hue #3) against every other hue and against Sage — not a full mesh: two pre-existing pairs already sit under 10 ΔE, outside this fix's scope.
-    @Test("the new speaker hue clears CIEDE2000 10 from every other hue, 20 from the default accent")
-    func steelBlueClearsMinimumDistances() throws {
-        let steelBlue = try #require(Self.pair(DS.speakerTints[2]))
-        let others = DS.speakerTints.indices.filter { $0 != 2 }.compactMap { Self.pair(DS.speakerTints[$0]) }
-        #expect(others.count == DS.speakerTints.count - 1)
-
-        for other in others {
-            #expect(Self.ciede2000(steelBlue.light, other.light) >= 10)
-            #expect(Self.ciede2000(steelBlue.dark, other.dark) >= 10)
+    @Test("every pair of speaker hues clears CIEDE2000 10 in both schemes; hue #3 clears 20 from the default accent")
+    func hueDistances() throws {
+        let tints = try DS.speakerTints.map { try #require(Self.pair($0)) }
+        for first in tints.indices {
+            for second in tints.indices where second > first {
+                #expect(Self.ciede2000(tints[first].light, tints[second].light) >= 10, "light \(first) and \(second)")
+                #expect(Self.ciede2000(tints[first].dark, tints[second].dark) >= 10, "dark \(first) and \(second)")
+            }
         }
 
         let sage = try #require(Self.pair(ThemePreset.sage.accent))
-        #expect(Self.ciede2000(steelBlue.light, sage.light) >= 20)
-        #expect(Self.ciede2000(steelBlue.dark, sage.dark) >= 20)
+        #expect(Self.ciede2000(tints[2].light, sage.light) >= 20)
+        #expect(Self.ciede2000(tints[2].dark, sage.dark) >= 20)
     }
 
     // MARK: - CIEDE2000 (test-only colour-science helper; nothing in the app needs it at runtime)

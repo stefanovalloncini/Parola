@@ -56,13 +56,13 @@ enum BrandPalette {
 
     /// One pair per hue, each clearing 5.0 on the elevated surface and 3.2-4.7 on the segment card.
     static let speakerTints: [Pair] = [
-        Pair(light: Shade(0.272, 0.407, 0.616), dark: Shade(0.538, 0.640, 0.796)),  // dusty blue
-        Pair(light: Shade(0.539, 0.365, 0.261), dark: Shade(0.761, 0.601, 0.506)),  // warm tan
-        Pair(light: Shade(0.067, 0.439, 0.561), dark: Shade(0.451, 0.663, 0.765)),  // steel blue
-        Pair(light: Shade(0.529, 0.347, 0.475), dark: Shade(0.733, 0.593, 0.691)),  // mauve
-        Pair(light: Shade(0.370, 0.406, 0.476), dark: Shade(0.606, 0.635, 0.694)),  // slate
-        Pair(light: Shade(0.503, 0.381, 0.259), dark: Shade(0.736, 0.612, 0.488)),  // ochre
-        Pair(light: Shade(0.307, 0.426, 0.426), dark: Shade(0.526, 0.659, 0.659)),  // teal-grey
+        Pair(light: Shade(0.267, 0.401, 0.654), dark: Shade(0.494, 0.636, 0.895)),  // blue
+        Pair(light: Shade(0.567, 0.353, 0.199), dark: Shade(0.826, 0.581, 0.414)),  // apricot
+        Pair(light: Shade(0.034, 0.439, 0.550), dark: Shade(0.327, 0.678, 0.792)),  // cyan
+        Pair(light: Shade(0.568, 0.325, 0.467), dark: Shade(0.829, 0.551, 0.708)),  // rose
+        Pair(light: Shade(0.448, 0.362, 0.597), dark: Shade(0.678, 0.595, 0.835)),  // violet
+        Pair(light: Shade(0.473, 0.397, 0.150), dark: Shade(0.717, 0.628, 0.349)),  // gold
+        Pair(light: Shade(0.193, 0.442, 0.432), dark: Shade(0.391, 0.684, 0.672)),  // teal
     ]
 
     /// The foot of each kind's tile; a white glyph clears 3:1 on it and on the lighter top.

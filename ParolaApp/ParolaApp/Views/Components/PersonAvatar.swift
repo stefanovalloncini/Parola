@@ -3,7 +3,7 @@ import SwiftUI
 /// A person's photo, or their initials in a circle of their colour. The name beside it is the label, so the mark is hidden from VoiceOver.
 struct PersonAvatar: View {
     enum Form {
-        /// The tint at 18 % with initials in the tint: sidebar rows, popovers, Settings.
+        /// The tint at 18 % (28 % in dark) with initials in the tint: sidebar rows, popovers, Settings.
         case list
         /// The light variant of the tint with white initials: a person's page.
         case header
@@ -14,6 +14,7 @@ struct PersonAvatar: View {
     var side: CGFloat = 20
     var form: Form = .list
     var photo: NSImage?
+    @Environment(\.colorScheme) private var colorScheme
 
     init(name: String, tint: ThemeColor, side: CGFloat = 20, form: Form = .list, photo: NSImage? = nil) {
         self.name = name
@@ -53,7 +54,7 @@ struct PersonAvatar: View {
                 .font(.system(size: side * 0.42, weight: .semibold))
                 .foregroundStyle(form == .header ? Color.white : tint.color)
                 .frame(width: side, height: side)
-                .background(Circle().fill(form == .header ? Color(nsColor: tint.appearanceVariants.light.nsColor) : tint.color.opacity(0.18)))
+                .background(Circle().fill(form == .header ? Color(nsColor: tint.appearanceVariants.light.nsColor) : tint.color.opacity(colorScheme == .dark ? 0.28 : 0.18)))
         }
     }
 }
