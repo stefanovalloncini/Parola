@@ -20,10 +20,10 @@ struct PromptsPaneLayoutTests {
         HostedAccessibility.elements(in: hosted.host).compactMap(\.identifier)
     }
 
-    private func waitFor(_ condition: () -> Bool, in hosted: HostedWindow) async {
-        for _ in 0..<1_500 where !condition() {
-            try? await Task.sleep(for: .milliseconds(20))
+    private func waitFor(_ condition: () -> Bool, in hosted: HostedWindow, sourceLocation: SourceLocation = #_sourceLocation) async {
+        await waitUntil(sourceLocation: sourceLocation) {
             hosted.host.layoutSubtreeIfNeeded()
+            return condition()
         }
     }
 
