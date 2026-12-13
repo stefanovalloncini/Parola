@@ -46,4 +46,21 @@ struct SpeechRunWordsTests {
         #expect(sure.first?.probability == 1)
         #expect(SpeechRunWords.words(from: [SpeechRun(text: ".", start: nil, end: nil, confidence: nil)], segmentID: 0).isEmpty)
     }
+
+    @Test("an untimed run that is a word of its own keeps its space when it joins a neighbour")
+    func untimedWord() {
+        let after = SpeechRunWords.words(from: [
+            SpeechRun(text: " Ciao", start: 1.0, end: 1.4, confidence: 0.9),
+            SpeechRun(text: " mondo", start: nil, end: nil, confidence: nil),
+        ], segmentID: 0)
+        #expect(after.map(\.word) == ["Ciao mondo"])
+        #expect(after.first?.start == 1.0)
+        #expect(after.first?.end == 1.4)
+
+        let before = SpeechRunWords.words(from: [
+            SpeechRun(text: "Ciao", start: nil, end: nil, confidence: nil),
+            SpeechRun(text: " mondo", start: 1.0, end: 1.4, confidence: 0.9),
+        ], segmentID: 0)
+        #expect(before.map(\.word) == ["Ciao mondo"])
+    }
 }
