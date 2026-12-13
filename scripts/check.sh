@@ -22,7 +22,7 @@ Steps:
   scenarios  run scripts/scenarios.sh --mock against a test-mode build of the app
   bench      run the accuracy bench's Python tests
   ios        build ParolaCore and ParolaDictation for iOS, then the iPhone and
-             iPad app and its tests for the Simulator (only with --ios)
+             iPad app, and run its tests on an iPhone Simulator (only with --ios)
 
 Options:
   --quick             build ParolaCore and run its tests without the slow suites;
@@ -72,6 +72,13 @@ unittest_counts() {
 # `xcresulttool get test-results tests` prints.
 suite_case_count() {
   awk -v prefix="\"nodeIdentifier\" : \"$2/" 'index($0, prefix) { n++ } END { print n + 0 }' "$1"
+}
+
+# Prints the identifier of the first iPhone in the list `xcrun simctl list devices available` prints, or nothing.
+first_iphone() {
+  awk '/^ +iPhone / && match($0, /\([0-9A-F]+-[0-9A-F]+-[0-9A-F]+-[0-9A-F]+-[0-9A-F]+\)/) {
+         print substr($0, RSTART + 1, RLENGTH - 2); exit
+       }' "$1"
 }
 
 # Prints "<tests> <suites>" from the baseline line for a key, or nothing.
@@ -271,13 +278,28 @@ step_ios() {
   log="$LOGS/ios-project.log"
   (cd "$ROOT/ParolaiOS" && xcodegen generate) >"$log" 2>&1 || { show_problems "$log"; return 1; }
   log="$LOGS/ios-app.log"
-  # No tests run here: a local Simulator test launch can wait on a system password dialog.
   xcodebuild -project "$ROOT/ParolaiOS/ParolaiOS.xcodeproj" -scheme ParolaiOS -configuration Debug \
     -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
     ${app_derived[@]+"${app_derived[@]}"} ${extra[@]+"${extra[@]}"} build-for-testing >"$log" 2>&1 ||
     { show_problems "$log"; return 1; }
   fails_on_warnings "$log" && return 1
   say "the iPhone and iPad app and its tests build for the Simulator"
+  # With developer mode off a Simulator test launch waits on a password dialog and never returns.
+  if ! DevToolsSecurity -status 2>&1 | grep -q enabled; then
+    say "the iOS tests can't start while developer mode is off: turn it on once with sudo DevToolsSecurity -enable"
+    return 1
+  fi
+  local simulator
+  xcrun simctl list devices available >"$LOGS/ios-simulators.txt" 2>&1
+  simulator="$(first_iphone "$LOGS/ios-simulators.txt")"
+  [ -n "$simulator" ] || { say "no iPhone Simulator is installed: add one in Xcode's Settings, under Components"; return 1; }
+  log="$LOGS/ios-tests.log"
+  xcodebuild -project "$ROOT/ParolaiOS/ParolaiOS.xcodeproj" -scheme ParolaiOS -configuration Debug \
+    -destination "id=$simulator" ARCHS=arm64 \
+    ${app_derived[@]+"${app_derived[@]}"} ${extra[@]+"${extra[@]}"} test-without-building >"$log" 2>&1 ||
+    { show_problems "$log"; return 1; }
+  fails_on_failed_run "$log" && return 1
+  check_counts ios "ios" "$(swift_testing_counts "$log")"
 }
 
 # MARK: - Main

@@ -63,6 +63,18 @@ expect "a named suite counts its own test cases" "$(suite_case_count "$WORK/app-
 expect "a nested suite is named Parent/Child" "$(suite_case_count "$WORK/app-tests.json" TranscriberMockSuites/WatchedFolderOptionsLaneTests)" "1"
 expect "a nested suite named without its parent counts nothing" "$(suite_case_count "$WORK/app-tests.json" WatchedFolderOptionsLaneTests)" "0"
 
+cat >"$WORK/simulators.txt" <<'EOF'
+== Devices ==
+-- iOS 26.5 --
+    Capture iPhone 17 (7C559FA4-FA1B-40C2-BC78-D78108F61509) (Shutdown)
+    iPad (A16) (A0D16580-DA74-4BA3-9AAC-6C17B35B8FA4) (Shutdown)
+    iPhone SE (3rd generation) (2CB99CA5-6373-43C4-8664-125534D79CB3) (Shutdown)
+    iPhone 17 Pro (217D1AA7-6E6F-4798-870F-F2B487B82119) (Booted)
+EOF
+expect "the first iPhone is picked by its identifier, past other devices and a name in brackets" "$(first_iphone "$WORK/simulators.txt")" "2CB99CA5-6373-43C4-8664-125534D79CB3"
+printf -- '-- iOS 26.5 --\n    iPad (A16) (A0D16580-DA74-4BA3-9AAC-6C17B35B8FA4) (Shutdown)\n' >"$WORK/no-iphone.txt"
+expect "a list with no iPhone picks nothing" "$(first_iphone "$WORK/no-iphone.txt")" ""
+
 E="$(printf '\033')"
 cat >"$WORK/build.log" <<EOF
 $ROOT/ParolaCore/Sources/ParolaCore/Export/BurnCues.swift:45:13: ${E}[1;33mwarning: ${E}[1;39mvariable 'x' was never used${E}[0;0m [#${E}]8;;https://docs.swift.org/x${E}\\NoUsage${E}]8;;${E}\\]

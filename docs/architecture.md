@@ -121,9 +121,9 @@ The package and both apps use Swift Testing (`import Testing`); only the iPhone 
 | Suite | Where | How to run | Notes |
 |---|---|---|---|
 | Core | `ParolaCore/Tests/`: `ParolaCoreTests` (which also covers `ParolaDictation` and keeps its golden files under `Resources/`), `ParolaCLITests`, `ParolaSpeechTests`, `ParolaMCPTests` | `swift test` in `ParolaCore/` | about 4,500 tests in under half a minute once built |
-| App | `ParolaApp/ParolaAppTests/` | `xcodebuild … test` or ⌘U in Xcode | about 13 min |
+| App | `ParolaApp/ParolaAppTests/` | `xcodebuild … test` or ⌘U in Xcode | about 11 min |
 | Scenarios | `ParolaCore/Tests/ScenarioTests/` | `scripts/scenarios.sh` | skipped by a plain `swift test` |
-| iPhone and iPad | `ParolaiOS/ParolaiOSTests/` | ⌘U in Xcode on a Simulator | `check.sh --ios` builds them without running them |
+| iPhone and iPad | `ParolaiOS/ParolaiOSTests/` | `scripts/check.sh --ios`, or ⌘U in Xcode on a Simulator | about 350 tests in under a minute once built; needs developer mode on |
 | CLI smoke test | `scripts/smoke.sh` | `scripts/smoke.sh` | downloads `openai_whisper-tiny` on its first run |
 | Website | `site/tests/` | `pnpm gate` in `site/` | Playwright, after the type check, lint and build |
 
