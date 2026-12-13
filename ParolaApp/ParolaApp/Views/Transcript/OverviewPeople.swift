@@ -195,13 +195,15 @@ struct SpeakerPersonRow: View {
 
     /// The count stays at the trailing edge on every row, so `accessory` goes between the name and it.
     private func identity<Accessory: View>(@ViewBuilder accessory: () -> Accessory) -> some View {
-        HStack(spacing: DS.Spacing.small) {
-            PersonAvatar(
-                name: person?.name ?? label,
-                tint: model.peopleController.speakerTint(for: label),
-                side: DS.Library.avatarSidebar,
-                photo: person.flatMap { model.peopleController.personPhotos[$0.id] }
-            )
+        let photo = person.flatMap { model.peopleController.personPhotos[$0.id] }
+        let tint = model.peopleController.speakerTint(for: label)
+        return HStack(spacing: DS.Spacing.small) {
+            PersonAvatar(name: person?.name ?? label, tint: tint, side: DS.Library.avatarSidebar, photo: photo)
+                .overlay {
+                    if photo != nil {
+                        Circle().strokeBorder(tint.color, lineWidth: 1.5)
+                    }
+                }
             Text(verbatim: label)
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.primaryText)
