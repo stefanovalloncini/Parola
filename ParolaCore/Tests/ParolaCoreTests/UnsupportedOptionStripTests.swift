@@ -67,6 +67,19 @@ struct UnsupportedOptionStripTests {
         #expect(notices.contains("engine whisperkit emits no word timings; dropped the request"))
     }
 
+    @Test("Apple Speech keeps word timings and still drops a prompt")
+    func appleSpeechKeepsWordTimings() async throws {
+        let received = try await run(
+            engine: .appleSpeech,
+            capabilities: .appleSpeechDefaults,
+            model: AppleSpeechTranscriber.syntheticModelID,
+            options: TranscriptionOptions(wordTimestamps: true, initialPrompt: "Parola")
+        )
+
+        #expect(received?.initialPrompt == nil)
+        #expect(received?.wordTimestamps == true)
+    }
+
     @Test("Parakeet keeps word timings and drops only the prompt")
     func parakeetDropsOnlyThePrompt() async throws {
         let received = try await run(

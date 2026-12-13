@@ -27,7 +27,8 @@ struct CapabilityGuardTests {
         func loadedModelName() async -> String? { nil }
     }
 
-    actor StubAppleSpeechTranscriber: Transcriber {
+    // Registered under Apple Speech's id because the session picks the engine from the model's catalog entry.
+    actor StubWithoutSpeakerLabelsTranscriber: Transcriber {
         static let engineID = EngineID.appleSpeech
         static let capabilities = EngineCapabilities(
             supportedLanguages: .all,
@@ -61,9 +62,9 @@ struct CapabilityGuardTests {
             capabilities: StubParakeetTranscriber.capabilities
         ) { _ in StubParakeetTranscriber() }
         await registry.register(
-            engineID: StubAppleSpeechTranscriber.engineID,
-            capabilities: StubAppleSpeechTranscriber.capabilities
-        ) { _ in StubAppleSpeechTranscriber() }
+            engineID: StubWithoutSpeakerLabelsTranscriber.engineID,
+            capabilities: StubWithoutSpeakerLabelsTranscriber.capabilities
+        ) { _ in StubWithoutSpeakerLabelsTranscriber() }
 
         let tmpDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-guard-\(UUID().uuidString)")
