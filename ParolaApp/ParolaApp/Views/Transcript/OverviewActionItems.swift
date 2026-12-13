@@ -70,14 +70,14 @@ struct OverviewActionItems: View {
                     ActionItemRow(assignee: item.assignee, task: item.task, due: item.dueDate)
                 }
                 failureNote
-                TrimStaleNote(part: .actionItems)
+                staleNote
             } else if !summaryItems.isEmpty {
                 ForEach(Array(summaryItems.enumerated()), id: \.offset) { _, line in
                     let parts = Self.split(line)
                     ActionItemRow(assignee: parts.assignee, task: parts.task, due: nil)
                 }
                 failureNote
-                TrimStaleNote(part: .actionItems)
+                staleNote
             } else {
                 emptyRows
             }
@@ -96,6 +96,16 @@ struct OverviewActionItems: View {
     private var failureNote: some View {
         if let error = model.actionItemsError {
             AIStatusNote(message: error, kind: .failure)
+                .inspectorRow()
+        }
+    }
+
+    /// Asked here rather than left to the note, so a list that is still current gets no empty row.
+    @ViewBuilder
+    private var staleNote: some View {
+        if model.transcript?.isStaleAfterTrim(.actionItems) == true {
+            TrimStaleNote(part: .actionItems)
+                .inspectorRow()
         }
     }
 
@@ -107,11 +117,14 @@ struct OverviewActionItems: View {
                 .controlSize(.small)
                 .disabled(!model.isAIAvailable(for: .prompts))
                 .axLeaf("ActionItems.Button.Find")
+                .inspectorRow()
         }
         if !model.isAIAvailable(for: .prompts), let reason = model.aiUnavailableReason {
             AIStatusNote(message: reason)
+                .inspectorRow()
         } else if let error = model.actionItemsError {
             AIStatusNote(message: error, kind: .failure)
+                .inspectorRow()
         }
     }
 }
@@ -148,25 +161,18 @@ private struct ActionItemRow: View {
     let due: String?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-            Text(verbatim: "•")
+        VStack(alignment: .leading, spacing: 1) {
+            Text(line)
                 .font(DS.Font.body)
-                .foregroundStyle(DS.Color.secondaryText)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(line)
-                    .font(DS.Font.body)
-                    .foregroundStyle(DS.Color.primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let due {
-                    Text("by \(due)")
-                        .font(DS.Font.secondary)
-                        .foregroundStyle(DS.Color.secondaryText)
-                }
+                .foregroundStyle(DS.Color.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            if let due {
+                Text("by \(due)")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
             }
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .inspectorRow()
         .accessibilityElement(children: .combine)
     }
 

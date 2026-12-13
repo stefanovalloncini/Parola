@@ -9,13 +9,10 @@ struct OverviewPeople: View {
 
     var body: some View {
         OverviewSection(title: Text("People"), menu: SectionMenu(label: "People Options", leaf: "Inspector.Menu.People")) {
-            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-                let markSide = speakerRows.contains(where: hasPhoto) ? SpeakerMark.photoSide : SpeakerMark.dotSide
-                ForEach(speakerRows, id: \.label) { row in
-                    SpeakerPersonRow(label: row.label, segmentCount: row.count, firstLine: firstLines[row.label], markSide: markSide)
-                }
-                NameSuggestionStatus()
+            ForEach(speakerRows, id: \.label) { row in
+                SpeakerPersonRow(label: row.label, segmentCount: row.count, firstLine: firstLines[row.label])
             }
+            NameSuggestionStatus()
         } actions: {
             PeopleActions()
         }
@@ -25,40 +22,6 @@ struct OverviewPeople: View {
             speakerRows = model.peopleController.speakerSegmentCounts
             firstLines = SpeakerFirstLine.lines(in: model.transcript?.segments ?? [])
         }
-    }
-
-    private func hasPhoto(_ row: (label: String, count: Int)) -> Bool {
-        model.peopleController.person(forSpeaker: row.label).map { model.peopleController.personPhotos[$0.id] != nil } ?? false
-    }
-}
-
-/// A speaker's colour dot, or their person's photo ringed in that colour; every row gives it the same width, so the names line up.
-struct SpeakerMark: View {
-    static let dotSide: CGFloat = 8
-    static let photoSide: CGFloat = 16
-
-    let color: Color
-    let photo: NSImage?
-    let side: CGFloat
-
-    var body: some View {
-        Group {
-            if let photo {
-                Image(nsImage: photo)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFill()
-                    .frame(width: Self.photoSide, height: Self.photoSide)
-                    .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(color, lineWidth: 1.5))
-            } else {
-                Circle()
-                    .fill(color)
-                    .frame(width: Self.dotSide, height: Self.dotSide)
-            }
-        }
-        .frame(width: side)
-        .accessibilityHidden(true)
     }
 }
 
@@ -97,6 +60,7 @@ private struct NameSuggestionStatus: View {
             }
             .font(DS.Font.secondary)
             .foregroundStyle(note.failed ? DS.Color.dangerText : DS.Color.secondaryText)
+            .inspectorRow()
         }
     }
 }
@@ -130,12 +94,11 @@ enum SpeakerRowState: Equatable {
     }
 }
 
-/// One speaker in this transcript: its colour, its name and how much of it there is. An assigned row opens the same menu on click.
+/// One speaker in this transcript, as a row of its well: its circle, its name and how much of it there is. An assigned row opens the same menu on click.
 struct SpeakerPersonRow: View {
     let label: String
     let segmentCount: Int
     var firstLine: TranscriptSegment?
-    var markSide: CGFloat = SpeakerMark.dotSide
 
     @Environment(AppModel.self) private var model
     @State private var naming = false
@@ -144,6 +107,7 @@ struct SpeakerPersonRow: View {
 
     private var person: Person? { model.peopleController.person(forSpeaker: label) }
     private var state: SpeakerRowState { SpeakerRowState.of(person: person, label: label) }
+    private var playsFirstLine: Bool { firstLine != nil && model.player != nil }
 
     /// The person whose name Parola gave this speaker by voice, while the user hasn't answered.
     private var voiceNamed: UUID? {
@@ -152,16 +116,18 @@ struct SpeakerPersonRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+        VStack(alignment: .leading, spacing: 0) {
             speakerLine
             if let voiceNamed {
                 VoiceNameMark(person: voiceNamed, leafPrefix: "Inspector.Button")
-                    .padding(.leading, markSide + DS.Spacing.small)
-                    .padding(.bottom, DS.Spacing.tight)
+                    .padding(.leading, DS.Spacing.regular + DS.Library.avatarSidebar + DS.Spacing.small)
+                    .padding(.trailing, DS.Spacing.regular)
+                    .padding(.bottom, DS.Spacing.snug)
             } else if state == .unassigned, let suggestion = model.peopleController.nameSuggester.suggestion(for: label) {
                 NameSuggestionMark(suggestion: suggestion, leafPrefix: "Inspector.Button")
-                    .padding(.leading, markSide + DS.Spacing.small)
-                    .padding(.bottom, DS.Spacing.tight)
+                    .padding(.leading, DS.Spacing.regular + DS.Library.avatarSidebar + DS.Spacing.small)
+                    .padding(.trailing, DS.Spacing.regular)
+                    .padding(.bottom, DS.Spacing.snug)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -174,11 +140,13 @@ struct SpeakerPersonRow: View {
         }
     }
 
+    /// The row's insets sit inside the menu, so an assigned row answers a click anywhere but on play.
     private var speakerLine: some View {
-        HStack(spacing: DS.Spacing.small) {
+        HStack(spacing: 0) {
             speakerMenu
             if let firstLine, model.player != nil {
                 FirstLineButton(label: label, line: firstLine)
+                    .padding(.trailing, DS.Spacing.snug)
             }
         }
     }
@@ -199,19 +167,17 @@ struct SpeakerPersonRow: View {
                 .accessibilityLabel(Text("Assign \(label)…"))
                 .axLeaf("Inspector.Menu.Assign")
             }
+            .modifier(SpeakerRowInsets(beforePlay: playsFirstLine))
         } else {
             Menu { choices } label: {
                 identity { EmptyView() }
+                    .modifier(SpeakerRowInsets(beforePlay: playsFirstLine))
                     .contentShape(Rectangle())
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
-            .background(
-                RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                    .fill(hovering ? DS.Palette.surfaceHover : .clear)
-                    .padding(.horizontal, -DS.Spacing.tight)
-            )
+            .inspectorRowHover(hovering)
             .onHover { hovering = $0 }
             .accessibilityLabel(Text(verbatim: spokenName))
             .axLeaf("Inspector.Menu.Person")
@@ -230,7 +196,12 @@ struct SpeakerPersonRow: View {
     /// The count stays at the trailing edge on every row, so `accessory` goes between the name and it.
     private func identity<Accessory: View>(@ViewBuilder accessory: () -> Accessory) -> some View {
         HStack(spacing: DS.Spacing.small) {
-            SpeakerMark(color: model.peopleController.speakerColor(for: label), photo: person.flatMap { model.peopleController.personPhotos[$0.id] }, side: markSide)
+            PersonAvatar(
+                name: person?.name ?? label,
+                tint: model.peopleController.speakerTint(for: label),
+                side: DS.Library.avatarSidebar,
+                photo: person.flatMap { model.peopleController.personPhotos[$0.id] }
+            )
             Text(verbatim: label)
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.primaryText)
@@ -244,13 +215,11 @@ struct SpeakerPersonRow: View {
             Spacer(minLength: DS.Spacing.small)
             accessory()
             Text(verbatim: AppFormat.integer(segmentCount))
-                .font(DS.Font.secondary)
-                .monospacedDigit()
+                .font(DS.Font.secondaryDigits)
                 .foregroundStyle(DS.Color.secondaryText)
                 .help(Text(verbatim: SegmentCount.label(segmentCount)))
                 .accessibilityLabel(Text(verbatim: SegmentCount.label(segmentCount)))
         }
-        .padding(.vertical, DS.Spacing.hair)
     }
 
     @ViewBuilder
@@ -308,12 +277,22 @@ private struct FirstLineButton: View {
             Image(systemName: playing ? "stop.fill" : "play.fill")
                 .font(DS.Font.caption)
                 .foregroundStyle(DS.Color.secondaryText)
-                .frame(width: 16, height: 16)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlyphButtonStyle(side: 24))
         .help(playing ? Text("Stop") : Text("Play the first line of \(label)"))
         .accessibilityLabel(playing ? Text("Stop") : Text("Play the first line of \(label)"))
         .axLeaf("Inspector.Button.PlayFirstLine")
+    }
+}
+
+/// A speaker row's insets in its well; beside play the trailing one shrinks, since play's own frame already holds its glyph off the edge.
+private struct SpeakerRowInsets: ViewModifier {
+    let beforePlay: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .frame(minHeight: DS.Layout.inspectorRowHeight)
+            .padding(.leading, DS.Spacing.regular)
+            .padding(.trailing, beforePlay ? DS.Spacing.tight : DS.Spacing.regular)
     }
 }

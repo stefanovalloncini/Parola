@@ -23,22 +23,29 @@ struct OverviewSummary: View {
             } else if let summaryText {
                 excerpt(summaryText)
             } else if let error = model.summaryError {
-                AIStatusNote(message: error, kind: .failure)
-                Button("Retry") { model.summariseTranscript() }
-                    .sheetButton()
-                    .controlSize(.small)
-                    .axLeaf("Overview.Button.RetrySummary")
+                VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                    AIStatusNote(message: error, kind: .failure)
+                    Button("Retry") { model.summariseTranscript() }
+                        .sheetButton()
+                        .controlSize(.small)
+                        .axLeaf("Overview.Button.RetrySummary")
+                }
+                .inspectorRow(vertical: DS.Spacing.small)
             } else if !model.isAIAvailable(for: .summary), let reason = model.aiUnavailableReason {
                 AIStatusNote(message: reason)
+                    .inspectorRow(vertical: DS.Spacing.small)
             } else {
-                Text("Choose Summarize to get a short overview with chapter markers you can jump to.")
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Summarize") { model.summariseTranscript() }
-                    .sheetButton()
-                    .controlSize(.small)
-                    .axLeaf("Overview.Button.Summarize")
+                VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                    Text("Choose Summarize to get a short overview with chapter markers you can jump to.")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Summarize") { model.summariseTranscript() }
+                        .sheetButton()
+                        .controlSize(.small)
+                        .axLeaf("Overview.Button.Summarize")
+                }
+                .inspectorRow(vertical: DS.Spacing.small)
             }
         }
     }
@@ -52,18 +59,21 @@ struct OverviewSummary: View {
             .lineLimit(Self.excerptLines)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
+            .inspectorRow(vertical: DS.Spacing.small)
         if model.canShow(.summary) {
             Button { model.setTranscriptPaneMode(.summary) } label: {
-                HStack(spacing: DS.Spacing.hair) {
+                HStack(spacing: DS.Spacing.small) {
                     Text("Show Summary")
+                        .foregroundStyle(DS.Color.accentInk)
+                    Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
                         .font(DS.Font.caption)
+                        .foregroundStyle(DS.Color.secondaryText)
                         .accessibilityHidden(true)
                 }
+                .font(DS.Font.body)
             }
-            .buttonStyle(.plain)
-            .font(DS.Font.secondary)
-            .foregroundStyle(DS.Color.accentInk)
+            .buttonStyle(InspectorRowButtonStyle())
             .accessibilityLabel(Text("Show Summary"))
             .axLeaf("Overview.Button.ShowSummary")
         }

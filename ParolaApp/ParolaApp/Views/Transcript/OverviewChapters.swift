@@ -65,10 +65,11 @@ struct OverviewChapters: View {
                 OverviewProgressRow(text: "Generating chapters…", leaf: "Chapters.Button.Stop") {
                     model.stopAIRun(.chapters)
                 }
-            } else if !model.smartChapters.isEmpty || !model.selectedEntryFlags.isEmpty {
+            } else if hasMarks {
                 markRows
                 if let error = model.chaptersError {
                     AIStatusNote(message: error, kind: .failure)
+                        .inspectorRow()
                 }
                 if model.smartChapters.isEmpty {
                     generateButton
@@ -79,6 +80,7 @@ struct OverviewChapters: View {
         } actions: {
             ChapterActions()
         }
+        .background(ChapterFollower(starts: followedStarts, current: $current))
         .alert(renameTitle, isPresented: isRenaming) {
             TextField("Name", text: $draftName)
             Button("Cancel", role: .cancel) { renaming = nil }
@@ -86,23 +88,33 @@ struct OverviewChapters: View {
         }
     }
 
+    private var hasMarks: Bool {
+        !model.smartChapters.isEmpty || !model.selectedEntryFlags.isEmpty
+    }
+
+    /// The starts of the rows on show, so the current one is found among them.
+    private var followedStarts: [Double] {
+        if model.isExtractingChapters { return [] }
+        if hasMarks { return Self.marks(chapters: model.smartChapters, flags: model.selectedEntryFlags).map(\.start) }
+        let outline = Self.outline(for: model)
+        return outline.count >= 2 ? outline.map(\.start) : []
+    }
+
+    @ViewBuilder
     private var markRows: some View {
         let marks = Self.marks(chapters: model.smartChapters, flags: model.selectedEntryFlags)
-        return VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-            ForEach(Array(marks.enumerated()), id: \.element.id) { index, mark in
-                switch mark {
-                case .chapter(let chapter):
-                    ChapterRow(start: chapter.start, title: chapter.title, isCurrent: index == current) { model.seekTo(chapter: chapter) }
-                        .contextMenu { MenuActionGroups(groups: [chapterItems(chapter)]).menuIcons() }
-                        .menuAccessibility([chapterItems(chapter)])
-                case .flag(let flag):
-                    FlagRow(flag: flag, isCurrent: index == current) { model.seekTo(seconds: flag.time) }
-                        .contextMenu { MenuActionGroups(groups: [flagItems(flag)]).menuIcons() }
-                        .menuAccessibility([flagItems(flag)])
-                }
+        ForEach(Array(marks.enumerated()), id: \.element.id) { index, mark in
+            switch mark {
+            case .chapter(let chapter):
+                ChapterRow(start: chapter.start, title: chapter.title, isCurrent: index == current) { model.seekTo(chapter: chapter) }
+                    .contextMenu { MenuActionGroups(groups: [chapterItems(chapter)]).menuIcons() }
+                    .menuAccessibility([chapterItems(chapter)])
+            case .flag(let flag):
+                FlagRow(flag: flag, isCurrent: index == current) { model.seekTo(seconds: flag.time) }
+                    .contextMenu { MenuActionGroups(groups: [flagItems(flag)]).menuIcons() }
+                    .menuAccessibility([flagItems(flag)])
             }
         }
-        .background(ChapterFollower(starts: marks.map(\.start), current: $current))
     }
 
     private func chapterItems(_ chapter: Chapter) -> [MenuActionItem] {
@@ -167,6 +179,7 @@ struct OverviewChapters: View {
                 .controlSize(.small)
                 .disabled(!model.isAIAvailable(for: .summary))
                 .axLeaf("Chapters.Button.Generate")
+                .inspectorRow()
         }
     }
 
@@ -190,18 +203,15 @@ struct OverviewChapters: View {
         let outline = Self.outline(for: model)
         if outline.count >= 2 {
             let shown = showsWholeOutline ? outline : Array(outline.prefix(Self.outlineLimit))
-            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-                ForEach(Array(shown.enumerated()), id: \.element.id) { index, entry in
-                    ChapterRow(start: entry.start, title: entry.title, speaker: entry.speaker, isCurrent: index == current) {
-                        model.seekTo(seconds: entry.start)
-                    }
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, entry in
+                ChapterRow(start: entry.start, title: entry.title, speaker: entry.speaker, isCurrent: index == current) {
+                    model.seekTo(seconds: entry.start)
                 }
             }
-            .background(ChapterFollower(starts: outline.map(\.start), current: $current))
             if outline.count > Self.outlineLimit {
                 Button(showsWholeOutline ? "Show Less" : "Show All") { showsWholeOutline.toggle() }
-                    .buttonStyle(.plain)
-                    .font(DS.Font.secondary)
+                    .buttonStyle(InspectorRowButtonStyle())
+                    .font(DS.Font.body)
                     .foregroundStyle(DS.Color.accentInk)
                     .axLeaf("Chapters.Button.ShowAll")
             }
@@ -212,15 +222,19 @@ struct OverviewChapters: View {
                 .controlSize(.small)
                 .disabled(!model.isAIAvailable(for: .summary))
                 .axLeaf("Chapters.Button.Generate")
+                .inspectorRow()
             if !model.isAIAvailable(for: .summary), let reason = model.aiUnavailableReason {
                 AIStatusNote(message: reason)
+                    .inspectorRow()
             } else if let error = model.chaptersError {
                 AIStatusNote(message: error, kind: .failure)
+                    .inspectorRow()
             }
         } else if outline.count < 2 {
             Text("This transcript has no chapters.")
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.secondaryText)
+                .inspectorRow()
         }
     }
 }
@@ -279,14 +293,10 @@ private struct ChapterRow: View {
     let onJump: () -> Void
 
     @Environment(AppModel.self) private var model
-    @State private var hovering = false
 
     var body: some View {
         Button(action: onJump) {
             HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-                Text(Timecode.format(start))
-                    .font(model.settings.monospacedTimestamps ? DS.Font.mono : DS.Font.secondaryDigits)
-                    .foregroundStyle(isCurrent ? DS.Color.accentInk : DS.Color.secondaryText)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .font(isCurrent ? DS.Font.bodyStrong : DS.Font.body)
@@ -298,28 +308,16 @@ private struct ChapterRow: View {
                             .foregroundStyle(model.peopleController.speakerColor(for: speaker))
                     }
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                MarkTime(seconds: start, isCurrent: isCurrent)
             }
-            .padding(.vertical, DS.Spacing.hair)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                .fill(hovering ? DS.Palette.surfaceHover : .clear)
-                .padding(.horizontal, -DS.Spacing.tight)
-        )
+        .buttonStyle(InspectorRowButtonStyle())
         .overlay(alignment: .leading) {
             if isCurrent {
-                Capsule()
-                    .fill(DS.Color.accentFill)
-                    .frame(width: 2, height: 14)
-                    .offset(x: -DS.Spacing.small - 2)
-                    .accessibilityHidden(true)
+                CurrentMarkBar()
             }
         }
-        .rowStateAnimation(hovering)
         .rowStateAnimation(isCurrent)
         .accessibilityValue(isCurrent ? Text("Current chapter") : Text(verbatim: ""))
         .help("Jump to \(Timecode.format(start))")
@@ -332,38 +330,50 @@ private struct FlagRow: View {
     var isCurrent = false
     let onJump: () -> Void
 
-    @Environment(AppModel.self) private var model
-    @State private var hovering = false
-
     var body: some View {
         Button(action: onJump) {
             HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-                Text(Timecode.format(flag.time))
-                    .font(model.settings.monospacedTimestamps ? DS.Font.mono : DS.Font.secondaryDigits)
-                    .foregroundStyle(isCurrent ? DS.Color.accentInk : DS.Color.secondaryText)
                 Image(systemName: "flag.fill")
                     .font(.system(size: 10))
                     .foregroundStyle(DS.Palette.warning)
                     .accessibilityHidden(true)
                 Text(flag.label ?? String(localized: "Flag"))
-                    .font(DS.Font.secondary)
+                    .font(DS.Font.body)
                     .foregroundStyle(flag.label == nil ? DS.Color.secondaryText : DS.Color.primaryText)
                     .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                MarkTime(seconds: flag.time, isCurrent: isCurrent)
             }
-            .padding(.vertical, DS.Spacing.hair)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                .fill(hovering ? DS.Palette.surfaceHover : .clear)
-                .padding(.horizontal, -DS.Spacing.tight)
-        )
-        .rowStateAnimation(hovering)
+        .buttonStyle(InspectorRowButtonStyle())
         .accessibilityLabel(flag.label.map { Text("Flag at \(Timecode.format(flag.time)): \($0)") } ?? Text("Flag at \(Timecode.format(flag.time))"))
         .help("Jump to \(Timecode.format(flag.time))")
         .axLeaf("Flags.Button.Jump")
+    }
+}
+
+/// A mark's time at the end of its row, in the timestamp face Settings picks, so the digits line up down the well.
+private struct MarkTime: View {
+    let seconds: Double
+    let isCurrent: Bool
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Text(Timecode.format(seconds))
+            .font(model.settings.monospacedTimestamps ? DS.Font.mono : DS.Font.secondaryDigits)
+            .foregroundStyle(isCurrent ? DS.Color.accentInk : DS.Color.secondaryText)
+            .fixedSize()
+    }
+}
+
+/// The current chapter's bar, in the row's leading inset.
+private struct CurrentMarkBar: View {
+    var body: some View {
+        Capsule()
+            .fill(DS.Color.accentFill)
+            .frame(width: 3, height: 16)
+            .padding(.leading, DS.Spacing.tight)
+            .accessibilityHidden(true)
     }
 }

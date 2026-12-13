@@ -320,6 +320,11 @@ extension PeopleController {
         DS.speakerColor(for: label, colorIndex: speakerColorIndices[label])
     }
 
+    /// `speakerColor` as the theme colour a speaker's circle derives its fills from.
+    func speakerTint(for label: String) -> ThemeColor {
+        DS.speakerTint(for: label, colorIndex: speakerColorIndices[label])
+    }
+
     /// The colour each speaker label wears: the person's when it has one, else the first free slot in contrast order.
     var speakerColorIndices: [String: Int] {
         var assigned: [String: Int] = [:]

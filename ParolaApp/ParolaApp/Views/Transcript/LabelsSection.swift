@@ -18,11 +18,14 @@ struct LabelsSection: View {
 
     var body: some View {
         if entry != nil {
-            InspectorSection(title: "Labels") {
-                if !labels.isEmpty {
-                    chipFlow
+            OverviewSection(title: Text("Labels")) {
+                VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                    if !labels.isEmpty {
+                        chipFlow
+                    }
+                    composer
                 }
-                composer
+                .inspectorRow(vertical: DS.Spacing.small)
             }
         }
     }

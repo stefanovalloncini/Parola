@@ -26,6 +26,8 @@ enum DS {
         static let inspectorMinWidth: CGFloat = 260
         static let inspectorMaxWidth: CGFloat = 360
         static let inspectorPadding = EdgeInsets(top: 16, leading: 16, bottom: 24, trailing: 16)
+        /// The least a row in one of the inspector's wells stands, as a Settings row does.
+        static let inspectorRowHeight: CGFloat = 28
         static let mediaBand: CGFloat = 52
         static let transcriptBand: CGFloat = 36
         static let findBand: CGFloat = 44
