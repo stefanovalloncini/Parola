@@ -71,7 +71,7 @@
 - A watched folder's options can copy each new file to the Auto-Export folder, and write the AI summaries of its files there or not, whatever Settings ▸ Auto-Export says.
 - A custom AI service can transcribe files once you name its transcription model in Settings ▸ AI Services, with a largest upload size that sets how big each part is. A server with no key gets none, and one on this Mac or your network is named as such where the choice is. Replies without word or line times still give a transcript, and Details says its timing is per segment or approximate.
 - A custom AI service set up by your organization can transcribe files too, when its managed entry names a `transcriptionModel`; `largestUploadMB` sets the size of each part.
-- Apple Speech transcripts have word timings when Word timestamps is on: the word highlight, click a word to play from it, and word-level captions, and the confidence marks.
+- Apple Speech transcripts have word timings when Word timestamps is on: the word highlight, click a word to play from it, word-level captions, and the confidence marks.
 - Detect speakers works on Apple Speech transcripts.
 
 ### Working with transcripts
