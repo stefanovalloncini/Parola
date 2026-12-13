@@ -63,7 +63,7 @@ Parola runs three speech engines. Each one declares what it supports, and `parol
 |---|---|---|---|---|---|
 | WhisperKit | Whisper, from `tiny` to `large-v3` and `large-v3_turbo`, in Core ML | yes | yes | yes | yes |
 | Parakeet, through FluidAudio | NVIDIA Parakeet TDT 0.6B v3, 25 European languages | no | no | yes | yes |
-| Apple Speech | The speech recognizer in macOS 26 | no | no | no | no |
+| Apple Speech | The speech recognizer in macOS 26 | no | no | yes | yes |
 
 Whisper and Parakeet models download on first use. Apple Speech downloads nothing inside Parola: macOS installs its language assets itself.
 

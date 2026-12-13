@@ -205,7 +205,7 @@ public enum ModelCatalog {
     }
 
     /// The default adjusted for a specific request: when the plain default can't honor
-    /// diarization or translation (Apple Speech can't do either), falls back to the Whisper that can.
+    /// diarization or translation (Apple Speech can't translate), falls back to the Whisper that can.
     public static func defaultModelID(
         for options: TranscriptionOptions,
         configuration: ManagedConfiguration = .shared,
