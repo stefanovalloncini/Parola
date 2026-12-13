@@ -9,7 +9,7 @@ struct FolderSidebarSection: View {
         Section {
             if model.libraryFolders.isEmpty {
                 Button { model.newFolder() } label: {
-                    Label("New Folder", systemImage: "folder.badge.plus")
+                    Label { Text("New Folder") } icon: { SidebarIcon("folder.badge.plus") }
                         .foregroundStyle(DS.Color.secondaryText)
                 }
                 .buttonStyle(.plain)
@@ -73,7 +73,7 @@ private struct FolderRow: View {
     private var label: some View {
         if isRenaming {
             HStack(spacing: DS.Spacing.small) {
-                Image(systemName: folder.symbolName)
+                SidebarIcon(folder.symbolName)
                     .foregroundStyle(folder.tint?.color ?? DS.Color.accent)
                 TextField("Folder name", text: $draft)
                     .textFieldStyle(.plain)
@@ -96,7 +96,7 @@ private struct FolderRow: View {
             Label {
                 Text(verbatim: folder.name)
             } icon: {
-                Image(systemName: folder.symbolName)
+                SidebarIcon(folder.symbolName)
                     .foregroundStyle(folder.tint?.color ?? DS.Color.accent)
             }
         }

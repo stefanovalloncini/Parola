@@ -28,7 +28,7 @@ struct PeopleSidebarSection: View {
             }
             if model.peopleController.people.count > people.count {
                 Button { model.peopleController.showingPeopleSheet = true } label: {
-                    Label("All People…", systemImage: "ellipsis.circle")
+                    Label { Text("All People…") } icon: { SidebarIcon("ellipsis.circle") }
                         .foregroundStyle(DS.Color.secondaryText)
                 }
                 .buttonStyle(.plain)
@@ -45,13 +45,15 @@ private struct SidebarPersonMark: View {
     @Environment(\.backgroundProminence) private var backgroundProminence
 
     var body: some View {
-        PersonAvatar(
-            name: person.name,
-            colorIndex: person.colorIndex,
-            side: DS.Library.avatarSidebar,
-            form: backgroundProminence == .increased ? .header : .list,
-            photo: model.peopleController.personPhotos[person.id]
-        )
+        SidebarIcon {
+            PersonAvatar(
+                name: person.name,
+                colorIndex: person.colorIndex,
+                side: DS.Library.avatarSidebar,
+                form: backgroundProminence == .increased ? .header : .list,
+                photo: model.peopleController.personPhotos[person.id]
+            )
+        }
     }
 }
 

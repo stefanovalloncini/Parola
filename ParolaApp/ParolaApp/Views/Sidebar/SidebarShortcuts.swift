@@ -178,6 +178,7 @@ private struct SidebarTileStyle: ButtonStyle {
     private struct Chrome: View {
         let configuration: Configuration
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.colorSchemeContrast) private var contrast
         @State private var hovering = false
 
         private var fill: Color {
@@ -189,7 +190,11 @@ private struct SidebarTileStyle: ButtonStyle {
             let shape = RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
             configuration.label
                 .background(shape.fill(fill))
-                .overlay(shape.strokeBorder(DS.Palette.divider, lineWidth: 0.5))
+                .overlay {
+                    if contrast == .increased {
+                        shape.strokeBorder(DS.Palette.divider, lineWidth: 0.5)
+                    }
+                }
                 .contentShape(shape)
                 .opacity(isEnabled ? 1 : DS.Opacity.disabled)
                 .onHover { hovering = $0 }

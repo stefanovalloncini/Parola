@@ -32,7 +32,7 @@ private struct UnavailableWatchedFolderRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             } icon: {
-                Image(systemName: "folder.badge.questionmark")
+                SidebarIcon("folder.badge.questionmark")
                     .foregroundStyle(DS.Palette.warning)
             }
         }

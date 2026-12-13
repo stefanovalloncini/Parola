@@ -26,12 +26,12 @@ struct LibrarySidebar: View {
                 }
             }
             Section {
-                Label("Library", systemImage: "books.vertical")
+                Label { Text("Library") } icon: { SidebarIcon("books.vertical") }
                     .badge(model.libraryCounts.total)
                     .tag(SidebarItem.library)
                     .axLeaf("Row.Library")
                 ForEach(categories, id: \.self) { category in
-                    Label(LocalizedStringKey(libraryCategoryName(category)), systemImage: DS.categorySymbol(for: category))
+                    Label { Text(LocalizedStringKey(libraryCategoryName(category))) } icon: { SidebarIcon(DS.categorySymbol(for: category)) }
                         .badge(model.libraryCounts.count(of: category))
                         .tag(SidebarItem.category(category))
                         .axLeaf("Row.\(libraryCategoryName(category))")
@@ -43,7 +43,7 @@ struct LibrarySidebar: View {
             }
             if let activity = queueActivity {
                 Section("Activity") {
-                    Label("Queue", systemImage: Self.queueSymbol(for: activity, paused: model.batchQueuePaused))
+                    Label { Text("Queue") } icon: { SidebarIcon(Self.queueSymbol(for: activity, paused: model.batchQueuePaused)) }
                         .badge(activity.count)
                         .badgeProminence(activity.isFailed ? .increased : .standard)
                         .accessibilityValue(activity.isFailed ? Text("Activity.Failed") : model.batchQueuePaused ? Text("Paused") : Text(verbatim: ""))
@@ -55,10 +55,10 @@ struct LibrarySidebar: View {
                 UnavailableWatchedFolders(store: store)
             }
             Section {
-                Label("Statistics", systemImage: "chart.xyaxis.line")
+                Label { Text("Statistics") } icon: { SidebarIcon("chart.xyaxis.line") }
                     .tag(SidebarItem.statistics)
                     .axLeaf("Row.Statistics")
-                Label("Recently Deleted", systemImage: "trash")
+                Label { Text("Recently Deleted") } icon: { SidebarIcon("trash") }
                     .badge(model.deletedEntries.count)
                     .tag(SidebarItem.recentlyDeleted)
                     .axLeaf("Row.RecentlyDeleted")
@@ -148,6 +148,36 @@ struct LibrarySidebar: View {
             return []
         }
         return model.peopleController.mostUsedPeople(limit: PeopleSidebarSection.rowLimit)
+    }
+}
+
+/// Every sidebar icon sits centred in a slot of one width, and a wider one is scaled down to fit it, so the labels start at one x. The slot follows the system's sidebar icon size.
+struct SidebarIcon<Content: View>: View {
+    @Environment(\.sidebarRowSize) private var rowSize
+    @State private var naturalWidth: CGFloat = 0
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    init(_ systemName: String) where Content == Image {
+        self.init { Image(systemName: systemName) }
+    }
+
+    private var slotWidth: CGFloat {
+        switch rowSize {
+        case .small: 21
+        case .large: 27
+        default: 24
+        }
+    }
+
+    var body: some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { naturalWidth = $0 }
+            .scaleEffect(naturalWidth > slotWidth ? slotWidth / naturalWidth : 1)
+            .frame(width: slotWidth)
     }
 }
 
