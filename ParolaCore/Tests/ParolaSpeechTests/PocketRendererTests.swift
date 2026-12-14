@@ -408,7 +408,9 @@ struct PocketRendererTests {
             Issue.record("empty model bundles should not load")
         } catch let error as PocketTTSError {
             if case .downloadFailed = error { Issue.record("FluidAudio tried to download: \(error)") }
-        } catch {}
+        } catch {
+            #expect(!(error is DownloadError), "FluidAudio went to its downloader: \(error)")
+        }
     }
 
     @Test("a 24-layer pack loads without fetching the voice-cloning files Parola never installs")
@@ -427,10 +429,12 @@ struct PocketRendererTests {
         let before = FileManager.default.subpaths(atPath: folder.path)?.sorted()
 
         _ = try? await LivePocketBackend.load(directory: folder, language: .french24L, defaultVoice: "estelle")
+        let cloningFileURL = try ModelRegistry.resolveModel(Repo.pocketTts.remotePath, ModelNames.PocketTTS.encoderRecoverPinvFile)
 
         #expect(!FileManager.default.fileExists(atPath: constants.appendingPathComponent(ModelNames.PocketTTS.speakerProjWeightFile).path))
         #expect(!FileManager.default.fileExists(atPath: repo.appendingPathComponent(ModelNames.PocketTTS.encoderRecoverPinvFile).path))
         #expect(FileManager.default.subpaths(atPath: folder.path)?.sorted() == before)
+        #expect(cloningFileURL.isFileURL, "FluidAudio would fetch \(cloningFileURL)")
     }
 
     @Test("every Pocket pack has a renderer language that matches the folder its files install under")
