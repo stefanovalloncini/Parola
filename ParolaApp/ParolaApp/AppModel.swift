@@ -302,7 +302,7 @@ final class AppModel {
     var takeMicTrackState: MicTrackState?
     /// Your microphone is muted for the take: its capture runs on and writes silence. Off at every take's start and end.
     var takeMicMuted = false
-    /// Turns the take's microphone samples to silence from the moment of a mute, before they reach its file or its live text.
+    /// Turns the take's microphone samples to silence from the moment of a mute, before they reach its file or its live text; a mute on at Stop lasts until the take's captures are down.
     @ObservationIgnored let takeCaptureMute = CaptureMute()
     /// The take's microphone is moving to another input; the menus wait for it.
     var takeMicSwitch: TakeMicSwitch?
@@ -5456,6 +5456,7 @@ final class AppModel {
             do {
                 let url = try await source.prepare()
                 let micFile = await finishMicTrack(mic)
+                takeCapturesStopped(of: take?.id)
                 clearTakeReadouts(of: take?.id)
                 if unheard, await Self.holdsNoAudio(url) {
                     releaseStoppedMicTrack(micFile)
@@ -5497,6 +5498,7 @@ final class AppModel {
                 noteUnplacedLiveNames(live.flatMap(keptLiveNames(of:)).map { $0.given.keys.sorted() } ?? [])
                 live.map(abandonLiveMeeting)
                 let micFile = await finishMicTrack(mic)
+                takeCapturesStopped(of: take?.id)
                 clearTakeReadouts(of: take?.id)
                 liveRecordingAudioURL = nil
                 let folded = await foldMicTrack(micFile, into: cut.url, take: take, recovery: recovery, wantsEngineInput: false)
@@ -5509,6 +5511,7 @@ final class AppModel {
                 // The Mac file stays for the sweep, and the microphone file beside it, named to pair with it.
                 live.map(abandonLiveMeeting)
                 _ = await finishMicTrack(mic)
+                takeCapturesStopped(of: take?.id)
                 liveCompanionAudioURL = nil
                 clearTakeReadouts(of: take?.id)
                 if let recovery {
@@ -5544,6 +5547,7 @@ final class AppModel {
     /// Stops a live take and waits for its last event, which saves it. Cleanup after the waits skips a take that started since.
     private func finishStreamingTake(_ s: any StreamingTranscriber, take: TakeContext?, consumer: Task<Void, Never>?) async {
         await s.stop()
+        takeCapturesStopped(of: take?.id)
         // Await delivery of the final .finished event; cancelling here can drop the whole recording.
         await consumer?.value
         if streamingConsumer == consumer { streamingConsumer = nil }
@@ -6426,6 +6430,7 @@ final class AppModel {
             prepared = nil
         }
         let micFile = await finishMicTrack(mic)
+        takeCapturesStopped(of: take?.id)
         clearTakeReadouts(of: take?.id)
         var heardNothing = false
         if unheard, !cutShort, let url = prepared { heardNothing = await Self.holdsNoAudio(url) }

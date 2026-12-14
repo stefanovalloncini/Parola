@@ -326,6 +326,29 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a muted live take's control unmutes at Stop, and its mute holds until the stream has stopped")
+        func liveTakeMuteHoldsThroughTheStop() async throws {
+            try await withMocksCleared([.audioSource, .streaming]) {
+                await MockAudioSourceRegistry.shared.clear()
+                let log = MockTranscriberLog()
+                let model = makeRecordingModel("take-mute-live-stop")
+                await startLiveTake(model, MockTranscriberResponse(partials: ["one", "two", "three", "four"], delayMs: 2_000, log: log))
+                let recording = await waitUntil { model.recording?.state == .recording }
+                #expect(recording)
+                #expect(model.setTakeMicMuted(true))
+
+                model.stopRecordingAndTranscribe()
+                #expect(!model.takeMicMuted)
+                let stopping = await waitUntil { await log.endings == ["stop"] }
+                #expect(stopping)
+                #expect(model.takeCaptureMute.isHeld, "the stream hears on until its stop has run")
+
+                let over = await waitUntil(timeoutMs: 10_000) { !model.recordingActive }
+                #expect(over)
+                #expect(!model.takeCaptureMute.isHeld)
+            }
+        }
+
         @Test("a pause holds the auto-stop: resuming counts down what was left, not a new limit")
         func pauseHoldsTheAutoStop() async throws {
             let audio = try makeTakeWAV("take-auto-stop", seconds: 1)
