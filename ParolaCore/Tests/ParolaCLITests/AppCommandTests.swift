@@ -21,6 +21,7 @@ struct AppCommandTests {
         func next() -> [BatchJobRow] {
             snapshots.withLock { list in list.count > 1 ? list.removeFirst() : list.first ?? [] }
         }
+        var atEnd: Bool { snapshots.withLock { $0.count <= 1 } }
     }
 
     private static let a = "/Lectures/a.wav"
@@ -28,11 +29,13 @@ struct AppCommandTests {
     private static let old = BatchJobRow(id: "old", path: "/Earlier/old.wav", status: "done", entryID: "E0")
 
     private static func follower(
-        files: [String] = [a, b], held: Int = 0, expectedExports: Int? = 1, script: Script, lines: Written, bars: Written
+        files: [String] = [a, b], held: Int = 0, expectedExports: Int? = 1, script: Script, lines: Written, bars: Written,
+        isIdle: @escaping @Sendable () async throws -> Bool = { false }
     ) -> AppJobFollower {
         AppJobFollower(
             queued: QueuedFiles(files: files, before: ["old"]), held: held, expectedExports: expectedExports,
             poll: { script.next() },
+            isIdle: isIdle,
             output: FollowOutput(
                 bars: ProgressOutput(isTerminal: false) { bars.append($0) },
                 emitter: MCPProgressEmitter(enabled: false),
@@ -118,6 +121,64 @@ struct AppCommandTests {
         #expect(AppTranscribe.exitCode(for: jobs) == 0)
         #expect(AppTranscribe.exitCode(for: [FollowedJob(file: c, status: .skipped)]) == 1)
         #expect(AppTranscribe.exitCode(for: [FollowedJob(file: c, status: .held)]) == 0)
+    }
+
+    private struct StoppedWaiting: Error {}
+    private struct StillWaiting: Error {}
+
+    private static func following(_ follower: AppJobFollower, from rows: [BatchJobRow] = []) async throws -> [FollowedJob] {
+        try await withThrowingTaskGroup(of: [FollowedJob].self) { group in
+            group.addTask { try await follower.follow(from: rows) }
+            group.addTask {
+                try await Task.sleep(for: .seconds(5))
+                throw StillWaiting()
+            }
+            defer { group.cancelAll() }
+            return try #require(try await group.next())
+        }
+    }
+
+    @Test("held files that never get a row are reported skipped once Parola is idle, and the call returns")
+    func heldFilesEndWhenParolaIsIdle() async throws {
+        let c = "/Lectures/c.wav"
+        let script = Script([
+            [],
+            [.init(id: "A", path: Self.a, status: "transcribing")],
+            [.init(id: "A", path: Self.a, status: "done", entryID: "E1")],
+        ])
+        let follower = Self.follower(files: [Self.a, c], held: 2, expectedExports: 0, script: script, lines: Written(), bars: Written(), isIdle: { script.atEnd })
+
+        let jobs = try await Self.following(follower)
+
+        #expect(jobs.map(\.status) == [.done, .skipped])
+        #expect(jobs.map(\.file) == [Self.a, c])
+        let summary = try JSONSerialization.jsonObject(with: Data(FollowedJob.summary(jobs).utf8)) as? [[String: Any]]
+        #expect(summary?.map { $0["status"] as? String } == ["done", "skipped"])
+        #expect(AppTranscribe.exitCode(for: jobs) == 0)
+    }
+
+    @Test("held files keep the call waiting while Parola is recording or running a file")
+    func heldFilesKeepWaitingWhileBusy() async throws {
+        let c = "/Lectures/c.wav"
+        let script = Script([[.init(id: "A", path: Self.a, status: "done", entryID: "E1")]])
+        let checks = OSAllocatedUnfairLock(initialState: 0)
+        let follower = Self.follower(files: [Self.a, c], held: 2, expectedExports: 0, script: script, lines: Written(), bars: Written(), isIdle: {
+            let count = checks.withLock { value -> Int in value += 1; return value }
+            if count >= 25 { throw StoppedWaiting() }
+            return false
+        })
+
+        await #expect(throws: StoppedWaiting.self) { try await Self.following(follower, from: [.init(id: "A", path: Self.a, status: "pending")]) }
+        #expect(checks.withLock { $0 } == 25)
+    }
+
+    @Test("Parola counts as busy while it records or transcribes, and idle otherwise")
+    func busyStates() {
+        #expect(AppTranscribe.isBusy(["phase": "transcribing"]))
+        #expect(AppTranscribe.isBusy(["phase": "recording"]))
+        #expect(AppTranscribe.isBusy(["phase": "idle", "recording": ["source": "microphone"]]))
+        #expect(!AppTranscribe.isBusy(["phase": "idle", "recording": NSNull()]))
+        #expect(!AppTranscribe.isBusy(["phase": "ready"]))
     }
 
     @Test("a done job without its entry is reported once the settle limit passes; a row that leaves the queue is removed")

@@ -150,6 +150,8 @@ struct AppJobFollower: Sendable {
     /// The formats asked for, when the call named them: a done job's exports are complete once this many have landed or failed.
     let expectedExports: Int?
     let poll: @Sendable () async throws -> [BatchJobRow]
+    /// True when Parola has no take and no run going. Files still without a row then are not coming.
+    let isIdle: @Sendable () async throws -> Bool
     let output: FollowOutput
     var interval: Duration = .seconds(1)
     var settleLimit: Duration = .seconds(60)
@@ -174,6 +176,7 @@ struct AppJobFollower: Sendable {
         defer { tracked.values.forEach { $0.stages?.entered(nil) } }
         var current = rows
         var first = true
+        var idleChecks = 0
         while true {
             for row in current where tracked[row.id] == nil {
                 guard let file = queued.file(of: row), !tracked.values.contains(where: { $0.file == file }) else { continue }
@@ -188,7 +191,13 @@ struct AppJobFollower: Sendable {
                 step(&job, row: byID[id])
                 tracked[id] = job
             }
-            if late >= held, tracked.values.allSatisfy({ $0.result != nil }) { break }
+            if tracked.values.allSatisfy({ $0.result != nil }) {
+                if late >= held { break }
+                idleChecks = try await isIdle() ? idleChecks + 1 : 0
+                if idleChecks >= 2 { break }
+            } else {
+                idleChecks = 0
+            }
             try await Task.sleep(for: interval, clock: ContinuousClock())
             current = try await poll()
         }

@@ -186,7 +186,8 @@ struct AppTranscribe: AsyncParsableCommand {
         if wait {
             let follower = AppJobFollower(
                 queued: sent.queued, held: sent.held, expectedExports: formats.isEmpty ? nil : formats.count,
-                poll: { BatchJobRow.rows(from: try await bridge.call("getBatchJobs")) }, output: output
+                poll: { BatchJobRow.rows(from: try await bridge.call("getBatchJobs")) },
+                isIdle: { !Self.isBusy(try await bridge.call("getState") as? [String: Any] ?? [:]) }, output: output
             )
             do {
                 jobs = try await untilInterrupted { try await follower.follow(from: sent.rows) }
@@ -277,11 +278,14 @@ struct AppTranscribe: AsyncParsableCommand {
         let rows = BatchJobRow.rows(from: try await bridge.call("getBatchJobs"))
         let queued = QueuedFiles(files: paths, before: before)
         guard queued.match(rows, duplicatesSkipped: 0).rows.isEmpty,
-              let state = try? await bridge.call("getState") as? [String: Any],
-              ["transcribing", "recording"].contains(state["phase"] as? String) || state["recording"] is [String: Any]
+              let state = try? await bridge.call("getState") as? [String: Any], isBusy(state)
         else { return SentFiles(queued: queued, rows: rows, held: 0) }
         let duplicates = (try? await bridge.call("getDuplicateImport") as? [String: Any])?["batchDuplicatesSkipped"] as? Int ?? 0
         return SentFiles(queued: queued, rows: rows, held: queued.match(rows, duplicatesSkipped: duplicates).held)
+    }
+
+    static func isBusy(_ state: [String: Any]) -> Bool {
+        ["transcribing", "recording"].contains(state["phase"] as? String) || state["recording"] is [String: Any]
     }
 
     /// One-line notes: on stderr as they come, or kept for the `--mcp` result block.
