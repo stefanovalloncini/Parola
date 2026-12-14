@@ -442,6 +442,7 @@ extension AppModel {
         if let folder = choices?.exportFolder {
             sidecarSource.directory = folder
             sidecarSource.createsDirectory = true
+            sidecarSource.owner = SidecarSource.sharedFolderOwner(of: source)
         }
         let presets = choices?.exportFormats.map { $0.map(formatPreset(for:)) } ?? batchExportPresets
         guard let sidecars = writeSidecars(landing.transcript, presets: presets, source: sidecarSource) else { return nil }

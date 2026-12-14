@@ -59,6 +59,20 @@ struct SidecarExportTests {
         #expect(copies[0].spec.options.content == .translation)
     }
 
+    @Test("in a shared folder the owner tells same-named files apart, stays the same for one file, and names no folder")
+    func sharedFolderOwner() {
+        let monday = URL(fileURLWithPath: "/Users/someone/Recordings/mon/talk.m4a")
+        let tuesday = URL(fileURLWithPath: "/Users/someone/Recordings/tue/talk.m4a")
+        let owner = SidecarSource.sharedFolderOwner(of: monday)
+
+        #expect(owner == SidecarSource.sharedFolderOwner(of: URL(fileURLWithPath: "/Users/someone/Recordings/mon/../mon/talk.m4a")))
+        #expect(owner != SidecarSource.sharedFolderOwner(of: tuesday))
+        #expect(owner.hasPrefix("talk.m4a#"))
+        #expect(owner.count == "talk.m4a#".count + 16)
+        for folder in ["Users", "someone", "Recordings", "mon"] { #expect(!owner.contains(folder)) }
+        #expect(SidecarSource(besideFile: monday).owner == "talk.m4a")
+    }
+
     @Test("a second preset of one format adds its name; the first keeps the plain one")
     func secondPresetOfAFormatAddsItsName() {
         var short = ExportSpec.standard(for: .srt)

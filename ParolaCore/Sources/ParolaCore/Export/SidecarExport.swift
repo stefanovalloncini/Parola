@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Where a source's sidecar files go and what the auto-export rules match it on.
@@ -19,6 +20,12 @@ public struct SidecarSource: Sendable, Hashable {
         baseName = url.deletingPathExtension().lastPathComponent
         owner = url.lastPathComponent
         createsDirectory = false
+    }
+
+    /// Who owns the exports of `url` in a folder shared with other files. The mark travels with the file when it is synced or sent, so it holds a digest of the path, never the path itself.
+    public static func sharedFolderOwner(of url: URL) -> String {
+        let digest = SHA256.hash(data: Data(url.standardizedFileURL.path.utf8))
+        return "\(url.lastPathComponent)#\(digest.map { String(format: "%02x", $0) }.joined().prefix(16))"
     }
 
     /// Into a folder of the caller's choosing, for a source whose own folder nobody opens. The name is

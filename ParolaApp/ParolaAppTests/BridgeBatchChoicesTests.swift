@@ -215,5 +215,60 @@ extension TranscriberMockSuites {
                 rig.model.clearBatch()
             }
         }
+
+        @Test("two files of one name sent to one export folder keep both exports, and a second run of a file replaces only its own")
+        func sameNamedFilesShareAnExportFolder() async throws {
+            try await withMocksCleared(.transcriber) {
+                _ = await CloudRuns.installEngines()
+                let rig = try makeRig("choices-same-name")
+                defer { try? FileManager.default.removeItem(at: rig.folder) }
+                let mondayFolder = rig.folder.appendingPathComponent("mon", isDirectory: true)
+                let tuesdayFolder = rig.folder.appendingPathComponent("tue", isDirectory: true)
+                for folder in [mondayFolder, tuesdayFolder] {
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                }
+                let monday = try CloudRuns.makeWAV("Talk", in: mondayFolder)
+                let tuesday = try CloudRuns.makeWAV("Talk", in: tuesdayFolder)
+                var tuesdayBytes = try Data(contentsOf: tuesday)
+                tuesdayBytes.append(Data(repeating: 7, count: 64))
+                try tuesdayBytes.write(to: tuesday)
+                let exports = rig.folder.appendingPathComponent("exports", isDirectory: true)
+                let choices: [String: AutomationValue] = ["exportFormats": .array([.string("txt")]), "exportDir": .string(exports.path)]
+
+                @MainActor func exported(_ file: URL) async throws -> URL {
+                    #expect(await startBatch(rig, [file], choices).ok)
+                    await rig.model.awaitBatchImport()
+                    let job = try #require(rig.model.batchJobs.last)
+                    let landed = await waitUntil(timeoutMs: 10_000) { rig.model.batchExports[job.id] != nil }
+                    #expect(landed)
+                    return try #require(rig.model.batchExports[job.id]?.written.first).standardizedFileURL
+                }
+
+                let first = try await exported(monday)
+                let second = try await exported(tuesday)
+
+                #expect(first != second)
+                #expect(try String(contentsOf: first, encoding: .utf8).contains("on this Mac"))
+                #expect(try String(contentsOf: second, encoding: .utf8).contains("on this Mac"))
+                #expect(first.lastPathComponent == "Talk.txt")
+                #expect(OutputMarker.owner(of: first) != OutputMarker.owner(of: second))
+                let mark = try #require(OutputMarker.owner(of: first))
+                #expect(mark.hasPrefix("Talk.wav#"))
+                for component in monday.deletingLastPathComponent().pathComponents where component.count >= 3 {
+                    #expect(!mark.contains(component))
+                }
+                #expect(second.lastPathComponent == "Talk (2).txt")
+
+                let mondayJob = try #require(rig.model.batchJobs.first)
+                rig.model.retryBatchJob(mondayJob.id)
+                let rewritten = await waitUntil(timeoutMs: 10_000) { rig.model.batchExports[mondayJob.id] != nil }
+                #expect(rewritten)
+                #expect(rig.model.batchExports[mondayJob.id]?.written.map(\.standardizedFileURL) == [first])
+                #expect(try String(contentsOf: second, encoding: .utf8).contains("on this Mac"))
+                let names = try FileManager.default.contentsOfDirectory(atPath: exports.path).sorted()
+                #expect(names == ["Talk (2).txt", "Talk.txt"])
+                rig.model.clearBatch()
+            }
+        }
     }
 }

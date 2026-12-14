@@ -110,6 +110,7 @@
 - The bridge's `getBatchJobs` names the online service each file's audio goes to, with `online` true for that row. `parola app transcribe` shows the name beside the file and in its summary.
 
 ### Fixed
+- Two files with the same name sent to one export folder, by the bridge or `parola app transcribe --output-dir`, no longer overwrite each other's exports. The second gets "(2)" in its name.
 - `parola app transcribe --wait` no longer waits for ever for a file Parola never queued, such as one it can't open or one deleted before the take ended. Once Parola is idle it reports that file as skipped and returns.
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
 - With dictation turned off by your organization, the note in Settings ▸ Words no longer talks about dictated text and the speech model.
