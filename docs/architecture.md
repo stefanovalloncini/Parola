@@ -20,6 +20,8 @@ Parola is one Swift package, `ParolaCore/`, and two apps that depend on it: the 
 
 WhisperKit (with SpeakerKit) and FluidAudio are pinned to exact versions. The other dependencies are swift-clocks and, for the CLI, swift-argument-parser.
 
+The Mac app also depends on Sparkle, which installs updates and so is pinned to an exact version in `ParolaApp/project.yml` (`exactVersion`). A build never picks up a newer release by itself: to move it, change that version and run `xcodegen generate` in `ParolaApp/`.
+
 `Sources/ParolaCore/` is split by area: `Engine/`, `Transcription/`, `Models/`, `Audio/`, `Library/`, `Transcript/`, `Export/`, `LLM/`, `Translation/`, `Conversation/`, `Delivery/`, `ReadAloud/`, `People/`, `Vocabulary/`, `LinkTools/`, `Intents/`, `Diagnostics/`, `Project/` and `Types/`.
 
 ### Engines
