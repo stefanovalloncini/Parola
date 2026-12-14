@@ -1,5 +1,8 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
+import ParolaCore
 @testable import Parola
 import ParolaTestSupport
 
@@ -427,5 +430,100 @@ struct TipsTests {
         #expect(model.tipSituation(at: Self.morning) == TipSituation())
         defaults.set(false, for: .showTips)
         #expect(!model.tipSituation(at: Self.morning).showsTips)
+    }
+
+    private struct HostedLibrary {
+        let model: AppModel
+        let tips: TipCenter
+        let window: NSWindow
+        let store: MemoryStore
+    }
+
+    private func hostLibrary() async -> HostedLibrary {
+        let store = Self.pastTheFirstDay()
+        let moment = Moment(Self.morning)
+        let tips = TipCenter(
+            store: store, suppressed: false, rules: TipRules(calendar: Self.calendar),
+            now: { moment.now }, appearanceGrace: .seconds(60), situation: { _ in moment.situation }
+        )
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("tips-library"))
+        await model.libraryRefreshTask?.value
+        model.libraryEntries = (0..<3).map { index in
+            let manifest = ParolaDocument.Manifest(
+                createdAt: Self.morning.addingTimeInterval(-Double(index) * 3600),
+                originalAudioName: "take-\(index).m4a", title: "Take \(index)", modelName: "stub", language: "en"
+            )
+            let id = String(format: "%04d-tips", index)
+            return LibraryEntry(id: id, bundleURL: URL(fileURLWithPath: "/tmp/TipsTests/\(id).parola"), manifest: manifest)
+        }
+        model.route = .transcript
+        let host = NSHostingView(rootView: ContentRoutes().environment(model).environment(tips))
+        let window = NSWindow(
+            contentRect: NSRect(x: -12_000, y: -12_000, width: 940, height: 760), styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        window.contentView = host
+        window.orderFront(nil)
+        return HostedLibrary(model: model, tips: tips, window: window, store: store)
+    }
+
+    private func closeLibrary(_ hosted: HostedLibrary) {
+        hosted.window.orderOut(nil)
+        hosted.window.contentView = nil
+    }
+
+    private func tableCount(in hosted: HostedLibrary) -> Int {
+        func count(_ view: NSView) -> Int {
+            (view is NSTableView ? 1 : 0) + view.subviews.reduce(0) { $0 + count($1) }
+        }
+        return hosted.window.contentView.map(count) ?? 0
+    }
+
+    private func pump(_ hosted: HostedLibrary, upTo seconds: Double, until condition: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(seconds)
+        while ContinuousClock.now < deadline {
+            hosted.window.contentView?.layoutSubtreeIfNeeded()
+            hosted.window.displayIfNeeded()
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(15))
+        }
+        return condition()
+    }
+
+    private func search(_ ids: [LibraryEntry.ID]?, in model: AppModel) {
+        model.searchQuery = ids == nil ? "" : "take"
+        model.searchMatches = Dictionary(uniqueKeysWithValues: (ids ?? []).map {
+            ($0, LibrarySearchIndex.Match(entryID: $0, score: 1, matchCount: 1, snippet: "take"))
+        })
+        model.searchRanking = ids
+    }
+
+    @Test("the layout picker's tip comes up on an open Library window")
+    func layoutTipOnTheBrowseList() async {
+        let hosted = await hostLibrary()
+        defer { closeLibrary(hosted) }
+        hosted.tips.windowActive(true)
+        let offered = await pump(hosted, upTo: 20) { hosted.tips.current == .libraryGrid }
+        #expect(offered, "the picker's anchor never asked for its tip")
+    }
+
+    @Test("the layout picker's tip stays away while a query covers the browse list, and comes up when the cover lifts")
+    func layoutTipWaitsOutASearch() async {
+        let hosted = await hostLibrary()
+        defer { closeLibrary(hosted) }
+        let browsing = await pump(hosted, upTo: 20) { tableCount(in: hosted) >= 1 }
+        #expect(browsing, "the browse list never showed")
+        let ids = hosted.model.libraryEntries.map(\.id)
+        search([ids[0]], in: hosted.model)
+        let covered = await pump(hosted, upTo: 20) { tableCount(in: hosted) >= 2 }
+        #expect(covered, "the results never covered the list")
+
+        hosted.tips.windowActive(true)
+        let offered = await pump(hosted, upTo: 1.5) { hosted.tips.current != nil }
+        #expect(!offered, "the tip was offered over a covered picker")
+        #expect(hosted.store.ledger.seen.isEmpty)
+
+        search(nil, in: hosted.model)
+        let lifted = await pump(hosted, upTo: 20) { hosted.tips.current == .libraryGrid }
+        #expect(lifted, "the tip never came once the cover lifted")
     }
 }

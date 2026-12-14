@@ -34,6 +34,7 @@ enum LibraryLayout: String, CaseIterable, Identifiable {
 /// The Library header's List | Grid choice. Drawn in SwiftUI, as the Dictations picker is: a system segmented control in this header hung the app under an accessibility client.
 struct LibraryLayoutPicker: View {
     let model: AppModel
+    var offersTip = true
 
     var body: some View {
         HStack(spacing: 1) {
@@ -47,7 +48,7 @@ struct LibraryLayoutPicker: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Layout")
         .axLeaf("Picker.LibraryLayout")
-        .tip(.libraryGrid, when: model.settings.libraryLayout == .list, used: model.settings.libraryLayout == .grid, arrowEdge: .bottom)
+        .tip(.libraryGrid, when: offersTip && model.settings.libraryLayout == .list, used: model.settings.libraryLayout == .grid, arrowEdge: .bottom)
     }
 
     private func segment(_ layout: LibraryLayout) -> some View {

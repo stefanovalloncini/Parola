@@ -727,6 +727,7 @@ private struct LibraryBrowseList: View, Equatable {
                 showsDictationsPicker: category == .dictation && model.dictationHistoryAllowed,
                 showsIntakeSettings: showsIntake,
                 offersShortcuts: category == nil && folder == nil && model.personFilter == nil,
+                isCovered: isCovered,
                 selection: $selection,
                 pendingBulkDelete: $pendingBulkDelete
             )

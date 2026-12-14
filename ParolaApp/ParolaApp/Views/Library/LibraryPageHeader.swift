@@ -81,6 +81,8 @@ struct LibraryPageHeader: View {
     var showsIntakeSettings = false
     /// Whether this is the Library page itself, where a hidden shortcut row can be brought back.
     var offersShortcuts = false
+    /// Whether results or a page stand over the list this header belongs to, so its controls offer no tips.
+    var isCovered = false
     /// Passed through unread, so a row click redraws the bulk actions and not the header around them.
     let selection: Binding<Set<LibraryEntry.ID>>
     @Binding var pendingBulkDelete: Bool
@@ -186,7 +188,7 @@ struct LibraryPageHeader: View {
         }
         if showsListControls, let model {
             sortMenu(model)
-            if fold != .filters { LibraryLayoutPicker(model: model) }
+            if fold != .filters { LibraryLayoutPicker(model: model, offersTip: !isCovered) }
         }
         if showsFilters || showsDictationsPicker || folderPage != nil {
             LibraryHeaderMore(
