@@ -64,7 +64,7 @@ struct CloudLanguageModel: LanguageModel {
         let (request, decode) = try buildRequest(history: history, streaming: false)
         let data: Data, response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await session.data(for: request, delegate: SameHostRedirects())
         } catch {
             throw naming(error, at: request.url)
         }
@@ -87,7 +87,7 @@ struct CloudLanguageModel: LanguageModel {
                     try TokenBudget.check(history: history, system: instructions, provider: provider)
                     let (request, parseLine) = try buildStreamingRequest(history: history)
                     url = request.url
-                    let (bytes, response) = try await session.bytes(for: request)
+                    let (bytes, response) = try await session.bytes(for: request, delegate: SameHostRedirects())
                     guard let http = response as? HTTPURLResponse else {
                         throw CloudLLMError.malformedResponse(provider: provider)
                     }

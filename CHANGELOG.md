@@ -114,6 +114,7 @@
 - An online transcription service that answers with a redirect to another host no longer gets the audio sent on there. The file fails with a message naming both hosts.
 - Two files with the same name sent to one export folder, by the bridge or `parola app transcribe --output-dir`, no longer overwrite each other's exports. The second gets "(2)" in its name.
 - `parola app transcribe --wait` no longer waits for ever for a file Parola never queued, such as one it can't open or one deleted before the take ended. Once Parola is idle it reports that file as skipped and returns.
+- An AI service that answers a request with a redirect to another host no longer gets your transcript sent on there.
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
 - With dictation turned off by your organization, the note in Settings ▸ Words no longer talks about dictated text and the speech model.
 - A Transcribe Again that fails, for example on an online service with no key, keeps the transcript open and says why in a notice, instead of going to the Library with "Something went wrong".

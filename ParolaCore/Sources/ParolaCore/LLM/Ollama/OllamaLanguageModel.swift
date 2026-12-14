@@ -37,7 +37,7 @@ struct OllamaLanguageModel: LanguageModel {
         let (request, decode) = try buildRequest(history: history, streaming: false)
         let data: Data, response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await session.data(for: request, delegate: SameHostRedirects())
         } catch {
             throw naming(error)
         }
@@ -56,7 +56,7 @@ struct OllamaLanguageModel: LanguageModel {
             let task = Task {
                 do {
                     let (request, _) = try buildRequest(history: history, streaming: true)
-                    let (bytes, response) = try await session.bytes(for: request)
+                    let (bytes, response) = try await session.bytes(for: request, delegate: SameHostRedirects())
                     guard let http = response as? HTTPURLResponse else {
                         throw OllamaError.malformedResponse
                     }

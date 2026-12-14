@@ -87,6 +87,60 @@ struct CloudLanguageModelLoopbackTests {
         #expect(await server.requests.count == 1)
     }
 
+    private func redirectingAndTarget() async throws -> (redirecting: LoopbackHTTPServer, target: LoopbackHTTPServer) {
+        let target = try await LoopbackHTTPServer { _, reply in
+            try await reply.start(status: 200, contentType: "application/json")
+            try await reply.chunk(#"{"choices":[{"message":{"content":"sent on"}}],"message":{"content":"sent on"}}"#)
+            try await reply.end()
+        }
+        let port = try #require(target.baseURL.port)
+        let redirecting = try await LoopbackHTTPServer { _, reply in
+            try await reply.start(status: 307, contentType: "text/plain", headers: ["Location": "http://localhost:\(port)/v1/chat/completions"])
+            try await reply.end()
+        }
+        return (redirecting, target)
+    }
+
+    @Test("A custom endpoint that redirects to another host is not followed, with a transcript or without")
+    func customEndpointRefusesAnotherHost() async throws {
+        let (redirecting, target) = try await redirectingAndTarget()
+        let model = CloudLanguageModel(openAICompatibleBaseURL: redirecting.baseURL.appending(path: "v1"), model: "local-test", apiKey: "t87-made-up-key")
+        let history = [ChatTurn(role: .user, text: "Hi")]
+
+        let answered = await #expect(throws: CloudLLMError.self) { try await model.respond(history: history) }
+        let streamed = await #expect(throws: CloudLLMError.self) { for try await _ in model.stream(history: history) {} }
+
+        for error in [answered, streamed] {
+            guard case .requestFailed(_, let status, _)? = error else {
+                Issue.record("expected requestFailed, got \(String(describing: error))")
+                continue
+            }
+            #expect(status == 307)
+        }
+        #expect(await redirecting.requests.count == 2)
+        #expect(await target.requests.isEmpty)
+    }
+
+    @Test("Ollama redirecting to another host is not followed, with a transcript or without")
+    func ollamaRefusesAnotherHost() async throws {
+        let (redirecting, target) = try await redirectingAndTarget()
+        let model = OllamaLanguageModel(model: "llama3.2:3b", endpoint: redirecting.baseURL)
+        let history = [ChatTurn(role: .user, text: "Hi")]
+
+        let answered = await #expect(throws: OllamaError.self) { try await model.respond(history: history) }
+        let streamed = await #expect(throws: OllamaError.self) { for try await _ in model.stream(history: history) {} }
+
+        for error in [answered, streamed] {
+            guard case .requestFailed(let status, _)? = error else {
+                Issue.record("expected requestFailed, got \(String(describing: error))")
+                continue
+            }
+            #expect(status == 307)
+        }
+        #expect(await redirecting.requests.count == 2)
+        #expect(await target.requests.isEmpty)
+    }
+
     @Test("A server that isn't running is named by the address it was asked at")
     func deadServerIsNamed() async throws {
         let port = try closedLoopbackPort()
@@ -136,8 +190,9 @@ private final class LoopbackHTTPServer: Sendable {
     struct Reply: Sendable {
         let connection: NWConnection
 
-        func start(status: Int, contentType: String) async throws {
-            try await send("HTTP/1.1 \(status) Test\r\nContent-Type: \(contentType)\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
+        func start(status: Int, contentType: String, headers: [String: String] = [:]) async throws {
+            let extra = headers.map { "\($0.key): \($0.value)\r\n" }.joined()
+            try await send("HTTP/1.1 \(status) Test\r\nContent-Type: \(contentType)\r\n\(extra)Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
         }
 
         func chunk(_ text: String) async throws {
