@@ -94,7 +94,7 @@ Give a folder to transcribe the audio and video files directly in it, each trans
 .build/debug/parola transcribe ~/Recordings --recursive --output-dir ~/Transcripts -f srt
 ```
 
-The export flags set what the Export window sets. `--style` picks transcript, subtitles or segments (its first format unless `-f` names another of its own), and `--timestamps`, `--end-timestamps`, `--milliseconds`, `--speaker-names`, `--caption-length`, `--html-theme`, `--grouping`, `--start-offset`, `--media-timecode`, `--frame-rate` and, with `--translate-to`, `--content` set the options. Each one left out keeps the format's usual output, and one the format doesn't read is refused:
+The export flags set what the Export window sets. `--style` picks transcript, subtitles or segments (its first format unless `-f` names another of its own), and `--timestamps`, `--end-timestamps`, `--milliseconds`, `--speaker-names`, `--caption-length`, `--html-theme`, `--grouping`, `--start-offset`, `--media-timecode`, `--frame-rate` and, with `--translate-to`, `--content` set the options. `--no-timestamps` and `--no-speaker-names` turn the first and the speaker names off. Each one left out keeps the format's usual output, and one the format doesn't read is refused:
 
 ```sh
 .build/debug/parola transcribe talk.m4a -f srt --speaker-names --caption-length short -o talk.srt
@@ -102,6 +102,8 @@ The export flags set what the Export window sets. `--style` picks transcript, su
 ```
 
 `--stream` shows the text on stderr while one file is decoded; the transcript goes to stdout or `-o` once it is done.
+
+`--translate` has Whisper write English instead of the spoken language; to keep both texts, use `--translate-to`. `--word-timestamps` emits word-level timestamps in addition to segments; it is slower and only visible in `-f json`. `--prompt` is a short text that biases the decoder toward specific words, such as proper nouns and jargon. `--diarize` identifies speakers and tags each segment, which is slower and loads a second model; `--speakers` hints how many there are, and without it the diarizer detects them. `--summarise` generates a summary and chapter markers with the on-device language model, on macOS 26 and later. For a video link, `--prefer-existing-subs` downloads the existing captions instead of running Whisper. `--save <path>` also saves a `.parola` bundle (audio, transcript and manifest) to that path, `--library` names the library folder to check for duplicates and to save into (the app's library by default), and `--verbose` (`-v`) turns on verbose logging.
 
 While a file is transcribed, stderr shows how far it has got when the file's length is known: a bar in a terminal, and a line at every 10 % when stderr is a log or a pipe. Under `--mcp` the `transcribing` events carry a `fraction` from 0 to 1.
 
@@ -120,6 +122,14 @@ To read a transcript's chapters and flags, give its library id or a `.parola` bu
 ```sh
 .build/debug/parola library marks <id> --json
 ```
+
+`parola record` records from the microphone or from system audio, then transcribes. `--source` (`-s`) is `mic` or `system`, `mic` by default, and `--seconds` (`-d`) is how long to record; without it the recording runs until Ctrl-C. It also takes `--model`, `--language`, `--translate`, `--format`, `--output`, `--prompt`, `--verbose` and `--stream`; `--stream` writes partial transcription to stderr as audio comes in.
+
+`parola burn <video> --output <path>` burns subtitles into a video. `--srt` is the SRT file to burn in and `--parola` is a `.parola` bundle whose transcript is rendered to SRT on the fly; give one of them, not both. `--font` sets the subtitle font (Helvetica-Bold by default) and `--font-size` its size in pixels on a 1080p frame, which other frame sizes scale (28 by default).
+
+`parola bench` benchmarks the installed models on a corpus and prints a markdown table. `--corpus` is a directory of `.wav` files and without it a short clip is synthesised, `--models` is a comma-separated list of model variants (every installed catalog entry by default), `--language` is a language hint, and `--snapshot` is where to write a JSON snapshot, by default in `~/Library/Application Support/Parola/benchmarks`.
+
+`parola models list` groups the models by category, and `--flat` lists them ungrouped. `parola models rm <name>` deletes a downloaded model or moves an added one to the Trash; with `--leftovers` it deletes only the unused copies of that model and keeps the one in use. The `parola library` commands `stats`, `marks`, `folders` and `verify` use the app's library unless `--library` names another folder.
 
 `parola --help` lists every subcommand. `transcribe` is the default; the others are `record`, `models`, `engines`, `library`, `burn`, `bench`, `open`, `diagnostics`, `mcp` and `app`.
 

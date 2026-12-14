@@ -63,6 +63,7 @@ Inside `ParolaApp/ParolaApp/`:
 | `Views/` | SwiftUI views, in subfolders by area (`Transcript/`, `Library/`, `Settings/`, `Sidebar/`, `Recording/`, `Export/` and others) plus files at the top level |
 | `Dictation/` | Global hotkeys, text insertion into other apps, the dictation HUD |
 | `Recording/`, `Meetings/`, `Live/` | Recording sessions, call detection, live captions |
+| `Tips/` | The one-time pointers that hang off newer controls: `TipRules` says when one may come up, `TipCenter` runs a window's tips against the ledger of those seen, and `TipPopover.swift` draws them |
 | `ReadAloud/`, `Translation/` | The app side of Read Aloud and transcript translation |
 | `Library/` | The shortcut tiles in the sidebar and on the Library page, watched folders, and `AudioRemovalController`, which deletes a new transcript's audio a day after it lands when Keep only the transcript is on |
 | `Export/` | `BurnController`, which burns the open transcript into a video as hard subtitles |
@@ -96,7 +97,7 @@ Inside `ParolaApp/ParolaApp/`:
 
 Code that works without a window goes in the package: engines, storage, formats, pipelines, and anything the CLI or the MCP server also needs. Windows, views, menus and the AppKit glue (global hotkeys, text insertion, the status item, Sparkle) stay in the app.
 
-- The `ParolaCore` target imports neither SwiftUI nor AppKit. The one AppKit import in the package is in `ParolaMCP/AppLauncher.swift`, behind `#if canImport(AppKit)`, to launch the app.
+- The `ParolaCore` target imports neither SwiftUI nor AppKit. The package imports AppKit in two files, `ParolaMCP/AppLauncher.swift` and the CLI's `parola/Commands/App.swift`, each behind `#if canImport(AppKit)`: the first launches the app, the second checks whether it is running.
 - The core defaults to structs and enums. Actors hold state that lives across `await`s (`EngineRegistry` is one). Classes are the exception: lock-guarded state shared between threads, and objects a framework asks for, such as delegates.
 - Every `@unchecked Sendable` has a comment next to it saying why it is safe. `@preconcurrency import` is used only for WhisperKit, SpeakerKit and FluidAudio.
 - Errors thrown by the core carry English text, which the CLI and the MCP server show as they are. The app words them for people in `Shared/FailureText.swift`.
