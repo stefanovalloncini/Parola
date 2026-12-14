@@ -671,17 +671,13 @@ limitations under the License.
 eSpeak NG
 GNU General Public License v3.0 or later
 https://github.com/espeak-ng/espeak-ng
-FluidAudio carries English pronunciation data made from eSpeak NG's
-output and its English dictionary (luxtts_en_us_lexicon.tsv.zz and
-luxtts_en_us_g2p_aux.json). It ships inside the app with FluidAudio's
-reading voice resources; Parola's own voices don't read it. Parola is
-under the same licence, and its full text is at
-https://www.gnu.org/licenses/gpl-3.0.html
+English pronunciation data made from eSpeak NG ships with FluidAudio's voice resources.
 ------------------------------------------------------------------------
 
 eSpeak NG Text-to-Speech
 Copyright (C) 2005-2014 Jonathan Duddington
 Copyright (C) 2015-2026 Reece H. Dunn and contributors
+https://www.gnu.org/licenses/gpl-3.0.html
 
 
 ------------------------------------------------------------------------
