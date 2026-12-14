@@ -136,6 +136,33 @@ struct DesktopWidgetPublisherTests {
         #expect(reloads == 2)
     }
 
+    @Test("a change still waiting to be written when the app quits, as a deleted entry is, is written then, without the take")
+    func quitWritesWhatWaits() async {
+        let written = OSAllocatedUnfairLock<[DesktopWidgetSnapshot]>(initialState: [])
+        var reloads = 0
+        var current = snapshot(minutes: 3, take: .running(clockStart: Date(timeIntervalSince1970: 1_000)))
+        current.latest = .init(id: "budget", title: "Budget review", firstLine: "We spent too much on chairs.", date: Date(), durationSeconds: 120)
+        let publisher = DesktopWidgetPublisher()
+        publisher.delay = .milliseconds(100)
+        publisher.isAvailable = { true }
+        publisher.source = { [current] in { current } }
+        publisher.write = { snapshot in written.withLock { $0.append(snapshot) }; return true }
+        publisher.reload = { reloads += 1 }
+        await publisher.publish()
+
+        current.latest = nil
+        publisher.source = { [current] in { current } }
+        publisher.schedule()
+        publisher.finishForQuit()
+        await settle(for: .milliseconds(300))
+
+        let writes = written.withLock { $0 }
+        #expect(writes.count == 2, "one write at the quit, and the one it was waiting for never comes")
+        #expect(writes.last?.latest == nil, "the deleted entry's title and first line are gone")
+        #expect(writes.last?.take == nil)
+        #expect(reloads == 2)
+    }
+
     @Test("with titles off in Settings the model hands over no title or first line")
     func titlesSwitch() throws {
         let defaults = temporaryDefaults()

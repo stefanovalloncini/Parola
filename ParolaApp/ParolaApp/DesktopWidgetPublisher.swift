@@ -51,8 +51,9 @@ final class DesktopWidgetPublisher {
         let delay = delay
         pending = Task { [weak self] in
             try? await Task.sleep(for: delay)
-            guard !Task.isCancelled else { return }
-            await self?.publish()
+            guard !Task.isCancelled, let self else { return }
+            self.pending = nil
+            await self.publish()
         }
     }
 
@@ -120,14 +121,15 @@ final class DesktopWidgetPublisher {
         return moved == new && old.today != new.today
     }
 
-    /// A quit can end a take after the last write, and a widget left saying "Recording" would stay so until the next launch.
+    /// A quit can end a take after the last write, or come while a change waits out its delay; either would stay on the widgets until the next launch.
     func finishForQuit() {
+        let waiting = pending != nil && !isStopped
         pending?.cancel()
-        guard var snapshot = lastWritten, snapshot.take != nil else { return }
+        pending = nil
+        guard var snapshot = (waiting ? source()?() : nil) ?? lastWritten else { return }
         snapshot.take = nil
-        if write(snapshot) {
-            lastWritten = snapshot
-            reloadNow()
-        }
+        guard snapshot != lastWritten, write(snapshot) else { return }
+        lastWritten = snapshot
+        reloadNow()
     }
 }
