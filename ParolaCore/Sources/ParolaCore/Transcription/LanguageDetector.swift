@@ -9,6 +9,7 @@ extension LanguageSwitches {
         encoder: any AudioEncoding,
         decoder: any TextDecoding
     ) -> Detect {
+        // The kit's parts are only read by sessions (see `SharedWhisperKit`), and a session's detects, decodes and checks run one after another.
         nonisolated(unsafe) let featureExtractor = featureExtractor
         nonisolated(unsafe) let encoder = encoder
         let hearer = GreedyLanguageDecoder(wrapping: decoder)

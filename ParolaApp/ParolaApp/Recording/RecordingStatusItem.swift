@@ -118,6 +118,7 @@ final class RecordingStatusItem: NSObject {
         Control(title: String(localized: "Show Recording", bundle: bundle), isEnabled: true, action: #selector(showParola))
     }
 
+    // NSFont is immutable and safe to read from any thread; it only lacks the annotation.
     private nonisolated(unsafe) static let menuBarFont = NSFont.menuBarFont(ofSize: 0)
     private nonisolated(unsafe) static let clockFont = NSFont.monospacedDigitSystemFont(ofSize: menuBarFont.pointSize, weight: .regular)
 

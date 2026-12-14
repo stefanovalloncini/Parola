@@ -115,6 +115,7 @@ struct TranscriptEditorDecor {
 }
 
 final class TranscriptEditorFragment: NSTextLayoutFragment {
+    // Set once, in the delegate call that makes the fragment and before TextKit sees it; read only after that.
     nonisolated(unsafe) var decor: TranscriptEditorDecor?
 
     var textTop: CGFloat { textLineFragments.first?.typographicBounds.minY ?? 0 }

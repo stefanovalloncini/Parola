@@ -397,6 +397,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             isModelMultilingual: textDecoder.isModelMultilingual
         )
         let encoder = RecentEncodings(wrapping: kit.audioEncoder)
+        // Only this session's loop decodes with it, one window at a time, and the kit parts it holds are only read (see `SharedWhisperKit`).
         nonisolated(unsafe) let transcriber = WindowNotingTask(
             noting: heardWindows,
             currentTimings: TranscriptionTimings(),

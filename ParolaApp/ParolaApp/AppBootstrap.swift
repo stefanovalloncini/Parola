@@ -1,6 +1,7 @@
 import Foundation
 import ParolaCore
 
+// Every stored property is a `let`; the two that aren't plainly Sendable say why beside them.
 struct AppBootstrap: @unchecked Sendable {
     enum Mode: Sendable { case normal, test }
 

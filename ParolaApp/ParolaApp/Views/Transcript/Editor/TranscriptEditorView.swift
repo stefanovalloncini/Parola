@@ -987,6 +987,7 @@ extension TranscriptEditorController: NSTextStorageDelegate {
         _ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions, range editedRange: NSRange, changeInLength delta: Int
     ) {
         guard editedMask.contains(.editedCharacters) else { return }
+        // `assumeIsolated` runs the closure here and now, on the main thread or not at all, so the storage never changes thread.
         nonisolated(unsafe) let storage = textStorage
         MainActor.assumeIsolated {
             guard !patching else { return }
@@ -1000,6 +1001,7 @@ extension TranscriptEditorController: NSTextLayoutManagerDelegate {
         _ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: any NSTextLocation, in textElement: NSTextElement
     ) -> NSTextLayoutFragment {
         let fragment = TranscriptEditorFragment(textElement: textElement, range: textElement.elementRange)
+        // `assumeIsolated` runs the closure here and now, on the main thread or not at all, so the element never changes thread.
         nonisolated(unsafe) let element = textElement
         fragment.decor = MainActor.assumeIsolated { decor(for: element) }
         return fragment
