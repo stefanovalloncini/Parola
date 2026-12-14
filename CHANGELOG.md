@@ -108,12 +108,10 @@
 - A program on the automation bridge can wait up to ten minutes for your answer to the question about recording and files with `waitForAutomationConsent`, instead of sending its request again until you answer.
 - The bridge's `getBatchJobs` says how long each running file has been transcribing and about how long it has left, and how long each finished one took.
 - The bridge's `getBatchJobs` names the online service each file's audio goes to, with `online` true for that row. `parola app transcribe` shows the name beside the file and in its summary.
-- The bridge's `setAIServices` asks you first when a program adds an online service or points one at another endpoint, and names the host. Renaming, reordering and removing services asks nothing.
+- The bridge's `setAIServices` asks you first when a program adds an online service or changes where one sends your audio or transcripts, and names the host. Renaming, reordering and removing services asks nothing.
 
 ### Fixed
-- An online transcription service that answers with a redirect to another host no longer gets the audio sent on there. The file fails with a message naming both hosts.
-- Two files with the same name sent to one export folder, by the bridge or `parola app transcribe --output-dir`, no longer overwrite each other's exports. The second gets "(2)" in its name.
-- `parola app transcribe --wait` no longer waits for ever for a file Parola never queued, such as one it can't open or one deleted before the take ended. Once Parola is idle it reports that file as skipped and returns.
+- When an online transcription service answers with a redirect to another host or to plain http, Parola no longer sends the audio on there. The file fails with a message naming both addresses.
 - An AI service that answers a request with a redirect to another host no longer gets your transcript sent on there.
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
 - With dictation turned off by your organization, the note in Settings ▸ Words no longer talks about dictated text and the speech model.
