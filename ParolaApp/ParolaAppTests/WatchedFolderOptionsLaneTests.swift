@@ -326,6 +326,29 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a file exported to the Auto-Export folder without a library entry is marked with a digest, never the folder's path")
+        func exportMarkHoldsNoFolderName() async throws {
+            try await withMocksCleared(.transcriber) {
+                await install()
+                var options = WatchedFolderOptions()
+                options.savesToLibrary = false
+                options.exportPresetIDs = [srt.id]
+                options.exportsToAutoExportFolder = true
+                try await withRig("mark", options: options, chooseExportFolder: true) { rig in
+                    let model = rig.model
+                    let source = try #require(rig.files["Standup"])
+
+                    model.handleWatchedArrival(source)
+                    await landed(model)
+
+                    let exported = rig.exportFolder.appendingPathComponent("Standup.srt")
+                    let mark = try #require(OutputMarker.owner(of: exported))
+                    #expect(mark == SidecarSource.sharedFolderOwner(of: source))
+                    #expect(!mark.contains(rig.root.path) && !mark.contains("Inbox"))
+                }
+            }
+        }
+
         @Test("a folder at its defaults behaves as before: the file is saved and nothing else is written")
         func defaultsChangeNothing() async throws {
             try await withMocksCleared(.transcriber) {

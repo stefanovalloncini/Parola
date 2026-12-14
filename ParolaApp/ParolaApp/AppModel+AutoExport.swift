@@ -113,7 +113,7 @@ extension AppModel {
             ?? title
             ?? audioSource?.deletingPathExtension().lastPathComponent
             ?? ""
-        let owner = entry?.id ?? audioSource?.path ?? UUID().uuidString
+        let owner = entry?.id ?? audioSource.map(SidecarSource.sharedFolderOwner(of:)) ?? UUID().uuidString
         switch sidecarRoute(audioSource: audioSource, source: source) {
         case .besideSource(let url):
             let sidecar = SidecarSource(besideFile: url)

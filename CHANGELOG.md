@@ -113,6 +113,7 @@
 ### Fixed
 - When an online transcription service answers with a redirect to another host or to plain http, Parola no longer sends the audio on there. The file fails with a message naming both addresses.
 - An AI service that answers a request with a redirect to another host no longer gets your transcript sent on there.
+- A watched folder's export to the Auto-Export folder, made without a library entry, no longer marks the file with the audio file's full path, which sync could carry to iCloud. A file exported before this gets one numbered copy the next time that audio file is exported.
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
 - With dictation turned off by your organization, the note in Settings ▸ Words no longer talks about dictated text and the speech model.
 - A Transcribe Again that fails, for example on an online service with no key, keeps the transcript open and says why in a notice, instead of going to the Library with "Something went wrong".
