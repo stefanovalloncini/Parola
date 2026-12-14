@@ -375,13 +375,13 @@ extension AppModel {
     // MARK: - Building models
 
     /// The one place a call site gets a language model: the selection, the managed policy and the
-    /// key store are applied here and nowhere else.
+    /// key store are applied here and nowhere else. The AI job registry counts each of its calls.
     func makeLanguageModel(for task: LanguageModelTask, instructions: String?) async throws -> any LanguageModel {
         let choice = resolvedLanguageModelChoice(for: task)
         if choice == .onDevice, languageModelSelection[task] != .onDevice {
             ParolaLog.notice(.ai, "\(task) answers on device: its service is gone, refused by policy or waiting for the remote AI notice")
         }
-        return try await makeLanguageModel(choice: choice, task: task, instructions: instructions)
+        return aiJobs.counted(try await makeLanguageModel(choice: choice, task: task, instructions: instructions))
     }
 
     /// Builds one given choice — what Test uses, with the typed key it hasn't saved yet.

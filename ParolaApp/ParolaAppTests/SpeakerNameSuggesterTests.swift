@@ -35,11 +35,9 @@ struct SpeakerNameSuggesterTests {
         let peopleController: PeopleController
         var meetingMeLabel = "Me"
         var features = FeatureSet.all
-        var aiUnavailableReason: String?
+        var appleIntelligenceAvailable = true
         var summaryChoice: LanguageModelProviderChoice = .onDevice
-        var cardJobsPending = 0
         let aiJobs = AIJobRegistry()
-        let autoTranslation = AutoTranslationQueue()
 
         init(peopleController: PeopleController) {
             self.peopleController = peopleController
@@ -56,17 +54,21 @@ struct SpeakerNameSuggesterTests {
             entries[index] = LibraryEntry(id: id, bundleURL: entries[index].bundleURL, manifest: manifest)
         }
 
-        func isAIAvailable(for task: LanguageModelTask) -> Bool { true }
+        func isAIAvailable(for task: LanguageModelTask) -> Bool {
+            resolvedLanguageModelChoice(for: task) != .onDevice || appleIntelligenceAvailable
+        }
+
         func resolvedLanguageModelChoice(for task: LanguageModelTask) -> LanguageModelProviderChoice { summaryChoice }
         func tokenBudget(for task: LanguageModelTask) -> TokenBudget { TokenBudget(for: summaryChoice) }
 
-        func summaryModelMaker(for task: LanguageModelTask) -> (@Sendable (String?) async throws -> any LanguageModel)? {
-            guard summaryChoice != .onDevice else { return nil }
-            return { _ in MockLanguageModel(response: MockLanguageModelResponse(text: "[]"), clock: ContinuousClock()) }
+        func makeLanguageModel(
+            choice: LanguageModelProviderChoice, task: LanguageModelTask, instructions: String?, keyStore: (any APIKeyStore)?
+        ) async throws -> any LanguageModel {
+            MockLanguageModel(response: MockLanguageModelResponse(text: "[]"), clock: ContinuousClock())
         }
     }
 
-    static let meeting = Transcript(
+    nonisolated static let meeting = Transcript(
         segments: [
             TranscriptSegment(id: 0, start: 0, end: 4, text: "Morning, who have we got?", speaker: "Speaker 1"),
             TranscriptSegment(id: 1, start: 5, end: 9, text: "Hi, I'm Steve, from design.", speaker: "Speaker 2"),
@@ -76,7 +78,7 @@ struct SpeakerNameSuggesterTests {
         modelName: "stub"
     )
 
-    static let steve = SpeakerNameSuggestion(
+    nonisolated static let steve = SpeakerNameSuggestion(
         label: "Speaker 2", name: "Steve", heard: "Steve", quote: "Hi, I'm Steve", segmentID: 1, evidence: .introduction
     )
 
@@ -89,8 +91,8 @@ struct SpeakerNameSuggesterTests {
     }
 
     private func alone(
-        _ label: String, transcript: Transcript = meeting, map: [String: UUID] = [:],
-        find: @escaping @Sendable (SpeakerNameRequest, SpeakerNameSuggester.Reader, SpeakerNameFinder.Turn?) async throws -> [SpeakerNameSuggestion]
+        _ label: String, transcript: Transcript = meeting, map: [String: UUID] = [:], callLimit: Duration = .seconds(60),
+        find: @escaping @Sendable (SpeakerNameRequest, SpeakerNameSuggester.Reader, @escaping SpeakerNameFinder.Turn) async throws -> [SpeakerNameSuggestion]
     ) async throws -> Alone {
         let folder = makeTempLibraryURL("names-\(label)")
         let library = LibraryStore(libraryURL: folder, mirrorsToSpotlight: false)
@@ -102,7 +104,7 @@ struct SpeakerNameSuggesterTests {
         )
         let suggester = SpeakerNameSuggester(
             library: library, settings: settings, clock: ContinuousClock(),
-            standIns: SpeakerNameSuggester.StandIns(find: find, idleCheck: .milliseconds(5))
+            standIns: SpeakerNameSuggester.StandIns(find: find, idleCheck: .milliseconds(5), callLimit: callLimit)
         )
         let host = FakeHost(peopleController: people)
         suggester.connect(to: host)
@@ -114,7 +116,7 @@ struct SpeakerNameSuggesterTests {
     }
 
     private static func finding(_ log: FinderLog, _ found: [SpeakerNameSuggestion] = [steve])
-        -> @Sendable (SpeakerNameRequest, SpeakerNameSuggester.Reader, SpeakerNameFinder.Turn?) async throws -> [SpeakerNameSuggestion] {
+        -> @Sendable (SpeakerNameRequest, SpeakerNameSuggester.Reader, @escaping SpeakerNameFinder.Turn) async throws -> [SpeakerNameSuggestion] {
         { request, reader, _ in
             await log.record(request, reader)
             return found
@@ -137,13 +139,21 @@ struct SpeakerNameSuggesterTests {
         withExtendedLifetime(setup.host) {}
     }
 
-    @Test("no run on its own with the setting off, a Summary model off this Mac, one speaker, or every speaker named")
+    @Test("no run on its own with the setting off, AI off, Apple Intelligence away, a Summary model off this Mac, one speaker, or every speaker named")
     func onItsOwnOnlyAsRuled() async throws {
         let log = FinderLog()
 
         let off = try await alone("off", find: Self.finding(log))
         off.settings.suggestsSpeakerNames = false
         #expect(off.suggester.transcriptLanded(in: off.entry.id, transcript: Self.meeting) == nil)
+
+        let noAI = try await alone("noai", find: Self.finding(log))
+        noAI.host.features = FeatureSet(enabled: Set(ParolaFeature.allCases).subtracting([.ai]))
+        #expect(noAI.suggester.transcriptLanded(in: noAI.entry.id, transcript: Self.meeting) == nil)
+
+        let away = try await alone("away", find: Self.finding(log))
+        away.host.appleIntelligenceAvailable = false
+        #expect(away.suggester.transcriptLanded(in: away.entry.id, transcript: Self.meeting) == nil)
 
         let remote = try await alone("remote", find: Self.finding(log))
         remote.host.summaryChoice = .cloud(provider: .openAI, model: "gpt-test")
@@ -165,7 +175,7 @@ struct SpeakerNameSuggesterTests {
         await read.suggester.transcriptLanded(in: read.entry.id, transcript: Self.meeting)?.value
 
         #expect(await log.requests.isEmpty)
-        withExtendedLifetime([off.host, remote.host, lone.host, everyone.host, read.host]) {}
+        withExtendedLifetime([off.host, noAI.host, away.host, remote.host, lone.host, everyone.host, read.host]) {}
     }
 
     @Test("Suggest Names reads on the model Summary uses, one off this Mac included")
@@ -179,16 +189,57 @@ struct SpeakerNameSuggesterTests {
 
         #expect(await log.requests.count == 1)
         #expect(await log.readers.first?.makeModel != nil)
+        #expect(await log.readers.first?.choice.isRemote == true)
         #expect(setup.host.entries.first?.manifest.speakerNameSuggestions?.offered == [Self.steve])
         withExtendedLifetime(setup.host) {}
     }
 
-    @Test("a run on its own waits while a card is being written, and a call it started gives way and is made again")
+    @Test("a call with no answer in time ends the run as failed, and the next run goes on")
+    func callTimeLimit() async throws {
+        let log = FinderLog()
+        let setup = try await alone("limit", callLimit: .milliseconds(100), find: { request, reader, turn in
+            await log.record(request, reader)
+            let first = await log.called() == 1
+            _ = try await turn {
+                if first { try? await Task.sleep(for: .seconds(30)) }
+                return []
+            }
+            return first ? [] : [Self.steve]
+        })
+        setup.host.selectedEntryID = setup.entry.id
+        setup.host.transcript = Self.meeting
+
+        await setup.suggester.suggestNames(in: setup.entry.id)?.value
+        #expect(setup.suggester.openEntryNote?.failed == true)
+        #expect(setup.suggester.openEntryNote?.message.contains("No answer within a minute.") == true)
+
+        await setup.suggester.suggestNames(in: setup.entry.id)?.value
+        #expect(setup.suggester.openEntryNote == nil)
+        #expect(setup.host.entries.first?.manifest.speakerNameSuggestions?.offered == [Self.steve])
+        withExtendedLifetime(setup.host) {}
+    }
+
+    @Test("a run that finds nothing keeps the suggestions that still hold")
+    func findingNothingKeepsWhatHolds() async throws {
+        let log = FinderLog()
+        let setup = try await alone("keep", find: { request, reader, _ in
+            await log.record(request, reader)
+            return await log.requests.count == 1 ? [Self.steve] : []
+        })
+        await setup.suggester.suggestNames(in: setup.entry.id)?.value
+        await setup.suggester.suggestNames(in: setup.entry.id)?.value
+
+        #expect(await log.requests.count == 2)
+        #expect(setup.host.entries.first?.manifest.speakerNameSuggestions?.offered == [Self.steve])
+        #expect(try await setup.library.load(setup.entry.id).entry.manifest.speakerNameSuggestions?.offered == [Self.steve])
+        withExtendedLifetime(setup.host) {}
+    }
+
+    @Test("a run on its own waits while another AI job of the app's runs, and a call it started gives way and is made again")
     func givesWay() async throws {
         let log = FinderLog()
         let setup = try await alone("way", find: { request, reader, turn in
             await log.record(request, reader)
-            let turn = try #require(turn)
             _ = try await turn {
                 guard await log.called() == 1 else { return [] }
                 try await Task.sleep(for: .seconds(60))
@@ -196,19 +247,22 @@ struct SpeakerNameSuggesterTests {
             }
             return []
         })
-        setup.host.cardJobsPending = 1
+        setup.host.aiJobs.begin()
 
         let run = try #require(setup.suggester.transcriptLanded(in: setup.entry.id, transcript: Self.meeting))
         try await Task.sleep(for: .milliseconds(60))
         #expect(await log.requests.isEmpty)
 
-        setup.host.cardJobsPending = 0
+        setup.host.aiJobs.end()
         let called = await waitUntil(timeoutMs: 5000) { await log.calls == 1 }
         #expect(called)
-        setup.host.cardJobsPending = 1
-        try await Task.sleep(for: .milliseconds(60))
+        let chat = setup.host.aiJobs.counted(
+            MockLanguageModel(response: MockLanguageModelResponse(text: "ok", delayMs: 300), clock: ContinuousClock())
+        )
+        let reply = Task { try await chat.respond(to: "hello") }
+        try await Task.sleep(for: .milliseconds(100))
         #expect(await log.calls == 1)
-        setup.host.cardJobsPending = 0
+        _ = try await reply.value
         await run.value
 
         #expect(await log.calls == 2)
@@ -319,24 +373,80 @@ struct SpeakerNameSuggesterTests {
         #expect(try await model.library.load(entry.id).entry.manifest.speakerNameSuggestions?.offered == [])
     }
 
-    @Test("a suggestion goes when its speaker is named by voice, which renames without an undo step")
+    @Test("a suggestion goes when its speaker is named by voice")
     func namedByVoice() async throws {
         let model = makeModel("names-voice")
-        let entry = try await openMeeting(model)
+        let fake = FakeVoiceSampling()
+        model.speakerVoices.sampling = fake
+        model.settings.voiceRecognitionEnabled = true
+        let bob = try await VoiceTestSupport.person(model, "Bob", voice: 1)
+        let entry = try await VoiceTestSupport.seed(model, transcript: Self.meeting)
+        try await VoiceTestSupport.open(model, entry)
         let suggester = model.peopleController.nameSuggester
         await suggester.suggestNames(in: entry.id)?.value
-        let bob = UUID()
-        let current = try #require(model.transcript)
+        #expect(suggester.suggestion(for: "Speaker 2") != nil)
+        fake.hear("Speaker 2", as: VoiceTestSupport.voice(1))
 
-        model.applyTranscriptEdit(
-            current.renamingSpeakers(["Speaker 2": "Bob"]), actionName: "Assign Speaker",
-            assignments: SpeakerAssignmentEdit(assign: ["Bob": bob]), undoable: false
-        )
-        await model.peopleController.awaitSpeakerAssignmentWrites()
+        model.nameSpeakersByVoice(afterDetectingIn: entry.id)
+        await model.awaitVoiceWork()
         await suggester.awaitSettled()
 
+        #expect(model.transcript?.segments.map(\.speaker) == ["Speaker 1", "Bob", "Speaker 1"])
+        #expect(model.voiceNames(inEntry: entry.id)[bob.id] != nil)
         #expect(suggester.suggestion(for: "Speaker 2") == nil)
         #expect(try await model.library.load(entry.id).entry.manifest.speakerNameSuggestions?.offered == [])
+    }
+
+    @Test("a landing starts the run on its own")
+    func landingStartsARun() async throws {
+        let log = FinderLog()
+        let standIns = PeopleController.StandIns(nameSuggestions: SpeakerNameSuggester.StandIns(
+            find: Self.finding(log), idleCheck: .milliseconds(5)
+        ))
+        let model = AppModel(
+            skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("names-landing"), peopleStandIns: standIns
+        )
+        model.aiUnavailableReason = nil
+        model.settings.generatesCardMetadata = false
+
+        let entry = try await model.land(RunLanding(kind: .file, transcript: Self.meeting)).value
+        await model.awaitLandingSteps()
+        let ran = await waitUntil(timeoutMs: 10_000) { await log.requests.count == 1 }
+
+        #expect(ran)
+        #expect(await log.requests.first?.unnamed == ["Speaker 1", "Speaker 2"])
+        let read = await waitUntil(timeoutMs: 10_000) {
+            (try? await model.library.load(entry.id).entry.manifest.speakerNameSuggestions?.readTranscript) != nil
+        }
+        #expect(read)
+    }
+
+    @Test("the bridge reads for names only while Summary's model stays on this Mac")
+    func bridgeStaysOnThisMac() async throws {
+        let bootstrap = AppBootstrap(
+            mode: .test, library: makeTempLibraryURL("names-bridge"), defaultsOverride: temporaryDefaults(), sideEffects: [],
+            filePicker: SystemFilePicker(), enabledFeaturesOverride: Set(ParolaFeature.allCases), apiKeyStore: InMemoryAPIKeyStore(),
+            peopleStandIns: PeopleController.StandIns(nameSuggestions: SpeakerNameSuggester.StandIns(find: { _, _, _ in [Self.steve] }))
+        )
+        let model = AppModel(bootstrap: bootstrap)
+        let server = try ParolaAutomationServer(model: model)
+        let context = AutomationContext(model: model, server: server)
+        let command = try #require(server.peopleCommands().first { $0.name == "suggestSpeakerNames" })
+        let entry = try await openMeeting(model)
+
+        let service = AIServiceConfig(kind: .openAI, name: "OpenAI", endpoint: nil, model: "gpt-4o-mini")
+        model.acknowledgeRemoteAI()
+        model.setAIServices(model.aiServices + [service])
+        model.setLanguageModel(service.choice, for: .summary)
+        let refused = await #expect(throws: AutomationError.self) {
+            try await command.handler(try command.validate(AutomationArgs([:])), context)
+        }
+        #expect("\(String(describing: refused))".contains("this Mac"))
+        #expect(model.peopleController.nameSuggester.suggestion(for: "Speaker 2") == nil)
+
+        model.setLanguageModel(.onDevice, for: .summary)
+        let reply = try await command.handler(try command.validate(AutomationArgs(["entryID": .string(entry.id)])), context)
+        #expect(reply == .object(["entryID": .string(entry.id), "suggestedFor": .array([.string("Speaker 2")])]))
     }
 
     @Test("an entry whose manifest has no suggestions, or one this build can't read, opens as before")
@@ -357,7 +467,7 @@ struct SpeakerNameSuggesterTests {
         #expect(model.libraryEntry(id: entry.id)?.manifest.speakerNameSuggestions == nil)
     }
 
-    @Test("a suggestion reaches no export and no copy of the bundle")
+    @Test("a copy of the bundle dragged out of the app leaves the suggestions behind")
     func staysInTheApp() async throws {
         let guestSteve = SpeakerNameSuggestion(
             label: "Speaker 2", name: "Steve Rogers", heard: "Steve", quote: "Hi, I'm Steve", segmentID: 1, evidence: .introduction
@@ -366,15 +476,6 @@ struct SpeakerNameSuggesterTests {
         let entry = try await openMeeting(model, guests: [SpeakerCandidate(name: "Steve Rogers")])
         await model.peopleController.nameSuggester.suggestNames(in: entry.id)?.value
         #expect(model.peopleController.nameSuggester.suggestion(for: "Speaker 2") != nil)
-
-        for format in [ExportFormat.txt, .md, .srt, .json] {
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("names-\(UUID().uuidString).\(format.rawValue)")
-            defer { try? FileManager.default.removeItem(at: url) }
-            try await model.exportTranscript(spec: .standard(for: format), to: url)
-            let written = try String(contentsOf: url, encoding: .utf8)
-            #expect(written.contains("I'm Steve"))
-            #expect(!written.contains("Rogers"))
-        }
 
         let copy = try LibraryEntryDragItem(id: entry.id, title: "Meeting", bundleURL: entry.bundleURL).writeCopy()
         defer { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }

@@ -474,21 +474,23 @@ struct ChatPane: View {
             await keeping?.value
             var started = false
             do {
-                for try await event in session.stream(text, id: question.id) {
-                    guard !Task.isCancelled, entryID == model.selectedEntryID else { return }
-                    switch event {
-                    case .delta(let delta):
-                        if !started {
-                            started = true
-                            isSending = false
+                try await model.aiJobs.counting {
+                    for try await event in session.stream(text, id: question.id) {
+                        guard !Task.isCancelled, entryID == model.selectedEntryID else { return }
+                        switch event {
+                        case .delta(let delta):
+                            if !started {
+                                started = true
+                                isSending = false
+                            }
+                            liveReply.append(delta, replyID: liveID)
+                        case .completed:
+                            liveTurn = nil
+                            let updated = await session.history
+                            displayedHistory = updated
+                            liveReply.end(ifHolding: liveID)
+                            model.recordChat(history: updated, for: entryID)
                         }
-                        liveReply.append(delta, replyID: liveID)
-                    case .completed:
-                        liveTurn = nil
-                        let updated = await session.history
-                        displayedHistory = updated
-                        liveReply.end(ifHolding: liveID)
-                        model.recordChat(history: updated, for: entryID)
                     }
                 }
             } catch {

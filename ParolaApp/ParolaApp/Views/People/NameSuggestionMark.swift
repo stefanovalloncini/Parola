@@ -45,7 +45,7 @@ struct NameSuggestionMark: View {
             MenuActionItem(id: "useName", title: Text("Use"), symbol: "checkmark", leaf: "\(leafPrefix).UseSuggestedName") {
                 Task { await suggester.use(suggestion) }
             },
-            MenuActionItem(id: "dismissName", title: Text("Dismiss"), symbol: "xmark", leaf: "\(leafPrefix).DismissSuggestedName") {
+            MenuActionItem(id: "dismissName", title: Text("NameSuggestion.Dismiss"), symbol: "xmark", leaf: "\(leafPrefix).DismissSuggestedName") {
                 suggester.dismiss(suggestion)
             },
         ]

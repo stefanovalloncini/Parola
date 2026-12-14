@@ -28,7 +28,30 @@ final class AIJobRegistry {
         keys.values.contains(Key(entryID: entryID, kind: kind))
     }
 
-    var isIdle: Bool { keys.isEmpty }
+    /// Model work outside the keyed runs: cards, chat replies, and every call of a model `makeLanguageModel(for:)` built.
+    @ObservationIgnored private var unkeyed = 0
+
+    /// No AI job of the app's own is running or waiting its turn.
+    var isIdle: Bool { keys.isEmpty && unkeyed == 0 }
+
+    func begin() {
+        unkeyed += 1
+    }
+
+    func end() {
+        unkeyed = max(0, unkeyed - 1)
+    }
+
+    func counting<T>(_ work: () async throws -> T) async rethrows -> T {
+        begin()
+        defer { end() }
+        return try await work()
+    }
+
+    /// The same model, with each of its calls counted here while it runs.
+    nonisolated func counted(_ model: any LanguageModel) -> any LanguageModel {
+        CountedLanguageModel(base: model, registry: self)
+    }
 
     /// Runs `work` unless the kind already runs for the entry; `land`/`fail` get the owner at the end, a cancelled run neither.
     @discardableResult
@@ -99,5 +122,41 @@ final class AIJobRegistry {
         keys[id] = nil
         runs[id] = nil
         cancels[id] = nil
+    }
+}
+
+/// A model whose calls the registry counts, so a job that gives way to the app's other AI work sees them.
+private struct CountedLanguageModel: LanguageModel {
+    let base: any LanguageModel
+    let registry: AIJobRegistry
+
+    func respond(history: [ChatTurn]) async throws -> String {
+        await registry.begin()
+        do {
+            let reply = try await base.respond(history: history)
+            await registry.end()
+            return reply
+        } catch {
+            await registry.end()
+            throw error
+        }
+    }
+
+    func stream(history: [ChatTurn]) -> AsyncThrowingStream<String, Error> {
+        let base = base
+        let registry = registry
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                await registry.begin()
+                do {
+                    for try await chunk in base.stream(history: history) { continuation.yield(chunk) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+                await registry.end()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
 }

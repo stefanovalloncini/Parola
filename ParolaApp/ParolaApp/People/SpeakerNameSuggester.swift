@@ -15,31 +15,36 @@ protocol SpeakerNameSuggesterHost: AnyObject {
     var meetingMeLabel: String { get }
     // MARK: - AI
     var features: FeatureSet { get }
-    var aiUnavailableReason: String? { get }
+    var aiJobs: AIJobRegistry { get }
     func isAIAvailable(for task: LanguageModelTask) -> Bool
     func resolvedLanguageModelChoice(for task: LanguageModelTask) -> LanguageModelProviderChoice
     func tokenBudget(for task: LanguageModelTask) -> TokenBudget
-    func summaryModelMaker(for task: LanguageModelTask) -> (@Sendable (String?) async throws -> any LanguageModel)?
-    // MARK: - The app's other AI work
-    var cardJobsPending: Int { get }
-    var aiJobs: AIJobRegistry { get }
-    var autoTranslation: AutoTranslationQueue { get }
+    func makeLanguageModel(
+        choice: LanguageModelProviderChoice, task: LanguageModelTask, instructions: String?, keyStore: (any APIKeyStore)?
+    ) async throws -> any LanguageModel
 }
 
 extension AppModel: SpeakerNameSuggesterHost {}
+
+/// A model call that gave no answer within the run's limit.
+struct SpeakerNameNoAnswer: LocalizedError {
+    var errorDescription: String? { String(localized: "No answer within a minute.") }
+}
 
 /// Names the conversation gives away for unnamed speakers: offered under each, applied only when the person presses Use.
 @MainActor
 @Observable
 final class SpeakerNameSuggester {
-    /// What a test puts in place of the finder and of the wait between looks at the app's other AI work.
+    /// What a test puts in place of the finder, the wait between looks at the app's other AI work, and a call's limit.
     struct StandIns {
-        var find: (@Sendable (SpeakerNameRequest, Reader, SpeakerNameFinder.Turn?) async throws -> [SpeakerNameSuggestion])?
+        var find: (@Sendable (SpeakerNameRequest, Reader, @escaping SpeakerNameFinder.Turn) async throws -> [SpeakerNameSuggestion])?
         var idleCheck: Duration = .milliseconds(500)
+        var callLimit: Duration = .seconds(60)
     }
 
-    /// The model a run reads with: Summary's, with its window.
+    /// The model a run reads with: Summary's, as it was when the run started, with its window.
     struct Reader: Sendable {
+        let choice: LanguageModelProviderChoice
         let budget: TokenBudget
         let features: FeatureSet
         let makeModel: (@Sendable (String?) async throws -> any LanguageModel)?
@@ -55,6 +60,8 @@ final class SpeakerNameSuggester {
     /// The entries a run is reading now.
     private(set) var reading: Set<LibraryEntry.ID> = []
     private(set) var note: Note?
+    /// The open entry's suggestions that hold, by label, as the last settle found them.
+    private(set) var shown: (entryID: LibraryEntry.ID, byLabel: [String: SpeakerNameSuggestion])?
 
     @ObservationIgnored private var onItsOwn: [LibraryEntry.ID: (serial: Int, task: Task<Void, Never>)] = [:]
     @ObservationIgnored private var onItsOwnTail: Task<Void, Never>?
@@ -87,14 +94,10 @@ final class SpeakerNameSuggester {
 
     // MARK: - What the People list shows
 
-    /// The suggestion for a speaker of the open entry, while it still holds on the transcript as it is now.
+    /// The suggestion shown for a speaker of the open entry.
     func suggestion(for label: String) -> SpeakerNameSuggestion? {
-        guard let host, let entryID = host.selectedEntryID, let entry = host.libraryEntry(id: entryID),
-              let suggestion = entry.manifest.speakerNameSuggestions?.offered.first(where: { $0.label == label }),
-              let transcript = host.transcript
-        else { return nil }
-        let unnamed = Self.unnamed(in: transcript, map: entry.speakerAssignments, meLabel: host.meetingMeLabel)
-        return SpeakerNameCheck.holds(suggestion, in: transcript, unnamed: unnamed) ? suggestion : nil
+        guard let host, let shown, shown.entryID == host.selectedEntryID else { return nil }
+        return shown.byLabel[label]
     }
 
     var isReadingOpenEntry: Bool {
@@ -109,24 +112,36 @@ final class SpeakerNameSuggester {
 
     /// Suggest Names is offered for the open entry while a speaker in it has no name and the Summary model can answer.
     var canSuggestForOpenEntry: Bool {
-        guard let host, let entryID = host.selectedEntryID, let transcript = host.transcript, !reading.contains(entryID),
+        guard let host, let entryID = host.selectedEntryID, !reading.contains(entryID),
               host.features.isEnabled(.ai), host.isAIAvailable(for: .summary) else { return false }
-        let map = host.libraryEntry(id: entryID)?.speakerAssignments ?? [:]
-        return !Self.unnamed(in: transcript, map: map, meLabel: host.meetingMeLabel).isEmpty
+        let people = host.peopleController
+        return !Self.unnamed(labels: people.transcriptSpeakers, map: people.speakerAssignments, meLabel: host.meetingMeLabel).isEmpty
     }
 
     /// The speakers that may take a name: the ones detection labelled that nobody named, never your own side of a meeting.
-    nonisolated static func unnamed(in transcript: Transcript, map: [String: UUID], meLabel: String) -> Set<String> {
-        Set(transcript.uniqueSpeakers.filter {
+    nonisolated static func unnamed(labels: [String], map: [String: UUID], meLabel: String) -> Set<String> {
+        Set(labels.filter {
             AppModel.isDetectedSpeakerLabel($0) && map[$0] == nil && $0 != meLabel && $0 != AppModel.meLabel()
         })
+    }
+
+    nonisolated static func unnamed(in transcript: Transcript, map: [String: UUID], meLabel: String) -> Set<String> {
+        unnamed(labels: transcript.uniqueSpeakers, map: map, meLabel: meLabel)
+    }
+
+    /// The open entry's suggestion for a label, checked against the transcript as it is this moment.
+    private func holding(for label: String, host: any SpeakerNameSuggesterHost) -> SpeakerNameSuggestion? {
+        guard let entryID = host.selectedEntryID, let entry = host.libraryEntry(id: entryID), let transcript = host.transcript,
+              let suggestion = entry.manifest.speakerNameSuggestions?.offered.first(where: { $0.label == label }) else { return nil }
+        let unnamed = Self.unnamed(in: transcript, map: entry.speakerAssignments, meLabel: host.meetingMeLabel)
+        return SpeakerNameCheck.holds(suggestion, in: transcript, unnamed: unnamed) ? suggestion : nil
     }
 
     // MARK: - Answering a suggestion
 
     /// Names the speaker as the suggestion says, through the same path as a name picked by hand, Undo included.
     func use(_ suggestion: SpeakerNameSuggestion) async {
-        guard let host, let entryID = host.selectedEntryID, self.suggestion(for: suggestion.label) == suggestion else { return }
+        guard let host, let entryID = host.selectedEntryID, holding(for: suggestion.label, host: host) == suggestion else { return }
         let people = host.peopleController
         let guests = host.libraryEntry(id: entryID)?.speakerCandidates ?? []
         if let guest = SpeakerNameCheck.guest(for: suggestion, in: guests) {
@@ -147,6 +162,10 @@ final class SpeakerNameSuggester {
     func dismiss(_ suggestion: SpeakerNameSuggestion) -> Task<Void, Never>? {
         guard let host, let entryID = host.selectedEntryID else { return nil }
         setAside[entryID]?.removeAll { $0.label == suggestion.label }
+        if var byLabel = shown?.byLabel, shown?.entryID == entryID {
+            byLabel[suggestion.label] = nil
+            shown = (entryID, byLabel)
+        }
         return edit(entryID) { kept in
             kept.offered.removeAll { $0.label == suggestion.label }
             guard !kept.isDismissed(label: suggestion.label, name: suggestion.name) else { return }
@@ -174,11 +193,12 @@ final class SpeakerNameSuggester {
     private func settle() {
         guard let host else { return }
         if let note, note.entryID != host.selectedEntryID { self.note = nil }
-        guard let entryID = host.selectedEntryID, let transcript = host.transcript,
-              let entry = host.libraryEntry(id: entryID) else { return }
+        guard let entryID = host.selectedEntryID, let transcript = host.transcript, let entry = host.libraryEntry(id: entryID) else {
+            if shown != nil { shown = nil }
+            return
+        }
         let kept = entry.manifest.speakerNameSuggestions ?? SpeakerNameSuggestions()
         let aside = setAside[entryID] ?? []
-        guard !kept.offered.isEmpty || !aside.isEmpty else { return }
         let unnamed = Self.unnamed(in: transcript, map: entry.speakerAssignments, meLabel: host.meetingMeLabel)
         let standing = kept.offered.filter { SpeakerNameCheck.holds($0, in: transcript, unnamed: unnamed) }
         let gone = kept.offered.filter { !standing.contains($0) }
@@ -188,9 +208,11 @@ final class SpeakerNameSuggester {
             && !(standing + back).contains(where: { $0.label == suggestion.label || $0.name == suggestion.name }) {
             back.append(suggestion)
         }
+        let offered = standing + back
+        let byLabel = Dictionary(offered.map { ($0.label, $0) }, uniquingKeysWith: { first, _ in first })
+        if shown?.entryID != entryID || shown?.byLabel != byLabel { shown = (entryID, byLabel) }
         guard !gone.isEmpty || !back.isEmpty else { return }
         setAside[entryID] = aside.filter { !back.contains($0) } + gone
-        let offered = standing + back
         edit(entryID) { $0.offered = offered }
     }
 
@@ -246,6 +268,12 @@ final class SpeakerNameSuggester {
         askedRuns[entryID]?.task.cancel()
     }
 
+    /// Whether Summary's model stays on this Mac, the only model a run on its own or the bridge may read with.
+    func summaryModelStaysOnThisMac() -> Bool {
+        guard let host else { return false }
+        return !host.resolvedLanguageModelChoice(for: .summary).isRemote
+    }
+
     private func mayRunOnItsOwn(host: any SpeakerNameSuggesterHost) -> Bool {
         settings.suggestsSpeakerNames && host.features.isEnabled(.ai) && host.isAIAvailable(for: .summary)
             && !host.resolvedLanguageModelChoice(for: .summary).isRemote
@@ -274,17 +302,32 @@ final class SpeakerNameSuggester {
             if asked { note = Note(entryID: entryID, message: String(localized: "Every speaker has a name."), failed: false) }
             return
         }
-        let reader = Reader(
-            budget: host.tokenBudget(for: .summary), features: host.features, makeModel: host.summaryModelMaker(for: .summary)
-        )
         let request = SpeakerNameRequest(
             transcript: source.transcript, unnamed: source.unnamed, guests: source.guests, dismissed: source.kept.dismissed
         )
-        await read(request, with: reader, turn: asked ? nil : givingWayTurn(), in: entryID, asked: asked)
+        await read(request, with: reader(host: host), turn: asked ? limitedTurn() : givingWayTurn(), in: entryID, asked: asked)
+    }
+
+    /// Summary's model as it is now, built without counting its calls as the app's other AI work.
+    private func reader(host: any SpeakerNameSuggesterHost) -> Reader {
+        let choice = host.resolvedLanguageModelChoice(for: .summary)
+        var makeModel: (@Sendable (String?) async throws -> any LanguageModel)?
+        if choice != .onDevice {
+            makeModel = { [weak self] instructions in
+                guard let self else { throw CancellationError() }
+                return try await self.summaryModel(choice, instructions: instructions)
+            }
+        }
+        return Reader(choice: choice, budget: host.tokenBudget(for: .summary), features: host.features, makeModel: makeModel)
+    }
+
+    private func summaryModel(_ choice: LanguageModelProviderChoice, instructions: String?) async throws -> any LanguageModel {
+        guard let host else { throw CancellationError() }
+        return try await host.makeLanguageModel(choice: choice, task: .summary, instructions: instructions, keyStore: nil)
     }
 
     private func read(
-        _ request: SpeakerNameRequest, with reader: Reader, turn: SpeakerNameFinder.Turn?, in entryID: LibraryEntry.ID,
+        _ request: SpeakerNameRequest, with reader: Reader, turn: @escaping SpeakerNameFinder.Turn, in entryID: LibraryEntry.ID,
         asked: Bool
     ) async {
         reading.insert(entryID)
@@ -308,7 +351,7 @@ final class SpeakerNameSuggester {
     }
 
     private func find(
-        _ request: SpeakerNameRequest, with reader: Reader, turn: SpeakerNameFinder.Turn?
+        _ request: SpeakerNameRequest, with reader: Reader, turn: @escaping SpeakerNameFinder.Turn
     ) async throws -> [SpeakerNameSuggestion] {
         if let find = standIns.find { return try await find(request, reader, turn) }
         let finder = reader.makeModel.map { SpeakerNameFinder(budget: reader.budget, features: reader.features, makeModel: $0) }
@@ -316,16 +359,17 @@ final class SpeakerNameSuggester {
         return try await finder.suggestions(for: request, turn: turn)
     }
 
-    /// What the run found, as the entry stands now: a suggestion whose speaker was named meanwhile, or whose line moved, is not kept.
+    /// What the run found joins what the entry keeps, both checked against the entry as it stands now.
     private func land(
         _ found: [SpeakerNameSuggestion], in entryID: LibraryEntry.ID, read transcript: Transcript, asked: Bool
     ) async {
         guard let host, let now = await source(of: entryID, host: host), !Task.isCancelled else { return }
-        let offered = found.filter {
-            SpeakerNameCheck.holds($0, in: now.transcript, unnamed: now.unnamed) && !now.kept.isDismissed(label: $0.label, name: $0.name)
+        let holds = { (suggestion: SpeakerNameSuggestion) in
+            SpeakerNameCheck.holds(suggestion, in: now.transcript, unnamed: now.unnamed)
+                && !now.kept.isDismissed(label: suggestion.label, name: suggestion.name)
         }
+        let offered = SpeakerNameCheck.merged(now.kept.offered.filter(holds), with: found.filter(holds), in: now.transcript)
         let key = SpeakerNameSuggestions.key(of: transcript)
-        setAside[entryID] = nil
         if asked, offered.isEmpty {
             note = Note(entryID: entryID, message: String(localized: "No names found in the conversation."), failed: false)
         }
@@ -333,6 +377,7 @@ final class SpeakerNameSuggester {
             kept.offered = offered
             kept.readTranscript = key
         }.value
+        if entryID == host.selectedEntryID { settle() }
     }
 
     private func source(of entryID: LibraryEntry.ID, host: any SpeakerNameSuggesterHost) async -> Source? {
@@ -352,9 +397,15 @@ final class SpeakerNameSuggester {
         )
     }
 
-    // MARK: - Giving way
+    // MARK: - Calls
 
-    /// A run on its own calls the model only while the app's other AI work is idle; a call they interrupt is made again.
+    private func limitedTurn() -> SpeakerNameFinder.Turn {
+        { [weak self] call in
+            guard let self else { throw CancellationError() }
+            return try await self.limited(call)
+        }
+    }
+
     private func givingWayTurn() -> SpeakerNameFinder.Turn {
         { [weak self] call in
             guard let self else { throw CancellationError() }
@@ -362,12 +413,29 @@ final class SpeakerNameSuggester {
         }
     }
 
+    /// A call that gives no answer within the limit ends the run as failed; one that ignores its cancellation is left behind.
+    private func limited(_ call: @escaping @Sendable () async throws -> [SpeakerNameClaim]) async throws -> [SpeakerNameClaim] {
+        let outcome = await AsyncTimeout.run(standIns.callLimit, clock: clock) { () -> Result<[SpeakerNameClaim], any Error> in
+            do {
+                return .success(try await call())
+            } catch {
+                return .failure(error)
+            }
+        }
+        guard let outcome else { throw SpeakerNameNoAnswer() }
+        return try outcome.get()
+    }
+
+    /// A run on its own calls the model only while the app's other AI work is idle; a call they interrupt is made again.
     private func givingWay(_ call: @escaping @Sendable () async throws -> [SpeakerNameClaim]) async throws -> [SpeakerNameClaim] {
         while true {
             await untilOthersIdle()
             try Task.checkCancellation()
             let answer = try await withThrowingTaskGroup(of: [SpeakerNameClaim]?.self) { group in
-                group.addTask { try await call() }
+                group.addTask { [weak self] in
+                    guard let self else { throw CancellationError() }
+                    return try await self.limited(call)
+                }
                 group.addTask { [weak self] in
                     await self?.untilOthersBusy()
                     return nil
@@ -379,11 +447,10 @@ final class SpeakerNameSuggester {
         }
     }
 
+    /// Every AI job of the app's own goes through the AI job registry; a Suggest Names run counts too.
     private var othersBusy: Bool {
         guard let host else { return false }
-        let translation = host.autoTranslation
-        let translatesWithAI = translation.current?.engine == .ai || translation.pending.contains { $0.engine == .ai }
-        return !askedRuns.isEmpty || host.cardJobsPending > 0 || !host.aiJobs.isIdle || translatesWithAI
+        return !askedRuns.isEmpty || !host.aiJobs.isIdle
     }
 
     private func untilOthersIdle() async {

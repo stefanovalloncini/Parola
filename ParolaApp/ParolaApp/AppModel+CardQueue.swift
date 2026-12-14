@@ -32,6 +32,7 @@ extension AppModel {
         let timeout = cardMetadataTimeout
         let clock = clock
         cardJobsPending += 1
+        aiJobs.begin()
         beginCardMetadataRun(for: id)
         let job = Task { [weak self] in
             await previous?.value
@@ -50,6 +51,7 @@ extension AppModel {
                 self.cardRetryIDs.append(id)
             }
             self.cardJobsPending -= 1
+            self.aiJobs.end()
             if self.cardJobsPending == 0 { self.scheduleCardRetries() }
         }
         cardMetadataTail = job
