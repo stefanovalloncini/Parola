@@ -60,6 +60,13 @@ struct AskAIItems: View {
                 Button { runInInspector(.actionItems, model.extractActionItems) } label: { Label("Find Action Items", systemImage: "checklist") }
                     .disabled(!model.isAIAvailable(for: .prompts))
                     .axLeaf("Toolbar.Transcript.MenuItem.ActionItems")
+                Button {
+                    runInInspector(.people) { model.peopleController.nameSuggester.suggestNamesForOpenEntry() }
+                } label: {
+                    Label("Suggest Names", systemImage: NameSuggestionMark.symbol)
+                }
+                .disabled(!model.peopleController.nameSuggester.canSuggestForOpenEntry)
+                .axLeaf("Toolbar.Transcript.MenuItem.SuggestNames")
                 builtInButtons(Self.find)
             }
             Section("Reshape") {

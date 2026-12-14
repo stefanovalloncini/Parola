@@ -119,6 +119,7 @@ struct OverviewSections: View {
             }
             if !model.peopleController.transcriptSpeakers.isEmpty {
                 OverviewPeople()
+                    .id(InspectorAnchor.people)
             }
             LabelsSection()
         }

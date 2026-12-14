@@ -44,6 +44,7 @@ enum InspectorVisibility {
 enum InspectorAnchor: Hashable {
     case chapters
     case actionItems
+    case people
 }
 
 extension AppModel {

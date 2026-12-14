@@ -535,6 +535,7 @@ extension AppModel {
         case .always:
             applyAutostartSummary(to: entry.id, transcript: landing.transcript)
         }
+        if policy.card { peopleController.nameSuggester.transcriptLanded(in: entry.id, transcript: landing.transcript) }
         // Delivery sends the AI title, so only a send waits for the card.
         let targets = landing.watchedOptions?.sendTargets
         guard policy.autoSend, delivery.canAutoSend(to: targets) else { return }

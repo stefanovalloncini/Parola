@@ -647,6 +647,7 @@ final class ParolaAutomationServer {
             "automationConsent": Self.automationConsentState(model.automationConsent),
             "people": Self.peopleState(model),
             "speakerAssignments": Self.speakerAssignmentsState(model),
+            "speakerNameSuggestions": Self.nameSuggestionsState(model),
             "personFilter": model.personFilter.map { .string($0.uuidString) } ?? .null,
             "showMostUsedPeople": .bool(model.settings.showMostUsedPeople),
             "openEntriesInNewWindow": .bool(model.settings.openEntriesInNewWindow),

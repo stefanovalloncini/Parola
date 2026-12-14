@@ -20,6 +20,13 @@ struct PeoplePane: View {
                     Toggle("", isOn: $settings.showMostUsedPeople).labelsHidden()
                         .axLeaf("People.Toggle.ShowInSidebar")
                 }
+                if model.aiEnabled {
+                    SettingRow("Suggest names from the conversation",
+                               description: "When a speaker says their name, or someone calls them by it, Parola offers that name under the speaker once a transcription finishes. This runs only while the Summary model stays on this Mac, and nobody is named until you choose Use.") {
+                        Toggle("", isOn: $settings.suggestsSpeakerNames).labelsHidden()
+                            .axLeaf("People.Toggle.SuggestNames")
+                    }
+                }
             }
 
             VoiceRecognitionSection()

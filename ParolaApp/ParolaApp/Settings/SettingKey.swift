@@ -139,6 +139,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case readAloudRate
     case showMostUsedPeople
     case voiceRecognitionEnabled
+    case suggestSpeakerNames
 
     // MARK: - Transcription Defaults
     case selectedModel
@@ -449,6 +450,7 @@ extension SettingKey {
         }
         case .showMostUsedPeople: .bool(true, .pane(.people)) { $0.settings.showMostUsedPeople = try $1.settingBool() }
         case .voiceRecognitionEnabled: .bool(false, .pane(.people)) { $0.settings.voiceRecognitionEnabled = try $1.settingBool() }
+        case .suggestSpeakerNames: .bool(true, .pane(.people)) { $0.settings.suggestsSpeakerNames = try $1.settingBool() }
 
         case .selectedModel: .owner(.pane(.transcriptionDefaults)) { model, value in
             model.settings.selectedModel = try value.settingString()

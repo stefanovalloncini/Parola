@@ -19,7 +19,7 @@ struct InspectorPeopleActionsTests {
         return model
     }
 
-    @Test("the People menu holds Rename Speakers… and Manage People…, and each opens its sheet")
+    @Test("the People menu holds Suggest Names, Rename Speakers… and Manage People…, and the last two open their sheets")
     func peopleMenuOpensBothSheets() {
         let model = makeModel()
         let hosted = HostedWindow(VStack(alignment: .leading) { PeopleActions() }.environment(model), width: 320, height: 200)
@@ -27,7 +27,7 @@ struct InspectorPeopleActionsTests {
         let names = HostedAccessibility.elements(in: hosted.host)
             .filter { $0.identifier?.hasPrefix("Inspector.Button.") == true }
             .compactMap(\.name)
-        #expect(names == ["Rename Speakers…", "Manage People…"])
+        #expect(names == ["Suggest Names", "Rename Speakers…", "Manage People…"])
 
         #expect(HostedAccessibility.press(endingWith: "Inspector.Button.RenameSpeakers", in: hosted.host))
         #expect(model.showingSpeakersSheet)

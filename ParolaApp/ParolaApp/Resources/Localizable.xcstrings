@@ -38104,6 +38104,238 @@
         }
       }
     },
+    "Might be %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vielleicht %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podría ser %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peut-être %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potrebbe essere %@"
+          }
+        }
+      }
+    },
+    "“%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ »"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”"
+          }
+        }
+      }
+    },
+    "Suggest Names": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen vorschlagen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugerir nombres"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggérer des noms"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggerisci nomi"
+          }
+        }
+      }
+    },
+    "Suggest names from the conversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen aus dem Gespräch vorschlagen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugerir nombres a partir de la conversación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggérer des noms d'après la conversation"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggerisci i nomi dalla conversazione"
+          }
+        }
+      }
+    },
+    "When a speaker says their name, or someone calls them by it, Parola offers that name under the speaker once a transcription finishes. This runs only while the Summary model stays on this Mac, and nobody is named until you choose Use.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn ein Sprecher seinen Namen sagt oder jemand ihn damit anspricht, schlägt Parola diesen Namen nach der Transkription unter dem Sprecher vor. Das geschieht nur, solange das Modell für die Zusammenfassung auf diesem Mac bleibt, und niemand bekommt einen Namen, bis du Verwenden wählst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando un hablante dice su nombre, o alguien le llama por él, Parola propone ese nombre bajo el hablante al terminar la transcripción. Solo ocurre mientras el modelo del resumen se queda en este Mac, y nadie recibe un nombre hasta que eliges Usar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand un intervenant dit son nom, ou que quelqu'un l'appelle par ce nom, Parola propose ce nom sous l'intervenant une fois la transcription terminée. Cela ne se fait que tant que le modèle du résumé reste sur ce Mac, et personne ne reçoit de nom avant que vous choisissiez Utiliser."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando uno speaker dice il proprio nome, o qualcuno lo chiama per nome, Parola propone quel nome sotto lo speaker a trascrizione finita. Succede solo finché il modello del riassunto resta su questo Mac, e nessuno riceve un nome finché non scegli Usa."
+          }
+        }
+      }
+    },
+    "Looking for names…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen werden gesucht …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando nombres…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche des noms…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerco i nomi…"
+          }
+        }
+      }
+    },
+    "No names found in the conversation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Gespräch wurden keine Namen gefunden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontraron nombres en la conversación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun nom trouvé dans la conversation."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun nome trovato nella conversazione."
+          }
+        }
+      }
+    },
+    "Parola couldn't suggest names. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte keine Namen vorschlagen. %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no pudo sugerir nombres. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu suggérer de noms. %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a suggerire i nomi. %@"
+          }
+        }
+      }
+    },
     "Every speaker has a name.": {
       "extractionState": "manual",
       "localizations": {

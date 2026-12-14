@@ -41,6 +41,33 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "suggestSpeakerNames",
+                area: .transcript,
+                summary: "Reads an entry for the names its unnamed speakers give away, on the Summary model, and waits for it. The names stay in the app until someone presses Use; the reply says which speakers got a suggestion. Replies {entryID, suggestedFor}.",
+                kind: .async,
+                args: [
+                    .init(name: "entryID", kind: .string(), required: false, summary: "The entry's id, from listEntries; the open entry when left out"),
+                ],
+                handler: { args, ctx in
+                    try ctx.require(.ai)
+                    let suggester = ctx.model.peopleController.nameSuggester
+                    let entryID: LibraryEntry.ID? = args.contains("entryID") ? try args.string("entryID") : ctx.model.selectedEntryID
+                    guard let entryID else { throw AutomationError.precondition("no entry is open") }
+                    guard ctx.model.libraryEntry(id: entryID) != nil else {
+                        throw AutomationError.notFound(kind: "entry", id: entryID)
+                    }
+                    guard let run = suggester.suggestNames(in: entryID) else {
+                        throw AutomationError.precondition("names are already being suggested for this entry")
+                    }
+                    await run.value
+                    return .object([
+                        "entryID": .string(entryID),
+                        "suggestedFor": Self.suggestedForState(ctx.model.libraryEntry(id: entryID)),
+                    ])
+                }
+            ),
+
+            AutomationCommand(
                 name: "listPeople",
                 area: .library,
                 summary: "The people directory: id, name, usageCount and colorIndex, most used first.",
@@ -90,6 +117,18 @@ extension ParolaAutomationServer {
 
     static func peopleState(_ model: AppModel) -> AutomationValue {
         .array(model.peopleController.peopleByUse.map { personState($0, usageCount: model.peopleController.usageCount(of: $0)) })
+    }
+
+    /// The labels an entry holds a name suggestion for. The names stay out: a guess is not for other tools to read as fact.
+    static func suggestedForState(_ entry: LibraryEntry?) -> AutomationValue {
+        .array((entry?.manifest.speakerNameSuggestions?.offered ?? []).map { .string($0.label) })
+    }
+
+    /// The open entry's speakers with a name suggestion showing, and whether a run is reading it.
+    static func nameSuggestionsState(_ model: AppModel) -> AutomationValue {
+        let suggester = model.peopleController.nameSuggester
+        let showing = model.peopleController.transcriptSpeakers.filter { suggester.suggestion(for: $0) != nil }
+        return .object(["suggestedFor": .array(showing.map { .string($0) }), "reading": .bool(suggester.isReadingOpenEntry)])
     }
 
     /// The open entry's map, as label → person id.

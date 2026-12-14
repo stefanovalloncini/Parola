@@ -28,6 +28,8 @@ final class AIJobRegistry {
         keys.values.contains(Key(entryID: entryID, kind: kind))
     }
 
+    var isIdle: Bool { keys.isEmpty }
+
     /// Runs `work` unless the kind already runs for the entry; `land`/`fail` get the owner at the end, a cancelled run neither.
     @discardableResult
     func start<Output: Sendable>(

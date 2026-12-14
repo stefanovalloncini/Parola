@@ -223,6 +223,7 @@ final class UserSettings {
         self.liveCaptionsSourceRaw = CaptionSource(setting: defaults.string(.liveCaptionsSource)).setting
         self.showMostUsedPeople = defaults.bool(.showMostUsedPeople)
         self.voiceRecognitionEnabled = defaults.bool(.voiceRecognitionEnabled)
+        self.suggestsSpeakerNames = defaults.bool(.suggestSpeakerNames)
         self.openEntriesInNewWindow = defaults.bool(.openEntriesInNewWindow)
         self.libraryGroupsByDate = defaults.bool(.libraryGroupsByDate)
         self.librarySortOrder = LibrarySortOrder(rawValue: defaults.string(.librarySortOrder)) ?? .newest
@@ -292,6 +293,10 @@ final class UserSettings {
             defaults.set(voiceRecognitionEnabled, for: .voiceRecognitionEnabled)
             report(.voiceRecognitionEnabled)
         }
+    }
+    /// Governs only the run on its own after a transcript lands; Suggest Names always works.
+    var suggestsSpeakerNames: Bool = SettingKey.suggestSpeakerNames.defaultBool {
+        didSet { defaults.set(suggestsSpeakerNames, for: .suggestSpeakerNames) }
     }
 
     // MARK: - Read Aloud

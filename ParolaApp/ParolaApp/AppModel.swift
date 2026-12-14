@@ -2608,7 +2608,7 @@ final class AppModel {
         self.recoveryOwner = RecoveryOwner(
             directory: library.libraryURL.appendingPathComponent("recovery/owners", isDirectory: true)
         )
-        self.peopleController = PeopleController.make(for: bootstrap, library: library, playback: playback)
+        self.peopleController = PeopleController.make(for: bootstrap, library: library, playback: playback, settings: settings)
         self.speakerVoices = SpeakerVoiceRecognition(directory: Self.speakerVoicesDirectory(bootstrap))
         let folders = LibraryFolderStore(libraryURL: library.libraryURL)
         self.folderStore = folders
@@ -2635,6 +2635,7 @@ final class AppModel {
         delivery.connect(to: self)
         ruleLists.connect(to: self)
         peopleController.connect(to: self)
+        peopleController.nameSuggester.connect(to: self)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.

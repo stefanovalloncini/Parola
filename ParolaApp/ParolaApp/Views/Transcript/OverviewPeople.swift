@@ -14,6 +14,7 @@ struct OverviewPeople: View {
                 ForEach(speakerRows, id: \.label) { row in
                     SpeakerPersonRow(label: row.label, segmentCount: row.count, firstLine: firstLines[row.label], markSide: markSide)
                 }
+                NameSuggestionStatus()
             }
         } actions: {
             PeopleActions()
@@ -77,11 +78,39 @@ enum SpeakerFirstLine {
     }
 }
 
-/// The People ⋯ menu: the two sheets that rename labels and look after the directory.
+/// A run reading the open entry for names, or what the last one asked for came to.
+private struct NameSuggestionStatus: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let suggester = model.peopleController.nameSuggester
+        if suggester.isReadingOpenEntry {
+            OverviewProgressRow(text: "Looking for names…", leaf: "Inspector.Button.StopSuggestingNames") {
+                suggester.stopReadingOpenEntry()
+            }
+        } else if let note = suggester.openEntryNote {
+            Label {
+                Text(verbatim: note.message)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: note.failed ? "exclamationmark.triangle.fill" : NameSuggestionMark.symbol)
+            }
+            .font(DS.Font.secondary)
+            .foregroundStyle(note.failed ? DS.Color.dangerText : DS.Color.secondaryText)
+        }
+    }
+}
+
+/// The People ⋯ menu: names from the conversation, and the two sheets that rename labels and look after the directory.
 struct PeopleActions: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        Button { model.peopleController.nameSuggester.suggestNamesForOpenEntry() } label: {
+            Label("Suggest Names", systemImage: NameSuggestionMark.symbol)
+        }
+        .disabled(!model.peopleController.nameSuggester.canSuggestForOpenEntry)
+        .axLeaf("Inspector.Button.SuggestNames")
         Button { model.showingSpeakersSheet = true } label: { Label("Rename Speakers…", systemImage: "pencil") }
             .axLeaf("Inspector.Button.RenameSpeakers")
         Button { model.peopleController.showingPeopleSheet = true } label: { Label("Manage People…", systemImage: DS.Symbol.people) }
@@ -127,6 +156,10 @@ struct SpeakerPersonRow: View {
             speakerLine
             if let voiceNamed {
                 VoiceNameMark(person: voiceNamed, leafPrefix: "Inspector.Button")
+                    .padding(.leading, markSide + DS.Spacing.small)
+                    .padding(.bottom, DS.Spacing.tight)
+            } else if state == .unassigned, let suggestion = model.peopleController.nameSuggester.suggestion(for: label) {
+                NameSuggestionMark(suggestion: suggestion, leafPrefix: "Inspector.Button")
                     .padding(.leading, markSide + DS.Spacing.small)
                     .padding(.bottom, DS.Spacing.tight)
             }

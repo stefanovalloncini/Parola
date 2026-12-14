@@ -52,7 +52,7 @@ struct SettingsTableTests {
         "snippets", "dictationCorrectionsEnabled", "learnsFromFixes", "wordRules", "correctionRules", "learnedWordsRejected",
         "translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules",
         "readAloudVoices", "readAloudRate",
-        "showMostUsedPeople", "voiceRecognitionEnabled",
+        "showMostUsedPeople", "voiceRecognitionEnabled", "suggestSpeakerNames",
         "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
         "wordTimestamps", "removeHesitations", "joinSentences", "removeRepeatedLines", "removeLeadingDashes", "maximumSegmentLength", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
         "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates", "cloudTranscriptionService",
@@ -131,7 +131,7 @@ struct SettingsTableTests {
         .words: ["dictationCorrectionsEnabled", "learnsFromFixes", "wordRules", "correctionRules", "learnedWordsRejected", "findReplaceRules"],
         .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules"],
         .readAloud: ["readAloudVoices", "readAloudRate"],
-        .people: ["showMostUsedPeople", "voiceRecognitionEnabled"],
+        .people: ["showMostUsedPeople", "voiceRecognitionEnabled", "suggestSpeakerNames"],
         .transcriptionDefaults: [
             "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
             "wordTimestamps", "removeHesitations", "joinSentences", "removeRepeatedLines", "removeLeadingDashes", "maximumSegmentLength", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
@@ -195,7 +195,7 @@ struct SettingsTableTests {
         "transcriptDisplayMode", "transcriptTextSizeStep", "generateCardMetadata", "showAITitles", "showAISummaries",
         "customTitlePrompt", "customSummaryPrompt", "appAccentColor",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "introductionComplete", "autostartSummary",
-        "translationSideBySide", "remoteAIAcknowledged", "showMostUsedPeople", "voiceRecognitionEnabled",
+        "translationSideBySide", "remoteAIAcknowledged", "showMostUsedPeople", "voiceRecognitionEnabled", "suggestSpeakerNames",
         "openEntriesInNewWindow", "playSoundWhenFinished", "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode",
         "duplicateImportPolicy", "severalFilesPolicy", "libraryGroupsByDate", "librarySortOrder", "libraryLayout", "recordingStopAction",
         "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "meetingLiveTranscript", "liveTextModel",
@@ -227,8 +227,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 196)
-        #expect(expected.count == 184)
+        #expect(Self.tableKeys.count == 197)
+        #expect(expected.count == 185)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -339,6 +339,7 @@ struct SettingsTableTests {
             "readAloudRate": .double(1),
             "showMostUsedPeople": .bool(true),
             "voiceRecognitionEnabled": .bool(false),
+            "suggestSpeakerNames": .bool(true),
             "selectedLanguageRaw": .string(""),
             "expectedSpeakersRaw": .int(0),
             "pausePlayerOnAppHidden": .bool(false),

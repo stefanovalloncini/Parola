@@ -92,6 +92,7 @@ final class PeopleController {
     struct StandIns {
         var personRenameCascadeHook: (@MainActor () async -> Void)?
         var speakerAssignmentWriteHook: (@MainActor () async -> Void)?
+        var nameSuggestions = SpeakerNameSuggester.StandIns()
     }
 
     var showingPeopleSheet: Bool = false {
@@ -127,6 +128,7 @@ final class PeopleController {
     @ObservationIgnored private weak var host: (any PeopleHost)?
 
     @ObservationIgnored let peopleStore: PeopleStore
+    @ObservationIgnored let nameSuggester: SpeakerNameSuggester
     private let library: LibraryStore
     private let filePicker: FilePicker
     private let playback: TranscriptPlayback
@@ -135,9 +137,10 @@ final class PeopleController {
 
     init(
         peopleStore: PeopleStore, library: LibraryStore, filePicker: FilePicker, playback: TranscriptPlayback,
-        standIns: StandIns = StandIns()
+        nameSuggester: SpeakerNameSuggester, standIns: StandIns = StandIns()
     ) {
         self.peopleStore = peopleStore
+        self.nameSuggester = nameSuggester
         self.library = library
         self.filePicker = filePicker
         self.playback = playback
@@ -145,15 +148,21 @@ final class PeopleController {
         self.speakerAssignmentWriteHook = standIns.speakerAssignmentWriteHook
     }
 
-    static func make(for bootstrap: AppBootstrap, library: LibraryStore, playback: TranscriptPlayback) -> PeopleController {
-        PeopleController(
+    static func make(
+        for bootstrap: AppBootstrap, library: LibraryStore, playback: TranscriptPlayback, settings: UserSettings
+    ) -> PeopleController {
+        let standIns = bootstrap.peopleStandIns ?? StandIns()
+        return PeopleController(
             // A --library override (tests, sandbox) must keep people suggestions out of the real store too.
             peopleStore: PeopleStore(
                 storageURL: bootstrap.library.map { $0.appendingPathComponent("People.json") }
                     ?? PeopleStore.defaultStorageURL
             ),
             library: library, filePicker: bootstrap.filePicker, playback: playback,
-            standIns: bootstrap.peopleStandIns ?? StandIns()
+            nameSuggester: SpeakerNameSuggester(
+                library: library, settings: settings, clock: bootstrap.clock, standIns: standIns.nameSuggestions
+            ),
+            standIns: standIns
         )
     }
 
@@ -165,9 +174,11 @@ final class PeopleController {
     func openTranscriptChanged(_ transcript: Transcript?) {
         let speakers = transcript?.uniqueSpeakers ?? []
         if speakers != transcriptSpeakers { transcriptSpeakers = speakers }
+        nameSuggester.openEntryChanged()
     }
 
     func libraryEntriesChanged(_ libraryEntries: [LibraryEntry]) {
+        nameSuggester.openEntryChanged()
         let counts = Self.personUsageCounts(in: libraryEntries)
         if counts != personUsageCounts { personUsageCounts = counts }
         let transcripts = Self.personTranscriptCounts(in: libraryEntries)
@@ -351,8 +362,11 @@ extension PeopleController {
         guard let host else { return }
         let personName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !personName.isEmpty else { return }
+        let entryID = host.selectedEntryID
         let person = await peopleStore.recordUsage(name: personName, email: email)
         await refreshPeople()
+        // The label belongs to the entry that was open when the name was given, not to one opened during the wait.
+        guard host.selectedEntryID == entryID else { return }
         applyAssignment(label: label, to: person, host: host)
         await awaitSpeakerAssignmentWrites()
     }

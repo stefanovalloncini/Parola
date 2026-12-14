@@ -242,7 +242,7 @@ struct AIPaneActionsTests {
         let stillOn = needModel.filter(\.isEnabled).compactMap(\.name)
         #expect(words.contains(reason))
         #expect(settings?.isEnabled == true, "no Open AI Settings… in \(names)")
-        #expect(needModel.count == offeredBuiltIns.count + 4, "\(names)")
+        #expect(needModel.count == offeredBuiltIns.count + 5, "\(names)")
         #expect(stillOn.isEmpty, "on with no model to run them: \(stillOn)")
     }
 
@@ -320,7 +320,7 @@ struct AIPaneActionsTests {
         let names = askAIItems(in: hosted).compactMap(\.name)
         hosted.close()
         let expected = [
-            "Generate Chapters", "Find Action Items", "Highlight key points", "Extract questions", "Extract statistics", "Identify emotions",
+            "Generate Chapters", "Find Action Items", "Suggest Names", "Highlight key points", "Extract questions", "Extract statistics", "Identify emotions",
             "Bullet points", "Split into paragraphs", "Generate FAQ", "Create a mind map", "YouTube Chapters",
             "Cleanup", "Professional tone", "Concise", "Casual", "Paraphrase",
             "Translate to English", "Translate to Italian",

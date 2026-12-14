@@ -70,7 +70,8 @@ struct PeopleControllerTests {
         let library = LibraryStore(libraryURL: folder, mirrorsToSpotlight: false)
         let controller = PeopleController(
             peopleStore: PeopleStore(storageURL: folder.appendingPathComponent("People.json")),
-            library: library, filePicker: TestFilePicker(), playback: playback
+            library: library, filePicker: TestFilePicker(), playback: playback,
+            nameSuggester: SpeakerNameSuggester(library: library, settings: UserSettings(defaults: temporaryDefaults()), clock: ContinuousClock())
         )
         return (controller, library)
     }
