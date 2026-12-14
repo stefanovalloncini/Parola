@@ -401,27 +401,33 @@ struct MarkerLabelRows: View {
                     Button { model.moveMarkerLabel(at: index, by: -1) } label: { Image(systemName: "arrow.up") }
                         .disabled(index == 0)
                         .help("Move Up")
-                        .accessibilityLabel("Move Up")
+                        .accessibilityLabel(String(localized: "Move \(name(at: index)) Up"))
                         .axLeaf("\(pane).Button.MarkerLabelUp.\(index)")
                     Button { model.moveMarkerLabel(at: index, by: 1) } label: { Image(systemName: "arrow.down") }
                         .disabled(index == model.settings.markerLabels.count - 1)
                         .help("Move Down")
-                        .accessibilityLabel("Move Down")
+                        .accessibilityLabel(String(localized: "Move \(name(at: index)) Down"))
                         .axLeaf("\(pane).Button.MarkerLabelDown.\(index)")
                     Button { model.removeMarkerLabel(at: index) } label: { Image(systemName: "minus.circle") }
                         .help("Remove")
-                        .accessibilityLabel("Remove")
+                        .accessibilityLabel(String(localized: "Remove \(name(at: index))"))
                         .axLeaf("\(pane).Button.MarkerLabelRemove.\(index)")
                 }
                 .buttonStyle(.borderless)
             } label: {
-                TextField("Label", text: text(at: index), prompt: Text("Label"))
+                TextField(String(localized: "Label \(index + 1)"), text: text(at: index), prompt: Text("Label"))
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 220)
                     .axLeaf("\(pane).TextField.MarkerLabel.\(index)")
             }
         }
+    }
+
+    private func name(at index: Int) -> String {
+        let typed = model.settings.markerLabels.indices.contains(index)
+            ? model.settings.markerLabels[index].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        return typed.isEmpty ? String(localized: "Label \(index + 1)") : typed
     }
 
     private func text(at index: Int) -> Binding<String> {

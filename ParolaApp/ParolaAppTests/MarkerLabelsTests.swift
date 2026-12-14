@@ -217,6 +217,24 @@ struct MarkerLabelsTests {
         #expect(opened.isEmpty)
     }
 
+    // MARK: - Settings rows
+
+    @Test("each marker label row says which label its field and buttons act on, so three rows do not read alike")
+    func rowsNameTheirLabels() {
+        let model = makeModel("marker-label-rows")
+        model.settings.markerLabels = ["Decision", "Question", " "]
+        let hosted = HostedWindow(Form { MarkerLabelRows(pane: "Pane") }.formStyle(.grouped).environment(model), width: 700, height: 600)
+        defer { hosted.close() }
+        let elements = HostedAccessibility.elements(in: hosted.host)
+        func name(_ identifier: String) -> String? { elements.first { $0.identifier?.hasSuffix(identifier) == true }?.name }
+
+        #expect(name("Button.MarkerLabelRemove.0") == "Remove Decision")
+        #expect(name("Button.MarkerLabelRemove.2") == "Remove Label 3")
+        #expect(name("Button.MarkerLabelUp.1") == "Move Question Up")
+        #expect(name("Button.MarkerLabelDown.0") == "Move Decision Down")
+        #expect(name("TextField.MarkerLabel.1") == "Label 2")
+    }
+
     // MARK: - Feedback
 
     @Test("a new marker is said to VoiceOver as Marker, with its label after it when it has one")
