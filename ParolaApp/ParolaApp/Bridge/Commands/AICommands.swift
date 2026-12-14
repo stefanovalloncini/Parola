@@ -12,14 +12,13 @@ extension ParolaAutomationServer {
                 args: [
                     .init(name: "services", kind: .any, required: true, summary: "Array of AI service rows"),
                 ],
+                asksFirst: { args, model in Self.reachingServiceHost(in: args, model: model).map { .service($0) } },
                 handler: { args, ctx in
                     try ctx.require(.ai)
                     guard case .array(let raw)? = args.rawValue("services") else {
                         throw AutomationError.invalidArgs(field: "services", reason: "must be an array of services")
                     }
-                    let objects = raw.map { $0.jsonObject }
-                    guard let data = try? JSONSerialization.data(withJSONObject: objects),
-                          let decoded = try? JSONDecoder().decode([AIServiceConfig].self, from: data) else {
+                    guard let decoded = Self.decodeServices(raw) else {
                         throw AutomationError.invalidArgs(field: "services", reason: "could not decode the given services")
                     }
                     if ctx.model.mode != .test, raw.contains(where: { Self.carriesAPIKey($0) }) {
@@ -92,6 +91,29 @@ extension ParolaAutomationServer {
                 }
             ),
         ]
+    }
+
+    private static func decodeServices(_ raw: [AutomationValue]) -> [AIServiceConfig]? {
+        guard let data = try? JSONSerialization.data(withJSONObject: raw.map { $0.jsonObject }) else { return nil }
+        return try? JSONDecoder().decode([AIServiceConfig].self, from: data)
+    }
+
+    /// Where audio or text would go that did not go there before: a remote service added, or one that exists given another kind, endpoint or transcription model.
+    private static func reachingServiceHost(in args: AutomationArgs, model: AppModel) -> String? {
+        guard case .array(let raw)? = args.rawValue("services"), let rows = decodeServices(raw) else { return nil }
+        let current = Dictionary(model.aiServices.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return rows.first { row in
+            guard row.choice.isRemote else { return false }
+            guard let before = current[row.id] else { return true }
+            return before.kind != row.kind
+                || before.endpoint != row.endpoint
+                || (before.transcriptionModel ?? "") != (row.transcriptionModel ?? "")
+        }.map { row in
+            switch row.kind {
+            case .custom, .ollama: row.endpoint?.host() ?? row.name
+            case .openAI, .anthropic, .groq, .cerebras: row.kind.displayName
+            }
+        }
     }
 
     static let noticeRequired = AutomationError.precondition(

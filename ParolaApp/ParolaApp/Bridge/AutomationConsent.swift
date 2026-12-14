@@ -16,6 +16,8 @@ final class AutomationConsent {
         case audio
         case captions
         case file(String)
+        /// The host an AI service would send audio or transcripts to.
+        case service(String)
         /// Asked before any request, by a program that waits for the answer first.
         case ahead
 
@@ -24,6 +26,7 @@ final class AutomationConsent {
             case .audio: "audio"
             case .captions: "captions"
             case .file: "file"
+            case .service: "service"
             case .ahead: "ahead"
             }
         }

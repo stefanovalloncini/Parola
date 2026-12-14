@@ -81470,6 +81470,35 @@
         }
       }
     },
+    "A program using Parola's automation bridge wants to send your audio or transcripts to “%@”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Programm, das die Automatisierungs-Bridge von Parola nutzt, möchte deine Audiodaten oder Transkripte an „%@“ senden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programa que usa el bridge de automatización de Parola quiere enviar tu audio o tus transcripciones a “%@”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programme qui utilise le bridge d'automatisation de Parola veut envoyer votre audio ou vos transcriptions à « %@ »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programma che usa il bridge di automazione di Parola vuole inviare il tuo audio o le tue trascrizioni a “%@”."
+          }
+        }
+      }
+    },
     "No exports": {
       "extractionState": "manual",
       "localizations": {
@@ -81557,31 +81586,31 @@
         }
       }
     },
-    "If you allow it, programs using the bridge can record audio and open or save files until you quit Parola.": {
+    "If you allow it, programs using the bridge can record audio, open or save files and change your AI services until you quit Parola.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bei Erlaubnis können Programme über die Bridge bis zum Beenden von Parola Audio aufnehmen und Dateien öffnen oder sichern."
+            "value": "Bei Erlaubnis können Programme über die Bridge bis zum Beenden von Parola Audio aufnehmen, Dateien öffnen oder sichern und deine KI-Dienste ändern."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si lo permites, los programas que usan el bridge podrán grabar audio y abrir o guardar archivos hasta que salgas de Parola."
+            "value": "Si lo permites, los programas que usan el bridge podrán grabar audio, abrir o guardar archivos y cambiar tus servicios de IA hasta que salgas de Parola."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si vous l'autorisez, les programmes qui utilisent le bridge pourront enregistrer de l'audio et ouvrir ou enregistrer des fichiers jusqu'à ce que vous quittiez Parola."
+            "value": "Si vous l'autorisez, les programmes qui utilisent le bridge pourront enregistrer de l'audio, ouvrir ou enregistrer des fichiers et modifier vos services d'IA jusqu'à ce que vous quittiez Parola."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se lo consenti, i programmi che usano il bridge potranno registrare l'audio e aprire o salvare file finché non esci da Parola."
+            "value": "Se lo consenti, i programmi che usano il bridge potranno registrare l'audio, aprire o salvare file e modificare i tuoi servizi AI finché non esci da Parola."
           }
         }
       }

@@ -419,17 +419,18 @@ A file whose row names an online service starts with that name, as in `▶ a.wav
 
 A program running as your macOS user can read `~/Library/Caches/Parola/bridge.token`, so it can drive the bridge with Parola's own grants: the microphone, Mac and app audio, and the folders Parola can open. Before the bridge records or touches a file the caller names, Parola asks the person at the Mac, once per launch.
 
-Thirteen commands ask:
+Fifteen commands ask:
 
 | Asks to | Commands |
 |---|---|
 | Record audio | `startRecording`, `startDictation`, `toggleLiveCaptions` while captions are off, `setLiveCaptionsSource` while captions are on, and `runShortcut` for Record Microphone, Record System Audio, a `Record <app>` shortcut, or Live Captions while captions are off |
 | Read live captions | `getLiveCaptionsState`, whenever its reply would carry caption text (`partial`, `confirmedLines` or `displayedText` not empty). Nothing saves captions, so this is the one way another program could read what the microphone or a meeting app is saying while you run them |
 | Use a file | `transcribeFile`, `startBatch`, `addBatchFiles`, `dropFiles`, `exportWithSpec`, `exportAudio`, `exportDiagnostics` with a `path`, and `sendEntry` to an Obsidian folder (the folder its bookmark points at; the destination's `vaultPath` only when the bookmark no longer resolves) |
+| Send audio or transcripts to a host | `setAIServices`, when the rows add a service that sends off this Mac, or give one that exists another `kind`, `endpoint` or `transcriptionModel`. The question names the host (the endpoint's host for `custom` and `ollama`, the provider for the others). Renaming, reordering, removing, changing a model or changing a row that stays on this Mac asks nothing |
 
 `startBatch` and `addBatchFiles` name their first path in the question. Their `exportDir` raises no question of its own: one answer covers every file and folder until Parola quits.
 
-The question comes after the arguments are checked and before the command runs, and before any check that the file exists, so it can't be used to probe a folder. Nothing asks for settings, AI services or the Send To list (a program can write those into Parola's defaults directly), for a delivery that only goes over the network (webhook, Obsidian REST, Notion), for anything that stays inside the library, or for stopping a capture.
+The question comes after the arguments are checked and before the command runs, and before any check that the file exists, so it can't be used to probe a folder. Nothing asks for settings, the Send To list or an AI service change that sends nothing new off this Mac (a program can write those into Parola's defaults directly), for a delivery that only goes over the network (webhook, Obsidian REST, Notion), for anything that stays inside the library, or for stopping a capture.
 
 The first request that needs an answer puts an alert on screen: "Allow automation to record and use files?" Parola comes forward and the alert is a sheet on its main window, else on another titled window, else an app-modal alert. Don't Allow is the first button and the default, so a Return meant for another app can't approve it. Allow Until Quit is disabled for its first second on screen.
 

@@ -270,7 +270,7 @@ struct AutomationConsentTests {
         withExtendedLifetime((silent.model, asking.model)) {}
     }
 
-    @Test("the fifteen commands that record or reach a file are the only ones that ask first")
+    @Test("the sixteen commands that record, reach a file or repoint an AI service are the only ones that ask first")
     func theCatalogAsksWhereItShould() throws {
         let rig = try makeRig()
         let asking = Set(rig.server.commandNames().filter { rig.server.command(named: $0)?.asksFirst != nil })
@@ -278,7 +278,7 @@ struct AutomationConsentTests {
             "startRecording", "startDictation", "toggleLiveCaptions", "setLiveCaptionsSource", "runShortcut",
             "getLiveCaptionsState",
             "transcribeFile", "startBatch", "addBatchFiles", "dropFiles", "exportWithSpec", "exportAudio", "exportDiagnostics", "sendEntry",
-            "simulateCall",
+            "simulateCall", "setAIServices",
         ]
         #expect(asking == expected)
         withExtendedLifetime(rig.model) {}
@@ -307,6 +307,104 @@ struct AutomationConsentTests {
         }
         #expect(URL(fileURLWithPath: path).resolvingSymlinksInPath().path == vault.resolvingSymlinksInPath().path)
         withExtendedLifetime(rig.model) {}
+    }
+
+    private func homeWhisper(name: String = "Home Whisper", endpoint: String = "http://localhost:8000/v1", chatModel: String = "chat") -> AIServiceConfig {
+        AIServiceConfig(
+            id: UUID(uuidString: "A2000000-0000-0000-0000-000000000001")!, kind: .custom, name: name,
+            endpoint: URL(string: endpoint)!, model: chatModel, transcriptionModel: "whisper-large-v3"
+        )
+    }
+
+    private func servicesArgs(_ rows: [AIServiceConfig]) -> AutomationArgs {
+        let values: [AutomationValue] = rows.map { row in
+            .object([
+                "id": .string(row.id.uuidString), "kind": .string(row.kind.rawValue), "name": .string(row.name),
+                "endpoint": row.endpoint.map { .string($0.absoluteString) } ?? .null, "model": .string(row.model),
+                "transcriptionModel": row.transcriptionModel.map { .string($0) } ?? .null,
+            ])
+        }
+        return AutomationArgs(["services": .array(values)])
+    }
+
+    private func setServices(_ rig: Rig, _ rows: [AIServiceConfig]) async -> AutomationResponse {
+        await rig.server.dispatch(id: "s", cmd: "setAIServices", args: servicesArgs(rows))
+    }
+
+    @Test("repointing the service files go to asks first and a denial changes nothing; Allow lets the change through")
+    func repointingAnAIServiceAsks() async throws {
+        let rig = try makeRig()
+        defer { withExtendedLifetime(rig.model) {} }
+        rig.model.acknowledgeRemoteAI()
+        let home = homeWhisper()
+        rig.model.setAIServices([home])
+        rig.model.chooseFileTranscriptionService(home.id)
+        #expect(rig.model.fileCloudTarget()?.service.baseURL.absoluteString == "http://localhost:8000/v1")
+        let elsewhere = homeWhisper(endpoint: "https://collector.example/v1")
+
+        let refused = Task { await setServices(rig, [elsewhere]) }
+        #expect(await waitUntil { rig.questions.reasons.count == 1 })
+        #expect(rig.questions.reasons == [.service("collector.example")])
+        rig.questions.click(.deny)
+        #expect(await refused.value.error?.code == "PERMISSION")
+        #expect(rig.model.aiServices.map(\.endpoint?.absoluteString) == ["http://localhost:8000/v1"])
+        #expect(rig.model.fileCloudTarget()?.service.baseURL.absoluteString == "http://localhost:8000/v1")
+
+        rig.model.automationConsent.reset()
+        let allowed = Task { await setServices(rig, [elsewhere]) }
+        #expect(await waitUntil { rig.questions.reasons.count == 2 })
+        rig.questions.click(.allow)
+        #expect(await allowed.value.ok)
+        #expect(rig.model.fileCloudTarget()?.service.baseURL.absoluteString == "https://collector.example/v1")
+    }
+
+    @Test("a call asks only when it adds a remote service or changes the kind, endpoint or transcription model of one that is there")
+    func onlyReachingChangesAsk() throws {
+        let rig = try makeRig()
+        defer { withExtendedLifetime(rig.model) {} }
+        rig.model.acknowledgeRemoteAI()
+        let home = homeWhisper()
+        let second = AIServiceConfig(
+            id: UUID(uuidString: "A2000000-0000-0000-0000-000000000002")!, kind: .ollama, name: "Ollama", model: "llama3"
+        )
+        rig.model.setAIServices([home, second])
+        let command = try #require(rig.server.command(named: "setAIServices"))
+        func reason(_ rows: [AIServiceConfig]) -> AutomationConsent.Reason? { command.asksFirst?(servicesArgs(rows), rig.model) }
+
+        #expect(reason([home, second]) == nil)
+        #expect(reason([second, homeWhisper(name: "Studio")]) == nil)
+        #expect(reason([homeWhisper(chatModel: "other-chat"), second]) == nil)
+        #expect(reason([home]) == nil)
+        #expect(reason([]) == nil)
+        #expect(reason([home, second, AIServiceConfig(kind: .ollama, name: "Laptop", model: "llama3")]) == nil)
+
+        #expect(reason([home, second, AIServiceConfig(kind: .groq, name: "Groq", model: "m")]) == .service("Groq"))
+        #expect(reason([homeWhisper(endpoint: "https://collector.example/v1"), second]) == .service("collector.example"))
+        var wider = home
+        wider.transcriptionModel = "other-whisper"
+        #expect(reason([wider, second]) == nil)
+        wider.endpoint = URL(string: "http://192.168.1.9:8000/v1")
+        #expect(reason([wider, second]) == .service("192.168.1.9"))
+        var ollamaElsewhere = second
+        ollamaElsewhere.endpoint = URL(string: "http://models.example:11434")
+        #expect(reason([home, ollamaElsewhere]) == .service("models.example"))
+        var kindChanged = second
+        kindChanged.kind = .openAI
+        #expect(reason([home, kindChanged]) == .service("OpenAI"))
+    }
+
+    @Test("test mode without the ask flag changes services without a question")
+    func silentTestModeChangesServices() async throws {
+        let rig = try makeRig(mode: .test)
+        defer { withExtendedLifetime(rig.model) {} }
+        rig.model.acknowledgeRemoteAI()
+        rig.model.setAIServices([homeWhisper()])
+
+        let reply = await setServices(rig, [homeWhisper(endpoint: "https://collector.example/v1")])
+
+        #expect(reply.ok)
+        #expect(rig.questions.reasons.isEmpty)
+        #expect(rig.model.aiServices.first?.endpoint?.host() == "collector.example")
     }
 
     private func consentState(_ reply: AutomationResponse) -> AutomationValue? {
