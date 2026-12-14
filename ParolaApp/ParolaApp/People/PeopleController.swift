@@ -88,10 +88,11 @@ extension AppModel: PeopleHost {}
 @MainActor
 @Observable
 final class PeopleController {
-    /// What a test runs inside the queued work: before a rename's cascade reads the store, and after each speaker-map write.
+    /// What a test runs inside the queued work: before a rename's cascade, after a speaker-map write, after a new person's record.
     struct StandIns {
         var personRenameCascadeHook: (@MainActor () async -> Void)?
         var speakerAssignmentWriteHook: (@MainActor () async -> Void)?
+        var newPersonRecordedHook: (@MainActor () async -> Void)?
         var nameSuggestions = SpeakerNameSuggester.StandIns()
     }
 
@@ -134,6 +135,7 @@ final class PeopleController {
     private let playback: TranscriptPlayback
     private let personRenameCascadeHook: (@MainActor () async -> Void)?
     private let speakerAssignmentWriteHook: (@MainActor () async -> Void)?
+    private let newPersonRecordedHook: (@MainActor () async -> Void)?
 
     init(
         peopleStore: PeopleStore, library: LibraryStore, filePicker: FilePicker, playback: TranscriptPlayback,
@@ -146,6 +148,7 @@ final class PeopleController {
         self.playback = playback
         self.personRenameCascadeHook = standIns.personRenameCascadeHook
         self.speakerAssignmentWriteHook = standIns.speakerAssignmentWriteHook
+        self.newPersonRecordedHook = standIns.newPersonRecordedHook
     }
 
     static func make(
@@ -362,11 +365,12 @@ extension PeopleController {
         guard let host else { return }
         let personName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !personName.isEmpty else { return }
-        let entryID = host.selectedEntryID
+        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let target = NamingTarget(host) { $0.speaker == trimmed }
         let person = await peopleStore.recordUsage(name: personName, email: email)
         await refreshPeople()
-        // The label belongs to the entry that was open when the name was given, not to one opened during the wait.
-        guard host.selectedEntryID == entryID else { return }
+        await newPersonRecordedHook?()
+        guard NamingTarget(host, { $0.speaker == trimmed }) == target else { return }
         applyAssignment(label: label, to: person, host: host)
         await awaitSpeakerAssignmentWrites()
     }
@@ -377,8 +381,11 @@ extension PeopleController {
         guard let host else { return }
         let personName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !personName.isEmpty else { return }
+        let target = NamingTarget(host) { $0.id == id }
         let person = await peopleStore.recordUsage(name: personName)
         await refreshPeople()
+        await newPersonRecordedHook?()
+        guard NamingTarget(host, { $0.id == id }) == target else { return }
         host.applySegmentSpeaker(person.name, toSegmentID: id, recording: person)
         await awaitSpeakerAssignmentWrites()
     }
@@ -867,6 +874,18 @@ extension PeopleController {
         host.exportNotice = ExportNotice(
             message: String(localized: "Every speaker has a name."), failures: [], folder: nil, tone: .info
         )
+    }
+}
+
+/// The entry and the lines a name was given for, checked again after an await so a switch or a re-run leaves it unwritten.
+private struct NamingTarget: Equatable {
+    let entryID: LibraryEntry.ID?
+    let lines: [String]
+
+    @MainActor
+    init(_ host: any PeopleHost, _ named: (TranscriptSegment) -> Bool) {
+        entryID = host.selectedEntryID
+        lines = host.transcript?.segments.filter(named).map { "\($0.id)\u{1F}\($0.text)" } ?? []
     }
 }
 

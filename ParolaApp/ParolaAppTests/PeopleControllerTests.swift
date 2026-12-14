@@ -39,7 +39,12 @@ struct PeopleControllerTests {
             if undoable { undoSteps.append(actionName) }
         }
 
-        func applySegmentSpeaker(_ name: String?, toSegmentID id: TranscriptSegment.ID, recording person: Person?) -> String? { nil }
+        private(set) var segmentSpeakers: [String?] = []
+
+        func applySegmentSpeaker(_ name: String?, toSegmentID id: TranscriptSegment.ID, recording person: Person?) -> String? {
+            segmentSpeakers.append(name)
+            return nil
+        }
 
         func registerUndoStep(actionName: String, target: AnyObject?, _ revert: @escaping @MainActor @Sendable (AppModel) -> Void) {
             undoSteps.append(actionName)
@@ -65,15 +70,87 @@ struct PeopleControllerTests {
         )
     }
 
-    private func makeController(_ label: String, playback: TranscriptPlayback = TranscriptPlayback()) -> (PeopleController, LibraryStore) {
+    private func makeController(
+        _ label: String, playback: TranscriptPlayback = TranscriptPlayback(), standIns: PeopleController.StandIns = .init()
+    ) -> (PeopleController, LibraryStore) {
         let folder = makeTempLibraryURL("people-\(label)")
         let library = LibraryStore(libraryURL: folder, mirrorsToSpotlight: false)
         let controller = PeopleController(
             peopleStore: PeopleStore(storageURL: folder.appendingPathComponent("People.json")),
             library: library, filePicker: TestFilePicker(), playback: playback,
-            nameSuggester: SpeakerNameSuggester(library: library, settings: UserSettings(defaults: temporaryDefaults()), clock: ContinuousClock())
+            nameSuggester: SpeakerNameSuggester(library: library, settings: UserSettings(defaults: temporaryDefaults()), clock: ContinuousClock()),
+            standIns: standIns
         )
         return (controller, library)
+    }
+
+    /// What a test does while a new person is being recorded for a name.
+    @MainActor
+    final class Meanwhile {
+        var change: () -> Void = {}
+    }
+
+    private static func rerun(_ speakers: [String]) -> Transcript {
+        Transcript(
+            segments: speakers.enumerated().map { index, speaker in
+                TranscriptSegment(id: index, start: Double(index * 10), end: Double(index * 10 + 9), text: "again \(index)", speaker: speaker)
+            },
+            language: "en",
+            modelName: "stub"
+        )
+    }
+
+    @Test("a new name for a label is written only if the same entry and the same lines are open once the person is recorded")
+    func newNameForALabelWaitsForItsLines() async throws {
+        let speakers = ["Speaker 1", "Speaker 2", "Speaker 1"]
+        let changes: [(String, @MainActor (FakeHost) -> Void)] = [
+            ("nothing", { _ in }),
+            ("another entry", { host in
+                host.selectedEntryID = "other"
+                host.transcript = Self.transcript(speakers)
+            }),
+            ("a transcript run again", { host in host.transcript = Self.rerun(speakers) }),
+        ]
+        for (name, change) in changes {
+            let meanwhile = Meanwhile()
+            let (controller, _) = makeController("newname-\(name)", standIns: .init(newPersonRecordedHook: { meanwhile.change() }))
+            let host = FakeHost()
+            controller.connect(to: host)
+            host.selectedEntryID = "open"
+            host.transcript = Self.transcript(speakers)
+            meanwhile.change = { change(host) }
+
+            await controller.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Bea")
+
+            let written = host.transcript?.segments.contains { $0.speaker == "Bea" } ?? false
+            #expect(written == (name == "nothing"), "\(name)")
+            #expect(controller.person(named: "Bea") != nil, "\(name)")
+            withExtendedLifetime(host) {}
+        }
+    }
+
+    @Test("a new name for one line is written only if the same entry and the same line are open once the person is recorded")
+    func newNameForALineWaitsForIt() async throws {
+        let speakers = ["Speaker 1", "Speaker 2"]
+        let changes: [(String, @MainActor (FakeHost) -> Void)] = [
+            ("nothing", { _ in }),
+            ("another entry", { host in host.selectedEntryID = "other" }),
+            ("a transcript run again", { host in host.transcript = Self.rerun(speakers) }),
+        ]
+        for (name, change) in changes {
+            let meanwhile = Meanwhile()
+            let (controller, _) = makeController("newline-\(name)", standIns: .init(newPersonRecordedHook: { meanwhile.change() }))
+            let host = FakeHost()
+            controller.connect(to: host)
+            host.selectedEntryID = "open"
+            host.transcript = Self.transcript(speakers)
+            meanwhile.change = { change(host) }
+
+            await controller.assignSegment(1, toNewPersonNamed: "Bea")
+
+            #expect(host.segmentSpeakers == (name == "nothing" ? ["Bea"] : []), "\(name)")
+            withExtendedLifetime(host) {}
+        }
     }
 
     @Test("a rename reaches every entry that names the person, as one undo step on its host")
