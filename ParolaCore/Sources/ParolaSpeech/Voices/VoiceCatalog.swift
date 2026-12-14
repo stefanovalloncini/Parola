@@ -4,6 +4,7 @@ import ParolaCore
 /// One pinned Hugging Face download within a voice pack: the repo at a 40-hex revision, the repo paths to
 /// fetch, and the folder they install into. Repo paths land under `installDirectory/contentSubdirectory`,
 /// where the revision marker sits too; the whole `installDirectory` is what a delete removes.
+/// `supersededInclude` names repo paths an earlier pin installed there that this one no longer reads.
 public struct VoiceDownloadPart: Hashable, Sendable {
     public let repo: String
     public let revision: String
@@ -11,6 +12,7 @@ public struct VoiceDownloadPart: Hashable, Sendable {
     public let installDirectory: String
     public let contentSubdirectory: String
     public let sizeBytes: Int64
+    public let supersededInclude: [String]
 
     public init(
         repo: String,
@@ -18,7 +20,8 @@ public struct VoiceDownloadPart: Hashable, Sendable {
         include: [String],
         installDirectory: String,
         contentSubdirectory: String = "",
-        sizeBytes: Int64
+        sizeBytes: Int64,
+        supersededInclude: [String] = []
     ) {
         self.repo = repo
         self.revision = revision
@@ -26,6 +29,7 @@ public struct VoiceDownloadPart: Hashable, Sendable {
         self.installDirectory = installDirectory
         self.contentSubdirectory = contentSubdirectory
         self.sizeBytes = sizeBytes
+        self.supersededInclude = supersededInclude
     }
 }
 
@@ -178,7 +182,14 @@ public enum VoiceCatalog {
                 "unicode_indexer.json",
             ] + supertonicVoiceNames.map { "voice_styles/\($0).json" },
             installDirectory: "FluidInference/supertonic-3",
-            sizeBytes: 171_659_818
+            sizeBytes: 171_659_818,
+            supersededInclude: [
+                "TextEncoder.mlmodelc/",
+                "DurationPredictor.mlmodelc/",
+                "VectorEstimatorVariants/VectorEstimator_L128_int4.mlmodelc/",
+                "VectorEstimatorVariants/VectorEstimator_L256_int4.mlmodelc/",
+                "VectorEstimatorVariants/VectorEstimator_L512_int4.mlmodelc/",
+            ]
         )
         func option(_ name: String, _ gender: VoiceOption.Gender, isDefault: Bool) -> VoiceOption {
             VoiceOption(

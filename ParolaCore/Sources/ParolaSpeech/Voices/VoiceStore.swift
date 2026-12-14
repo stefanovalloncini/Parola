@@ -202,10 +202,39 @@ public struct VoiceStore: Sendable {
 
     /// Removes what the part's folder holds beyond its include list: files an earlier pin named, or a resumed download left.
     private func removeLeftovers(of part: VoiceDownloadPart, pack: VoicePack) {
+        removeQuietly(Self.leftovers(in: contentURL(of: part), keeping: part.include), of: part, pack: pack)
+    }
+
+    /// Deletes what an earlier pin installed that the catalog's pin no longer reads, in every pack, and nothing else. Each pack
+    /// waits for its own download or delete to finish first. Run at launch off the main actor; a delete that fails is logged
+    /// and tried again at the next launch.
+    public func removeSupersededFiles() async {
+        for pack in VoiceCatalog.packs {
+            for part in pack.parts where !part.supersededInclude.isEmpty {
+                _ = try? await gate.serialized(pack.id) {
+                    removeQuietly(Self.superseded(by: part), of: part, pack: pack)
+                }
+            }
+        }
+    }
+
+    private static func superseded(by part: VoiceDownloadPart) -> [String] {
+        part.supersededInclude.compactMap { entry -> String? in
+            let path = entry.hasSuffix("/") ? String(entry.dropLast()) : entry
+            let read = part.include.contains { current in
+                current == entry || current.hasPrefix(path + "/") || (current.hasSuffix("/") && path.hasPrefix(current))
+            }
+            return read ? nil : path
+        }
+    }
+
+    private func removeQuietly(_ paths: [String], of part: VoiceDownloadPart, pack: VoicePack) {
         let content = contentURL(of: part)
-        for path in Self.leftovers(in: content, keeping: part.include) {
+        for path in paths {
+            let url = content.appendingPathComponent(path)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
             do {
-                try remove(content.appendingPathComponent(path), pack: pack)
+                try FileManager.default.removeItem(at: url)
             } catch {
                 ParolaLog.notice(.readAloud, "an earlier voice file stayed for \(VoicePackToken(pack))", [.error: .error(error)])
             }

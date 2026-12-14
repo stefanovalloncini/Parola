@@ -187,11 +187,13 @@ final class LiveNeuralVoices {
 
     init(modelStore: ModelStore = .shared) {
         let host = host
-        store = VoiceStore(
+        let store = VoiceStore(
             modelStore: modelStore,
             isLicenceAcknowledged: { _ in DefaultsStore.current.bool(forKey: "readAloudSupertonicAcknowledged") },
             evict: { await host.evict($0) }
         )
+        self.store = store
+        Task.detached(priority: .utility) { await store.removeSupersededFiles() }
     }
 
     func installedPacks() -> Set<String> {

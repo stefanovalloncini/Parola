@@ -116,4 +116,77 @@ struct SupertonicMigrationTests {
         }
         #expect(unexpected.isEmpty, Comment(rawValue: unexpected.joined(separator: ", ")))
     }
+
+    private static func write(_ paths: [String], under folder: URL) throws {
+        for path in paths {
+            let file = folder.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: file)
+        }
+    }
+
+    private static func exists(_ path: String, in folder: URL) -> Bool {
+        FileManager.default.fileExists(atPath: folder.appendingPathComponent(path).path)
+    }
+
+    @Test("at launch, only what the earlier pin named and the new one doesn't goes; the new pin's files and unknown files stay")
+    func launchRemovesOnlyEarlierFiles() async throws {
+        let rig = rig()
+        defer { try? FileManager.default.removeItem(at: rig.directory) }
+        try Self.install(Self.earlierPart, at: rig.content)
+        let kept = [
+            "TextEncoder_v2.mlmodelc/weights.bin",
+            "VectorEstimatorVariants/VectorEstimator_v2_L128_int4.mlmodelc/weights.bin",
+            "notes.txt",
+            "VectorEstimatorVariants/mine.bin",
+            "Vocoder.mlmodelc/weights.bin",
+            "tts.json",
+            "voice_styles/F1.json",
+            ".parola-revision",
+        ]
+        try Self.write(Array(kept.prefix(4)), under: rig.content)
+        let outside = rig.store.root.appendingPathComponent("FluidInference/TextEncoder.mlmodelc/weights.bin")
+        try Self.write(["FluidInference/TextEncoder.mlmodelc/weights.bin"], under: rig.store.root)
+
+        await rig.store.removeSupersededFiles()
+
+        let stayed = Self.dropped.filter { Self.exists($0, in: rig.content) }
+        let lost = kept.filter { !Self.exists($0, in: rig.content) }
+        #expect(stayed.isEmpty, Comment(rawValue: stayed.joined(separator: ", ")))
+        #expect(lost.isEmpty, Comment(rawValue: lost.joined(separator: ", ")))
+        #expect(FileManager.default.fileExists(atPath: outside.path))
+
+        await rig.store.removeSupersededFiles()
+        let lostOnSecondRun = kept.filter { !Self.exists($0, in: rig.content) }
+        #expect(lostOnSecondRun.isEmpty, Comment(rawValue: lostOnSecondRun.joined(separator: ", ")))
+    }
+
+    @Test("the launch clean-up waits for a Supertonic download in flight")
+    func launchCleanUpWaitsForDownload() async throws {
+        let started = TestSignal()
+        let release = TestSignal()
+        let rig = rig { part, destination, _ in
+            started.fire()
+            await release.wait("the test to release the download")
+            try Self.install(part, at: destination)
+        }
+        defer { try? FileManager.default.removeItem(at: rig.directory) }
+        try Self.install(Self.earlierPart, at: rig.content)
+
+        let download = GuardedTask { try await rig.store.download(VoiceCatalog.supertonic) }
+        await started.wait("the download to start")
+        let cleanUp = GuardedTask { await rig.store.removeSupersededFiles() }
+        for _ in 0..<50 { await Task.yield() }
+        let presentDuringDownload = Self.dropped.filter { Self.exists($0, in: rig.content) }
+        let cleanUpFinishedEarly = cleanUp.isFinished
+        release.fire()
+        _ = try await download.value("the download")
+        _ = try await cleanUp.value("the clean-up")
+
+        #expect(presentDuringDownload == Self.dropped)
+        #expect(!cleanUpFinishedEarly)
+        let stayed = Self.dropped.filter { Self.exists($0, in: rig.content) }
+        #expect(stayed.isEmpty, Comment(rawValue: stayed.joined(separator: ", ")))
+        #expect(rig.store.isInstalled(VoiceCatalog.supertonic))
+    }
 }
