@@ -439,7 +439,7 @@ struct TipsTests {
         let store: MemoryStore
     }
 
-    private func hostLibrary() async -> HostedLibrary {
+    private func hostLibrary(width: CGFloat = 940) async -> HostedLibrary {
         let store = Self.pastTheFirstDay()
         let moment = Moment(Self.morning)
         let tips = TipCenter(
@@ -459,7 +459,7 @@ struct TipsTests {
         model.route = .transcript
         let host = NSHostingView(rootView: ContentRoutes().environment(model).environment(tips))
         let window = NSWindow(
-            contentRect: NSRect(x: -12_000, y: -12_000, width: 940, height: 760), styleMask: [.borderless], backing: .buffered, defer: false
+            contentRect: NSRect(x: -12_000, y: -12_000, width: width, height: 760), styleMask: [.borderless], backing: .buffered, defer: false
         )
         window.contentView = host
         window.orderFront(nil)
@@ -525,5 +525,43 @@ struct TipsTests {
         search(nil, in: hosted.model)
         let lifted = await pump(hosted, upTo: 20) { hosted.tips.current == .libraryGrid }
         #expect(lifted, "the tip never came once the cover lifted")
+    }
+
+    private func layoutPickerShown(in hosted: HostedLibrary) -> Bool {
+        HostedAccessibility.elements(in: hosted.window.contentView ?? NSView()).contains { $0.identifier?.hasSuffix("Picker.LibraryLayout") == true }
+    }
+
+    private func sortMenuShown(in hosted: HostedLibrary) -> Bool {
+        HostedAccessibility.elements(in: hosted.window.contentView ?? NSView()).contains { $0.identifier?.contains("Menu.Sort") == true }
+    }
+
+    @Test("a wide header shows the layout picker; a narrow one moves Grid into More and shows none")
+    func pickerFoldsAway() async {
+        let wide = await hostLibrary()
+        defer { closeLibrary(wide) }
+        let shown = await pump(wide, upTo: 20) { layoutPickerShown(in: wide) }
+        #expect(shown, "the wide header never showed the picker")
+
+        let narrow = await hostLibrary(width: 440)
+        defer { closeLibrary(narrow) }
+        let laidOut = await pump(narrow, upTo: 20) { sortMenuShown(in: narrow) }
+        #expect(laidOut, "the narrow header never laid out")
+        _ = await pump(narrow, upTo: 0.5) { false }
+        #expect(!layoutPickerShown(in: narrow), "the header did not fold the picker away")
+    }
+
+    @Test("a header too narrow for the picker offers its tip for nothing: the copies that only measure carry no anchor")
+    func foldedHeaderOffersNoLayoutTip() async {
+        let hosted = await hostLibrary(width: 440)
+        defer { closeLibrary(hosted) }
+        let laidOut = await pump(hosted, upTo: 20) { sortMenuShown(in: hosted) }
+        #expect(laidOut, "the header never laid out")
+        _ = await pump(hosted, upTo: 0.5) { false }
+        #expect(!layoutPickerShown(in: hosted), "the header did not fold the picker away")
+
+        hosted.tips.windowActive(true)
+        let offered = await pump(hosted, upTo: 1.5) { hosted.tips.current != nil }
+        #expect(!offered, "the tip was offered with no picker on screen")
+        #expect(hosted.store.ledger.seen.isEmpty)
     }
 }

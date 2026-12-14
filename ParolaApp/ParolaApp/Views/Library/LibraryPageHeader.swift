@@ -136,6 +136,7 @@ struct LibraryPageHeader: View {
             .fixedSize()
             .hidden()
             .accessibilityHidden(true)
+            .environment(nil as TipCenter?)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width($0) }
     }
 
