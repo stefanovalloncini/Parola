@@ -20,6 +20,26 @@ struct FluidAudioLocalOnlyTests {
         #expect((FileManager.default.subpaths(atPath: installed.path) ?? []).isEmpty)
     }
 
+    @Test("a Parakeet folder missing a file fails as a model to download again, not as a broken engine")
+    func missingParakeetFileOffersDownloadAgain() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fluidaudio-missing-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ModelStore(modelsDirectory: directory)
+        let model = "nvidia_parakeet-tdt-0.6b-v3"
+        let folder = store.installedURL(for: model)
+        for name in ["Preprocessor.mlmodelc", "Encoder.mlmodelc", "Decoder.mlmodelc"] {
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        try Data("{}".utf8).write(to: folder.appendingPathComponent("parakeet_vocab.json"))
+
+        let thrown = await #expect(throws: ParolaError.self) {
+            _ = try await ParakeetTranscriber.loadModels(for: model, in: store)
+        }
+        let failedModel: String? = if case .modelLoadFailed(let name, _) = thrown { name } else { nil }
+        #expect(failedModel == model, Comment(rawValue: String(describing: thrown)))
+    }
+
     @Test("speaker models still being downloaded read as not installed")
     func speakerModelsWaitForTheDownload() throws {
         let directory = FileManager.default.temporaryDirectory

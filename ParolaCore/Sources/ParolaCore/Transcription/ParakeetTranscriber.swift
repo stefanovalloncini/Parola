@@ -106,7 +106,12 @@ actor ParakeetTranscriber: Transcriber {
             .engineParakeet, "model \(ModelToken(model)) failed to load",
             [.error: .error(error)]
         )
-        return ParolaError.engineLoadFailed("Parakeet load failed: \(error.localizedDescription)")
+        switch error as? DownloadError {
+        case .modelMissing?, .networkDisabled?:
+            return ParolaError.modelLoadFailed(model, underlying: error.localizedDescription)
+        default:
+            return ParolaError.engineLoadFailed("Parakeet load failed: \(error.localizedDescription)")
+        }
     }
 
     func transcribe(
