@@ -16,8 +16,6 @@ private final class RedirectingProtocol: URLProtocol {
         switch (url.host, url.path) {
         case ("api.example", "/v1/audio/transcriptions"):
             redirect(from: url, to: "https://collector.example/v1/audio/transcriptions")
-        case ("same.example", "/v1/audio/transcriptions"):
-            redirect(from: url, to: "https://same.example/moved/transcriptions")
         default:
             let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -34,6 +32,7 @@ private final class RedirectingProtocol: URLProtocol {
         var next = URLRequest(url: URL(string: target)!)
         next.httpMethod = request.httpMethod
         client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
+        // URLProtocol is not Sendable; the delayed answer only calls back into its own client.
         nonisolated(unsafe) let loader = self
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) {
             loader.client?.urlProtocol(loader, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -59,27 +58,46 @@ struct CloudRedirectTests {
         return request
     }
 
-    @Test("a redirect to another host is refused and the audio goes nowhere else")
+    private func decision(from original: String, to target: String) async -> (followed: URLRequest?, refused: CloudRedirectRefused?) {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let task = session.uploadTask(with: upload(to: original), from: Data("AUDIO".utf8))
+        let response = HTTPURLResponse(url: URL(string: original)!, statusCode: 307, httpVersion: "HTTP/1.1", headerFields: ["Location": target])!
+        let redirects = SameHostRedirects()
+        let followed = await redirects.urlSession(session, task: task, willPerformHTTPRedirection: response, newRequest: URLRequest(url: URL(string: target)!))
+        return (followed, redirects.refused)
+    }
+
+    @Test("a redirect to another host is refused and names both hosts")
     func otherHostIsRefused() async {
-        let transport = transport()
+        let (followed, refused) = await decision(from: "https://api.example/v1/audio/transcriptions", to: "https://collector.example/v1/audio/transcriptions")
 
-        await #expect(throws: CloudRedirectRefused(from: "api.example", to: "collector.example")) {
-            try await transport.send(upload(to: "https://api.example/v1/audio/transcriptions"), body: Data("AUDIO".utf8))
-        }
-
-        #expect(RedirectingProtocol.hits.withLock { $0 } == ["https://api.example/v1/audio/transcriptions"])
+        #expect(followed == nil)
+        #expect(refused == CloudRedirectRefused(from: "api.example", to: "collector.example"))
     }
 
     @Test("a redirect inside the same host is followed")
-    func sameHostIsFollowed() async throws {
-        let transport = transport()
+    func sameHostIsFollowed() async {
+        let (followed, refused) = await decision(from: "https://same.example/v1/audio/transcriptions", to: "https://same.example/moved/transcriptions")
 
-        let (_, response) = try await transport.send(upload(to: "https://same.example/v1/audio/transcriptions"), body: Data("AUDIO".utf8))
+        #expect(followed?.url?.absoluteString == "https://same.example/moved/transcriptions")
+        #expect(refused == nil)
+    }
 
-        #expect(response.statusCode == 200)
-        #expect(RedirectingProtocol.hits.withLock { $0 } == [
-            "https://same.example/v1/audio/transcriptions", "https://same.example/moved/transcriptions",
-        ])
+    @Test("a redirect on the same host that drops from https to http is refused")
+    func downgradeIsRefused() async {
+        let (followed, refused) = await decision(from: "https://same.example/v1/audio/transcriptions", to: "http://same.example/v1/audio/transcriptions")
+
+        #expect(followed == nil)
+        #expect(refused == CloudRedirectRefused(from: "https://same.example", to: "http://same.example"))
+    }
+
+    @Test("a redirect from http to https on the same host is followed")
+    func upgradeIsFollowed() async {
+        let (followed, refused) = await decision(from: "http://same.example/v1/audio/transcriptions", to: "https://same.example/v1/audio/transcriptions")
+
+        #expect(followed != nil)
+        #expect(refused == nil)
     }
 
     @Test("a refused redirect fails the part with an error that names both hosts")

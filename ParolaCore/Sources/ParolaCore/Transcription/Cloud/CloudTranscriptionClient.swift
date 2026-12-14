@@ -32,7 +32,7 @@ struct URLSessionCloudTransport: CloudHTTPTransport {
     }
 }
 
-/// Follows a redirect only within the host the audio was sent to, so a server can't pass it on to one the person was never shown.
+/// Follows a redirect only within the host the request went to, and never from https down to http, so a server can't pass what it was sent on to a place the person was never shown.
 final class SameHostRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     private let refusal = OSAllocatedUnfairLock<CloudRedirectRefused?>(initialState: nil)
 
@@ -41,10 +41,13 @@ final class SameHostRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
     ) async -> URLRequest? {
-        let from = task.originalRequest?.url?.host()?.lowercased() ?? ""
+        let original = task.originalRequest?.url
+        let from = original?.host()?.lowercased() ?? ""
         let to = request.url?.host()?.lowercased() ?? ""
-        guard from == to else {
-            refusal.withLock { $0 = CloudRedirectRefused(from: from, to: to) }
+        let downgrades = original?.scheme?.lowercased() == "https" && request.url?.scheme?.lowercased() == "http"
+        guard from == to, !downgrades else {
+            let named = from == to ? (from: "https://\(from)", to: "http://\(to)") : (from: from, to: to)
+            refusal.withLock { $0 = CloudRedirectRefused(from: named.from, to: named.to) }
             return nil
         }
         return request
