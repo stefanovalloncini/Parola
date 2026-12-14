@@ -58,6 +58,12 @@ private struct MarkerLabelsAccess: ViewModifier {
                 .onChange(of: pressing) { _, now in
                     if now { press.held = false }
                 }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 0).onEnded { _ in
+                        // The button's own action runs on this same release and reads `held`; clear it after.
+                        Task { @MainActor in press.held = false }
+                    }
+                )
                 .contextMenu { MenuActionGroups(groups: groups) }
                 .menuAccessibility(groups)
         }

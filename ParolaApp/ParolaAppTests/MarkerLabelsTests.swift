@@ -8,16 +8,22 @@ import ParolaTestSupport
 
 /// A press at `point` held for `seconds`, then let go, each sent to the window the way AppKit hands it on.
 @MainActor
-private func press(at point: NSPoint, holding seconds: TimeInterval, in window: NSWindow) {
+private func press(at point: NSPoint, holding seconds: TimeInterval, releasedAt end: NSPoint? = nil, in window: NSWindow) {
+    var location = point
     func event(_ type: NSEvent.EventType) -> NSEvent? {
         NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
         )
     }
     guard let down = event(.leftMouseDown) else { return }
     window.sendEvent(down)
     RunLoop.current.run(until: Date().addingTimeInterval(seconds))
+    if let end {
+        location = end
+        guard let drag = event(.leftMouseDragged) else { return }
+        window.sendEvent(drag)
+    }
     guard let up = event(.leftMouseUp) else { return }
     window.sendEvent(up)
     RunLoop.current.run(until: Date().addingTimeInterval(0.1))
@@ -185,6 +191,30 @@ struct MarkerLabelsTests {
         #expect(opened == [["Add Marker", "Decision"]])
         press(at: centre, holding: 0.05, in: hosted.window)
         #expect(plain == 2, "a click after a hold is a click again")
+    }
+
+    @Test("a hold let go off the button leaves it as a fresh one: the next keyboard activation adds a marker, it does not open the labels")
+    func holdLetGoElsewhere() async {
+        var plain = 0
+        var opened: [[String]] = []
+        let markerPress = MarkerPress { menu in opened.append(titles(menu)) }
+        let groups = TakeMarkerMenu.groups(labels: ["Decision"], canMark: true) { _ in }
+        let button = Button { markerPress.release(groups: groups) { plain += 1 } } label: {
+            Color.gray.frame(width: 60, height: 40)
+        }
+        .buttonStyle(.plain)
+        .markerLabels(groups, press: markerPress)
+        let hosted = HostedWindow(button.frame(width: 200, height: 120), width: 200, height: 120)
+        defer { hosted.close() }
+
+        press(at: NSPoint(x: 100, y: 60), holding: MarkerPress.holdDuration + 0.3, releasedAt: NSPoint(x: 180, y: 20), in: hosted.window)
+        await Task.yield()
+        #expect(plain == 0, "let go off the button, it is no click")
+        #expect(opened.isEmpty)
+
+        markerPress.release(groups: groups) { plain += 1 }
+        #expect(plain == 1, "Space on the focused button")
+        #expect(opened.isEmpty)
     }
 
     // MARK: - Feedback
