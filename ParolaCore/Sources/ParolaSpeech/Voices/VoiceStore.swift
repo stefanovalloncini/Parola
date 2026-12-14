@@ -200,9 +200,9 @@ public struct VoiceStore: Sendable {
         return !revision.isEmpty && revision != part.revision
     }
 
-    /// Removes what the part's folder holds beyond its include list: files an earlier pin named, or a resumed download left.
+    /// Removes what an earlier pin named that this one no longer reads; anything else in the folder stays.
     private func removeLeftovers(of part: VoiceDownloadPart, pack: VoicePack) {
-        removeQuietly(Self.leftovers(in: contentURL(of: part), keeping: part.include), of: part, pack: pack)
+        removeQuietly(Self.superseded(by: part), of: part, pack: pack)
     }
 
     /// Deletes what an earlier pin installed that the catalog's pin no longer reads, in every pack, and nothing else. Each pack
@@ -238,20 +238,6 @@ public struct VoiceStore: Sendable {
             } catch {
                 ParolaLog.notice(.readAloud, "an earlier voice file stayed for \(VoicePackToken(pack))", [.error: .error(error)])
             }
-        }
-    }
-
-    private static func leftovers(in content: URL, keeping include: [String], under relative: String = "") -> [String] {
-        let folder = relative.isEmpty ? content : content.appendingPathComponent(relative, isDirectory: true)
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        return names.sorted().flatMap { name -> [String] in
-            let path = relative.isEmpty ? name : "\(relative)/\(name)"
-            if relative.isEmpty, name == revisionFilename || name == HuggingFaceDownloader.sidecarFilename { return [] }
-            if include.contains(path) || include.contains(path + "/") { return [] }
-            if include.contains(where: { $0.hasPrefix(path + "/") }) {
-                return leftovers(in: content, keeping: include, under: path)
-            }
-            return [path]
         }
     }
 

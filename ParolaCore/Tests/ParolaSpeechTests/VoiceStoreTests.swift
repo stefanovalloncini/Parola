@@ -189,7 +189,7 @@ struct VoiceStoreTests {
         #expect(!rig.store.isInstalled(pocket))
     }
 
-    @Test("a pin bump evicts the engine, downloads at the new pin, and clears what only the old pin left once the new set is complete")
+    @Test("a pin bump evicts the engine, downloads at the new pin, and clears what only the old pin named once the new set is complete, keeping unknown files")
     func pinChange() async throws {
         let stragglerDuringDownload = OSAllocatedUnfairLock<URL?>(initialState: nil)
         let stragglerSeen = OSAllocatedUnfairLock(initialState: false)
@@ -205,12 +205,15 @@ struct VoiceStoreTests {
         let straggler = content.appendingPathComponent("v2.1/italian/dropped.bin")
         try Data("old".utf8).write(to: straggler)
         stragglerDuringDownload.withLock { $0 = straggler }
+        let unknown = content.appendingPathComponent("v2.1/italian/mine.bin")
+        try Data("mine".utf8).write(to: unknown)
 
         let bumped = VoicePack(
             id: pocket.id, engine: pocket.engine, displayName: pocket.displayName, sizeBytes: pocket.sizeBytes,
             parts: [VoiceDownloadPart(
                 repo: old.repo, revision: String(repeating: "b", count: 40), include: old.include,
-                installDirectory: old.installDirectory, contentSubdirectory: old.contentSubdirectory, sizeBytes: old.sizeBytes
+                installDirectory: old.installDirectory, contentSubdirectory: old.contentSubdirectory, sizeBytes: old.sizeBytes,
+                supersededInclude: ["v2.1/italian/dropped.bin"]
             )],
             voicesByLanguage: pocket.voicesByLanguage, licence: pocket.licence, supersededInstallDirectories: []
         )
@@ -219,7 +222,43 @@ struct VoiceStoreTests {
         #expect(rig.recorder.all.first == "evict pocket-tts-italian")
         #expect(stragglerSeen.withLock { $0 })
         #expect(!FileManager.default.fileExists(atPath: straggler.path))
+        #expect(FileManager.default.fileExists(atPath: unknown.path))
         #expect(rig.store.isInstalled(bumped))
+    }
+
+    @Test("an earlier pin's path that the new pin still reads, holds or sits inside is never removed")
+    func supersededGuard() async throws {
+        let rig = rig()
+        let base = pocket.parts[0]
+        let root = "v2.1/italian/"
+        let part = VoiceDownloadPart(
+            repo: base.repo, revision: String(repeating: "c", count: 40),
+            include: [root + "cond_prefill.mlmodelc/", root + "constants_bin/tokenizer.model"],
+            installDirectory: base.installDirectory, contentSubdirectory: base.contentSubdirectory, sizeBytes: base.sizeBytes,
+            supersededInclude: [
+                root + "cond_prefill.mlmodelc/",
+                root + "cond_prefill.mlmodelc/weights.bin",
+                root + "constants_bin/",
+                root + "constants_bin/tokenizer.model",
+                root + "old_step.mlmodelc/",
+            ]
+        )
+        let pack = VoicePack(
+            id: pocket.id, engine: pocket.engine, displayName: pocket.displayName, sizeBytes: pocket.sizeBytes,
+            parts: [part], voicesByLanguage: pocket.voicesByLanguage, licence: pocket.licence, supersededInstallDirectories: []
+        )
+        let content = rig.store.contentURL(of: part)
+        let old = content.appendingPathComponent(root + "old_step.mlmodelc/weights.bin")
+        try FileManager.default.createDirectory(at: old.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("old".utf8).write(to: old)
+
+        try await rig.store.download(pack)
+
+        let kept = [root + "cond_prefill.mlmodelc/weights.bin", root + "constants_bin/tokenizer.model"]
+        let lost = kept.filter { !FileManager.default.fileExists(atPath: content.appendingPathComponent($0).path) }
+        #expect(lost.isEmpty, Comment(rawValue: lost.joined(separator: ", ")))
+        #expect(!FileManager.default.fileExists(atPath: content.appendingPathComponent(root + "old_step.mlmodelc").path))
+        #expect(rig.store.isInstalled(pack))
     }
 
     @Test("delete evicts the engine first, then removes only that pack")
