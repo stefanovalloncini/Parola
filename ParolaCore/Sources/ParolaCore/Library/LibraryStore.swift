@@ -958,7 +958,8 @@ public actor LibraryStore {
         return await SourceDigest.digest(of: audioSource)
     }
 
-    /// A bundle from outside carries a folder ID that means nothing here, so the copy is filed in `folderID` or nowhere.
+    /// A bundle from outside carries a folder ID that means nothing here, so the copy is filed in `folderID` or nowhere;
+    /// its name suggestions were read on another library's transcript and go too.
     public func adopt(parolaBundle url: URL, folderID: UUID? = nil) async throws -> LibraryEntry {
         let sourceTranscript = try await offActorThrowingIO { try ParolaDocument.read(at: url).transcript }
         let name = uniqueEntryName(at: Date())
@@ -972,7 +973,10 @@ public actor LibraryStore {
             // Off the actor: bundle copies can be multi-GB and would stall every other library call.
             try await offActorThrowingIO {
                 try FileManager.default.copyItem(at: url, to: staging)
-                try ParolaDocument.updateManifest(at: staging) { $0.folderID = folderID }
+                try ParolaDocument.updateManifest(at: staging) { manifest in
+                    manifest.folderID = folderID
+                    manifest.speakerNameSuggestions = nil
+                }
                 try FileManager.default.moveItem(at: staging, to: target)
             }
         } catch is CancellationError {

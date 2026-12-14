@@ -44,7 +44,7 @@ struct SpeakerNameFinderTests {
             .suggestions(for: request, model: model)
     }
 
-    @Test("an introduction and an address the speaker answers are both kept, with the line as the transcript has it")
+    @Test("an introduction and an address the speaker answers are both kept, each with its whole sentence as the transcript has it")
     func keepsWhatTheTranscriptBearsOut() async throws {
         let found = try await find(Self.reply([
             ("Speaker 2", "Steve", "introduction", "hi, i'm Steve, I look after the design team"),
@@ -53,11 +53,11 @@ struct SpeakerNameFinderTests {
 
         #expect(found == [
             SpeakerNameSuggestion(
-                label: "Speaker 2", name: "Steve", heard: "Steve", quote: "Hi, I'm Steve, I look after the design team",
+                label: "Speaker 2", name: "Steve", heard: "Steve", quote: "Hi, I'm Steve, I look after the design team.",
                 segmentID: 1, evidence: .introduction
             ),
             SpeakerNameSuggestion(
-                label: "Speaker 3", name: "Maria", heard: "Maria", quote: "Maria, what do you think about the budget",
+                label: "Speaker 3", name: "Maria", heard: "Maria", quote: "Maria, what do you think about the budget?",
                 segmentID: 2, evidence: .address
             ),
         ])
@@ -93,13 +93,143 @@ struct SpeakerNameFinderTests {
         #expect(found.isEmpty)
     }
 
-    @Test("a name only mentioned, or written lower case in the transcript, is dropped when no speaker answers to it")
+    @Test("a name only mentioned, whatever mark follows it, or written lower case, is no call, even when the next speaker talks")
     func mentionInPassing() async throws {
         let found = try await find(Self.reply([
             ("Speaker 2", "Paolo", "address", "I spoke to Paolo yesterday about it."),
             ("Speaker 1", "everyone", "introduction", "Morning everyone"),
         ]))
         #expect(found.isEmpty)
+
+        let mentions = [
+            "Have you heard from Paolo?", "I spoke to Paolo, he agreed.", "Great, thanks, Paolo.", "See you, Paolo!",
+            "Hai sentito Paolo?", "Ho parlato con Paolo, è d'accordo.",
+            "Kennst du Paolo?", "Ich war bei Paolo, er ist einverstanden.",
+            "¿Conoces a Paolo?", "Hablé con Paolo, está de acuerdo.",
+            "Tu connais Paolo ?", "J'ai parlé à Paolo, il est d'accord.",
+        ]
+        for line in mentions {
+            let transcript = Self.transcript([("Speaker 1", line), ("Speaker 2", "Not yet."), ("Speaker 1", "Fine.")])
+            let kept = try await find(
+                Self.reply([("Speaker 2", "Paolo", "address", line)]), in: transcript, unnamed: ["Speaker 1", "Speaker 2"]
+            )
+            #expect(kept.isEmpty, "kept \(line)")
+        }
+    }
+
+    @Test("a call opens a sentence or clause, or closes a question after a comma")
+    func callsStandAtAnEdge() async throws {
+        let calls = ["Paolo, what do you think?", "Right. Paolo, your turn.", "What do you think, Paolo?", "¿Y tú, Paolo?"]
+        for line in calls {
+            let transcript = Self.transcript([("Speaker 1", line), ("Speaker 2", "I agree."), ("Speaker 1", "Fine.")])
+            let kept = try await find(
+                Self.reply([("Speaker 2", "Paolo", "address", line)]), in: transcript, unnamed: ["Speaker 1", "Speaker 2"]
+            )
+            #expect(kept.map(\.name) == ["Paolo"], "dropped \(line)")
+        }
+    }
+
+    @Test("a name followed by an apostrophe is someone else's: \"I'm Tom's brother\", \"This is Tom's idea\"")
+    func possessives() async throws {
+        let transcript = Self.transcript([
+            ("Speaker 1", "Who is covering today?"),
+            ("Speaker 2", "I'm Tom's brother, I'm covering for him."),
+            ("Speaker 3", "Hi, this is Tom’s idea."),
+            ("Speaker 1", "Anna's, what do you think?"),
+            ("Speaker 4", "Good."),
+        ])
+        let unnamed: Set<String> = ["Speaker 1", "Speaker 2", "Speaker 3", "Speaker 4"]
+        let claims = [
+            ("Speaker 2", "Tom", "introduction", "I'm Tom"),
+            ("Speaker 3", "Tom", "introduction", "Hi, this is Tom"),
+            ("Speaker 4", "Anna", "address", "Anna's, what do you think?"),
+        ]
+        for claim in claims {
+            let kept = try await find(Self.reply([claim]), in: transcript, unnamed: unnamed)
+            #expect(kept.isEmpty, "kept \(claim.3)")
+        }
+    }
+
+    @Test("an introduction phrase opens a sentence or follows a greeting; one that points at someone needs a greeting opening the turn")
+    func introductionPhrasesOpenAClause() async throws {
+        let transcript = Self.transcript([
+            ("Speaker 1", "Welcome, everyone."),
+            ("Speaker 1", "This is Tom, he joins us from sales."),
+            ("Speaker 2", "Hi, this is Tom from support."),
+            ("Speaker 3", "I responsabili sono Marco e Giulia."),
+            ("Speaker 4", "Di cosa parla Marco?"),
+            ("Speaker 5", "C'est Marie qui présente."),
+            ("Speaker 6", "Ecco Marco, il nostro designer."),
+            ("Speaker 7", "He said \"I'm Paul\" and left."),
+            ("Speaker 8", "Ciao, sono Luca."),
+            ("Speaker 9", "Bonjour, c'est Marie."),
+            ("Speaker 10", "Io sono Giulia."),
+            ("Speaker 11", "Hola a todos, me llamo Ana."),
+        ])
+        let unnamed = Set(transcript.uniqueSpeakers)
+        let found = try await find(Self.reply([
+            ("Speaker 1", "Tom", "introduction", "This is Tom, he joins us from sales."),
+            ("Speaker 2", "Tom", "introduction", "Hi, this is Tom from support."),
+            ("Speaker 3", "Marco", "introduction", "I responsabili sono Marco e Giulia."),
+            ("Speaker 4", "Marco", "introduction", "Di cosa parla Marco?"),
+            ("Speaker 5", "Marie", "introduction", "C'est Marie qui présente."),
+            ("Speaker 6", "Marco", "introduction", "Ecco Marco, il nostro designer."),
+            ("Speaker 7", "Paul", "introduction", "I'm Paul"),
+            ("Speaker 8", "Luca", "introduction", "Ciao, sono Luca."),
+            ("Speaker 9", "Marie", "introduction", "Bonjour, c'est Marie."),
+            ("Speaker 10", "Giulia", "introduction", "Io sono Giulia."),
+            ("Speaker 11", "Ana", "introduction", "me llamo Ana"),
+        ]), in: transcript, unnamed: unnamed)
+
+        #expect(found.map(\.label) == ["Speaker 2", "Speaker 8", "Speaker 9", "Speaker 10", "Speaker 11"])
+        #expect(found.map(\.name) == ["Tom", "Luca", "Marie", "Giulia", "Ana"])
+    }
+
+    @Test("a long sentence is shown around the name, with the cut marked")
+    func longSentenceIsCut() async throws {
+        let long = "Hi, I'm Steve and " + String(repeating: "I have been looking after the design of the new app for years ", count: 5) + "now."
+        let transcript = Self.transcript([("Speaker 1", "Who is that?"), ("Speaker 2", long)])
+        let found = try await find(
+            Self.reply([("Speaker 2", "Steve", "introduction", "I'm Steve")]), in: transcript, unnamed: ["Speaker 1", "Speaker 2"]
+        )
+        let quote = try #require(found.first?.quote)
+        #expect(quote.hasPrefix("Hi, I'm Steve and"))
+        #expect(quote.hasSuffix(" …"))
+        #expect(quote.count <= SpeakerNameCheck.longestQuote + 4)
+        #expect(SpeakerNameCheck.holds(try #require(found.first), in: transcript, unnamed: ["Speaker 1", "Speaker 2"]))
+    }
+
+    @Test("\"Anna\" and \"Anna Rossi\" are one person for the conflict rules")
+    func onePersonTwoSpellings() async throws {
+        let transcript = Self.transcript([
+            ("Speaker 1", "Anna Rossi, are you there?"),
+            ("Speaker 3", "Yes, here."),
+            ("Speaker 2", "Hi, I'm Anna."),
+        ])
+        let found = try await find(Self.reply([
+            ("Speaker 3", "Anna Rossi", "address", "Anna Rossi, are you there?"),
+            ("Speaker 2", "Anna", "introduction", "Hi, I'm Anna."),
+        ]), in: transcript, unnamed: ["Speaker 1", "Speaker 2", "Speaker 3"])
+        #expect(found.map(\.label) == ["Speaker 2"])
+    }
+
+    @Test("a run's findings join what the entry kept: a fresh one wins a tie, a conflict drops both, nothing is lost for finding nothing")
+    func merging() {
+        let steve = SpeakerNameSuggestion(
+            label: "Speaker 2", name: "Steve", heard: "Steve", quote: "Hi, I'm Steve", segmentID: 1, evidence: .introduction
+        )
+        let maria = SpeakerNameSuggestion(
+            label: "Speaker 3", name: "Maria", heard: "Maria", quote: "Maria, what do you think", segmentID: 2, evidence: .address
+        )
+        var fresher = steve
+        fresher.quote = "Hi, I'm Steve, I look after the design team."
+        let bob = SpeakerNameSuggestion(
+            label: "Speaker 2", name: "Bob", heard: "Bob", quote: "I'm Bob", segmentID: 5, evidence: .introduction
+        )
+        #expect(SpeakerNameCheck.merged([steve], with: [], in: Self.meeting) == [steve])
+        #expect(SpeakerNameCheck.merged([maria], with: [steve], in: Self.meeting) == [steve, maria])
+        #expect(SpeakerNameCheck.merged([steve], with: [fresher], in: Self.meeting) == [fresher])
+        #expect(SpeakerNameCheck.merged([steve, maria], with: [bob], in: Self.meeting) == [maria])
     }
 
     @Test("an introduction gives the name as the speaker's own; calling someone, or 'ci sono', is not one")
@@ -178,13 +308,13 @@ struct SpeakerNameFinderTests {
     func twoNamesOnOneSpeaker() async throws {
         let transcript = Self.transcript([
             ("Speaker 1", "Maria, welcome."),
-            ("Speaker 2", "Thanks, though I'm Marta actually."),
+            ("Speaker 2", "Thanks. I'm Marta, actually."),
             ("Speaker 1", "Sorry. Giulia, over to you."),
             ("Speaker 2", "Happy to. My name is Marta, as I said."),
         ])
         let introductionWins = try await find(Self.reply([
             ("Speaker 2", "Maria", "address", "Maria, welcome."),
-            ("Speaker 2", "Marta", "introduction", "I'm Marta actually"),
+            ("Speaker 2", "Marta", "introduction", "I'm Marta"),
         ]), in: transcript, unnamed: ["Speaker 1", "Speaker 2"])
         #expect(introductionWins.map(\.name) == ["Marta"])
 
@@ -243,7 +373,7 @@ struct SpeakerNameFinderTests {
     @Test("a line copied with its speaker label in front still counts")
     func labelInFrontOfTheLine() async throws {
         let found = try await find(Self.reply([("Speaker 2", "Steve", "introduction", "Speaker 2: Hi, I'm Steve")]))
-        #expect(found.map(\.quote) == ["Hi, I'm Steve"])
+        #expect(found.map(\.quote) == ["Hi, I'm Steve, I look after the design team."])
     }
 
     @Test("a long transcript is read a window at a time, and what each window finds is checked against the whole")
@@ -318,6 +448,50 @@ struct SpeakerNameFinderTests {
 
         let stevePeople = Self.meeting.renamingSpeaker("Speaker 1", to: "Steve Rogers")
         #expect(!SpeakerNameCheck.holds(steve, in: stevePeople, unnamed: ["Speaker 2", "Speaker 3"]))
+    }
+
+    @Test("a kept suggestion meets the same rules as a new claim when its line is edited", arguments: [
+        "Ask Steve tomorrow.", "Hi, I'm Steve's brother.", "He said \"Hi, I'm Steve\" and left.", "Thanks, though I'm Steve.",
+        "Hi, I'm steve, from design.",
+    ])
+    func holdsTheSameRules(edit: String) {
+        let short = SpeakerNameSuggestion(
+            label: "Speaker 2", name: "Steve", heard: "Steve", quote: "Steve", segmentID: 1, evidence: .introduction
+        )
+        #expect(SpeakerNameCheck.holds(short, in: Self.meeting, unnamed: Self.allUnnamed))
+        var edited = Self.meeting
+        edited.segments[1].text = edit
+        #expect(!SpeakerNameCheck.holds(short, in: edited, unnamed: Self.allUnnamed))
+
+        let maria = SpeakerNameSuggestion(
+            label: "Speaker 3", name: "Maria", heard: "Maria", quote: "Maria", segmentID: 2, evidence: .address
+        )
+        #expect(SpeakerNameCheck.holds(maria, in: Self.meeting, unnamed: Self.allUnnamed))
+        var mentioned = Self.meeting
+        mentioned.segments[2].text = "Thanks. Have you heard from Maria?"
+        #expect(!SpeakerNameCheck.holds(maria, in: mentioned, unnamed: Self.allUnnamed))
+    }
+
+    @Test("a bundle taken in from outside leaves its name suggestions behind")
+    func adoptDropsSuggestions() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("names-adopt-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let one = LibraryStore(libraryURL: root.appendingPathComponent("one"), extraIndexer: nil)
+        let other = LibraryStore(libraryURL: root.appendingPathComponent("other"), extraIndexer: nil)
+        let added = try await one.add(transcript: Self.meeting, audioSource: nil)
+        let key = SpeakerNameSuggestions.key(of: Self.meeting)
+        try await one.mutateSpeakerNameSuggestions(for: added.id) { kept in
+            kept.offered = [SpeakerNameSuggestion(
+                label: "Speaker 2", name: "Steve", heard: "Steve", quote: "Hi, I'm Steve", segmentID: 1, evidence: .introduction
+            )]
+            kept.dismissed = [DismissedSpeakerName(label: "Speaker 3", name: "Maria")]
+            kept.readTranscript = key
+        }
+        #expect(try await one.load(added.id).entry.manifest.speakerNameSuggestions != nil)
+
+        let adopted = try await other.adopt(parolaBundle: added.bundleURL)
+        #expect(adopted.manifest.speakerNameSuggestions == nil)
+        #expect(try ParolaDocument.read(at: adopted.bundleURL).manifest.speakerNameSuggestions == nil)
     }
 
     @Test("the transcript key moves with the words and their speakers, nothing else")

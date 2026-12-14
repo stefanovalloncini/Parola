@@ -59,9 +59,10 @@ enum SpeakerNameText {
 }
 
 /// Keeps only the claims the transcript bears out. A model's word is never taken: the line must be in the transcript with
-/// the name in it, said by the right speaker, and the speaker must still be nobody.
+/// the name in it, said by the right speaker in the right shape, and the speaker must still be nobody.
 public enum SpeakerNameCheck {
     static let longestName = 4
+    static let longestQuote = 200
 
     /// The claims the transcript bears out, one name per speaker and one speaker per name, in the order the speakers
     /// first talk. `unnamed` holds the labels that may take a name; every other label in the transcript counts as named.
@@ -76,36 +77,38 @@ public enum SpeakerNameCheck {
         let labels = transcript.uniqueSpeakers
         let named = labels.filter { !unnamed.contains($0) }
         let words = segments.map { SpeakerNameText.split($0.text) }
-        var kept: [SpeakerNameSuggestion] = []
-        for claim in claims {
-            guard let suggestion = borneOut(claim, in: segments, words: words, labels: labels, unnamed: unnamed, guests: guests)
-            else { continue }
-            guard !isTaken(suggestion, by: named),
-                  !dismissed.contains(where: { $0.matches(label: suggestion.label, name: suggestion.name) }) else { continue }
-            if let index = kept.firstIndex(where: { $0.label == suggestion.label && sameName($0.name, suggestion.name) }) {
-                if kept[index].evidence == .address, suggestion.evidence == .introduction { kept[index] = suggestion }
-                continue
-            }
-            kept.append(suggestion)
+        let found = claims.compactMap { claim -> SpeakerNameSuggestion? in
+            guard let suggestion = borneOut(claim, in: segments, words: words, labels: labels, unnamed: unnamed, guests: guests),
+                  !isTaken(suggestion, by: named),
+                  !dismissed.contains(where: { $0.matches(label: suggestion.label, name: suggestion.name) }) else { return nil }
+            return suggestion
         }
-        let settled = withoutConflicts(kept)
-        let order = Dictionary(labels.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
-        return settled.sorted { (order[$0.label] ?? .max) < (order[$1.label] ?? .max) }
+        return settled(found, labels: labels)
     }
 
-    /// Whether a suggestion kept earlier still stands on the transcript as it is now: its speaker still nobody, its line
-    /// still there and still said the way it was, and its name not given to another speaker since.
+    /// What an entry keeps after a run: the suggestions it held and the ones just found, one per speaker and person,
+    /// conflicts settled as in ``check(_:in:unnamed:guests:dismissed:)``. A fresh finding wins a tie with an older one.
+    public static func merged(
+        _ kept: [SpeakerNameSuggestion], with found: [SpeakerNameSuggestion], in transcript: Transcript
+    ) -> [SpeakerNameSuggestion] {
+        settled(kept + found, labels: transcript.uniqueSpeakers)
+    }
+
+    /// Whether a suggestion kept earlier still stands on the transcript as it is now, by the rules a new claim meets:
+    /// its speaker still nobody, its line still there and said the same way, its name not given to another speaker since.
     public static func holds(_ suggestion: SpeakerNameSuggestion, in transcript: Transcript, unnamed: Set<String>) -> Bool {
-        guard unnamed.contains(suggestion.label),
-              let index = transcript.segments.firstIndex(where: { $0.id == suggestion.segmentID }) else { return false }
         let segments = transcript.segments
+        guard unnamed.contains(suggestion.label),
+              let index = segments.firstIndex(where: { $0.id == suggestion.segmentID }) else { return false }
+        let words = SpeakerNameText.split(segments[index].text)
+        let texts = words.map(\.text)
         let quote = SpeakerNameText.words(of: suggestion.quote)
-        let words = SpeakerNameText.words(of: segments[index].text)
-        guard SpeakerNameText.firstRun(of: quote, in: words) != nil,
-              SpeakerNameText.firstRun(of: SpeakerNameText.words(of: suggestion.heard), in: quote) != nil,
-              saysIt(suggestion.evidence, label: suggestion.label, at: index, in: segments) else { return false }
-        let named = transcript.uniqueSpeakers.filter { !unnamed.contains($0) }
-        return !isTaken(suggestion, by: named)
+        let name = SpeakerNameText.words(of: suggestion.heard)
+        guard let start = SpeakerNameText.firstRun(of: quote, in: texts),
+              let at = SpeakerNameText.firstRun(of: name, in: texts, from: start), at + name.count <= start + quote.count,
+              says(suggestion.evidence, label: suggestion.label, at: index, in: segments, words: words, name: at..<at + name.count)
+        else { return false }
+        return !isTaken(suggestion, by: transcript.uniqueSpeakers.filter { !unnamed.contains($0) })
     }
 
     // MARK: - One claim
@@ -131,21 +134,33 @@ public enum SpeakerNameCheck {
             let texts = words.map(\.text)
             guard let start = SpeakerNameText.firstRun(of: quote, in: texts),
                   let label = fromLine ? owner(claim.evidence, at: index, in: segments) : claimed, unnamed.contains(label),
-                  saysIt(claim.evidence, label: label, at: index, in: segments),
-                  let at = SpeakerNameText.firstRun(of: name, in: texts, from: start),
-                  at + name.count <= start + quote.count,
-                  segment.text[words[at].range].first?.isUppercase == true,
-                  claim.evidence == .introduction
-                    ? introduces(in: segment.text, words: words, at: at, count: name.count)
-                    : isCalled(in: segment.text, from: words[at], to: words[at + name.count - 1])
+                  let at = SpeakerNameText.firstRun(of: name, in: texts, from: start), at + name.count <= start + quote.count,
+                  says(claim.evidence, label: label, at: index, in: segments, words: words, name: at..<at + name.count)
             else { continue }
-            let excerpt = String(segment.text[words[start].range.lowerBound..<words[start + quote.count - 1].range.upperBound])
             return SpeakerNameSuggestion(
-                label: label, name: guestName(for: heard, in: guests) ?? heard, heard: heard, quote: excerpt,
+                label: label, name: guestName(for: heard, in: guests) ?? heard, heard: heard,
+                quote: sentences(of: segment.text, around: words[start].range.lowerBound..<words[start + quote.count - 1].range.upperBound,
+                                 name: words[at].range.lowerBound..<words[at + name.count - 1].range.upperBound),
                 segmentID: segment.id, evidence: claim.evidence
             )
         }
         return nil
+    }
+
+    /// Every rule a line must meet for its name to go to `label`, for a new claim and for a kept suggestion alike.
+    private static func says(
+        _ evidence: SpeakerNameSuggestion.Evidence, label: String, at index: Int, in segments: [TranscriptSegment],
+        words: [SpeakerNameText.Word], name: Range<Int>
+    ) -> Bool {
+        let text = segments[index].text
+        let first = words[name.lowerBound]
+        let last = words[name.upperBound - 1]
+        guard saysIt(evidence, label: label, at: index, in: segments), text[first.range].first?.isUppercase == true,
+              !isPossessive(text, after: last), !isQuoted(text, before: first) else { return false }
+        switch evidence {
+        case .introduction: return introduces(in: text, words: words, name: name, at: index, in: segments)
+        case .address: return isCalled(in: text, from: first, to: last)
+        }
     }
 
     /// Who a line gives the name to: its own speaker for an introduction, the next speaker for an address.
@@ -177,41 +192,114 @@ public enum SpeakerNameCheck {
         }
     }
 
+    // MARK: - The shape of the line
+
     /// What a speaker says right before their own name, in the five languages the app speaks.
     static let introducedBy: [[String]] = [
-        ["i", "m"], ["i", "am"], ["my", "name", "is"], ["my", "name", "s"], ["call", "me"], ["this", "is"],
-        ["sono"], ["mi", "chiamo"], ["il", "mio", "nome", "è"], ["parla"],
-        ["ich", "bin"], ["ich", "heiße"], ["ich", "heisse"], ["mein", "name", "ist"], ["hier", "ist"], ["hier", "spricht"],
-        ["soy"], ["me", "llamo"], ["mi", "nombre", "es"], ["habla"],
-        ["je", "suis"], ["je", "m", "appelle"], ["mon", "nom", "est"], ["c", "est"], ["ici"],
-    ]
+        ["i", "m"], ["i", "am"], ["my", "name", "is"], ["my", "name", "s"], ["call", "me"],
+        ["sono"], ["io", "sono"], ["mi", "chiamo"], ["il", "mio", "nome", "è"], ["parla"],
+        ["ich", "bin"], ["ich", "heiße"], ["ich", "heisse"], ["mein", "name", "ist"], ["hier", "spricht"],
+        ["soy"], ["yo", "soy"], ["me", "llamo"], ["mi", "nombre", "es"], ["habla"],
+        ["je", "suis"], ["je", "m", "appelle"], ["mon", "nom", "est"],
+    ] + pointingAt
+    /// Phrases that also bring in someone else ("This is Tom, our designer"), counted only after a greeting opening the turn.
+    static let pointingAt: [[String]] = [["this", "is"], ["c", "est"], ["ecco"], ["hier", "ist"], ["ici"]]
     /// What follows a name that opens a sentence to say it is the speaker's: "Anna here".
     static let introducedAfter: Set<String> = ["here", "speaking", "hier", "qui", "aquí", "ici"]
     private static let articles: Set<String> = ["der", "die", "la", "il", "el"]
+    private static let greetings: Set<String> = [
+        "hi", "hello", "hey", "morning", "ciao", "salve", "buongiorno", "buonasera", "pronto", "hallo", "servus", "moin",
+        "hola", "bonjour", "bonsoir", "salut", "coucou", "allô", "allo",
+    ]
+    private static let twoWordGreetings: Set<[String]> = [
+        ["good", "morning"], ["good", "afternoon"], ["good", "evening"], ["guten", "tag"], ["guten", "morgen"],
+        ["guten", "abend"], ["buenos", "días"], ["buenas", "tardes"], ["buenas", "noches"],
+    ]
+    private static let sentenceEnds: Set<Character> = [".", "?", "!", "…"]
+    private static let apostrophes: Set<Character> = ["'", "’", "ʼ"]
+    private static let quotationMarks: Set<Character> = ["\"", "“", "”", "«", "»", "„", "‟"]
 
-    /// The speaker gives the name as theirs, "I'm Anna" or "Anna here"; a model also takes "Anna, are you there?" for one.
-    private static func introduces(in text: String, words: [SpeakerNameText.Word], at: Int, count: Int) -> Bool {
-        var before = words[..<at].map(\.text)
-        if let last = before.last, articles.contains(last) { before.removeLast() }
+    /// The speaker gives the name as theirs, the phrase opening a sentence or following a greeting: "Hi, I'm Anna", "Anna here".
+    private static func introduces(
+        in text: String, words: [SpeakerNameText.Word], name: Range<Int>, at index: Int, in segments: [TranscriptSegment]
+    ) -> Bool {
+        var phraseEnd = name.lowerBound
+        if phraseEnd > 0, articles.contains(words[phraseEnd - 1].text) { phraseEnd -= 1 }
+        let before = words[..<phraseEnd].map(\.text)
         for phrase in introducedBy where before.count >= phrase.count && Array(before.suffix(phrase.count)) == phrase {
-            if phrase == ["sono"], before.dropLast().last == "ci" { continue }
-            return true
+            let opening = phraseEnd - phrase.count
+            let opens = pointingAt.contains(phrase)
+                ? followsGreeting(text, words: words, at: opening, openingTurn: true, index: index, in: segments)
+                : opensSentence(text, before: words[opening]) || followsGreeting(text, words: words, at: opening)
+            if opens { return true }
         }
-        let end = at + count
-        guard end < words.count, introducedAfter.contains(words[end].text),
-              text[words[end - 1].range.upperBound..<words[end].range.lowerBound].allSatisfy(\.isWhitespace) else { return false }
-        let opening = text[..<words[at].range.lowerBound].last { !$0.isWhitespace }
-        return opening.map { ".?!:…".contains($0) } ?? true
+        let after = name.upperBound
+        guard after < words.count, introducedAfter.contains(words[after].text),
+              text[words[after - 1].range.upperBound..<words[after].range.lowerBound].allSatisfy(\.isWhitespace) else { return false }
+        return opensSentence(text, before: words[name.lowerBound])
     }
 
-    /// A called name stands apart, as in "Anna, …" or "…, Anna?"; "I spoke to Anna yesterday" only mentions her.
+    /// The word starts the line or follows the end of a sentence.
+    private static func opensSentence(_ text: String, before word: SpeakerNameText.Word) -> Bool {
+        let previous = text[..<word.range.lowerBound].last { !$0.isWhitespace }
+        return previous.map(sentenceEnds.contains) ?? true
+    }
+
+    /// The word follows a greeting and a comma that open the sentence ("Ciao a tutti, sono"); with `openingTurn`, the turn too.
+    private static func followsGreeting(
+        _ text: String, words: [SpeakerNameText.Word], at opening: Int, openingTurn: Bool = false, index: Int = 0,
+        in segments: [TranscriptSegment] = []
+    ) -> Bool {
+        guard opening > 0, text[..<words[opening].range.lowerBound].last(where: { !$0.isWhitespace }) == "," else { return false }
+        var first = opening - 1
+        while first > 0, !opensSentence(text, before: words[first]) { first -= 1 }
+        guard opensSentence(text, before: words[first]), opening - first <= 4,
+              text[words[first].range.lowerBound..<words[opening - 1].range.upperBound].allSatisfy({ $0 != "," }) else { return false }
+        let clause = words[first..<opening].map(\.text)
+        guard greetings.contains(clause[0]) || (clause.count >= 2 && twoWordGreetings.contains(Array(clause.prefix(2)))) else {
+            return false
+        }
+        guard openingTurn else { return true }
+        guard first == 0, text[..<words[0].range.lowerBound].allSatisfy({ !$0.isLetter && !$0.isNumber }) else { return false }
+        let speaker = segments[index].speaker
+        let previous = segments[..<index].last { ($0.speaker.map { !$0.isEmpty } ?? false) }
+        return previous?.speaker != speaker
+    }
+
+    /// A called name opens a clause ("Anna, …") or closes a question after a comma ("…, Anna?"); anywhere else it is mentioned.
     private static func isCalled(in text: String, from first: SpeakerNameText.Word, to last: SpeakerNameText.Word) -> Bool {
         let before = text[..<first.range.lowerBound].last { !$0.isWhitespace }
         let after = text[last.range.upperBound...].first { !$0.isWhitespace }
-        if let after, ",?!;…—–".contains(after) { return true }
-        let opensSentence = before.map { ",.?!;:…—–¿¡".contains($0) } ?? true
-        let closesSentence = after.map { ".?!…".contains($0) } ?? true
-        return opensSentence && closesSentence
+        if after == ",", before.map({ ".?!…;:,—–¿¡".contains($0) }) ?? true { return true }
+        return before == "," && after == "?"
+    }
+
+    /// "Tom's brother", "Tom’s idea": the name is someone else's thing.
+    private static func isPossessive(_ text: String, after last: SpeakerNameText.Word) -> Bool {
+        text[last.range.upperBound...].first.map(apostrophes.contains) ?? false
+    }
+
+    /// Inside quotation marks the line reports what someone else said.
+    private static func isQuoted(_ text: String, before first: SpeakerNameText.Word) -> Bool {
+        !text[..<first.range.lowerBound].filter(quotationMarks.contains).count.isMultiple(of: 2)
+    }
+
+    /// The whole sentences around the quote, so nothing that changes its sense is cut off; a long one is cut around the name.
+    private static func sentences(of text: String, around quote: Range<String.Index>, name: Range<String.Index>) -> String {
+        var lower = quote.lowerBound
+        while lower > text.startIndex, !sentenceEnds.contains(text[text.index(before: lower)]) { lower = text.index(before: lower) }
+        var upper = quote.upperBound
+        while upper < text.endIndex, !sentenceEnds.contains(text[upper]) { upper = text.index(after: upper) }
+        while upper < text.endIndex, sentenceEnds.contains(text[upper]) { upper = text.index(after: upper) }
+        let whole = String(text[lower..<upper]).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard whole.count > longestQuote else { return whole }
+        let side = longestQuote / 2
+        let start = text.index(name.lowerBound, offsetBy: -side, limitedBy: lower) ?? lower
+        let end = text.index(name.upperBound, offsetBy: side, limitedBy: upper) ?? upper
+        let wordStart = start == lower ? start : (text[start..<name.lowerBound].firstIndex(where: \.isWhitespace) ?? start)
+        let wordEnd = end == upper ? end : (text[name.upperBound..<end].lastIndex(where: \.isWhitespace) ?? end)
+        let middle = text[wordStart..<wordEnd].trimmingCharacters(in: .whitespacesAndNewlines)
+        return (wordStart > lower ? "… " : "") + middle + (wordEnd < upper ? " …" : "")
     }
 
     private static func cleanName(_ raw: String) -> String? {
@@ -257,6 +345,11 @@ public enum SpeakerNameCheck {
         SpeakerNameText.words(of: one) == SpeakerNameText.words(of: other)
     }
 
+    /// One person for the conflict rules: "Anna" and "Anna Rossi" may be the same, so they count as one.
+    private static func person(_ suggestion: SpeakerNameSuggestion) -> String {
+        SpeakerNameText.words(of: suggestion.name).first ?? ""
+    }
+
     /// Another speaker already carries the name, or a first name that may be theirs.
     private static func isTaken(_ suggestion: SpeakerNameSuggestion, by named: [String]) -> Bool {
         let candidates = [suggestion.name, suggestion.heard].map(SpeakerNameText.words(of:))
@@ -270,17 +363,35 @@ public enum SpeakerNameCheck {
 
     // MARK: - Conflicts
 
-    /// One name on two speakers, or two names on one: an introduction wins over an address; two of a kind drop both.
+    /// One per speaker and person (introduction, then fuller name, then later finding), conflicts settled, in speaking order.
+    private static func settled(_ suggestions: [SpeakerNameSuggestion], labels: [String]) -> [SpeakerNameSuggestion] {
+        var kept: [SpeakerNameSuggestion] = []
+        for suggestion in suggestions {
+            guard let index = kept.firstIndex(where: { $0.label == suggestion.label && person($0) == person(suggestion) }) else {
+                kept.append(suggestion)
+                continue
+            }
+            let held = kept[index]
+            let stronger = (suggestion.evidence == .introduction) != (held.evidence == .introduction)
+                ? suggestion.evidence == .introduction
+                : SpeakerNameText.words(of: suggestion.name).count >= SpeakerNameText.words(of: held.name).count
+            if stronger { kept[index] = suggestion }
+        }
+        let order = Dictionary(labels.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return withoutConflicts(kept).sorted { (order[$0.label] ?? .max) < (order[$1.label] ?? .max) }
+    }
+
+    /// One person on two speakers, or two people on one: an introduction wins over an address; two of a kind drop both.
     private static func withoutConflicts(_ suggestions: [SpeakerNameSuggestion]) -> [SpeakerNameSuggestion] {
         let byLabel = Dictionary(grouping: suggestions.indices, by: { suggestions[$0].label })
-        let byName = Dictionary(grouping: suggestions.indices, by: { SpeakerNameText.words(of: suggestions[$0].name) })
+        let byPerson = Dictionary(grouping: suggestions.indices, by: { person(suggestions[$0]) })
         func winners(_ group: [Int]) -> Set<Int> {
             let introductions = group.filter { suggestions[$0].evidence == .introduction }
             let contenders = introductions.isEmpty ? group : introductions
             return contenders.count == 1 ? Set(contenders) : []
         }
         let keptByLabel = byLabel.values.reduce(into: Set<Int>()) { $0.formUnion(winners($1)) }
-        let keptByName = byName.values.reduce(into: Set<Int>()) { $0.formUnion(winners($1)) }
-        return suggestions.indices.filter { keptByLabel.contains($0) && keptByName.contains($0) }.map { suggestions[$0] }
+        let keptByPerson = byPerson.values.reduce(into: Set<Int>()) { $0.formUnion(winners($1)) }
+        return suggestions.indices.filter { keptByLabel.contains($0) && keptByPerson.contains($0) }.map { suggestions[$0] }
     }
 }
