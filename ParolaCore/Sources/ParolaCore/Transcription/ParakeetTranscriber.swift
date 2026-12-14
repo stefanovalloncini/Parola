@@ -133,9 +133,7 @@ actor ParakeetTranscriber: Transcriber {
         let result: ASRResult
         let startedAt = ContinuousClock.now
         do {
-            let audio = try AudioSourceFactory().makeDiskBackedSource(
-                from: url, targetSampleRate: ParakeetWindows.sampleRate
-            ).source
+            let audio = try Self.decodedAudio(from: url)
             defer { audio.cleanup() }
             let levels = try Self.levels(of: audio)
             handlers.onStage?(.transcribing)
@@ -171,6 +169,13 @@ actor ParakeetTranscriber: Transcriber {
 
     static let parallelDecodes = 4
     private static let levelBlockSamples = ParakeetWindows.frameSamples * 500
+
+    /// 16 kHz mono through the converter's default resampler, the samples Parakeet has always been given; FluidAudio 0.18 defaults to a sharper one.
+    static func decodedAudio(from url: URL) throws -> DiskBackedAudioSampleSource {
+        try AudioSourceFactory().makeDiskBackedSource(
+            from: url, targetSampleRate: ParakeetWindows.sampleRate, resamplerQuality: .fast
+        ).source
+    }
 
     static func levels(of source: some AudioSampleSource) throws -> [Float] {
         var meter = ParakeetWindows.LevelMeter()

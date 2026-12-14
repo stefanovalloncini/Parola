@@ -69,7 +69,7 @@ enum CloudAudioParts {
         uploadLimitBytes: Int,
         into folder: URL
     ) throws -> [Part] {
-        let source = try AudioSourceFactory().makeDiskBackedSource(from: url, targetSampleRate: sampleRate).source
+        let source = try ParakeetTranscriber.decodedAudio(from: url)
         defer { source.cleanup() }
         let levels = try ParakeetTranscriber.levels(of: source)
         let frameSamples = ParakeetWindows.frameSamples
