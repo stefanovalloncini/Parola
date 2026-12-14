@@ -1585,6 +1585,27 @@ public actor LibraryStore {
         return updated
     }
 
+    /// Changes the entry's name suggestions in place and returns what it keeps afterwards; nothing of them is searchable.
+    @discardableResult
+    public func mutateSpeakerNameSuggestions(
+        for id: LibraryEntry.ID,
+        _ transform: @Sendable (inout SpeakerNameSuggestions) -> Void
+    ) throws -> SpeakerNameSuggestions {
+        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else {
+            throw LibraryError.notFound(id)
+        }
+        var updated = SpeakerNameSuggestions()
+        try ParolaDocument.updateManifest(at: bundleURL) { manifest in
+            var suggestions = manifest.speakerNameSuggestions ?? SpeakerNameSuggestions()
+            transform(&suggestions)
+            manifest.speakerNameSuggestions = suggestions.isEmpty ? nil : suggestions
+            updated = suggestions
+        }
+        try recacheEntry(at: bundleURL)
+        return updated
+    }
+
     /// Sets a note for a segment within an entry, then re-indexes so notes are searchable.
     /// Pass `nil` or empty to clear it.
     public func setSegmentNote(_ note: String?, segmentID: Int, for id: LibraryEntry.ID) async throws {

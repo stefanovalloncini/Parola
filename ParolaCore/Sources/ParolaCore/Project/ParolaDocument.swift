@@ -74,6 +74,9 @@ public struct ParolaDocument: Sendable {
         /// On a Recently Deleted copy a trim or a restore made: the entry it came from. Kept only in the library: a copy
         /// of the bundle leaves it out, and Put Back clears it.
         public var replacedBy: ReplacedContent?
+        /// Names the conversation gave speakers nobody named, offered until the person answers, and the ones turned down.
+        /// Kept only in the library: a copy of the bundle leaves them out.
+        public var speakerNameSuggestions: SpeakerNameSuggestions?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -113,7 +116,8 @@ public struct ParolaDocument: Sendable {
             previousTranscript: PreviousTranscriptStamp? = nil,
             contentID: UUID? = nil,
             trimmed: TrimStamp? = nil,
-            replacedBy: ReplacedContent? = nil
+            replacedBy: ReplacedContent? = nil,
+            speakerNameSuggestions: SpeakerNameSuggestions? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -153,6 +157,7 @@ public struct ParolaDocument: Sendable {
             self.contentID = contentID
             self.trimmed = trimmed
             self.replacedBy = replacedBy
+            self.speakerNameSuggestions = speakerNameSuggestions
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -199,6 +204,7 @@ public struct ParolaDocument: Sendable {
             case contentID
             case trimmed
             case replacedBy
+            case speakerNameSuggestions
         }
 
         public init(from decoder: any Decoder) throws {
@@ -243,6 +249,7 @@ public struct ParolaDocument: Sendable {
             contentID = try? c.decodeIfPresent(UUID.self, forKey: .contentID)
             trimmed = try? c.decodeIfPresent(TrimStamp.self, forKey: .trimmed)
             replacedBy = try? c.decodeIfPresent(ReplacedContent.self, forKey: .replacedBy)
+            speakerNameSuggestions = try? c.decodeIfPresent(SpeakerNameSuggestions.self, forKey: .speakerNameSuggestions)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -299,6 +306,9 @@ public struct ParolaDocument: Sendable {
             try c.encodeIfPresent(contentID, forKey: .contentID)
             try c.encodeIfPresent(trimmed, forKey: .trimmed)
             try c.encodeIfPresent(replacedBy, forKey: .replacedBy)
+            if let speakerNameSuggestions, !speakerNameSuggestions.isEmpty {
+                try c.encode(speakerNameSuggestions, forKey: .speakerNameSuggestions)
+            }
         }
     }
 
