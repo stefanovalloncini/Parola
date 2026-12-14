@@ -94,7 +94,7 @@ enum FoldStep: CaseIterable, Sendable {
 extension AppModel {
 
     /// A meeting take records your microphone beside the Mac audio, when the setting asks for it; so does one switched to Transcription since its Record asked for a meeting.
-    func startMicTrack(for take: TakeContext, pairedWith macFile: URL?) {
+    func startMicTrack(for take: TakeContext, pairedWith macFile: URL?, mute: CaptureMute) {
         guard take.source == .systemAudio, take.category == .meeting || take.askedForMeeting, settings.meetingRecordsMicrophone else { return }
         micTrack = MicTrack(takeID: take.id)
         takeMicTrackState = .starting
@@ -102,11 +102,11 @@ extension AppModel {
         for _ in 0..<(takeLevels?.sampleCount ?? 0) { levels.append(0) }
         takeMicLevels = levels
         warnIfInputIsUnderClosedLid(take: take.id)
-        Task { [weak self] in await self?.bringUpMicTrack(take, pairedWith: macFile) }
+        Task { [weak self] in await self?.bringUpMicTrack(take, pairedWith: macFile, mute: mute) }
     }
 
-    private func bringUpMicTrack(_ take: TakeContext, pairedWith macFile: URL?) async {
-        guard let capture = await makeMicTrackCapture(pairedWith: macFile) else {
+    private func bringUpMicTrack(_ take: TakeContext, pairedWith macFile: URL?, mute: CaptureMute) async {
+        guard let capture = await makeMicTrackCapture(pairedWith: macFile, mute: mute) else {
             guard micTrack?.takeID == take.id else { return }
             micTrack = nil
             takeMicTrackState = nil
@@ -170,14 +170,14 @@ extension AppModel {
 
     /// A test seam's capture, a fixture's, or the real microphone; a test host never opens the real one, while a --test-mode
     /// launch does, as its main capture does.
-    private func makeMicTrackCapture(pairedWith macFile: URL?) async -> (any LiveAudioSource)? {
+    private func makeMicTrackCapture(pairedWith macFile: URL?, mute: CaptureMute) async -> (any LiveAudioSource)? {
         if let micTrackCaptureOverride { return micTrackCaptureOverride() }
         if let fixture = await MockAudioSourceRegistry.shared.resolve(for: .mic) {
             return FixtureAudioSource.make(fixtureURL: fixture, clock: clock)
         }
         guard !TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment) else { return nil }
         let deviceUID = await takeInputDeviceUID()
-        return MicAudioSource(deviceUID: deviceUID, fileURL: RecordingScratch.meetingMicURL(for: macFile), captureMute: takeCaptureMute)
+        return MicAudioSource(deviceUID: deviceUID, fileURL: RecordingScratch.meetingMicURL(for: macFile), captureMute: mute)
     }
 
     private func micTrackUnavailable(_ takeID: Int, notifies: Bool = true) {

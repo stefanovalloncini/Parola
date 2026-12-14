@@ -41,18 +41,12 @@ extension AppModel {
         setTakeMicMuted(!takeMicMuted)
     }
 
-    /// The take's captures are down, so a mute held past its Stop ends; a stop that outlived its take leaves the newer take's mute alone.
-    func takeCapturesStopped(of takeID: Int?) {
-        guard let takeID, recording?.takeID == takeID else { return }
-        takeCaptureMute.release()
-    }
-
     /// A take that stops capturing, or gives way to another, takes its mute with it; each pause starts the wait for its reminder, and its end takes the reminder away.
     func takeControlsChanged(from old: RecordingSession?) {
         let otherTake = recording?.takeID != old?.takeID
         if takeMicMuted, recording?.isCapturing != true || otherTake { takeMicMuted = false }
-        // A stopping take's captures still hear until `takeCapturesStopped`, so its window is let go only there, or here once it ends or gives way.
-        if otherTake || recording?.isOver == true { takeCaptureMute.release() }
+        // A stopping take's captures hear on until its stop lets go of their mute; a new take brings its own.
+        if recording == nil || recording?.isOver == true { takeCaptureMute.release() }
         guard recording?.state != old?.state || otherTake else { return }
         if let take = recording, take.isPaused {
             watchStillPaused(take.takeID)

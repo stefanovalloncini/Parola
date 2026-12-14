@@ -1,23 +1,28 @@
 import Foundation
+import os
 import Testing
 @testable import Parola
 import ParolaCore
 import ParolaTestSupport
 
-/// A microphone whose audio goes through the take's mute as a real one's does: its start hears one buffer and its stop one more, each kept as it came through; a held stop waits for `letGo()`.
+/// A microphone whose audio goes through the mute it is handed as the model makes it, as a real one's does: its start hears one buffer and its stop one more, each kept as it came through; a held stop waits for `letGo()`.
 private actor HearingCapture: LiveAudioSource {
     nonisolated let levelMeter = LevelMeter()
     private let file: URL
-    private let mute: CaptureMute
+    private nonisolated let mute = OSAllocatedUnfairLock<CaptureMute?>(initialState: nil)
     private var holdsStop: Bool
     private var heldStop: CheckedContinuation<Void, Never>?
     private(set) var first: [Float]?
     private(set) var last: [Float]?
 
-    init(file: URL, mute: CaptureMute, holdsStop: Bool = false) {
+    init(file: URL, holdsStop: Bool = false) {
         self.file = file
-        self.mute = mute
         self.holdsStop = holdsStop
+    }
+
+    nonisolated func handed(_ mute: CaptureMute) -> HearingCapture {
+        self.mute.withLock { $0 = mute }
+        return self
     }
 
     func start() async throws {
@@ -42,8 +47,10 @@ private actor HearingCapture: LiveAudioSource {
         heldStop = nil
     }
 
-    private func hear() -> [Float] {
-        mute.silenced([Float](repeating: 0.5, count: 160), startingAt: .now)
+    func hear() -> [Float] {
+        let buffer = [Float](repeating: 0.5, count: 160)
+        guard let mute = mute.withLock({ $0 }) else { return buffer }
+        return mute.silenced(buffer, startingAt: .now)
     }
 }
 
@@ -53,12 +60,12 @@ struct TakeMicMuteTests {
     private func hearingCapture(_ model: AppModel, _ label: String, holdsStop: Bool = false) throws -> HearingCapture {
         try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
         let file = try makeTakeWAV(label, seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-mic")
-        return HearingCapture(file: file, mute: model.takeCaptureMute, holdsStop: holdsStop)
+        return HearingCapture(file: file, holdsStop: holdsStop)
     }
 
     private func startTake(_ model: AppModel, on capture: HearingCapture) async throws {
         model.settings.useStreaming = false
-        model.takeCaptureOverride = { _ in capture }
+        model.takeCaptureOverride = { [unowned model] _ in capture.handed(model.takeCaptureMute) }
         model.startRecording(source: .microphone)
         let capturing = await waitUntil { model.recording?.state == .recording && model.liveSource != nil }
         guard capturing else { throw FixtureTakeDidNotStart() }
@@ -131,7 +138,7 @@ struct TakeMicMuteTests {
         let model = makeRecordingModel("mute-stop-meeting")
         model.settings.recordingStopAction = .saveAudioOnly
         let mic = try hearingCapture(model, "mute-stop-meeting-mic")
-        model.micTrackCaptureOverride = { mic }
+        model.micTrackCaptureOverride = { [unowned model] in mic.handed(model.takeCaptureMute) }
         let macFile = try armMeteredTake(model, source: .systemAudio)
         defer { try? FileManager.default.removeItem(at: macFile) }
         let micUp = await waitUntil(timeoutMs: 10_000) { model.takeMicTrackState == .recording && model.recording?.state == .recording }
@@ -180,7 +187,7 @@ struct TakeMicMuteTests {
         await model.discardTake()
     }
 
-    @Test("a take started while a muted one still stops takes no mute from it, and that stop leaves the new take's mute alone")
+    @Test("a take started while a muted one still stops starts unmuted, and the stopping take's microphone stays muted until it has stopped")
     func takeStartedWhileOneStops() async throws {
         let model = makeRecordingModel("mute-let-go")
         model.settings.recordingStopAction = .saveAudioOnly
@@ -194,6 +201,36 @@ struct TakeMicMuteTests {
         #expect(model.canStartTake(.microphone), "Cancel lets the stopping take finish alone")
 
         let next = try hearingCapture(model, "mute-let-go-new")
+        try await startTake(model, on: next)
+        #expect(!model.takeMicMuted, "a new take starts unmuted")
+        let heard = try #require(await next.first)
+        #expect(heard.allSatisfy { $0 > 0 }, "the stopping take's mute never reaches the new take")
+
+        await old.letGo()
+        await model.settleTakeWork(within: .seconds(10))
+
+        let end = try #require(await old.last)
+        #expect(end.allSatisfy { $0 == 0 }, "said after Stop, before the old microphone stopped, while the new take ran")
+        let later = await next.hear()
+        #expect(later.allSatisfy { $0 > 0 }, "the old take's stop leaves the new take unmuted")
+        #expect(!model.takeMicMuted)
+        await model.discardTake()
+    }
+
+    @Test("a stop that outlives its take leaves the new take's mute alone")
+    func oldStopLeavesTheNewMuteAlone() async throws {
+        let model = makeRecordingModel("mute-let-go-new-mute")
+        model.settings.recordingStopAction = .saveAudioOnly
+        let old = try hearingCapture(model, "mute-let-go-new-mute-old", holdsStop: true)
+        try await startTake(model, on: old)
+        #expect(model.setTakeMicMuted(true))
+        model.stopRecordingAndTranscribe()
+        let stopping = await waitUntil { await old.isStopping }
+        #expect(stopping)
+        model.cancelCurrentWork()
+        #expect(model.canStartTake(.microphone), "Cancel lets the stopping take finish alone")
+
+        let next = try hearingCapture(model, "mute-let-go-new-mute-new")
         try await startTake(model, on: next)
         let heard = try #require(await next.first)
         #expect(heard.allSatisfy { $0 > 0 }, "the stopping take's mute never reaches the new take")
