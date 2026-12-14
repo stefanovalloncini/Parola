@@ -290,6 +290,7 @@ struct AppTranscribe: AsyncParsableCommand {
         let takeState = (state["recording"] as? [String: Any])?["state"] as? String
         return ["transcribing", "recording"].contains(state["phase"] as? String)
             || takeState.map(liveTakeStates.contains) == true
+            || (state["batchFilesWaiting"] as? Int ?? 0) > 0
     }
 
     /// One-line notes: on stderr as they come, or kept for the `--mcp` result block.

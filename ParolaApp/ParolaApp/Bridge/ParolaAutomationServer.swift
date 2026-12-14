@@ -615,6 +615,7 @@ final class ParolaAutomationServer {
             "liveCaptionsActive": .bool(model.liveCaptions?.isActive ?? false),
             "liveCaptionsTranslateTarget": .string(model.settings.liveCaptionsTranslateTarget),
             "batchJobCount": .int(model.batchJobs.count),
+            "batchFilesWaiting": .int(model.batchFilesBeingChecked + model.deferredArrivals.count + model.deferredJobs.count),
             "burn": Self.burnState(model.burn.burnJob),
             "exportNotice": Self.exportNoticeState(model.exportNotice),
             "takeSavedNotice": Self.takeSavedState(model),

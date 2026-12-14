@@ -266,6 +266,24 @@ struct BridgeStateDetailTests {
         #expect(state["noticesWaitForStage"] == .bool(false))
     }
 
+    @Test("batchFilesWaiting counts files being checked for duplicates and files parked behind a take or a run")
+    func batchFilesWaitingInState() throws {
+        let (model, server) = try makeRig()
+        func waiting() -> AutomationValue? {
+            guard case .object(let fields) = server.snapshotState() else { return nil }
+            return fields["batchFilesWaiting"]
+        }
+        #expect(waiting() == .int(0))
+
+        model.batchFilesBeingChecked = 2
+        #expect(waiting() == .int(2))
+
+        model.batchFilesBeingChecked = 0
+        model.deferredArrivals = [URL(fileURLWithPath: "/tmp/parked-a.wav"), URL(fileURLWithPath: "/tmp/parked-b.wav")]
+        model.deferredJobs = [BatchJob(url: URL(fileURLWithPath: "/tmp/parked-c.wav"))]
+        #expect(waiting() == .int(3))
+    }
+
     @Test("favoriteSegments and favoritesOnly reflect the selected entry and the filter")
     func favoriteSegmentsInState() throws {
         let (model, server) = try makeRig()

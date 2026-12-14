@@ -191,6 +191,13 @@ struct AppCommandTests {
         #expect(AppTranscribe.isBusy(["phase": "transcribing", "recording": ["state": "done"]]))
     }
 
+    @Test("files parked or being checked for duplicates count as busy, and an app that does not send the count is read as having none")
+    func filesWaitingAreBusy() {
+        #expect(AppTranscribe.isBusy(["phase": "ready", "recording": NSNull(), "batchFilesWaiting": 2]))
+        #expect(!AppTranscribe.isBusy(["phase": "ready", "recording": NSNull(), "batchFilesWaiting": 0]))
+        #expect(!AppTranscribe.isBusy(["phase": "ready", "recording": ["state": "done"]]))
+    }
+
     @Test("a done job without its entry is reported once the settle limit passes; a row that leaves the queue is removed")
     func settleLimitAndRemoved() async throws {
         let lines = Written()
