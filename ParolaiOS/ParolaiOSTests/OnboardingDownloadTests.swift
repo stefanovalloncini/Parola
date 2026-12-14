@@ -82,16 +82,19 @@ struct OnboardingDownloadTests {
         #expect(download.modelID == small)
     }
 
-    @Test("progress that lands after the download ended leaves it ready")
-    func lateProgressKeepsReady() async throws {
+    @Test("progress that lands after the download ended leaves it ready", .timeLimit(.minutes(1)))
+    func lateProgressKeepsReady() async {
+        let landed = Hold()
         let download = FirstRunDownload(fetch: { _, progress in
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(50))
                 progress(0.9)
+                landed.release()
             }
         }, isInstalled: { _ in false })
         await download.run(tiny)
-        try await Task.sleep(for: .milliseconds(200))
+        await landed.wait()
+        await Task.yield()
         #expect(download.phase == .finished)
     }
 

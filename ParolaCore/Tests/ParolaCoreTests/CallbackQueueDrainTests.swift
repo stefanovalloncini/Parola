@@ -18,7 +18,7 @@ struct CallbackQueueDrainTests {
         #expect(finished.isRaised)
     }
 
-    @Test("draining an idle queue returns")
+    @Test("draining an idle queue returns", .timeLimit(.minutes(1)))
     func idleQueue() async {
         let queue = DispatchQueue(label: "test.callback-drain-idle")
         await queue.drain()

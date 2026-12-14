@@ -28,8 +28,8 @@ struct SystemAudioRecordingPermissionTests {
         #expect(Reading(audioCapture: 2, screenCapture: 0).logToken == "granted (audio 2, screen 0)")
     }
 
-    @Test("current returns a status without prompting")
+    @Test("current returns a status without prompting", .timeLimit(.minutes(1)))
     func currentReadsQuietly() {
-        _ = SystemAudioRecordingPermission.current()
+        #expect(SystemAudioRecordingPermission.current() == SystemAudioRecordingPermission.read().status)
     }
 }

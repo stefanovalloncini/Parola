@@ -97,7 +97,8 @@ struct LibraryListLayoutTests {
         window.contentView = host
         window.orderFront(nil)
         let hosted = Hosted(model: model, host: host, window: window)
-        let listed = entries.count - (withShelf ? RecentShelfRules.maximumTiles : 0)
+        let tiles = RecentShelfRules.tileCount(contentWidth: EntryRowMetrics.shelfWidth(paneWidth: width))
+        let listed = entries.count - (withShelf ? tiles : 0)
         let laidOut = await settled(hosted) { table(hosted).map { $0.numberOfRows >= listed } ?? false }
         #expect(laidOut, "the list never laid out \(listed) rows")
         return hosted
