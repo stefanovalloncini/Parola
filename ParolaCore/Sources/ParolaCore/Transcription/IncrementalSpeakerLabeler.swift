@@ -55,18 +55,26 @@ extension IncrementalSpeakerLabeler {
         }
     }
 
-    /// True when the FluidAudio diarizer models are already on disk under the model store.
+    /// True when the FluidAudio diarizer models are already on disk under the model store, with no download still running.
     public static func modelsInstalled(store: ModelStore = .shared) -> Bool {
         let dir = modelsDirectory(store: store)
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: dir.appendingPathComponent(HuggingFaceDownloader.sidecarFilename).path) else { return false }
         return ModelNames.Diarizer.requiredModels.allSatisfy {
-            FileManager.default.fileExists(atPath: dir.appendingPathComponent($0).path)
+            fm.fileExists(atPath: dir.appendingPathComponent($0).path)
         }
     }
 
-    /// Downloads the FluidAudio diarizer models into the model store, after the download policy and room checks. Idempotent.
+    /// Downloads the FluidAudio diarizer models into the model store at FluidAudio's pin, after the download policy and room checks. Idempotent.
     public static func downloadModels(store: ModelStore = .shared) async throws {
         try store.checkSpeakerLabelerDownload()
-        _ = try await DiarizerModels.download(to: modelsDirectory(store: store))
+        try await HuggingFaceDownloader.snapshot(
+            repo: Repo.diarizer.remotePath,
+            revision: Repo.diarizer.revision,
+            include: ModelNames.Diarizer.requiredModels.sorted().map { $0 + "/" },
+            to: modelsDirectory(store: store),
+            progress: nil
+        )
     }
 
     /// A labeler for one take that embeds with the process-wide models. The load starts now and the first label waits for it,
@@ -99,8 +107,7 @@ extension IncrementalSpeakerLabeler {
         )
     }
 
-    // DiarizerModels.download resolves its target as parent-of-the-passed-directory + Repo.folderName,
-    // so the last path component here must stay Repo.diarizer.folderName.
+    // Installs made by FluidAudio's own downloader live in its folder for the repo, so the last path component stays Repo.diarizer.folderName.
     static func modelsDirectory(store: ModelStore) -> URL {
         store.directory
             .appendingPathComponent("models", isDirectory: true)

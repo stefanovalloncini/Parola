@@ -166,19 +166,19 @@ public enum VoiceCatalog {
     public static let supertonic: VoicePack = {
         let part = VoiceDownloadPart(
             repo: "FluidInference/supertonic-3-coreml",
-            revision: "512104b0229d08fab9f1e8e9e5280858231cc4fc",
+            revision: "2b5b939dfa1bca362c5212dcafeb8aadde90b1bc",
             include: [
-                "TextEncoder.mlmodelc/",
-                "DurationPredictor.mlmodelc/",
+                "TextEncoder_v2.mlmodelc/",
+                "DurationPredictor_v2.mlmodelc/",
                 "Vocoder.mlmodelc/",
-                "VectorEstimatorVariants/VectorEstimator_L128_int4.mlmodelc/",
-                "VectorEstimatorVariants/VectorEstimator_L256_int4.mlmodelc/",
-                "VectorEstimatorVariants/VectorEstimator_L512_int4.mlmodelc/",
+                "VectorEstimatorVariants/VectorEstimator_v2_L128_int4.mlmodelc/",
+                "VectorEstimatorVariants/VectorEstimator_v2_L256_int4.mlmodelc/",
+                "VectorEstimatorVariants/VectorEstimator_v2_L512_int4.mlmodelc/",
                 "tts.json",
                 "unicode_indexer.json",
             ] + supertonicVoiceNames.map { "voice_styles/\($0).json" },
             installDirectory: "FluidInference/supertonic-3",
-            sizeBytes: 171_567_149
+            sizeBytes: 171_659_818
         )
         func option(_ name: String, _ gender: VoiceOption.Gender, isDefault: Bool) -> VoiceOption {
             VoiceOption(

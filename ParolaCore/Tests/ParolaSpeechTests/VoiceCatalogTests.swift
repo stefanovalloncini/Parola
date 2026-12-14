@@ -112,7 +112,7 @@ struct VoiceCatalogTests {
     @Test("a Pocket pack lands where FluidAudio's downloader would look, and holds what the int8 reader needs")
     func pocketLayout() throws {
         let languages: [(String, PocketTtsLanguage)] = [
-            ("pocket-tts-italian", .italian), ("pocket-tts-english", .english), ("pocket-tts-spanish", .spanish),
+            ("pocket-tts-italian", .italian), ("pocket-tts-english", .english2026Apr), ("pocket-tts-spanish", .spanish),
             ("pocket-tts-german", .german), ("pocket-tts-portuguese", .portuguese), ("pocket-tts-french", .french24L),
         ]
         #expect(VoiceCatalog.pocketPacks.map(\.id) == languages.map(\.0))

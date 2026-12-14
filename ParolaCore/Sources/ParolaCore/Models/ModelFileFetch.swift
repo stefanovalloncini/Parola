@@ -29,7 +29,7 @@ extension ModelStore {
         return destination
     }
 
-    /// FluidAudio then finds every file and has nothing left to fetch. Should the list miss one, FluidAudio fetches it itself, so a failure here is logged and left to it.
+    /// FluidAudio then finds every file. It never downloads one itself, so a failure here fails the download.
     func prefetchParakeetFiles(of variant: String, progress: (@Sendable (Double) -> Void)?) async throws {
         guard let files = Self.parakeetFiles(for: variant),
               let source = ModelCatalog.variant(id: variant)?.downloadSource else { return }
@@ -41,6 +41,7 @@ extension ModelStore {
             throw CancellationError()
         } catch {
             ParolaLog.error(.models, "parakeet prefetch failed for \(ModelToken(variant))", [.error: .error(error)])
+            throw error
         }
     }
 

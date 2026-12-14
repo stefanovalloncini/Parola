@@ -149,7 +149,6 @@ public struct VoiceStore: Sendable {
             }
             if holdsOtherRevision(part) {
                 await evict(pack.id)
-                try remove(installURL(of: part), pack: pack)
             }
             let base = Double(finished) / Double(total)
             let share = Double(part.sizeBytes) / Double(total)
@@ -167,6 +166,7 @@ public struct VoiceStore: Sendable {
             } catch {
                 throw fail(pack, error)
             }
+            removeLeftovers(of: part, pack: pack)
             finished += part.sizeBytes
         }
         progress?(1)
@@ -191,13 +191,39 @@ public struct VoiceStore: Sendable {
         throw Failure.notEnoughSpace(needed: needed, available: available)
     }
 
-    /// A finished install of another revision: the downloader would only add the new pin's files to it.
+    /// A finished install of another revision; the new pin downloads beside it, and `removeLeftovers` clears what only the old one named.
     private func holdsOtherRevision(_ part: VoiceDownloadPart) -> Bool {
         let marker = contentURL(of: part).appendingPathComponent(Self.revisionFilename)
         guard let data = FileManager.default.contents(atPath: marker.path),
               let revision = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
         else { return false }
         return !revision.isEmpty && revision != part.revision
+    }
+
+    /// Removes what the part's folder holds beyond its include list: files an earlier pin named, or a resumed download left.
+    private func removeLeftovers(of part: VoiceDownloadPart, pack: VoicePack) {
+        let content = contentURL(of: part)
+        for path in Self.leftovers(in: content, keeping: part.include) {
+            do {
+                try remove(content.appendingPathComponent(path), pack: pack)
+            } catch {
+                ParolaLog.notice(.readAloud, "an earlier voice file stayed for \(VoicePackToken(pack))", [.error: .error(error)])
+            }
+        }
+    }
+
+    private static func leftovers(in content: URL, keeping include: [String], under relative: String = "") -> [String] {
+        let folder = relative.isEmpty ? content : content.appendingPathComponent(relative, isDirectory: true)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.sorted().flatMap { name -> [String] in
+            let path = relative.isEmpty ? name : "\(relative)/\(name)"
+            if relative.isEmpty, name == revisionFilename || name == HuggingFaceDownloader.sidecarFilename { return [] }
+            if include.contains(path) || include.contains(path + "/") { return [] }
+            if include.contains(where: { $0.hasPrefix(path + "/") }) {
+                return leftovers(in: content, keeping: include, under: path)
+            }
+            return [path]
+        }
     }
 
     private static let deletingMarker = "-deleting-"

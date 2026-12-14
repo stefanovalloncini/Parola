@@ -24,6 +24,7 @@ final class LiveSupertonicBackend: SupertonicBackend {
     }
 
     static func load(voicesFolder: URL) async throws -> LiveSupertonicBackend {
+        FluidAudioLocalOnly.apply()
         let manager = Supertonic3Manager(
             directory: voicesFolder,
             computeUnits: .cpuAndNeuralEngine,

@@ -411,6 +411,28 @@ struct PocketRendererTests {
         } catch {}
     }
 
+    @Test("a 24-layer pack loads without fetching the voice-cloning files Parola never installs")
+    func frenchPackFetchesNothing() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pocket-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let repo = folder
+            .appendingPathComponent(PocketTtsConstants.defaultModelsSubdirectory)
+            .appendingPathComponent(Repo.pocketTts.folderName)
+        let root = repo.appendingPathComponent(PocketTtsLanguage.french24L.repoSubdirectory)
+        for name in ModelNames.PocketTTS.requiredModels(precision: .int8, placement: .gpu) {
+            try FileManager.default.createDirectory(at: root.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        let constants = root.appendingPathComponent(ModelNames.PocketTTS.constantsBinDir)
+        try Data().write(to: constants.appendingPathComponent("bos_before_voice.bin"))
+        let before = FileManager.default.subpaths(atPath: folder.path)?.sorted()
+
+        _ = try? await LivePocketBackend.load(directory: folder, language: .french24L, defaultVoice: "estelle")
+
+        #expect(!FileManager.default.fileExists(atPath: constants.appendingPathComponent(ModelNames.PocketTTS.speakerProjWeightFile).path))
+        #expect(!FileManager.default.fileExists(atPath: repo.appendingPathComponent(ModelNames.PocketTTS.encoderRecoverPinvFile).path))
+        #expect(FileManager.default.subpaths(atPath: folder.path)?.sorted() == before)
+    }
+
     @Test("every Pocket pack has a renderer language that matches the folder its files install under")
     func languageTable() throws {
         for pack in VoiceCatalog.pocketPacks {

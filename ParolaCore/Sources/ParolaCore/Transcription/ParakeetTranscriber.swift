@@ -84,6 +84,7 @@ actor ParakeetTranscriber: Transcriber {
     }
 
     static func loadModels(for model: String, in store: ModelStore, units: LiveComputeUnits = .neuralEngine) async throws -> AsrModels {
+        FluidAudioLocalOnly.apply()
         let version = try modelVersion(for: model)
         let targetDir = store.installedURL(for: model)
         try FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
@@ -255,13 +256,13 @@ actor ParakeetTranscriber: Transcriber {
         }
     }
 
-    /// Downloads only the files FluidAudio needs for a Parakeet variant.
-    /// Avoids pulling sibling quantizations / older revisions stored in the same HF repo.
+    /// Has FluidAudio check the files `ModelStore.prefetchParakeetFiles` fetched; it never downloads one itself.
     static func download(
         model: String,
         to targetDir: URL,
         progress: (@Sendable (Double) -> Void)?
     ) async throws -> URL {
+        FluidAudioLocalOnly.apply()
         let version = try modelVersion(for: model)
         try FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
         let aggregate = FileProgressAggregator(fileCount: ModelNames.ASR.requiredModels.count)

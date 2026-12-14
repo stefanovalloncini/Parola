@@ -54,6 +54,7 @@ final class LivePocketBackend: PocketBackend {
     }
 
     static func load(directory: URL, language: PocketTtsLanguage, defaultVoice: String) async throws -> LivePocketBackend {
+        FluidAudioLocalOnly.apply()
         let manager = PocketTtsManager(defaultVoice: defaultVoice, language: language, directory: directory, precision: .int8)
         try await manager.initialize()
         return LivePocketBackend(manager: manager)
@@ -124,7 +125,7 @@ public actor PocketRenderer: EngineHolding {
 
     static let languages: [String: PocketTtsLanguage] = [
         "pocket-tts-italian": .italian,
-        "pocket-tts-english": .english,
+        "pocket-tts-english": .english2026Apr,
         "pocket-tts-spanish": .spanish,
         "pocket-tts-german": .german,
         "pocket-tts-portuguese": .portuguese,

@@ -133,6 +133,7 @@ actor SpeakerLabelerModels {
     func simulateMemoryPressure() { unloadUnderPressure() }
 
     private static func loadInstalled(store: ModelStore) throws -> sending Embedder {
+        FluidAudioLocalOnly.apply()
         let dir = IncrementalSpeakerLabeler.modelsDirectory(store: store)
         let models = try DiarizerModels.load(
             localSegmentationModel: dir.appendingPathComponent(ModelNames.Diarizer.segmentationFile),

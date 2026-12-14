@@ -1,0 +1,40 @@
+import Foundation
+import Testing
+@testable import ParolaCore
+
+@Suite("FluidAudioLocalOnly")
+struct FluidAudioLocalOnlyTests {
+    @Test("a Parakeet load with nothing on disk fails at once and fetches nothing")
+    func parakeetLoadStaysLocal() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fluidaudio-local-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ModelStore(modelsDirectory: directory)
+        let model = "nvidia_parakeet-tdt-0.6b-v3"
+
+        let refusal = await #expect(throws: (any Error).self) {
+            _ = try await ParakeetTranscriber.loadModels(for: model, in: store)
+        }
+        #expect(String(describing: refusal).localizedCaseInsensitiveContains("offline"), Comment(rawValue: "\(String(describing: refusal))"))
+        let installed = store.installedURL(for: model)
+        #expect((FileManager.default.subpaths(atPath: installed.path) ?? []).isEmpty)
+    }
+
+    @Test("speaker models still being downloaded read as not installed")
+    func speakerModelsWaitForTheDownload() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("labeler-download-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ModelStore(modelsDirectory: directory)
+        let folder = IncrementalSpeakerLabeler.modelsDirectory(store: store)
+        for name in ["pyannote_segmentation.mlmodelc", "wespeaker_v2.mlmodelc"] {
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        let sidecar = folder.appendingPathComponent(HuggingFaceDownloader.sidecarFilename)
+        try Data("{}".utf8).write(to: sidecar)
+        #expect(!IncrementalSpeakerLabeler.modelsInstalled(store: store))
+
+        try FileManager.default.removeItem(at: sidecar)
+        #expect(IncrementalSpeakerLabeler.modelsInstalled(store: store))
+    }
+}

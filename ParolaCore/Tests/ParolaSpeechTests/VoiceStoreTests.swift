@@ -189,14 +189,22 @@ struct VoiceStoreTests {
         #expect(!rig.store.isInstalled(pocket))
     }
 
-    @Test("a pin bump evicts the engine and clears the old folder before downloading at the new pin")
+    @Test("a pin bump evicts the engine, downloads at the new pin, and clears what only the old pin left once the new set is complete")
     func pinChange() async throws {
-        let rig = rig()
+        let stragglerDuringDownload = OSAllocatedUnfairLock<URL?>(initialState: nil)
+        let stragglerSeen = OSAllocatedUnfairLock(initialState: false)
+        let rig = rig(outcome: { _ in
+            if let straggler = stragglerDuringDownload.withLock({ $0 }) {
+                stragglerSeen.withLock { $0 = FileManager.default.fileExists(atPath: straggler.path) }
+            }
+            return .complete
+        })
         let old = pocket.parts[0]
         let content = rig.store.contentURL(of: old)
         try Self.install(old, at: content)
         let straggler = content.appendingPathComponent("v2.1/italian/dropped.bin")
         try Data("old".utf8).write(to: straggler)
+        stragglerDuringDownload.withLock { $0 = straggler }
 
         let bumped = VoicePack(
             id: pocket.id, engine: pocket.engine, displayName: pocket.displayName, sizeBytes: pocket.sizeBytes,
@@ -209,6 +217,7 @@ struct VoiceStoreTests {
         #expect(!rig.store.isInstalled(bumped))
         try await rig.store.download(bumped)
         #expect(rig.recorder.all.first == "evict pocket-tts-italian")
+        #expect(stragglerSeen.withLock { $0 })
         #expect(!FileManager.default.fileExists(atPath: straggler.path))
         #expect(rig.store.isInstalled(bumped))
     }
