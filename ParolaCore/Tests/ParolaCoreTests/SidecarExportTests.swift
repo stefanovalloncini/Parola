@@ -73,6 +73,29 @@ struct SidecarExportTests {
         #expect(SidecarSource(besideFile: monday).owner == "talk.m4a")
     }
 
+    @Test("one source reached through a symlinked folder keeps its owner, so a second export replaces the first")
+    func sharedFolderOwnerFollowsSymlinks() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let real = root.appendingPathComponent("real", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        let source = real.appendingPathComponent("talk.m4a")
+        try Data().write(to: source)
+        let link = root.appendingPathComponent("link", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        let throughLink = link.appendingPathComponent("talk.m4a")
+        #expect(SidecarSource.sharedFolderOwner(of: throughLink) == SidecarSource.sharedFolderOwner(of: source))
+
+        let exports = root.appendingPathComponent("exports", isDirectory: true)
+        for file in [source, throughLink] {
+            let sidecar = SidecarSource(fileExtension: "m4a", folder: exports, baseName: "talk", owner: SidecarSource.sharedFolderOwner(of: file))
+            let jobs = SidecarExportPlanner.plan(presets: [txt], library: [txt], source: sidecar)
+            _ = await ExportRunner.run(jobs, transcript: transcript())
+        }
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: exports.path).sorted() == ["talk.txt"])
+    }
+
     @Test("a second preset of one format adds its name; the first keeps the plain one")
     func secondPresetOfAFormatAddsItsName() {
         var short = ExportSpec.standard(for: .srt)
