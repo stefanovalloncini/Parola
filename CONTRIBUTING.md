@@ -73,7 +73,7 @@ Then run `xcodegen generate` again.
 
 `scripts/check.sh` runs what a pull request has to pass. It regenerates the Xcode project, builds `ParolaCore` and runs its tests, then builds the app and runs the app suite, and ends with the mock scenarios and the bench's Python tests. It stops at the first step that fails and says where the full log is. A full run takes about 15 minutes, most of it the app suite. `--quick` runs only the core and takes about a minute once the package is built.
 
-`--ios` adds a step that builds the core for iOS, then generates the iPhone and iPad project, builds the app and its tests for the Simulator, and runs the unit tests on the first iPhone Simulator it finds. Developer mode has to be on, or a Simulator test launch waits at a password prompt: turn it on once with `sudo DevToolsSecurity -enable`. With it off the step stops and says so.
+`--ios` adds a step that builds the core for iOS, then generates the iPhone and iPad project, builds the app and its tests for the Simulator, and runs the unit tests on the first iPhone of the newest iOS runtime installed. Developer mode has to be on, or a Simulator test launch waits at a password prompt: turn it on once with `sudo DevToolsSecurity -enable`. The step checks that and picks the Simulator before it builds anything, so a Mac that can't run the tests stops it at once and says why. A test launch still running after 10 minutes (`IOS_TESTS_TIME_LIMIT` sets the seconds) fails the step with a line saying the launch stalled.
 
 ```sh
 scripts/check.sh

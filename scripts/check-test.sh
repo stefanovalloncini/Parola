@@ -75,6 +75,74 @@ expect "the first iPhone is picked by its identifier, past other devices and a n
 printf -- '-- iOS 26.5 --\n    iPad (A16) (A0D16580-DA74-4BA3-9AAC-6C17B35B8FA4) (Shutdown)\n' >"$WORK/no-iphone.txt"
 expect "a list with no iPhone picks nothing" "$(first_iphone "$WORK/no-iphone.txt")" ""
 
+cat >"$WORK/two-runtimes.txt" <<'EOF'
+== Devices ==
+-- iOS 26.5 --
+    iPad (A16) (A0D16580-DA74-4BA3-9AAC-6C17B35B8FA4) (Shutdown)
+    iPhone 17 Pro (217D1AA7-6E6F-4798-870F-F2B487B82119) (Booted)
+-- iOS 18.2 --
+    iPhone 16 (11111111-1111-4111-8111-111111111111) (Shutdown)
+-- iOS 26.10 --
+    iPhone 18 (22222222-2222-4222-8222-222222222222) (Shutdown)
+    iPhone 18 Pro (33333333-3333-4333-8333-333333333333) (Shutdown)
+-- watchOS 30.0 --
+    Apple Watch Series 12 (44444444-4444-4444-8444-444444444444) (Shutdown)
+EOF
+expect "the first iPhone of the newest iOS runtime is picked, whatever the order of the list" "$(first_iphone "$WORK/two-runtimes.txt")" "22222222-2222-4222-8222-222222222222"
+cat >"$WORK/ipad-only-newest.txt" <<'EOF'
+-- iOS 27.0 --
+    iPad (A16) (A0D16580-DA74-4BA3-9AAC-6C17B35B8FA4) (Shutdown)
+-- iOS 26.5 --
+    iPhone 17 Pro (217D1AA7-6E6F-4798-870F-F2B487B82119) (Booted)
+EOF
+expect "a newer runtime with no iPhone is passed over" "$(first_iphone "$WORK/ipad-only-newest.txt")" "217D1AA7-6E6F-4798-870F-F2B487B82119"
+
+LOGS="$WORK/limited-logs"
+mkdir -p "$LOGS"
+run_limited 5 "$WORK/limited.log" sh -c 'echo said; exit 3'
+expect "a command inside its limit keeps its own status" "$?" "3"
+expect "a command inside its limit keeps its output" "$(cat "$WORK/limited.log")" "said"
+began=$(date +%s)
+run_limited 1 "$WORK/stalled.log" sleep 30
+expect "a command past its limit is stopped and reported as 124" "$?" "124"
+expect "a command past its limit is stopped within seconds of it" "$(($(date +%s) - began < 10))" "1"
+
+# step_ios with its tools replaced: what it asks of xcodebuild, and when.
+ios_step() {
+  local developer="$1" devices="$2" test_action="${3:-pass}"
+  : >"$WORK/ios-calls"
+  (
+    LOGS="$WORK/ios-logs"
+    mkdir -p "$LOGS"
+    DERIVED_DATA="" XCODEBUILD_FLAGS="" BASELINE="$WORK/no-baseline.txt" UPDATE=""
+    IOS_TESTS_TIME_LIMIT=1
+    DevToolsSecurity() { echo "Developer mode is currently $developer."; }
+    xcodegen() { echo "xcodegen" >>"$WORK/ios-calls"; }
+    xcrun() { cat "$devices"; }
+    xcodebuild() {
+      echo "xcodebuild $*" >>"$WORK/ios-calls"
+      case " $* " in
+        *" test-without-building "*)
+          if [ "$test_action" = stall ]; then exec sleep 30; fi
+          echo "✔ Test run with 5 tests in 1 suite passed after 0.1 seconds." ;;
+      esac
+    }
+    step_ios
+  ) >"$WORK/ios-out" 2>&1
+  echo "$?"
+}
+expect "with developer mode off the step fails" "$(ios_step disabled "$WORK/simulators.txt")" "1"
+expect "with developer mode off it says so" "$(grep -c 'developer mode is off' "$WORK/ios-out")" "1"
+expect "with developer mode off nothing is built first" "$(wc -c <"$WORK/ios-calls" | tr -d ' ')" "0"
+expect "with no iPhone Simulator the step fails" "$(ios_step enabled "$WORK/no-iphone.txt")" "1"
+expect "with no iPhone Simulator it says so" "$(grep -c 'no iPhone Simulator is installed' "$WORK/ios-out")" "1"
+expect "with no iPhone Simulator nothing is built first" "$(wc -c <"$WORK/ios-calls" | tr -d ' ')" "0"
+expect "a Mac that can run the tests passes" "$(ios_step enabled "$WORK/two-runtimes.txt")" "0"
+expect "the tests run on the newest runtime's first iPhone" "$(grep 'test-without-building' "$WORK/ios-calls" | grep -c 'id=22222222-2222-4222-8222-222222222222')" "1"
+expect "the tests are the last call" "$(tail -1 "$WORK/ios-calls" | grep -c 'test-without-building')" "1"
+expect "a test launch past its limit fails the step" "$(ios_step enabled "$WORK/two-runtimes.txt" stall)" "1"
+expect "a test launch past its limit says the launch stalled" "$(grep -c 'launch stalled' "$WORK/ios-out")" "1"
+
 E="$(printf '\033')"
 cat >"$WORK/build.log" <<EOF
 $ROOT/ParolaCore/Sources/ParolaCore/Export/BurnCues.swift:45:13: ${E}[1;33mwarning: ${E}[1;39mvariable 'x' was never used${E}[0;0m [#${E}]8;;https://docs.swift.org/x${E}\\NoUsage${E}]8;;${E}\\]
