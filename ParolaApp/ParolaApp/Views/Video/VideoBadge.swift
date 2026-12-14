@@ -40,7 +40,7 @@ struct VideoBadgeView: View {
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.94)))
             }
         }
-        .animation(.easeOut(duration: 0.2), value: badge?.id)
+        .animation(reduceMotion ? nil : DS.Motion.toastOut, value: badge?.id)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .axLeaf("FullscreenVideo.Badge")

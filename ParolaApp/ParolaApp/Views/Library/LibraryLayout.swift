@@ -43,7 +43,7 @@ struct LibraryLayoutPicker: View {
             }
         }
         .padding(2)
-        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(DS.Palette.pillFill))
+        .background(RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous).fill(DS.Palette.pillFill))
         .fixedSize()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Layout")
