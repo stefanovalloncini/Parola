@@ -106,6 +106,12 @@ expect "an update replaces measured lines, keeps the rest and adds new keys" "$(
 expect "a baseline line is read by key" "$(baseline_counts "$WORK/baseline.txt" app)" "210 21"
 expect "a key with no line reads nothing" "$(baseline_counts "$WORK/baseline.txt" scenarios)" ""
 
+steps_for() { (parse_arguments "$@"; echo "$STEPS"); }
+expect "--ios beside --only ios runs the step once" "$(steps_for --only ios --ios)" "ios"
+expect "--ios adds its step after the ones --only names" "$(steps_for --only core --ios)" "core ios"
+expect "a step named twice runs once" "$(steps_for --only core,bench,core)" "core bench"
+expect "a skipped step is left out" "$(steps_for --only core,app --skip app)" "core"
+
 # A fake app whose helpers are shell scripts, for scripts/check-helpers.sh.
 helper() {
   mkdir -p "$WORK/Parola.app/Contents/Helpers"

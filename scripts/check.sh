@@ -351,7 +351,7 @@ parse_arguments() {
     esac
   done
   for step in $STEPS; do
-    case "$skipped" in
+    case "$skipped$kept " in
       *" $step "*) ;;
       *) kept="$kept $step" ;;
     esac
