@@ -372,6 +372,8 @@ enum FailureText {
             return String(localized: "\(service) answered in a way Parola can't read, so the file has no transcript.", bundle: bundle)
         case .partTooLarge(let service):
             return String(localized: "Part of the audio came out larger than \(service) accepts, so the file has no transcript.", bundle: bundle)
+        case .redirected(let service, let from, let to):
+            return String(localized: "\(service) answered with a redirect from \(from) to \(to). Parola won't send audio to a host you didn't choose, so the file has no transcript.", bundle: bundle)
         }
     }
 

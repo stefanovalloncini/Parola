@@ -111,6 +111,7 @@
 - The bridge's `setAIServices` asks you first when a program adds an online service or points one at another endpoint, and names the host. Renaming, reordering and removing services asks nothing.
 
 ### Fixed
+- An online transcription service that answers with a redirect to another host no longer gets the audio sent on there. The file fails with a message naming both hosts.
 - Two files with the same name sent to one export folder, by the bridge or `parola app transcribe --output-dir`, no longer overwrite each other's exports. The second gets "(2)" in its name.
 - `parola app transcribe --wait` no longer waits for ever for a file Parola never queued, such as one it can't open or one deleted before the take ended. Once Parola is idle it reports that file as skipped and returns.
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.

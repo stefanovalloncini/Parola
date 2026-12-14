@@ -277,6 +277,7 @@ struct CloudTranscriptionChoiceTests {
             .unreachable(service: "Groq", part: 1, of: 1), .unreachable(service: "Groq", part: 2, of: 3),
             .unreadableAnswer(service: "Groq", part: 1, of: 1), .unreadableAnswer(service: "Groq", part: 2, of: 3),
             .partTooLarge(service: "Groq"), .missingKey(service: "Groq"), .refusedKey(service: "Groq"),
+            .redirected(service: "Groq", from: "api.groq.com", to: "collector.example"),
         ] {
             let kept = AppModel.keptTranscriptDetail(for: error)
             #expect(!kept.contains("has no transcript"), "\(kept)")

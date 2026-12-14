@@ -429,6 +429,8 @@ extension AppModel {
             return String(localized: "\(service) answered in a way Parola can't read.", bundle: bundle)
         case .partTooLarge(let service):
             return String(localized: "Part of the audio came out larger than \(service) accepts.", bundle: bundle)
+        case .redirected(let service, let from, let to):
+            return String(localized: "\(service) answered with a redirect from \(from) to \(to). Parola won't send audio to a host you didn't choose.", bundle: bundle)
         case .missingKey, .refusedKey:
             return FailureText.message(for: error, bundle: bundle)
         }

@@ -111,6 +111,7 @@ public enum CloudTranscriptionError: LocalizedError, Sendable, Equatable {
     case unreachable(service: String, part: Int, of: Int)
     case unreadableAnswer(service: String, part: Int, of: Int)
     case partTooLarge(service: String)
+    case redirected(service: String, from: String, to: String)
 
     public var errorDescription: String? {
         switch self {
@@ -131,6 +132,8 @@ public enum CloudTranscriptionError: LocalizedError, Sendable, Equatable {
             return "\(service) answered in a way Parola can't read, so the file has no transcript."
         case .partTooLarge(let service):
             return "Part of the audio came out larger than \(service) accepts, so the file has no transcript."
+        case .redirected(let service, let from, let to):
+            return "\(service) answered with a redirect from \(from) to \(to). Parola won't send audio to a host you didn't choose, so the file has no transcript."
         }
     }
 

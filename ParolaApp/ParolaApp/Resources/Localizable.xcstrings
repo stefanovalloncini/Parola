@@ -4851,6 +4851,64 @@
         }
       }
     },
+    "%@ answered with a redirect from %@ to %@. Parola won't send audio to a host you didn't choose, so the file has no transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat von %@ auf %@ umgeleitet. Parola sendet kein Audio an einen Host, den du nicht gewählt hast, daher hat die Datei kein Transkript."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ respondió con una redirección de %@ a %@. Parola no envía audio a un servidor que no has elegido, así que el archivo no tiene transcripción."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a répondu par une redirection de %@ vers %@. Parola n'envoie pas d'audio à un hôte que vous n'avez pas choisi ; le fichier n'a donc pas de transcription."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha risposto con un reindirizzamento da %@ a %@. Parola non invia l'audio a un host che non hai scelto, quindi il file non ha una trascrizione."
+          }
+        }
+      }
+    },
+    "%@ answered with a redirect from %@ to %@. Parola won't send audio to a host you didn't choose.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat von %@ auf %@ umgeleitet. Parola sendet kein Audio an einen Host, den du nicht gewählt hast."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ respondió con una redirección de %@ a %@. Parola no envía audio a un servidor que no has elegido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a répondu par une redirection de %@ vers %@. Parola n'envoie pas d'audio à un hôte que vous n'avez pas choisi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha risposto con un reindirizzamento da %@ a %@. Parola non invia l'audio a un host che non hai scelto."
+          }
+        }
+      }
+    },
     "%@ couldn't be reached, so the file has no transcript.": {
       "extractionState": "manual",
       "localizations": {

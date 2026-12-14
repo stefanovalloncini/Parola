@@ -1,5 +1,6 @@
 import Foundation
 import NaturalLanguage
+import os
 import WhisperKit
 
 /// Sends one request and hands back the answer; the seam tests answer from a script.
@@ -8,7 +9,7 @@ protocol CloudHTTPTransport: Sendable {
 }
 
 struct URLSessionCloudTransport: CloudHTTPTransport {
-    private static let session: URLSession = {
+    static let defaultSession: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 120
         config.timeoutIntervalForResource = 900
@@ -16,11 +17,44 @@ struct URLSessionCloudTransport: CloudHTTPTransport {
         return URLSession(configuration: config)
     }()
 
+    let session: URLSession
+
+    init(session: URLSession = Self.defaultSession) {
+        self.session = session
+    }
+
     func send(_ request: URLRequest, body: Data) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await Self.session.upload(for: request, from: body)
+        let redirects = SameHostRedirects()
+        let (data, response) = try await session.upload(for: request, from: body, delegate: redirects)
+        if let refused = redirects.refused { throw refused }
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (data, http)
     }
+}
+
+/// Follows a redirect only within the host the audio was sent to, so a server can't pass it on to one the person was never shown.
+final class SameHostRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+    private let refusal = OSAllocatedUnfairLock<CloudRedirectRefused?>(initialState: nil)
+
+    var refused: CloudRedirectRefused? { refusal.withLock { $0 } }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
+    ) async -> URLRequest? {
+        let from = task.originalRequest?.url?.host()?.lowercased() ?? ""
+        let to = request.url?.host()?.lowercased() ?? ""
+        guard from == to else {
+            refusal.withLock { $0 = CloudRedirectRefused(from: from, to: to) }
+            return nil
+        }
+        return request
+    }
+}
+
+/// A server answered an upload with a redirect to a host other than the one the audio was sent to.
+struct CloudRedirectRefused: Error, Equatable {
+    let from: String
+    let to: String
 }
 
 /// One part of a file sent to an OpenAI-compatible `audio/transcriptions` endpoint, and its answer read back.
@@ -74,6 +108,9 @@ struct CloudTranscriptionClient: Sendable {
         while true {
             do {
                 return try await transport.send(request, body: body)
+            } catch let refused as CloudRedirectRefused {
+                ParolaLog.error(.models, "online transcription of part \(index) of \(count) was redirected to another host")
+                throw CloudTranscriptionError.redirected(service: service.name, from: refused.from, to: refused.to)
             } catch {
                 if isCancellation(error) || Task.isCancelled { throw CancellationError() }
                 ParolaLog.notice(
