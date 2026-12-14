@@ -797,8 +797,7 @@ public actor MicAudioSource: LiveAudioSource {
 
         guard let current = session, let converter = converters[box.engine],
               box.buffer.format == converter.inputFormat, !current.writer.isPaused else { return }
-        // A buffer arrives as its last sample is heard, so the gap before a new engine's first buffer is the time since the last
-        // buffer that landed, from any earlier engine, less this one's own length; device host times aren't trusted across inputs.
+        // Arrival time, not device host time, marks where a buffer ends: host times aren't trusted across inputs.
         let length = Duration.seconds(Double(box.buffer.frameLength) / box.buffer.format.sampleRate)
         if box.engine != writtenEngine {
             if let previous = writtenEngine { flushConverter(of: previous, into: current) }

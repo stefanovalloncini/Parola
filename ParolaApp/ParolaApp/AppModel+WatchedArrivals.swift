@@ -328,7 +328,6 @@ extension AppModel {
 
     /// Starts the next watched file when the foreground is free: in the window when Parola is idle, out of sight otherwise.
     func pumpWatchedLane() {
-        // A take a recording stopped goes before the watched files.
         guard takesAfterRecording.isEmpty else {
             pumpTakesAfterRecording()
             return

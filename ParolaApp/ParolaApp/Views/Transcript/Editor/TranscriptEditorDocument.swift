@@ -151,7 +151,6 @@ enum TranscriptEditorDocument {
         let new: Range<Int>
     }
 
-    // Walks from the first paragraph of `span` until the walk is back in step with the old layout past the edit.
     nonisolated static func relaid(
         _ old: TranscriptEditorLayout, from oldSegments: [TranscriptSegment], to segments: [TranscriptSegment],
         span: ClosedRange<Int>, options: TranscriptParagraphBuilder.Options, chapterOpenings: [TranscriptSegment.ID: [Chapter.ID]]

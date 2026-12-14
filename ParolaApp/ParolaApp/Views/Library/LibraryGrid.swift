@@ -132,7 +132,6 @@ struct LibraryGrid<Top: View>: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                         let firstLayout = contentWidth == 0
                         contentWidth = width
-                        // A selection carried over from the list is brought into view once the rows have their width.
                         if firstLayout, let first = live.layout.ordered(selection).first {
                             DispatchQueue.main.async { revealTarget = first }
                         }

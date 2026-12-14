@@ -588,7 +588,6 @@ final class TranscriptEditorController: NSObject {
         return Span(storage: low...high, mirror: low...mirrorHigh)
     }
 
-    // Paragraph starts of the edited storage, scanning only the mirror paragraphs the edited range reaches.
     private func localStorageStarts(around range: NSRange, in string: NSString) -> [Int]? {
         let count = starts.count - 1
         guard count > 0, let total = starts.last else { return nil }

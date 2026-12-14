@@ -13,7 +13,7 @@ private func speech(seconds: Double, pauses: [Range<Double>]) -> [Float] {
     }
 }
 
-/// cs-it-en-short from the T53 bench, pinned to Italian: the line at 76.8 s held "Let's move on to the next point."
+/// cs-it-en-short from the bench, pinned to Italian: the line at 76.8 s held "Let's move on to the next point."
 /// (78.2–79.9 s) before an Italian turn, came out in Italian only, and the whole line was heard as Italian.
 private let italianLine = TranscriptionSegment(
     start: 76.8, end: 93.9, text: " Tra i fenomeni meteorologici di forte intensità regionali e stagionali ci sono le tormente."

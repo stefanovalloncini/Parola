@@ -646,7 +646,6 @@ private struct LibraryBrowseList: View, Equatable {
         .onChange(of: model.settings.libraryGroupsByDate) { _, _ in recomputeEntries() }
         .onChange(of: model.settings.libraryLayout) { _, _ in
             recomputeEntries()
-            // The new layout takes the keyboard, unless results cover the page.
             if !isCovered { DispatchQueue.main.async { focus.wrappedValue = .browse } }
         }
         // Skips when the version handler above already recomputed for a non-empty first scan, in the same turn.

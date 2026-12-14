@@ -141,7 +141,7 @@ struct BlankFallbackRescueTests {
         #expect(finished?.segments.map(\.text) == (fixture.holdsSpeech ? [folded] : []))
     }
 
-    /// it-fl-1 with 0 dB babble from the T53 bench, 3:25: one line looping on a word for fifteen seconds.
+    /// it-fl-1 with 0 dB babble from the bench, 3:25: one line looping on a word for fifteen seconds.
     private static let babbleLoop = " non mi sono mai " + Array(repeating: "stati", count: 80).joined(separator: " ") + " stat"
 
     @Test("a line looping past any sane count is cut to one copy, real repetition is left alone")

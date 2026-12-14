@@ -331,8 +331,7 @@ struct MicCaptureTests {
         for capture in [control, sampling, controlWriter, writer] { try await capture.start() }
         let engines = try [open, quiet, fileOpen, fileQuiet].map { try #require($0.latest) }
 
-        // The fake stamps a buffer with the moment it is delivered, so the hold and its end are set in the past around that stamp;
-        // whether a capture handles the buffers before or after the release then makes no difference.
+        // The fake stamps buffers with their delivery time, so the hold is set in the past around it and handling order doesn't matter.
         let started = ContinuousClock.now
         let whileMuted = mach_absolute_time() - AVAudioTime.hostTime(forSeconds: 5)
         mute.hold(from: started - .seconds(10))

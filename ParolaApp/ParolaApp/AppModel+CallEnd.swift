@@ -33,7 +33,7 @@ extension AppModel {
         }
     }
 
-    /// An app-only take with no microphone track stops by itself once its app quits (T45), so a question would only flash.
+    /// An app-only take with no microphone track stops by itself once its app quits, so a question would only flash.
     private func takeEndsWithItsApp(_ take: TakeContext) -> Bool {
         let micRecords = micTrack?.takeID == take.id && micTrack?.capture != nil && takeMicTrackState?.isLost != true
         return !take.captureTargets.isEmpty && !micRecords

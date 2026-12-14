@@ -21,7 +21,7 @@ private func time(_ sample: Float) -> Double { Double(sample < 0 ? -sample * 100
 
 private func startOf(_ window: [Float]) -> Double { time(window.first ?? 0) }
 
-/// cs-it-en from the T53 bench, pinned to English: Italian turns came back translated, then in Italian with no case.
+/// cs-it-en from the bench, pinned to English: Italian turns came back translated, then in Italian with no case.
 private let pinnedToEnglish: [TranscriptionSegment] = [
     .init(start: 0, end: 6, text: " The series of buildings that form the skyline of Hong Kong is"),
     .init(start: 6, end: 15, text: " been compared to a bright light graph, even more evident because it is covered by the water of Victoria Harbour."),
@@ -333,7 +333,7 @@ private actor MeetingEngine {
     }
 }
 
-/// The T53 LL live take of cs-it-en: the decode over 8.7–28.9 s came out in Italian and translated the English turn at
+/// The live take of cs-it-en: the decode over 8.7–28.9 s came out in Italian and translated the English turn at
 /// 15.8–26.8 s; the next held line started at 23.1 s. The take pauses before the English turn.
 private let liveTake = clock(seconds: 30, pauses: [13.3..<15.8])
 private let liveDecodedInItalian: [TranscriptionSegment] = [

@@ -11,9 +11,7 @@ import Foundation
 // The PNGs are committed. Without --force, the script refuses to overwrite them — a stray run
 // would otherwise silently change the brand icon.
 //
-// The drawing lives in ParolaApp/ParolaApp/AppIconArtwork.swift and the mark's shape in
-// Shared/BrandMark.swift, which build-icon.sh compiles alongside this file. The running app
-// tints that same artwork to the theme accent; the icon on disk stays the sage brand color.
+// The drawing is in ParolaApp/ParolaApp/AppIconArtwork.swift and the mark's shape in Shared/BrandMark.swift, both compiled with this file.
 
 @main
 struct BuildIcon {
