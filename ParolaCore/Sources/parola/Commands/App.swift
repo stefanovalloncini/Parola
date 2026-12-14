@@ -284,8 +284,12 @@ struct AppTranscribe: AsyncParsableCommand {
         return SentFiles(queued: queued, rows: rows, held: queued.match(rows, duplicatesSkipped: duplicates).held)
     }
 
+    /// A take that landed or failed stays in `recording` until the next one, so only its live states count.
     static func isBusy(_ state: [String: Any]) -> Bool {
-        ["transcribing", "recording"].contains(state["phase"] as? String) || state["recording"] is [String: Any]
+        let liveTakeStates = ["arming", "recording", "paused", "finishing", "transcribing"]
+        let takeState = (state["recording"] as? [String: Any])?["state"] as? String
+        return ["transcribing", "recording"].contains(state["phase"] as? String)
+            || takeState.map(liveTakeStates.contains) == true
     }
 
     /// One-line notes: on stderr as they come, or kept for the `--mcp` result block.

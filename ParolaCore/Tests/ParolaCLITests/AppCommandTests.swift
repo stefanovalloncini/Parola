@@ -176,9 +176,19 @@ struct AppCommandTests {
     func busyStates() {
         #expect(AppTranscribe.isBusy(["phase": "transcribing"]))
         #expect(AppTranscribe.isBusy(["phase": "recording"]))
-        #expect(AppTranscribe.isBusy(["phase": "idle", "recording": ["source": "microphone"]]))
+        for state in ["arming", "recording", "paused", "finishing", "transcribing"] {
+            #expect(AppTranscribe.isBusy(["phase": "idle", "recording": ["state": state]]), "a take that is \(state)")
+        }
         #expect(!AppTranscribe.isBusy(["phase": "idle", "recording": NSNull()]))
         #expect(!AppTranscribe.isBusy(["phase": "ready"]))
+    }
+
+    @Test("a take that landed or failed stays in getState and does not count as busy")
+    func landedTakeIsIdle() {
+        #expect(!AppTranscribe.isBusy(["phase": "ready", "recording": ["state": "done"]]))
+        #expect(!AppTranscribe.isBusy(["phase": "failed", "recording": ["state": "failed"]]))
+        #expect(!AppTranscribe.isBusy(["phase": "idle", "recording": ["source": "microphone"]]))
+        #expect(AppTranscribe.isBusy(["phase": "transcribing", "recording": ["state": "done"]]))
     }
 
     @Test("a done job without its entry is reported once the settle limit passes; a row that leaves the queue is removed")
