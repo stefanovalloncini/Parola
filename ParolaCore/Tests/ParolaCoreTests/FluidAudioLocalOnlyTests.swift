@@ -40,6 +40,25 @@ struct FluidAudioLocalOnlyTests {
         #expect(failedModel == model, Comment(rawValue: String(describing: thrown)))
     }
 
+    @Test("speaker models already on disk are not downloaded again")
+    func installedSpeakerModelsStayPut() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("labeler-installed-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ModelStore(modelsDirectory: directory)
+        let folder = IncrementalSpeakerLabeler.modelsDirectory(store: store)
+        for name in ["pyannote_segmentation.mlmodelc", "wespeaker_v2.mlmodelc"] {
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent(name), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: folder.appendingPathComponent(name).appendingPathComponent("model.mil"))
+        }
+        let before = FileManager.default.subpaths(atPath: folder.path)?.sorted()
+
+        try await IncrementalSpeakerLabeler.downloadModels(store: store)
+        try await IncrementalSpeakerLabeler.downloadModels(store: store)
+
+        #expect(FileManager.default.subpaths(atPath: folder.path)?.sorted() == before)
+    }
+
     @Test("speaker models still being downloaded read as not installed")
     func speakerModelsWaitForTheDownload() throws {
         let directory = FileManager.default.temporaryDirectory
