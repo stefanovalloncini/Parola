@@ -116,7 +116,8 @@ struct CallerToken: LogSafe {
 
     var logToken: String {
         guard let bundleID else { return "unnamed" }
-        if let watched = CallActivity.watchedID(covering: bundleID, in: MeetingDetector.watchedIDs) { return watched }
+        if let watched = CallActivity.watchedID(covering: bundleID, in: MeetingDetector.watchedIDs),
+           bundleID == watched || bundleID.hasPrefix(watched + ".") { return watched }
         let apple = #"^com\.apple\.[A-Za-z0-9.-]{1,100}$"#
         return bundleID.range(of: apple, options: .regularExpression) != nil ? bundleID : "unrecognized"
     }
