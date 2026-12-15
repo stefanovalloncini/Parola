@@ -49,7 +49,7 @@ export const italian: Question[] = [
     answer: [
       {
         text: [
-          "Inizia con Apple Speech, che è pronto subito. Whisper Large v3 Turbo è più preciso e si scarica una volta sola (1,6 GB). Parakeet v3 è il motore multilingue più veloce e copre 25 lingue europee.",
+          "Inizia con Apple Speech, che è pronto subito. Whisper Large v3 Turbo è più preciso e si scarica una volta sola (1,6 GB). Parakeet Ultra è il motore multilingue più veloce e copre 25 lingue europee.",
         ],
       },
     ],
@@ -59,7 +59,7 @@ export const italian: Question[] = [
     answer: [
       {
         text: [
-          "Nell’app puoi scegliere la lingua o lasciare che Parola la riconosca. Whisper copre quasi cento lingue, Parakeet v3 copre 25 lingue europee e Apple Speech offre le lingue installate sul tuo Mac.",
+          "Nell’app puoi scegliere la lingua o lasciare che Parola la riconosca. Whisper copre quasi cento lingue, Parakeet copre 25 lingue europee e Apple Speech offre le lingue installate sul tuo Mac.",
         ],
       },
     ],

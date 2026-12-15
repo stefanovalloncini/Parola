@@ -49,7 +49,7 @@ export const english: Question[] = [
     answer: [
       {
         text: [
-          "Start with Apple Speech, which is ready straight away. Whisper Large v3 Turbo is more accurate and downloads 1.6 GB once. Parakeet v3 is the fastest multilingual engine and covers 25 European languages.",
+          "Start with Apple Speech, which is ready straight away. Whisper Large v3 Turbo is more accurate and downloads 1.6 GB once. Parakeet Ultra is the fastest multilingual engine and covers 25 European languages.",
         ],
       },
     ],
@@ -59,7 +59,7 @@ export const english: Question[] = [
     answer: [
       {
         text: [
-          "Pick a language in the app or let Parola detect it. Whisper covers nearly a hundred languages, Parakeet v3 covers 25 European languages, and Apple Speech offers the languages installed on your Mac.",
+          "Pick a language in the app or let Parola detect it. Whisper covers nearly a hundred languages, Parakeet covers 25 European languages, and Apple Speech offers the languages installed on your Mac.",
         ],
       },
     ],
