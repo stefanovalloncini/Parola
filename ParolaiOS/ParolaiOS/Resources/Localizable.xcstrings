@@ -1,6 +1,122 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ isn't installed on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist auf diesem Mac nicht installiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no está instalado en este Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'est pas installé sur ce Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è installato su questo Mac."
+          }
+        }
+      }
+    },
+    "Parola isn't allowed to control %@. Allow it in System Settings, under Privacy & Security, then Automation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola darf %@ nicht steuern. Erlaube es in den Systemeinstellungen unter Datenschutz & Sicherheit › Automation."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no tiene permiso para controlar %@. Concédelo en Ajustes del Sistema, en Privacidad y seguridad › Automatización."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'est pas autorisé à contrôler %@. Autorisez-le dans Réglages Système, sous Confidentialité et sécurité › Automatisation."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non può controllare %@. Consentilo in Impostazioni di Sistema, sotto Privacy e sicurezza › Automazione."
+          }
+        }
+      }
+    },
+    "%@ didn't take the note.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat die Notiz nicht angenommen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no ha aceptado la nota."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'a pas accepté la note."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non ha accettato la nota."
+          }
+        }
+      }
+    },
+    "%@ didn't take the note. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat die Notiz nicht angenommen. %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no ha aceptado la nota. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'a pas accepté la note. %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non ha accettato la nota. %@"
+          }
+        }
+      }
+    },
     "This transcript is too long for Apple Intelligence.": {
       "extractionState": "manual",
       "localizations": {
