@@ -25,7 +25,7 @@ struct BootstrapSideEffectTests {
 
     @Test("only a normal launch of the app runs engines in the helper; a sandbox, the test host, the CLI and MCP run them in-process")
     func onlyANormalLaunchStartsTheHelper() throws {
-        let suite = "parola-helper-choice-\(UUID().uuidString)"
+        let suite = temporarySuiteName("parola-helper-choice-")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let normal = AppBootstrap(mode: .normal, defaultsOverride: defaults, sideEffects: BootstrapSideEffect.all, filePicker: TestFilePicker())
