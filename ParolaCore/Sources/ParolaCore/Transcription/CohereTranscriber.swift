@@ -1,10 +1,9 @@
 import CoreML
 import Foundation
 import os
-@preconcurrency import FluidAudio
+import FluidAudio
 
-/// Cohere Transcribe 2.0 Nano through FluidAudio's `CoherePipeline`, on files and finished takes only. Words are timed
-/// by the model's own alignment heads; the first load compiles the models, which takes a while.
+/// Cohere Transcribe 2.0 Nano through FluidAudio's `CoherePipeline`, on files and finished takes only.
 actor CohereTranscriber: Transcriber {
     static let engineID = EngineID.cohere
     static let capabilities = EngineCapabilities.cohereDefaults

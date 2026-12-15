@@ -1,10 +1,8 @@
 import Accelerate
 import Foundation
-@preconcurrency import FluidAudio
+import FluidAudio
 
-/// Where Cohere Transcribe decodes and how its words become segments. A file that fits one 35 s window is decoded
-/// whole; a longer one is cut as FluidAudio's `ChunkingMode.pauseAligned(maxSeconds: 20)` cuts it, in chunks of at most
-/// 20 s that end at the quietest 100 ms of their last 10 s, read from disk one chunk at a time.
+/// Cuts a file as FluidAudio's `ChunkingMode.pauseAligned(maxSeconds: 20)` does, reading one chunk at a time, and turns the words into segments.
 enum CohereWindows {
     static let sampleRate = CohereAsrConfig.sampleRate
     static let wholeFileSamples = Int(CohereAsrConfig.maxAudioSeconds) * sampleRate
@@ -81,8 +79,7 @@ enum CohereWindows {
         var estimated = false
     }
 
-    /// The chunk's words in text order. A word of punctuation alone gets no time from the heads, so it sits where the
-    /// word before it ends; a chunk the heads could not align shares its span among its words.
+    /// Punctuation standing alone has no time from the heads, so it sits where the word before it ends; an unaligned chunk shares its span.
     static func words(in chunk: Decoded, spaceless: Bool) -> [Word] {
         let timed = chunk.timings.map { timing in
             Word(
@@ -140,7 +137,7 @@ enum CohereWindows {
         }
     }
 
-    /// Times FluidAudio can step back where it joins windows: no word starts before the one before it ends, none leaves the file.
+    /// No word starts before the one before it ends and none leaves the file, whatever times the chunks report.
     static func inOrder(_ words: [Word], duration: Double) -> [Word] {
         let limit = max(0, duration)
         var floor = 0.0
@@ -194,8 +191,7 @@ enum CohereWindows {
         return segments
     }
 
-    /// Japanese and Chinese, named or with most letters Han or kana: FluidAudio's aligner then times each piece, and the
-    /// pieces join with no space.
+    /// Japanese and Chinese, named or with most letters Han or kana, as FluidAudio's aligner decides it.
     static func isSpaceless(_ text: String, language: CohereAsrConfig.Language?) -> Bool {
         if let language { return language.writesWithoutSpaces }
         let letters = text.unicodeScalars.filter(\.properties.isAlphabetic)
