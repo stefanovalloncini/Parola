@@ -20,9 +20,11 @@ cask "parola" do
   binary "#{appdir}/Parola.app/Contents/Helpers/parola"
   binary "#{appdir}/Parola.app/Contents/Helpers/parola-mcp"
 
-  # Application Support/Parola holds the library, so --zap removes the user's transcripts too.
   zap trash: [
-    "~/Library/Application Support/Parola",
+    "~/Library/Application Support/Parola/benchmarks",
+    "~/Library/Application Support/Parola/CrashReports",
+    "~/Library/Application Support/Parola/Models",
+    "~/Library/Application Support/Parola/Tools",
     "~/Library/Caches/app.parola.ParolaApp",
     "~/Library/Caches/Parola",
     "~/Library/Containers/app.parola.ParolaApp.QuickLook",

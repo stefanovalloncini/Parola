@@ -16,3 +16,6 @@ Package.resolved.lock
 
 # Python
 __pycache__/
+
+# Release output
+dist/
