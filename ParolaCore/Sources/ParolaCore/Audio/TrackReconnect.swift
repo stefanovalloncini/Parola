@@ -1,0 +1,174 @@
+import Foundation
+
+/// What a capture's track was built on: the device it hears through and the format it comes in. A change that leaves all
+/// three as they were needs no reconnect.
+struct TrackSignature: Equatable, Sendable {
+    var device: UInt32?
+    var sampleRate: Double
+    var channels: UInt32
+}
+
+/// The one place that decides when a running track is brought back, and brings it back with its source's own restart, one
+/// at a time. Listeners and the watchdog only poke it: a poke settles, then reconnects only when the device or format moved
+/// from what the track was built on, or the audio system restarted under it; no buffer for `stallTicks` looks reconnects at
+/// once. Reconnects that bring no buffer back stop at `attempts` until one comes or a listener pokes. Nothing starts after `stop()`.
+actor TrackReconnect {
+    enum Poke: Sendable {
+        /// Something about the device or its format may have changed.
+        case changed
+        /// The audio system restarted, and every object the track was built on is gone.
+        case restarted
+    }
+
+    enum Cause: String, LogSafe {
+        case changed, restarted, stalled
+
+        var logToken: String { rawValue }
+    }
+
+    struct Watch: Sendable {
+        var clock: any Clock<Duration>
+        /// How often the watchdog looks at the track's buffer count.
+        var tick: Duration = .milliseconds(500)
+        var stallTicks = 4
+        /// How long a poke waits for more of the same, as AirPods take a moment to switch.
+        var settle: Duration = .milliseconds(500)
+        var attempts = 3
+
+        static var live: Watch { Watch(clock: ContinuousClock()) }
+    }
+
+    private let watch: Watch
+    private let pulse: TapPulse
+    private let current: @Sendable () async -> TrackSignature?
+    /// The source's own restart; the signature the track is built on afterwards, nil when it did not come back.
+    private let reconnect: @Sendable (Cause) async -> TrackSignature?
+    private var builtOn: TrackSignature?
+    private var lastBeats = 0
+    private var quietTicks = 0
+    private var fruitless = 0
+    private var stopped = false
+    private var reconnecting = false
+    private var settlingKind: Poke?
+    private var pokedMeanwhile: Poke?
+    private var watching: Task<Void, Never>?
+    private var settling: Task<Void, Never>?
+
+    init(
+        watch: Watch, pulse: TapPulse, current: @escaping @Sendable () async -> TrackSignature?,
+        reconnect: @escaping @Sendable (Cause) async -> TrackSignature?
+    ) {
+        self.watch = watch
+        self.pulse = pulse
+        self.current = current
+        self.reconnect = reconnect
+    }
+
+    func start(builtOn signature: TrackSignature?) {
+        guard !stopped, watching == nil else { return }
+        builtOn = signature
+        lastBeats = pulse.beats
+        let watch = watch
+        watching = Task { [weak self] in
+            while !Task.isCancelled {
+                guard (try? await watch.clock.sleep(for: watch.tick)) != nil else { return }
+                guard let self, await self.look() else { return }
+            }
+        }
+    }
+
+    func poke(_ kind: Poke) {
+        guard !stopped else { return }
+        guard !reconnecting else {
+            pokedMeanwhile = Self.stronger(pokedMeanwhile, kind)
+            return
+        }
+        settlingKind = Self.stronger(settlingKind, kind)
+        settling?.cancel()
+        let watch = watch
+        settling = Task { [weak self] in
+            guard (try? await watch.clock.sleep(for: watch.settle)) != nil else { return }
+            await self?.settled()
+        }
+    }
+
+    /// The source stops itself: a reconnect still under way finds it stopped there, and this one starts nothing more.
+    func stop() {
+        stopped = true
+        watching?.cancel()
+        watching = nil
+        settling?.cancel()
+        settling = nil
+        settlingKind = nil
+        pokedMeanwhile = nil
+    }
+
+    private static func stronger(_ held: Poke?, _ new: Poke) -> Poke {
+        held == .restarted ? .restarted : new
+    }
+
+    private func settled() async {
+        guard let kind = settlingKind else { return }
+        settling = nil
+        settlingKind = nil
+        guard !stopped, !reconnecting else { return }
+        if kind == .restarted {
+            await bringBack(.restarted)
+            return
+        }
+        let now = await current()
+        guard !stopped else { return }
+        guard now == nil || now != builtOn else {
+            ParolaLog.notice(.audioCapture, "a track's device changed nothing it was built on")
+            return
+        }
+        await bringBack(.changed)
+    }
+
+    /// One look at the track. A buffer since the last look clears the counts; none for `stallTicks` looks reconnects.
+    private func look() async -> Bool {
+        guard !stopped else { return false }
+        let beats = pulse.beats
+        guard beats == lastBeats else {
+            lastBeats = beats
+            quietTicks = 0
+            fruitless = 0
+            return true
+        }
+        guard !reconnecting, settling == nil else {
+            quietTicks = 0
+            return true
+        }
+        quietTicks += 1
+        guard quietTicks >= watch.stallTicks else { return true }
+        quietTicks = 0
+        guard fruitless < watch.attempts else { return true }
+        ParolaLog.notice(.audioCapture, "a track stopped sending buffers")
+        await bringBack(.stalled)
+        return true
+    }
+
+    private func bringBack(_ cause: Cause) async {
+        guard !stopped, !reconnecting else { return }
+        reconnecting = true
+        fruitless += 1
+        ParolaLog.notice(.audioCapture, "reconnecting a track", [.stage: .safe(cause), .attempt: .int(fruitless)])
+        let rebuilt = await reconnect(cause)
+        reconnecting = false
+        guard !stopped else { return }
+        if let rebuilt {
+            builtOn = rebuilt
+        } else {
+            ParolaLog.error(.audioCapture, "a track did not reconnect", [.stage: .safe(cause), .attempt: .int(fruitless)])
+            if fruitless >= watch.attempts {
+                ParolaLog.error(.audioCapture, "a track gave up reconnecting until it sends again or its device changes")
+            }
+        }
+        quietTicks = 0
+        lastBeats = pulse.beats
+        if let kind = pokedMeanwhile {
+            pokedMeanwhile = nil
+            poke(kind)
+        }
+    }
+}

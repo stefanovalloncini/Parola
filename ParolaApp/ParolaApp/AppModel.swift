@@ -1521,11 +1521,12 @@ final class AppModel {
     @ObservationIgnored private(set) var recordingLevelTrace: LevelTrace?
     static let takeLevelHistoryCapacity = 48
     var recordingIsSilent: Bool = false
-    /// The take's microphone has sent nothing for longer than `micStallLimit`, or nothing at all `micFirstBufferLimit` after it
-    /// came up: a capture that stopped, not a quiet room.
-    var recordingMicStopped: Bool = false
-    @ObservationIgnored var micStallLimit: Duration = .milliseconds(1500)
-    @ObservationIgnored var micFirstBufferLimit: Duration = .seconds(5)
+    /// A track of the take has sent nothing for longer than `trackStallLimit`, or nothing at all `trackFirstBufferLimit` after
+    /// it came up, or the microphone only zeros: a capture that stopped or was cut off, not a quiet room.
+    var recordingTrackAlert: TrackAlert?
+    /// Longer than a reconnect takes, so a track that comes back by itself says nothing.
+    @ObservationIgnored var trackStallLimit: Duration = .seconds(4)
+    @ObservationIgnored var trackFirstBufferLimit: Duration = .seconds(5)
     /// How long the wake restart of a take's capture gets before the take gives up on it.
     @ObservationIgnored var micRestartLimit: Duration = MicDeadline.restart
     @ObservationIgnored var silenceDetector: SilenceDetector = SilenceDetector(threshold: 8)
@@ -5011,15 +5012,34 @@ final class AppModel {
         }
         silenceDetector.note(active: heard)
         updateSilenceFlag()
-        var stopped = false
-        if activeTake?.source == .microphone, takeMicSwitch == nil, let meter = recordingLevelMeter {
-            if let last = meter.lastReadingAt {
-                stopped = last.duration(to: .now) > micStallLimit
-            } else if let start = captureStart, start.takeID == activeTake?.id {
-                stopped = start.at.duration(to: .now) > micFirstBufferLimit
-            }
+        let alert = trackAlert()
+        if recordingTrackAlert != alert { recordingTrackAlert = alert }
+    }
+
+    /// Each track the take records, read off its own meter from when it came up or the watch last started, so a pause is
+    /// never held against it.
+    private func trackAlert() -> TrackAlert? {
+        guard let take = activeTake, recording?.takeID == take.id, recording?.state == .recording,
+              let start = captureStart, start.takeID == take.id else { return nil }
+        let watchStart = ContinuousClock.now - Self.takeSampleInterval * silenceTicks
+        func health(_ meter: LevelMeter, since: ContinuousClock.Instant) -> TrackHealth {
+            TrackHealth.of(meter, since: max(since, watchStart), limit: trackStallLimit, firstBufferLimit: trackFirstBufferLimit)
         }
-        if recordingMicStopped != stopped { recordingMicStopped = stopped }
+        // A muted microphone can send zeros on purpose, and one moving to another input has its own word.
+        func micHealth(_ meter: LevelMeter?, since: ContinuousClock.Instant) -> TrackHealth? {
+            guard let meter, takeMicSwitch?.takeID != take.id else { return nil }
+            let read = health(meter, since: since)
+            return takeMicMuted && read == .allZeros ? nil : read
+        }
+        guard take.source == .systemAudio else {
+            return TrackAlert.of(mac: nil, mic: micHealth(recordingLevelMeter, since: start.at), app: nil)
+        }
+        // A tap's IO runs through silence and a whole-Mac stream's may not, so only a running tap is watched.
+        let watchesMac = liveSource is any TargetsGoneReporting && takeWaitingForApp == nil && !takeMacAudioStopped
+        let mac = watchesMac ? recordingLevelMeter.map { health($0, since: start.at) } : nil
+        let mic = micTrackReading(of: take.id).flatMap { micHealth($0.meter, since: $0.since) }
+        let meeting = take.category == .meeting || take.askedForMeeting
+        return TrackAlert.of(mac: mac, mic: mic, app: meeting ? nil : appName(of: take))
     }
 
     private func stopSilenceWatch() {
@@ -5027,7 +5047,7 @@ final class AppModel {
         silenceTicks = 0
         silenceDetector.reset()
         recordingIsSilent = false
-        recordingMicStopped = false
+        recordingTrackAlert = nil
     }
 
     private func startStreamingMic(_ take: TakeContext, deviceUID: String?, mute: CaptureMute) {

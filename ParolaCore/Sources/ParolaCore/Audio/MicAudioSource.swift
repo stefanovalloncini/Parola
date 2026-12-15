@@ -793,7 +793,7 @@ public actor MicAudioSource: LiveAudioSource {
     }
 
     private func write(box: BufferBox) {
-        levelMeter.record(AudioLevel.normalised(of: box.buffer), capturedAt: box.capturedAt)
+        levelMeter.record(AudioLevel.normalised(of: box.buffer), capturedAt: box.capturedAt, allZeros: AudioLevel.isAllZeros(box.buffer))
 
         guard let current = session, let converter = converters[box.engine],
               box.buffer.format == converter.inputFormat, !current.writer.isPaused else { return }

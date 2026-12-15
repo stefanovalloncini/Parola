@@ -667,7 +667,7 @@ actor StreamingRealtimeLoop {
     nonisolated private func ingest(_ buffer: [Float]) -> Bool {
         guard !buffer.isEmpty, !paused.withLock({ $0 }) else { return false }
         let avgEnergy = AudioProcessor.calculateEnergy(of: buffer).avg
-        levelMeter.record(AudioLevel.normalised(rms: avgEnergy))
+        levelMeter.record(AudioLevel.normalised(rms: avgEnergy), allZeros: buffer.withUnsafeBufferPointer(AudioLevel.isAllZeros))
         backlog.heard(buffer.count)
         let baseline = inbox.withLock { box -> Float in
             var lowest = Float.infinity

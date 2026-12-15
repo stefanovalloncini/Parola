@@ -142,13 +142,13 @@ struct MicTakeRecoveryTests {
     @Test("a mic take whose meter stops says the microphone stopped, not that the room is quiet")
     func stoppedMeterIsNotSilence() async throws {
         let model = makeRecordingModel("mic-stopped-meter")
-        model.micStallLimit = .milliseconds(200)
+        model.trackStallLimit = .milliseconds(200)
         _ = try await startTake(model, label: "stopped-meter")
 
-        let warned = await waitUntil(timeoutMs: 10_000) { model.recordingMicStopped }
+        let warned = await waitUntil(timeoutMs: 10_000) { model.recordingTrackAlert == .micSendsNothing }
         #expect(warned)
         let take = try #require(model.recording)
-        #expect(TakeRemote.warning(for: take, in: model)?.message == AppModel.micStoppedSendingMessage())
+        #expect(TakeRemote.warning(for: take, in: model)?.message == TrackAlert.micSendsNothing.message())
         await model.discardTake()
     }
 

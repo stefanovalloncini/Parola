@@ -36,6 +36,10 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     private var arrivals: (@Sendable () -> [AudioObjectID])?
     private var rebuilding = false
     private var wait: TapWait?
+    private let pulse = TapPulse()
+    private let trackWatch: TrackReconnect.Watch?
+    private var track: TrackReconnect?
+    private var stopListening: [@Sendable () -> Void] = []
 
     /// A take on an app with no audio process yet: its file fills in once the app plays, the wait as silence.
     private struct TapWait {
@@ -119,7 +123,8 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         subscribeToProcessList: @escaping @Sendable (@escaping @Sendable () -> Void) -> ProcessEndWatch.Unsubscribe
     ) {
         self.init(
-            processObjects: processObjects, sink: sink, processList: processList, subscribeToProcessList: subscribeToProcessList
+            processObjects: processObjects, sink: sink, processList: processList, subscribeToProcessList: subscribeToProcessList,
+            trackWatch: nil
         )
     }
 
@@ -127,8 +132,10 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         processObjects: [AudioObjectID],
         sink: (@Sendable ([Float]) -> Void)?,
         processList: @escaping @Sendable () -> [AudioObjectID] = { ProcessTapAudioSource.allAudioProcessObjects() },
-        subscribeToProcessList: @escaping @Sendable (@escaping @Sendable () -> Void) -> ProcessEndWatch.Unsubscribe = ProcessEndWatch.listenToHardware
+        subscribeToProcessList: @escaping @Sendable (@escaping @Sendable () -> Void) -> ProcessEndWatch.Unsubscribe = ProcessEndWatch.listenToHardware,
+        trackWatch: TrackReconnect.Watch? = .live
     ) {
+        self.trackWatch = trackWatch
         self.processList = processList
         self.subscribeToProcessList = subscribeToProcessList
         self.sink = sink
@@ -162,10 +169,12 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         let sink = sink
         let meter = levelMeter
         let tee = tee
+        let pulse = pulse
         let formatChanged = formatChangeHook()
         let build: @Sendable () throws -> TapParts = {
             let parts = try Self.installTap(
-                processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter, onFormatChange: formatChanged
+                processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, follows: nil,
+                onFormatChange: formatChanged
             ) {
                 try Self.makeWriter(outputFormat: output, outputURL: url, sink: sink, tee: tee)
             }
@@ -192,6 +201,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             throw CancellationError()
         }
         adopt(parts)
+        await watchTrack()
     }
 
     /// Lets a test stand a handler in for a running tap, which a test host has no consent to build.
@@ -212,11 +222,43 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         { [weak self] in Task { await self?.tapFormatChanged() } }
     }
 
-    /// The handler already converts from the new format; a tap built afresh on it takes over the same writer.
+    /// The handler already converts from the new format; the track's reconnect watch has a tap built afresh on it.
     private func tapFormatChanged() async {
-        guard !cancelled, !rebuilding, ioProcID != nil, let processes = tapDescription?.processes else { return }
-        ParolaLog.notice(.audioCapture, "app audio tap changed format mid-take, building a new one")
-        _ = await rebuild(on: processes)
+        guard !cancelled, ioProcID != nil else { return }
+        ParolaLog.notice(.audioCapture, "app audio tap changed format mid-take")
+        await track?.poke(.changed)
+    }
+
+    /// From the first running tap until the stop, one watch decides when the tap is built again: a new default output, a new
+    /// tap format, an audio system that restarted, or no buffer for a while.
+    private func watchTrack() async {
+        guard let trackWatch, track == nil, !cancelled else { return }
+        let track = TrackReconnect(
+            watch: trackWatch, pulse: pulse,
+            current: { [weak self] in await self?.signature() },
+            reconnect: { [weak self] cause in await self?.bringBack(cause) }
+        )
+        self.track = track
+        let queue = DispatchQueue(label: "com.parola.process-tap-watch")
+        stopListening = [
+            ProcessListObserver.observe(kAudioHardwarePropertyDefaultOutputDevice, on: queue) { Task { await track.poke(.changed) } },
+            ProcessListObserver.observe(kAudioHardwarePropertyServiceRestarted, on: queue) { Task { await track.poke(.restarted) } },
+        ]
+        await track.start(builtOn: signature())
+    }
+
+    private func signature() -> TrackSignature? {
+        guard tapID != kAudioObjectUnknown, let format = try? Self.tapFormat(of: tapID) else { return nil }
+        return TrackSignature(device: AudioDevices.defaultOutputDeviceID(), sampleRate: format.mSampleRate, channels: format.mChannelsPerFrame)
+    }
+
+    /// A tap built again on the app's audio processes as they are now, since a restarted audio system gives every one a new
+    /// object; the new handler writes the stretch the old one missed as silence.
+    private func bringBack(_ cause: TrackReconnect.Cause) async -> TrackSignature? {
+        guard !cancelled, !rebuilding, wait == nil, ioProcID != nil, let processes = tapDescription?.processes else { return nil }
+        let found = arrivals?() ?? []
+        guard await rebuild(on: found.isEmpty ? processes : found) else { return nil }
+        return signature()
     }
 
     // Unchecked Sendable: the parts move once from the setup thread to this actor, which alone touches the description; only the IO queue touches the handler.
@@ -256,6 +298,8 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         outputFormat: AVAudioFormat,
         queue: DispatchQueue,
         levelMeter: LevelMeter,
+        pulse: TapPulse,
+        follows previous: TapHandler?,
         onFormatChange: @escaping @Sendable () -> Void,
         writer makeWriter: () throws -> CaptureFileWriter
     ) throws -> TapParts {
@@ -321,7 +365,9 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             srcFormat: srcFormat,
             currentFormat: { reported.withLock { $0 } },
             onFormatChange: onFormatChange,
-            onLevel: { levelMeter.record($0) }
+            onLevel: { levelMeter.record($0) },
+            pulse: pulse,
+            follows: previous
         )
 
         var procID: AudioDeviceIOProcID?
@@ -494,18 +540,21 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
 
     /// A new tap on `objects` takes over the running one's writer, so the take goes on in the same file; the old one stops only once the new one is built.
     private func rebuild(on objects: [AudioObjectID]) async -> Bool {
-        guard let writer = handler?.writer else { return false }
+        guard let previous = handler else { return false }
+        let writer = previous.writer
         rebuilding = true
         defer { rebuilding = false }
         let output = outputFormat
         let queue = callbackQueue
         let meter = levelMeter
+        let pulse = pulse
         let formatChanged = formatChangeHook()
         let parts: TapParts
         do {
             parts = try await Self.offCooperativePool {
                 try Self.installTap(
-                    processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter, onFormatChange: formatChanged
+                    processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, follows: previous,
+                    onFormatChange: formatChanged
                 ) { writer }
             }
         } catch {
@@ -537,12 +586,14 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         let output = outputFormat
         let queue = callbackQueue
         let meter = levelMeter
+        let pulse = pulse
         let formatChanged = formatChangeHook()
         let parts: TapParts
         do {
             parts = try await Self.offCooperativePool {
                 try Self.installTap(
-                    processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter, onFormatChange: formatChanged
+                    processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, follows: nil,
+                    onFormatChange: formatChanged
                 ) { writer }
             }
         } catch {
@@ -561,6 +612,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         wait = nil
         adopt(parts)
         ParolaLog.notice(.audioCapture, "app audio tap started on the app's first audio process", [.count: .int(objects.count)])
+        await watchTrack()
         return true
     }
 
@@ -596,6 +648,10 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
 
     private func stop() async {
         cancelled = true
+        for unsubscribe in stopListening { unsubscribe() }
+        stopListening = []
+        let watching = track
+        track = nil
         endWatch?.cancel()
         endWatch = nil
         defer { levelMeter.reset() }
@@ -605,6 +661,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         }
         ioProcID = nil
         teardownAll()
+        await watching?.stop()
         if let waited = wait {
             wait = nil
             if !discarded { waited.writer.writeSilence(waited.elapsed, format: outputFormat) }
@@ -720,6 +777,12 @@ final class TapHandler: @unchecked Sendable {
     private let onLevel: @Sendable (Float) -> Void
     private var sampleScratch: AVAudioPCMBuffer?
     private var outputScratch: AVAudioPCMBuffer?
+    private let pulse: TapPulse?
+    /// The handler of the tap this one replaced, until its first buffer is written after the stretch that one missed.
+    private var follows: TapHandler?
+    private let now: @Sendable () -> ContinuousClock.Instant
+    /// When the latest buffer it wrote came in; the handler that follows it reads it on the same queue.
+    private(set) var lastArrival: ContinuousClock.Instant?
 
     var failure: String? { writer.failure }
 
@@ -730,7 +793,10 @@ final class TapHandler: @unchecked Sendable {
         srcFormat: AVAudioFormat,
         currentFormat: @escaping @Sendable () -> AudioStreamBasicDescription,
         onFormatChange: @escaping @Sendable () -> Void,
-        onLevel: @escaping @Sendable (Float) -> Void
+        onLevel: @escaping @Sendable (Float) -> Void,
+        pulse: TapPulse? = nil,
+        follows previous: TapHandler? = nil,
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.converter = converter
         self.writer = writer
@@ -739,6 +805,9 @@ final class TapHandler: @unchecked Sendable {
         self.currentFormat = currentFormat
         self.onFormatChange = onFormatChange
         self.onLevel = onLevel
+        self.pulse = pulse
+        self.follows = previous
+        self.now = now
         sourceFormats = SourceFormatCache(seeded: srcFormat, madeFrom: currentFormat())
     }
 
@@ -747,6 +816,10 @@ final class TapHandler: @unchecked Sendable {
     }
 
     func process(bufferList: UnsafePointer<AudioBufferList>) {
+        pulse?.beat()
+        let arrival = now()
+        // A pause is a cut, not a gap: what the replaced tap missed before it is not filled after it.
+        if writer.isPaused { follows = nil }
         guard followFormat(), !writer.isPaused, let copy = ProcessTapSampleCopy.copy(
             bufferList: bufferList,
             srcFormat: srcFormat,
@@ -759,8 +832,21 @@ final class TapHandler: @unchecked Sendable {
             to: outputFormat,
             reusing: &outputScratch
         ) else { return }
+        fillGap(before: copy, arrivedAt: arrival)
         writer.write(outBuffer)
+        lastArrival = arrival
         onLevel(AudioLevel.normalised(of: copy))
+    }
+
+    /// Arrival times, not the tap's host times, mark where the replaced tap's audio ended and this one's starts.
+    private func fillGap(before chunk: AVAudioPCMBuffer, arrivedAt arrival: ContinuousClock.Instant) {
+        guard let previous = follows else { return }
+        follows = nil
+        guard let last = previous.lastArrival else { return }
+        let gap = last.duration(to: arrival) - .seconds(Double(chunk.frameLength) / chunk.format.sampleRate)
+        guard gap > .milliseconds(50) else { return }
+        ParolaLog.notice(.audioCapture, "filled the app audio tap's gap with silence", [.elapsed: .duration(gap)])
+        writer.writeSilence(gap, format: outputFormat)
     }
 
     /// A tap whose format moved, as it does when the output device changes, converts from the new one at once; false drops the buffer while that format can't be converted.

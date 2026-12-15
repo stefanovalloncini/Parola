@@ -65,10 +65,6 @@ extension AppModel {
         }
     }
 
-    nonisolated static func micStoppedSendingMessage(bundle: Bundle = .main) -> String {
-        String(localized: "The microphone stopped sending audio.", bundle: bundle)
-    }
-
     nonisolated static func micStoppedTakeMessage(bundle: Bundle = .main) -> String {
         String(localized: "The microphone stopped sending audio, so Parola stopped the recording.", bundle: bundle)
     }

@@ -13,6 +13,7 @@ public final class LevelMeter: Sendable {
         var lastSound: ContinuousClock.Instant?
         var firstReadingAt: ContinuousClock.Instant?
         var lastReadingAt: ContinuousClock.Instant?
+        var zerosSince: ContinuousClock.Instant?
     }
 
     private let reading = OSAllocatedUnfairLock(initialState: Reading())
@@ -21,8 +22,9 @@ public final class LevelMeter: Sendable {
     public init() {}
 
     /// `level` is a 0...1 amplitude, as `AudioLevel` maps a buffer; `capturedAt`, when the capture knows it, is when the
-    /// buffer's first sample was heard, which a first reading keeps rather than the moment it was metered.
-    public func record(_ level: Float, capturedAt: ContinuousClock.Instant? = nil) {
+    /// buffer's first sample was heard, which a first reading keeps rather than the moment it was metered. `allZeros` says
+    /// every sample in it was exactly zero, which only a capture that checks passes.
+    public func record(_ level: Float, capturedAt: ContinuousClock.Instant? = nil, allZeros: Bool = false) {
         let clamped = level.isFinite ? min(1, max(0, level)) : 0
         let now = ContinuousClock.now
         let soundNow: ContinuousClock.Instant? = clamped >= Self.soundFloor ? now : nil
@@ -33,6 +35,11 @@ public final class LevelMeter: Sendable {
             let first = reading.firstReadingAt == nil
             if first { reading.firstReadingAt = capturedAt ?? now }
             reading.lastReadingAt = now
+            if !allZeros {
+                reading.zerosSince = nil
+            } else if reading.zerosSince == nil {
+                reading.zerosSince = now
+            }
             return first
         }
         if first { Self.signposter.emitEvent("first-buffer") }
@@ -65,6 +72,11 @@ public final class LevelMeter: Sendable {
     /// When the latest reading came in, silent or not, so a reader can tell a capture that stopped from one gone quiet.
     public var lastReadingAt: ContinuousClock.Instant? {
         reading.withLock(\.lastReadingAt)
+    }
+
+    /// Since when every buffer has been all zeros, as a muted or blocked input sends and no quiet room does; nil while the latest had any signal.
+    public var zerosSince: ContinuousClock.Instant? {
+        reading.withLock(\.zerosSince)
     }
 
     public func reset() {

@@ -11,7 +11,7 @@ nonisolated func announcementInfo(_ text: String, priority: NSAccessibilityPrior
     [.announcement: text, .priority: priority.rawValue]
 }
 
-/// Tells VoiceOver what a take does that no focus change shows: capture starting, a pause or a resume from anywhere, a mute or an unmute, a marker and its label, a failure, where a saved take went; and every notice or toast as it appears.
+/// Tells VoiceOver what a take does that no focus change shows: capture starting, a pause or a resume from anywhere, a mute or an unmute, a track that stops bringing sound, a marker and its label, a failure, where a saved take went; and every notice or toast as it appears.
 @MainActor
 final class TakeAnnouncer {
     /// The part of the model the announcements follow.
@@ -32,6 +32,7 @@ final class TakeAnnouncer {
         var arrival: ArrivalNotice?
         var delivery: DeliveryNotice?
         var callEnd: CallEndPrompt?
+        var trackAlert: TrackAlert?
         var micMuted = false
         var markers = 0
         var newestMarkerLabel: String?
@@ -78,6 +79,7 @@ final class TakeAnnouncer {
             arrival: model.arrivalNotice,
             delivery: model.delivery.deliveryNotice,
             callEnd: model.callEndPrompt,
+            trackAlert: model.recordingTrackAlert,
             micMuted: model.takeMicMuted,
             markers: model.recording?.markers.count ?? 0,
             newestMarkerLabel: model.recording?.newestMarkerLabel
@@ -113,6 +115,9 @@ final class TakeAnnouncer {
         if old.takeID == new.takeID, new.micMuted != old.micMuted, new.take == .recording || new.take == .paused {
             let text = new.micMuted ? String(localized: "Microphone muted", bundle: bundle) : String(localized: "Microphone unmuted", bundle: bundle)
             lines.append(Line(text: text))
+        }
+        if old.takeID == new.takeID, let alert = new.trackAlert, alert != old.trackAlert {
+            lines.append(Line(text: alert.message(bundle: bundle)))
         }
         if old.takeID == new.takeID, new.markers > old.markers {
             lines.append(Line(text: TakeRemote.markerAdded(label: new.newestMarkerLabel, bundle: bundle)))

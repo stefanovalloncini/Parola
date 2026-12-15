@@ -7,6 +7,7 @@ struct MicTrack {
     let takeID: Int
     var capture: (any LiveAudioSource)?
     var file: URL?
+    var cameUpAt: ContinuousClock.Instant?
     /// Seconds into the take's own audio where the microphone's first sample sits, once it has been heard.
     var offset: TimeInterval?
     var stalled = false
@@ -144,6 +145,7 @@ extension AppModel {
         }
         micTrack?.capture = capture
         micTrack?.file = file
+        micTrack?.cameUpAt = .now
         takeMicTrackState = .recording
         nameMicTrackDevice(take.id)
         liveCompanionAudioURL = file
@@ -281,6 +283,13 @@ extension AppModel {
         micTrackNoticeTake = nil
         micTrack = track
         writeRecordingCheckpoint()
+    }
+
+    /// The You track's meter and when it came up, while the take records it or it stalled; none once its file stopped taking writes.
+    func micTrackReading(of takeID: Int) -> (meter: LevelMeter, since: ContinuousClock.Instant)? {
+        guard let track = micTrack, track.takeID == takeID, !track.lostFile, let since = track.cameUpAt,
+              let meter = track.capture?.levelMeter, takeMicTrackState == .recording || takeMicTrackState == .stopped else { return nil }
+        return (meter, since)
     }
 
     /// Whether a take's silence counts your microphone as one of its sides: only while a meeting records it.

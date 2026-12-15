@@ -35,6 +35,16 @@ enum AudioLevel {
         return normalised(rms: sqrtf(sumSquares / Float(frameCount)))
     }
 
+    /// Whether every sample of the buffer's first channel is exactly zero: digital silence, which a live input sends only when something cut it off.
+    static func isAllZeros(_ buffer: AVAudioPCMBuffer) -> Bool {
+        guard let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return false }
+        return isAllZeros(UnsafeBufferPointer(start: channels[0], count: Int(buffer.frameLength)))
+    }
+
+    static func isAllZeros(_ samples: UnsafeBufferPointer<Float>) -> Bool {
+        !samples.isEmpty && !samples.contains { $0 != 0 }
+    }
+
     static func normalised(rms: Float) -> Float {
         let minDb: Float = -55
         let db = 20 * log10f(max(rms, 1e-7))

@@ -3,7 +3,7 @@ import Foundation
 import CoreAudio
 import os
 
-/// Calls back when Core Audio's list of audio processes changes, until the returned closure is called; none starts after it.
+/// Calls back when Core Audio's list of audio processes changes, or another property of its system object, until the returned closure is called; none starts after it.
 public enum ProcessListObserver {
     private struct Registration: Sendable {
         var queue: DispatchQueue
@@ -23,24 +23,36 @@ public enum ProcessListObserver {
         var add: @Sendable (_ token: UInt) -> OSStatus
         var remove: @Sendable (_ token: UInt) -> OSStatus
 
-        static let live = Hardware(
-            add: { token in
-                var address = listAddress()
-                return AudioObjectAddPropertyListener(
-                    AudioObjectID(kAudioObjectSystemObject), &address, processListChanged, UnsafeMutableRawPointer(bitPattern: token)
-                )
-            },
-            remove: { token in
-                var address = listAddress()
-                return AudioObjectRemovePropertyListener(
-                    AudioObjectID(kAudioObjectSystemObject), &address, processListChanged, UnsafeMutableRawPointer(bitPattern: token)
-                )
-            }
-        )
+        static let live = listening(to: kAudioHardwarePropertyProcessObjectList)
+
+        /// The same calls for another property of the system object.
+        static func listening(to selector: AudioObjectPropertySelector) -> Hardware {
+            Hardware(
+                add: { token in
+                    var address = systemAddress(selector)
+                    return AudioObjectAddPropertyListener(
+                        AudioObjectID(kAudioObjectSystemObject), &address, processListChanged, UnsafeMutableRawPointer(bitPattern: token)
+                    )
+                },
+                remove: { token in
+                    var address = systemAddress(selector)
+                    return AudioObjectRemovePropertyListener(
+                        AudioObjectID(kAudioObjectSystemObject), &address, processListChanged, UnsafeMutableRawPointer(bitPattern: token)
+                    )
+                }
+            )
+        }
     }
 
     public static func observe(on queue: DispatchQueue, _ notify: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
         observe(on: queue, hardware: .live, notify)
+    }
+
+    /// Calls back when `selector` of the system object changes, as the default output device does, or when the audio system restarts.
+    static func observe(
+        _ selector: AudioObjectPropertySelector, on queue: DispatchQueue, _ notify: @escaping @Sendable () -> Void
+    ) -> @Sendable () -> Void {
+        observe(on: queue, hardware: .listening(to: selector), notify)
     }
 
     static func observe(
@@ -73,9 +85,9 @@ public enum ProcessListObserver {
         }
     }
 
-    fileprivate static func listAddress() -> AudioObjectPropertyAddress {
+    fileprivate static func systemAddress(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
         AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyProcessObjectList,
+            mSelector: selector,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
