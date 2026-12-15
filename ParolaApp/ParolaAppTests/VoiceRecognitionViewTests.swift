@@ -339,9 +339,8 @@ struct PersonVoiceViewTests {
         defer { annaItems.close() }
         _ = VoiceViewSupport.elements(in: annaItems)
         #expect(HostedAccessibility.press(endingWith: "People.MenuItem.RecognizeByVoice.Anna", in: annaItems.host))
-        let annaOff = await waitUntil { model.peopleNotRecognized.contains(anna.id) }
+        let annaOff = await waitUntil { model.peopleNotRecognized.contains(anna.id) && !model.peopleWithVoice.contains(anna.id) }
         #expect(annaOff)
-        #expect(!model.peopleWithVoice.contains(anna.id))
 
         let brunoItems = menuItems(bruno, model)
         defer { brunoItems.close() }
