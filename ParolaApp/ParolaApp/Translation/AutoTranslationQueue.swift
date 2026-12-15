@@ -31,7 +31,7 @@ enum AutoTranslateTake: String, CaseIterable, Sendable {
             self = .watchedFolders
         case .batchJob:
             self = .batch
-        case .salvagedTake, .audioOnlyTake, .rerun, .liveTake, .backgroundLiveTake:
+        case .salvagedTake, .audioOnlyTake, .rerun, .liveTake, .backgroundLiveTake, .imported:
             return nil
         }
     }

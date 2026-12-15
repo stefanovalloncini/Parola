@@ -77,6 +77,8 @@ public struct ParolaDocument: Sendable {
         /// Names the conversation gave speakers nobody named, offered until the person answers, and the ones turned down.
         /// Kept only in the library: a copy of the bundle leaves them out.
         public var speakerNameSuggestions: SpeakerNameSuggestions?
+        /// The id of the CSV row this entry was imported from, so the same row never comes in twice. Absent on everything else.
+        public var importedID: String?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -117,7 +119,8 @@ public struct ParolaDocument: Sendable {
             contentID: UUID? = nil,
             trimmed: TrimStamp? = nil,
             replacedBy: ReplacedContent? = nil,
-            speakerNameSuggestions: SpeakerNameSuggestions? = nil
+            speakerNameSuggestions: SpeakerNameSuggestions? = nil,
+            importedID: String? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -158,6 +161,7 @@ public struct ParolaDocument: Sendable {
             self.trimmed = trimmed
             self.replacedBy = replacedBy
             self.speakerNameSuggestions = speakerNameSuggestions
+            self.importedID = importedID
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -205,6 +209,7 @@ public struct ParolaDocument: Sendable {
             case trimmed
             case replacedBy
             case speakerNameSuggestions
+            case importedID
         }
 
         public init(from decoder: any Decoder) throws {
@@ -250,6 +255,7 @@ public struct ParolaDocument: Sendable {
             trimmed = try? c.decodeIfPresent(TrimStamp.self, forKey: .trimmed)
             replacedBy = try? c.decodeIfPresent(ReplacedContent.self, forKey: .replacedBy)
             speakerNameSuggestions = try? c.decodeIfPresent(SpeakerNameSuggestions.self, forKey: .speakerNameSuggestions)
+            importedID = try? c.decodeIfPresent(String.self, forKey: .importedID)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -309,6 +315,7 @@ public struct ParolaDocument: Sendable {
             if let speakerNameSuggestions, !speakerNameSuggestions.isEmpty {
                 try c.encode(speakerNameSuggestions, forKey: .speakerNameSuggestions)
             }
+            try c.encodeIfPresent(importedID, forKey: .importedID)
         }
     }
 
@@ -342,7 +349,8 @@ public struct ParolaDocument: Sendable {
         folderID: UUID? = nil,
         conversationSpeakers: [String]? = nil,
         audioDeletedAt: Date? = nil,
-        speakerCandidates: [SpeakerCandidate]? = nil
+        speakerCandidates: [SpeakerCandidate]? = nil,
+        imported: ImportedEntry? = nil
     ) throws -> URL {
         let target = destination.pathExtension == "parola"
             ? destination
@@ -376,6 +384,7 @@ public struct ParolaDocument: Sendable {
             let markers = takeMarkers.flatMap { $0.isEmpty ? nil : $0 }
 
             let manifest = Manifest(
+                createdAt: imported?.createdAt ?? Date(),
                 originalAudioName: originalAudioName,
                 title: title,
                 titleSource: title == nil ? nil : titleSource,
@@ -384,6 +393,7 @@ public struct ParolaDocument: Sendable {
                 category: category,
                 deletedAt: deletedAt,
                 audioFilename: audioFilename,
+                segmentNotes: imported?.segmentNotes ?? [:],
                 favoriteSegments: TakeMarkers.favoriteSegmentIDs(markers: markers ?? [], segments: transcript.segments),
                 durationSeconds: transcript.durationSeconds.flatMap { $0 > 0 ? $0 : nil },
                 sourceDigest: source == nil ? nil : sourceDigest,
@@ -397,7 +407,8 @@ public struct ParolaDocument: Sendable {
                 conversationSpeakers: conversationSpeakers,
                 flags: markers.map { EntryFlag.fromTakeMarkers($0, labels: takeMarkerLabels ?? []) },
                 audioDeletedAt: source == nil ? audioDeletedAt : nil,
-                speakerCandidates: speakerCandidates.flatMap { $0.isEmpty ? nil : $0 }
+                speakerCandidates: speakerCandidates.flatMap { $0.isEmpty ? nil : $0 },
+                importedID: imported?.id
             )
             try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
             // Word timings make transcript.json the biggest file in the bundle; indenting it costs more than it's worth.

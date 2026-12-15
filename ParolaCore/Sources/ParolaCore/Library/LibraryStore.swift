@@ -848,6 +848,17 @@ public actor LibraryStore {
         return ((cachedActive ?? []) + (cachedDeleted ?? [])).contains { $0.manifest.sourceDigest == digest }
     }
 
+    /// The ids a CSV import counts as already here, Recently Deleted included: every entry's own, and the row each imported entry came from.
+    public func importedIDs() async -> Set<String> {
+        if cachedActive == nil || cachedDeleted == nil { await primeCaches() }
+        var ids = Set<String>()
+        for entry in (cachedActive ?? []) + (cachedDeleted ?? []) {
+            ids.insert(entry.id)
+            if let imported = entry.manifest.importedID { ids.insert(imported) }
+        }
+        return ids
+    }
+
     /// A take saved without words has no length of its own, so the card and Statistics read it from the audio.
     nonisolated static func measuringUntranscribed(_ transcript: Transcript, audio: URL?) async -> Transcript {
         guard transcript.segments.isEmpty, transcript.durationSeconds == nil, let audio else { return transcript }
@@ -872,7 +883,8 @@ public actor LibraryStore {
         sourceAppBundleID: String? = nil,
         folderID: UUID? = nil,
         conversationSpeakers: [String]? = nil,
-        speakerCandidates: [SpeakerCandidate]? = nil
+        speakerCandidates: [SpeakerCandidate]? = nil,
+        imported: ImportedEntry? = nil
     ) async throws -> LibraryEntry {
         let transcript = await Self.measuringUntranscribed(transcript, audio: audioSource)
         let name = uniqueEntryName(at: Date())
@@ -903,7 +915,8 @@ public actor LibraryStore {
                     sourceAppBundleID: sourceAppBundleID,
                     folderID: folderID,
                     conversationSpeakers: conversationSpeakers,
-                    speakerCandidates: speakerCandidates
+                    speakerCandidates: speakerCandidates,
+                    imported: imported
                 )
                 didWriteBundle?()
             }

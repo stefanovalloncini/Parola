@@ -92,6 +92,7 @@
 ### Library
 - The Library can show its entries as a grid of cards: View ▸ as Grid, or the grid button beside Sort. The grid and the list share one selection, so switching keeps what you picked.
 - Delete Audio… works on several selected library rows at once. One confirmation says how many transcripts lose their audio and how much space that frees; the transcripts stay.
+- File ▸ Export Library as CSV… writes every transcript, or the selected rows, to one CSV file with its title, date, summary, notes and speaker turns. File ▸ Import Meetings from CSV… reads that file, or another app's export with id, title and created columns, and adds each row as a transcript without audio. A sheet first counts what comes in and what is skipped, and a row imported before is never added twice.
 - Keep only the transcript, in Settings ▸ General, deletes the audio of each new recording or file from the library a day after it's transcribed. Until then Details shows when it goes, with Keep Audio. Off by default. Audio stays when the run translated, when the transcript has no words, when Parola read part of the audio as silence or guessed the language, and for takes brought back after a crash, a recording transcribed later because a new one stopped its transcription, anything transcribed again and takes whose Auto-Export didn't finish.
 
 ### General

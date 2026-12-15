@@ -16,6 +16,8 @@ enum WarningTitle: CaseIterable, Sendable {
     case audioKept
     case notTrimmed
     case originalNotRestored
+    case meetingsNotImported
+    case csvNotExported
     case somethingWentWrong
 
     func text(bundle: Bundle = .main) -> String {
@@ -34,6 +36,8 @@ enum WarningTitle: CaseIterable, Sendable {
         case .audioKept: String(localized: "Audio kept", bundle: bundle)
         case .notTrimmed: String(localized: "Couldn't trim the recording", bundle: bundle)
         case .originalNotRestored: String(localized: "Couldn't restore the original", bundle: bundle)
+        case .meetingsNotImported: String(localized: "Couldn't import the meetings", bundle: bundle)
+        case .csvNotExported: String(localized: "Couldn't export the CSV file", bundle: bundle)
         case .somethingWentWrong: String(localized: "Something went wrong", bundle: bundle)
         }
     }

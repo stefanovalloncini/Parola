@@ -36,6 +36,8 @@ struct RunLanding {
         case backgroundLiveTake
         /// A take's full pass replacing its live transcript, then the steps the take owes.
         case livePass
+        /// A meeting read from a CSV file: saved without audio under its own date, and nothing is exported, sent or summarised.
+        case imported
     }
 
     let kind: Kind
@@ -72,6 +74,8 @@ struct RunLanding {
     var speakerCandidates: [SpeakerCandidate] = []
     /// Set only where a run's whole transcript of its own audio lands: the one landing Keep only the transcript may take the audio of.
     var mayRemoveAudio = false
+    /// The CSV row an `.imported` landing came from.
+    var imported: ImportedEntry?
 
     var policy: LandingPolicy { kind.policy }
 
@@ -243,6 +247,11 @@ extension RunLanding.Kind {
                 selection: .none, sound: true, card: true, summary: .always,
                 export: .rules, autoSend: true, recents: false, announces: true
             )
+        case .imported:
+            LandingPolicy(
+                selection: .none, sound: false, card: true, summary: .never,
+                export: .none, autoSend: false, recents: false
+            )
         }
     }
 }
@@ -374,7 +383,8 @@ extension AppModel {
                     sourceAppBundleID: landing.sourceAppBundleID,
                     folderID: folderID,
                     conversationSpeakers: landing.conversationSpeakers,
-                    speakerCandidates: landing.speakerCandidates
+                    speakerCandidates: landing.speakerCandidates,
+                    imported: landing.imported
                 )
                 self?.audioRemoval.entryLanded(entry.id)
                 self?.place(entry, landing, navigation: navigation)

@@ -85,6 +85,7 @@ struct ParolaApp: App {
     @State private var model: AppModel
     @State private var liveCaptions = LiveCaptionsController()
     @State private var scratchpad = ScratchpadController()
+    @State private var meetingCSV: MeetingCSVController
     @State private var systemShortcuts = SystemShortcut.allCases.map { SystemShortcutController($0) }
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
@@ -114,6 +115,7 @@ struct ParolaApp: App {
         _model = State(initialValue: m)
         _liveCaptions = State(initialValue: lc)
         _scratchpad = State(initialValue: sp)
+        _meetingCSV = State(initialValue: MeetingCSVController(model: m))
     }
 
     var body: some Scene {
@@ -130,6 +132,7 @@ struct ParolaApp: App {
                 .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
                 .bindsEntryWindowOpening(to: model)
                 .bindsMainWindowOpening(to: model)
+                .meetingCSVImportSheet(meetingCSV)
                 .onAppear {
                     model.liveCaptions = liveCaptions
                     appDelegate.bind(model: model)
@@ -158,6 +161,7 @@ struct ParolaApp: App {
                 FileCommands(model: model)
             }
             CommandGroup(after: .newItem) {
+                MeetingCSVCommands(model: model, csv: meetingCSV)
                 LibraryRowCommands(model: model)
             }
             SidebarCommands()

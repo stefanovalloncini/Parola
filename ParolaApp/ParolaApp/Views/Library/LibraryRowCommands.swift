@@ -88,6 +88,28 @@ extension FocusedValues {
     @Entry var libraryRows: LibraryRowsTarget?
 }
 
+/// File's CSV items: the export takes the Library's selected rows when it has some, every entry otherwise.
+struct MeetingCSVCommands: View {
+    let model: AppModel
+    let csv: MeetingCSVController
+    @FocusedValue(\.libraryRows) private var rows
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Divider()
+        Button("Import Meetings from CSV…") {
+            let folder = model.menuIntakeFolder
+            model.showMainWindow { openWindow(id: MainWindowScene.id) }
+            csv.chooseFileToImport(into: folder)
+        }
+        .disabled(csv.isBusy || model.introduction.isPresented)
+        .axLeaf("Menu.File.ImportMeetingsCSV")
+        Button("Export Library as CSV…") { csv.exportLibrary(rows?.ids ?? []) }
+            .disabled(csv.isBusy || model.libraryEntries.isEmpty || model.introduction.isPresented)
+            .axLeaf("Menu.File.ExportLibraryCSV")
+    }
+}
+
 struct LibraryRowCommands: View {
     let model: AppModel
     @FocusedValue(\.libraryRows) private var rows
