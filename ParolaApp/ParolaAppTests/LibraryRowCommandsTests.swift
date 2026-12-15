@@ -273,6 +273,6 @@ struct LibraryRowCommandsTests {
         #expect(rows.contains(".onDeleteCommand(perform: deleteSelection)"))
         #expect(rows.contains(".focusedValue(\\.libraryRows, LibraryRowsTarget("))
         #expect(trash.contains(".onDeleteCommand(perform: confirmPurgeSelection)"))
-        #expect(app.contains("CommandGroup(after: .newItem) {\n                LibraryRowCommands(model: model)"))
+        #expect(app.contains("CommandGroup(after: .newItem) {\n                MeetingCSVCommands(model: model, csv: meetingCSV)\n                LibraryRowCommands(model: model)"))
     }
 }
