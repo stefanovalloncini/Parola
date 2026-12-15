@@ -376,8 +376,13 @@ public enum ModelCatalog {
         return variant(id: AppleSpeechTranscriber.syntheticModelID) != nil ? AppleSpeechTranscriber.syntheticModelID : fallbackModelID
     }
 
-    /// Entries kept for people who already downloaded them; the pickers list them only when installed.
+    /// Entries kept for people who already downloaded them, and on iPhone and iPad the models not yet tried on one;
+    /// the pickers list them only when installed.
+    #if os(iOS)
+    public static let hiddenUnlessInstalled: Set<String> = [parakeetV2ID, ultraID, cohereID]
+    #else
     public static let hiddenUnlessInstalled: Set<String> = [parakeetV2ID, parakeetV3ID]
+    #endif
 
     /// With `memory`, a model this Mac lacks the memory for is left out too, until it is installed.
     public static func isListed(_ id: String, installed: Bool, memory: UInt64? = nil) -> Bool {

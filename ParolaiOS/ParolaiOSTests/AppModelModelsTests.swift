@@ -27,6 +27,19 @@ struct AppModelModelsTests {
         )
     }
 
+    @Test("the iPhone offers Parakeet v3 as before, and Ultra and Cohere only once installed")
+    func newerModelsWaitForTheDevice() {
+        let unmanaged = ManagedConfiguration(plistOverride: [:])
+        let fresh = ModelCatalog.listedVariants(configuration: unmanaged, isInstalled: { _ in false }, added: []).map(\.id)
+        #expect(fresh.contains("nvidia_parakeet-tdt-0.6b-v3"))
+        #expect(!fresh.contains("moondream_parakeet-ultra"))
+        #expect(!fresh.contains("cohere_transcribe-2.0-nano"))
+        let installed = ModelCatalog.listedVariants(
+            configuration: unmanaged, isInstalled: { $0 == "cohere_transcribe-2.0-nano" }, added: []
+        ).map(\.id)
+        #expect(installed.contains("cohere_transcribe-2.0-nano"))
+    }
+
     @Test("an unknown selected model falls back to the default")
     func coercesUnknownSelection() async throws {
         let model = try makeModel()
