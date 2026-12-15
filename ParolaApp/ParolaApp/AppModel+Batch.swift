@@ -340,6 +340,7 @@ extension AppModel {
             arrivalDrain = nil
             guard !foregroundIsHeld else { return }
             offerCallHeldByTake()
+            calendarMeetings.recheck()
             drainDeferredArrivals()
             if let pausedAt = watchedLanePausedAt, foregroundClaims != pausedAt, !watchedLaneWaitsForRetry { resumeWatchedLane() }
             pumpLivePasses()

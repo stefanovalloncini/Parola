@@ -34,6 +34,8 @@ struct MeetingCalendarEvent: Equatable, Sendable {
     var attendees: [MeetingCalendarAttendee] = []
     var link: URL?
     var location: String?
+    /// You are invited and haven't declined, or you organise it, or it has no guests and sits on a calendar you can change: not a colleague's calendar you only see.
+    var isMine = true
 }
 
 /// The calendar a meeting reads its title and guests from: one lookup when a take starts, and today's and tomorrow's events only while upcoming meetings are on.
@@ -44,13 +46,13 @@ protocol MeetingCalendar: Sendable {
     func events(around start: Date, withAttendees: Bool) async -> [MeetingCalendarEvent]
     /// Every event between the two dates, with its guests, call link and place.
     func events(from start: Date, to end: Date) async -> [MeetingCalendarEvent]
-    /// An object whose `EKEventStoreChanged` notifications say the calendar changed; nil when nothing ever changes.
-    func changeSource() -> AnyObject?
+    /// Whether a change to the calendar posts `EKEventStoreChanged`.
+    var postsChanges: Bool { get }
 }
 
 extension MeetingCalendar {
     func events(from start: Date, to end: Date) async -> [MeetingCalendarEvent] { [] }
-    func changeSource() -> AnyObject? { nil }
+    var postsChanges: Bool { false }
 }
 
 enum MeetingCalendarTitle {
@@ -120,30 +122,20 @@ struct EventKitMeetingCalendar: MeetingCalendar {
     }
 
     func events(around start: Date, withAttendees: Bool) async -> [MeetingCalendarEvent] {
-        await Task.detached(priority: .userInitiated) {
-            let store = EKEventStore()
-            let predicate = store.predicateForEvents(
-                withStart: start.addingTimeInterval(-MeetingCalendarTitle.startedWithin),
-                end: start.addingTimeInterval(MeetingCalendarTitle.startsWithin),
-                calendars: nil
-            )
-            return store.events(matching: predicate).map { Self.event($0, withAttendees: withAttendees, withPlace: false) }
-        }.value
+        await EventKitStore.shared.events(
+            from: start.addingTimeInterval(-MeetingCalendarTitle.startedWithin),
+            to: start.addingTimeInterval(MeetingCalendarTitle.startsWithin),
+            withAttendees: withAttendees, withPlace: false
+        )
     }
 
     func events(from start: Date, to end: Date) async -> [MeetingCalendarEvent] {
-        await Task.detached(priority: .utility) {
-            let store = EKEventStore()
-            let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
-            return store.events(matching: predicate).map { Self.event($0, withAttendees: true, withPlace: true) }
-        }.value
+        await EventKitStore.shared.events(from: start, to: end, withAttendees: true, withPlace: true)
     }
 
-    func changeSource() -> AnyObject? {
-        EKEventStore()
-    }
+    var postsChanges: Bool { true }
 
-    private nonisolated static func event(_ event: EKEvent, withAttendees: Bool, withPlace: Bool) -> MeetingCalendarEvent {
+    fileprivate nonisolated static func event(_ event: EKEvent, withAttendees: Bool, withPlace: Bool) -> MeetingCalendarEvent {
         MeetingCalendarEvent(
             id: "\(event.calendarItemIdentifier)@\(Int(event.startDate.timeIntervalSinceReferenceDate))",
             title: event.title,
@@ -154,8 +146,14 @@ struct EventKitMeetingCalendar: MeetingCalendar {
             isCancelled: event.status == .canceled,
             attendees: withAttendees ? attendees(of: event) : [],
             link: withPlace ? UpcomingMeetingRules.callLink(in: [event.url?.absoluteString, event.location, event.notes]) : nil,
-            location: withPlace ? event.location : nil
+            location: withPlace ? event.location : nil,
+            isMine: isMine(event)
         )
+    }
+
+    private nonisolated static func isMine(_ event: EKEvent) -> Bool {
+        guard let attendees = event.attendees, !attendees.isEmpty else { return event.calendar?.allowsContentModifications ?? false }
+        return attendees.contains(where: \.isCurrentUser) || event.organizer?.isCurrentUser == true
     }
 
     private nonisolated static func attendees(of event: EKEvent) -> [MeetingCalendarAttendee] {
@@ -181,6 +179,20 @@ struct EventKitMeetingCalendar: MeetingCalendar {
         case .resource: .resource
         case .group: .group
         default: .unknown
+        }
+    }
+}
+
+/// One EventKit store for the app's life, as EventKit asks; the actor keeps it to one reader at a time.
+private actor EventKitStore {
+    static let shared = EventKitStore()
+
+    private lazy var store = EKEventStore()
+
+    func events(from start: Date, to end: Date, withAttendees: Bool, withPlace: Bool) -> [MeetingCalendarEvent] {
+        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
+        return store.events(matching: predicate).map {
+            EventKitMeetingCalendar.event($0, withAttendees: withAttendees, withPlace: withPlace)
         }
     }
 }

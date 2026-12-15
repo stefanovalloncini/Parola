@@ -4,6 +4,29 @@ import Testing
 import ParolaCore
 import ParolaTestSupport
 
+/// The app around the calendar's meetings: no take, no call prompt, and Record only counted.
+@MainActor
+private final class PromptHost: CalendarMeetingsHost {
+    var meetingDetectedApp: String?
+    var meetingPromptMayShow = true
+    var meetingNotifier: MeetingNotifier? { nil }
+    let meetingDetector = MeetingDetector(onDetected: { _ in })
+    var recordingActive = false
+    var recording: RecordingSession? { nil }
+    var starts = 0
+
+    func startMeetingRecording() { starts += 1 }
+    func startMeetingRecording(appName: String, automatically: Bool) { starts += 1 }
+    func renameTake(_ title: String) {}
+    func updateSession(of takeID: Int?, _ change: (inout RecordingSession) -> Void) {}
+}
+
+@MainActor
+private final class StandInClock {
+    var now: Date
+    init(_ now: Date) { self.now = now }
+}
+
 @MainActor
 @Suite("Upcoming meetings")
 struct UpcomingMeetingsTests {
@@ -62,5 +85,31 @@ struct UpcomingMeetingsTests {
         let starting = try #require(callFirst.calendarMeetings.starting)
         #expect(starting.meeting.title == "Design review")
         #expect(starting.callApp == "Zoom")
+    }
+
+    @Test("a meeting's prompt lasts its five minutes: after them Record does nothing and a call asks for itself")
+    func promptEndsWithItsWindow() async throws {
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let workshop = MeetingCalendarEvent(
+            id: "workshop", title: "Workshop", start: start, end: start.addingTimeInterval(5 * 3_600), attendees: [Self.anna]
+        )
+        let settings = UserSettings(defaults: temporaryDefaults())
+        settings.upcomingMeetingsFromCalendar = true
+        let clock = StandInClock(start.addingTimeInterval(30))
+        let meetings = CalendarMeetings(
+            calendar: FakeCalendar(events: [workshop]), settings: settings, clock: ContinuousClock(), standIns: .init(now: { clock.now })
+        )
+        let host = PromptHost()
+        meetings.connect(to: host)
+
+        await meetings.refresh()
+        #expect(meetings.starting?.meeting.title == "Workshop")
+
+        clock.now = start.addingTimeInterval(6 * 60)
+        meetings.recordStarting()
+        #expect(host.starts == 0)
+        #expect(meetings.starting == nil)
+        #expect(!meetings.takesCall("Zoom"), "a call after the window raises its own prompt")
+        withExtendedLifetime(host) {}
     }
 }

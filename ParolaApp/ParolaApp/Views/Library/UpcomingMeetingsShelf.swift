@@ -12,7 +12,7 @@ enum UpcomingMeetingCopy {
     }
 }
 
-/// Home's next meetings from the calendar, as cards in the folder shelf's columns: the time, the title, which opens the event's details, and Record.
+/// Home's next meetings from the calendar, as cards in the folder shelf's columns: the time, the title, which opens the event's details, and Record once the meeting is near.
 struct UpcomingMeetingsShelf: View {
     @Environment(AppModel.self) private var model
     @State private var columns = 1
@@ -71,17 +71,21 @@ private struct UpcomingMeetingCard: View {
             .help("Show the event's details")
             .accessibilityHint("Shows the event's details")
             .axLeaf("Button.Details")
-            Button { model.calendarMeetings.record(meeting) } label: {
-                Label("Record", systemImage: "record.circle")
+            TimelineView(.everyMinute) { context in
+                if UpcomingMeetingRules.canRecord(meeting, at: context.date) {
+                    Button { model.calendarMeetings.record(meeting) } label: {
+                        Label("Record", systemImage: "record.circle")
+                    }
+                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                    .disabled(model.recordingActive)
+                    .padding(.top, DS.Spacing.small)
+                    .accessibilityLabel(Text("Record \(meeting.title)"))
+                    .axLeaf("Button.Record")
+                }
             }
-            .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-            .disabled(model.recordingActive)
-            .padding(.top, DS.Spacing.small)
-            .accessibilityLabel(Text("Record \(meeting.title)"))
-            .axLeaf("Button.Record")
         }
         .padding(DS.Spacing.regular)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             shape
                 .fill(DS.Palette.surface)

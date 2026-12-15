@@ -11,6 +11,8 @@ struct UpcomingMeeting: Identifiable, Equatable, Sendable {
     let end: Date
     let link: URL?
     let guests: [SpeakerCandidate]
+    /// The call service its link or place names, as a detected call is named; nil when neither says.
+    let service: String?
 
     init?(_ event: MeetingCalendarEvent) {
         guard UpcomingMeetingRules.isMeeting(event), let title = UpcomingMeetingRules.title(of: event) else { return nil }
@@ -20,6 +22,12 @@ struct UpcomingMeeting: Identifiable, Equatable, Sendable {
         end = event.end
         link = event.link
         guests = MeetingCalendarGuests.candidates(of: event)
+        service = UpcomingMeetingRules.service(link: event.link, location: event.location)
+    }
+
+    /// A call in another meeting app is not this meeting's; a browser's call may be.
+    func accepts(call name: String) -> Bool {
+        service == nil || service == name || MeetingDetector.isBrowserName(name)
     }
 }
 
@@ -33,14 +41,16 @@ enum UpcomingMeetingRules {
     nonisolated static let shownToday = 3
     /// A meeting is offered from its start until five minutes in, or its end if sooner; a Mac that wakes later says nothing.
     nonisolated static let offerWindow: TimeInterval = 5 * 60
+    /// A card's Record shows from ten minutes before its meeting until the meeting ends.
+    nonisolated static let recordsAhead: TimeInterval = 10 * 60
     nonisolated static let meetingAppNames = ["Zoom", "Teams", "Webex", "Google Meet", "FaceTime", "Slack", "Skype", "Jitsi"]
     nonisolated static let otherCallHosts = [
         "facetime.apple.com", "whereby.com", "meet.jit.si", "chime.aws", "goto.com", "gotomeeting.com", "bluejeans.com", "skype.com",
     ]
 
-    /// Not all-day, declined, cancelled or untitled, and with a call link, a guest or a meeting app named where it takes place.
+    /// Yours, not all-day, declined, cancelled or untitled, and with a call link, a guest or a meeting app named where it takes place.
     nonisolated static func isMeeting(_ event: MeetingCalendarEvent) -> Bool {
-        guard !event.isAllDay, !event.declined, !event.isCancelled, title(of: event) != nil else { return false }
+        guard event.isMine, !event.isAllDay, !event.declined, !event.isCancelled, title(of: event) != nil else { return false }
         return event.link != nil || hasGuests(event) || namesMeetingApp(event.location)
     }
 
@@ -56,6 +66,14 @@ enum UpcomingMeetingRules {
     nonisolated static func namesMeetingApp(_ location: String?) -> Bool {
         guard let location else { return false }
         return meetingAppNames.contains { location.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    }
+
+    nonisolated static func service(link: URL?, location: String?) -> String? {
+        if let host = link?.host(), let service = MeetingDetector.serviceName(forHost: host) { return service }
+        guard let location else { return nil }
+        return Set(MeetingDetector.knownMeetingApps.values).sorted().first {
+            location.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
     }
 
     nonisolated static func isCallHost(_ host: String) -> Bool {
@@ -84,8 +102,16 @@ enum UpcomingMeetingRules {
         return Array(meetings.filter { calendar.isDate($0.start, inSameDayAs: tomorrow) }.prefix(1))
     }
 
+    nonisolated static func windowEnd(of meeting: UpcomingMeeting) -> Date {
+        min(meeting.start.addingTimeInterval(offerWindow), meeting.end)
+    }
+
     nonisolated static func isStarting(_ meeting: UpcomingMeeting, at now: Date) -> Bool {
-        meeting.start <= now && now < min(meeting.start.addingTimeInterval(offerWindow), meeting.end)
+        meeting.start <= now && now < windowEnd(of: meeting)
+    }
+
+    nonisolated static func canRecord(_ meeting: UpcomingMeeting, at now: Date) -> Bool {
+        meeting.start.addingTimeInterval(-recordsAhead) <= now && now < meeting.end
     }
 }
 
@@ -116,7 +142,10 @@ final class CalendarMeetings {
         var now: @MainActor () -> Date = { Date() }
     }
 
-    nonisolated static let readInterval: TimeInterval = 60
+    /// The calendar is read again this often, besides when it changes and at wake.
+    nonisolated static let readInterval: TimeInterval = 5 * 60
+    /// The longest the watch sleeps: a meeting turned away is asked again, and Home drops one that ended, within this.
+    nonisolated static let tickInterval: TimeInterval = 60
 
     /// A test launch never reaches the real calendar.
     @ObservationIgnored var calendar: any MeetingCalendar
@@ -128,15 +157,17 @@ final class CalendarMeetings {
     }
 
     @ObservationIgnored private var meetings: [UpcomingMeeting] = []
-    /// Meetings whose start was seen, offered or not; none is offered twice.
-    @ObservationIgnored private var offered: Set<String> = []
-    /// A meeting that began during a call nobody was asked about; the next call prompt within its window becomes its prompt instead.
-    @ObservationIgnored private var heldForCall: UpcomingMeeting?
+    /// Meetings asked about, recorded or answered through their call, until their window closes; none is asked twice.
+    @ObservationIgnored private var settled: [String: Date] = [:]
+    /// The meeting Not Now was given for: a call of its own that starts within its window is taken in quietly.
+    @ObservationIgnored private var dismissed: UpcomingMeeting?
+    /// A call in another app that started while a meeting was offered; it is offered once the meeting's prompt goes unanswered.
+    @ObservationIgnored private var waitingCall: String?
     @ObservationIgnored private var lastRead: Date?
     @ObservationIgnored private var readSerial = 0
     @ObservationIgnored private var watchesForReal = false
     @ObservationIgnored private var watch: Task<Void, Never>?
-    @ObservationIgnored private var changeSource: AnyObject?
+    @ObservationIgnored private var pendingRead: Task<Void, Never>?
     @ObservationIgnored private var observers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
     @ObservationIgnored private weak var host: (any CalendarMeetingsHost)?
 
@@ -161,6 +192,7 @@ final class CalendarMeetings {
 
     isolated deinit {
         watch?.cancel()
+        pendingRead?.cancel()
         for observer in observers { observer.center.removeObserver(observer.token) }
     }
 
@@ -229,8 +261,9 @@ final class CalendarMeetings {
         }
         stopWatch()
         meetings = []
-        offered = []
-        heldForCall = nil
+        settled = [:]
+        dismissed = nil
+        waitingCall = nil
         lastRead = nil
         if !upcoming.isEmpty { upcoming = [] }
         starting = nil
@@ -242,13 +275,11 @@ final class CalendarMeetings {
         startWatch()
     }
 
-    /// Reads again when the calendar changes, at wake, and at most once a minute otherwise; between reads it wakes only for a meeting's start.
+    /// Reads when the calendar changes, at wake and every few minutes; between reads it wakes for a meeting's start, the end of its window, and once a minute.
     private func startWatch() {
         guard watch == nil else { return }
-        let source = calendar.changeSource()
-        changeSource = source
-        if let source { observe(NotificationCenter.default, .EKEventStoreChanged, object: source) }
-        observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification, object: nil)
+        if calendar.postsChanges { observe(NotificationCenter.default, .EKEventStoreChanged) }
+        observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification)
         let clock = clock
         watch = Task { [weak self] in
             while !Task.isCancelled {
@@ -261,16 +292,29 @@ final class CalendarMeetings {
     private func stopWatch() {
         watch?.cancel()
         watch = nil
+        pendingRead?.cancel()
+        pendingRead = nil
         for observer in observers { observer.center.removeObserver(observer.token) }
         observers = []
-        changeSource = nil
     }
 
-    private func observe(_ center: NotificationCenter, _ name: Notification.Name, object: AnyObject?) {
-        let token = center.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
-            Task { @MainActor in await self?.refresh() }
+    private func observe(_ center: NotificationCenter, _ name: Notification.Name) {
+        let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.readSoon() }
         }
         observers.append((center, token))
+    }
+
+    /// A sync posts changes in bursts; one read follows them.
+    private func readSoon() {
+        guard pendingRead == nil else { return }
+        let clock = clock
+        pendingRead = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2), clock: clock)
+            guard !Task.isCancelled, let self else { return }
+            self.pendingRead = nil
+            await self.refresh()
+        }
     }
 
     private func tick() async -> Duration {
@@ -285,10 +329,10 @@ final class CalendarMeetings {
 
     private func pause() -> Duration {
         let now = standIns.now()
-        var next = (lastRead ?? now).addingTimeInterval(Self.readInterval)
-        if let start = meetings.lazy.filter({ !self.offered.contains($0.id) && $0.start > now }).map(\.start).min(), start < next {
-            next = start
-        }
+        var wakes = [now.addingTimeInterval(Self.tickInterval)]
+        wakes += meetings.lazy.map(\.start).filter { $0 > now }
+        if let starting { wakes.append(UpcomingMeetingRules.windowEnd(of: starting.meeting)) }
+        let next = wakes.min() ?? now
         return .seconds(max(1, next.timeIntervalSince(now)))
     }
 
@@ -308,89 +352,141 @@ final class CalendarMeetings {
         }
         guard serial == readSerial, settings.upcomingMeetingsFromCalendar else { return }
         meetings = events.compactMap(UpcomingMeeting.init).sorted { $0.start < $1.start }
-        offered.formIntersection(meetings.map(\.id))
+        check()
+    }
+
+    /// A take or a run that ended may let a meeting still in its window be asked about.
+    func recheck() {
+        guard settings.upcomingMeetingsFromCalendar else { return }
         check()
     }
 
     private func check() {
         let now = standIns.now()
+        settled = settled.filter { $0.value > now }
+        if let dismissed, !UpcomingMeetingRules.isStarting(dismissed, at: now) { self.dismissed = nil }
         let shown = UpcomingMeetingRules.upcoming(meetings, at: now)
         if shown != upcoming { upcoming = shown }
-        if let current = starting, !meetings.contains(where: { $0.id == current.meeting.id && $0.end > now }) { starting = nil }
-        for meeting in meetings where UpcomingMeetingRules.isStarting(meeting, at: now) && !offered.contains(meeting.id) {
-            offered.insert(meeting.id)
-            offer(meeting)
+        if let current = starting,
+           !UpcomingMeetingRules.isStarting(current.meeting, at: now) || !meetings.contains(where: { $0.id == current.meeting.id }) {
+            lowerUnanswered()
+        }
+        guard starting == nil else { return }
+        for meeting in meetings where UpcomingMeetingRules.isStarting(meeting, at: now) && settled[meeting.id] == nil {
+            if offer(meeting) { return }
         }
     }
 
     // MARK: - The prompt
 
-    /// Never over a take or work in flight; a call's prompt already up becomes this one, and a call nobody was asked about holds it back.
-    private func offer(_ meeting: UpcomingMeeting) {
-        guard let host, starting == nil, !host.recordingActive, host.meetingPromptMayShow else { return }
+    /// Never over a take, work in flight or another app's call prompt; such a meeting is asked again while its window lasts. A prompt for its own call becomes this one.
+    private func offer(_ meeting: UpcomingMeeting) -> Bool {
+        guard let host, !host.recordingActive, host.meetingPromptMayShow else { return false }
         if let app = host.meetingDetectedApp {
+            guard meeting.accepts(call: app) else { return false }
             host.meetingDetectedApp = nil
-            starting = StartingMeeting(meeting: meeting, callApp: app)
-        } else if host.meetingDetector.calls.isEmpty {
-            starting = StartingMeeting(meeting: meeting)
-        } else {
-            heldForCall = meeting
+            open(meeting, call: app)
+            return true
         }
+        let detector = host.meetingDetector
+        let calls = detector.calls.filter { meeting.accepts(call: $0.name) }
+        if calls.contains(where: { detector.isSnoozed(appName: $0.name) }) {
+            settle(meeting)
+            return false
+        }
+        open(meeting, call: calls.last?.name)
+        return true
     }
 
-    /// A call that starts while a meeting is offered, or just after one was held back, joins that prompt: one prompt, not two.
+    private func open(_ meeting: UpcomingMeeting, call: String?) {
+        settle(meeting)
+        starting = StartingMeeting(meeting: meeting, callApp: call)
+    }
+
+    private func settle(_ meeting: UpcomingMeeting) {
+        settled[meeting.id] = UpcomingMeetingRules.windowEnd(of: meeting)
+    }
+
+    /// A call that starts while its meeting is offered joins that prompt, and one that starts after Not Now on it is muted with it; another app's call waits for the prompt to go.
     func takesCall(_ appName: String) -> Bool {
+        let now = standIns.now()
+        if let current = starting, !UpcomingMeetingRules.isStarting(current.meeting, at: now) { lowerUnanswered() }
         if var current = starting {
-            if current.callApp == nil {
+            if current.callApp == nil, current.meeting.accepts(call: appName) {
                 current.callApp = appName
                 starting = current
+            } else if !current.meeting.accepts(call: appName) {
+                waitingCall = appName
             }
             return true
         }
-        guard let held = heldForCall else { return false }
-        heldForCall = nil
-        guard let host, UpcomingMeetingRules.isStarting(held, at: standIns.now()), host.meetingPromptMayShow,
-              host.meetingDetectedApp == nil, !host.recordingActive else { return false }
-        starting = StartingMeeting(meeting: held, callApp: appName)
-        return true
+        if let dismissed, UpcomingMeetingRules.isStarting(dismissed, at: now), dismissed.accepts(call: appName) {
+            host?.meetingDetector.snooze(appName: appName)
+            return true
+        }
+        return false
     }
 
     /// The call beside the offered meeting ended; Record then records the meeting as Record Meeting does.
     func callEnded(_ appName: String) {
         if starting?.callApp == appName { starting?.callApp = nil }
+        if waitingCall == appName { waitingCall = nil }
     }
 
     /// Any take that starts answers the prompt.
     func takeStarted() {
-        heldForCall = nil
+        waitingCall = nil
         starting = nil
     }
 
+    /// Record on a prompt whose window has closed only takes it down.
     func recordStarting() {
-        guard let starting else { return }
-        record(starting.meeting, call: starting.callApp)
+        guard let current = starting, let host else { return }
+        guard UpcomingMeetingRules.isStarting(current.meeting, at: standIns.now()) else { return lowerUnanswered() }
+        startTake(current.meeting, call: current.callApp, host: host)
     }
 
-    /// Not Now mutes the call beside it too, until that call ends, as the call's own Not Now does.
+    /// Not Now mutes the call beside it too, and any call of its own that starts within its window.
     func dismissStarting() {
-        guard let starting else { return }
-        if let app = starting.callApp { host?.meetingDetector.snooze(appName: app) }
-        self.starting = nil
+        guard let current = starting else { return }
+        if let app = current.callApp { host?.meetingDetector.snooze(appName: app) }
+        dismissed = current.meeting
+        lowerUnanswered()
     }
 
-    /// A meeting take titled after the event, with its guests as speaker names; the call beside it, if any, is the app it records.
-    func record(_ meeting: UpcomingMeeting, call: String? = nil) {
-        guard let host, !host.recordingActive else { return }
-        offered.insert(meeting.id)
+    private func lowerUnanswered() {
+        starting = nil
+        guard let app = waitingCall, let detector = host?.meetingDetector else { return }
+        waitingCall = nil
+        if detector.call(named: app) != nil { detector.fire(appName: app) }
+    }
+
+    /// A card's Record, from ten minutes before the meeting until it ends; a call detected for it is the app the take records.
+    func record(_ meeting: UpcomingMeeting) {
+        guard let host, UpcomingMeetingRules.canRecord(meeting, at: standIns.now()) else { return }
+        let call = starting?.meeting.id == meeting.id
+            ? starting?.callApp
+            : host.meetingDetector.calls.last { meeting.accepts(call: $0.name) }?.name
+        startTake(meeting, call: call, host: host)
+    }
+
+    /// A meeting take titled after the event, with its guests as speaker names when Calendar may suggest them.
+    private func startTake(_ meeting: UpcomingMeeting, call: String?, host: any CalendarMeetingsHost) {
+        guard !host.recordingActive else { return }
+        settle(meeting)
         let before = host.recording?.takeID
         if let call, host.meetingDetector.call(named: call) != nil {
             host.startMeetingRecording(appName: call, automatically: false)
         } else {
+            // startMeetingRecording() records the app of whatever call prompt is still up.
+            host.meetingDetectedApp = nil
             host.startMeetingRecording()
         }
         guard let take = host.recording?.takeID, take != before else { return }
         host.renameTake(meeting.title)
-        if !meeting.guests.isEmpty { host.updateSession(of: take) { $0.speakerCandidates = meeting.guests } }
+        if settings.meetingSpeakersFromCalendar, !meeting.guests.isEmpty {
+            host.updateSession(of: take) { $0.speakerCandidates = meeting.guests }
+        }
     }
 
     private func startingChanged(from old: StartingMeeting?) {

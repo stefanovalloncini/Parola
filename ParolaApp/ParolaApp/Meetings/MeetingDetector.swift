@@ -285,6 +285,10 @@ final class MeetingDetector {
         snoozedApps.insert(appName)
     }
 
+    func isSnoozed(appName: String) -> Bool {
+        snoozedApps.contains(appName)
+    }
+
     /// An app that quit ends its calls and takes back what it offered, unless another copy of it still runs; its next call is offered again.
     func quit(appName: String) {
         guard !runningApps().contains(appName) else { return }
