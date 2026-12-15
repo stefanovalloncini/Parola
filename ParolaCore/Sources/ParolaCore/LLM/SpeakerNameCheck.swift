@@ -156,7 +156,7 @@ public enum SpeakerNameCheck {
         let first = words[name.lowerBound]
         let last = words[name.upperBound - 1]
         guard saysIt(evidence, label: label, at: index, in: segments), text[first.range].first?.isUppercase == true,
-              !isPossessive(text, after: last), !isQuoted(text, before: first) else { return false }
+              !isPossessive(text, words: words, name: name), !isQuoted(text, before: first) else { return false }
         switch evidence {
         case .introduction: return introduces(in: text, words: words, name: name, at: index, in: segments)
         case .address: return isCalled(in: text, from: first, to: last)
@@ -203,7 +203,15 @@ public enum SpeakerNameCheck {
         ["je", "suis"], ["je", "m", "appelle"], ["mon", "nom", "est"],
     ] + pointingAt
     /// Phrases that also bring in someone else ("This is Tom, our designer"), counted only after a greeting opening the turn.
-    static let pointingAt: [[String]] = [["this", "is"], ["c", "est"], ["ecco"], ["hier", "ist"], ["ici"]]
+    static let pointingAt: [[String]] = [
+        ["this", "is"], ["c", "est"], ["voici"], ["ecco"], ["questo", "è"], ["questa", "è"], ["hier", "ist"], ["das", "ist"],
+        ["ici"], ["este", "es"], ["esta", "es"],
+    ]
+    /// What may follow a name a pointing phrase gives as the speaker's, besides the end of the sentence: "Tom here", "Tom from support".
+    static let pointedOn: Set<String> = [
+        "here", "speaking", "from", "qui", "da", "dal", "dalla", "dallo", "hier", "von", "vom", "aus", "am",
+        "ici", "de", "du", "des", "à", "aquí", "desde", "al",
+    ]
     /// What follows a name that opens a sentence to say it is the speaker's: "Anna here".
     static let introducedAfter: Set<String> = ["here", "speaking", "hier", "qui", "aquí", "ici"]
     private static let articles: Set<String> = ["der", "die", "la", "il", "el"]
@@ -223,6 +231,7 @@ public enum SpeakerNameCheck {
     private static func introduces(
         in text: String, words: [SpeakerNameText.Word], name: Range<Int>, at index: Int, in segments: [TranscriptSegment]
     ) -> Bool {
+        guard !asks(text, after: words[name.upperBound - 1]) else { return false }
         var phraseEnd = name.lowerBound
         if phraseEnd > 0, articles.contains(words[phraseEnd - 1].text) { phraseEnd -= 1 }
         let before = words[..<phraseEnd].map(\.text)
@@ -230,6 +239,7 @@ public enum SpeakerNameCheck {
             let opening = phraseEnd - phrase.count
             let opens = pointingAt.contains(phrase)
                 ? followsGreeting(text, words: words, at: opening, openingTurn: true, index: index, in: segments)
+                    && standsAlone(text, words: words, after: name.upperBound)
                 : opensSentence(text, before: words[opening]) || followsGreeting(text, words: words, at: opening)
             if opens { return true }
         }
@@ -237,6 +247,19 @@ public enum SpeakerNameCheck {
         guard after < words.count, introducedAfter.contains(words[after].text),
               text[words[after - 1].range.upperBound..<words[after].range.lowerBound].allSatisfy(\.isWhitespace) else { return false }
         return opensSentence(text, before: words[name.lowerBound])
+    }
+
+    /// The sentence the word is in ends with a question mark.
+    private static func asks(_ text: String, after word: SpeakerNameText.Word) -> Bool {
+        text[word.range.upperBound...].first(where: sentenceEnds.contains) == "?"
+    }
+
+    /// The name ends its sentence, or runs straight on into where the speaker is or speaks from: "Tom.", "Tom from support".
+    private static func standsAlone(_ text: String, words: [SpeakerNameText.Word], after end: Int) -> Bool {
+        let next = text[words[end - 1].range.upperBound...].first { !$0.isWhitespace }
+        guard let next, !sentenceEnds.contains(next) else { return true }
+        return end < words.count && pointedOn.contains(words[end].text)
+            && text[words[end - 1].range.upperBound..<words[end].range.lowerBound].allSatisfy(\.isWhitespace)
     }
 
     /// The word starts the line or follows the end of a sentence.
@@ -266,17 +289,22 @@ public enum SpeakerNameCheck {
         return previous?.speaker != speaker
     }
 
-    /// A called name opens a clause ("Anna, …") or closes a question after a comma ("…, Anna?"); anywhere else it is mentioned.
+    /// A called name opens a sentence ("Anna, …") or closes a question after a comma ("…, Anna?"); anywhere else it is mentioned.
     private static func isCalled(in text: String, from first: SpeakerNameText.Word, to last: SpeakerNameText.Word) -> Bool {
         let before = text[..<first.range.lowerBound].last { !$0.isWhitespace }
         let after = text[last.range.upperBound...].first { !$0.isWhitespace }
-        if after == ",", before.map({ ".?!…;:,—–¿¡".contains($0) }) ?? true { return true }
+        if after == ",", before.map({ ".?!…¿¡".contains($0) }) ?? true { return true }
         return before == "," && after == "?"
     }
 
-    /// "Tom's brother", "Tom’s idea": the name is someone else's thing.
-    private static func isPossessive(_ text: String, after last: SpeakerNameText.Word) -> Bool {
-        text[last.range.upperBound...].first.map(apostrophes.contains) ?? false
+    /// "Tom's brother", "Tom Smith's idea": the name, or a capitalised word it runs on into, is someone else's thing.
+    private static func isPossessive(_ text: String, words: [SpeakerNameText.Word], name: Range<Int>) -> Bool {
+        var end = name.upperBound
+        while end < words.count, text[words[end].range].first?.isUppercase == true,
+              text[words[end - 1].range.upperBound..<words[end].range.lowerBound].allSatisfy(\.isWhitespace) {
+            end += 1
+        }
+        return words[name.lowerBound..<end].contains { text[$0.range.upperBound...].first.map(apostrophes.contains) ?? false }
     }
 
     /// Inside quotation marks the line reports what someone else said.

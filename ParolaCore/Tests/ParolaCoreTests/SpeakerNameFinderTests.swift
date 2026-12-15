@@ -103,6 +103,7 @@ struct SpeakerNameFinderTests {
 
         let mentions = [
             "Have you heard from Paolo?", "I spoke to Paolo, he agreed.", "Great, thanks, Paolo.", "See you, Paolo!",
+            "Thanks, Paolo, that was clear.", "Meanwhile, Paolo, who is away, sent notes.",
             "Hai sentito Paolo?", "Ho parlato con Paolo, è d'accordo.",
             "Kennst du Paolo?", "Ich war bei Paolo, er ist einverstanden.",
             "¿Conoces a Paolo?", "Hablé con Paolo, está de acuerdo.",
@@ -117,7 +118,7 @@ struct SpeakerNameFinderTests {
         }
     }
 
-    @Test("a call opens a sentence or clause, or closes a question after a comma")
+    @Test("a call opens a sentence, or closes a question after a comma")
     func callsStandAtAnEdge() async throws {
         let calls = ["Paolo, what do you think?", "Right. Paolo, your turn.", "What do you think, Paolo?", "¿Y tú, Paolo?"]
         for line in calls {
@@ -183,6 +184,44 @@ struct SpeakerNameFinderTests {
 
         #expect(found.map(\.label) == ["Speaker 2", "Speaker 8", "Speaker 9", "Speaker 10", "Speaker 11"])
         #expect(found.map(\.name) == ["Tom", "Luca", "Marie", "Giulia", "Ana"])
+    }
+
+    @Test("a phrase that points at someone counts only when the name ends the sentence or the speaker says where they are or speak from")
+    func pointingNeedsTheNameToStand() async throws {
+        let dropped = [
+            "Hi everyone, this is Tom, our new designer.", "Bonjour, c'est Tom, notre graphiste.",
+            "Ciao, ecco Tom, il nostro designer.", "Hallo, hier ist Tom, unser Designer.", "Hola, este es Tom, nuestro diseñador.",
+            "Hi, this is Tom and Anna.",
+        ]
+        let kept = ["Hi, this is Tom.", "Hi, this is Tom from support.", "Hello, this is Tom speaking.", "Hallo, hier ist Tom."]
+        for line in dropped + kept {
+            let transcript = Self.transcript([("Speaker 1", "Who is there?"), ("Speaker 2", line)])
+            let found = try await find(
+                Self.reply([("Speaker 2", "Tom", "introduction", line)]), in: transcript, unnamed: ["Speaker 1", "Speaker 2"]
+            )
+            #expect(found.map(\.name) == (kept.contains(line) ? ["Tom"] : []), "\(line)")
+        }
+    }
+
+    @Test("a name is someone else's when any word of it, as it runs on in the line, takes an apostrophe")
+    func possessiveOnALaterWord() async throws {
+        let transcript = Self.transcript([("Speaker 1", "Who is that?"), ("Speaker 2", "I'm Tom Smith's brother, covering for him.")])
+        let found = try await find(
+            Self.reply([("Speaker 2", "Tom", "introduction", "I'm Tom Smith's brother")]), in: transcript, unnamed: ["Speaker 1", "Speaker 2"]
+        )
+        #expect(found.isEmpty)
+    }
+
+    @Test("a sentence that asks is never an introduction, in any language")
+    func questionsIntroduceNobody() async throws {
+        for line in ["Parla Marco?", "Sono Giulia?", "I'm Tom?", "Ich bin Thomas?", "¿Soy Ana?", "Je suis Marie ?", "Anna here?"] {
+            let name = line.split(whereSeparator: { !$0.isLetter }).first { $0.first?.isUppercase == true && !["Parla", "Sono", "I", "Ich", "Soy", "Je"].contains(String($0)) }.map(String.init) ?? ""
+            let transcript = Self.transcript([("Speaker 1", "Who is there?"), ("Speaker 2", line)])
+            let found = try await find(
+                Self.reply([("Speaker 2", name, "introduction", line)]), in: transcript, unnamed: ["Speaker 1", "Speaker 2"]
+            )
+            #expect(found.isEmpty, "\(line)")
+        }
     }
 
     @Test("a long sentence is shown around the name, with the cut marked")
