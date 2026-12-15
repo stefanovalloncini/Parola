@@ -233,7 +233,7 @@ public actor SummaryService {
     """
 
     private static let structuredInstructionsBase = """
-    You summarise transcripts. Produce a two-to-four-sentence summary plus five to ten chapter markers. Each chapter has a timestamp in seconds from the start of the transcript and a three-to-six-word title.
+    You summarise transcripts. Produce a two-to-four-sentence summary plus five to ten chapter markers. Each chapter has a start time copied from the timestamps in the transcript (MM:SS, or H:MM:SS past an hour) and a three-to-six-word title.
     """
 
     static let promptHeader = "Transcript follows. Each line is prefixed with its timestamp.\n\n"
@@ -427,7 +427,9 @@ struct GenerableSummary: Sendable {
     func toSummary() -> Summary {
         Summary(
             text: summary.trimmingCharacters(in: .whitespacesAndNewlines),
-            chapters: chapters.compactMap { Chapter.cleaned(title: $0.title, start: $0.startSeconds) },
+            chapters: chapters.compactMap { chapter in
+                SummaryService.parseClock(chapter.start).flatMap { Chapter.cleaned(title: chapter.title, start: $0) }
+            },
             actionItems: actionItems.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         )
     }
@@ -436,8 +438,8 @@ struct GenerableSummary: Sendable {
 @available(macOS 26.0, iOS 26.0, visionOS 26.0, *)
 @Generable
 struct GenerableChapter: Sendable {
-    @Guide(description: "Seconds from the start of the transcript.")
-    var startSeconds: Double
+    @Guide(description: "Where the chapter starts, as MM:SS or H:MM:SS like the transcript's timestamps.")
+    var start: String
 
     @Guide(description: "Three to six words.")
     var title: String

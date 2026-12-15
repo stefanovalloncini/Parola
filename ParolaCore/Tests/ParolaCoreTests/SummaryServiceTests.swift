@@ -457,6 +457,30 @@ struct SummaryServiceTests {
     }
 }
 
+#if canImport(FoundationModels)
+@Suite("Structured summary")
+struct GenerableSummaryTests {
+    @Test("chapter clock strings become seconds, and one that isn't a time is dropped")
+    func clockStringsBecomeSeconds() {
+        guard #available(macOS 26.0, iOS 26.0, visionOS 26.0, *) else { return }
+        let generated = GenerableSummary(
+            summary: " A recap. ",
+            chapters: [
+                GenerableChapter(start: "19:30", title: "Budget"),
+                GenerableChapter(start: "1:02:03", title: "Wrap up"),
+                GenerableChapter(start: "soon", title: "Nowhere")
+            ],
+            actionItems: []
+        )
+
+        let summary = generated.toSummary()
+
+        #expect(summary.chapters.map(\.start) == [1170, 3723])
+        #expect(summary.chapters.map(\.title) == ["Budget", "Wrap up"])
+    }
+}
+#endif
+
 private actor InstructionRecorder {
     private(set) var last: String?
     func record(_ instructions: String?) { last = instructions }

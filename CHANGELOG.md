@@ -121,6 +121,7 @@
 - The bridge's `setAIServices` asks you first when a program adds an online service or changes where one sends your audio or transcripts, and names the host. Renaming, reordering and removing services asks nothing.
 
 ### Fixed
+- Summary chapters made with Apple Intelligence land at the right times.
 - Naming a speaker as a new person no longer gives the name to a speaker of another transcript, or of a transcript run again, opened while the person was being added.
 - When an online transcription service answers with a redirect to another host or to plain http, Parola no longer sends the audio on there. The file fails with a message naming both addresses.
 - An AI service that answers a request with a redirect to another host no longer gets your transcript sent on there.
