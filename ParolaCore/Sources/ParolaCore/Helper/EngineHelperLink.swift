@@ -20,10 +20,12 @@ typealias HelperChannelOpener = @Sendable (
 /// ends the jobs it held with an error, and the next job starts a new one. When no helper starts at all, the proxies run
 /// their engines in the app for the rest of the launch.
 public final class EngineHelperLink: Sendable {
-    /// The helper exits after this long without a job, and its memory goes back to the system.
-    public static let idleExit: Duration = .seconds(60)
+    /// The helper exits this long after it last held a job or a model, and its memory goes back to the system.
+    public static let idleExit: Duration = .seconds(10)
     /// A helper that answers nothing for this long while a job runs is ended, and its jobs with it.
     static let answerLimit: Duration = .seconds(60)
+    /// A cancelled job still running this long after its cancel has the helper ended, so a stuck read can't hold it.
+    static let cancelLimit: Duration = .seconds(10)
     static let pingEvery = 5
 
     /// The defaults key that keeps the engines in the app, for a diagnosis.
@@ -37,8 +39,10 @@ public final class EngineHelperLink: Sendable {
     private struct Job {
         let work: HelperWork
         var channel: Int
+        var sent = true
         var started = false
         var resent = false
+        var cancelledAt: SuspendingClock.Instant?
         let receive: @Sendable (HelperProgress) -> Void
         let finish: @Sendable (Result<Outcome, any Error>) -> Void
     }
@@ -54,7 +58,8 @@ public final class EngineHelperLink: Sendable {
         var cancelledEarly: Set<Int> = []
         var lastJob = 0
         var lastOwner = 0
-        var lastHeard = ContinuousClock.now
+        /// On a clock that stops while the Mac sleeps: a closed lid is no helper that stopped answering.
+        var lastHeard = SuspendingClock.now
         var ticking = false
         var ticks = 0
         var callActiveSent = false
@@ -65,8 +70,11 @@ public final class EngineHelperLink: Sendable {
     private let open: HelperChannelOpener
     private let callYield: CallYield
     private let state = OSAllocatedUnfairLock(initialState: State())
+    /// Where the app writes the audio the helper reads, so the helper never opens a file the person picked.
+    let audioFolder: URL
 
-    init(callYield: CallYield = .shared, open: @escaping HelperChannelOpener) {
+    init(audioFolder: URL, callYield: CallYield = .shared, open: @escaping HelperChannelOpener) {
+        self.audioFolder = audioFolder
         self.callYield = callYield
         self.open = open
     }
@@ -152,11 +160,13 @@ public final class EngineHelperLink: Sendable {
             if state.cancelledEarly.remove(job) != nil { return .fail(CancellationError()) }
             if !startsHelper, state.channel == nil { return .fail(HelperNotRunning()) }
             guard let (channel, opening) = connect(&state) else { return .fail(HelperUnavailable()) }
-            state.jobs[job] = Job(work: work, channel: state.channelID, receive: receive, finish: finish)
+            // Behind a cancelled job that hasn't ended, a new one waits: that helper may yet be ended for it.
+            let waits = Self.isDraining(state)
+            state.jobs[job] = Job(work: work, channel: state.channelID, sent: !waits, receive: receive, finish: finish)
             state.lastHeard = .now
             let startsTicking = !state.ticking
             state.ticking = true
-            return .send(channel, opening + [.start(job: job, work: work)], startsTicking: startsTicking)
+            return .send(channel, opening + (waits ? [] : [Self.start(job, work)]), startsTicking: startsTicking)
         }
         switch next {
         case .fail(let error):
@@ -195,48 +205,84 @@ public final class EngineHelperLink: Sendable {
         ParolaLog.error(.models, "the helper process didn't start; file transcription and the downloaded model run in the app until it quits")
     }
 
+    private static func start(_ job: Int, _ work: HelperWork) -> HelperRequest {
+        .start(job: job, work: work, languages: HelperLanguages(preferred: Locale.preferredLanguages, locale: Locale.current.identifier))
+    }
+
+    private static func isDraining(_ state: State) -> Bool {
+        state.jobs.values.contains { $0.channel == state.channelID && $0.sent && $0.cancelledAt != nil }
+    }
+
     private func cancel(_ job: Int) {
-        let channel = state.withLock { state -> (any HelperChannel)? in
+        enum Next {
+            case none
+            case fail(Job)
+            case send(any HelperChannel)
+        }
+        let next = state.withLock { state -> Next in
             guard let running = state.jobs[job] else {
                 if state.waiting.contains(job) { state.cancelledEarly.insert(job) }
-                return nil
+                return .none
             }
-            return state.channelID == running.channel ? state.channel : nil
+            if !running.sent { return state.jobs.removeValue(forKey: job).map(Next.fail) ?? .none }
+            if running.cancelledAt == nil { state.jobs[job]?.cancelledAt = .now }
+            guard state.channelID == running.channel, let channel = state.channel else { return .none }
+            return .send(channel)
         }
-        channel?.send(.cancel(job: job))
+        switch next {
+        case .none: break
+        case .fail(let waiting): waiting.finish(.failure(CancellationError()))
+        case .send(let channel): channel.send(.cancel(job: job))
+        }
+    }
+
+    /// The jobs held back behind a cancelled one, once none is left running.
+    private static func releaseWaiting(_ state: inout State) -> [HelperRequest] {
+        guard !isDraining(state) else { return [] }
+        var requests: [HelperRequest] = []
+        for (id, job) in state.jobs where job.channel == state.channelID && !job.sent {
+            state.jobs[id]?.sent = true
+            requests.append(start(id, job.work))
+        }
+        return requests
     }
 
     private func received(_ event: HelperEvent, on channel: Int) {
-        let delivery = state.withLock { state -> (@Sendable () -> Void)? in
-            guard state.channel != nil, state.channelID == channel else { return nil }
+        typealias Delivery = (deliver: (@Sendable () -> Void)?, channel: (any HelperChannel)?, released: [HelperRequest])
+        let outcome = state.withLock { state -> Delivery in
+            guard state.channel != nil, state.channelID == channel else { return (nil, nil, []) }
             state.heard = true
             state.everHeard = true
             state.lastHeard = .now
+            var deliver: (@Sendable () -> Void)?
             switch event {
             case .started(let job):
                 state.jobs[job]?.started = true
-                return nil
             case .progress(let job, let progress):
-                guard let receive = state.jobs[job]?.receive else { return nil }
-                return { receive(progress) }
+                if let receive = state.jobs[job]?.receive { deliver = { receive(progress) } }
             case .finished(let job, let transcript):
-                guard let ended = state.jobs.removeValue(forKey: job) else { return nil }
-                return { ended.finish(.success(Outcome(transcript: transcript, channel: channel))) }
+                if let finish = state.jobs.removeValue(forKey: job)?.finish {
+                    let outcome = Outcome(transcript: transcript, channel: channel)
+                    deliver = { finish(.success(outcome)) }
+                }
             case .failed(let job, let failure):
-                guard let ended = state.jobs.removeValue(forKey: job) else { return nil }
-                return { ended.finish(.failure(failure.error)) }
+                if let finish = state.jobs.removeValue(forKey: job)?.finish { deliver = { finish(.failure(failure.error)) } }
             case .pong:
-                return nil
+                break
             case .yieldingRuns(let runs):
                 let delta = runs - state.helperRuns
                 state.helperRuns = runs
-                return { [callYield] in callYield.countRuns(delta) }
+                let callYield = callYield
+                deliver = { callYield.countRuns(delta) }
             }
+            return (deliver, state.channel, Self.releaseWaiting(&state))
         }
-        delivery?()
+        outcome.deliver?()
+        if let channel = outcome.channel { for request in outcome.released { channel.send(request) } }
     }
 
     /// A job the helper never started is sent once more to a new helper: the old one may have been exiting while idle.
+    /// A cancelled job ends as cancelled.
     private func ended(_ channel: Int) {
         struct Ending {
             var failed: [(Job, any Error)] = []
@@ -254,6 +300,11 @@ public final class EngineHelperLink: Sendable {
                 if state.unavailable {
                     state.jobs[id] = nil
                     ending.failed.append((job, HelperUnavailable()))
+                } else if job.cancelledAt != nil {
+                    state.jobs[id] = nil
+                    ending.failed.append((job, CancellationError()))
+                } else if !job.sent {
+                    ending.resent.append((id, job.work))
                 } else if !job.started, !job.resent {
                     state.jobs[id]?.resent = true
                     ending.resent.append((id, job.work))
@@ -286,8 +337,9 @@ public final class EngineHelperLink: Sendable {
                 return state.jobs.removeValue(forKey: job).map(Next.fail) ?? .none
             }
             state.jobs[job]?.channel = state.channelID
+            state.jobs[job]?.sent = true
             state.lastHeard = .now
-            return .send(channel, opening + [.start(job: job, work: work)])
+            return .send(channel, opening + [Self.start(job, work)])
         }
         switch next {
         case .none: break
@@ -298,23 +350,32 @@ public final class EngineHelperLink: Sendable {
 
     // MARK: - While jobs run
 
-    /// Once a second while jobs run: hands a call's start or end to the helper, pings it, and ends one that stopped answering.
+    /// Once a second while jobs run: hands a call's start or end to the helper, pings it, and ends one that stopped answering
+    /// or that still runs a job cancelled a while ago.
     private func watch() async {
         while true {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .seconds(1), clock: SuspendingClock())
             enum Step {
                 case stop
                 case send(any HelperChannel, [HelperRequest])
-                case terminate(any HelperChannel)
+                case terminate(any HelperChannel, stuckCancel: Bool)
             }
             let step = state.withLock { state -> Step in
                 guard !state.jobs.isEmpty, let channel = state.channel else {
                     state.ticking = false
                     return .stop
                 }
-                if state.lastHeard.duration(to: .now) > Self.answerLimit {
-                    state.lastHeard = .now
-                    return .terminate(channel)
+                let now = SuspendingClock.now
+                if state.lastHeard.duration(to: now) > Self.answerLimit {
+                    state.lastHeard = now
+                    return .terminate(channel, stuckCancel: false)
+                }
+                let stuck = state.jobs.values.contains { job in
+                    job.channel == state.channelID && job.cancelledAt.map { $0.duration(to: now) > Self.cancelLimit } == true
+                }
+                if stuck {
+                    for id in state.jobs.keys where state.jobs[id]?.cancelledAt != nil { state.jobs[id]?.cancelledAt = now }
+                    return .terminate(channel, stuckCancel: true)
                 }
                 var requests: [HelperRequest] = []
                 let callActive = callYield.current.callActive
@@ -331,8 +392,12 @@ public final class EngineHelperLink: Sendable {
                 return
             case .send(let channel, let requests):
                 for request in requests { channel.send(request) }
-            case .terminate(let channel):
-                ParolaLog.error(.models, "the helper process stopped answering; ending it")
+            case .terminate(let channel, let stuckCancel):
+                if stuckCancel {
+                    ParolaLog.notice(.models, "a cancelled job in the helper process didn't stop; ending the process")
+                } else {
+                    ParolaLog.error(.models, "the helper process stopped answering; ending it")
+                }
                 channel.terminate()
             }
         }

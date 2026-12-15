@@ -96,6 +96,7 @@ After steps 1–4: `(cd ParolaApp && xcodegen generate)` and commit the updated 
 **Install and update**
 
 - [ ] `codesign --verify --deep --strict` passes on the app, and its extensions and `Contents/XPCServices/ParolaHelper.xpc` carry the same team.
+- [ ] During a file transcription, Activity Monitor lists ParolaHelper, and it goes once the model unloads.
 - [ ] With the previous release installed, Check for Updates… installs this one and keeps the library and settings.
 - [ ] First launch on a fresh account: the introduction plays, and a copy run from Downloads offers to move itself to Applications.
 - [ ] Switch Parola to Italian, Spanish, French and German: Settings labels fit and the menus read right.

@@ -4,10 +4,20 @@
 set -euo pipefail
 
 HELPER="$TARGET_BUILD_DIR/$WRAPPER_NAME/Contents/XPCServices/ParolaHelper.xpc"
-[ -d "$HELPER/Contents/Frameworks" ] || exit 0
-rm -rf "$HELPER/Contents/Frameworks"
+if [ ! -d "$HELPER" ]; then
+  echo "error: thin-helper.sh: the app has no helper at $HELPER" >&2
+  exit 1
+fi
 
-if [ "${CODE_SIGNING_ALLOWED:-YES}" = YES ]; then
-  codesign --force --timestamp=none --preserve-metadata=identifier,entitlements,flags \
-    --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$HELPER"
+if [ -d "$HELPER/Contents/Frameworks" ]; then
+  rm -rf "$HELPER/Contents/Frameworks"
+  if [ "${CODE_SIGNING_ALLOWED:-YES}" = YES ]; then
+    codesign --force --timestamp=none --preserve-metadata=identifier,entitlements,flags \
+      --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$HELPER"
+  fi
+fi
+
+if [ -e "$HELPER/Contents/Frameworks" ]; then
+  echo "error: thin-helper.sh: the helper still carries its own frameworks" >&2
+  exit 1
 fi

@@ -418,6 +418,10 @@ actor WhisperKitTranscriber: Transcriber {
         var samples: [Float] = []
         let expected = duration.isFinite ? min(max(duration, 0), reservedSeconds) : 0
         samples.reserveCapacity(Int(expected * Double(WhisperKit.sampleRate)) + WhisperKit.sampleRate)
+        if rate == Double(WhisperKit.sampleRate), file.fileFormat.channelCount == 1 {
+            try readUntilEnd(file, into: &samples, sliceFrames: AVAudioFrameCount(sliceSeconds * rate), isCancelled: isCancelled, progress: progress)
+            return samples
+        }
         var time = 0.0
         while time < duration {
             if isCancelled() { throw CancellationError() }
@@ -430,6 +434,27 @@ actor WhisperKitTranscriber: Transcriber {
             progress?(min(1, time / duration))
         }
         return samples
+    }
+
+    /// A file already at Whisper's rate is read as it is. A read can come back short of what it asked for, as the last
+    /// of an hour's 600 s slices did by 968 frames, so it reads on until the file ends.
+    private static func readUntilEnd(
+        _ file: AVAudioFile, into samples: inout [Float], sliceFrames: AVAudioFrameCount,
+        isCancelled: () -> Bool, progress: (@Sendable (Double) -> Void)?
+    ) throws {
+        let length = file.length
+        guard length > 0 else { return }
+        while file.framePosition < length {
+            if isCancelled() { throw CancellationError() }
+            let wanted = AVAudioFrameCount(min(Int64(max(sliceFrames, 1)), length - file.framePosition))
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: wanted) else {
+                throw WhisperError.loadAudioFailed("Unable to create audio buffer")
+            }
+            try file.read(into: buffer, frameCount: wanted)
+            guard buffer.frameLength > 0, let channel = buffer.floatChannelData?[0] else { break }
+            samples.append(contentsOf: UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+            progress?(min(1, Double(file.framePosition) / Double(length)))
+        }
     }
 
     /// Reads the length back off the file header, which only a run that already failed pays for.

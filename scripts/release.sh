@@ -124,6 +124,13 @@ if ! scripts/check-helpers.sh "$APP_PATH"; then
   exit 1
 fi
 
+HELPER_PROCESS="$APP_PATH/Contents/XPCServices/ParolaHelper.xpc"
+if [ ! -d "$HELPER_PROCESS" ] || [ -e "$HELPER_PROCESS/Contents/Frameworks" ]; then
+  echo "✘ The app's ParolaHelper.xpc is missing or carries its own frameworks. The app's build phase"
+  echo "  (scripts/thin-helper.sh) drops them; its output is in the archive log above."
+  exit 1
+fi
+
 echo "▶ Signing the bundled parola, parola-mcp and helper process for notarization…"
 # The Release build phase put them in Contents/Helpers; notarization needs a secure timestamp, which it leaves out.
 # The CLI records from the mic; hardened runtime denies that without the entitlement.
@@ -134,7 +141,7 @@ codesign --force --options runtime --timestamp \
   --sign "$SIGN_IDENTITY" "$APP_PATH/Contents/Helpers/parola-mcp"
 # The helper process for file transcription and the downloaded model needs no entitlements.
 codesign --force --options runtime --timestamp \
-  --sign "$SIGN_IDENTITY" "$APP_PATH/Contents/XPCServices/ParolaHelper.xpc"
+  --sign "$SIGN_IDENTITY" "$HELPER_PROCESS"
 
 # Re-signing the helpers broke the bundle seal; re-sign the app with its own entitlements.
 codesign -d --entitlements - --xml "$APP_PATH" > "$DIST/app-entitlements.plist"

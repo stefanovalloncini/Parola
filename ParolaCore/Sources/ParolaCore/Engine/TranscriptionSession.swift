@@ -596,7 +596,7 @@ public actor TranscriptionSession {
 
     /// WhisperKit and the diarizer wrap a failed read in `audioLoadFailed`, Parakeet in `transcriptionFailed`, Apple Speech not at all.
     static func mayBeDecodeFailure(_ error: any Error) -> Bool {
-        if error is CloudTranscriptionError { return false }
+        if error is CloudTranscriptionError || error is EngineHelperError { return false }
         guard let parola = error as? ParolaError else { return true }
         switch parola {
         case .audioLoadFailed, .transcriptionFailed: return true

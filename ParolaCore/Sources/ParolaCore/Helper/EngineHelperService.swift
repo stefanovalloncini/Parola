@@ -2,7 +2,7 @@ import Foundation
 import os
 
 /// The helper process's end: runs the jobs the app sends, in the order they arrive, and reports back through `send`.
-/// Once it has had no job for `idleExit` it frees its models and calls `exit`.
+/// It exits `idleExit` after it last held a job or a loaded model: the app's own rules unload the models.
 actor EngineHelperService {
     typealias MakeTranscriber = @Sendable (EngineID, ModelStore) async throws -> any Transcriber
     /// Hands an event to the app; false when it couldn't be sent.
@@ -42,7 +42,7 @@ actor EngineHelperService {
         self.inbox = inbox
         callYield.observe { _ = send(.yieldingRuns(callYield.current.runs)) }
         Task { await self.serve(requests) }
-        Task { await self.armIdleExit() }
+        Task { await self.exitOnceEmpty() }
     }
 
     /// The engines Parola registers, each built in this process.
@@ -87,7 +87,7 @@ actor EngineHelperService {
 
     private func serve(_ requests: AsyncStream<Incoming>) async {
         for await incoming in requests {
-            if case .start(let job, _) = incoming.request, !exiting, let done = incoming.whenDone {
+            if case .start(let job, _, _) = incoming.request, !exiting, let done = incoming.whenDone {
                 whenDone[job] = done
             } else {
                 incoming.whenDone?()
@@ -98,15 +98,16 @@ actor EngineHelperService {
 
     private func handle(_ request: HelperRequest) async {
         switch request {
-        case .start(let job, let work):
+        case .start(let job, let work, let languages):
             // A job that arrives while the helper exits is never started, so the app sends it to the next helper.
             guard !exiting else { return }
             idle.disarm()
+            PreferredLanguages.use(preferred: languages.preferred, locale: languages.locale)
             _ = send(.started(job: job))
             if cancelledBeforeStart.remove(job) != nil {
                 _ = send(.failed(job: job, .cancelled))
                 whenDone.removeValue(forKey: job)?()
-                return armIdleExit()
+                return await exitOnceEmpty()
             }
             jobs[job] = (work.owner, Task(priority: .userInitiated) { await self.run(job, work) })
         case .cancel(let job):
@@ -117,9 +118,11 @@ actor EngineHelperService {
             running.task.cancel()
             await transcribers[running.owner]?.cancelInFlight()
         case .release(let owner):
-            languageModels?.release(owner)
-            guard let transcriber = transcribers.removeValue(forKey: owner) else { return }
-            if !jobs.values.contains(where: { $0.owner == owner }) { await transcriber.unload() }
+            await languageModels?.release(owner)
+            if let transcriber = transcribers.removeValue(forKey: owner), !jobs.values.contains(where: { $0.owner == owner }) {
+                await transcriber.unload()
+            }
+            await exitOnceEmpty()
         case .callActive(let active):
             callYield.setCallActive(active)
         case .ping:
@@ -139,7 +142,7 @@ actor EngineHelperService {
         }
         jobs[job] = nil
         whenDone.removeValue(forKey: job)?()
-        armIdleExit()
+        await exitOnceEmpty()
     }
 
     private func perform(_ job: Int, _ work: HelperWork) async throws -> Transcript? {
@@ -202,16 +205,22 @@ actor EngineHelperService {
         return handlers
     }
 
-    private func armIdleExit() {
-        guard jobs.isEmpty, !exiting else { return }
+    private func holdsNothing() async -> Bool {
+        guard jobs.isEmpty, languageModels?.isHolding != true else { return false }
+        for transcriber in transcribers.values where await transcriber.loadedModelName() != nil { return false }
+        return jobs.isEmpty
+    }
+
+    private func exitOnceEmpty() async {
+        guard !exiting, await holdsNothing() else { return }
         idle.arm(after: idleExit, clock: ContinuousClock()) { [weak self] epoch in
-            await self?.exitIfIdle(epoch)
+            await self?.exitIfEmpty(epoch)
         }
     }
 
-    private func exitIfIdle(_ epoch: Int) async {
-        guard idle.isCurrent(epoch), jobs.isEmpty else { return }
-        ParolaLog.info(.models, "the helper process had no job for a while; exiting")
+    private func exitIfEmpty(_ epoch: Int) async {
+        guard idle.isCurrent(epoch), await holdsNothing(), idle.isCurrent(epoch) else { return }
+        ParolaLog.info(.models, "the helper process holds no job and no model; exiting")
         await shutdown()
     }
 }
@@ -221,7 +230,15 @@ actor EngineHelperService {
 final class LanguageModelHost: @unchecked Sendable {
     private let engine: any LocalModelEngine
     private let queue = DispatchQueue(label: "app.parola.helper.language-model", qos: .userInitiated)
-    private var loaded: (owner: Int, model: String, file: URL, session: any LocalModelSession)?
+    private var loaded: (owner: Int, model: String, file: URL, session: any LocalModelSession)? {
+        didSet { holding.withLock { $0 = loaded != nil } }
+    }
+    private let holding = OSAllocatedUnfairLock(initialState: false)
+
+    /// Whether a model is in memory; read off the queue, so a generation in progress never blocks it.
+    var isHolding: Bool {
+        holding.withLock { $0 }
+    }
 
     init(engine: any LocalModelEngine) {
         self.engine = engine
@@ -257,8 +274,8 @@ final class LanguageModelHost: @unchecked Sendable {
         }
     }
 
-    func release(_ owner: Int) {
-        queue.async {
+    func release(_ owner: Int) async {
+        try? await onQueue {
             if self.loaded?.owner == owner { self.loaded = nil }
         }
     }

@@ -276,7 +276,7 @@ actor AppleSpeechTranscriber: Transcriber {
         // Only languages whose Speech assets are already on disk are probed: installing one costs
         // a download the user never asked for, mid-transcribe.
         let candidates = LanguageCandidates.installedMatches(
-            for: LanguageCandidates.autoDetect(preferred: Locale.preferredLanguages, current: fallback),
+            for: LanguageCandidates.autoDetect(preferred: PreferredLanguages.preferred, current: fallback),
             installed: await SpeechTranscriber.installedLocales
         )
         guard candidates.count > 1 else { return nil }
@@ -385,7 +385,7 @@ actor AppleSpeechTranscriber: Transcriber {
     ]
 
     static func pickLocale(language: String?) -> Locale {
-        guard let language, !language.isEmpty else { return Locale.current }
+        guard let language, !language.isEmpty else { return PreferredLanguages.locale }
         if language.contains("-") || language.contains("_") {
             return Locale(identifier: language)
         }

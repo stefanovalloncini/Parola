@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import os
 import Testing
@@ -83,17 +84,35 @@ struct EngineHelperTests {
         }
     }
 
+    /// Half a second of 44.1 kHz stereo silence, as a file the person picked.
+    private static func pickedFile(in folder: URL) throws -> URL {
+        let url = folder.appendingPathComponent("talk.wav")
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2))
+        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 22_050))
+        buffer.frameLength = 22_050
+        try file.write(from: buffer)
+        return url
+    }
+
     @Test(
-        "a transcription in the helper streams its progress and ends; a helper that dies mid-job fails only that job, and the next starts a new helper",
+        "a transcription in the helper reads the app's copy of the audio, streams its progress and ends; a helper that dies mid-job fails only that job, and the next starts a new helper",
         .timeLimit(.minutes(1))
     )
     func helperRunsStreamAndSurviveACrash() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let audioFolder = folder.appendingPathComponent("helper-audio", isDirectory: true)
+        let file = try Self.pickedFile(in: folder)
+        let read = MockTranscriberLog()
         let quick = MockTranscriberResponse(
             segments: [TranscriptSegmentSeed(start: 0, end: 1.5, text: "Hello from the helper.")],
             partials: ["Hello from"],
             progressSeconds: [1.5],
             durationSeconds: 1.5,
-            modelName: "tiny"
+            modelName: "tiny",
+            log: read
         )
         let gate = MockTranscriberGate()
         defer { Task { await gate.open() } }
@@ -102,7 +121,7 @@ struct EngineHelperTests {
             MockTranscriber.make(response: engine == .whisperKit ? quick : stuck, clock: ContinuousClock())
         }
         let helpers = OSAllocatedUnfairLock<[FakeHelper]>(initialState: [])
-        let link = EngineHelperLink(callYield: CallYield()) { receive, ended in
+        let link = EngineHelperLink(audioFolder: audioFolder, callYield: CallYield()) { receive, ended in
             let helper = FakeHelper(makeTranscriber: makeTranscriber, receive: receive, ended: ended)
             helpers.withLock { $0.append(helper) }
             return helper
@@ -110,7 +129,6 @@ struct EngineHelperTests {
         let store = ModelStore(modelsDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         let registry = EngineRegistry(mocks: MockTranscriberRegistry(), host: link)
         await ParolaCoreBootstrap.registerBuiltInEngines(registry: registry)
-        let file = URL(fileURLWithPath: "/tmp/talk.m4a")
 
         let whisper = try await registry.transcriber(for: .whisperKit, store: store)
         let first = Recorder()
@@ -122,6 +140,10 @@ struct EngineHelperTests {
         #expect(first.progress.withLock { $0 } == [1.5])
         #expect(first.stages.withLock { $0 } == [.preparingAudio, .transcribing])
         #expect(await whisper.loadedModelName() == "tiny")
+        let copy = try #require(await read.urls.first)
+        #expect(copy != file)
+        #expect(copy.deletingLastPathComponent().standardizedFileURL == audioFolder.standardizedFileURL)
+        #expect(!FileManager.default.fileExists(atPath: copy.path))
 
         let parakeet = try await registry.transcriber(for: .parakeet, store: store)
         let second = Recorder()

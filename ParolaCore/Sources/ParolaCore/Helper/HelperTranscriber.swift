@@ -56,11 +56,17 @@ final class HelperTranscriber: Transcriber {
     func transcribe(url: URL, options: TranscriptionOptions, handlers: TranscribeHandlers) async throws -> Transcript {
         guard let model = state.withLock({ $0.wanted }) else { throw ParolaError.transcriptionFailed(FixedFailureText.engineModelNotLoaded) }
         if let local = localWhenUnavailable() { return try await local.transcribe(url: url, options: options, handlers: handlers) }
-        let work = HelperWork.transcribe(owner: owner, engine: engine, model: model, models: store.directory, file: url, options: options)
+        handlers.onStage?(.preparingAudio)
+        handlers.onPreparing?(0)
+        let preparing = handlers.onPreparing
+        let audio = try await HelperAudio.copy(of: url, into: link.audioFolder) { preparing?($0 * Self.copyShare) }
+        defer { HelperAudio.discard(audio) }
+        let work = HelperWork.transcribe(owner: owner, engine: engine, model: model, models: store.directory, file: audio, options: options)
         do {
             let outcome = try await link.run(work) { Self.deliver($0, to: handlers) }
             state.withLock { $0.loaded = (model, outcome.channel) }
-            guard let transcript = outcome.transcript else { throw ParolaError.transcriptionFailed(FixedFailureText.noResults) }
+            guard var transcript = outcome.transcript else { throw ParolaError.transcriptionFailed(FixedFailureText.noResults) }
+            if transcript.sourceURL == audio { transcript.sourceURL = url }
             return transcript
         } catch is HelperUnavailable {
             let local = useLocal()
@@ -72,12 +78,11 @@ final class HelperTranscriber: Transcriber {
     }
 
     func unload() async {
-        let (local, loaded) = state.withLock { state in
-            defer { state.loaded = nil }
-            return (state.local, state.loaded)
+        let local = state.withLock { state in
+            state.loaded = nil
+            return state.local
         }
         if let local { return await local.unload() }
-        guard loaded != nil else { return }
         _ = try? await link.runIfRunning(.unloadSpeechModel(owner: owner))
     }
 
@@ -108,12 +113,16 @@ final class HelperTranscriber: Transcriber {
         }
     }
 
+    /// How much of `preparingAudio` the app's copy of the audio counts for; the engine's own preparing fills the rest.
+    static let copyShare = 0.5
+
     private static func deliver(_ progress: HelperProgress, to handlers: TranscribeHandlers) {
         switch progress {
         case .partial(let text): handlers.onPartial?(text)
         case .progress(let seconds): handlers.onProgress?(seconds)
+        case .stage(.preparingAudio): break
         case .stage(let stage): handlers.onStage?(stage)
-        case .preparing(let fraction): handlers.onPreparing?(fraction)
+        case .preparing(let fraction): handlers.onPreparing?(copyShare + fraction * (1 - copyShare))
         case .workProfile(let profile): handlers.onWorkProfile?(profile)
         case .windowEnergies(let energies): handlers.onWindowEnergies?(energies)
         case .text: break

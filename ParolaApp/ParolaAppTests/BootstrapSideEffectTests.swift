@@ -33,13 +33,13 @@ struct BootstrapSideEffectTests {
         let host = try #require(AppBootstrap.testHost(environment: ["XCTestConfigurationFilePath": ""]))
         let testModeWithEverything = AppBootstrap(mode: .test, sideEffects: BootstrapSideEffect.all, filePicker: TestFilePicker())
 
-        #expect(EngineHelperLink.forLaunch(normal, environment: [:]) != nil)
-        #expect(EngineHelperLink.forLaunch(normal) == nil)
+        #expect(EngineHelperLink.usesHelper(normal, environment: [:]))
+        #expect(!EngineHelperLink.usesHelper(normal))
         for bootstrap in [sandbox, host, testModeWithEverything] {
-            #expect(EngineHelperLink.forLaunch(bootstrap, environment: [:]) == nil)
+            #expect(!EngineHelperLink.usesHelper(bootstrap, environment: [:]))
         }
         defaults.set(true, forKey: EngineHelperLink.inAppDefaultsKey)
-        #expect(EngineHelperLink.forLaunch(normal, environment: [:]) == nil)
+        #expect(!EngineHelperLink.usesHelper(normal, environment: [:]))
         #expect(EngineRegistry.shared.host == nil)
         #expect(EngineRegistry().host == nil)
     }

@@ -76,7 +76,10 @@ extension EngineHelperLink {
             return nil
         }
         let serviceName = appID + ".Helper"
-        return EngineHelperLink { receive, ended in
+        let audio = DiagnosticsBootstrap.defaultDirectory.deletingLastPathComponent().appending(path: "helper-audio", directoryHint: .isDirectory)
+        // Copies a crash left behind; no job runs yet.
+        try? FileManager.default.removeItem(at: audio)
+        return EngineHelperLink(audioFolder: audio) { receive, ended in
             XPCHelperChannel(serviceName: serviceName, receive: receive, ended: ended)
         }
     }

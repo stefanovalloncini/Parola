@@ -2,7 +2,7 @@ import Foundation
 
 /// What the app sends the helper process.
 enum HelperRequest: Codable, Sendable {
-    case start(job: Int, work: HelperWork)
+    case start(job: Int, work: HelperWork, languages: HelperLanguages)
     case cancel(job: Int)
     /// The app let go of the transcriber or model session `owner` names.
     case release(owner: Int)
@@ -25,6 +25,12 @@ enum HelperWork: Codable, Sendable {
             owner
         }
     }
+}
+
+/// The app's languages, which macOS gives only to the app when the person set one for Parola alone.
+struct HelperLanguages: Codable, Sendable, Equatable {
+    let preferred: [String]
+    let locale: String
 }
 
 /// What the helper sends the app. A job's events arrive in the order the helper sent them, its end last.

@@ -30,9 +30,9 @@ enum LanguageSwitches {
     static let minimumWindowWords = 3
     /// The languages the person reads, from macOS's preferred languages. A turn with nothing in its text to show its
     /// language is only taken for one of these: over noise Whisper hears languages nobody speaks (cafe noise as Arabic).
-    static let spokenLanguages: Set<String> = Set(
-        Locale.preferredLanguages.compactMap { Locale(identifier: $0).language.languageCode?.identifier }
-    )
+    static var spokenLanguages: Set<String> {
+        Set(PreferredLanguages.preferred.compactMap { Locale(identifier: $0).language.languageCode?.identifier })
+    }
     /// A line's times can stop a second short of its speech; more voice than this between two lines is speech the
     /// decode skipped.
     static let skippedVoice = 1.5
