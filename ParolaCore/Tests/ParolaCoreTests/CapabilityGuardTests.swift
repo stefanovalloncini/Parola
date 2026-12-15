@@ -173,9 +173,9 @@ struct CapabilityGuardTests {
         #expect(ModelCatalog.variantSupporting(language: "it", preferring: .whisperKit)?.id
             == "openai_whisper-large-v3_turbo")
         #expect(ModelCatalog.variantSupporting(language: "en", preferring: .parakeet)?.id
-            == "nvidia_parakeet-tdt-0.6b-v2")
+            == "moondream_parakeet-ultra")
         #expect(ModelCatalog.variantSupporting(language: "it", preferring: .parakeet)?.id
-            == "nvidia_parakeet-tdt-0.6b-v3")
+            == "moondream_parakeet-ultra")
         let fallback = try #require(ModelCatalog.variantSupporting(language: "ja", preferring: .parakeet))
         #expect(fallback.engineID != .parakeet)
         #expect(fallback.category == .recommended)

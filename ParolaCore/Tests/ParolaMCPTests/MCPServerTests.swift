@@ -271,7 +271,7 @@ struct MCPServerTests {
         #expect(text.contains("openai_whisper-tiny"), "list_models output should include known model ids")
     }
 
-    @Test("parola_list_models hides Parakeet v2 unless installed")
+    @Test("parola_list_models hides Parakeet v2 and v3 unless installed, and lists Ultra and Cohere")
     func listModelsHidesUninstalledV2() async throws {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-mcp-tests-\(UUID().uuidString)", isDirectory: true)
@@ -281,7 +281,9 @@ struct MCPServerTests {
         let json = try encode(response)
         let text = try textBlock(from: json)
         #expect(!text.contains("nvidia_parakeet-tdt-0.6b-v2"), "v2 should not be listed when not installed")
-        #expect(text.contains("nvidia_parakeet-tdt-0.6b-v3"), "v3 should be listed")
+        #expect(!text.contains("nvidia_parakeet-tdt-0.6b-v3"), "v3 should not be listed when not installed")
+        #expect(text.contains("moondream_parakeet-ultra"), "Ultra should be listed")
+        #expect(text.contains("cohere_transcribe-2.0-nano"), "Cohere should be listed")
     }
 
     @Test("parola_list_engines lists every registered engine after bootstrap")

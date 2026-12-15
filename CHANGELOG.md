@@ -74,6 +74,8 @@
 - A custom AI service set up by your organization can transcribe files too, when its managed entry names a `transcriptionModel`; `largestUploadMB` sets the size of each part.
 - Apple Speech transcripts have word timings when Word timestamps is on: the word highlight, click a word to play from it, word-level captions, and the confidence marks.
 - Detect speakers works on Apple Speech transcripts.
+- Cohere Transcribe 2.0 Nano, a new model for files and finished recordings in 14 languages, is the most accurate one on noisy audio and meetings. It downloads about 590 MB; Whisper Large v3 Turbo stays the default.
+- Parakeet TDT Ultra is the Parakeet offered for new downloads, faster and more accurate than v3 in the same 25 languages. Parakeet v3 keeps working where it is already downloaded.
 
 ### Working with transcripts
 - Trim Audio…, in the Transcript menu and a row's menu, cuts parts out of a recording: the dead air before the first word and after the last with Trim to Speech, or any stretch in the middle. Cut from Recording… in the selection bar cuts the selected lines. The sheet plays the result before anything is cut. Lines, flags and chapters move with the audio, and the original stays in Recently Deleted for 30 days; Edit ▸ Undo or Restore Original, under the title, brings it back. A recording with video is cut where asked and its picture is encoded again, which can take several minutes for an hour of video.

@@ -190,7 +190,7 @@ struct AppModelDiagnosticsTests {
         let environment = await model.diagnosticsEnvironment()
         #expect(environment.appVersion == AboutInfo.versionString)
         #expect(environment.engines.keys.sorted { $0.rawValue < $1.rawValue }
-            == [EngineID.appleSpeech, .parakeet, .whisperKit])
+            == [EngineID.appleSpeech, .cohere, .parakeet, .whisperKit])
         #expect(environment.libraryEntryCount == 0)
     }
 
@@ -325,12 +325,13 @@ struct AppModelDiagnosticsTests {
     func enginesReflectTheRegistry() async {
         let registry = EngineRegistry()
         let unknown = await AppModel.diagnosticsEngines(registry: registry)
-        #expect(unknown == [.whisperKit: false, .parakeet: false, .appleSpeech: false])
+        #expect(unknown == [.whisperKit: false, .parakeet: false, .appleSpeech: false, .cohere: false])
 
         await ParolaCoreBootstrap.registerBuiltInEngines(registry: registry)
         let known = await AppModel.diagnosticsEngines(registry: registry)
         #expect(known[.whisperKit] == true)
         #expect(known[.parakeet] == true)
+        #expect(known[.cohere] == true)
     }
 
     /// A record written or removed while the card is open must not leave "Delete Diagnostics" stale until it remounts.

@@ -56,6 +56,27 @@ public enum ModelCatalog {
             badges: ["Multilingual", "Recommended"]
         ),
         ModelVariant(
+            id: ultraID,
+            displayName: "Parakeet TDT Ultra",
+            tagline: "Fastest, more accurate than v3",
+            engineID: .parakeet,
+            sizeBytes: 632_162_964,
+            downloadSource: ModelDownloadSource(
+                huggingFaceRepo: "FluidInference/parakeet-ultra-coreml",
+                subpath: "",
+                installDirectory: "FluidInference/\(Repo.parakeetUltra.folderName)",
+                pin: ModelDownloadPin(
+                    revision: "95eaa59a39d4394f047a4dc5cce480388a60d1b6",
+                    include: ModelNames.ASR.requiredModelsV3().sorted().map { $0 + "/" } + [ModelNames.ASR.vocabularyFile]
+                )
+            ),
+            category: .fastest,
+            speedTier: .fastest,
+            qualityTier: .better,
+            languageScope: .only(ParakeetLanguages.v3),
+            badges: ["Multilingual", "Fastest"]
+        ),
+        ModelVariant(
             id: "nvidia_parakeet-tdt-0.6b-v2",
             displayName: "Parakeet TDT 0.6B v2",
             tagline: "English-only, the earlier Parakeet",
@@ -76,7 +97,7 @@ public enum ModelCatalog {
         ModelVariant(
             id: "nvidia_parakeet-tdt-0.6b-v3",
             displayName: "Parakeet TDT 0.6B v3",
-            tagline: "Fastest multilingual on Apple Silicon",
+            tagline: "Multilingual, the earlier Parakeet",
             engineID: .parakeet,
             sizeBytes: 483_000_000,
             downloadSource: ModelDownloadSource(
@@ -101,6 +122,26 @@ public enum ModelCatalog {
             speedTier: .balanced,
             qualityTier: .best,
             minimumMemoryBytes: 16 << 30,
+            badges: ["Multilingual"]
+        ),
+        ModelVariant(
+            id: cohereID,
+            displayName: "Cohere Transcribe 2.0 Nano",
+            tagline: "Most accurate on noisy audio and meetings",
+            engineID: .cohere,
+            sizeBytes: 585_262_001,
+            downloadSource: ModelDownloadSource(
+                huggingFaceRepo: "FluidInference/cohere-transcribe-2.0-nano-coreml",
+                subpath: "",
+                pin: ModelDownloadPin(
+                    revision: "79acae34e5ca9a7f6c21615788db8fd67305423e",
+                    include: CohereTranscriber.repoFiles
+                )
+            ),
+            category: .mostAccurate,
+            speedTier: .fast,
+            qualityTier: .best,
+            languageScope: .only(CohereLanguages.transcribe2),
             badges: ["Multilingual"]
         ),
         ModelVariant(
@@ -183,6 +224,11 @@ public enum ModelCatalog {
     /// Last-resort model when nothing better is known: smallest multilingual Whisper.
     public static let fallbackModelID = "openai_whisper-tiny"
 
+    public static let ultraID = "moondream_parakeet-ultra"
+    public static let cohereID = "cohere_transcribe-2.0-nano"
+    static let parakeetV3ID = "nvidia_parakeet-tdt-0.6b-v3"
+    static let parakeetV2ID = "nvidia_parakeet-tdt-0.6b-v2"
+
     /// The model to use when the caller doesn't name one: the managed default if set, else the
     /// first allowed `.recommended` variant that's actually installed (catalogue order, so Turbo
     /// wins over Apple Speech when both are installed), else Apple Speech — it needs no download.
@@ -230,14 +276,21 @@ public enum ModelCatalog {
 
     /// Whether a live session of `purpose` can run on this model. Record needs the batch segmentation, word
     /// timings and diarization a saved take carries, which only Whisper's live decode gives; dictation and captions
-    /// need text only, so Parakeet serves them too. Ids outside the catalog are legacy WhisperKit directories.
+    /// need text only, so Parakeet serves them too. A model that reads files only serves none. Ids outside the
+    /// catalog are legacy WhisperKit directories.
     public static func canStream(id: String, for purpose: StreamingPurpose) -> Bool {
+        guard !readsFilesOnly(id: id) else { return false }
         let engine = variant(id: id)?.engineID ?? .whisperKit
         switch purpose {
         case .take: return engine == .whisperKit
         case .dictation: return engine == .whisperKit || engine == .parakeet
         case .captions: return true
         }
+    }
+
+    /// A model for files and finished takes only: no live text, no dictation, no streaming take.
+    public static func readsFilesOnly(id: String) -> Bool {
+        variant(id: id)?.engineID == .cohere
     }
 
     /// Whether a take on this model can show its words as it records, from a live session beside its capture, while the
@@ -249,13 +302,20 @@ public enum ModelCatalog {
 
     /// The model a dictation take runs on: the picked one, or the recommended installed Whisper when the picked
     /// Parakeet can't speak `language`. With no Whisper installed the pick stays, and the session rejects the language.
-    /// Auto (nil) is accepted: v3 transcribes whichever of its 25 languages it hears, v2 only English.
+    /// Auto (nil) is accepted: v3 transcribes whichever of its 25 languages it hears, v2 only English. A model that
+    /// reads files only hands dictation to an installed Parakeet, then to the default model.
     public static func dictationModel(
         picked: String,
         language: String?,
         configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     ) -> DictationModelChoice {
+        if readsFilesOnly(id: picked) {
+            let allowed = configuration.filterAllowed(all)
+            let parakeet = automaticParakeet(language: language) { id in allowed.contains { $0.id == id } && isInstalled(id) }
+            let model = parakeet ?? liveDefault(configuration: configuration, isInstalled: isInstalled)
+            return DictationModelChoice(model: model, replacedParakeet: false)
+        }
         guard variant(id: picked)?.engineID == .parakeet,
               !ParakeetTranscriber.accepts(language: language, forModel: picked)
         else { return DictationModelChoice(model: picked, replacedParakeet: false) }
@@ -271,7 +331,8 @@ public enum ModelCatalog {
 
     /// The model live text runs on, for Live Captions and for a recording's live transcript. A picked model that is
     /// installed and can caption wins, and one that has gone falls back to Automatic. Automatic keeps the transcription
-    /// model where only Whisper will do, then prefers Parakeet v3, then v2 for English, which cost far less than Whisper.
+    /// model where only Whisper will do, then prefers Parakeet Ultra, v3, then v2 for English, which cost far less than
+    /// Whisper. A transcription model that reads files only is never kept: the default model stands in for it.
     public static func liveTextModel(
         picked: String,
         transcriptionModel: String,
@@ -291,16 +352,32 @@ public enum ModelCatalog {
             pickedWasGone = true
         }
         func automatic(_ id: String) -> LiveTextModelChoice { LiveTextModelChoice(model: id, pickedWasGone: pickedWasGone) }
-        if translatesToEnglish || variant(id: transcriptionModel)?.engineID != .whisperKit { return automatic(transcriptionModel) }
-        let v3 = "nvidia_parakeet-tdt-0.6b-v3"
-        let v2 = "nvidia_parakeet-tdt-0.6b-v2"
-        if usable(v3), ParakeetTranscriber.accepts(language: language ?? preferredLanguage, forModel: v3) { return automatic(v3) }
-        if usable(v2), let language, ParakeetTranscriber.accepts(language: language, forModel: v2) { return automatic(v2) }
-        return automatic(transcriptionModel)
+        let filesOnly = readsFilesOnly(id: transcriptionModel)
+        if !filesOnly, translatesToEnglish || variant(id: transcriptionModel)?.engineID != .whisperKit { return automatic(transcriptionModel) }
+        if !translatesToEnglish, let parakeet = automaticParakeet(language: language, autoLanguage: preferredLanguage, usable: usable) {
+            return automatic(parakeet)
+        }
+        return automatic(filesOnly ? liveDefault(configuration: configuration, isInstalled: isInstalled) : transcriptionModel)
+    }
+
+    /// The installed Parakeet an automatic choice prefers for `language`: Ultra, then v3, then v2 for a language named as English.
+    static func automaticParakeet(language: String?, autoLanguage: String? = nil, usable: (String) -> Bool) -> String? {
+        for id in [ultraID, parakeetV3ID] where usable(id) && ParakeetTranscriber.accepts(language: language ?? autoLanguage, forModel: id) {
+            return id
+        }
+        if usable(parakeetV2ID), let language, ParakeetTranscriber.accepts(language: language, forModel: parakeetV2ID) { return parakeetV2ID }
+        return nil
+    }
+
+    /// The default model, for live work a model that reads files only can't do; Apple Speech when the default is such a model.
+    private static func liveDefault(configuration: ManagedConfiguration, isInstalled: (String) -> Bool) -> String {
+        let id = defaultModelID(configuration: configuration, isInstalled: isInstalled)
+        guard readsFilesOnly(id: id) else { return id }
+        return variant(id: AppleSpeechTranscriber.syntheticModelID) != nil ? AppleSpeechTranscriber.syntheticModelID : fallbackModelID
     }
 
     /// Entries kept for people who already downloaded them; the pickers list them only when installed.
-    public static let hiddenUnlessInstalled: Set<String> = ["nvidia_parakeet-tdt-0.6b-v2"]
+    public static let hiddenUnlessInstalled: Set<String> = [parakeetV2ID, parakeetV3ID]
 
     /// With `memory`, a model this Mac lacks the memory for is left out too, until it is installed.
     public static func isListed(_ id: String, installed: Bool, memory: UInt64? = nil) -> Bool {
@@ -351,7 +428,8 @@ public enum ModelCatalog {
     }
 
     /// A model that can handle `language`, to offer when the selected one can't. Prefers a
-    /// drop-in on the same engine, then the recommended model, then anything that fits.
+    /// drop-in on the same engine, then the recommended model, then anything that fits. An entry
+    /// kept only for those who have it is never offered.
     public static func variantSupporting(
         language: String,
         preferring engineID: EngineID? = nil,
@@ -359,7 +437,7 @@ public enum ModelCatalog {
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     ) -> ModelVariant? {
         let candidates = configuration.filterAllowed(all).filter {
-            staticCapabilities(for: $0)?.supportedLanguages.allows(language) == true
+            !hiddenUnlessInstalled.contains($0.id) && staticCapabilities(for: $0)?.supportedLanguages.allows(language) == true
         }
         return candidates.first { $0.engineID == engineID && $0.category == .recommended }
             ?? candidates.first { $0.engineID == engineID }

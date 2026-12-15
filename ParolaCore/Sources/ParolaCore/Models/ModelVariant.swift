@@ -49,6 +49,18 @@ public enum QualityTier: Int, Sendable, Hashable, Codable, Comparable {
     public static func < (lhs: QualityTier, rhs: QualityTier) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
+/// The commit a model's files come from and the repo paths fetched at it: a folder when an entry ends in "/", else one file.
+/// Files land at their repo paths under the install directory, beside a marker naming the commit.
+public struct ModelDownloadPin: Sendable, Hashable, Codable {
+    public let revision: String
+    public let include: [String]
+
+    public init(revision: String, include: [String]) {
+        self.revision = revision
+        self.include = include
+    }
+}
+
 public struct ModelDownloadSource: Sendable, Hashable, Codable {
     public let huggingFaceRepo: String
     public let subpath: String
@@ -58,18 +70,22 @@ public struct ModelDownloadSource: Sendable, Hashable, Codable {
     /// Directories under `<store>/models` an earlier release installed this variant into. They hold
     /// weights the current entry no longer uses, so the store reports them as removable leftovers.
     public let supersededInstallDirectories: [String]
+    /// Set for a model fetched at one commit: it counts as installed only with that commit's files. Nil fetches the repo's head.
+    public let pin: ModelDownloadPin?
 
     public init(
         huggingFaceRepo: String,
         subpath: String,
         installDirectory: String? = nil,
-        supersededInstallDirectories: [String] = []
+        supersededInstallDirectories: [String] = [],
+        pin: ModelDownloadPin? = nil
     ) {
         self.huggingFaceRepo = huggingFaceRepo
         self.subpath = subpath
         self.installDirectory = installDirectory
             ?? [huggingFaceRepo, subpath].filter { !$0.isEmpty }.joined(separator: "/")
         self.supersededInstallDirectories = supersededInstallDirectories
+        self.pin = pin
     }
 
     /// The name an engine's own downloader is handed: the repo folder when this source names one,

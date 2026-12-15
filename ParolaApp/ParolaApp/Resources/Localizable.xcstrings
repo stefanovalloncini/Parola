@@ -22919,6 +22919,35 @@
         }
       }
     },
+    "%@ transcribes files only, so dictation uses %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ transkribiert nur Dateien, daher nutzt das Diktat %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ solo transcribe archivos, así que el dictado usa %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ne transcrit que des fichiers, donc la dictée utilise %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ trascrive solo file, quindi la dettatura usa %@."
+          }
+        }
+      }
+    },
     "Parent page": {
       "extractionState": "manual",
       "localizations": {

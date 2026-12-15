@@ -14,14 +14,25 @@ extension ModelStore {
     ) async throws -> URL {
         let destination = installedURL(for: source)
         do {
-            try await HuggingFaceDownloader.snapshot(
-                repo: source.huggingFaceRepo,
-                subpath: source.subpath.isEmpty ? nil : source.subpath,
-                include: include,
-                destination: destination,
-                urlSession: urlSession,
-                progress: progress
-            )
+            if let pin = source.pin {
+                try await HuggingFaceDownloader.snapshot(
+                    repo: source.huggingFaceRepo,
+                    revision: pin.revision,
+                    include: pin.include,
+                    to: destination,
+                    urlSession: urlSession,
+                    progress: progress
+                )
+            } else {
+                try await HuggingFaceDownloader.snapshot(
+                    repo: source.huggingFaceRepo,
+                    subpath: source.subpath.isEmpty ? nil : source.subpath,
+                    include: include,
+                    destination: destination,
+                    urlSession: urlSession,
+                    progress: progress
+                )
+            }
         } catch {
             if isCancellation(error) { throw CancellationError() }
             throw ModelDownloadFailure.wrapping(error, model: model)
@@ -31,8 +42,8 @@ extension ModelStore {
 
     /// FluidAudio then finds every file. It never downloads one itself, so a failure here fails the download.
     func prefetchParakeetFiles(of variant: String, progress: (@Sendable (Double) -> Void)?) async throws {
-        guard let files = Self.parakeetFiles(for: variant),
-              let source = ModelCatalog.variant(id: variant)?.downloadSource else { return }
+        guard let source = ModelCatalog.variant(id: variant)?.downloadSource,
+              let files = source.pin?.include ?? Self.parakeetFiles(for: variant) else { return }
         var scaled: (@Sendable (Double) -> Void)?
         if let progress { scaled = { progress($0 * 0.98) } }
         do {
@@ -54,8 +65,8 @@ extension ModelStore {
     static func parakeetFiles(for variantID: String) -> [String]? {
         let bundles: Set<String>
         switch variantID {
-        case "nvidia_parakeet-tdt-0.6b-v3": bundles = ModelNames.ASR.requiredModelsV3(precision: .int8)
-        case "nvidia_parakeet-tdt-0.6b-v2": bundles = ModelNames.ASR.requiredModels
+        case ModelCatalog.parakeetV3ID: bundles = ModelNames.ASR.requiredModelsV3(precision: .int8)
+        case ModelCatalog.parakeetV2ID: bundles = ModelNames.ASR.requiredModels
         default: return nil
         }
         return bundles.sorted().map { $0 + "/" } + [ModelNames.ASR.vocabularyFile]

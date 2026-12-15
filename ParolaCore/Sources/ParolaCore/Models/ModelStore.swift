@@ -432,6 +432,7 @@ public final class ModelStore: Sendable {
     /// fetch is incomplete and removes it on success; the weights check catches the directories an
     /// engine downloader creates but fills somewhere else.
     private func isFullyDownloaded(at url: URL, expecting variant: ModelVariant? = nil) -> Bool {
+        if let pin = variant?.downloadSource.pin { return holdsPinnedFiles(pin, at: url) }
         guard let entries = try? FileManager.default.contentsOfDirectory(
             at: url, includingPropertiesForKeys: [.isDirectoryKey]
         ) else { return false }
@@ -440,6 +441,19 @@ public final class ModelStore: Sendable {
         return containsModelWeights(in: entries)
             && compiledBundlesAreComplete(in: entries)
             && checkpointMatches(variant, at: url)
+    }
+
+    /// A finished download of the pinned commit, every file it names still there. Another commit's files read as not installed.
+    private func holdsPinnedFiles(_ pin: ModelDownloadPin, at url: URL) -> Bool {
+        guard HuggingFaceDownloader.installedRevision(at: url) == pin.revision else { return false }
+        return pin.include.allSatisfy { entry in
+            guard entry.hasSuffix("/") else { return FileManager.default.fileExists(atPath: url.appendingPathComponent(entry).path) }
+            let folder = url.appendingPathComponent(String(entry.dropLast()), isDirectory: true)
+            guard folder.pathExtension == "mlmodelc" else {
+                return (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == false
+            }
+            return AddedModelCheck.compiledBundleIsComplete(folder)
+        }
     }
 
     /// Guards against the wrong checkpoint sitting under the right folder name — weights left by an

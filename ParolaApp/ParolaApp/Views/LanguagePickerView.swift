@@ -157,9 +157,21 @@ enum LanguageChoices {
         )
     }
 
-    /// The languages a dictation take can run in: the selected model's, or Whisper's when the selected Parakeet can hand a take to an installed Whisper.
+    /// The languages a dictation take can run in: the selected model's, or Whisper's when the selected Parakeet can hand a take to an installed Whisper,
+    /// or, for a model that reads files only, those of the model dictation runs on instead.
     @MainActor
     static func dictationScope(model: AppModel) -> ParolaCore.SupportedLanguages {
+        if ModelCatalog.readsFilesOnly(id: model.settings.selectedModel) {
+            let residency = model.modelResidency
+            let standIn = ModelCatalog.dictationModel(
+                picked: model.settings.selectedModel, language: nil, isInstalled: { residency.isInstalled($0) }
+            ).model
+            return scope(
+                ModelCatalog.staticCapabilities(forID: standIn)?.supportedLanguages ?? .all,
+                engine: engine(of: standIn),
+                appleSpeech: model.appleSpeechLanguageCodes
+            )
+        }
         let own = scope(model: model)
         guard engine(of: model.settings.selectedModel) == .parakeet else { return own }
         let installed = Set(model.availableModels.filter(\.isInstalled).map(\.name))

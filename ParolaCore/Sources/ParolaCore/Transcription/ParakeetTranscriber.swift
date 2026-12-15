@@ -257,10 +257,12 @@ actor ParakeetTranscriber: Transcriber {
 
     static func modelVersion(for model: String) throws -> AsrModelVersion {
         switch model {
-        case "nvidia_parakeet-tdt-0.6b-v2":
+        case ModelCatalog.parakeetV2ID:
             return .v2
-        case "nvidia_parakeet-tdt-0.6b-v3":
+        case ModelCatalog.parakeetV3ID:
             return .v3
+        case ModelCatalog.ultraID:
+            return .ultra
         default:
             throw ParolaError.modelNotFound(model)
         }

@@ -6,6 +6,7 @@ public enum ParolaCoreBootstrap {
         WhisperKitTranscriber.engineID: WhisperKitTranscriber.capabilities,
         ParakeetTranscriber.engineID: ParakeetTranscriber.capabilities,
         AppleSpeechTranscriber.engineID: AppleSpeechTranscriber.capabilities,
+        CohereTranscriber.engineID: CohereTranscriber.capabilities,
     ]
 
     /// Registers built-in engines into the shared `EngineRegistry`. Idempotent.
@@ -37,6 +38,17 @@ public enum ParolaCoreBootstrap {
                     to: store.installedURL(for: variant),
                     progress: progress
                 )
+            }
+        )
+        await registry.register(
+            engineID: CohereTranscriber.engineID,
+            capabilities: CohereTranscriber.capabilities,
+            factory: { store in CohereTranscriber(modelStore: store) },
+            downloader: { variant, store, progress in
+                guard let source = ModelCatalog.shippedVariant(id: variant)?.downloadSource else {
+                    throw ParolaError.modelNotFound(variant)
+                }
+                return try await store.fetchFiles(of: source, model: variant, progress: progress)
             }
         )
         if #available(macOS 26.0, iOS 26.0, *) {

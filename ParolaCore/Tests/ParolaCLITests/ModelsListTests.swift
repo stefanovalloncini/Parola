@@ -7,6 +7,7 @@ import ParolaCore
 struct ModelsListTests {
     private static let v2 = "nvidia_parakeet-tdt-0.6b-v2"
     private static let v3 = "nvidia_parakeet-tdt-0.6b-v3"
+    private static let newModels = ["moondream_parakeet-ultra", "cohere_transcribe-2.0-nano"]
 
     private func catalog(installed: Set<String> = []) -> [ModelInfo] {
         ModelCatalog.all.map { variant in
@@ -33,7 +34,10 @@ struct ModelsListTests {
         let flat = Models.List.flatLines(rows)
         #expect(flat.count == rows.count)
         #expect(!flat.contains { $0.contains(Self.v2) })
-        #expect(flat.contains { $0.contains(Self.v3) })
+        #expect(!flat.contains { $0.contains(Self.v3) })
+        for id in Self.newModels {
+            #expect(flat.contains { $0.contains(id) }, "\(id)")
+        }
 
         let grouped = ModelCatalog.groupedForPicker(isInstalled: { _ in false })
             .flatMap(\.1)

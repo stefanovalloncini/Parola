@@ -36,11 +36,10 @@ extension AppModel {
         return lines.joined(separator: "\n")
     }
 
-    /// The repo and folder the catalog pins this entry to — the closest it has to a version.
+    /// The repo and folder the catalog fetches this entry from, with the commit when it is pinned to one.
     nonisolated static func modelSourceLabel(_ source: ModelDownloadSource) -> String {
-        source.subpath.isEmpty
-            ? source.huggingFaceRepo
-            : "\(source.huggingFaceRepo)/\(source.subpath)"
+        let repo = source.subpath.isEmpty ? source.huggingFaceRepo : "\(source.huggingFaceRepo)/\(source.subpath)"
+        return source.pin.map { "\(repo)@\($0.revision.prefix(8))" } ?? repo
     }
 
     nonisolated static func modelLanguageSummary(for id: String) -> String {

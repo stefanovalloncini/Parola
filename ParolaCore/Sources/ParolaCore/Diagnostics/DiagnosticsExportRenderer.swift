@@ -108,7 +108,7 @@ extension DiagnosticsExport {
     }
 
     /// The order the app and CLI register engines in, so the row reads the same way every time.
-    private static let engineOrder: [EngineID] = [.whisperKit, .parakeet, .appleSpeech]
+    private static let engineOrder: [EngineID] = [.whisperKit, .parakeet, .appleSpeech, .cohere]
 
     private static func enginesText(_ engines: [EngineID: Bool]) -> String {
         guard !engines.isEmpty else { return unknown }

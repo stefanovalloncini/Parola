@@ -459,16 +459,21 @@ extension AppModel {
     }
 
     var dictationModelWarnings: [String] {
-        let installed = availableModels.first(where: { $0.name == dictationPickedModel })?.isInstalled ?? false
-        return AppModel.dictationModelWarnings(
-            model: dictationPickedModel,
+        let choice = ModelCatalog.dictationModel(
+            picked: dictationPickedModel, language: settings.selectedLanguage, isInstalled: { [modelResidency] in modelResidency.isInstalled($0) }
+        )
+        let filesOnly = ModelCatalog.readsFilesOnly(id: dictationPickedModel)
+        let model = filesOnly ? choice.model : dictationPickedModel
+        let warnings = AppModel.dictationModelWarnings(
+            model: model,
             useStreaming: settings.useStreaming,
             language: settings.selectedLanguage,
-            isInstalled: installed,
-            whisperFallbackInstalled: ModelCatalog.dictationModel(
-                picked: dictationPickedModel, language: settings.selectedLanguage, isInstalled: { [modelResidency] in modelResidency.isInstalled($0) }
-            ).replacedParakeet
+            isInstalled: filesOnly ? modelResidency.isInstalled(model) : availableModels.first(where: { $0.name == model })?.isInstalled ?? false,
+            whisperFallbackInstalled: choice.replacedParakeet
         )
+        guard filesOnly else { return warnings }
+        let label = AppModel.modelLabel(dictationPickedModel)
+        return [String(localized: "\(label) transcribes files only, so dictation uses \(AppModel.modelLabel(model)).")] + warnings
     }
 
     static func streamingPrewarmCandidate(

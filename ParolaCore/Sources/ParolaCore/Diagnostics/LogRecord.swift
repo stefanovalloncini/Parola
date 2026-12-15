@@ -39,6 +39,7 @@ public enum LogCategory: String, Sendable, CaseIterable {
     case engineWhisperKit = "engine.whisperkit"
     case engineParakeet = "engine.parakeet"
     case engineAppleSpeech = "engine.apple-speech"
+    case engineCohere = "engine.cohere"
     case models
     case library
     case librarySpotlight = "library.spotlight"

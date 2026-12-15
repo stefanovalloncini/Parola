@@ -120,7 +120,7 @@ extension AppModel {
 
     static func diagnosticsEngines(registry: EngineRegistry) async -> [EngineID: Bool] {
         var engines: [EngineID: Bool] = [:]
-        for id in [EngineID.whisperKit, .parakeet, .appleSpeech] {
+        for id in [EngineID.whisperKit, .parakeet, .appleSpeech, .cohere] {
             engines[id] = await registry.isRegistered(id)
         }
         return engines

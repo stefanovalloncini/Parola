@@ -26,13 +26,14 @@ The Mac app also depends on Sparkle, which installs updates and so is pinned to 
 
 ### Engines
 
-`ParolaCoreBootstrap.registerBuiltInEngines()` registers three implementations of the `Transcriber` protocol in `EngineRegistry`:
+`ParolaCoreBootstrap.registerBuiltInEngines()` registers four implementations of the `Transcriber` protocol in `EngineRegistry`:
 
 | `EngineID` | Type | Built on |
 |---|---|---|
 | `whisperkit` | `WhisperKitTranscriber` | WhisperKit |
 | `parakeet` | `ParakeetTranscriber` | FluidAudio |
 | `apple-speech` | `AppleSpeechTranscriber` | Apple's Speech framework, macOS 26 and later |
+| `cohere` | `CohereTranscriber` | FluidAudio, files only |
 
 Each registration carries an `EngineCapabilities` value (languages, translation, prompt, word timings, speaker labels) and a downloader. Callers ask the registry for a `Transcriber` by `EngineID`. When a mock is installed in `MockTranscriberRegistry`, the registry hands that back instead, which is how tests and test-mode launches run without models.
 

@@ -48,7 +48,7 @@ struct Diagnostics: AsyncParsableCommand {
         }
     }
 
-    private static let knownEngines: [EngineID] = [.whisperKit, .parakeet, .appleSpeech]
+    private static let knownEngines: [EngineID] = [.whisperKit, .parakeet, .appleSpeech, .cohere]
 
     private func environment() async -> DiagnosticsEnvironment {
         let registry = EngineRegistry.shared

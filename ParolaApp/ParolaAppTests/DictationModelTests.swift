@@ -10,6 +10,8 @@ struct DictationModelTests {
     private static let turbo = "openai_whisper-large-v3_turbo"
     private static let v2 = "nvidia_parakeet-tdt-0.6b-v2"
     private static let v3 = "nvidia_parakeet-tdt-0.6b-v3"
+    private static let ultra = "moondream_parakeet-ultra"
+    private static let cohere = "cohere_transcribe-2.0-nano"
 
     private func makeModel(toolbar: String, dictation: String = "") -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-model"))
@@ -62,5 +64,17 @@ struct DictationModelTests {
             model: Self.v2, useStreaming: idle.settings.useStreaming, language: "it", isInstalled: false, whisperFallbackInstalled: true
         )
         #expect(idle.dictationModelWarnings == expected)
+    }
+
+    @Test("a Cohere toolbar dictates on the installed Parakeet, and the pane says why")
+    func cohereToolbarDictatesOnParakeet() {
+        let model = makeModel(toolbar: Self.cohere)
+        model.modelResidency.isInstalled = { [cohere = Self.cohere, ultra = Self.ultra] in [cohere, ultra].contains($0) }
+
+        #expect(model.dictationPrewarmCandidate() == Self.ultra)
+        let warnings = model.dictationModelWarnings
+        #expect(warnings.first == "Cohere Transcribe 2.0 Nano transcribes files only, so dictation uses Parakeet TDT Ultra.")
+        let mentionsStreaming = warnings.contains { $0.contains("doesn't stream") }
+        #expect(!mentionsStreaming)
     }
 }

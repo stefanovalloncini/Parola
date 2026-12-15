@@ -20,14 +20,15 @@ struct ListedCatalogTests {
         return ModelScan(catalog: catalog, installed: catalog.filter(\.isInstalled))
     }
 
-    @Test("the earlier Parakeet is listed only once it is installed")
+    @Test("the earlier Parakeets are listed only once they are installed")
     func earlierParakeetIsHiddenUntilInstalled() {
         let without = scan().listedCatalog.map(\.name)
         #expect(!without.contains(Self.v2))
-        #expect(without.contains(Self.v3))
-        #expect(without.count == ModelCatalog.all.count - 1)
+        #expect(!without.contains(Self.v3))
+        #expect(without.count == ModelCatalog.all.count - 2)
 
         #expect(scan(installed: [Self.v2]).listedCatalog.map(\.name).contains(Self.v2))
+        #expect(scan(installed: [Self.v3]).listedCatalog.map(\.name).contains(Self.v3))
     }
 
     @Test("the listed catalog holds the variants the pickers group")
@@ -70,7 +71,7 @@ struct ListedCatalogTests {
         #expect(hidden(32 << 30).isEmpty)
     }
 
-    @Test("a store with nothing installed does not list the earlier Parakeet")
+    @Test("a store with nothing installed does not list the earlier Parakeets, and offers Ultra")
     func storeListsWithoutTheEarlierParakeet() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-listed-\(UUID().uuidString)")
@@ -81,6 +82,7 @@ struct ListedCatalogTests {
         let listed = store.listedCatalog().map(\.name)
 
         #expect(!listed.contains(Self.v2))
-        #expect(listed.contains(Self.v3))
+        #expect(!listed.contains(Self.v3))
+        #expect(listed.contains("moondream_parakeet-ultra"))
     }
 }

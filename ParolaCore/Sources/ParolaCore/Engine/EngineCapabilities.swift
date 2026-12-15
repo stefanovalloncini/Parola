@@ -9,6 +9,7 @@ public struct EngineID: RawRepresentable, Hashable, Sendable, Codable, CustomStr
     public static let whisperKit = EngineID("whisperkit")
     public static let parakeet = EngineID("parakeet")
     public static let appleSpeech = EngineID("apple-speech")
+    public static let cohere = EngineID("cohere")
     /// An online service the audio is sent to, named per run in ``TranscriptionOptions/cloud``.
     public static let cloud = EngineID("cloud")
 
@@ -17,6 +18,7 @@ public struct EngineID: RawRepresentable, Hashable, Sendable, Codable, CustomStr
         case .whisperKit:  return "WhisperKit"
         case .parakeet:    return "Parakeet"
         case .appleSpeech: return "Apple Speech"
+        case .cohere:      return "Cohere Transcribe"
         case .cloud:       return "Online service"
         default:           return rawValue.capitalized
         }
@@ -82,6 +84,15 @@ public struct EngineCapabilities: Sendable, Hashable {
 
     public static let appleSpeechDefaults = EngineCapabilities(
         supportedLanguages: .all,
+        supportsTranslate: false,
+        supportsInitialPrompt: false,
+        supportsWordTimestamps: true,
+        supportsDiarization: true
+    )
+
+    /// Files only, in the languages its one model speaks; speakers are detected on its word timings afterwards.
+    public static let cohereDefaults = EngineCapabilities(
+        supportedLanguages: .only(CohereLanguages.transcribe2),
         supportsTranslate: false,
         supportsInitialPrompt: false,
         supportsWordTimestamps: true,

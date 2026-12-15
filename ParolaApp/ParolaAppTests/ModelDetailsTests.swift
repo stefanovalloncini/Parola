@@ -85,6 +85,17 @@ struct ModelDetailsTests {
         #expect(summary != "English only")
     }
 
+    @Test("a model fetched at one commit names it in its source")
+    func pinnedSourceNamesItsCommit() {
+        let model = makeModel("details-pinned")
+        model.settings.selectedModel = "cohere_transcribe-2.0-nano"
+
+        let out = lines(model.modelDetailsText())
+
+        #expect(out.contains("Source: FluidInference/cohere-transcribe-2.0-nano-coreml@79acae34"))
+        #expect(out.contains("Engine: Cohere Transcribe"))
+    }
+
     @Test("a model the catalog doesn't know still names itself")
     func unknownModelDetails() {
         let model = makeModel("details-unknown")

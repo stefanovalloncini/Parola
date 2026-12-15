@@ -51,7 +51,7 @@ struct ModelCatalogTests {
 
     @Test("every variant ships either a recognized engine or a non-empty download source")
     func everyVariantWellFormed() {
-        let known: Set<EngineID> = [.whisperKit, .parakeet, .appleSpeech]
+        let known: Set<EngineID> = [.whisperKit, .parakeet, .appleSpeech, .cohere]
         for variant in ModelCatalog.all {
             #expect(variant.displayName.isEmpty == false, "variant \(variant.id) has empty displayName")
             #expect(known.contains(variant.engineID), "variant \(variant.id) uses unknown engine \(variant.engineID)")
@@ -135,7 +135,7 @@ struct ModelCatalogTests {
         #expect(caps?.supportedLanguages.isEnglishOnly == true)
     }
 
-    @Test("Parakeet v3 is the listed Fastest entry and speaks 25 languages including Italian")
+    @Test("Parakeet v3 is a Fastest entry and speaks 25 languages including Italian")
     func parakeetV3IsFastestMultilingual() throws {
         let v3 = try #require(ModelCatalog.variant(id: "nvidia_parakeet-tdt-0.6b-v3"))
         #expect(v3.category == .fastest)
@@ -149,12 +149,14 @@ struct ModelCatalogTests {
         #expect(v3.badges.contains("Multilingual"))
     }
 
-    @Test("Parakeet v2 stays resolvable but is listed only when installed")
+    @Test("Parakeet v2 and v3 stay resolvable but are listed only when installed")
     func parakeetV2HiddenUnlessInstalled() throws {
         #expect(ModelCatalog.variant(id: "nvidia_parakeet-tdt-0.6b-v2") != nil)
+        #expect(ModelCatalog.variant(id: "nvidia_parakeet-tdt-0.6b-v3") != nil)
         let notInstalled = ModelCatalog.listedVariants(isInstalled: { _ in false }).map(\.id)
         #expect(!notInstalled.contains("nvidia_parakeet-tdt-0.6b-v2"))
-        #expect(notInstalled.contains("nvidia_parakeet-tdt-0.6b-v3"))
+        #expect(!notInstalled.contains("nvidia_parakeet-tdt-0.6b-v3"))
+        #expect(notInstalled.contains("moondream_parakeet-ultra"))
         let installed = ModelCatalog.listedVariants(isInstalled: { $0 == "nvidia_parakeet-tdt-0.6b-v2" }).map(\.id)
         #expect(installed.contains("nvidia_parakeet-tdt-0.6b-v2"))
     }
@@ -248,7 +250,7 @@ struct ModelCatalogLookupTests {
         let config = makeConfig(["allowedEngines": ["parakeet"]])
         let groups = ModelCatalog.groupedForPicker(configuration: config, isInstalled: { _ in false })
         let ids = groups.flatMap { $0.1.map(\.id) }
-        #expect(ids == ["nvidia_parakeet-tdt-0.6b-v3"])
+        #expect(ids == ["moondream_parakeet-ultra"])
     }
 
     @Test("only Whisper streams, and an id outside the catalog is a legacy Whisper directory that does")

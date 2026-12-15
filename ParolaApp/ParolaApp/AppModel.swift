@@ -2413,6 +2413,9 @@ final class AppModel {
         case .off:
             return .off
         case .whisperEnglish:
+            if ModelCatalog.readsFilesOnly(id: settings.selectedModel) {
+                return ModelCatalog.staticCapabilities(forID: liveTextModel)?.supportsTranslate == true ? .whisperEnglish : .off
+            }
             // These engines pass so the panel reports they can't translate, instead of the switch doing nothing.
             let reportsRefusal = [.parakeet, .appleSpeech].contains(ModelCatalog.variant(id: settings.selectedModel)?.engineID)
             return selectedModelCapabilities.supportsTranslate || reportsRefusal ? .whisperEnglish : .off

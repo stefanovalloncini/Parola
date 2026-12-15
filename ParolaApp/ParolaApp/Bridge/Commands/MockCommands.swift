@@ -11,7 +11,7 @@ extension ParolaAutomationServer {
                 summary: "Installs a canned transcriber response (segments, partials, progressSeconds, delayMs). Test-mode only.",
                 kind: .mutating,
                 args: [
-                    .init(name: "engineID", kind: .string(enum: ["whisperKit", "parakeet", "appleSpeech", "all"]), required: true, summary: "Engine to mock, or 'all'"),
+                    .init(name: "engineID", kind: .string(enum: ["whisperKit", "parakeet", "appleSpeech", "cohere", "all"]), required: true, summary: "Engine to mock, or 'all'"),
                     .init(name: "response", kind: .object, required: false, summary: "Canned transcript JSON"),
                     .init(name: "failure", kind: .object, required: false, summary: "Canned failure JSON"),
                 ],
@@ -511,6 +511,7 @@ private func parseEngineID(_ raw: String) -> EngineID? {
     case "whisperKit": return .whisperKit
     case "parakeet": return .parakeet
     case "appleSpeech": return .appleSpeech
+    case "cohere": return .cohere
     default: return EngineID(raw)
     }
 }
