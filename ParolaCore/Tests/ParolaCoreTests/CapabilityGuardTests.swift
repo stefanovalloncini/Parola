@@ -158,7 +158,7 @@ struct CapabilityGuardTests {
         } catch let error as ParolaError {
             message = error.description
         }
-        let suggested = try #require(ModelCatalog.variantSupporting(language: "it", preferring: .parakeet))
+        let suggested = try #require(ModelCatalog.variantSupporting(language: "it", preferring: .parakeet, isInstalled: { _ in false }))
         #expect(message.contains("Parakeet TDT 0.6B v2"))
         #expect(message.contains(suggested.displayName))
         // A display name with its own parenthetical (e.g. "Apple Speech (system)") stands in for
@@ -170,15 +170,23 @@ struct CapabilityGuardTests {
 
     @Test("variantSupporting prefers the requested engine, then the recommended model")
     func variantSupportingPrefersSameEngine() throws {
-        #expect(ModelCatalog.variantSupporting(language: "it", preferring: .whisperKit)?.id
+        let nothing: (String) -> Bool = { _ in false }
+        #expect(ModelCatalog.variantSupporting(language: "it", preferring: .whisperKit, isInstalled: nothing)?.id
             == "openai_whisper-large-v3_turbo")
-        #expect(ModelCatalog.variantSupporting(language: "en", preferring: .parakeet)?.id
+        #expect(ModelCatalog.variantSupporting(language: "en", preferring: .parakeet, isInstalled: nothing)?.id
             == "moondream_parakeet-ultra")
-        #expect(ModelCatalog.variantSupporting(language: "it", preferring: .parakeet)?.id
+        #expect(ModelCatalog.variantSupporting(language: "it", preferring: .parakeet, isInstalled: nothing)?.id
             == "moondream_parakeet-ultra")
-        let fallback = try #require(ModelCatalog.variantSupporting(language: "ja", preferring: .parakeet))
+        let fallback = try #require(ModelCatalog.variantSupporting(language: "ja", preferring: .parakeet, isInstalled: nothing))
         #expect(fallback.engineID != .parakeet)
         #expect(fallback.category == .recommended)
+    }
+
+    @Test("a v2 user who also has v3 is offered the v3 on disk, not a download of Ultra")
+    func variantSupportingOffersTheInstalledV3() {
+        let v3 = "nvidia_parakeet-tdt-0.6b-v3"
+        #expect(ModelCatalog.variantSupporting(language: "it", preferring: .parakeet, isInstalled: { $0 == v3 })?.id == v3)
+        #expect(ModelCatalog.variantSupporting(language: "it", preferring: .parakeet, isInstalled: { _ in false })?.id != v3)
     }
 
     @Test("variantSupporting's recommended fallback prefers an installed candidate")

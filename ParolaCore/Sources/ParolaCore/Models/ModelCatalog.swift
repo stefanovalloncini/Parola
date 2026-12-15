@@ -384,10 +384,12 @@ public enum ModelCatalog {
     public static let hiddenUnlessInstalled: Set<String> = [parakeetV2ID, parakeetV3ID]
     #endif
 
-    /// With `memory`, a model this Mac lacks the memory for is left out too, until it is installed.
-    public static func isListed(_ id: String, installed: Bool, memory: UInt64? = nil) -> Bool {
+    /// With `memory`, a model this Mac lacks the memory for is left out too, until it is installed. A managed default is always listed.
+    public static func isListed(
+        _ id: String, installed: Bool, memory: UInt64? = nil, configuration: ManagedConfiguration = .shared
+    ) -> Bool {
         if installed { return true }
-        if hiddenUnlessInstalled.contains(id) { return false }
+        if hiddenUnlessInstalled.contains(id), configuration.defaultModel != id { return false }
         guard let memory, let variant = variant(id: id) else { return true }
         return variant.runs(withMemory: memory)
     }
@@ -399,7 +401,9 @@ public enum ModelCatalog {
         memory: UInt64? = nil,
         added: [ModelVariant] = ModelCatalog.added
     ) -> [ModelVariant] {
-        configuration.filterAllowed(all).filter { isListed($0.id, installed: isInstalled($0.id), memory: memory) }
+        configuration.filterAllowed(all).filter {
+            isListed($0.id, installed: isInstalled($0.id), memory: memory, configuration: configuration)
+        }
             + configuration.filterAllowed(added).filter { isInstalled($0.id) }
     }
 
@@ -411,7 +415,8 @@ public enum ModelCatalog {
     ) -> [ModelVariant] {
         configuration.filterAllowed(all).filter { variant in
             let installed = isInstalled(variant.id)
-            return isListed(variant.id, installed: installed) && !isListed(variant.id, installed: installed, memory: memory)
+            return isListed(variant.id, installed: installed, configuration: configuration)
+                && !isListed(variant.id, installed: installed, memory: memory, configuration: configuration)
         }
     }
 
@@ -433,8 +438,8 @@ public enum ModelCatalog {
     }
 
     /// A model that can handle `language`, to offer when the selected one can't. Prefers a
-    /// drop-in on the same engine, then the recommended model, then anything that fits. An entry
-    /// kept only for those who have it is never offered.
+    /// drop-in on the same engine, an installed one first, then the recommended model, then anything that fits. An entry
+    /// kept only for those who have it is offered only where it is installed.
     public static func variantSupporting(
         language: String,
         preferring engineID: EngineID? = nil,
@@ -442,9 +447,11 @@ public enum ModelCatalog {
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     ) -> ModelVariant? {
         let candidates = configuration.filterAllowed(all).filter {
-            !hiddenUnlessInstalled.contains($0.id) && staticCapabilities(for: $0)?.supportedLanguages.allows(language) == true
+            staticCapabilities(for: $0)?.supportedLanguages.allows(language) == true
+                && (!hiddenUnlessInstalled.contains($0.id) || isInstalled($0.id))
         }
         return candidates.first { $0.engineID == engineID && $0.category == .recommended }
+            ?? candidates.first { $0.engineID == engineID && isInstalled($0.id) }
             ?? candidates.first { $0.engineID == engineID }
             ?? candidates.first { $0.category == .recommended && isInstalled($0.id) }
             ?? candidates.first { $0.category == .recommended }

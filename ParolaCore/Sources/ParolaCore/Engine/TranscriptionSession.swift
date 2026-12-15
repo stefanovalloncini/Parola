@@ -937,8 +937,10 @@ public actor TranscriptionSession {
                 .models, "engine \(engineID) rejected language",
                 [.language: .safe(LanguageToken(language))]
             )
+            let store = modelStore
             throw ParolaError.unsupportedForEngine(Self.languageRejection(
-                language, engineID: engineID, variant: variant, supported: caps.supportedLanguages
+                language, engineID: engineID, variant: variant, supported: caps.supportedLanguages,
+                isInstalled: { store.isInstalled($0) }
             ))
         }
         if options.task == .translate, !caps.supportsTranslate {
@@ -975,7 +977,8 @@ public actor TranscriptionSession {
         _ language: String,
         engineID: EngineID,
         variant: ModelVariant?,
-        supported: SupportedLanguages
+        supported: SupportedLanguages,
+        isInstalled: (String) -> Bool
     ) -> String {
         guard let variant else {
             return "\(engineID.displayName) can't transcribe \"\(language)\"."
@@ -986,7 +989,7 @@ public actor TranscriptionSession {
             message += " only handles \(spoken) and"
         }
         message += " can't transcribe \"\(language)\"."
-        if let alternative = ModelCatalog.variantSupporting(language: language, preferring: engineID) {
+        if let alternative = ModelCatalog.variantSupporting(language: language, preferring: engineID, isInstalled: isInstalled) {
             message += " Pick a multilingual model such as \(named(alternative))."
         }
         return message

@@ -66,6 +66,13 @@ struct CohereUltraCatalogTests {
         #expect(upgraded.contains(Self.ultra))
     }
 
+    @Test("a managed default that names v3 keeps it listed before it is downloaded")
+    func managedDefaultKeepsV3Listed() {
+        let managed = ManagedConfiguration(plistOverride: ["defaultModel": Self.v3])
+        #expect(ModelCatalog.listedVariants(configuration: managed, isInstalled: { _ in false }).map(\.id).contains(Self.v3))
+        #expect(!ModelCatalog.listedVariants(configuration: managed, isInstalled: { _ in false }).map(\.id).contains(Self.v2))
+    }
+
     @Test("Cohere never streams: no take, no dictation, no captions; Ultra streams as v3 does")
     func streamingTable() {
         for purpose in [StreamingPurpose.take, .dictation, .captions] {
