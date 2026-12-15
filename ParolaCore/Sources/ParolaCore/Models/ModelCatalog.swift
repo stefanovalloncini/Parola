@@ -127,7 +127,7 @@ public enum ModelCatalog {
         ModelVariant(
             id: cohereID,
             displayName: "Cohere Transcribe 2.0 Nano",
-            tagline: "Most accurate on noisy audio and meetings",
+            tagline: "Most accurate on distant voices",
             engineID: .cohere,
             sizeBytes: 585_262_001,
             downloadSource: ModelDownloadSource(
