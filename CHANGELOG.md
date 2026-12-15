@@ -54,6 +54,7 @@
 - Once you agree to download a model over a limited connection, Parola doesn't ask again for that model until the app is closed, so a first recording during the download starts without the question.
 
 ### Recording and meetings
+- A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
 - Mute your microphone during a recording from the pill, the Stage, the menu bar item or the Recording menu. The recording goes on and keeps silence where you were muted; in a meeting only your side goes quiet.
 - The recording pill has an Add Marker button beside Pause.

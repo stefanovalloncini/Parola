@@ -39,9 +39,18 @@ public enum CallActivity {
         }
     }
 
-    /// The watched ID that covers `bundleID`: the ID itself or a helper under it, as the taps match, the most specific one if several do.
+    /// Daemons that hold a watched app's call audio in their own process, by the ID of the app they carry it for.
+    static let callDaemons: [String: String] = ["com.apple.avconferenced": "com.apple.FaceTime"]
+
+    /// The watched ID that covers `bundleID`: the ID itself or a helper under it, as the taps match, the most specific one if several do. A call daemon counts as the app it carries.
     public static func watchedID(covering bundleID: String, in watched: Set<String>) -> String? {
-        watched.filter { bundleID == $0 || bundleID.hasPrefix($0 + ".") }.max { $0.count < $1.count }
+        let bundleID = callDaemons[bundleID].flatMap { watched.contains($0) ? $0 : nil } ?? bundleID
+        return watched.filter { bundleID == $0 || bundleID.hasPrefix($0 + ".") }.max { $0.count < $1.count }
+    }
+
+    /// What a tap must match to hear these apps' calls: the apps and the daemons that carry their audio.
+    public static func captureIDs(for apps: Set<String>) -> Set<String> {
+        apps.union(callDaemons.filter { apps.contains($0.value) }.keys)
     }
 
     /// The process's own bundle ID decides first; else the app macOS holds responsible for it, which covers the helpers whose IDs name no app (WebKit's, Firefox's). Parola's own processes belong to no one.

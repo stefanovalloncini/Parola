@@ -224,6 +224,7 @@ struct MeetingDetectorTests {
         #expect(known["com.google.Meet"] == "Google Meet")
         #expect(known["com.tinyspeck.slackmacgap"] == "Slack")
         #expect(known["net.whatsapp.WhatsApp"] == "WhatsApp")
+        #expect(known["com.apple.FaceTime"] == "FaceTime")
         #expect(known["org.whispersystems.signal-desktop"] == "Signal")
         #expect(MeetingDetector.bundleIDs(forAppName: "Telegram").count == 3)
         #expect(Set(known.keys).isDisjoint(with: MeetingDetector.knownBrowsers.keys))

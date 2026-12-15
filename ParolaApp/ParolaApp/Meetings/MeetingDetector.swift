@@ -23,6 +23,7 @@ final class MeetingDetector {
         "com.tdesktop.Telegram": "Telegram",
         "com.tencent.meeting": "Tencent Meeting",
         "com.tencent.tencentmeeting": "VooV Meeting",
+        "com.apple.FaceTime": "FaceTime",
     ]
 
     /// Browsers stay out of `knownMeetingApps`, which sorts and offers meeting apps; a Chrome ID covers Beta, Dev, Canary and the helpers by prefix.

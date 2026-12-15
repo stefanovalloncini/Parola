@@ -32,7 +32,7 @@ extension AppModel {
         } else {
             bundleIDs = MeetingDetector.bundleIDs(forAppName: appName)
         }
-        if settings.meetingCaptureAppOnly { pendingCaptureBundleIDs = bundleIDs }
+        if settings.meetingCaptureAppOnly { pendingCaptureBundleIDs = CallActivity.captureIDs(for: bundleIDs) }
         pendingSourceAppBundleID = installedBundleID(call.map { [$0.bundleID] } ?? bundleIDs)
         pendingCallApp = call?.bundleID
         pendingAutoRecordCall = automatically ? appName : nil

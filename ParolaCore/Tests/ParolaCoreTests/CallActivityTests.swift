@@ -77,6 +77,37 @@ struct CallActivityTests {
         #expect(reading.players == ["us.zoom.xos"])
     }
 
+    @Test("FaceTime's call daemon starts and ends a FaceTime call, and no other system service does")
+    func faceTimeDaemonIsTheFaceTimeCall() {
+        let watched: Set<String> = ["com.apple.FaceTime", "us.zoom.xos"]
+        let faceTime = "com.apple.FaceTime"
+        func read(_ processes: [AudioProcessInfo]) -> CallActivity.Reading {
+            CallActivity.reading(of: processes, watched: watched, ownPID: Self.ownPID, bundleIDOfPID: { _ in nil })
+        }
+        let daemon = AudioProcessInfo(pid: 955, bundleID: "com.apple.avconferenced", runsInput: true, runsOutput: true, responsiblePID: 955)
+        let onCall = read([daemon])
+        #expect(onCall.micHolders == [faceTime])
+        #expect(onCall.players == [faceTime])
+        #expect(onCall.micUsers == [CallActivity.Owner(bundleID: faceTime, isWatched: true)])
+
+        var tracker = CallTracker()
+        let start = ContinuousClock.now
+        #expect(tracker.update(micHolders: onCall.micHolders, players: onCall.players, at: start).isEmpty)
+        #expect(tracker.update(micHolders: onCall.micHolders, players: onCall.players, at: start.advanced(by: .seconds(3))) == [.started(faceTime)])
+        let over = read([])
+        #expect(tracker.update(micHolders: over.micHolders, players: over.players, at: start.advanced(by: .seconds(20))).isEmpty)
+        #expect(tracker.update(micHolders: over.micHolders, players: over.players, at: start.advanced(by: .seconds(80))) == [.ended(faceTime, quiet: true)])
+
+        let nowPlaying = AudioProcessInfo(pid: 956, bundleID: "com.apple.MediaRemoteUIService", runsInput: true, runsOutput: true, responsiblePID: 956)
+        let other = read([nowPlaying])
+        #expect(other.micHolders.isEmpty)
+        #expect(other.micUsers == [CallActivity.Owner(bundleID: "com.apple.MediaRemoteUIService", isWatched: false)])
+
+        #expect(CallActivity.watchedID(covering: "com.apple.avconferenced", in: ["us.zoom.xos"]) == nil)
+        #expect(CallActivity.captureIDs(for: [faceTime]) == [faceTime, "com.apple.avconferenced"])
+        #expect(CallActivity.captureIDs(for: ["us.zoom.xos"]) == ["us.zoom.xos"])
+    }
+
     private let zoom = "us.zoom.xos"
 
     @Test("input and output for 3 s start the call once")
