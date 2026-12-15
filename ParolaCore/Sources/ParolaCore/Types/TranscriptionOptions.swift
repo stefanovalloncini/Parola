@@ -5,7 +5,7 @@ public enum TranscriptionTask: String, Codable, Sendable, CaseIterable {
     case translate
 }
 
-public struct TranscriptionOptions: Sendable {
+public struct TranscriptionOptions: Sendable, Codable {
     public var model: String?
     public var language: String?
     public var task: TranscriptionTask
@@ -89,6 +89,13 @@ public struct TranscriptionOptions: Sendable {
     }
 
     public static let `default` = TranscriptionOptions()
+
+    /// Everything but `cloud`, whose key store never leaves the process that reads it.
+    enum CodingKeys: String, CodingKey {
+        case model, language, task, wordTimestamps, verbose, initialPrompt, diarize, expectedSpeakers
+        case filtersHallucinations, speakerSides, whisperDecoding, mergesSentences, removesLeadingDashes
+        case maximumSegmentLength, audioTrack
+    }
 }
 
 public extension TranscriptionOptions {

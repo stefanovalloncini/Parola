@@ -1999,7 +1999,7 @@ final class AppModel {
 
     // MARK: - Engine
 
-    @ObservationIgnored let session = TranscriptionSession(keepsTracksToPlay: true)
+    @ObservationIgnored let session: TranscriptionSession
     @ObservationIgnored var modelResidency = ModelResidencyCoordinator(streaming: LiveStreamingModelResidency())
     @ObservationIgnored private let store = ModelStore.shared
     @ObservationIgnored let localModels: LocalLanguageModels
@@ -2551,6 +2551,8 @@ final class AppModel {
     init(bootstrap: AppBootstrap) {
         let defaults = bootstrap.defaults
         self.defaults = defaults
+        let engineHelper = EngineHelperLink.forLaunch(bootstrap)
+        self.session = TranscriptionSession(registry: EngineRegistry(host: engineHelper), keepsTracksToPlay: true)
         self.settings = UserSettings(defaults: defaults)
         self.mainSidebar = MainSidebar(defaults: defaults)
         let managed = ManagedConfiguration(storage: defaults)
@@ -2612,7 +2614,9 @@ final class AppModel {
         )
         self.peopleController = PeopleController.make(for: bootstrap, library: library, playback: playback, settings: settings)
         self.calendarMeetings = CalendarMeetings.make(for: bootstrap, settings: settings)
-        self.localModels = LocalLanguageModels.make(store: .shared, residency: modelResidency, memory: physicalMemoryBytes)
+        self.localModels = LocalLanguageModels.make(
+            store: .shared, residency: modelResidency, memory: physicalMemoryBytes, helper: engineHelper
+        )
         self.speakerVoices = SpeakerVoiceRecognition(directory: Self.speakerVoicesDirectory(bootstrap))
         let folders = LibraryFolderStore(libraryURL: library.libraryURL)
         self.folderStore = folders

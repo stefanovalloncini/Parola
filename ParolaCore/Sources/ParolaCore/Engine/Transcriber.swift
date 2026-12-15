@@ -5,7 +5,7 @@ import Foundation
 /// hears a run Whisper wrote in one language for turns in another, `checkingSignOffs` decodes
 /// the windows a closing line came from once more, and `detectingSpeakers` follows the engine
 /// when the run asked for speakers.
-public enum TranscribeStage: Sendable {
+public enum TranscribeStage: String, Sendable, Codable {
     case preparingAudio
     case transcribing
     case checkingSignOffs

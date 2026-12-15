@@ -3,7 +3,7 @@ import Foundation
 
 /// Where a recording holds voice. Decoding spends its time there, so a long silent opening takes little of a run: progress
 /// weighed by it tells how much work is behind and how much is left, where position alone would count an hour of silence in full.
-public struct VoicedProfile: Sendable, Equatable {
+public struct VoicedProfile: Sendable, Equatable, Codable {
     /// Seconds each bucket covers.
     public static let bucketSeconds = 0.5
     /// What a second of silence costs next to a second of voice; the bench decoded a silent hour at about twice a lecture's speed.

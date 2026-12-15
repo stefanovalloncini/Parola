@@ -194,6 +194,10 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           "$SRCROOT/../scripts/build-helpers.sh"
+      - name: Let the helper process load the app's frameworks
+        basedOnDependencyAnalysis: false
+        script: |
+          "$SRCROOT/../scripts/thin-helper.sh"
     dependencies:
       - package: ParolaCore
         product: ParolaCore
@@ -211,6 +215,38 @@ targets:
         embed: true
       - target: ParolaWidgets
         embed: true
+      - target: ParolaHelper
+        embed: true
+
+  ParolaHelper:
+    type: xpc-service
+    platform: macOS
+    sources:
+      - path: ParolaHelper
+    info:
+      path: ParolaHelper/Info.plist
+      properties:
+        CFBundleDisplayName: $(PAROLA_APP_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ParolaVariant: $(PAROLA_VARIANT)
+        XPCService:
+          ServiceType: Application
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.Helper
+        PRODUCT_NAME: ParolaHelper
+        PRODUCT_MODULE_NAME: ParolaHelper
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+      configs:
+        Dev:
+          PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.dev.Helper
+    # Loads the app's frameworks through its run paths; scripts/thin-helper.sh drops the copy Xcode embeds.
+    dependencies:
+      - package: ParolaCore
+        product: ParolaCore
+      - package: ParolaCore
+        product: ParolaLlama
 
   ParolaQuickLook:
     type: app-extension

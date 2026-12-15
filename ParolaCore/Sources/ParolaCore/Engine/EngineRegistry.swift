@@ -1,5 +1,11 @@
 import Foundation
 
+/// Builds the transcribers a registry hands out to run somewhere else, such as the app's helper process; `local` makes
+/// the engine in this process, for when that place can't be reached.
+public protocol TranscriberHost: Sendable {
+    func transcriber(for engineID: EngineID, store: ModelStore, local: @escaping @Sendable () -> any Transcriber) -> any Transcriber
+}
+
 public actor EngineRegistry {
     public static let shared = EngineRegistry()
 
@@ -19,14 +25,17 @@ public actor EngineRegistry {
     private var entries: [EngineID: Entry] = [:]
     private let clock: any Clock<Duration>
     private let mocks: MockTranscriberRegistry
+    /// Nil runs every engine in this process, as the CLI, the MCP server and tests do. A mock always runs here.
+    public nonisolated let host: (any TranscriberHost)?
 
-    public init(clock: any Clock<Duration> = ContinuousClock()) {
-        self.init(clock: clock, mocks: .shared)
+    public init(clock: any Clock<Duration> = ContinuousClock(), host: (any TranscriberHost)? = nil) {
+        self.init(clock: clock, mocks: .shared, host: host)
     }
 
-    init(clock: any Clock<Duration> = ContinuousClock(), mocks: MockTranscriberRegistry) {
+    init(clock: any Clock<Duration> = ContinuousClock(), mocks: MockTranscriberRegistry, host: (any TranscriberHost)? = nil) {
         self.clock = clock
         self.mocks = mocks
+        self.host = host
     }
 
     public func register(
@@ -64,7 +73,9 @@ public actor EngineRegistry {
         guard let entry = entries[engineID] else {
             throw ParolaError.engineNotRegistered(engineID.rawValue)
         }
-        return entry.factory(store)
+        guard let host else { return entry.factory(store) }
+        let factory = entry.factory
+        return host.transcriber(for: engineID, store: store) { factory(store) }
     }
 
     public func capabilities(for engineID: EngineID) -> EngineCapabilities? {

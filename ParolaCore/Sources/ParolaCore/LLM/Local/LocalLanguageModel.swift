@@ -2,7 +2,7 @@ import Foundation
 
 /// A language model Parola downloads and runs on this Mac, pinned to one file at one revision of its repository.
 public struct LocalLanguageModel: Sendable, Hashable, Identifiable {
-    public struct Sampling: Sendable, Hashable {
+    public struct Sampling: Sendable, Hashable, Codable {
         public let temperature: Float
         public let topP: Float
         public let topK: Int32
@@ -59,8 +59,8 @@ public struct LocalLanguageModel: Sendable, Hashable, Identifiable {
 }
 
 /// A prompt as the model reads it. Its own markers stay apart from the text, so a transcript that quotes one is read as text.
-public struct LocalPrompt: Sendable, Equatable {
-    public enum Part: Sendable, Equatable {
+public struct LocalPrompt: Sendable, Equatable, Codable {
+    public enum Part: Sendable, Equatable, Codable {
         case control(String)
         case text(String)
     }

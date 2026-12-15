@@ -46,6 +46,13 @@ enum FailureText {
         case let error as CardMetadataService.Failure: return cardMetadata(error, bundle: bundle)
         case let error as MicrophoneUnavailable: return reason(error.problem.text, bundle: bundle)
         case let error as StreamingCaptureFailed: return reason(error.text, bundle: bundle)
+        #if os(macOS)
+        case let error as EngineHelperError:
+            switch error {
+            case .transcriptionStopped: return String(localized: "Transcription stopped unexpectedly. Try again.", bundle: bundle)
+            case .languageModelStopped: return String(localized: "The model stopped unexpectedly. Try again.", bundle: bundle)
+            }
+        #endif
         case let error as ConversationTrackFailure:
             let cause = message(for: error.underlying, bundle: bundle)
             return String(

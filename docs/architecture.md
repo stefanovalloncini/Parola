@@ -24,7 +24,7 @@ WhisperKit (with SpeakerKit) and FluidAudio are pinned to exact versions. The ot
 
 The Mac app also depends on Sparkle, which installs updates and so is pinned to an exact version in `ParolaApp/project.yml` (`exactVersion`). A build never picks up a newer release by itself: to move it, change that version and run `xcodegen generate` in `ParolaApp/`.
 
-`Sources/ParolaCore/` is split by area: `Engine/`, `Transcription/`, `Models/`, `Audio/`, `Library/`, `Transcript/`, `Export/`, `LLM/`, `Translation/`, `Conversation/`, `Delivery/`, `ReadAloud/`, `People/`, `Vocabulary/`, `LinkTools/`, `Intents/`, `Diagnostics/`, `Project/` and `Types/`.
+`Sources/ParolaCore/` is split by area: `Engine/`, `Transcription/`, `Models/`, `Audio/`, `Library/`, `Transcript/`, `Export/`, `LLM/`, `Translation/`, `Conversation/`, `Delivery/`, `ReadAloud/`, `People/`, `Vocabulary/`, `LinkTools/`, `Intents/`, `Diagnostics/`, `Project/`, `Helper/` and `Types/`.
 
 ### Engines
 
@@ -39,6 +39,8 @@ The Mac app also depends on Sparkle, which installs updates and so is pinned to 
 
 Each registration carries an `EngineCapabilities` value (languages, translation, prompt, word timings, speaker labels) and a downloader. Callers ask the registry for a `Transcriber` by `EngineID`. When a mock is installed in `MockTranscriberRegistry`, the registry hands that back instead, which is how tests and test-mode launches run without models.
 
+A registry made with a `TranscriberHost` hands out transcribers that run somewhere else. The Mac app's file session uses `EngineHelperLink` (`Helper/`), which runs the engine in the `ParolaHelper` XPC service and streams its progress back; the app's downloaded language model goes the same way through `HelperModelEngine`. The helper exits a minute after its last job, and a crash in it fails only the job it held. The CLI, the MCP server, dictation, live captions, a test-mode launch and the test host use registries without a host, so their engines run in their own process.
+
 ### Platforms
 
 The package declares macOS 14 and iOS 17 as its minimums and puts newer APIs behind `#available`. A few files have `#if os(iOS)` branches, which the iPhone and iPad app builds; keep them compiling when you change the code around them. `scripts/check.sh --ios` builds the package and the app for iOS.
@@ -49,6 +51,7 @@ The package declares macOS 14 and iOS 17 as its minimums and puts newer APIs beh
 
 - `ParolaApp`, the app itself (product name Parola), for macOS 26 on arm64, with `SWIFT_STRICT_CONCURRENCY: complete`.
 - `ParolaQuickLook`, the Quick Look extension that previews `.parola` documents.
+- `ParolaHelper`, an XPC service in `Contents/XPCServices` that runs file transcription and the downloaded language model, so their memory goes back to the system after a job and a crash in them leaves the app running. `main.swift` hands the connection to `EngineHelperListener` in the core.
 - `ParolaWidgets`, the desktop widgets. The app writes a snapshot for them (`DesktopWidgetSnapshot` in the core) into the App Group container `<Team ID>.app.parola.shared`. A build signed to run locally has no Team ID, so neither side opens the container and the widgets only offer to open Parola.
 - `ParolaAppTests`, the app's tests, hosted inside `Parola.app`.
 

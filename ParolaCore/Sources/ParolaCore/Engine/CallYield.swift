@@ -38,6 +38,12 @@ public final class CallYield: Sendable {
         change { $0.callActive = active }
     }
 
+    /// Counts runs another process decodes, `delta` at a time as they start and end, since only the front end hears calls.
+    public func countRuns(_ delta: Int) {
+        guard delta != 0 else { return }
+        change { $0.runs += delta }
+    }
+
     /// Counts a run that yields for as long as `body` runs, so the front end listens for calls only then.
     nonisolated(nonsending) public func during<R>(_ body: () async throws -> R) async rethrows -> R {
         change { $0.runs += 1 }

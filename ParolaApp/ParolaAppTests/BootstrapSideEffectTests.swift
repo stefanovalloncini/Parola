@@ -8,9 +8,9 @@ import ParolaTestSupport
 @Suite("Bootstrap side-effect sets + launch flag parsing")
 struct BootstrapSideEffectTests {
 
-    @Test(".all contains all 28 cases")
-    func allHasTwentyEightCases() {
-        #expect(BootstrapSideEffect.all.count == 28)
+    @Test(".all contains all 29 cases")
+    func allHasTwentyNineCases() {
+        #expect(BootstrapSideEffect.all.count == 29)
         let expected: Set<BootstrapSideEffect> = [
             .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
             .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .takeHotkeys,
@@ -18,8 +18,30 @@ struct BootstrapSideEffectTests {
             .libraryPurgeOnLaunch, .dictationHistorySweep, .refreshYtDlp, .liveCaptionsTranslateRestore,
             .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
             .capturePermissionChecks, .readAloudSystem, .spotlight, .callYield, .microphonePreview, .desktopWidgets,
+            .engineHelper,
         ]
         #expect(BootstrapSideEffect.all == expected)
+    }
+
+    @Test("only a normal launch of the app runs engines in the helper; a sandbox, the test host, the CLI and MCP run them in-process")
+    func onlyANormalLaunchStartsTheHelper() throws {
+        let suite = "parola-helper-choice-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let normal = AppBootstrap(mode: .normal, defaultsOverride: defaults, sideEffects: BootstrapSideEffect.all, filePicker: TestFilePicker())
+        let sandbox = try #require(AppBootstrap.test(from: ["Parola", "--test-mode"]))
+        let host = try #require(AppBootstrap.testHost(environment: ["XCTestConfigurationFilePath": ""]))
+        let testModeWithEverything = AppBootstrap(mode: .test, sideEffects: BootstrapSideEffect.all, filePicker: TestFilePicker())
+
+        #expect(EngineHelperLink.forLaunch(normal, environment: [:]) != nil)
+        #expect(EngineHelperLink.forLaunch(normal) == nil)
+        for bootstrap in [sandbox, host, testModeWithEverything] {
+            #expect(EngineHelperLink.forLaunch(bootstrap, environment: [:]) == nil)
+        }
+        defaults.set(true, forKey: EngineHelperLink.inAppDefaultsKey)
+        #expect(EngineHelperLink.forLaunch(normal, environment: [:]) == nil)
+        #expect(EngineRegistry.shared.host == nil)
+        #expect(EngineRegistry().host == nil)
     }
 
     @Test(".testing is exactly {.automationBridge}")

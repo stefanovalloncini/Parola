@@ -2,7 +2,7 @@ import Foundation
 
 /// Why a folder can't run as a model the person added. The description is the English the CLI prints; the app words
 /// each case itself.
-public enum AddedModelProblem: Error, LocalizedError, CustomStringConvertible, Sendable, Hashable {
+public enum AddedModelProblem: Error, LocalizedError, CustomStringConvertible, Sendable, Hashable, Codable {
     case notAFolder
     /// One of the three compiled Whisper bundles is missing, named with its extension.
     case missingBundle(String)

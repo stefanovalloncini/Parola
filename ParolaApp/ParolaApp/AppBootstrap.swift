@@ -189,3 +189,17 @@ struct AppBootstrap: @unchecked Sendable {
         return out
     }
 }
+
+extension EngineHelperLink {
+    /// The helper process a launch runs file transcription and the downloaded model in. A sandbox, the test host and a Mac
+    /// with `parola.enginesInApp` set run them in the app.
+    static func forLaunch(
+        _ bootstrap: AppBootstrap,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> EngineHelperLink? {
+        guard bootstrap.mode == .normal, bootstrap.sideEffects.contains(.engineHelper), !TestHostSandbox.isTestHost(environment),
+              !bootstrap.defaults.bool(forKey: EngineHelperLink.inAppDefaultsKey)
+        else { return nil }
+        return .bundled()
+    }
+}

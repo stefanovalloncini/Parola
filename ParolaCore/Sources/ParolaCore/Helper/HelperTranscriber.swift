@@ -1,0 +1,122 @@
+import Foundation
+import os
+
+/// An engine that runs in the helper process, answering the same calls as the engine would in the app. It runs the engine
+/// in the app instead when no helper can start.
+final class HelperTranscriber: Transcriber {
+    static var engineID: EngineID { EngineID("helper") }
+    static var capabilities: EngineCapabilities {
+        EngineCapabilities(
+            supportedLanguages: .all,
+            supportsTranslate: true,
+            supportsInitialPrompt: true,
+            supportsWordTimestamps: true,
+            supportsDiarization: true
+        )
+    }
+
+    private struct State {
+        var local: (any Transcriber)?
+        var wanted: String?
+        var loaded: (model: String, channel: Int)?
+    }
+
+    private let engine: EngineID
+    private let store: ModelStore
+    private let link: EngineHelperLink
+    private let owner: Int
+    private let makeLocal: @Sendable () -> any Transcriber
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    init(engine: EngineID, store: ModelStore, link: EngineHelperLink, local: @escaping @Sendable () -> any Transcriber) {
+        self.engine = engine
+        self.store = store
+        self.link = link
+        self.owner = link.newOwner()
+        self.makeLocal = local
+    }
+
+    deinit {
+        link.release(owner)
+    }
+
+    func load(model: String) async throws {
+        state.withLock { $0.wanted = model }
+        if let local = localWhenUnavailable() { return try await local.load(model: model) }
+        do {
+            let outcome = try await link.run(.loadSpeechModel(owner: owner, engine: engine, model: model, models: store.directory))
+            state.withLock { $0.loaded = (model, outcome.channel) }
+        } catch is HelperUnavailable {
+            try await useLocal().load(model: model)
+        } catch is HelperStopped {
+            throw EngineHelperError.transcriptionStopped
+        }
+    }
+
+    func transcribe(url: URL, options: TranscriptionOptions, handlers: TranscribeHandlers) async throws -> Transcript {
+        guard let model = state.withLock({ $0.wanted }) else { throw ParolaError.transcriptionFailed(FixedFailureText.engineModelNotLoaded) }
+        if let local = localWhenUnavailable() { return try await local.transcribe(url: url, options: options, handlers: handlers) }
+        let work = HelperWork.transcribe(owner: owner, engine: engine, model: model, models: store.directory, file: url, options: options)
+        do {
+            let outcome = try await link.run(work) { Self.deliver($0, to: handlers) }
+            state.withLock { $0.loaded = (model, outcome.channel) }
+            guard let transcript = outcome.transcript else { throw ParolaError.transcriptionFailed(FixedFailureText.noResults) }
+            return transcript
+        } catch is HelperUnavailable {
+            let local = useLocal()
+            try await local.load(model: model)
+            return try await local.transcribe(url: url, options: options, handlers: handlers)
+        } catch is HelperStopped {
+            throw EngineHelperError.transcriptionStopped
+        }
+    }
+
+    func unload() async {
+        let (local, loaded) = state.withLock { state in
+            defer { state.loaded = nil }
+            return (state.local, state.loaded)
+        }
+        if let local { return await local.unload() }
+        guard loaded != nil else { return }
+        _ = try? await link.runIfRunning(.unloadSpeechModel(owner: owner))
+    }
+
+    func loadedModelName() async -> String? {
+        let (local, loaded) = state.withLock { ($0.local, $0.loaded) }
+        if let local { return await local.loadedModelName() }
+        guard let loaded, link.isRunning(loaded.channel) else { return nil }
+        return loaded.model
+    }
+
+    func cancelInFlight() async {
+        if let local = state.withLock({ $0.local }) { return await local.cancelInFlight() }
+        link.cancelJobs(of: owner)
+    }
+
+    private func localWhenUnavailable() -> (any Transcriber)? {
+        if let local = state.withLock({ $0.local }) { return local }
+        return link.isUnavailable ? useLocal() : nil
+    }
+
+    private func useLocal() -> any Transcriber {
+        let made = makeLocal()
+        return state.withLock { state in
+            if let local = state.local { return local }
+            state.local = made
+            state.loaded = nil
+            return made
+        }
+    }
+
+    private static func deliver(_ progress: HelperProgress, to handlers: TranscribeHandlers) {
+        switch progress {
+        case .partial(let text): handlers.onPartial?(text)
+        case .progress(let seconds): handlers.onProgress?(seconds)
+        case .stage(let stage): handlers.onStage?(stage)
+        case .preparing(let fraction): handlers.onPreparing?(fraction)
+        case .workProfile(let profile): handlers.onWorkProfile?(profile)
+        case .windowEnergies(let energies): handlers.onWindowEnergies?(energies)
+        case .text: break
+        }
+    }
+}

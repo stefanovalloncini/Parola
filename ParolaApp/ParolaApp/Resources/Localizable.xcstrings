@@ -62673,6 +62673,64 @@
         }
       }
     },
+    "Transcription stopped unexpectedly. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Transkription wurde unerwartet beendet. Erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcripción se ha detenido de forma inesperada. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcription s'est arrêtée de façon inattendue. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione si è interrotta inaspettatamente. Riprova."
+          }
+        }
+      }
+    },
+    "The model stopped unexpectedly. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell wurde unerwartet beendet. Erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El modelo se ha detenido de forma inesperada. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle s'est arrêté de façon inattendue. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il modello si è interrotto inaspettatamente. Riprova."
+          }
+        }
+      }
+    },
     "The file is copy-protected.": {
       "extractionState": "manual",
       "localizations": {

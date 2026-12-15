@@ -18,7 +18,7 @@ public protocol LocalModelSession: AnyObject {
     ) throws
 }
 
-public enum LocalModelError: Error, LocalizedError, Equatable, Sendable {
+public enum LocalModelError: Error, LocalizedError, Equatable, Sendable, Codable {
     case notDownloaded(model: String)
     case loadFailed(model: String)
     case promptTooLong(tokens: Int, limit: Int)

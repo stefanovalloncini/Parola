@@ -34,8 +34,17 @@ final class LocalLanguageModels {
         }
     }
 
-    static func make(store: ModelStore, residency: ModelResidencyCoordinator, memory: UInt64) -> LocalLanguageModels {
-        LocalLanguageModels(store: store, engine: LlamaEngine(), residency: residency, memory: memory)
+    /// With `helper`, the model loads and answers in the helper process, and the runner lets go of it when that process ends.
+    static func make(store: ModelStore, residency: ModelResidencyCoordinator, memory: UInt64, helper: EngineHelperLink?) -> LocalLanguageModels {
+        guard let helper else {
+            return LocalLanguageModels(store: store, engine: LlamaEngine(), residency: residency, memory: memory)
+        }
+        let models = LocalLanguageModels(
+            store: store, engine: HelperModelEngine(link: helper, local: LlamaEngine()), residency: residency, memory: memory
+        )
+        let runner = models.runner
+        helper.onHelperEnded { Task { await runner.unload() } }
+        return models
     }
 
     /// The models this Mac has the memory for, and any it already holds.

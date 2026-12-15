@@ -38,13 +38,15 @@ enum BootstrapSideEffect: Sendable, Hashable {
     case microphonePreview
     /// The desktop widgets' snapshot, which a sandbox or a test never writes, so the widgets keep showing the real library.
     case desktopWidgets
+    /// File transcription and the downloaded language model in the bundled helper process; a sandbox or a test runs them in the app.
+    case engineHelper
 
     static let all: Set<BootstrapSideEffect> = [
         .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
         .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .takeHotkeys, .notifications,
         .systemSleep, .libraryPurgeOnLaunch, .dictationHistorySweep, .refreshYtDlp, .liveCaptionsTranslateRestore,
         .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
-        .capturePermissionChecks, .readAloudSystem, .spotlight, .callYield, .microphonePreview, .desktopWidgets
+        .capturePermissionChecks, .readAloudSystem, .spotlight, .callYield, .microphonePreview, .desktopWidgets, .engineHelper,
     ]
 
     static let testing: Set<BootstrapSideEffect> = [.automationBridge]
