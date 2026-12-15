@@ -36,18 +36,43 @@ public enum LocalModelError: Error, LocalizedError, Equatable, Sendable {
     }
 }
 
-/// Keeps at most one model loaded: it loads on first use, and goes after a few idle minutes or when macOS warns of memory
-/// pressure. Generations run one at a time on the runner's own thread, so a long one never holds a thread of the shared pool.
+/// Keeps at most one model loaded: it loads on first use and goes after a few idle minutes, or soon after the job in
+/// hand when macOS warns of memory pressure. Generations run one at a time on the runner's own thread, so a long one
+/// never holds a thread of the shared pool.
 public actor LocalModelRunner {
     public static let idleTimeout: Duration = .seconds(300)
+    /// After a pressure warning, the gap that ends a job: the calls of one summary follow each other within it.
+    public static let pressureGrace: Duration = .seconds(15)
+
+    /// What the runner is doing, for a view to show; `serial` orders reports that reach it out of order.
+    public struct Activity: Sendable, Equatable {
+        public var loaded: String?
+        public var running = false
+        public var waiting = 0
+        public var serial = 0
+
+        public init() {}
+    }
+
+    private enum Stop {
+        case none, interrupted, terminated
+    }
+
+    private struct Shared {
+        var activity = Activity()
+        var stop = Stop.none
+        var report: (@Sendable (Activity) -> Void)?
+    }
 
     private let engine: any LocalModelEngine
     private let executor = DispatchSerialQueue(label: "app.parola.local-model", qos: .userInitiated)
     private let idleTimeout: Duration
     private let clock: any Clock<Duration>
     private let watchesMemoryPressure: Bool
-    private var loaded: (id: String, session: any LocalModelSession)?
+    private nonisolated let shared = OSAllocatedUnfairLock(initialState: Shared())
+    private var session: (any LocalModelSession)?
     private var idle = IdleUnloadTimer()
+    private var unloadsSoon = false
     private var pressureSource: (any DispatchSourceMemoryPressure)?
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor {
@@ -70,56 +95,114 @@ public actor LocalModelRunner {
         pressureSource?.cancel()
     }
 
-    public func isLoaded(_ model: LocalLanguageModel) -> Bool {
-        loaded?.id == model.id
+    public nonisolated func isLoaded(_ model: LocalLanguageModel) -> Bool {
+        shared.withLock { $0.activity.loaded == model.id }
     }
 
-    /// Runs one generation, loading `model` from `file` first when it isn't loaded. Synchronous inside the actor, so a
-    /// second caller waits its turn; a cancelled caller stops at its next token and leaves the model loaded for the next.
-    public func generate(
+    public nonisolated var activity: Activity {
+        shared.withLock { $0.activity }
+    }
+
+    /// Hands every change of ``Activity`` to `report`, from the runner's thread.
+    public nonisolated func reportActivity(to report: @escaping @Sendable (Activity) -> Void) {
+        let now = shared.withLock { state in
+            state.report = report
+            return state.activity
+        }
+        report(now)
+    }
+
+    /// Stops the generation in flight at its next token, and those already queued; the model stays until ``unload()``.
+    public nonisolated func interrupt() {
+        shared.withLock { if $0.stop == .none { $0.stop = .interrupted } }
+    }
+
+    /// For a quit: stops the generation in flight and refuses every later one. Await ``unload()`` to free the model.
+    public nonisolated func terminate() {
+        shared.withLock { $0.stop = .terminated }
+    }
+
+    /// Runs one generation, loading `model` from `file` first when it isn't loaded. A cancelled or interrupted caller
+    /// stops at its next token, and a call queued behind a long one waits its turn.
+    public nonisolated func generate(
         _ prompt: LocalPrompt,
         model: LocalLanguageModel,
         file: URL,
-        emit: @Sendable (String) -> Void
-    ) throws {
-        try Task.checkCancellation()
-        idle.disarm()
-        defer { scheduleIdleUnload() }
-        let session = try session(for: model, at: file)
-        try session.generate(
-            prompt,
-            maxTokens: model.maxAnswerTokens,
-            sampling: model.sampling,
-            shouldStop: { Task.isCancelled },
-            emit: emit
-        )
-        try Task.checkCancellation()
+        emit: @escaping @Sendable (String) -> Void
+    ) async throws {
+        change { $0.activity.waiting += 1 }
+        try await run(prompt, model: model, file: file, emit: emit)
     }
 
     public func unload() {
         idle.disarm()
-        guard loaded != nil else { return }
-        loaded = nil
-        ParolaLog.info(.ai, "local language model unloaded")
+        unloadsSoon = false
+        shared.withLock { if $0.stop == .interrupted { $0.stop = .none } }
+        dropSession()
+    }
+
+    /// Frees the model, then runs `work` before any other call can load it again: for deleting its file.
+    public func unload<T: Sendable>(then work: @Sendable () throws -> T) rethrows -> T {
+        unload()
+        return try work()
+    }
+
+    /// Synchronous inside the actor, so nothing else runs on the model until it returns.
+    private func run(_ prompt: LocalPrompt, model: LocalLanguageModel, file: URL, emit: @Sendable (String) -> Void) throws {
+        change {
+            $0.activity.waiting -= 1
+            $0.activity.running = true
+        }
+        defer { change { $0.activity.running = false } }
+        try checkStop()
+        idle.disarm()
+        defer { scheduleIdleUnload() }
+        let session = try session(for: model, at: file)
+        do {
+            try session.generate(
+                prompt,
+                maxTokens: model.maxAnswerTokens,
+                sampling: model.sampling,
+                shouldStop: { [shared] in Task.isCancelled || shared.withLock { $0.stop != .none } },
+                emit: emit
+            )
+        } catch let error as LocalModelError {
+            if case .generationFailed = error { dropSession() }
+            throw error
+        }
+        try checkStop()
+    }
+
+    private func checkStop() throws {
+        try Task.checkCancellation()
+        if shared.withLock({ $0.stop != .none }) { throw CancellationError() }
     }
 
     private func session(for model: LocalLanguageModel, at file: URL) throws -> any LocalModelSession {
-        if let loaded, loaded.id == model.id { return loaded.session }
-        loaded = nil
+        if let session, shared.withLock({ $0.activity.loaded == model.id }) { return session }
+        dropSession()
         guard FileManager.default.fileExists(atPath: file.path) else {
             throw LocalModelError.notDownloaded(model: model.displayName)
         }
         let started = ContinuousClock.now
-        let session = try engine.load(model, from: file)
-        loaded = (model.id, session)
+        let loaded = try engine.load(model, from: file)
+        session = loaded
+        change { $0.activity.loaded = model.id }
         ParolaLog.info(.ai, "local language model loaded", [.elapsed: .duration(started.duration(to: .now))])
         watchMemoryPressure()
-        return session
+        return loaded
+    }
+
+    private func dropSession() {
+        guard session != nil else { return }
+        session = nil
+        change { $0.activity.loaded = nil }
+        ParolaLog.info(.ai, "local language model unloaded")
     }
 
     private func scheduleIdleUnload() {
-        guard loaded != nil else { return }
-        idle.arm(after: idleTimeout, clock: clock) { [weak self] epoch in
+        guard session != nil else { return }
+        idle.arm(after: unloadsSoon ? Self.pressureGrace : idleTimeout, clock: clock) { [weak self] epoch in
             await self?.unloadIfIdle(epoch)
         }
     }
@@ -129,14 +212,30 @@ public actor LocalModelRunner {
         unload()
     }
 
+    /// Runs after the call in hand, so a job's next call keeps the model; the model goes once the job is over.
+    private func memoryPressureWarned() {
+        guard session != nil else { return }
+        unloadsSoon = true
+        scheduleIdleUnload()
+    }
+
     private func watchMemoryPressure() {
         guard watchesMemoryPressure, pressureSource == nil else { return }
         let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .global())
         source.setEventHandler { [weak self] in
-            Task { await self?.unload() }
+            Task { await self?.memoryPressureWarned() }
         }
         source.activate()
         pressureSource = source
+    }
+
+    private nonisolated func change(_ edit: @Sendable (inout Shared) -> Void) {
+        let (activity, report) = shared.withLock { state -> (Activity, (@Sendable (Activity) -> Void)?) in
+            edit(&state)
+            state.activity.serial += 1
+            return (state.activity, state.report)
+        }
+        report?(activity)
     }
 }
 
@@ -187,7 +286,7 @@ public struct LocalChatModel: LanguageModel {
         guard history.last?.role == .user else {
             throw LanguageModelFactory.Failure.notAvailable(FixedFailureText.historyMustEndWithUserTurn)
         }
-        if !(await runner.isLoaded(model)) {
+        if !runner.isLoaded(model) {
             try await waitForRoom()
         }
         try await runner.generate(model.prompt(instructions: instructions, history: history), model: model, file: file, emit: emit)

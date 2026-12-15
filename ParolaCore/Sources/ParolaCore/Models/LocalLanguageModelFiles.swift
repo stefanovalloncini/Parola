@@ -18,7 +18,7 @@ extension ModelStore {
             && FileManager.default.fileExists(atPath: languageModelFile(for: model).path)
     }
 
-    /// Downloads the model through the same policy, room and keep-awake checks as a speech model; an interrupted one resumes.
+    /// Downloads the model through the same policy, room and keep-awake checks as a speech model; an interrupted download starts over.
     public func download(
         _ model: LocalLanguageModel,
         urlSession: URLSession = .shared,

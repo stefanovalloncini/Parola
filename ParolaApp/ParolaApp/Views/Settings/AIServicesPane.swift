@@ -328,7 +328,7 @@ private struct LocalModelRow: View {
 
     private var status: String {
         if case .failed(let message)? = models.downloads[local.id] { return message }
-        guard models.isInstalled(local.id) else {
+        guard models.isInstalled(local.id) || models.deleting.contains(local.id) else {
             return String(localized: "Answers on this Mac, nothing leaves it. \(AppFormat.byteSize(local.sizeBytes)) to download.")
         }
         return String(localized: "Downloaded. Answers on this Mac, nothing leaves it.")
@@ -351,6 +351,13 @@ private struct LocalModelRow: View {
                 .help("Cancel this download")
                 .accessibilityLabel("Cancel download of \(local.displayName)")
                 .axLeaf("AIServices.Local.\(slug).CancelDownload")
+            }
+        } else if models.deleting.contains(local.id) {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("Deleting…")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
             }
         } else if models.isInstalled(local.id) {
             Button(role: .destructive) { models.delete(local) } label: {

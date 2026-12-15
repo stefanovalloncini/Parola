@@ -309,6 +309,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model?.meetingNotifier?.withdraw()
         model?.finishedNotifier?.withdraw()
         model?.readAloud.terminate()
+        model?.localModels.terminate()
         desktopWidgets.finishForQuit()
         let diagnostics = DiagnosticsInstaller.current
         diagnostics?.stopPeriodicFlush()

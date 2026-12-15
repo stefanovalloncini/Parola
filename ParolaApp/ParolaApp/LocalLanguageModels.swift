@@ -14,6 +14,8 @@ final class LocalLanguageModels {
 
     private(set) var installed: Set<String>
     private(set) var downloads: [String: Download] = [:]
+    private(set) var deleting: Set<String> = []
+    private(set) var activity = LocalModelRunner.Activity()
 
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private let store: ModelStore
@@ -27,6 +29,9 @@ final class LocalLanguageModels {
         self.residency = residency
         self.memory = memory
         self.installed = Set(LocalLanguageModel.all.filter { store.isInstalled($0) }.map(\.id))
+        runner.reportActivity { [weak self] activity in
+            Task { @MainActor [weak self] in self?.show(activity) }
+        }
     }
 
     static func make(store: ModelStore, residency: ModelResidencyCoordinator, memory: UInt64) -> LocalLanguageModels {
@@ -46,11 +51,44 @@ final class LocalLanguageModels {
         installed.contains(id)
     }
 
+    /// Whether the model is in memory now, so a call on it starts without a load.
+    func isLoaded(_ id: String) -> Bool {
+        LocalLanguageModel.model(id: id).map(runner.isLoaded) ?? false
+    }
+
+    /// Whether a call on `choice` would wait behind another task's generation.
+    func isBusy(for choice: LanguageModelProviderChoice) -> Bool {
+        guard case .localModel = choice else { return false }
+        return activity.running && activity.waiting > 0
+    }
+
+    /// For a quit: stops a generation in flight and frees the model before the process exits, since ggml's Metal
+    /// teardown at exit aborts on buffers still held. Blocks the main thread for a few seconds at most.
+    func terminate() {
+        runner.terminate()
+        let now = runner.activity
+        guard now.loaded != nil || now.running || now.waiting > 0 else { return }
+        let runner = runner
+        let freed = DispatchSemaphore(value: 0)
+        Task.detached {
+            await runner.unload()
+            freed.signal()
+        }
+        if freed.wait(timeout: .now() + 3) == .timedOut {
+            ParolaLog.error(.ai, "the local language model was still running when Parola quit")
+        }
+    }
+
+    private func show(_ next: LocalModelRunner.Activity) {
+        guard next.serial > activity.serial else { return }
+        activity = next
+    }
+
     // MARK: - Download
 
     @discardableResult
     func download(_ model: LocalLanguageModel) -> Task<Void, Never>? {
-        guard tasks[model.id] == nil, !installed.contains(model.id) else { return nil }
+        guard tasks[model.id] == nil, !installed.contains(model.id), !deleting.contains(model.id) else { return nil }
         downloads[model.id] = .running(progress: 0)
         let store = store
         let progress = progressHandler(for: model.id)
@@ -74,20 +112,24 @@ final class LocalLanguageModels {
         tasks[model.id]?.cancel()
     }
 
-    /// Unloads the model first, so nothing reads the file while it goes.
+    /// Stops a generation in flight, then frees the model and removes its file before anything can load it again.
     @discardableResult
-    func delete(_ model: LocalLanguageModel) -> Task<Void, Never> {
+    func delete(_ model: LocalLanguageModel) -> Task<Void, Never>? {
+        guard !deleting.contains(model.id) else { return nil }
+        deleting.insert(model.id)
+        installed.remove(model.id)
+        runner.interrupt()
         let runner = runner
         let store = store
         return Task { [weak self] in
-            await runner.unload()
             let failure: String?
             do {
-                try store.delete(model)
+                try await runner.unload { try store.delete(model) }
                 failure = nil
             } catch {
                 failure = FailureText.message(for: error)
             }
+            self?.deleting.remove(model.id)
             self?.finish(model, failure: failure)
         }
     }

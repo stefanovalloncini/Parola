@@ -59,6 +59,6 @@ struct LocalModelRunnerTests {
 
         #expect(try await model.respond(to: "hello") == "done")
         #expect(loads.withLock { $0 } == 1)
-        #expect(await runner.isLoaded(.qwen3_5_4B))
+        #expect(runner.isLoaded(.qwen3_5_4B))
     }
 }
