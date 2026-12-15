@@ -21,7 +21,7 @@ public enum SmartChapters {
         model: any LanguageModel,
         budget: TokenBudget
     ) async throws -> [Chapter] {
-        let language = TranscriptLanguageName.knownCode(transcript.language).map { " Write the titles in \(TranscriptLanguageName.english($0))." } ?? ""
+        let language = TextLanguageGuess.dominantLanguage(of: transcript.segments).map { " Write the titles in \(TranscriptLanguageName.english($0))." } ?? ""
         return try await markers(
             for: transcript, model: model, budget: budget, wholeCount: "between 4 and 10", ask: { smartChaptersAsk($0) + language }
         ).chapters

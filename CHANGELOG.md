@@ -24,7 +24,7 @@
 - Catch Me Up, a sparkle in the live transcript panel and an item in the Stage's Live transcript menu, sums up a meeting still being recorded in a few bullet points. It answers on the same model as Ask Library.
 - Two new MCP tools: `parola_read_entry` reads a whole transcript with its times and speakers, and `parola_ask_library` answers a question across your recordings with the on-device model, citing the recording and moment behind each claim.
 - When someone in a transcript says "Hi, I'm Steve", or asks "Maria, what do you think?" and Maria answers, the People list offers that name under the unnamed speaker with the line it came from. Nobody is named until you choose Use. It runs on its own after a transcription while the Summary model stays on this Mac (Settings ▸ People turns that off), and Suggest Names, in Ask AI and the People menu, runs it on any transcript.
-- Qwen3.5 4B, a language model that runs on this Mac, can be downloaded in Settings ▸ AI Services (2.7 GB, on Macs with 8 GB of memory or more) and picked for any AI task; nothing leaves the Mac. It loads when a task needs it and unloads after five idle minutes. Summaries and chapters now come in the transcript's language on every service unless you pick another.
+- Qwen3.5 4B, a language model that runs on this Mac, can be downloaded in Settings ▸ AI Services (2.7 GB, on Macs with 8 GB of memory or more) and picked for any AI task; nothing leaves the Mac. It loads when a task needs it and unloads after five idle minutes. On services other than Apple Intelligence, summaries and chapters now come in the language the transcript is written in, unless you pick another.
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.

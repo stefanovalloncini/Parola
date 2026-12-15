@@ -22,22 +22,31 @@ struct SummaryOptionsTests {
         #expect(try JSONDecoder().decode(SummaryOptions.self, from: Data("{}".utf8)) == .default)
     }
 
-    @Test("the text path names the transcript's language unless the options pick one")
+    @Test("the text path names the language the transcript is written in, not its tag, unless the options pick one")
     func textPathNamesTranscriptLanguage() async throws {
         let instructions = OSAllocatedUnfairLock<[String]>(initialState: [])
         let service = SummaryService(budget: TokenBudget(tokens: 100_000), features: FeatureSet(enabled: [.ai])) { asked in
             instructions.withLock { $0.append(asked ?? "") }
             return MockLanguageModel(scriptedResponses: ["SUMMARY:\nOk."])
         }
-        let transcript = Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 3, text: "Ciao a tutti.")], language: "it", modelName: "m")
-        _ = try await service.summarise(transcript, options: .default)
+        let italian = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 6, text: "Ciao a tutti, oggi parliamo del bilancio e delle spese del prossimo anno.")],
+            language: "en", modelName: "m"
+        )
+        let translated = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 6, text: "Hello everyone, today we talk about the budget and next year's spending.")],
+            language: "it", modelName: "m"
+        )
+        _ = try await service.summarise(italian, options: .default)
+        _ = try await service.summarise(translated, options: .default)
         var english = SummaryOptions.default
         english.outputLanguage = "en"
-        _ = try await service.summarise(transcript, options: english)
+        _ = try await service.summarise(italian, options: english)
         let sent = instructions.withLock { $0 }
-        #expect(sent.count == 2)
-        #expect(sent.first?.contains("Write everything in Italian.") == true)
-        #expect(sent.last?.contains("Write everything in English.") == true && sent.last?.contains("Italian") == false)
+        try #require(sent.count == 3)
+        #expect(sent[0].contains("Write everything in Italian."))
+        #expect(sent[1].contains("Write everything in English.") && !sent[1].contains("Italian"))
+        #expect(sent[2].contains("Write everything in English.") && !sent[2].contains("Italian"))
     }
 
     @Test("instructions follow the flags and never drop the format contract")

@@ -62,10 +62,11 @@ public actor SummaryService {
         return try await summarise(transcript, model: model, options: SummaryService.namingLanguage(.default, of: transcript))
     }
 
-    /// The text path names the transcript's language when no output language was picked: a small model otherwise
-    /// answers an Italian transcript in English.
+    /// The text path names the language the transcript is written in when no output language was picked: a small
+    /// model otherwise answers an Italian transcript in English. The text decides, not the tag, which a translated run
+    /// leaves on the spoken language.
     static func namingLanguage(_ options: SummaryOptions, of transcript: Transcript) -> SummaryOptions {
-        guard options.outputLanguage == nil, let code = TranscriptLanguageName.knownCode(transcript.language) else { return options }
+        guard options.outputLanguage == nil, let code = TextLanguageGuess.dominantLanguage(of: transcript.segments) else { return options }
         var named = options
         named.outputLanguage = code
         return named
@@ -196,6 +197,11 @@ public actor SummaryService {
             out += "\n\nACTION ITEMS:\nOne action per line starting with '- '."
         }
         out += optionSentences(for: options)
+        if options.outputLanguage != nil {
+            // Told the language alone, a small model translates the headings too, and the parser then finds no chapters.
+            let headings = options.actionItems ? "SUMMARY:, CHAPTERS: and ACTION ITEMS:" : "SUMMARY: and CHAPTERS:"
+            out += " Keep the headings \(headings) in English, exactly as written above."
+        }
         return out
     }
 
