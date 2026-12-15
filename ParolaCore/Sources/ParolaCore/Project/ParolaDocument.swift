@@ -77,8 +77,8 @@ public struct ParolaDocument: Sendable {
         /// Names the conversation gave speakers nobody named, offered until the person answers, and the ones turned down.
         /// Kept only in the library: a copy of the bundle leaves them out.
         public var speakerNameSuggestions: SpeakerNameSuggestions?
-        /// The id of the CSV row this entry was imported from, so the same row never comes in twice. Absent on everything else.
-        public var importedID: String?
+        /// The CSV row this entry was imported from, as `MeetingRecord.importKey`, so the same row never comes in twice. Absent on everything else.
+        public var importKey: String?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -120,7 +120,7 @@ public struct ParolaDocument: Sendable {
             trimmed: TrimStamp? = nil,
             replacedBy: ReplacedContent? = nil,
             speakerNameSuggestions: SpeakerNameSuggestions? = nil,
-            importedID: String? = nil
+            importKey: String? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -161,7 +161,7 @@ public struct ParolaDocument: Sendable {
             self.trimmed = trimmed
             self.replacedBy = replacedBy
             self.speakerNameSuggestions = speakerNameSuggestions
-            self.importedID = importedID
+            self.importKey = importKey
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -209,7 +209,7 @@ public struct ParolaDocument: Sendable {
             case trimmed
             case replacedBy
             case speakerNameSuggestions
-            case importedID
+            case importKey
         }
 
         public init(from decoder: any Decoder) throws {
@@ -255,7 +255,7 @@ public struct ParolaDocument: Sendable {
             trimmed = try? c.decodeIfPresent(TrimStamp.self, forKey: .trimmed)
             replacedBy = try? c.decodeIfPresent(ReplacedContent.self, forKey: .replacedBy)
             speakerNameSuggestions = try? c.decodeIfPresent(SpeakerNameSuggestions.self, forKey: .speakerNameSuggestions)
-            importedID = try? c.decodeIfPresent(String.self, forKey: .importedID)
+            importKey = try? c.decodeIfPresent(String.self, forKey: .importKey)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -315,7 +315,7 @@ public struct ParolaDocument: Sendable {
             if let speakerNameSuggestions, !speakerNameSuggestions.isEmpty {
                 try c.encode(speakerNameSuggestions, forKey: .speakerNameSuggestions)
             }
-            try c.encodeIfPresent(importedID, forKey: .importedID)
+            try c.encodeIfPresent(importKey, forKey: .importKey)
         }
     }
 
@@ -408,7 +408,7 @@ public struct ParolaDocument: Sendable {
                 flags: markers.map { EntryFlag.fromTakeMarkers($0, labels: takeMarkerLabels ?? []) },
                 audioDeletedAt: source == nil ? audioDeletedAt : nil,
                 speakerCandidates: speakerCandidates.flatMap { $0.isEmpty ? nil : $0 },
-                importedID: imported?.id
+                importKey: imported?.key
             )
             try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
             // Word timings make transcript.json the biggest file in the bundle; indenting it costs more than it's worth.

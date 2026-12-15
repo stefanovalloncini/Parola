@@ -1,14 +1,15 @@
 import Foundation
 
-/// What an entry made from a CSV row keeps of it: the row's id, so the row never comes in twice, its date and its notes.
+/// What an entry made from a CSV row keeps of it: the row's key, so the row never comes in twice, its date and its notes.
 public struct ImportedEntry: Sendable, Equatable {
-    public var id: String
+    /// The row's id, title and date together, as `MeetingRecord.importKey` makes it.
+    public var key: String
     public var createdAt: Date
     /// Notes by segment id, as a manifest keeps them.
     public var segmentNotes: [String: String]
 
-    public init(id: String, createdAt: Date, segmentNotes: [String: String] = [:]) {
-        self.id = id
+    public init(key: String, createdAt: Date, segmentNotes: [String: String] = [:]) {
+        self.key = key
         self.createdAt = createdAt
         self.segmentNotes = segmentNotes
     }
@@ -20,57 +21,74 @@ public struct MeetingRecord: Sendable {
     public var title: String
     public var createdAt: Date
     public var durationSeconds: Double?
+    /// The library page the row belongs on; nil when the file doesn't say.
+    public var kind: EntryCategory?
     public var summary: String?
     public var transcript: Transcript
     /// Notes by segment id, as a manifest keeps them.
     public var notes: [String: String]
 
     public init(
-        id: String, title: String, createdAt: Date, durationSeconds: Double? = nil, summary: String? = nil,
-        transcript: Transcript, notes: [String: String] = [:]
+        id: String, title: String, createdAt: Date, durationSeconds: Double? = nil, kind: EntryCategory? = nil,
+        summary: String? = nil, transcript: Transcript, notes: [String: String] = [:]
     ) {
         self.id = id
         self.title = title
         self.createdAt = createdAt
         self.durationSeconds = durationSeconds
+        self.kind = kind
         self.summary = summary
         self.transcript = transcript
         self.notes = notes
     }
 
     /// An entry imported from a CSV goes out under the id it came in with, so another library that took the same row skips it.
+    /// Word timings stay behind: the file has no place for them.
     public init(_ loaded: LoadedEntry, title: String) {
-        let transcript = loaded.document.transcript
+        var transcript = loaded.document.transcript
+        for index in transcript.segments.indices { transcript.segments[index].words = nil }
         self.init(
-            id: loaded.entry.manifest.importedID ?? loaded.entry.id,
+            id: loaded.entry.manifest.importKey.flatMap(MeetingCSV.rowID(fromKey:)) ?? loaded.entry.id,
             title: title,
             createdAt: loaded.entry.createdAt,
             durationSeconds: loaded.entry.durationSeconds ?? transcript.durationSeconds,
+            kind: loaded.entry.category,
             summary: transcript.summary?.text,
             transcript: transcript,
             notes: loaded.entry.segmentNotes
         )
     }
 
+    /// Id, title and date together: two files that both number their rows 1, 2, 3 don't read as the same meetings.
+    public var importKey: String {
+        [id, title, String(Int(exactly: createdAt.timeIntervalSince1970.rounded()) ?? 0)].joined(separator: MeetingCSV.keySeparator)
+    }
+
     public var imported: ImportedEntry {
-        ImportedEntry(id: id, createdAt: createdAt, segmentNotes: notes)
+        ImportedEntry(key: importKey, createdAt: createdAt, segmentNotes: notes)
     }
 }
 
-/// A library as one CSV file, `id,title,created,duration,summary,notes,transcript`, and back.
+/// A library as one CSV file, `id,title,created,duration,kind,summary,notes,transcript`, and back.
 ///
 /// The transcript is one paragraph per turn: `[0:23] Name` on one line, the words on the next. Notes are `[0:23] note`
-/// lines. Reading also takes other apps' exports: column names match ignoring case, spaces and underscores, `document_id`,
-/// `document_title` and `document_created` stand for `id`, `title` and `created`, and other columns are ignored.
+/// lines. Reading also takes other apps' exports: fields split by commas, semicolons or tabs, whichever the header uses;
+/// column names match ignoring case, spaces and underscores; `document_id`, `document_title` and `document_created`
+/// stand for `id`, `title` and `created`; other columns are ignored.
 public enum MeetingCSV {
-    public static let columns = ["id", "title", "created", "duration", "summary", "notes", "transcript"]
+    public static let columns = ["id", "title", "created", "duration", "kind", "summary", "notes", "transcript"]
     public static let importedModelName = "imported-csv"
+    static let keySeparator = "\u{1F}"
+    /// Longer than any recording: a bigger duration or timestamp is a different unit, read as none.
+    static let longestSeconds: Double = 100 * 3600
 
     public enum Skip: Hashable, Sendable, CaseIterable {
         /// No id, title or created date.
         case missingField
         case badDate
-        /// The library holds this id already, or the file had it on an earlier row.
+        /// Before 1990 or more than a year ahead.
+        case dateOutOfRange
+        /// The library holds this row already, or the file had it on an earlier row.
         case duplicate
         case wrongFieldCount
     }
@@ -79,6 +97,26 @@ public enum MeetingCSV {
         case notText
         case noHeader
         case missingColumns
+        case unclosedQuote(line: Int)
+    }
+
+    /// The rows a library holds already: every entry's own id, and the key of each row it imported.
+    public struct KnownRows: Sendable {
+        public var entryIDs: Set<String>
+        public var importKeys: Set<String>
+
+        public init(entryIDs: Set<String> = [], importKeys: Set<String> = []) {
+            self.entryIDs = entryIDs
+            self.importKeys = importKeys
+        }
+
+        public func contains(_ record: MeetingRecord) -> Bool {
+            entryIDs.contains(record.id) || importKeys.contains(record.importKey)
+        }
+
+        public mutating func insert(_ record: MeetingRecord) {
+            importKeys.insert(record.importKey)
+        }
     }
 
     public struct Reading: Sendable {
@@ -92,6 +130,10 @@ public enum MeetingCSV {
         }
     }
 
+    static func rowID(fromKey key: String) -> String? {
+        key.components(separatedBy: keySeparator).first.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     // MARK: - Writing
 
     public static func write(_ records: [MeetingRecord]) -> String {
@@ -102,6 +144,7 @@ public enum MeetingCSV {
                 record.title,
                 record.createdAt.formatted(.iso8601),
                 record.durationSeconds.map { String(Int(exactly: max(0, $0).rounded()) ?? 0) } ?? "",
+                record.kind?.rawValue ?? "",
                 record.summary ?? "",
                 notesText(record.notes, segments: record.transcript.segments),
                 turnsText(record.transcript.segments),
@@ -141,11 +184,13 @@ public enum MeetingCSV {
 
     // MARK: - Reading
 
-    /// The rows that become meetings and the ones skipped, with why. `knownIDs` are the ids the library holds already.
-    public static func read(_ data: Data, knownIDs: Set<String> = []) throws(Refusal) -> Reading {
+    /// The rows that become meetings and the ones skipped, with why. Dates before 1990 or more than a year after `now` are skipped.
+    public static func read(_ data: Data, known: KnownRows = KnownRows(), now: Date = Date()) throws(Refusal) -> Reading {
         guard var text = String(data: data, encoding: .utf8), !text.contains("\0") else { throw .notText }
         if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
-        var rows = CSVText.records(in: text).filter { $0.contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
+        let parsed = CSVText.records(in: text, separator: CSVText.separator(in: text))
+        if let line = parsed.unclosedQuoteLine { throw .unclosedQuote(line: line) }
+        var rows = parsed.records.filter { $0.contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
         guard !rows.isEmpty else { throw .noHeader }
         let header = rows.removeFirst().map(columnKey)
         var column: [String: Int] = [:]
@@ -153,8 +198,10 @@ public enum MeetingCSV {
         guard ["id", "title", "created"].allSatisfy({ column[$0] != nil }) else { throw .missingColumns }
 
         let dates = DateReader()
+        let earliest = Date(timeIntervalSince1970: 631_152_000)
+        let latest = now.addingTimeInterval(365 * 24 * 3600)
         var reading = Reading()
-        var taken = knownIDs
+        var taken = known
         for row in rows {
             guard row.count == header.count else {
                 reading.skip(.wrongFieldCount)
@@ -172,23 +219,36 @@ public enum MeetingCSV {
                 reading.skip(.badDate)
                 continue
             }
-            guard taken.insert(id).inserted else {
-                reading.skip(.duplicate)
+            guard createdAt >= earliest, createdAt <= latest else {
+                reading.skip(.dateOutOfRange)
                 continue
             }
             let duration = seconds(from: value("duration"))
-            let turns = segments(fromTurns: value("transcript"), duration: duration)
+            let notesColumn = value("notes")
+            var turns = segments(fromTurns: value("transcript"), duration: duration)
+            var notes: [String: String] = [:]
+            if turns.isEmpty, !notesColumn.isEmpty {
+                turns = segments(fromTurns: lines(of: notesColumn).joined(separator: " "), duration: duration, stamped: false)
+            } else {
+                notes = self.notes(fromLines: notesColumn, on: turns)
+            }
             var transcript = Transcript(
                 segments: turns, language: "unknown", modelName: importedModelName,
                 durationSeconds: duration ?? turns.last?.end
             )
             let summary = value("summary")
             if !summary.isEmpty { transcript.summary = Summary(text: summary, provider: "") }
-            reading.records.append(MeetingRecord(
+            let record = MeetingRecord(
                 id: id, title: title, createdAt: createdAt, durationSeconds: duration,
-                summary: summary.isEmpty ? nil : summary, transcript: transcript,
-                notes: notes(fromLines: value("notes"), on: turns)
-            ))
+                kind: EntryCategory(rawValue: value("kind").lowercased()).flatMap { $0 == .dictation ? nil : $0 },
+                summary: summary.isEmpty ? nil : summary, transcript: transcript, notes: notes
+            )
+            guard !taken.contains(record) else {
+                reading.skip(.duplicate)
+                continue
+            }
+            taken.insert(record)
+            reading.records.append(record)
         }
         return reading
     }
@@ -201,12 +261,13 @@ public enum MeetingCSV {
     }
 
     /// `[m:ss] Name` then the words, or `[m:ss] Name: words` on one line; text before the first stamp is an unnamed turn at 0:00.
-    static func segments(fromTurns text: String, duration: Double?) -> [TranscriptSegment] {
+    /// Unstamped text is one unnamed turn at 0:00 whatever it holds.
+    static func segments(fromTurns text: String, duration: Double?, stamped: Bool = true) -> [TranscriptSegment] {
         var turns: [(start: Double, head: String, body: [String])] = []
         var before: [String] = []
         for line in lines(of: text) {
-            if let stamped = stamp(line) {
-                turns.append((stamped.seconds, stamped.rest, []))
+            if stamped, let stamp = stamp(line) {
+                turns.append((stamp.seconds, stamp.rest, []))
             } else if turns.isEmpty {
                 before.append(line)
             } else {
@@ -248,8 +309,8 @@ public enum MeetingCSV {
         guard let first = segments.first else { return [:] }
         var notes: [(start: Double, lines: [String])] = []
         for line in lines(of: text) {
-            if let stamped = stamp(line) {
-                notes.append((stamped.seconds, [stamped.rest]))
+            if let stamp = stamp(line) {
+                notes.append((stamp.seconds, [stamp.rest]))
             } else if notes.isEmpty {
                 notes.append((0, [line]))
             } else {
@@ -278,23 +339,23 @@ public enum MeetingCSV {
         return (seconds, line[line.index(after: close)...].trimmingCharacters(in: .whitespaces))
     }
 
-    /// `m:ss` or `h:mm:ss`, the seconds maybe with a fraction.
+    /// `m:ss` or `h:mm:ss`, the seconds maybe with a fraction, up to `longestSeconds`.
     static func clockSeconds(_ text: Substring) -> Double? {
         let parts = text.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 2 || parts.count == 3 else { return nil }
         var total = 0.0
         for (index, part) in parts.enumerated() {
             let last = index == parts.count - 1
-            guard !part.isEmpty, part.allSatisfy({ $0.isASCII && ($0.isNumber || (last && $0 == ".")) }),
+            guard !part.isEmpty, part.count <= 9, part.allSatisfy({ $0.isASCII && ($0.isNumber || (last && $0 == ".")) }),
                   let value = Double(part) else { return nil }
             total = total * 60 + value
         }
-        return total
+        return total <= longestSeconds ? total : nil
     }
 
-    /// Plain seconds, or a clock.
+    /// Plain seconds, or a clock, up to `longestSeconds`.
     static func seconds(from text: String) -> Double? {
-        if let value = Double(text), value.isFinite, value >= 0 { return value }
+        if let value = Double(text), value.isFinite, value >= 0 { return value <= longestSeconds ? value : nil }
         return clockSeconds(Substring(text))
     }
 
@@ -326,24 +387,47 @@ public enum MeetingCSV {
     }
 }
 
-/// RFC 4180: commas between fields, CRLF or LF between records, and a quoted field may hold commas, doubled quotes and line breaks.
+/// RFC 4180: a separator between fields, CRLF or LF between records, and a quoted field may hold separators, doubled quotes and line breaks.
 enum CSVText {
     static func quoted(_ field: String) -> String {
-        guard field.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else { return field }
+        guard field.contains(where: { $0 == "," || $0 == ";" || $0 == "\t" || $0 == "\"" || $0.isNewline }) else { return field }
         return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
-    static func records(in text: String) -> [[String]] {
+    /// The separator the first line uses most, outside quotes: a comma, a semicolon or a tab, a comma on a tie.
+    static func separator(in text: String) -> Unicode.Scalar {
+        var counts: [Unicode.Scalar: Int] = [",": 0, ";": 0, "\t": 0]
+        var inQuotes = false
+        var seenContent = false
+        for scalar in text.unicodeScalars {
+            if scalar == "\"" {
+                inQuotes.toggle()
+            } else if !inQuotes, scalar == "\n" || scalar == "\r" {
+                if seenContent { break }
+            } else if !inQuotes, counts[scalar] != nil {
+                counts[scalar, default: 0] += 1
+            }
+            if scalar != "\n", scalar != "\r", scalar != " " { seenContent = true }
+        }
+        let candidates: [Unicode.Scalar] = [";", "\t"]
+        return candidates.reduce(",") { best, candidate in (counts[candidate] ?? 0) > (counts[best] ?? 0) ? candidate : best }
+    }
+
+    /// The records, and the line a quote that never closes opened on.
+    static func records(in text: String, separator: Unicode.Scalar = ",") -> (records: [[String]], unclosedQuoteLine: Int?) {
         var records: [[String]] = []
         var record: [String] = []
         var field = String.UnicodeScalarView()
         var inQuotes = false
         var started = false
+        var line = 1
+        var quoteLine = 1
         var scalars = text.unicodeScalars.makeIterator()
         var next = scalars.next()
         while let scalar = next {
             next = scalars.next()
             started = true
+            if scalar == "\n" || (scalar == "\r" && next != "\n") { line += 1 }
             if inQuotes {
                 if scalar != "\"" {
                     field.append(scalar)
@@ -358,11 +442,15 @@ enum CSVText {
             switch scalar {
             case "\"" where field.isEmpty:
                 inQuotes = true
-            case ",":
+                quoteLine = line
+            case separator:
                 record.append(String(field))
                 field = String.UnicodeScalarView()
             case "\r", "\n":
-                if scalar == "\r", next == "\n" { next = scalars.next() }
+                if scalar == "\r", next == "\n" {
+                    next = scalars.next()
+                    line += 1
+                }
                 record.append(String(field))
                 records.append(record)
                 field = String.UnicodeScalarView()
@@ -376,6 +464,6 @@ enum CSVText {
             record.append(String(field))
             records.append(record)
         }
-        return records
+        return (records, inQuotes ? quoteLine : nil)
     }
 }

@@ -206,7 +206,8 @@ public struct LibraryStatistics: Equatable, Sendable {
 
         for entry in active {
             byCategory[entry.category, default: 0] += 1
-            let entryAudio = max(0, entry.durationSeconds ?? 0)
+            // A meeting imported from a CSV has no audio Parola transcribed.
+            let entryAudio = entry.manifest.importKey == nil ? max(0, entry.durationSeconds ?? 0) : 0
             audioSeconds += entryAudio
             if let counted = entry.wordCount {
                 words += max(0, counted)

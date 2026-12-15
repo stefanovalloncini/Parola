@@ -182,10 +182,6 @@ struct LandingPolicyTests {
                 selection: .keep, sound: true, card: true, summary: .whenSelected,
                 export: .rules, autoSend: true, recents: false
             ),
-            .imported: LandingPolicy(
-                selection: .none, sound: false, card: true, summary: .never,
-                export: .none, autoSend: false, recents: false
-            ),
         ]
         #expect(Set(expected.keys) == Set(RunLanding.Kind.allCases))
         for kind in RunLanding.Kind.allCases {

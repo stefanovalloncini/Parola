@@ -4,6 +4,8 @@ import Testing
 
 @Suite("Meeting CSV", .tags(.fileSystem))
 struct MeetingCSVTests {
+    private let now = Date(timeIntervalSince1970: 1_797_300_000)
+
     private func makeLibrary() throws -> LibraryStore {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-meeting-csv-\(UUID().uuidString)", isDirectory: true)
@@ -78,7 +80,8 @@ struct MeetingCSVTests {
             #expect(turns(after) == turns(before))
             #expect(notesByStart(copy, after) == notesByStart(original, before))
         }
-        #expect(await target.importedIDs().isSuperset(of: Set(originals.map(\.id))))
+        let known = await target.knownRows()
+        #expect(reading.records.allSatisfy(known.contains))
     }
 
     @Test("a messy export: aliased and spaced headers, quoted line breaks, and each bad row skipped for its reason")
@@ -91,17 +94,19 @@ struct MeetingCSVTests {
         a2,Retro,2026-12-14T16:30:00.250+01:00,me,Plain text with no stamps,\r
         a3,Missing date,,me,,\r
         a4,Bad date,next tuesday,me,,\r
-        a1,Same id again,2026-12-15,me,,\r
+        a1,"Standup, Monday",1797238800,me,,\r
         a5,Too few fields,2026-12-15\r
         a6,Epoch millis,1797300000000,me,"[1:02:03] Cara\nLate words",\r
+        a8,Notes only,2026-12-13,me,,[0:30] Bring slides\r
+        a9,Too early,1985-06-01,me,,\r
         \r
         ,,,,,\r
         a7,Bare day,2026-12-15,me,,
         """
-        let reading = try MeetingCSV.read(Data(csv.utf8), knownIDs: ["a7"])
+        let reading = try MeetingCSV.read(Data(csv.utf8), known: MeetingCSV.KnownRows(entryIDs: ["a7"]), now: now)
 
-        #expect(reading.records.map(\.id) == ["a1", "a2", "a6"])
-        #expect(reading.skipped == [.missingField: 1, .badDate: 1, .duplicate: 2, .wrongFieldCount: 1])
+        #expect(reading.records.map(\.id) == ["a1", "a2", "a6", "a8"])
+        #expect(reading.skipped == [.missingField: 1, .badDate: 1, .dateOutOfRange: 1, .duplicate: 2, .wrongFieldCount: 1])
 
         let standup = reading.records[0]
         #expect(standup.title == "Standup, Monday")
@@ -121,8 +126,27 @@ struct MeetingCSVTests {
         #expect(late.transcript.segments.map(\.start) == [3_723])
         #expect(late.transcript.segments.map(\.speaker) == ["Cara"])
 
+        let notesOnly = reading.records[3]
+        #expect(notesOnly.transcript.segments.map(\.text) == ["[0:30] Bring slides"])
+        #expect(notesOnly.notes.isEmpty)
+
         #expect(throws: MeetingCSV.Refusal.missingColumns) { try MeetingCSV.read(Data("name,date\nx,y\n".utf8)) }
         #expect(throws: MeetingCSV.Refusal.noHeader) { try MeetingCSV.read(Data("\n\n".utf8)) }
         #expect(throws: MeetingCSV.Refusal.notText) { try MeetingCSV.read(Data([0xFF, 0xFE, 0x00, 0x41])) }
+        #expect(throws: MeetingCSV.Refusal.unclosedQuote(line: 3)) {
+            try MeetingCSV.read(Data("id,title,created\n1,ok,2026-12-01\n2,\"broken,2026-12-01\n3,x,2026-12-01\n".utf8))
+        }
+    }
+
+    @Test("a file saved with semicolons or tabs between fields reads as one with commas does")
+    func otherSeparators() throws {
+        let semicolons = "id;title;created;transcript\r\n1;\"Budget; Q3\";2026-12-01;\"[0:00] Ana\nHello, all\"\r\n"
+        let tabs = "id\ttitle\tcreated\ttranscript\n1\t\"Budget; Q3\"\t2026-12-01\t\"[0:00] Ana\nHello, all\"\n"
+        for text in [semicolons, tabs] {
+            let records = try MeetingCSV.read(Data(text.utf8), now: now).records
+            #expect(records.map(\.title) == ["Budget; Q3"])
+            #expect(records.first?.transcript.segments.map(\.speaker) == ["Ana"])
+            #expect(records.first?.transcript.segments.map(\.text) == ["Hello, all"])
+        }
     }
 }

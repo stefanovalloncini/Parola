@@ -848,15 +848,15 @@ public actor LibraryStore {
         return ((cachedActive ?? []) + (cachedDeleted ?? [])).contains { $0.manifest.sourceDigest == digest }
     }
 
-    /// The ids a CSV import counts as already here, Recently Deleted included: every entry's own, and the row each imported entry came from.
-    public func importedIDs() async -> Set<String> {
+    /// The rows a CSV import counts as already here, Recently Deleted included: every entry's own id, and the row each imported entry came from.
+    public func knownRows() async -> MeetingCSV.KnownRows {
         if cachedActive == nil || cachedDeleted == nil { await primeCaches() }
-        var ids = Set<String>()
+        var known = MeetingCSV.KnownRows()
         for entry in (cachedActive ?? []) + (cachedDeleted ?? []) {
-            ids.insert(entry.id)
-            if let imported = entry.manifest.importedID { ids.insert(imported) }
+            known.entryIDs.insert(entry.id)
+            if let key = entry.manifest.importKey { known.importKeys.insert(key) }
         }
-        return ids
+        return known
     }
 
     /// A take saved without words has no length of its own, so the card and Statistics read it from the audio.

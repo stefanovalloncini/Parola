@@ -2,7 +2,8 @@ import Foundation
 import ParolaCore
 import UniformTypeIdentifiers
 
-/// File ▸ Import Meetings from CSV… and Export Library as CSV…. Imported meetings become entries without audio, after a sheet that counts them.
+/// File ▸ Import Meetings from CSV… and Export Library as CSV…. Imported meetings become entries without audio, after a sheet that counts them,
+/// and start no AI work of their own.
 @MainActor
 @Observable
 final class MeetingCSVController {
@@ -13,13 +14,37 @@ final class MeetingCSVController {
         let folderID: UUID?
     }
 
+    struct Outcome: Equatable, Sendable {
+        var imported = 0
+        var skipped = 0
+        /// Rows a Cancel or a failed save left out.
+        var notImported = 0
+        var failure: String?
+    }
+
+    enum Stage: Equatable, Sendable {
+        case reviewing
+        case importing(done: Int, total: Int)
+        case finished(Outcome)
+    }
+
+    /// The library list is read again after this many saved rows, and once at the end.
+    static let refreshEvery = 250
+
     private(set) var preview: Preview?
+    private(set) var stage = Stage.reviewing
     /// A read, an import or an export is running; each waits for the one before.
     private(set) var isBusy = false
+    @ObservationIgnored private var stopRequested = false
     @ObservationIgnored private weak var model: AppModel?
 
     init(model: AppModel) {
         self.model = model
+    }
+
+    /// Two or more selected rows are exported on their own; one selected row is only where the cursor is, so the whole library goes.
+    nonisolated static func exportsSelection(_ ids: [LibraryEntry.ID]) -> Bool {
+        ids.count > 1
     }
 
     @discardableResult
@@ -36,9 +61,10 @@ final class MeetingCSVController {
         guard let model, !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
-        let known = await model.library.importedIDs()
+        let known = await model.library.knownRows()
         do {
-            let reading = try await OffMain.io { try MeetingCSV.read(Data(contentsOf: url), knownIDs: known) }
+            let reading = try await OffMain.io { try MeetingCSV.read(Data(contentsOf: url), known: known) }
+            stage = .reviewing
             preview = Preview(reading: reading, folderID: folderID)
         } catch let refusal as MeetingCSV.Refusal {
             model.warn(Self.message(for: refusal, file: url.lastPathComponent), title: .meetingsNotImported)
@@ -47,46 +73,95 @@ final class MeetingCSVController {
         }
     }
 
-    func cancelPreview() {
+    /// The sheet's Cancel or Done: an import running stops after the row it is saving, and the rows saved stay.
+    func close() {
+        if case .importing = stage {
+            stopRequested = true
+            return
+        }
         preview = nil
+        stage = .reviewing
     }
 
-    /// Lands each previewed meeting; a row whose id the library took since the preview is left out. The task answers how many were added.
+    /// Saves the previewed meetings one after the other, reading the library list again every few hundred rows rather than per row.
+    /// A row the library took since the preview is skipped; the first save that fails stops the import.
     @discardableResult
-    func importPreviewed() -> Task<Int, Never>? {
-        guard let model, let preview, !isBusy else { return nil }
-        self.preview = nil
-        guard !preview.reading.records.isEmpty else { return nil }
+    func importPreviewed() -> Task<Outcome, Never>? {
+        guard let model, let preview, stage == .reviewing, !isBusy else { return nil }
+        let records = preview.reading.records
+        guard !records.isEmpty else {
+            close()
+            return nil
+        }
         isBusy = true
-        let category: EntryCategory = model.features.isEnabled(.meetings) ? .meeting : .transcription
+        stopRequested = false
+        stage = .importing(done: 0, total: records.count)
+        let meetingsShown = model.features.isEnabled(.meetings)
+        let folderID = model.libraryFolders.resolved(preview.folderID)
+        let library = model.library
         return Task { [weak self] in
-            var known = await model.library.importedIDs()
-            var added = 0
-            for record in preview.reading.records where known.insert(record.id).inserted {
-                var landing = RunLanding(
-                    kind: .imported, transcript: record.transcript, category: category, title: record.title,
-                    titleSource: .source, folderID: preview.folderID
-                )
-                landing.imported = record.imported
-                if (try? await model.land(landing).value) != nil { added += 1 }
+            var known = await library.knownRows()
+            var outcome = Outcome(skipped: preview.reading.skippedCount)
+            var savedSinceRefresh = 0
+            for (index, record) in records.enumerated() {
+                if self?.stopRequested ?? true {
+                    outcome.notImported = records.count - index
+                    break
+                }
+                if known.contains(record) {
+                    outcome.skipped += 1
+                } else {
+                    do {
+                        _ = try await library.add(
+                            transcript: record.transcript, audioSource: nil,
+                            category: Self.category(of: record, meetingsShown: meetingsShown),
+                            title: record.title, titleSource: .source, folderID: folderID, imported: record.imported
+                        )
+                    } catch {
+                        ParolaLog.error(.library, "a CSV meeting could not be saved", [.error: .error(error)])
+                        outcome.failure = FailureText.message(for: error)
+                        outcome.notImported = records.count - index
+                        break
+                    }
+                    known.insert(record)
+                    outcome.imported += 1
+                    savedSinceRefresh += 1
+                }
+                self?.stage = .importing(done: index + 1, total: records.count)
+                if savedSinceRefresh >= Self.refreshEvery {
+                    savedSinceRefresh = 0
+                    model.refreshLibrary()
+                }
             }
+            if outcome.imported > 0 { model.refreshLibrary() }
+            self?.stage = .finished(outcome)
             self?.isBusy = false
-            return added
+            return outcome
         }
     }
 
-    /// Writes these entries, or every entry when none are given, to one CSV file the user picks.
+    nonisolated static func category(of record: MeetingRecord, meetingsShown: Bool) -> EntryCategory {
+        switch record.kind {
+        case .transcription?: .transcription
+        case .meeting?, .dictation?, nil: meetingsShown ? .meeting : .transcription
+        }
+    }
+
+    /// Writes two or more selected entries, or else the whole library, to one CSV file the user picks; dictations stay out.
     @discardableResult
-    func exportLibrary(_ ids: [LibraryEntry.ID]) -> Task<Void, Never>? {
+    func exportLibrary(_ selected: [LibraryEntry.ID]) -> Task<Void, Never>? {
         guard let model, !isBusy else { return nil }
-        let entries = ids.isEmpty ? model.libraryEntries : ids.compactMap { model.libraryEntry(id: $0) }
+        let selection = Self.exportsSelection(selected)
+        let chosen = selection ? selected.compactMap { model.libraryEntry(id: $0) } : model.libraryEntries
+        let entries = chosen.filter { $0.category != .dictation }
         guard !entries.isEmpty else { return nil }
         isBusy = true
         let showsAITitle = model.settings.showAITitles
+        let name = selection ? String(localized: "Recordings") : String(localized: "Library")
         return Task { [weak self] in
             defer { self?.isBusy = false }
             guard let url = await model.filePicker.chooseSaveDestination(
-                suggestedName: String(localized: "Library") + ".csv", allowedTypes: [.commaSeparatedText]
+                suggestedName: name + ".csv", allowedTypes: [.commaSeparatedText]
             ) else { return }
             var records: [MeetingRecord] = []
             for entry in entries {
@@ -114,6 +189,8 @@ final class MeetingCSVController {
             String(localized: "\(file) is empty, so there are no meetings to import.", bundle: bundle)
         case .missingColumns:
             String(localized: "\(file) needs columns named id, title and created in its first row.", bundle: bundle)
+        case .unclosedQuote(let line):
+            String(localized: "\(file) has a quote that never closes, starting on line \(line).", bundle: bundle)
         }
     }
 }

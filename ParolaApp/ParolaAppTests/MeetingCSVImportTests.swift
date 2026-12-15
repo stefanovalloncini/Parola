@@ -22,7 +22,10 @@ struct MeetingCSVImportTests {
 
         await csv.read(file, into: nil)
         #expect(csv.preview?.reading.records.count == 2)
-        #expect(await csv.importPreviewed()?.value == 2)
+        let first = await csv.importPreviewed()?.value
+        #expect(first?.imported == 2)
+        #expect(csv.stage == .finished(MeetingCSVController.Outcome(imported: 2)))
+        csv.close()
 
         await csv.read(file, into: nil)
         let again = try #require(csv.preview)
