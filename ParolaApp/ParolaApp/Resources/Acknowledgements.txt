@@ -243,6 +243,18 @@ reading voices.
 
 
 ------------------------------------------------------------------------
+Speech models
+Whisper by OpenAI and Distil-Whisper by Hugging Face, MIT License, Core ML conversion by Argmax
+Parakeet TDT 0.6B v2 and v3 by NVIDIA, CC BY 4.0, Core ML conversion by FluidInference
+Parakeet TDT Ultra by moondream (moondream/parakeet-ultra, from Parakeet TDT 0.6B v3), CC BY 4.0, Core ML conversion by FluidInference
+Cohere Transcribe 2.0 Nano by Cohere, Apache License 2.0, Core ML conversion by FluidInference
+Licences: https://opensource.org/license/mit, https://creativecommons.org/licenses/by/4.0/,
+http://www.apache.org/licenses/LICENSE-2.0
+Parola downloads these models on request and does not change them.
+------------------------------------------------------------------------
+
+
+------------------------------------------------------------------------
 Pocket TTS
 Pocket TTS by Kyutai, CC BY 4.0, Core ML conversion by FluidInference
 https://huggingface.co/kyutai/pocket-tts
