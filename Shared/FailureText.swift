@@ -312,6 +312,14 @@ enum FailureText {
             return String(localized: "\(name) has moved to another address (HTTP \(status)). Update its address in Send To settings.", bundle: bundle)
         case .pageNotReturned(let name):
             return String(localized: "\(name) didn't send back the new page, so Parola stopped rather than make a second one.", bundle: bundle)
+        case .localApp(.notInstalled(let app)):
+            return String(localized: "\(app) isn't installed on this Mac.", bundle: bundle)
+        case .localApp(.permissionDenied(let app)):
+            return String(localized: "Parola isn't allowed to control \(app). Allow it in System Settings, under Privacy & Security, then Automation.", bundle: bundle)
+        case .localApp(.failed(let app, let reason)):
+            return reason.isEmpty
+                ? String(localized: "\(app) didn't take the note.", bundle: bundle)
+                : String(localized: "\(app) didn't take the note. \(reason)", bundle: bundle)
         case .partialDelivery(let name, let sent, let total, let underlying, _):
             return String(localized: "\(name) got \(sent) of \(total) blocks before it failed, and the page stays there. \(delivery(underlying, bundle: bundle))", bundle: bundle)
         }

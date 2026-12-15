@@ -174,17 +174,20 @@ public struct DeliveryEnvironment: Sendable, Equatable {
     public var transport: @Sendable (TransportTrust) -> any DeliveryHTTPTransport
     public var clock: any Clock<Duration>
     public var notionHeadings: NotionHeadings
+    public var localApps: any LocalAppLauncher
 
     public init(
         secrets: any SecretStore,
         transport: @escaping @Sendable (TransportTrust) -> any DeliveryHTTPTransport,
         clock: any Clock<Duration> = ContinuousClock(),
-        notionHeadings: NotionHeadings = NotionHeadings()
+        notionHeadings: NotionHeadings = NotionHeadings(),
+        localApps: any LocalAppLauncher = UnavailableLocalApps()
     ) {
         self.secrets = secrets
         self.transport = transport
         self.clock = clock
         self.notionHeadings = notionHeadings
+        self.localApps = localApps
     }
 
     public static let live = DeliveryEnvironment(

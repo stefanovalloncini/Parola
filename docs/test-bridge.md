@@ -431,7 +431,7 @@ Fifteen commands ask:
 
 `startBatch` and `addBatchFiles` name their first path in the question. Their `exportDir` raises no question of its own: one answer covers every file and folder until Parola quits.
 
-The question comes after the arguments are checked and before the command runs, and before any check that the file exists, so it can't be used to probe a folder. Nothing asks for settings, the Send To list or an AI service change that sends nothing new off this Mac (a program can write those into Parola's defaults directly), for a delivery that only goes over the network (webhook, Obsidian REST, Notion), for anything that stays inside the library, or for stopping a capture.
+The question comes after the arguments are checked and before the command runs, and before any check that the file exists, so it can't be used to probe a folder. Nothing asks for settings, the Send To list or an AI service change that sends nothing new off this Mac (a program can write those into Parola's defaults directly), for a delivery that only goes over the network (webhook, Obsidian REST, Notion) or to Bear or Apple Notes, for anything that stays inside the library, or for stopping a capture.
 
 The first request that needs an answer puts an alert on screen: "Allow automation to record and use files?" Parola comes forward and the alert is a sheet on its main window, else on another titled window, else an app-modal alert. Don't Allow is the first button and the default, so a Return meant for another app can't approve it. Allow Until Quit is disabled for its first second on screen.
 

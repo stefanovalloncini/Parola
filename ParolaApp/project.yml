@@ -70,7 +70,7 @@ targets:
         NSHighResolutionCapable: YES
         NSMicrophoneUsageDescription: Parola records audio from the microphone to transcribe it locally.
         NSAudioCaptureUsageDescription: Parola captures system audio so it can transcribe what's playing on your Mac.
-        NSAppleEventsUsageDescription: Parola reads the address of your browser's front tab to apply your dictation rules for that site and to name a call in that tab. Nothing leaves your Mac.
+        NSAppleEventsUsageDescription: Parola reads the address of your browser's front tab to apply your dictation rules for that site and to name a call in that tab. It also adds a note to Apple Notes when you send a transcript there. Nothing leaves your Mac.
         NSCalendarsFullAccessUsageDescription: Parola reads the calendar event under way when a meeting recording starts, to name the recording after it and suggest its guests as speaker names. Nothing leaves your Mac.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

@@ -70,7 +70,8 @@ final class DeliveryController {
             actionItems: String(localized: "Action Items"),
             chapters: String(localized: "Chapters"),
             transcript: String(localized: "Transcript")
-        )
+        ),
+        localApps: localApps
     )
     @ObservationIgnored private(set) var volumeMountObservation: NotificationObservation?
     @ObservationIgnored private weak var host: (any DeliveryHost)?
@@ -80,20 +81,26 @@ final class DeliveryController {
     private let features: FeatureSet
     private let defaults: UserDefaults
     private let deliverySecrets: any SecretStore
+    private let localApps: any LocalAppLauncher
 
-    init(library: LibraryStore, clock: any Clock<Duration>, features: FeatureSet, defaults: UserDefaults, deliverySecrets: any SecretStore) {
+    init(
+        library: LibraryStore, clock: any Clock<Duration>, features: FeatureSet, defaults: UserDefaults,
+        deliverySecrets: any SecretStore, localApps: any LocalAppLauncher = UnavailableLocalApps()
+    ) {
         self.library = library
         self.clock = clock
         self.features = features
         self.defaults = defaults
         self.deliverySecrets = deliverySecrets
+        self.localApps = localApps
     }
 
     static func make(for bootstrap: AppBootstrap, library: LibraryStore, features: FeatureSet, defaults: UserDefaults) -> DeliveryController {
         DeliveryController(
             library: library, clock: bootstrap.clock, features: features, defaults: defaults,
             deliverySecrets: bootstrap.deliverySecrets
-                ?? (bootstrap.mode == .test ? InMemorySecretStore() : KeychainSecretStore.shared)
+                ?? (bootstrap.mode == .test ? InMemorySecretStore() : KeychainSecretStore.shared),
+            localApps: bootstrap.mode == .test ? UnavailableLocalApps() : SystemLocalApps()
         )
     }
 

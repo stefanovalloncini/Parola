@@ -30,11 +30,7 @@ struct ObsidianNoteOptionsSections: View {
 
     private var bodySection: some View {
         SettingsSection("Note body") {
-            toggleRow("Summary", isOn: $noteBody.summary, leaf: "BodySummary")
-            toggleRow("Transcript", isOn: $noteBody.transcript, leaf: "BodyTranscript")
-            toggleRow("Timestamps", isOn: $noteBody.timestamps, leaf: "BodyTimestamps")
-            toggleRow("Speaker names", isOn: $noteBody.speakers, leaf: "BodySpeakers")
-            toggleRow("Favorites", isOn: $noteBody.favorites, leaf: "BodyFavorites")
+            NoteBodyToggles(noteBody: $noteBody)
             SettingRow("Link speaker names", description: "Writes a speaker as [[Name]] so Obsidian links the note to a person.") {
                 Toggle("", isOn: $wikilinks)
                     .labelsHidden()
@@ -44,8 +40,39 @@ struct ObsidianNoteOptionsSections: View {
     }
 
     private func toggleRow(_ title: LocalizedStringKey, isOn: Binding<Bool>, leaf: String) -> some View {
+        SendToToggleRow(title, isOn: isOn, leaf: leaf)
+    }
+}
+
+/// The switches for what a note's body carries, shared by every destination that writes a note.
+struct NoteBodyToggles: View {
+    @Binding var noteBody: ObsidianBodyOptions
+
+    var body: some View {
+        Group {
+            SendToToggleRow("Summary", isOn: $noteBody.summary, leaf: "BodySummary")
+            SendToToggleRow("Transcript", isOn: $noteBody.transcript, leaf: "BodyTranscript")
+            SendToToggleRow("Timestamps", isOn: $noteBody.timestamps, leaf: "BodyTimestamps")
+            SendToToggleRow("Speaker names", isOn: $noteBody.speakers, leaf: "BodySpeakers")
+            SendToToggleRow("Favorites", isOn: $noteBody.favorites, leaf: "BodyFavorites")
+        }
+    }
+}
+
+private struct SendToToggleRow: View {
+    let title: LocalizedStringKey
+    @Binding var isOn: Bool
+    let leaf: String
+
+    init(_ title: LocalizedStringKey, isOn: Binding<Bool>, leaf: String) {
+        self.title = title
+        _isOn = isOn
+        self.leaf = leaf
+    }
+
+    var body: some View {
         SettingRow(title) {
-            Toggle("", isOn: isOn)
+            Toggle("", isOn: $isOn)
                 .labelsHidden()
                 .axLeaf("SendTo.Toggle.\(leaf)")
         }

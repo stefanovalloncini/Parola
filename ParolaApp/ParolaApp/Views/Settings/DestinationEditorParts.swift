@@ -81,6 +81,8 @@ extension DestinationKind {
         case .obsidianREST: return String(localized: "Obsidian Local REST")
         case .webhook: return String(localized: "Webhook")
         case .notion: return String(localized: "Notion")
+        case .bear: return String(localized: "Bear")
+        case .appleNotes: return String(localized: "Apple Notes")
         }
     }
 }

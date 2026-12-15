@@ -7,6 +7,8 @@ public enum DestinationKind: String, Codable, Sendable, CaseIterable, Identifiab
     case obsidianREST
     case webhook
     case notion
+    case bear
+    case appleNotes
 
     public var id: String { rawValue }
 
@@ -16,6 +18,8 @@ public enum DestinationKind: String, Codable, Sendable, CaseIterable, Identifiab
         case .obsidianREST: return "Obsidian Local REST"
         case .webhook: return "Webhook"
         case .notion: return "Notion"
+        case .bear: return "Bear"
+        case .appleNotes: return "Apple Notes"
         }
     }
 
@@ -173,6 +177,8 @@ public enum DeliveryError: Error, LocalizedError, Equatable {
     case redirected(String, status: Int)
     /// Notion took the page but its answer did not say which one, so a retry could make a second.
     case pageNotReturned(String)
+    /// Bear or Apple Notes could not be reached or would not take the note.
+    case localApp(LocalAppFailure)
     /// Some of a page went out and the rest did not. `resume` lets the next attempt carry on from there.
     indirect case partialDelivery(String, sent: Int, total: Int, underlying: DeliveryError, resume: String)
     /// An HTTP 429 that said when to come back, in seconds.
@@ -200,6 +206,9 @@ public enum DeliveryError: Error, LocalizedError, Equatable {
         switch self {
         case .httpStatus(_, let status, _): return [400, 401, 403, 404, 410, 422].contains(status) || (300..<400).contains(status)
         case .invalidSetup, .missingSecret, .redirected, .pageNotReturned: return true
+        case .localApp(let failure):
+            if case .failed = failure { return false }
+            return true
         case .partialDelivery(_, _, _, let underlying, _): return underlying.isPermanent
         case .vaultUnavailable, .writeFailed, .networkFailed, .rateLimited: return false
         }
@@ -232,6 +241,12 @@ public enum DeliveryError: Error, LocalizedError, Equatable {
             return "\(name) has moved to another address (HTTP \(status)). Update its address in Send To settings."
         case .pageNotReturned(let name):
             return "\(name) didn't send back the new page, so Parola stopped rather than make a second one."
+        case .localApp(.notInstalled(let app)):
+            return "\(app) isn't installed on this Mac."
+        case .localApp(.permissionDenied(let app)):
+            return "Parola isn't allowed to control \(app). Allow it in System Settings, under Privacy & Security, then Automation."
+        case .localApp(.failed(let app, let reason)):
+            return "\(app) didn't take the note. \(reason)"
         case .partialDelivery(let name, let sent, let total, let underlying, _):
             return "\(name) got \(sent) of \(total) blocks before it failed, and the page stays there. \(underlying.localizedDescription)"
         }
@@ -298,6 +313,8 @@ public enum AnyDestination: Codable, Sendable, Identifiable {
     case obsidianREST(ObsidianLocalRESTDestination)
     case webhook(WebhookDestination)
     case notion(NotionDestination)
+    case bear(BearDestination)
+    case appleNotes(AppleNotesDestination)
     /// Test mode only: a destination that records what it was handed and writes nothing.
     case mock(MockDestination)
     /// A kind this build cannot run. Kept verbatim so it is still there after a round trip.
@@ -329,6 +346,8 @@ public enum AnyDestination: Codable, Sendable, Identifiable {
         case .obsidianREST(let destination): return destination
         case .webhook(let destination): return destination
         case .notion(let destination): return destination
+        case .bear(let destination): return destination
+        case .appleNotes(let destination): return destination
         case .mock(let destination): return destination
         case .unsupported: return nil
         }
@@ -340,6 +359,8 @@ public enum AnyDestination: Codable, Sendable, Identifiable {
         case .obsidianREST: return .obsidianREST
         case .webhook: return .webhook
         case .notion: return .notion
+        case .bear: return .bear
+        case .appleNotes: return .appleNotes
         case .unsupported(let raw, _): return DestinationKind(rawValue: raw)
         }
     }
@@ -364,7 +385,7 @@ public enum AnyDestination: Codable, Sendable, Identifiable {
         case .obsidianREST(let value): return value.secretRefs
         case .webhook(let value): return value.secretRefs
         case .notion(let value): return value.secretRefs
-        case .obsidianFolder, .mock, .unsupported: return []
+        case .obsidianFolder, .bear, .appleNotes, .mock, .unsupported: return []
         }
     }
 
@@ -374,6 +395,8 @@ public enum AnyDestination: Codable, Sendable, Identifiable {
         case .obsidianREST(var value): value.environment = environment; return .obsidianREST(value)
         case .webhook(var value): value.environment = environment; return .webhook(value)
         case .notion(var value): value.environment = environment; return .notion(value)
+        case .bear(var value): value.environment = environment; return .bear(value)
+        case .appleNotes(var value): value.environment = environment; return .appleNotes(value)
         case .obsidianFolder, .mock, .unsupported: return self
         }
     }
@@ -398,6 +421,8 @@ public enum AnyDestination: Codable, Sendable, Identifiable {
         case .obsidianREST(let value): return .obsidianREST(apply(value))
         case .webhook(let value): return .webhook(apply(value))
         case .notion(let value): return .notion(apply(value))
+        case .bear(let value): return .bear(apply(value))
+        case .appleNotes(let value): return .appleNotes(apply(value))
         case .mock(let value): return .mock(apply(value))
         case .unsupported: return self
         }
@@ -441,6 +466,8 @@ public enum DestinationRegistry {
         case .obsidianREST: decoded = (try? decodeConfig(config)).map(AnyDestination.obsidianREST)
         case .webhook: decoded = (try? decodeConfig(config)).map(AnyDestination.webhook)
         case .notion: decoded = (try? decodeConfig(config)).map(AnyDestination.notion)
+        case .bear: decoded = (try? decodeConfig(config)).map(AnyDestination.bear)
+        case .appleNotes: decoded = (try? decodeConfig(config)).map(AnyDestination.appleNotes)
         case nil: decoded = nil
         }
         return decoded ?? .unsupported(kind: kind, config: config)
@@ -456,6 +483,10 @@ public enum DestinationRegistry {
             return (DestinationKind.webhook.rawValue, encodeConfig(value))
         case .notion(let value):
             return (DestinationKind.notion.rawValue, encodeConfig(value))
+        case .bear(let value):
+            return (DestinationKind.bear.rawValue, encodeConfig(value))
+        case .appleNotes(let value):
+            return (DestinationKind.appleNotes.rawValue, encodeConfig(value))
         case .mock(let value):
             return (DestinationKind.obsidianFolder.rawValue, encodeConfig(value.asObsidianDestination))
         case .unsupported(let kind, let config):

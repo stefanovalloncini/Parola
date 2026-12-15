@@ -40,7 +40,7 @@ The first launch opens a short introduction where you pick the speech engine (Ap
 - Full-screen video with the transcript as captions, translated when a translation is shown
 - Summaries, chapters and chat over a transcript through Apple Intelligence, Ollama, or a cloud provider with your own key
 - Read a transcript or a summary aloud with the voices built into macOS or on-device voices you download
-- Send finished transcripts to a webhook, an Obsidian vault or Notion ([webhook format](docs/webhooks.md))
+- Send finished transcripts to a webhook, an Obsidian vault, Notion, Bear or Apple Notes ([webhook format](docs/webhooks.md))
 - Watched folders, App Intents, a `parola` CLI and an MCP server for automation
 - Desktop widgets for the last transcript, a Record button and today's totals
 - Managed deployment: an MDM profile can switch whole features off ([docs/deployment.md](docs/deployment.md))

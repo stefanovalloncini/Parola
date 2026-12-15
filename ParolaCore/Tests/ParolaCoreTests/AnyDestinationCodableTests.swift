@@ -174,7 +174,7 @@ struct AnyDestinationCodableTests {
     @Test("every destination kind has a stable raw value")
     func kindRawValues() {
         #expect(DestinationKind.allCases.map(\.rawValue) == [
-            "obsidianFolder", "obsidianREST", "webhook", "notion",
+            "obsidianFolder", "obsidianREST", "webhook", "notion", "bear", "appleNotes",
         ])
         #expect(DestinationKind.allCases.filter(\.isImplemented) == DestinationKind.allCases)
     }

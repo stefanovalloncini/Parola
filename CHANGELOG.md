@@ -85,6 +85,7 @@
 - Copy Time (⌃⌘C, in the Transcript menu) copies the playhead's time as 12:34, or 1:02:03 past an hour. A click on the time in the player does the same, and in full-screen video the key shows "Copied" with the time.
 - Copy Flags as Timestamps, in the Playback menu, copies one line per flag: its time, then its name, the chapter it falls in, or the first words spoken there.
 - Copy Timestamp, in a line's menu after Copy Segment, copies the time the line starts.
+- Send To can create a note in Bear or add one to a folder in Apple Notes, by hand or when a transcript lands. Notes asks once to let Parola control it. A transcript too long for Bear's link is left out of the note, and the note says so.
 
 ### Library
 - The Library can show its entries as a grid of cards: View ▸ as Grid, or the grid button beside Sort. The grid and the list share one selection, so switching keeps what you picked.

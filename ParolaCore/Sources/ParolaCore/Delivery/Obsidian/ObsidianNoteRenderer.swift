@@ -103,13 +103,14 @@ public enum ObsidianNoteRenderer {
     public static func render(
         _ payload: DeliveryPayload,
         options: ObsidianNoteOptions,
-        title: String
+        title: String,
+        heading: Bool = true
     ) -> String {
         var blocks: [String] = []
         if let frontmatter = frontmatter(payload, options: options, title: title) {
             blocks.append(frontmatter)
         }
-        blocks.append("# \(oneLine(title))")
+        if heading { blocks.append("# \(oneLine(title))") }
         if options.body.summary, let summary = summarySection(payload) {
             blocks.append(summary)
         }

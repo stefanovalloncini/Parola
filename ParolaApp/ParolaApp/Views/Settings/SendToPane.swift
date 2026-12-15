@@ -6,6 +6,8 @@ private enum DestinationDraft: Identifiable {
     case rest(ObsidianLocalRESTDestination)
     case webhook(WebhookDestination)
     case notion(NotionDestination)
+    case bear(BearDestination)
+    case appleNotes(AppleNotesDestination)
 
     var id: UUID {
         switch self {
@@ -13,6 +15,8 @@ private enum DestinationDraft: Identifiable {
         case .rest(let value): return value.id
         case .webhook(let value): return value.id
         case .notion(let value): return value.id
+        case .bear(let value): return value.id
+        case .appleNotes(let value): return value.id
         }
     }
 
@@ -22,6 +26,8 @@ private enum DestinationDraft: Identifiable {
         case .rest(let value): return .obsidianREST(value)
         case .webhook(let value): return .webhook(value)
         case .notion(let value): return .notion(value)
+        case .bear(let value): return .bear(value)
+        case .appleNotes(let value): return .appleNotes(value)
         }
     }
 
@@ -31,6 +37,8 @@ private enum DestinationDraft: Identifiable {
         case .obsidianREST(let value): self = .rest(value)
         case .webhook(let value): self = .webhook(value)
         case .notion(let value): self = .notion(value)
+        case .bear(let value): self = .bear(value)
+        case .appleNotes(let value): self = .appleNotes(value)
         case .mock, .unsupported: return nil
         }
     }
@@ -81,6 +89,14 @@ struct SendToPane: View {
                             "Notion", line: "Adds a page under a Notion page you choose.",
                             leaf: "SendTo.Button.AddNotion", kind: .notion
                         )
+                        addButton(
+                            "Bear", line: "Creates a note in Bear.",
+                            leaf: "SendTo.Button.AddBear", kind: .bear
+                        )
+                        addButton(
+                            "Apple Notes", line: "Adds a note to a folder in Apple Notes.",
+                            leaf: "SendTo.Button.AddAppleNotes", kind: .appleNotes
+                        )
                     },
                     onRemove: removeSelected
                 )
@@ -124,6 +140,16 @@ struct SendToPane: View {
                 destination: value, isNew: isNew,
                 onSave: { commit(.notion($0)) }, onCancel: { editing = nil }
             )
+        case .bear(let value):
+            BearDestinationEditor(
+                destination: value, isNew: isNew,
+                onSave: { commit(.bear($0)) }, onCancel: { editing = nil }
+            )
+        case .appleNotes(let value):
+            AppleNotesDestinationEditor(
+                destination: value, isNew: isNew,
+                onSave: { commit(.appleNotes($0)) }, onCancel: { editing = nil }
+            )
         }
     }
 
@@ -157,6 +183,8 @@ struct SendToPane: View {
         case .obsidianREST: return .rest(ObsidianLocalRESTDestination(name: String(localized: "Obsidian REST")))
         case .webhook: return .webhook(WebhookDestination(name: String(localized: "Webhook")))
         case .notion: return .notion(NotionDestination(name: String(localized: "Notion")))
+        case .bear: return .bear(BearDestination(name: String(localized: "Bear")))
+        case .appleNotes: return .appleNotes(AppleNotesDestination(name: String(localized: "Apple Notes")))
         }
     }
 
@@ -309,6 +337,10 @@ private struct DestinationRow: View {
             return destination.parentPageID.isEmpty
                 ? String(localized: "No page")
                 : String(localized: "Page ending \(String(destination.parentPageID.suffix(6)))")
+        case .bear:
+            return ""
+        case .appleNotes(let destination):
+            return destination.folder
         case .mock, .unsupported:
             return ""
         }

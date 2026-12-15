@@ -123,7 +123,7 @@ extension ParolaAutomationServer {
                 summary: "Opens a Send To editor in the Send To pane, which has to be on screen. Test-mode only.",
                 kind: .mutating,
                 args: [
-                    .init(name: "kind", kind: .string(), required: false, summary: "obsidianFolder / obsidianREST / webhook / notion: a blank editor for the kind"),
+                    .init(name: "kind", kind: .string(), required: false, summary: "obsidianFolder / obsidianREST / webhook / notion / bear / appleNotes: a blank editor for the kind"),
                     .init(name: "destinationID", kind: .string(), required: false, summary: "Edit this destination instead"),
                 ],
                 handler: { args, ctx in

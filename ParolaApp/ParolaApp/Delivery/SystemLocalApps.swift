@@ -1,0 +1,48 @@
+import AppKit
+import Foundation
+import ParolaCore
+
+/// Reaches Bear through its URL scheme and Apple Notes through Apple Events.
+struct SystemLocalApps: LocalAppLauncher {
+    private static let permissionDeniedCode = -1743
+
+    @MainActor
+    func open(_ url: URL, app: String) async throws {
+        guard NSWorkspace.shared.urlForApplication(toOpen: url) != nil else {
+            throw LocalAppFailure.notInstalled(app: app)
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        do {
+            _ = try await NSWorkspace.shared.open(url, configuration: configuration)
+        } catch {
+            throw LocalAppFailure.failed(app: app, reason: error.localizedDescription)
+        }
+    }
+
+    func runScript(_ source: String, app: String) async throws {
+        let failure: LocalAppFailure? = await withCheckedContinuation { continuation in
+            Self.scriptQueue.async {
+                var info: NSDictionary?
+                guard let script = NSAppleScript(source: source) else {
+                    continuation.resume(returning: .failed(app: app, reason: ""))
+                    return
+                }
+                _ = script.executeAndReturnError(&info)
+                guard let info else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                let code = (info["NSAppleScriptErrorNumber"] as? Int) ?? 0
+                let reason = (info["NSAppleScriptErrorMessage"] as? String) ?? ""
+                continuation.resume(returning: code == Self.permissionDeniedCode
+                    ? .permissionDenied(app: app)
+                    : .failed(app: app, reason: reason))
+            }
+        }
+        if let failure { throw failure }
+    }
+
+    // NSAppleScript is not thread-safe; every script runs on this one queue, off the main thread.
+    private static let scriptQueue = DispatchQueue(label: "app.parola.local-app-script", qos: .userInitiated)
+}

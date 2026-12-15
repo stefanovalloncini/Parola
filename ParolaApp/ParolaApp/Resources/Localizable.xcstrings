@@ -104947,6 +104947,238 @@
           }
         }
       }
+    },
+    "Bear": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bear"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bear"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bear"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bear"
+          }
+        }
+      }
+    },
+    "Apple Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Notes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Notes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Notes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Notes"
+          }
+        }
+      }
+    },
+    "Creates a note in Bear.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstellt eine Notiz in Bear."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea una nota en Bear."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crée une note dans Bear."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea una nota in Bear."
+          }
+        }
+      }
+    },
+    "Adds a note to a folder in Apple Notes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fügt eine Notiz zu einem Ordner in Apple Notes hinzu."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade una nota a una carpeta de Apple Notes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute une note à un dossier d'Apple Notes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiunge una nota a una cartella di Apple Notes."
+          }
+        }
+      }
+    },
+    "Parola makes the folder in Notes if it isn't there. At the first send, macOS asks whether Parola may control Notes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola legt den Ordner in Notizen an, falls es ihn nicht gibt. Beim ersten Senden fragt macOS, ob Parola Notizen steuern darf."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola crea la carpeta en Notas si no existe. En el primer envío, macOS pregunta si Parola puede controlar Notas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola crée le dossier dans Notes s'il n'existe pas. Au premier envoi, macOS demande si Parola peut contrôler Notes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola crea la cartella in Note se non esiste. Al primo invio macOS chiede se Parola può controllare Note."
+          }
+        }
+      }
+    },
+    "Parola isn't allowed to control %@. Allow it in System Settings, under Privacy & Security, then Automation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola darf %@ nicht steuern. Erlaube es in den Systemeinstellungen unter Datenschutz & Sicherheit › Automation."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no tiene permiso para controlar %@. Concédelo en Ajustes del Sistema, en Privacidad y seguridad › Automatización."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'est pas autorisé à contrôler %@. Autorisez-le dans Réglages Système, sous Confidentialité et sécurité › Automatisation."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non può controllare %@. Consentilo in Impostazioni di Sistema, sotto Privacy e sicurezza › Automazione."
+          }
+        }
+      }
+    },
+    "%@ didn't take the note.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat die Notiz nicht angenommen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no ha aceptado la nota."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'a pas accepté la note."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non ha accettato la nota."
+          }
+        }
+      }
+    },
+    "%@ didn't take the note. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat die Notiz nicht angenommen. %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no ha aceptado la nota. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'a pas accepté la note. %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non ha accettato la nota. %@"
+          }
+        }
+      }
     }
   },
   "version": "1.1"
