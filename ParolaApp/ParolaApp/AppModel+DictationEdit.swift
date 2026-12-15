@@ -141,7 +141,9 @@ extension AppModel {
             guard let self else { return .refused(DictationEditText.failed(.unknown)) }
             let model: any LanguageModel
             do {
-                model = try await self.makeLanguageModel(choice: choice, task: .dictationCleanup, instructions: request.prompt.instructions)
+                model = self.aiJobs.counted(
+                    try await self.makeLanguageModel(choice: choice, task: .dictationCleanup, instructions: request.prompt.instructions)
+                )
             } catch {
                 return .refused(DictationEditText.failed(await self.editFailure(choice, building: true)))
             }

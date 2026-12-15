@@ -95,6 +95,28 @@ struct AICallSiteTests {
         return service
     }
 
+    @Test("a dictation voice edit counts as AI work of the app's own while it runs")
+    func dictationEditIsCounted() async {
+        let (counted, edited, idleAfter) = await MockLanguageModelStore.shared.withLease { @MainActor in
+            await MockLanguageModelStore.shared.clear()
+            await MockLanguageModelStore.shared.install(
+                provider: .foundation, response: MockLanguageModelResponse(text: "Shorter.", delayMs: 300)
+            )
+            let model = makeModel()
+            let edit = model.dictationEditRunner()
+            let running = Task { await edit(DictationEditRequest(instruction: "shorter", selection: "a long sentence to shorten")) }
+            let counted = await waitUntil(timeoutMs: 5000) { !model.aiJobs.isIdle }
+            let outcome = await running.value
+            await MockLanguageModelStore.shared.clear()
+            var edited = false
+            if case .edited = outcome { edited = true }
+            return (counted, edited, model.aiJobs.isIdle)
+        }
+        #expect(counted)
+        #expect(edited)
+        #expect(idleAfter)
+    }
+
     @Test("a prompt runs on the model picked for prompts")
     func promptsUseTheirChoice() async throws {
         try await withInstalledMocks {
