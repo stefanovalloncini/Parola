@@ -163,6 +163,10 @@ actor CohereTranscriber: Transcriber {
                 language: language,
                 transcriptMode: .verbatim
             )
+            if result.cappedWindows > 0 {
+                let at = Double(range.lowerBound) / Double(CohereWindows.sampleRate)
+                ParolaLog.notice(.engineCohere, "a window filled the decoder and lost its end", [.audioSeconds: .seconds(at)])
+            }
             if result.alignmentError != nil {
                 ParolaLog.notice(.engineCohere, "word timing fell short in a window", [.count: .int(result.tokenTimings?.count ?? 0)])
             }
