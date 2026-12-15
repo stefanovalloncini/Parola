@@ -10,8 +10,9 @@ struct TrackSignature: Equatable, Sendable {
 
 /// The one place that decides when a running track is brought back, and brings it back with its source's own restart, one
 /// at a time. Listeners and the watchdog only poke it: a poke settles, then reconnects only when the device or format moved
-/// from what the track was built on, or the audio system restarted under it; no buffer for `stallTicks` looks reconnects at
-/// once. Reconnects that bring no buffer back stop at `attempts` until one comes or a listener pokes. Nothing starts after `stop()`.
+/// from what the track was built on, or the audio system restarted under it; no buffer for `stallAfter` reconnects at once,
+/// waiting longer after each stall until the track sends steadily again. Reconnects that bring no buffer back stop at
+/// `attempts` until one comes or a listener pokes. Nothing starts after `stop()`.
 actor TrackReconnect {
     enum Poke: Sendable {
         /// Something about the device or its format may have changed.
@@ -30,12 +31,21 @@ actor TrackReconnect {
         var clock: any Clock<Duration>
         /// How often the watchdog looks at the track's buffer count.
         var tick: Duration = .milliseconds(500)
-        var stallTicks = 4
+        /// How long with no buffer counts as a stall: at first, then after each stall reconnect, the last one repeating.
+        var stallAfter: [Duration] = [.seconds(2), .seconds(5), .seconds(10)]
+        /// Looks in a row with buffers before the track counts as sending steadily again, and its stall wait starts over.
+        var steadyTicks = 20
         /// How long a poke waits for more of the same, as AirPods take a moment to switch.
         var settle: Duration = .milliseconds(500)
         var attempts = 3
 
         static var live: Watch { Watch(clock: ContinuousClock()) }
+
+        func stallTicks(after stalls: Int) -> Int {
+            guard !stallAfter.isEmpty else { return 1 }
+            let wait = stallAfter[min(stalls, stallAfter.count - 1)]
+            return max(1, Int((wait / tick).rounded(.up)))
+        }
     }
 
     private let watch: Watch
@@ -46,6 +56,8 @@ actor TrackReconnect {
     private var builtOn: TrackSignature?
     private var lastBeats = 0
     private var quietTicks = 0
+    private var flowingTicks = 0
+    private var stalls = 0
     private var fruitless = 0
     private var stopped = false
     private var reconnecting = false
@@ -103,6 +115,14 @@ actor TrackReconnect {
         pokedMeanwhile = nil
     }
 
+    /// The source built the track again by itself, as when it follows the app's new processes: later pokes compare with this.
+    func rebuilt(on signature: TrackSignature?) {
+        guard !stopped, let signature else { return }
+        builtOn = signature
+        quietTicks = 0
+        lastBeats = pulse.beats
+    }
+
     private static func stronger(_ held: Poke?, _ new: Poke) -> Poke {
         held == .restarted ? .restarted : new
     }
@@ -125,7 +145,7 @@ actor TrackReconnect {
         await bringBack(.changed)
     }
 
-    /// One look at the track. A buffer since the last look clears the counts; none for `stallTicks` looks reconnects.
+    /// One look at the track. A buffer since the last look clears the counts; none for the stall wait reconnects.
     private func look() async -> Bool {
         guard !stopped else { return false }
         let beats = pulse.beats
@@ -133,17 +153,21 @@ actor TrackReconnect {
             lastBeats = beats
             quietTicks = 0
             fruitless = 0
+            flowingTicks += 1
+            if flowingTicks >= watch.steadyTicks { stalls = 0 }
             return true
         }
+        flowingTicks = 0
         guard !reconnecting, settling == nil else {
             quietTicks = 0
             return true
         }
         quietTicks += 1
-        guard quietTicks >= watch.stallTicks else { return true }
+        guard quietTicks >= watch.stallTicks(after: stalls) else { return true }
         quietTicks = 0
         guard fruitless < watch.attempts else { return true }
-        ParolaLog.notice(.audioCapture, "a track stopped sending buffers")
+        stalls += 1
+        ParolaLog.notice(.audioCapture, "a track stopped sending buffers", [.attempt: .int(stalls)])
         await bringBack(.stalled)
         return true
     }

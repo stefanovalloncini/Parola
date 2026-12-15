@@ -5025,11 +5025,11 @@ final class AppModel {
         func health(_ meter: LevelMeter, since: ContinuousClock.Instant) -> TrackHealth {
             TrackHealth.of(meter, since: max(since, watchStart), limit: trackStallLimit, firstBufferLimit: trackFirstBufferLimit)
         }
-        // A muted microphone can send zeros on purpose, and one moving to another input has its own word.
+        // A live take meters after the mute, so its zeros run on a moment past the unmute; a switch has its own word.
+        let unmutedLately = takeCaptureMute.heldEndedAt.map { $0.duration(to: .now) < TrackAlert.unmuteGrace } ?? false
         func micHealth(_ meter: LevelMeter?, since: ContinuousClock.Instant) -> TrackHealth? {
-            guard let meter, takeMicSwitch?.takeID != take.id else { return nil }
-            let read = health(meter, since: since)
-            return takeMicMuted && read == .allZeros ? nil : read
+            guard let meter, !takeMicMuted, !unmutedLately, takeMicSwitch?.takeID != take.id else { return nil }
+            return health(meter, since: since)
         }
         guard take.source == .systemAudio else {
             return TrackAlert.of(mac: nil, mic: micHealth(recordingLevelMeter, since: start.at), app: nil)

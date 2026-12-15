@@ -11,6 +11,8 @@ public protocol TargetsGoneReporting: LiveAudioSource {
     func retarget(to objects: [UInt32]) async -> Bool
     /// From here on a watch also reports an object `targets` lists that it hadn't seen, such as a helper the app started again.
     func followArrivals(from targets: @escaping @Sendable () -> [UInt32]) async
+    /// Returns once no rebuild of the capture is under way, so an end is never judged on a tap that is being built again.
+    func untilRebuilt() async
 }
 
 public extension TargetsGoneReporting {
@@ -20,6 +22,7 @@ public extension TargetsGoneReporting {
     }
     func retarget(to objects: [UInt32]) async -> Bool { false }
     func followArrivals(from targets: @escaping @Sendable () -> [UInt32]) async {}
+    func untilRebuilt() async {}
 }
 
 /// How an app-only capture ended: the app quit, or it is still running but its audio went away.
@@ -73,6 +76,8 @@ public enum TapEnd: Sendable, Equatable {
         if !watched.isEmpty {
             guard (try? await clock.sleep(for: settle)) != nil else { return nil }
         }
+        // A restarted audio system renumbers the app's processes while the tap's reconnect rebuilds it.
+        await tap.untilRebuilt()
         let current = probe.objects()
         if current.contains(where: { !watched.contains($0) }), await tap.retarget(to: current) {
             await tap.rewatchTargets(current, rearm)

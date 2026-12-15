@@ -13,7 +13,7 @@ public final class LevelMeter: Sendable {
         var lastSound: ContinuousClock.Instant?
         var firstReadingAt: ContinuousClock.Instant?
         var lastReadingAt: ContinuousClock.Instant?
-        var zerosSince: ContinuousClock.Instant?
+        var lastSignalAt: ContinuousClock.Instant?
     }
 
     private let reading = OSAllocatedUnfairLock(initialState: Reading())
@@ -35,11 +35,7 @@ public final class LevelMeter: Sendable {
             let first = reading.firstReadingAt == nil
             if first { reading.firstReadingAt = capturedAt ?? now }
             reading.lastReadingAt = now
-            if !allZeros {
-                reading.zerosSince = nil
-            } else if reading.zerosSince == nil {
-                reading.zerosSince = now
-            }
+            if !allZeros { reading.lastSignalAt = now }
             return first
         }
         if first { Self.signposter.emitEvent("first-buffer") }
@@ -74,9 +70,9 @@ public final class LevelMeter: Sendable {
         reading.withLock(\.lastReadingAt)
     }
 
-    /// Since when every buffer has been all zeros, as a muted or blocked input sends and no quiet room does; nil while the latest had any signal.
-    public var zerosSince: ContinuousClock.Instant? {
-        reading.withLock(\.zerosSince)
+    /// When a buffer last carried any sample but zero; nil while every one has been zeros, as an input cut off sends.
+    public var lastSignalAt: ContinuousClock.Instant? {
+        reading.withLock(\.lastSignalAt)
     }
 
     public func reset() {

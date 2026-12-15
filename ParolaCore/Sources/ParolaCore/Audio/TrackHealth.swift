@@ -5,7 +5,8 @@ public enum TrackHealth: Sendable, Equatable {
     case sending
     /// No buffer for longer than the limit, or none at all that long after the track came up.
     case sendsNothing
-    /// Buffers arrive, but every sample in them has been zero for longer than the limit: an input cut off, not a quiet room.
+    /// Buffers arrive, but every sample since the track came up has been zero, for longer than the limit: an input cut off, not
+    /// a quiet room. One that has sent sound once never reads so, as a gated microphone or a loopback device rests on zeros.
     case allZeros
 
     /// Read off `meter` at `now`, counting from `since`, when the track came up or its watch last started, so a pause or a
@@ -18,7 +19,7 @@ public enum TrackHealth: Sendable, Equatable {
             return start.duration(to: now) > firstBufferLimit ? .sendsNothing : .sending
         }
         if max(last, start).duration(to: now) > limit { return .sendsNothing }
-        if let zeros = meter.zerosSince, max(zeros, start).duration(to: now) > limit { return .allZeros }
+        if meter.lastSignalAt == nil, let first = meter.firstReadingAt, max(first, start).duration(to: now) > limit { return .allZeros }
         return .sending
     }
 }

@@ -9,6 +9,9 @@ enum TrackAlert: Equatable {
     /// The Mac side: a meeting's call, or the app a take records, named.
     case macSendsNothing(app: String?)
 
+    /// How long after an unmute the microphone's meter is not read.
+    static let unmuteGrace: Duration = .seconds(1)
+
     func message(bundle: Bundle = .main) -> String {
         switch self {
         case .micSendsNothing: String(localized: "No sound from the microphone.", bundle: bundle)

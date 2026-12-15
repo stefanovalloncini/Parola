@@ -20,12 +20,13 @@ struct TrackReconnectTests {
             written.withLock { $0.append(contentsOf: samples) }
         }
         let time = ManualTime()
+        let timeline = TapTimeline(now: { time.now })
         let pulse = TapPulse()
-        let first = try Self.handler(on: format, writer: writer, pulse: pulse, follows: nil, time: time)
+        let first = try Self.handler(on: format, writer: writer, pulse: pulse, timeline: timeline)
         try Self.feed(first, seconds: 1, in: format, time: time)
 
         // The tap the reconnect builds, which hears nothing until it is fed.
-        let rebuilt = try Self.handler(on: format, writer: writer, pulse: pulse, follows: first, time: time)
+        let rebuilt = try Self.handler(on: format, writer: writer, pulse: pulse, timeline: timeline)
         let clock = TestClock()
         let watch = TrackReconnect.Watch(clock: clock)
         let reconnects = Awaitable(0)
@@ -35,13 +36,13 @@ struct TrackReconnectTests {
         }
         await track.start(builtOn: Self.built)
         time.advance(.seconds(2))
-        for _ in 0..<watch.stallTicks {
+        for _ in 0..<watch.stallTicks(after: 0) {
             await clock.waitForSleeper()
             clock.advance(by: watch.tick)
         }
         await reconnects.wait(atLeast: 1, "the reconnect after the stall")
         try Self.feed(rebuilt, seconds: 1, in: format, time: time)
-        for _ in 0..<watch.stallTicks - 1 {
+        for _ in 0..<watch.stallTicks(after: 0) - 1 {
             await clock.waitForSleeper()
             clock.advance(by: watch.tick)
         }
@@ -101,7 +102,7 @@ struct TrackReconnectTests {
             await clock.waitForSleeper()
             clock.advance(by: micWatch.tick)
         }
-        await pollUntil("the zeros to be metered") { mic.levelMeter.zerosSince != nil }
+        await pollUntil("the zeros to be metered") { mic.levelMeter.firstReadingAt != nil }
         try await Task.sleep(for: .milliseconds(150))
         let lastZeros = ContinuousClock.now
         engine.deliver(engine.tone(amplitude: 0))
@@ -113,7 +114,7 @@ struct TrackReconnectTests {
         #expect(hardware.engines.count == 1, "zeros are an input cut off, not one that stopped: nothing restarts")
 
         engine.deliver(engine.tone())
-        await pollUntil("the sound to be metered") { mic.levelMeter.zerosSince == nil }
+        await pollUntil("the sound to be metered") { mic.levelMeter.lastSignalAt != nil }
         let heard = try #require(mic.levelMeter.lastReadingAt)
         #expect(TrackHealth.of(mic.levelMeter, since: start, limit: limit, firstBufferLimit: .seconds(5), now: heard) == .sending)
         await mic.cancel()
@@ -121,7 +122,7 @@ struct TrackReconnectTests {
 
     @available(macOS 14.2, *)
     private static func handler(
-        on format: AVAudioFormat, writer: CaptureFileWriter, pulse: TapPulse, follows: TapHandler?, time: ManualTime
+        on format: AVAudioFormat, writer: CaptureFileWriter, pulse: TapPulse, timeline: TapTimeline
     ) throws -> TapHandler {
         let description = format.streamDescription.pointee
         return TapHandler(
@@ -133,8 +134,7 @@ struct TrackReconnectTests {
             onFormatChange: {},
             onLevel: { _ in },
             pulse: pulse,
-            follows: follows,
-            now: { time.now }
+            timeline: timeline
         )
     }
 

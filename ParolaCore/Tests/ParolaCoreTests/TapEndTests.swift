@@ -8,10 +8,19 @@ private actor FakeTap: TargetsGoneReporting {
     var retargetResult: Bool
     private(set) var rewatched: [[UInt32]] = []
     private(set) var retargeted: [[UInt32]] = []
+    /// A rebuild under way until it opens, as the reconnect after an audio system restart is.
+    private let rebuild: UninterruptibleGate?
+    private var rebuilt = false
 
-    init(watched: [UInt32], retargetResult: Bool = false) {
+    init(watched: [UInt32], retargetResult: Bool = false, rebuild: UninterruptibleGate? = nil) {
         self.watched = watched
         self.retargetResult = retargetResult
+        self.rebuild = rebuild
+    }
+
+    func untilRebuilt() async {
+        await rebuild?.wait()
+        rebuilt = true
     }
 
     func watchedProcessObjects() async -> [UInt32] { watched }
@@ -21,7 +30,7 @@ private actor FakeTap: TargetsGoneReporting {
     }
     func retarget(to objects: [UInt32]) async -> Bool {
         retargeted.append(objects)
-        return retargetResult
+        return retargetResult && (rebuild == nil || rebuilt)
     }
     func whenTargetsGone(_ handler: @escaping @Sendable () -> Void) async {}
     func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async {}
@@ -155,6 +164,27 @@ struct TapEndTests {
         #expect(await resolved(tap, probe: probe([1, 3], outputting: [1])) == nil)
         #expect(await tap.retargeted == [[1, 3]])
         #expect(await tap.rewatched == [[1, 3]])
+    }
+
+    @Test("an app renumbered while its tap is rebuilt, as an audio system restart does, is followed once the rebuild ends, not read as stopped", .timeLimit(.minutes(1)))
+    func renumberedDuringARebuildIsFollowed() async throws {
+        let rebuild = UninterruptibleGate()
+        let tap = FakeTap(watched: [1, 2], retargetResult: true, rebuild: rebuild)
+        let followed = Awaitable(0)
+        let clock = TestClock()
+        let ending = GuardedTask {
+            await TapEnd.resolve(tap, after: .seconds(1), on: clock, probe: probe([7, 8]), followed: { followed.increment() }, rearm: {})
+        }
+        await clock.waitForSleeper()
+        clock.advance(by: .seconds(1))
+        await rebuild.arrivals.wait(atLeast: 1, "the check to wait for the rebuild")
+        #expect(await tap.retargeted.isEmpty, "nothing is judged while the tap is being rebuilt")
+
+        rebuild.open()
+        let end = try await ending.value("the check to end")
+        #expect(end == .some(nil), "no end")
+        #expect(await tap.retargeted == [[7, 8]])
+        #expect(followed.value == 1)
     }
 
     @Test("a quit never asks the tap to retarget", .timeLimit(.minutes(1)))

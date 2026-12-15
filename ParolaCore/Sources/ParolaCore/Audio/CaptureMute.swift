@@ -54,6 +54,11 @@ public final class CaptureMute: Sendable {
         }
     }
 
+    /// When the latest held mute ended; nil while one is held or none ever was.
+    public var heldEndedAt: ContinuousClock.Instant? {
+        state.withLock { $0.held.last?.end }
+    }
+
     /// A mute is held now.
     public var isHeld: Bool {
         state.withLock { $0.held.last.map { $0.end == nil } ?? false }
