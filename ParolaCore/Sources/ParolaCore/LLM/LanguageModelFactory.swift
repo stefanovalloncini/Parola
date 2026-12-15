@@ -67,6 +67,8 @@ public enum LanguageModelFactory {
                 managed: managed,
                 clock: clock
             )
+        case .localModel:
+            throw LocalModelError.notInThisBuild
         }
     }
 
@@ -243,6 +245,7 @@ public enum LanguageModelFactory {
     /// Whether `error` says the input was too long for the model's window, in any provider's words.
     public static func isContextOverflow(_ error: any Error) -> Bool {
         if case CloudLLMError.tokenBudgetExceeded = error { return true }
+        if case LocalModelError.promptTooLong = error { return true }
         #if canImport(FoundationModels)
         if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *),
            let failure = error as? LanguageModelError, case .contextSizeExceeded = failure {

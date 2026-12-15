@@ -44,28 +44,18 @@ extension LiveComputeUnits {
 }
 
 extension AppModel {
-    /// Hands the choice to the live model cache, in the order the choices were made.
     func applyLiveComputeUnits() {
-        let units = settings.liveComputeUnits
-        let residency = modelResidency
-        let previous = liveComputeApplied
-        liveComputeApplied = Task {
-            await previous?.value
-            await residency.setStreamingComputeUnits(units)
-        }
+        modelResidency.applyStreamingComputeUnits(settings.liveComputeUnits)
     }
 
     /// Hands the choice to the file and dictation sessions and the live model cache, in the order the choices were made.
     func applyModelKeepLoaded() {
         let keep = settings.modelKeepLoaded
-        let sessions = [session, dictationController.fallbackSession]
-        let residency = modelResidency
-        let previous = keepLoadedApplied
-        keepLoadedApplied = Task {
-            await previous?.value
-            for session in sessions { await session.setIdleTimeout(keep.sessionIdleSeconds) }
-            await residency.setStreamingIdleTimeout(keep.idleTimeout)
-        }
+        modelResidency.applyKeepLoaded(
+            sessions: [session, dictationController.fallbackSession],
+            sessionIdleSeconds: keep.sessionIdleSeconds,
+            streamingTimeout: keep.idleTimeout
+        )
     }
 
     func modelPickerAppeared() {

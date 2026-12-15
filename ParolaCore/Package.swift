@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "ParolaCore", targets: ["ParolaCore"]),
         .library(name: "ParolaDictation", targets: ["ParolaDictation"]),
         .library(name: "ParolaSpeech", targets: ["ParolaSpeech"]),
+        .library(name: "ParolaLlama", targets: ["ParolaLlama"]),
         .library(name: "ParolaMCP", targets: ["ParolaMCP"]),
         .library(name: "ScenarioKit", targets: ["ScenarioKit"]),
         .library(name: "ParolaTestSupport", targets: ["ParolaTestSupport"]),
@@ -54,6 +55,18 @@ let package = Package(
         .target(
             name: "ParolaMCP",
             dependencies: ["ParolaCore"]
+        ),
+        .target(
+            name: "ParolaLlama",
+            dependencies: [
+                "ParolaCore",
+                .target(name: "llama", condition: .when(platforms: [.macOS])),
+            ]
+        ),
+        .binaryTarget(
+            name: "llama",
+            url: "https://github.com/ggml-org/llama.cpp/releases/download/b13304/llama-b13304-xcframework.zip",
+            checksum: "3ebaf0c09aef6263a23a902cc6c4101692b62cb74fcde3f06d42db7d6059321d"
         ),
         .target(
             name: "ScenarioKit",

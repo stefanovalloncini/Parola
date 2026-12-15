@@ -366,6 +366,7 @@ extension AppModel {
     func resolvedLanguageModelChoice(for task: LanguageModelTask) -> LanguageModelProviderChoice {
         let choice = languageModelSelection[task]
         guard choice != .onDevice else { return .onDevice }
+        if case .localModel(let id) = choice { return localModels.isInstalled(id) ? choice : .onDevice }
         guard aiService(for: choice) != nil else { return .onDevice }
         guard !(choice.isRemote && managedConfiguration.disableCloudLLM) else { return .onDevice }
         guard !needsRemoteAIAcknowledgement(for: choice) else { return .onDevice }
@@ -391,6 +392,9 @@ extension AppModel {
         instructions: String?,
         keyStore: (any APIKeyStore)? = nil
     ) async throws -> any LanguageModel {
+        if case .localModel(let id) = choice {
+            return try localModels.languageModel(id: id, instructions: instructions ?? LanguageModelFactory.defaultInstructions)
+        }
         var selection = LanguageModelSelection()
         selection[task] = choice
         return try await LanguageModelFactory.make(
@@ -478,7 +482,7 @@ extension AppModel {
     /// What a failed cleanup tells the user, from what was picked and what actually ran: building the model, or running it.
     func dictationCleanupFailure(building: Bool) -> DictationCleanupFailure {
         let choice = resolvedLanguageModelChoice(for: .dictationCleanup)
-        guard choice == .onDevice else { return .serviceFailed(service: aiService(for: choice)?.name) }
+        guard choice == .onDevice else { return .serviceFailed(service: languageModelServiceName(for: choice)) }
         guard building else { return .modelStopped }
         return languageModelSelection[.dictationCleanup] == .onDevice ? .modelUnavailable : .fallbackUnavailable
     }
@@ -664,9 +668,16 @@ extension AppModel {
     }
 
     func languageModelLabel(for choice: LanguageModelProviderChoice) -> String {
+        if case .localModel(let id) = choice, let model = LocalLanguageModel.model(id: id) { return model.displayName }
         guard choice != .onDevice, let service = aiService(for: choice) else {
             return Summary.onDeviceProvider
         }
         return service.model.isEmpty ? service.name : "\(service.name) · \(service.model)"
+    }
+
+    /// What the picker calls the service a choice answers through; nil for Apple Intelligence and a service that's gone.
+    func languageModelServiceName(for choice: LanguageModelProviderChoice) -> String? {
+        if case .localModel(let id) = choice { return LocalLanguageModel.model(id: id)?.displayName }
+        return aiService(for: choice)?.name
     }
 }

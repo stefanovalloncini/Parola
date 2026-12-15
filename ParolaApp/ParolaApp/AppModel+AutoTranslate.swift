@@ -148,7 +148,7 @@ extension AppModel {
         case .ai:
             do {
                 let model = try await makeLanguageModel(for: .translation, instructions: LanguageModelTranslator.instructions)
-                let name = aiService(for: resolvedLanguageModelChoice(for: .translation))?.name ?? "apple-intelligence"
+                let name = languageModelServiceName(for: resolvedLanguageModelChoice(for: .translation)) ?? "apple-intelligence"
                 return .ready(LanguageModelTranslator(model: model, providerName: name), batchSize: LanguageModelTranslator.batchSize)
             } catch {
                 ParolaLog.error(.ai, "automatic translation could not reach its model", [.error: .error(error)])

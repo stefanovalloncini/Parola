@@ -26,3 +26,18 @@ enum TranscriptPromptContext {
         return "\(Timecode.format(segment.start))  \(speaker): \(body)\n"
     }
 }
+
+/// A transcript's language as the English prompts around it name it.
+enum TranscriptLanguageName {
+    /// The language code when the transcript records a real one; nil for an empty or unknown code.
+    static func knownCode(_ code: String) -> String? {
+        let trimmed = code.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, trimmed.lowercased() != "auto",
+              Locale(identifier: "en_US_POSIX").localizedString(forLanguageCode: trimmed) != nil else { return nil }
+        return trimmed
+    }
+
+    static func english(_ code: String) -> String {
+        Locale(identifier: "en_US_POSIX").localizedString(forLanguageCode: code) ?? code
+    }
+}

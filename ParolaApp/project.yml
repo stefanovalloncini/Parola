@@ -201,6 +201,8 @@ targets:
         product: ParolaDictation
       - package: ParolaCore
         product: ParolaSpeech
+      - package: ParolaCore
+        product: ParolaLlama
       - package: Sparkle
         product: Sparkle
       - target: ParolaQuickLook
@@ -321,6 +323,8 @@ targets:
         product: ParolaTestSupport
       - package: ParolaCore
         product: ParolaMCP
+      - package: ParolaCore
+        product: ParolaLlama
       - package: Sparkle
         product: Sparkle
     settings:

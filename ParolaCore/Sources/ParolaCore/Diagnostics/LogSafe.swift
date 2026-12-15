@@ -43,6 +43,7 @@ extension LanguageModelProviderChoice: LogSafe {
         case .cloud(let provider, _): return "cloud:\(provider.logToken)"
         case .ollama: return "ollama"
         case .custom: return "custom"
+        case .localModel: return "local"
         }
     }
 }

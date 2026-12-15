@@ -18,11 +18,13 @@ public enum LanguageModelProviderChoice: Codable, Hashable, Sendable {
     case cloud(provider: CloudLLMProviderID, model: String)
     case ollama(endpoint: URL, model: String)
     case custom(baseURL: URL, model: String)
+    /// A model Parola downloaded and runs itself, by its ``LocalLanguageModel`` id.
+    case localModel(id: String)
 
     /// Whether answering with this model sends the text off this Mac.
     public var isRemote: Bool {
         switch self {
-        case .onDevice: return false
+        case .onDevice, .localModel: return false
         case .cloud: return true
         case .ollama(let endpoint, _): return !Self.isLoopback(endpoint)
         case .custom(let baseURL, _): return !Self.isLoopback(baseURL)
@@ -39,7 +41,7 @@ public enum LanguageModelProviderChoice: Codable, Hashable, Sendable {
     }
 
     private enum Kind: String, Codable {
-        case onDevice, cloud, ollama, custom
+        case onDevice, cloud, ollama, custom, localModel
     }
 
     public init(from decoder: any Decoder) throws {
@@ -68,6 +70,8 @@ public enum LanguageModelProviderChoice: Codable, Hashable, Sendable {
                 return
             }
             self = .custom(baseURL: baseURL, model: model)
+        case .localModel:
+            self = .localModel(id: model)
         case .onDevice, .none:
             self = .onDevice
         }
@@ -90,6 +94,9 @@ public enum LanguageModelProviderChoice: Codable, Hashable, Sendable {
             try container.encode(Kind.custom, forKey: .kind)
             try container.encode(baseURL, forKey: .baseURL)
             try container.encode(model, forKey: .model)
+        case .localModel(let id):
+            try container.encode(Kind.localModel, forKey: .kind)
+            try container.encode(id, forKey: .model)
         }
     }
 }

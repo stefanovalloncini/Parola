@@ -57,6 +57,12 @@ public struct TokenBudget: Sendable, Hashable {
             )
         case .custom:
             self.init(contextTokens: 8192, answerTokens: 4096, counting: .bytes(perToken: 4), maxAnswerTokens: 4096)
+        case .localModel(let id):
+            let model = LocalLanguageModel.model(id: id) ?? .qwen3_5_4B
+            self.init(
+                contextTokens: model.contextTokens, answerTokens: model.maxAnswerTokens,
+                counting: .bytes(perToken: 3), maxAnswerTokens: model.maxAnswerTokens
+            )
         }
     }
 

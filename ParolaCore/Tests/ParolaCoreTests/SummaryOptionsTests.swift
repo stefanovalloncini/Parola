@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import ParolaCore
 
@@ -19,6 +20,24 @@ struct SummaryOptionsTests {
         #expect(decoded.includeTimestamps && decoded.sections && decoded.actionItems)
         #expect(!decoded.bulletPoints && !decoded.keyPointsOnly && decoded.customPrompt == nil)
         #expect(try JSONDecoder().decode(SummaryOptions.self, from: Data("{}".utf8)) == .default)
+    }
+
+    @Test("the text path names the transcript's language unless the options pick one")
+    func textPathNamesTranscriptLanguage() async throws {
+        let instructions = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let service = SummaryService(budget: TokenBudget(tokens: 100_000), features: FeatureSet(enabled: [.ai])) { asked in
+            instructions.withLock { $0.append(asked ?? "") }
+            return MockLanguageModel(scriptedResponses: ["SUMMARY:\nOk."])
+        }
+        let transcript = Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 3, text: "Ciao a tutti.")], language: "it", modelName: "m")
+        _ = try await service.summarise(transcript, options: .default)
+        var english = SummaryOptions.default
+        english.outputLanguage = "en"
+        _ = try await service.summarise(transcript, options: english)
+        let sent = instructions.withLock { $0 }
+        #expect(sent.count == 2)
+        #expect(sent.first?.contains("Write everything in Italian.") == true)
+        #expect(sent.last?.contains("Write everything in English.") == true && sent.last?.contains("Italian") == false)
     }
 
     @Test("instructions follow the flags and never drop the format contract")

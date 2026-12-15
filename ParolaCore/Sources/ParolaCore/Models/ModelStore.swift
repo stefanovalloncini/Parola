@@ -60,7 +60,7 @@ public final class ModelStore: Sendable {
     private let modelsDirectory: URL
     private let readDiskSpace: @Sendable (URL) -> DiskSpace?
     private let managedConfiguration: ManagedConfiguration
-    private let downloadGate = DownloadGate()
+    let downloadGate = DownloadGate()
     private let cachedScanState = OSAllocatedUnfairLock<CachedScan?>(initialState: nil)
     private let publishesAddedModels: Bool
     let moveToTrash: @Sendable (URL) throws -> Void

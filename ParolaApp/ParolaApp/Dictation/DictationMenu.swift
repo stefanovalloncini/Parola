@@ -119,7 +119,7 @@ extension AppModel {
             cleanupLine = String(localized: "No clean-up", bundle: bundle)
         } else {
             let choice = resolvedLanguageModelChoice(for: .dictationCleanup)
-            let service = choice == .onDevice ? String(localized: "Apple Intelligence", bundle: bundle) : aiService(for: choice)?.name ?? ""
+            let service = choice == .onDevice ? String(localized: "Apple Intelligence", bundle: bundle) : languageModelServiceName(for: choice) ?? ""
             cleanupLine = String(localized: "Clean-up: \(dictationStyleName(id: styleID, bundle: bundle)), with \(service)", bundle: bundle)
         }
         let styles = DictationModePreset.builtIns.map { preset in

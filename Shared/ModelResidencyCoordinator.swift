@@ -42,6 +42,8 @@ final class ModelResidencyCoordinator {
     private var retry: Task<Void, Never>?
     private var activeFileRuns = 0
     private var warmAfterRuns: String?
+    private var computeUnitsApplied: Task<Void, Never>?
+    private var keepLoadedApplied: Task<Void, Never>?
     var isInstalled: @MainActor (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     private(set) var warmingModel: String?
     private(set) var warmEpoch = 0
@@ -124,6 +126,31 @@ final class ModelResidencyCoordinator {
 
     func setStreamingComputeUnits(_ units: LiveComputeUnits) async {
         await streaming.setComputeUnits(units)
+    }
+
+    /// Hands the choice to the live model cache, in the order the choices were made.
+    func applyStreamingComputeUnits(_ units: LiveComputeUnits) {
+        let previous = computeUnitsApplied
+        computeUnitsApplied = Task { [streaming] in
+            await previous?.value
+            await streaming.setComputeUnits(units)
+        }
+    }
+
+    /// Hands the keep-loaded choice to the sessions and the live model cache, in the order the choices were made.
+    func applyKeepLoaded(sessions: [TranscriptionSession], sessionIdleSeconds: TimeInterval, streamingTimeout: Duration?) {
+        let previous = keepLoadedApplied
+        keepLoadedApplied = Task { [streaming] in
+            await previous?.value
+            for session in sessions { await session.setIdleTimeout(sessionIdleSeconds) }
+            await streaming.setIdleTimeout(streamingTimeout)
+        }
+    }
+
+    /// The speech models loaded while a file run is under way, which a language model must leave room for; none between runs.
+    func speechModelsInUse() async -> [String] {
+        guard activeFileRuns > 0 else { return [] }
+        return await residentModelNames()
     }
 
     /// Warms the file session now, or once the runs in flight have ended, so it never swaps the model out from under one.

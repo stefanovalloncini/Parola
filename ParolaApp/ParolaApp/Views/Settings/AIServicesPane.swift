@@ -36,7 +36,7 @@ struct AIServicesPane: View {
             onDeviceSection
             servicesSection
             useForSection
-            SettingHelper(text: "Apple Intelligence answers on this Mac. Anything else sends the text of the transcript to that service.")
+            SettingHelper(text: "Apple Intelligence and the models you download here answer on this Mac. Anything else sends the text of the transcript to that service.")
             ResetPaneButton(scope: .aiServices)
         }
         .task { onDevice = await LanguageModelFactory.onDeviceAvailability() }
@@ -81,6 +81,9 @@ struct AIServicesPane: View {
                 Image(systemName: onDevice?.isAvailable == true ? "checkmark.circle.fill" : "exclamationmark.circle")
                     .foregroundStyle(onDevice?.isAvailable == true ? DS.Palette.success : DS.Color.secondaryText)
                     .axLeaf("AIServices.Row.onDevice")
+            }
+            ForEach(model.localModels.listed) { local in
+                LocalModelRow(local: local, models: model.localModels)
             }
         }
     }
@@ -225,6 +228,9 @@ struct AIServicesPane: View {
                 SettingRow(AIServicesPane.taskTitle(task), description: AIServicesPane.taskDescription(task)) {
                     Picker("", selection: binding(for: task)) {
                         Text("Apple Intelligence").tag(LanguageModelProviderChoice.onDevice)
+                        ForEach(model.localModels.installedModels) { local in
+                            Text(verbatim: local.displayName).tag(LanguageModelProviderChoice.localModel(id: local.id))
+                        }
                         ForEach(model.visibleAIServices) { service in
                             Text(verbatim: service.name).tag(service.choice)
                         }
@@ -301,6 +307,64 @@ struct AIServicesPane: View {
             let result = await model.testAIService(service, apiKey: nil)
             results[service.id] = result
             testing.remove(service.id)
+        }
+    }
+}
+
+// MARK: - A model on this Mac
+
+/// A model Parola downloads: its download and progress until it is on disk, then a way to delete it.
+private struct LocalModelRow: View {
+    let local: LocalLanguageModel
+    let models: LocalLanguageModels
+
+    var body: some View {
+        SettingRow(titleVerbatim: local.displayName, descriptionVerbatim: status) {
+            trailing
+        }
+    }
+
+    private var slug: String { local.id.replacingOccurrences(of: ".", with: "") }
+
+    private var status: String {
+        if case .failed(let message)? = models.downloads[local.id] { return message }
+        guard models.isInstalled(local.id) else {
+            return String(localized: "Answers on this Mac, nothing leaves it. \(AppFormat.byteSize(local.sizeBytes)) to download.")
+        }
+        return String(localized: "Downloaded. Answers on this Mac, nothing leaves it.")
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        if case .running(let progress)? = models.downloads[local.id] {
+            HStack(spacing: 8) {
+                DSProgressBar(value: progress)
+                    .frame(width: 80)
+                Text(verbatim: AppFormat.percent(max(0, min(1, progress))))
+                    .font(DS.Font.secondaryDigits)
+                    .foregroundStyle(DS.Color.secondaryText)
+                Button { models.cancelDownload(local) } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(DS.Color.secondaryText)
+                }
+                .buttonStyle(.borderless)
+                .help("Cancel this download")
+                .accessibilityLabel("Cancel download of \(local.displayName)")
+                .axLeaf("AIServices.Local.\(slug).CancelDownload")
+            }
+        } else if models.isInstalled(local.id) {
+            Button(role: .destructive) { models.delete(local) } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+            .help("Delete this model from disk")
+            .accessibilityLabel("Delete \(local.displayName)")
+            .axLeaf("AIServices.Local.\(slug).Delete")
+        } else {
+            Button { models.download(local) } label: {
+                Label("Download", systemImage: "arrow.down")
+            }
+            .axLeaf("AIServices.Local.\(slug).Download")
         }
     }
 }

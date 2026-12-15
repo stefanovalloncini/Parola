@@ -18549,31 +18549,89 @@
         }
       }
     },
-    "Apple Intelligence answers on this Mac. Anything else sends the text of the transcript to that service.": {
+    "Apple Intelligence and the models you download here answer on this Mac. Anything else sends the text of the transcript to that service.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence antwortet auf diesem Mac. Alle anderen Optionen senden den Text des Transkripts an den jeweiligen Dienst."
+            "value": "Apple Intelligence und die Modelle, die du hier lädst, antworten auf diesem Mac. Alle anderen Optionen senden den Text des Transkripts an den jeweiligen Dienst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence responde en este Mac. Cualquier otro servicio recibe el texto de la transcripción."
+            "value": "Apple Intelligence y los modelos que descargues aquí responden en este Mac. Cualquier otro servicio recibe el texto de la transcripción."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence répond sur ce Mac. Tout autre choix envoie le texte de la transcription à ce service."
+            "value": "Apple Intelligence et les modèles que vous téléchargez ici répondent sur ce Mac. Tout autre choix envoie le texte de la transcription à ce service."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence risponde su questo Mac. Tutto il resto manda il testo della trascrizione a quel servizio."
+            "value": "Apple Intelligence e i modelli che scarichi qui rispondono su questo Mac. Tutto il resto manda il testo della trascrizione a quel servizio."
+          }
+        }
+      }
+    },
+    "Answers on this Mac, nothing leaves it. %@ to download.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antwortet auf diesem Mac, nichts verlässt ihn. %@ zum Laden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responde en este Mac, nada sale de él. %@ para descargar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Répond sur ce Mac, rien n'en sort. %@ à télécharger."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risponde su questo Mac, nulla ne esce. %@ da scaricare."
+          }
+        }
+      }
+    },
+    "Downloaded. Answers on this Mac, nothing leaves it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geladen. Antwortet auf diesem Mac, nichts verlässt ihn."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargado. Responde en este Mac, nada sale de él."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargé. Répond sur ce Mac, rien n'en sort."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scaricato. Risponde su questo Mac, nulla ne esce."
           }
         }
       }

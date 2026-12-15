@@ -158,7 +158,7 @@ extension AppModel {
     }
 
     private func editFailure(_ choice: LanguageModelProviderChoice, building: Bool) -> DictationCleanupFailure {
-        guard choice == .onDevice else { return .serviceFailed(service: aiService(for: choice)?.name) }
+        guard choice == .onDevice else { return .serviceFailed(service: languageModelServiceName(for: choice)) }
         return building ? .modelUnavailable : .modelStopped
     }
 

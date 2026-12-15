@@ -90,7 +90,7 @@ struct TranslationPane: View {
 
     private var engineDescription: LocalizedStringKey {
         guard model.settings.autoTranslateEngine == .ai else { return "On your Mac. A language pair that isn't on this Mac yet is only downloaded when you ask." }
-        let name = model.aiService(for: model.resolvedLanguageModelChoice(for: .translation))?.name
+        let name = model.languageModelServiceName(for: model.resolvedLanguageModelChoice(for: .translation))
         return name.map { "Uses \($0), the service picked for Translation in AI Services." }
             ?? "Uses Apple Intelligence until you pick a service for Translation in AI Services."
     }

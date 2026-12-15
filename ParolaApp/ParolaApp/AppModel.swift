@@ -587,8 +587,6 @@ final class AppModel {
     @ObservationIgnored var sweptFolders: @MainActor () -> [URL] = {
         [FileManager.default.temporaryDirectory, RecordingScratch.directory]
     }
-    @ObservationIgnored var keepLoadedApplied: Task<Void, Never>?
-    @ObservationIgnored var liveComputeApplied: Task<Void, Never>?
     /// Plays one of the dictation sounds and says how long it lasts. Test mode clears it; a test stubs it to count the plays.
     @ObservationIgnored var dictationSoundPlayer: (@MainActor (DictationSound) -> TimeInterval)? = { sound in
         guard let played = NSSound(named: sound.systemName) else { return 0 }
@@ -2004,6 +2002,7 @@ final class AppModel {
     @ObservationIgnored let session = TranscriptionSession(keepsTracksToPlay: true)
     @ObservationIgnored var modelResidency = ModelResidencyCoordinator(streaming: LiveStreamingModelResidency())
     @ObservationIgnored private let store = ModelStore.shared
+    @ObservationIgnored let localModels: LocalLanguageModels
     @ObservationIgnored lazy var mediaSession = MediaSession(
         ownPlayback: OwnPlayerPause { [weak self] in self?.ownPlayers() ?? [] }
     )
@@ -2613,6 +2612,7 @@ final class AppModel {
         )
         self.peopleController = PeopleController.make(for: bootstrap, library: library, playback: playback, settings: settings)
         self.calendarMeetings = CalendarMeetings.make(for: bootstrap, settings: settings)
+        self.localModels = LocalLanguageModels.make(store: .shared, residency: modelResidency, memory: physicalMemoryBytes)
         self.speakerVoices = SpeakerVoiceRecognition(directory: Self.speakerVoicesDirectory(bootstrap))
         let folders = LibraryFolderStore(libraryURL: library.libraryURL)
         self.folderStore = folders

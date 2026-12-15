@@ -54,12 +54,21 @@ public actor SummaryService {
             return try await summariseStructured(transcript, options: options)
         }
         #endif
-        return try await summariseText(transcript, options: options)
+        return try await summariseText(transcript, options: SummaryService.namingLanguage(options, of: transcript))
     }
 
     public func summarise(_ transcript: Transcript, model: any LanguageModel) async throws -> Summary {
         try features.require(.ai)
-        return try await summarise(transcript, model: model, options: .default)
+        return try await summarise(transcript, model: model, options: SummaryService.namingLanguage(.default, of: transcript))
+    }
+
+    /// The text path names the transcript's language when no output language was picked: a small model otherwise
+    /// answers an Italian transcript in English.
+    static func namingLanguage(_ options: SummaryOptions, of transcript: Transcript) -> SummaryOptions {
+        guard options.outputLanguage == nil, let code = TranscriptLanguageName.knownCode(transcript.language) else { return options }
+        var named = options
+        named.outputLanguage = code
+        return named
     }
 
     private func summarise(_ transcript: Transcript, model: any LanguageModel, options: SummaryOptions) async throws -> Summary {
@@ -211,9 +220,7 @@ public actor SummaryService {
             sentences.append("Give only the key points, no narrative.")
         }
         if let code = options.outputLanguage {
-            // The instruction around it is English, so the language is named in English too.
-            let name = Locale(identifier: "en_US_POSIX").localizedString(forLanguageCode: code) ?? code
-            sentences.append("Write everything in \(name).")
+            sentences.append("Write everything in \(TranscriptLanguageName.english(code)).")
         }
         if let customPrompt = options.customPrompt, !customPrompt.isEmpty {
             sentences.append("Additional instructions: \(customPrompt)")

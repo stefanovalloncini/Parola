@@ -42,6 +42,22 @@ struct LanguageModelSelectionTests {
         #expect(object["model"] as? String == "llama-3.3-70b-versatile")
     }
 
+    @Test("a stored selection still decodes, and one with a downloaded model round-trips")
+    func localModelSelection() throws {
+        let stored = #"{"choices":{"summary":{"kind":"ollama","endpoint":"http://127.0.0.1:11434","model":"llama3.2:3b"},"chat":{"kind":"onDevice"}}}"#
+        let old = try decoder.decode(LanguageModelSelection.self, from: Data(stored.utf8))
+        #expect(old[.summary] == .ollama(endpoint: ollamaEndpoint, model: "llama3.2:3b"))
+        #expect(old[.chat] == .onDevice)
+
+        var selection = old
+        selection[.chat] = .localModel(id: LocalLanguageModel.qwen3_5_4B.id)
+        let data = try encoder.encode(selection)
+        #expect(try decoder.decode(LanguageModelSelection.self, from: data) == selection)
+        let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: [String: [String: String]]])
+        #expect(object["choices"]?["chat"] == ["kind": "localModel", "model": "qwen3.5-4b"])
+        #expect(!LanguageModelProviderChoice.localModel(id: "qwen3.5-4b").isRemote)
+    }
+
     @Test("a kind written by a newer version decodes as on-device")
     func unknownKindDecodesOnDevice() throws {
         #expect(try decodeChoice(#"{"kind":"quantum","model":"q-1"}"#) == .onDevice)

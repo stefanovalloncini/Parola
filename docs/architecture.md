@@ -11,6 +11,8 @@ Parola is one Swift package, `ParolaCore/`, and two apps that depend on it: the 
 | `ParolaCore` | library | The speech engines, the model catalog and downloads, audio capture and decoding, the library store and its search index, transcript clean-up, export formats, the LLM clients, Send To destinations, App Intents, diagnostics and managed configuration |
 | `ParolaDictation` | library | The dictation pipeline: the coordinator, the text post-processors (capitalisation, find and replace, snippets, voice commands, self-corrections) and the dictation history store |
 | `ParolaSpeech` | library | Read Aloud: the voice catalog and store, the speech renderers, audio output and Now Playing. `Resources/Previews` holds the voice preview clips |
+| `ParolaLlama` | library | The llama.cpp engine behind the language models Parola downloads (`LLM/Local/` in `ParolaCore` holds their catalog and runner). Only the Mac app links it; on iOS it builds empty and never links the framework |
+| `llama` | binary | llama.cpp's release xcframework, pinned by URL and checksum |
 | `ParolaMCP` | library | The MCP server: JSON-RPC over stdio, the engine tools, the typed app tools, and `BridgeClient` with `AppBridge`, which talk to a running app for the server and for `parola app` |
 | `parola` | executable | The CLI, on Swift Argument Parser, one file per subcommand in `Sources/parola/Commands/` |
 | `parola-mcp` | executable | The same server as `parola mcp`, kept for client configs that still point at it |
