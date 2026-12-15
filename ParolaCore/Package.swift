@@ -136,6 +136,10 @@ let package = Package(
             dependencies: ["ParolaMCP"]
         ),
         .testTarget(
+            name: "ParolaLlamaTests",
+            dependencies: ["ParolaLlama", "ParolaCore"]
+        ),
+        .testTarget(
             name: "ScenarioTests",
             dependencies: ["ScenarioKit"],
             path: "Tests/ScenarioTests"
