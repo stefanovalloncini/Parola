@@ -9,6 +9,7 @@ final class MeetingNotifier: NSObject {
     nonisolated static let recordActionID = "app.parola.meeting.record"
     nonisolated static let notNowActionID = "app.parola.meeting.notNow"
     nonisolated static let appKey = "meetingApp"
+    nonisolated static let meetingKey = "calendarMeeting"
 
     nonisolated static let startedCategoryID = "app.parola.meeting.started"
     nonisolated static let startedRequestID = "app.parola.meeting.started.notice"
@@ -33,11 +34,14 @@ final class MeetingNotifier: NSObject {
     private let bringForward: @MainActor (AppModel) -> Void
     private var askedForPermission = false
     private var posting: Task<Void, Never>?
+    private var postingStarting: Task<Void, Never>?
     private var postingStarted: Task<Void, Never>?
     private var postingEnded: Task<Void, Never>?
     private var postingPaused: Task<Void, Never>?
     /// The app whose notification is out.
     private(set) var postedApp: String?
+    /// The calendar meeting whose notification is out, under the same identifier as a call's: only one of them is ever up.
+    private(set) var postedMeeting: String?
     /// The take whose "recording started" notification is out.
     private(set) var postedStartedTake: Int?
     /// The take whose "call ended" question is out.
@@ -71,6 +75,9 @@ final class MeetingNotifier: NSObject {
         if !promptInView(), let app = model?.meetingDetectedApp, postedApp == nil, posting == nil {
             posting = Task { [weak self] in await self?.post(app) }
         }
+        if let starting = model?.calendarMeetings.starting, postedMeeting == nil, postingStarting == nil {
+            meetingStartingRaised(starting.meeting)
+        }
         if !stageInView(), let prompt = model?.callEndPrompt, postedEndedTake == nil, postingEnded == nil {
             callEndRaised(prompt)
         }
@@ -84,6 +91,9 @@ final class MeetingNotifier: NSObject {
         posting?.cancel()
         posting = nil
         postedApp = nil
+        postingStarting?.cancel()
+        postingStarting = nil
+        postedMeeting = nil
         postingStarted?.cancel()
         postingStarted = nil
         postedStartedTake = nil
@@ -122,6 +132,25 @@ final class MeetingNotifier: NSObject {
         guard await mayPost(), !Task.isCancelled, model?.meetingDetectedApp == app else { return }
         center.post(Self.request(for: app))
         postedApp = app
+    }
+
+    /// A calendar meeting began; unless the window shows its prompt, a notification asks, with Record and Not Now as a call's does.
+    func meetingStartingRaised(_ meeting: UpcomingMeeting) {
+        guard !promptInView() else { return }
+        postingStarting?.cancel()
+        postingStarting = Task { [weak self] in
+            guard let self, await self.mayPost(), !Task.isCancelled, self.model?.calendarMeetings.starting?.meeting.id == meeting.id else { return }
+            self.center.post(Self.request(for: meeting))
+            self.postedMeeting = meeting.id
+        }
+    }
+
+    func meetingStartingLowered() {
+        postingStarting?.cancel()
+        postingStarting = nil
+        guard postedMeeting != nil else { return }
+        postedMeeting = nil
+        center.withdraw(Self.requestID)
     }
 
     /// A call started a take without asking; unless the window is showing it, a notification says so, with a way to stop it.
@@ -224,6 +253,23 @@ final class MeetingNotifier: NSObject {
         }
     }
 
+    /// Record and Not Now act only on the meeting the notification was posted for.
+    func respond(to action: String, meeting: String) {
+        guard let model else { return }
+        switch action {
+        case Self.recordActionID:
+            guard model.calendarMeetings.starting?.meeting.id == meeting else { return }
+            model.calendarMeetings.recordStarting()
+        case Self.notNowActionID:
+            guard model.calendarMeetings.starting?.meeting.id == meeting else { return }
+            model.calendarMeetings.dismissStarting()
+        case UNNotificationDefaultActionIdentifier:
+            bringForward(model)
+        default:
+            break
+        }
+    }
+
     /// Stop acts on the take the notification was posted for and on no later one.
     func respond(to action: String, take: Int) {
         guard let model else { return }
@@ -256,6 +302,16 @@ final class MeetingNotifier: NSObject {
         content.body = AppModel.callStartedQuestion(bundle: bundle)
         content.categoryIdentifier = categoryID
         content.userInfo = [appKey: app]
+        content.sound = .default
+        return UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
+    }
+
+    nonisolated static func request(for meeting: UpcomingMeeting, bundle: Bundle = .main) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = CalendarMeetings.startingTitle(meeting.title, bundle: bundle)
+        content.body = AppModel.callStartedQuestion(bundle: bundle)
+        content.categoryIdentifier = categoryID
+        content.userInfo = [meetingKey: meeting.id]
         content.sound = .default
         return UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
     }
@@ -340,8 +396,12 @@ extension MeetingNotifier: UNUserNotificationCenterDelegate {
         let info = request.content.userInfo
         switch request.content.categoryIdentifier {
         case Self.categoryID:
-            guard request.identifier == Self.requestID, let app = info[Self.appKey] as? String else { return }
-            await respond(to: response.actionIdentifier, app: app)
+            guard request.identifier == Self.requestID else { return }
+            if let app = info[Self.appKey] as? String {
+                await respond(to: response.actionIdentifier, app: app)
+            } else if let meeting = info[Self.meetingKey] as? String {
+                await respond(to: response.actionIdentifier, meeting: meeting)
+            }
         case Self.startedCategoryID, Self.endedCategoryID, Self.pausedCategoryID:
             guard let take = info[Self.takeKey] as? Int else { return }
             await respond(to: response.actionIdentifier, take: take)

@@ -77,31 +77,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parola liest den laufenden Kalendertermin, wenn die Aufnahme eines Meetings beginnt, um die Aufnahme danach zu benennen und die Namen der Gäste für die Sprecher vorzuschlagen. Nichts verlässt den Mac."
+            "value" : "Parola liest den laufenden Kalendertermin, wenn die Aufnahme eines Meetings beginnt, um die Aufnahme danach zu benennen und die Namen der Gäste für die Sprecher vorzuschlagen. Wenn du anstehende Meetings einschaltest, liest Parola auch die Termine von heute und morgen, um sie anzuzeigen und beim Beginn eines Meetings die Aufnahme anzubieten. Nichts verlässt den Mac."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parola reads the calendar event under way when a meeting recording starts, to name the recording after it and suggest its guests as speaker names. Nothing leaves your Mac."
+            "value" : "Parola reads the calendar event under way when a meeting recording starts, to name the recording after it and suggest its guests as speaker names. If you turn on upcoming meetings, it also reads today's and tomorrow's events to list them and offer to record each one as it starts. Nothing leaves your Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parola lee el evento del calendario en curso cuando empieza la grabación de una reunión, para ponerle su nombre y proponer a sus invitados como nombres de los hablantes. Nada sale de tu Mac."
+            "value" : "Parola lee el evento del calendario en curso cuando empieza la grabación de una reunión, para ponerle su nombre y proponer a sus invitados como nombres de los hablantes. Si activas las próximas reuniones, también lee los eventos de hoy y de mañana para mostrarlos y ofrecer grabar cada una cuando empieza. Nada sale de tu Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parola lit l'événement de calendrier en cours au début de l'enregistrement d'une réunion, pour donner son nom à l'enregistrement et proposer ses invités comme noms des intervenants. Rien ne quitte votre Mac."
+            "value" : "Parola lit l'événement de calendrier en cours au début de l'enregistrement d'une réunion, pour donner son nom à l'enregistrement et proposer ses invités comme noms des intervenants. Si vous activez les réunions à venir, Parola lit aussi les événements d'aujourd'hui et de demain pour les afficher et proposer d'enregistrer chacune quand elle commence. Rien ne quitte votre Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parola legge l'evento del calendario in corso quando inizia la registrazione di una riunione, per darle il nome dell'evento e proporre gli invitati come nomi degli speaker. Nulla esce dal Mac."
+            "value" : "Parola legge l'evento del calendario in corso quando inizia la registrazione di una riunione, per darle il nome dell'evento e proporre gli invitati come nomi degli speaker. Se attivi le prossime riunioni, legge anche gli eventi di oggi e di domani per mostrarli e proporre di registrare ognuna quando inizia. Nulla esce dal Mac."
           }
         }
       }

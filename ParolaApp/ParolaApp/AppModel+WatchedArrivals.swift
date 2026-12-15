@@ -448,7 +448,7 @@ extension AppModel {
     var sheetIsUp: Bool {
         youtubeSheetOpen || duplicateImport != nil || promptOutput != nil || showingSpeakersSheet || showingRelabelSheet
             || showingTranscribeAgainLanguages || editingSegmentNote != nil || peopleController.showingPeopleSheet || exportSheetOpen || burn.burnSheetOpen
-            || meetingDetectedApp != nil || pendingRecovery != nil || pendingLargeDrop != nil || pendingSeveralFiles != nil
+            || meetingDetectedApp != nil || calendarMeetings.starting != nil || pendingRecovery != nil || pendingLargeDrop != nil || pendingSeveralFiles != nil
     }
 
     /// True once every watched file has landed or failed and nothing of the lane is running.

@@ -1,6 +1,238 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ is starting": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ beginnt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está empezando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ commence"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sta iniziando"
+          }
+        }
+      }
+    },
+    "Tomorrow, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morgen, %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mañana, %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demain, %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domani, %@"
+          }
+        }
+      }
+    },
+    "Upcoming Meetings": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anstehende Meetings"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximas reuniones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réunions à venir"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prossime riunioni"
+          }
+        }
+      }
+    },
+    "Guests": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gäste"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invités"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitati"
+          }
+        }
+      }
+    },
+    "Show the event's details": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details des Kalenderereignisses anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar los detalles del evento"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les détails de l'événement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra i dettagli dell'evento"
+          }
+        }
+      }
+    },
+    "Shows the event's details": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt die Details des Kalenderereignisses"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra los detalles del evento"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche les détails de l'événement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra i dettagli dell'evento"
+          }
+        }
+      }
+    },
+    "Show upcoming meetings from Calendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anstehende Meetings aus dem Kalender zeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar las próximas reuniones del Calendario"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les réunions à venir du Calendrier"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra le prossime riunioni dal Calendario"
+          }
+        }
+      }
+    },
+    "The Library lists today's meetings that have a call link or guests, each with a Record button, and Parola asks to record one when it starts. While this is on, Parola reads today's and tomorrow's events, and nothing leaves your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Mediathek zeigt die heutigen Meetings mit Anruflink oder Gästen, jeweils mit der Taste „Aufnehmen“, und Parola fragt beim Beginn eines Meetings, ob es aufgenommen werden soll. Solange dies aktiv ist, liest Parola die Kalenderereignisse von heute und morgen, und nichts verlässt den Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Biblioteca muestra las reuniones de hoy que tienen un enlace de llamada o invitados, cada una con un botón Grabar, y Parola pregunta si grabar una cuando empieza. Mientras esté activado, Parola lee los eventos de hoy y de mañana, y nada sale de tu Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Bibliothèque affiche les réunions du jour qui ont un lien d'appel ou des invités, chacune avec un bouton Enregistrer, et Parola propose d'en enregistrer une quand elle commence. Tant que cette option est activée, Parola lit les événements d'aujourd'hui et de demain, et rien ne quitte votre Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Libreria elenca le riunioni di oggi con un link di chiamata o degli invitati, ognuna con un pulsante Registra, e Parola chiede di registrarne una quando inizia. Finché è attivo, Parola legge gli eventi di oggi e di domani, e nulla esce dal Mac."
+          }
+        }
+      }
+    },
     "Widgets": {
       "extractionState": "manual",
       "localizations": {

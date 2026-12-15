@@ -69,7 +69,7 @@ struct RecordMeetingsPane: View {
                            description: "When a meeting recording starts, Parola names it after the event under way in your calendar. Only the events around that moment are read, and nothing leaves your Mac.") {
                     Toggle("", isOn: Binding(
                         get: { model.settings.meetingTitlesFromCalendar },
-                        set: { model.setMeetingTitlesFromCalendar($0) }
+                        set: { model.calendarMeetings.setTitlesFromCalendar($0) }
                     ))
                     .labelsHidden()
                     .accessibilityLabel("Name meetings after the calendar event")
@@ -79,13 +79,23 @@ struct RecordMeetingsPane: View {
                            description: "When a meeting recording starts, Parola reads who is invited to the event under way and offers their names first when you name the speakers. The names are kept with the recording as suggestions, and nothing leaves your Mac.") {
                     Toggle("", isOn: Binding(
                         get: { model.settings.meetingSpeakersFromCalendar },
-                        set: { model.setMeetingSpeakersFromCalendar($0) }
+                        set: { model.calendarMeetings.setSpeakersFromCalendar($0) }
                     ))
                     .labelsHidden()
                     .accessibilityLabel("Suggest speaker names from the calendar")
                     .axLeaf("RecordMeetings.Toggle.CalendarSpeakers")
                 }
-                if let note = model.calendarAccessNote {
+                SettingRow("Show upcoming meetings from Calendar",
+                           description: "The Library lists today's meetings that have a call link or guests, each with a Record button, and Parola asks to record one when it starts. While this is on, Parola reads today's and tomorrow's events, and nothing leaves your Mac.") {
+                    Toggle("", isOn: Binding(
+                        get: { model.settings.upcomingMeetingsFromCalendar },
+                        set: { model.calendarMeetings.setShowsUpcoming($0) }
+                    ))
+                    .labelsHidden()
+                    .accessibilityLabel("Show upcoming meetings from Calendar")
+                    .axLeaf("RecordMeetings.Toggle.UpcomingMeetings")
+                }
+                if let note = model.calendarMeetings.accessNote {
                     SettingsWarning(note)
                 }
                 SettingRow("Record only the meeting app's audio",
@@ -130,7 +140,7 @@ struct RecordMeetingsPane: View {
         }
         .onAppear {
             model.capturePermissions.refresh()
-            model.noteLostCalendarAccess()
+            model.calendarMeetings.noteLostAccess()
         }
         .task { defaultInputIsBluetooth = await AppModel.askCoreAudio { AudioDevices.defaultInputIsBluetooth() } }
     }

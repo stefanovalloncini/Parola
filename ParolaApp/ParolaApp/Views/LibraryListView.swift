@@ -733,6 +733,9 @@ private struct LibraryBrowseList: View, Equatable {
             if category == nil, folder == nil, model.personFilter == nil, emptyKind == .none {
                 LibraryShortcutRow()
             }
+            if category == nil, folder == nil, model.personFilter == nil {
+                UpcomingMeetingsShelf()
+            }
             if let folderPage {
                 let subfolders = model.libraryFolders.children(of: folderPage.id)
                 if !subfolders.isEmpty {

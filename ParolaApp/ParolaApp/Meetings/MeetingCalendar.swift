@@ -22,8 +22,9 @@ struct MeetingCalendarAttendee: Equatable, Sendable {
     var declined = false
 }
 
-/// An event as a meeting needs it: its title, and its guests only when speaker names are asked for. Nothing else is kept from the calendar.
+/// An event as a meeting needs it: its title, its guests only when speaker names or upcoming meetings are asked for, and its call link and place only for upcoming meetings. Nothing else is kept from the calendar.
 struct MeetingCalendarEvent: Equatable, Sendable {
+    var id = ""
     var title: String?
     var start: Date
     var end: Date
@@ -31,14 +32,25 @@ struct MeetingCalendarEvent: Equatable, Sendable {
     var declined = false
     var isCancelled = false
     var attendees: [MeetingCalendarAttendee] = []
+    var link: URL?
+    var location: String?
 }
 
-/// The calendar a meeting take reads its title and guests from: one lookup when the take starts, never in the background.
+/// The calendar a meeting reads its title and guests from: one lookup when a take starts, and today's and tomorrow's events only while upcoming meetings are on.
 protocol MeetingCalendar: Sendable {
     func access() -> MeetingCalendarAccess
     func requestAccess() async -> Bool
     /// Guests are read only when `withAttendees` is true.
     func events(around start: Date, withAttendees: Bool) async -> [MeetingCalendarEvent]
+    /// Every event between the two dates, with its guests, call link and place.
+    func events(from start: Date, to end: Date) async -> [MeetingCalendarEvent]
+    /// An object whose `EKEventStoreChanged` notifications say the calendar changed; nil when nothing ever changes.
+    func changeSource() -> AnyObject?
+}
+
+extension MeetingCalendar {
+    func events(from start: Date, to end: Date) async -> [MeetingCalendarEvent] { [] }
+    func changeSource() -> AnyObject? { nil }
 }
 
 enum MeetingCalendarTitle {
@@ -115,18 +127,35 @@ struct EventKitMeetingCalendar: MeetingCalendar {
                 end: start.addingTimeInterval(MeetingCalendarTitle.startsWithin),
                 calendars: nil
             )
-            return store.events(matching: predicate).map { event in
-                MeetingCalendarEvent(
-                    title: event.title,
-                    start: event.startDate,
-                    end: event.endDate,
-                    isAllDay: event.isAllDay,
-                    declined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined,
-                    isCancelled: event.status == .canceled,
-                    attendees: withAttendees ? Self.attendees(of: event) : []
-                )
-            }
+            return store.events(matching: predicate).map { Self.event($0, withAttendees: withAttendees, withPlace: false) }
         }.value
+    }
+
+    func events(from start: Date, to end: Date) async -> [MeetingCalendarEvent] {
+        await Task.detached(priority: .utility) {
+            let store = EKEventStore()
+            let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
+            return store.events(matching: predicate).map { Self.event($0, withAttendees: true, withPlace: true) }
+        }.value
+    }
+
+    func changeSource() -> AnyObject? {
+        EKEventStore()
+    }
+
+    private nonisolated static func event(_ event: EKEvent, withAttendees: Bool, withPlace: Bool) -> MeetingCalendarEvent {
+        MeetingCalendarEvent(
+            id: "\(event.calendarItemIdentifier)@\(Int(event.startDate.timeIntervalSinceReferenceDate))",
+            title: event.title,
+            start: event.startDate,
+            end: event.endDate,
+            isAllDay: event.isAllDay,
+            declined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined,
+            isCancelled: event.status == .canceled,
+            attendees: withAttendees ? attendees(of: event) : [],
+            link: withPlace ? UpcomingMeetingRules.callLink(in: [event.url?.absoluteString, event.location, event.notes]) : nil,
+            location: withPlace ? event.location : nil
+        )
     }
 
     private nonisolated static func attendees(of event: EKEvent) -> [MeetingCalendarAttendee] {

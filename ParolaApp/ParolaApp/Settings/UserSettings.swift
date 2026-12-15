@@ -42,6 +42,7 @@ final class UserSettings {
         case librarySortOrder
         case transcriptDisplayModeChanged
         case transcriptDisplayMode
+        case upcomingMeetingsFromCalendar
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -112,6 +113,7 @@ final class UserSettings {
         self.meetingLiveTranscript = defaults.bool(.meetingLiveTranscript)
         self.meetingTitlesFromCalendar = defaults.bool(.meetingTitlesFromCalendar)
         self.meetingSpeakersFromCalendar = defaults.bool(.meetingSpeakersFromCalendar)
+        self.upcomingMeetingsFromCalendar = defaults.bool(.upcomingMeetingsFromCalendar)
         self.liveTranscriptPanelClosed = defaults.bool(.liveTranscriptPanelClosed)
         self.liveTranscriptKeepOnTop = defaults.bool(.liveTranscriptKeepOnTop)
         self.scratchpadKeepOnTop = defaults.bool(.scratchpadKeepOnTop)
@@ -795,6 +797,13 @@ final class UserSettings {
     /// A meeting take keeps the guests of the calendar event under way as names to offer for its speakers.
     var meetingSpeakersFromCalendar: Bool = SettingKey.meetingSpeakersFromCalendar.defaultBool {
         didSet { defaults.set(meetingSpeakersFromCalendar, for: .meetingSpeakersFromCalendar) }
+    }
+    /// Home lists the calendar's next meetings, and Parola offers to record one as it starts.
+    var upcomingMeetingsFromCalendar: Bool = SettingKey.upcomingMeetingsFromCalendar.defaultBool {
+        didSet {
+            defaults.set(upcomingMeetingsFromCalendar, for: .upcomingMeetingsFromCalendar)
+            report(.upcomingMeetingsFromCalendar, differs: oldValue != upcomingMeetingsFromCalendar)
+        }
     }
 
     // MARK: - Windows

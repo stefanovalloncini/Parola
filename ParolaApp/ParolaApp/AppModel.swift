@@ -1328,6 +1328,8 @@ final class AppModel {
             readAloud.layoutWillSwap()
         case .transcriptDisplayMode:
             if settings.transcriptDisplayMode != .transcript { isEditingTranscriptText = false }
+        case .upcomingMeetingsFromCalendar:
+            calendarMeetings.settingChanged()
         }
     }
 
@@ -1566,10 +1568,7 @@ final class AppModel {
     @ObservationIgnored var batchRunOutcomes: [BatchJob.ID: Bool] = [:]
     /// The newest call in progress, for the Record menu and the menu bar; it outlives the alert `meetingDetectedApp` raises, and goes with the call.
     var detectedMeetingAppName: String?
-    /// Why the calendar switch went back off; shown under it until it is turned on again.
-    var calendarAccessNote: String?
-    /// A test launch never reaches the real calendar.
-    @ObservationIgnored lazy var meetingCalendar: any MeetingCalendar = mode == .test ? NoMeetingCalendar() : EventKitMeetingCalendar()
+    @ObservationIgnored let calendarMeetings: CalendarMeetings
     /// The category the next take's Record asked for; nil files it by its source, through `defaultCategory(for:)`.
     @ObservationIgnored var pendingRecordingCategory: EntryCategory?
     /// Where the take in flight is listening, for the manifest a persist writes after the phase has moved on.
@@ -2612,6 +2611,7 @@ final class AppModel {
             directory: library.libraryURL.appendingPathComponent("recovery/owners", isDirectory: true)
         )
         self.peopleController = PeopleController.make(for: bootstrap, library: library, playback: playback, settings: settings)
+        self.calendarMeetings = CalendarMeetings.make(for: bootstrap, settings: settings)
         self.speakerVoices = SpeakerVoiceRecognition(directory: Self.speakerVoicesDirectory(bootstrap))
         let folders = LibraryFolderStore(libraryURL: library.libraryURL)
         self.folderStore = folders
@@ -2639,6 +2639,7 @@ final class AppModel {
         ruleLists.connect(to: self)
         peopleController.connect(to: self)
         peopleController.nameSuggester.connect(to: self)
+        calendarMeetings.connect(to: self)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.
@@ -2710,6 +2711,7 @@ final class AppModel {
         }
         if sideEffects.contains(.meetingDetector) {
             meetingDetector.beginWatching()
+            calendarMeetings.beginWatching()
         }
         beginCallYield(listens: sideEffects.contains(.callYield))
         if sideEffects.contains(.dictationHotkey), settings.dictationEnabled {
@@ -4159,6 +4161,7 @@ final class AppModel {
             return
         }
         meetingDetectedApp = nil
+        calendarMeetings.takeStarted()
         readAloud.yieldNow(to: .take)
         let diskCheck = startDiskSpaceCheck()
         let countIn = max(0, settings.recordingCountInSeconds)
@@ -4552,6 +4555,7 @@ final class AppModel {
         session.savesAudioOnly = take.savesAudioOnly
         session.livePreview = predictsLivePreview(source, savesAudioOnly: take.savesAudioOnly)
         if let countIn, countIn.titleSource == .user { session.rename(countIn.title) }
+        session.speakerCandidates = countIn?.speakerCandidates ?? []
         session.sourceAppBundleID = take.sourceAppBundleID
         session.folderID = request.folderID
         beginSession(session)

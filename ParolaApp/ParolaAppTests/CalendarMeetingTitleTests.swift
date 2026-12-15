@@ -43,6 +43,10 @@ final class FakeCalendar: MeetingCalendar {
             return withAttendees ? state.events : state.events.map { var event = $0; event.attendees = []; return event }
         }
     }
+
+    func events(from start: Date, to end: Date) async -> [MeetingCalendarEvent] {
+        state.withLock { $0.events.filter { $0.end > start && $0.start < end } }
+    }
 }
 
 @MainActor
@@ -93,7 +97,7 @@ struct CalendarMeetingTitleTests {
         model.settings.useStreaming = false
         model.settings.meetingRecordsMicrophone = false
         model.settings.meetingLiveTranscript = false
-        model.meetingCalendar = calendar
+        model.calendarMeetings.calendar = calendar
         model.settings.meetingTitlesFromCalendar = on
         try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
         let file = try makeTakeWAV("calendar-title", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
@@ -183,25 +187,25 @@ struct CalendarMeetingTitleTests {
     func switchAsksForAccess() async {
         let refusing = FakeCalendar(access: .notDetermined, grants: false)
         let model = makeRecordingModel("calendar-title-refused")
-        model.meetingCalendar = refusing
-        model.setMeetingTitlesFromCalendar(true)
+        model.calendarMeetings.calendar = refusing
+        model.calendarMeetings.setTitlesFromCalendar(true)
         let off = await waitUntil(timeoutMs: 5_000) { !model.settings.meetingTitlesFromCalendar }
         #expect(off)
         #expect(refusing.requests == 1)
-        #expect(model.calendarAccessNote == AppModel.calendarAccessOffMessage())
+        #expect(model.calendarMeetings.accessNote == AppModel.calendarAccessOffMessage())
 
         let granting = FakeCalendar(access: .notDetermined, grants: true)
-        model.meetingCalendar = granting
-        model.setMeetingTitlesFromCalendar(true)
-        #expect(model.calendarAccessNote == nil)
+        model.calendarMeetings.calendar = granting
+        model.calendarMeetings.setTitlesFromCalendar(true)
+        #expect(model.calendarMeetings.accessNote == nil)
         await waitUntil(timeoutMs: 5_000) { granting.requests == 1 }
         await settle()
         #expect(model.settings.meetingTitlesFromCalendar)
 
         let restricted = FakeCalendar(access: .refused)
         model.settings.meetingTitlesFromCalendar = false
-        model.meetingCalendar = restricted
-        model.setMeetingTitlesFromCalendar(true)
+        model.calendarMeetings.calendar = restricted
+        model.calendarMeetings.setTitlesFromCalendar(true)
         await waitUntil(timeoutMs: 5_000) { !model.settings.meetingTitlesFromCalendar }
         #expect(restricted.requests == 0, "a refusal already given is not asked again")
     }
@@ -210,26 +214,26 @@ struct CalendarMeetingTitleTests {
     func lostAccessIsNoted() {
         let revoked = FakeCalendar(access: .refused)
         let model = makeRecordingModel("calendar-title-revoked")
-        model.meetingCalendar = revoked
-        model.noteLostCalendarAccess()
-        #expect(model.calendarAccessNote == nil, "a switch that is off says nothing")
+        model.calendarMeetings.calendar = revoked
+        model.calendarMeetings.noteLostAccess()
+        #expect(model.calendarMeetings.accessNote == nil, "a switch that is off says nothing")
 
         model.settings.meetingTitlesFromCalendar = true
-        model.noteLostCalendarAccess()
-        #expect(model.calendarAccessNote == AppModel.calendarAccessOffMessage())
+        model.calendarMeetings.noteLostAccess()
+        #expect(model.calendarMeetings.accessNote == AppModel.calendarAccessOffMessage())
         #expect(model.settings.meetingTitlesFromCalendar)
         #expect(revoked.requests == 0)
 
-        model.calendarAccessNote = nil
-        model.meetingCalendar = FakeCalendar(access: .notDetermined)
-        model.noteLostCalendarAccess()
-        #expect(model.calendarAccessNote == nil)
+        model.calendarMeetings.accessNote = nil
+        model.calendarMeetings.calendar = FakeCalendar(access: .notDetermined)
+        model.calendarMeetings.noteLostAccess()
+        #expect(model.calendarMeetings.accessNote == nil)
     }
 
     @Test("a test launch never reaches the real calendar")
     func testLaunchHasNoCalendar() {
         let model = makeRecordingModel("calendar-title-none")
-        #expect(model.meetingCalendar is NoMeetingCalendar)
+        #expect(model.calendarMeetings.calendar is NoMeetingCalendar)
         #expect(!model.settings.meetingTitlesFromCalendar)
     }
 }

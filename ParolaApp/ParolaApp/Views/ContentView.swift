@@ -42,7 +42,7 @@ struct ContentView: View {
                 .scrollEdgeEffectStyle(.hard, for: .top)
                 .headerBand()
                 .safeAreaInset(edge: .top, spacing: 0) { MeetingPromptBanner() }
-                .animation(MeetingPromptBanner.animation(reduceMotion: reduceMotion), value: model.meetingDetectedApp != nil)
+                .animation(MeetingPromptBanner.animation(reduceMotion: reduceMotion), value: MeetingPromptBanner.isUp(model))
                 .modifier(DropOverlay())
                 .toolbar { ContentToolbar() }
                 .background(ToolbarFitProbe())

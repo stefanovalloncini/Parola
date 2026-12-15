@@ -34,7 +34,7 @@ struct SettingsTableTests {
         "videoCaptionSize", "videoCaptionSpeakerNames", "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON",
         "watchedFolders",
         "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone",
-        "meetingLiveTranscript", "meetingTitlesFromCalendar", "meetingSpeakersFromCalendar",
+        "meetingLiveTranscript", "meetingTitlesFromCalendar", "meetingSpeakersFromCalendar", "upcomingMeetingsFromCalendar",
         "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
         "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
         "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
@@ -104,7 +104,7 @@ struct SettingsTableTests {
         .watchedFolders: ["watchedFolders"],
         .recordMeetings: [
             "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone",
-            "meetingLiveTranscript", "meetingTitlesFromCalendar", "meetingSpeakersFromCalendar", "liveTextModel",
+            "meetingLiveTranscript", "meetingTitlesFromCalendar", "meetingSpeakersFromCalendar", "upcomingMeetingsFromCalendar", "liveTextModel",
         ],
         .shortcuts: [
             "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
@@ -219,7 +219,7 @@ struct SettingsTableTests {
         let meetingsOnly = FeatureSet(enabled: [.meetings])
         #expect(
             SettingsPaneScope.recordMeetings.defaultsKeys(features: meetingsOnly)
-                == ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone", "meetingLiveTranscript", "meetingTitlesFromCalendar", "meetingSpeakersFromCalendar", "liveTextModel", "showRecordingStatusItem", "showRecordingPill", "markerLabels"]
+                == ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone", "meetingLiveTranscript", "meetingTitlesFromCalendar", "meetingSpeakersFromCalendar", "upcomingMeetingsFromCalendar", "liveTextModel", "showRecordingStatusItem", "showRecordingPill", "markerLabels"]
         )
         #expect(UnscopedSettingsKeys.all == Self.unscopedKeys)
         #expect(UnscopedSettingsKeys.dragSpots == Self.dragSpotKeys)
@@ -227,8 +227,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 197)
-        #expect(expected.count == 185)
+        #expect(Self.tableKeys.count == 198)
+        #expect(expected.count == 186)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -273,6 +273,7 @@ struct SettingsTableTests {
             "meetingLiveTranscript": .bool(true),
             "meetingTitlesFromCalendar": .bool(false),
             "meetingSpeakersFromCalendar": .bool(false),
+            "upcomingMeetingsFromCalendar": .bool(false),
             "micHotkeyEnabled": .bool(false),
             "micHotkeyKeyCode": .int(15),
             "micHotkeyModifiers": .int(786721),

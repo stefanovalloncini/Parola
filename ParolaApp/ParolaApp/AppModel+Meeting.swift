@@ -53,6 +53,7 @@ extension AppModel {
             if canRecordCallAutomatically { startMeetingRecording(appName: appName, automatically: true) }
             return
         }
+        if calendarMeetings.takesCall(appName) { return }
         // A presented alert's title never updates, so keep the first prompt — accept
         // and decline must act on the app name the user is actually reading.
         if meetingPromptMayShow, meetingDetectedApp == nil { meetingDetectedApp = appName }
@@ -119,6 +120,7 @@ extension AppModel {
         if detectedMeetingAppName == appName { detectedMeetingAppName = meetingDetector.calls.last?.name }
         if meetingDetectedApp == appName { meetingDetectedApp = nil }
         if callHeldByTake == appName { callHeldByTake = nil }
+        calendarMeetings.callEnded(appName)
     }
 
     func dismissMeetingPrompt() {
