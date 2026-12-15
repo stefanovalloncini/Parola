@@ -675,6 +675,12 @@ extension AppModel {
         return service.model.isEmpty ? service.name : "\(service.name) · \(service.model)"
     }
 
+    /// Whether a call on `choice` starts without loading a model into memory: false only for a downloaded model not loaded now.
+    func languageModelIsLoaded(_ choice: LanguageModelProviderChoice) -> Bool {
+        guard case .localModel(let id) = choice else { return true }
+        return localModels.isLoaded(id)
+    }
+
     /// What the picker calls the service a choice answers through; nil for Apple Intelligence and a service that's gone.
     func languageModelServiceName(for choice: LanguageModelProviderChoice) -> String? {
         if case .localModel(let id) = choice { return LocalLanguageModel.model(id: id)?.displayName }

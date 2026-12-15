@@ -18,6 +18,7 @@ protocol SpeakerNameSuggesterHost: AnyObject {
     var aiJobs: AIJobRegistry { get }
     func isAIAvailable(for task: LanguageModelTask) -> Bool
     func resolvedLanguageModelChoice(for task: LanguageModelTask) -> LanguageModelProviderChoice
+    func languageModelIsLoaded(_ choice: LanguageModelProviderChoice) -> Bool
     func tokenBudget(for task: LanguageModelTask) -> TokenBudget
     func makeLanguageModel(
         choice: LanguageModelProviderChoice, task: LanguageModelTask, instructions: String?, keyStore: (any APIKeyStore)?
@@ -274,9 +275,11 @@ final class SpeakerNameSuggester {
         return !host.resolvedLanguageModelChoice(for: .summary).isRemote
     }
 
+    /// A downloaded model is read with only while it is already loaded: a run on its own never loads one.
     private func mayRunOnItsOwn(host: any SpeakerNameSuggesterHost) -> Bool {
-        settings.suggestsSpeakerNames && host.features.isEnabled(.ai) && host.isAIAvailable(for: .summary)
-            && !host.resolvedLanguageModelChoice(for: .summary).isRemote
+        let choice = host.resolvedLanguageModelChoice(for: .summary)
+        return settings.suggestsSpeakerNames && host.features.isEnabled(.ai) && host.isAIAvailable(for: .summary)
+            && !choice.isRemote && host.languageModelIsLoaded(choice)
     }
 
     private func runOnItsOwn(in entryID: LibraryEntry.ID) async {

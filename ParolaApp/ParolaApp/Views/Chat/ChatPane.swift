@@ -69,6 +69,12 @@ struct ChatPane: View {
             .axBranch("Chat")
     }
 
+    private var waitingNote: String? {
+        let choice = model.resolvedLanguageModelChoice(for: .chat)
+        guard isSending, model.localModels.isBusy(for: choice), let name = model.languageModelServiceName(for: choice) else { return nil }
+        return String(localized: "Waiting for \(name) to finish another task.")
+    }
+
     /// Not greyed while the session is built, a moment after the pane opens; a preset picked in that moment does nothing.
     private var presetsDisabled: Bool {
         isReplying
@@ -213,7 +219,8 @@ struct ChatPane: View {
                         searchQuery: searchQuery,
                         isSearching: isSearching,
                         isSending: isSending,
-                        failure: turnError
+                        failure: turnError,
+                        waitingNote: waitingNote
                     ) {
                         VStack(spacing: 0) {
                             toolRow

@@ -59,6 +59,7 @@ struct SpeakerNameSuggesterTests {
         }
 
         func resolvedLanguageModelChoice(for task: LanguageModelTask) -> LanguageModelProviderChoice { summaryChoice }
+        func languageModelIsLoaded(_ choice: LanguageModelProviderChoice) -> Bool { true }
         func tokenBudget(for task: LanguageModelTask) -> TokenBudget { TokenBudget(for: summaryChoice) }
 
         func makeLanguageModel(

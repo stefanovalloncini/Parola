@@ -23,6 +23,8 @@ struct ChatMessageList<Tools: View>: View {
     let isSearching: Bool
     let isSending: Bool
     var failure: String?
+    /// Shown under the dots while the reply waits for the model to finish another task.
+    var waitingNote: String?
     @ViewBuilder let tools: Tools
 
     @Environment(\.transcriptTextStep) private var textStep
@@ -84,9 +86,17 @@ struct ChatMessageList<Tools: View>: View {
                 .padding(.top, DS.Layout.turnGap)
         }
         if isSending {
-            ChatThinkingIndicator(isActive: isSending)
-                .id(ChatAnchor.thinking)
-                .padding(.top, DS.Layout.turnGap)
+            VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                ChatThinkingIndicator(isActive: isSending)
+                if let waitingNote {
+                    Text(verbatim: waitingNote)
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .axLeaf("Chat.Label.WaitingForModel")
+                }
+            }
+            .id(ChatAnchor.thinking)
+            .padding(.top, DS.Layout.turnGap)
         } else if let failure {
             ChatTurnFailure(message: failure)
                 .id(ChatAnchor.failure)

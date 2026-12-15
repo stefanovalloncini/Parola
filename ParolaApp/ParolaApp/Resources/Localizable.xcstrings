@@ -18607,6 +18607,35 @@
         }
       }
     },
+    "Waiting for %@ to finish another task.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wartet, bis %@ eine andere Aufgabe beendet hat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando a que %@ termine otra tarea."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente de %@, qui termine une autre tâche."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In attesa che %@ finisca un'altra attività."
+          }
+        }
+      }
+    },
     "Downloaded. Answers on this Mac, nothing leaves it.": {
       "extractionState": "manual",
       "localizations": {
