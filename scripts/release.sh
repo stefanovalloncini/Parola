@@ -279,3 +279,4 @@ echo
 echo "Next:"
 echo "  git add $APPCAST_FILE && git commit -m \"appcast: $VERSION\" && git push"
 echo "  gh release create v$VERSION \"$DMG\" $APPCAST_FILE --title \"$VERSION\" --notes-from-tag"
+echo "  ./scripts/cask.sh $VERSION \"$DMG\"   # Homebrew cask, after the release is published"

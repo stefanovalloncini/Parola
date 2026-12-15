@@ -1,0 +1,36 @@
+cask "parola" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/stefanovalloncini/Parola/releases/download/v#{version}/Parola-#{version}.dmg"
+  name "Parola"
+  desc "Offline speech-to-text, dictation and meeting transcription"
+  homepage "https://parola.stefanovalloncini.com/"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  auto_updates true
+  depends_on arch: :arm64
+  depends_on macos: ">= :tahoe"
+
+  app "Parola.app"
+  binary "#{appdir}/Parola.app/Contents/Helpers/parola"
+  binary "#{appdir}/Parola.app/Contents/Helpers/parola-mcp"
+
+  # Application Support/Parola holds the library, so --zap removes the user's transcripts too.
+  zap trash: [
+    "~/Library/Application Support/Parola",
+    "~/Library/Caches/app.parola.ParolaApp",
+    "~/Library/Caches/Parola",
+    "~/Library/Containers/app.parola.ParolaApp.QuickLook",
+    "~/Library/Containers/app.parola.ParolaApp.Share",
+    "~/Library/Containers/app.parola.ParolaApp.Widgets",
+    "~/Library/Group Containers/*.app.parola.shared",
+    "~/Library/HTTPStorages/app.parola.ParolaApp",
+    "~/Library/Preferences/app.parola.ParolaApp.plist",
+    "~/Library/Saved Application State/app.parola.ParolaApp.savedState",
+  ]
+end

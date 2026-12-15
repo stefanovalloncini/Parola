@@ -155,6 +155,23 @@ gh release create vX.Y.Z dist/Parola-X.Y.Z.dmg appcast.xml --title "X.Y.Z" --not
 
 Because `SUFeedURL` points at `releases/latest/download/appcast.xml`, existing installs pick up the new version on their next Sparkle check.
 
+## Homebrew cask
+
+Once the signed DMG is published on the release, `scripts/cask.sh` turns it into a cask:
+
+```sh
+./scripts/cask.sh X.Y.Z              # uses dist/Parola-X.Y.Z.dmg, or downloads the published one
+```
+
+It refuses a DMG that is not stapled, fills `packaging/homebrew/parola.rb.template` with the version and the DMG's SHA-256, and writes `dist/parola.rb`. Then, on a Mac or account you can spare:
+
+```sh
+brew audit --cask --new ./dist/parola.rb
+brew install --cask ./dist/parola.rb
+```
+
+Both steps are the maintainer's: submit `dist/parola.rb` to homebrew-cask as `Casks/p/parola.rb`, or serve it from a `stefanovalloncini/homebrew-parola` tap. Once it is in, the cask's `livecheck` follows the GitHub releases and Sparkle keeps installed copies current (`auto_updates true`).
+
 Pushing the tag also runs `.github/workflows/release.yml`, which refuses the tag if it
 disagrees with the version in source or `CHANGELOG.md` has no section for it. It does
 not build, sign or notarize — CI holds no certificates.
