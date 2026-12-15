@@ -31,6 +31,21 @@ private struct FlakyTranslator: TranscriptTranslating {
 @Suite("Caption translation")
 struct CaptionTranslationTests {
 
+    @Test("with Cohere picked, English captions follow the model that runs them: Whisper translates, Parakeet doesn't")
+    func cohereCaptionsTranslateOnTheirStandIn() {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("cohere-captions"))
+        model.settings.selectedModel = "cohere_transcribe-2.0-nano"
+        model.settings.liveCaptionsTranslateTarget = CaptionTranslateTarget.whisperEnglishSetting
+
+        model.modelResidency.isInstalled = { ["cohere_transcribe-2.0-nano", "openai_whisper-large-v3_turbo"].contains($0) }
+        #expect(model.liveTextModel == "openai_whisper-large-v3_turbo")
+        #expect(model.effectiveLiveCaptionsTranslation == .whisperEnglish)
+
+        model.modelResidency.isInstalled = { ["cohere_transcribe-2.0-nano"].contains($0) }
+        #expect(model.liveTextModel == "apple-speech-analyzer")
+        #expect(model.effectiveLiveCaptionsTranslation == .off)
+    }
+
     @Test("lines come back in the order they were sent; a failure leaves its line and the next one still translates")
     func queueKeepsOrderAndSurvivesAFailure() async {
         let log = Log()

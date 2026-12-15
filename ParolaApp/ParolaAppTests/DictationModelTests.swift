@@ -66,6 +66,21 @@ struct DictationModelTests {
         #expect(idle.dictationModelWarnings == expected)
     }
 
+    @Test("with Cohere picked, the dictation languages are those of the model each language runs on")
+    func cohereDictationLanguagesFollowTheStandIn() {
+        let ultraOnly = makeModel(toolbar: Self.cohere)
+        ultraOnly.modelResidency.isInstalled = { [cohere = Self.cohere, ultra = Self.ultra] in [cohere, ultra].contains($0) }
+        ultraOnly.appleSpeechLanguageCodes = ["en", "it", "ja"]
+        let scope = LanguageChoices.dictationScope(model: ultraOnly)
+        #expect(scope.allows("pl"), "Ultra takes Polish")
+        #expect(scope.allows("ja"), "Apple Speech, the default with no Whisper, takes Japanese")
+        #expect(!scope.allows("ko"), "neither takes Korean")
+
+        let withWhisper = makeModel(toolbar: Self.cohere)
+        withWhisper.modelResidency.isInstalled = { [cohere = Self.cohere, turbo = Self.turbo] in [cohere, turbo].contains($0) }
+        #expect(LanguageChoices.dictationScope(model: withWhisper).allows("ko"), "turbo takes Korean")
+    }
+
     @Test("a Cohere toolbar dictates on the installed Parakeet, and the pane says why")
     func cohereToolbarDictatesOnParakeet() {
         let model = makeModel(toolbar: Self.cohere)

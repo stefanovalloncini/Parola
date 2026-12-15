@@ -157,20 +157,26 @@ enum LanguageChoices {
         )
     }
 
-    /// The languages a dictation take can run in: the selected model's, or Whisper's when the selected Parakeet can hand a take to an installed Whisper,
-    /// or, for a model that reads files only, those of the model dictation runs on instead.
+    /// The languages a dictation take can run in: the selected model's, Whisper's when the selected Parakeet can hand a take to an installed Whisper, or for a model that reads files only, each language the model dictation runs on in it can take.
     @MainActor
     static func dictationScope(model: AppModel) -> ParolaCore.SupportedLanguages {
-        if ModelCatalog.readsFilesOnly(id: model.settings.selectedModel) {
+        let selected = model.settings.selectedModel
+        if ModelCatalog.readsFilesOnly(id: selected) {
             let residency = model.modelResidency
-            let standIn = ModelCatalog.dictationModel(
-                picked: model.settings.selectedModel, language: nil, isInstalled: { residency.isInstalled($0) }
-            ).model
-            return scope(
-                ModelCatalog.staticCapabilities(forID: standIn)?.supportedLanguages ?? .all,
-                engine: engine(of: standIn),
-                appleSpeech: model.appleSpeechLanguageCodes
-            )
+            var checked: [String: Bool] = [:]
+            func installed(_ id: String) -> Bool {
+                if let known = checked[id] { return known }
+                let found = residency.isInstalled(id)
+                checked[id] = found
+                return found
+            }
+            let apple = model.appleSpeechLanguageCodes
+            let candidates = WhisperLanguages.codes.union(ParakeetLanguages.v3).union(apple ?? Set(SupportedLanguages.codes))
+            return .only(candidates.filter { code in
+                let standIn = ModelCatalog.dictationModel(picked: selected, language: code, isInstalled: installed).model
+                let own = ModelCatalog.staticCapabilities(forID: standIn)?.supportedLanguages ?? .all
+                return scope(own, engine: engine(of: standIn), appleSpeech: apple).allows(code)
+            })
         }
         let own = scope(model: model)
         guard engine(of: model.settings.selectedModel) == .parakeet else { return own }
