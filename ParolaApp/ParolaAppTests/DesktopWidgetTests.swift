@@ -239,5 +239,25 @@ extension TranscriberMockSuites {
                 await model.discardTake()
             }
         }
+
+        @Test("a record link with a title ends with a take titled that, and the calendar title does not replace it")
+        func recordLinkTitlesTheTake() async throws {
+            try await withMocksCleared(.audioSource) {
+                let model = makeRecordingModel("link-record-title")
+                let folder = model.library.libraryURL.appendingPathComponent("fixtures", isDirectory: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let fixture = try makeTakeWAV("titled", in: folder, prefix: "parola-test")
+                await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
+                model.settings.useStreaming = false
+
+                handleParolaOpen(try #require(URL(string: "parola://record?title=Standup%20notes")), model: model)
+                let capturing = await waitUntil { model.recording?.state == .recording }
+
+                #expect(capturing)
+                #expect(model.recording?.title == "Standup notes")
+                #expect(model.recording?.titleSource == .user)
+                await model.discardTake()
+            }
+        }
     }
 }
