@@ -94,7 +94,9 @@ enum CohereWindows {
         }
         let units = spaceless ? [chunk.text] : chunk.text.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !timed.isEmpty else { return shared(units.filter { !$0.isEmpty }, from: chunk.start, to: chunk.end) }
-        guard !spaceless else { return timed }
+        guard !spaceless else {
+            return pieces(timed, in: chunk.text) ?? shared([chunk.text], from: chunk.start, to: chunk.end)
+        }
         var words: [Word] = []
         var next = 0
         for unit in units {
@@ -109,6 +111,22 @@ enum CohereWindows {
             next += 1
         }
         return next == timed.count ? words : timed
+    }
+
+    /// Japanese and Chinese are timed piece by piece; the characters no piece covers (punctuation, characters spelled in bytes) join the piece before them, or the first one.
+    private static func pieces(_ timed: [Word], in text: String) -> [Word]? {
+        var words = timed
+        var cursor = text.startIndex
+        var leading = ""
+        for index in words.indices where !words[index].text.isEmpty {
+            guard let found = text.range(of: words[index].text, range: cursor..<text.endIndex) else { return nil }
+            let skipped = String(text[cursor..<found.lowerBound])
+            if index == 0 { leading = skipped } else { words[index - 1].text += skipped }
+            cursor = found.upperBound
+        }
+        words[0].text = leading + words[0].text
+        words[words.count - 1].text += text[cursor...]
+        return words
     }
 
     private static func shared(_ units: [String], from start: Double, to end: Double) -> [Word] {

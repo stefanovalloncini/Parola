@@ -122,6 +122,49 @@ struct CohereWindowsTests {
         #expect(plain.allSatisfy { $0.words == nil })
     }
 
+    private func pieces(_ texts: [String]) -> [TokenTiming] {
+        texts.enumerated().map { index, text in timing(text, Double(index) * 0.2, Double(index) * 0.2 + 0.15) }
+    }
+
+    private func spacelessText(_ text: String, timed: [String], language: CohereAsrConfig.Language?) -> (text: String, words: [String]) {
+        let chunk = CohereWindows.Decoded(range: 0..<160_000, text: text, timings: pieces(timed))
+        let words = CohereWindows.words(in: chunk, spaceless: CohereWindows.isSpaceless(text, language: language))
+        let segments = CohereWindows.segments(from: words, spaceless: true, includeWords: false)
+        return (segments.map(\.text).joined(), words.map(\.text))
+    }
+
+    @Test("Japanese keeps the punctuation the alignment heads leave untimed, named or on Auto")
+    func japanesePunctuationIsKept() {
+        let timed = ["今日", "は", "いい", "天気", "です"]
+        for language in [CohereAsrConfig.Language.japanese, nil] {
+            let result = spacelessText("今日は、いい天気です。", timed: timed, language: language)
+            #expect(result.text == "今日は、いい天気です。", "\(String(describing: language))")
+            #expect(result.words == ["今日", "は、", "いい", "天気", "です。"], "\(String(describing: language))")
+        }
+    }
+
+    @Test("Chinese keeps both sentence ends, named or on Auto")
+    func chineseSentenceEndsAreKept() {
+        let timed = ["今", "天", "天", "气", "很", "好", "我", "们", "走", "吧"]
+        for language in [CohereAsrConfig.Language.chinese, nil] {
+            let result = spacelessText("今天天气很好。我们走吧。", timed: timed, language: language)
+            #expect(result.text == "今天天气很好。我们走吧。", "\(String(describing: language))")
+        }
+    }
+
+    @Test("a character the model spelled in bytes, which the heads cannot time, stays in the text")
+    func byteSpelledCharacterIsKept() {
+        let result = spacelessText("「我爱鳕鱼。」", timed: ["我", "爱", "鱼"], language: nil)
+        #expect(result.text == "「我爱鳕鱼。」")
+        #expect(result.words == ["「我", "爱鳕", "鱼。」"])
+    }
+
+    @Test("a timed piece the text does not hold falls back to the chunk's text over its span")
+    func unmatchedPieceKeepsTheText() {
+        let result = spacelessText("今日は", timed: ["明日"], language: .japanese)
+        #expect(result.text == "今日は")
+    }
+
     @Test("Japanese and Chinese pieces join with no space")
     func spacelessTextJoinsPieces() {
         #expect(CohereWindows.isSpaceless("今日はいい天気です", language: nil))
