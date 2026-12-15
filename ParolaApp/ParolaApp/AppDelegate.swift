@@ -153,12 +153,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     static func receive(_ urls: [URL], in model: AppModel) {
         for url in urls { handleParolaOpen(url, model: model) }
-        guard !urls.allSatisfy(Self.isDictationLink) else { return }
+        guard !urls.allSatisfy(Self.keepsMainWindowBack) else { return }
         model.bringMainWindowForward(activate: {})
     }
 
-    private static func isDictationLink(_ url: URL) -> Bool {
-        url.scheme?.lowercased() == AppVariant.current.urlScheme && ["dictate", "stop"].contains(parolaLinkHost(url))
+    private static func keepsMainWindowBack(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == AppVariant.current.urlScheme && ["dictate", "stop", "settings"].contains(parolaLinkHost(url))
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

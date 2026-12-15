@@ -24,43 +24,60 @@ func handleParolaOpen(_ url: URL, model: AppModel) {
         model.collectOpenedFile(url)
         return
     }
-    guard url.scheme?.lowercased() == AppVariant.current.urlScheme else { return }
-    let host = parolaLinkHost(url)
-    let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-        .queryItems?
-        .reduce(into: [String: String]()) { dict, item in
-            if let value = item.value { dict[item.name] = value }
-        } ?? [:]
-    switch host {
-    case "transcribe":
-        if let path = query["path"] {
-            model.transcribe(fileURL: URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
-        }
-    case "dictate":
+    guard let link = ParolaLink(url: url, scheme: AppVariant.current.urlScheme) else { return }
+    switch link {
+    case .transcribe(let path):
+        model.transcribe(fileURL: URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
+    case .dictate:
         guard model.features.isEnabled(.dictation) else { return }
         model.startDictationFromIntent()
-    case "stop":
+    case .stop:
         guard model.features.isEnabled(.dictation) else { return }
         model.stopDictationFromIntent()
-    case "record":
-        if model.recordingActive {
-            model.showStage()
+    case .record(let title):
+        startTake(titled: title, in: model) { model.startRecording(source: .microphone, wantsTranscript: true) }
+    case .meeting(let title):
+        startTake(titled: title, in: model) { model.startMeetingRecording() }
+    case .search(let query):
+        if let query {
+            model.search(query)
         } else {
-            model.startRecording(source: .microphone, wantsTranscript: true)
+            model.goHome()
         }
-    case "open":
-        if let entryID = query["entry"] {
-            model.loadEntry(entryID)
-            if let raw = query["t"], let seconds = Timecode.parse(raw) ?? Double(raw) {
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(500))
-                    model.seekTo(seconds: seconds)
-                }
+        model.focusLibrarySearch()
+    case .settings(let pane):
+        NSApp.activate(ignoringOtherApps: true)
+        if let pane {
+            model.openSettings(route: SettingsRoute(resolving: pane) ?? .general)
+        } else {
+            model.showSettingsWindow()
+        }
+    case .open(let entryID, let seconds, let tab):
+        Task { @MainActor in
+            guard (try? await model.library.load(entryID)) != nil else {
+                ParolaLog.notice(.appLifecycle, "a parola link named an entry the library does not hold")
+                return
+            }
+            let opening = model.loadEntry(entryID)
+            if let seconds {
+                try? await Task.sleep(for: .milliseconds(500))
+                model.seekTo(seconds: seconds)
+            } else if let tab {
+                _ = try? await opening.value
+                model.setTranscriptPaneMode(tab)
             }
         }
-    default:
-        break
     }
+}
+
+@MainActor
+private func startTake(titled title: String?, in model: AppModel, start: () -> Void) {
+    guard !model.recordingActive else {
+        model.showStage()
+        return
+    }
+    start()
+    if let title { model.renameTake(title) }
 }
 
 @main

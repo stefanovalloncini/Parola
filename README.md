@@ -210,6 +210,7 @@ Pick an iPhone or iPad Simulator and run the `ParolaiOS` scheme. If Xcode lists 
 - [Test bridge](docs/test-bridge.md): the local automation bridge and its commands
 - [Managed deployment](docs/deployment.md): MDM keys and feature units
 - [Webhooks](docs/webhooks.md): the request Parola sends
+- [Links](docs/links.md): the `parola://` links
 - [Accuracy](docs/accuracy.md): word error rate per model on public recordings, and how to measure it again
 - [Versioning](docs/versioning.md) and [Releasing](RELEASING.md)
 
