@@ -105,14 +105,15 @@ struct MeetingCSVCommands: View {
         .disabled(csv.isBusy || model.introduction.isPresented)
         .axLeaf("Menu.File.ImportMeetingsCSV")
         let selected = rows?.ids ?? []
-        Button(exportTitle(selected)) { csv.exportLibrary(selected) }
-            .disabled(csv.isBusy || model.libraryEntries.isEmpty || model.introduction.isPresented)
+        let count = csv.entriesToExport(selected).count
+        Button(exportTitle(selected, count: count)) { csv.exportLibrary(selected) }
+            .disabled(csv.isBusy || count == 0 || model.introduction.isPresented)
             .axLeaf("Menu.File.ExportLibraryCSV")
     }
 
-    private func exportTitle(_ selected: [LibraryEntry.ID]) -> String {
+    private func exportTitle(_ selected: [LibraryEntry.ID], count: Int) -> String {
         MeetingCSVController.exportsSelection(selected)
-            ? String(localized: "Export \(selected.count) Recordings as CSV…")
+            ? String(localized: "Export \(count) Recordings as CSV…")
             : String(localized: "Export Library as CSV…")
     }
 }

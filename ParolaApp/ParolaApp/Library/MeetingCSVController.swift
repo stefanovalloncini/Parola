@@ -149,17 +149,22 @@ final class MeetingCSVController {
         }
     }
 
-    /// Writes two or more selected entries, or else the whole library, to one CSV file the user picks; dictations stay out.
+    /// What an export of these selected rows writes: two or more of them, or else the whole library; dictations stay out.
+    func entriesToExport(_ selected: [LibraryEntry.ID]) -> [LibraryEntry] {
+        guard let model else { return [] }
+        let chosen = Self.exportsSelection(selected) ? selected.compactMap { model.libraryEntry(id: $0) } : model.libraryEntries
+        return chosen.filter { $0.category != .dictation }
+    }
+
+    /// Writes `entriesToExport` to one CSV file the user picks.
     @discardableResult
     func exportLibrary(_ selected: [LibraryEntry.ID]) -> Task<Void, Never>? {
         guard let model, !isBusy else { return nil }
-        let selection = Self.exportsSelection(selected)
-        let chosen = selection ? selected.compactMap { model.libraryEntry(id: $0) } : model.libraryEntries
-        let entries = chosen.filter { $0.category != .dictation }
+        let entries = entriesToExport(selected)
         guard !entries.isEmpty else { return nil }
         isBusy = true
         let showsAITitle = model.settings.showAITitles
-        let name = selection ? String(localized: "Recordings") : String(localized: "Library")
+        let name = Self.exportsSelection(selected) ? String(localized: "Recordings") : String(localized: "Library")
         return Task { [weak self] in
             defer { self?.isBusy = false }
             guard let url = await model.filePicker.chooseSaveDestination(
