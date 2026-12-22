@@ -352,9 +352,18 @@ struct TranscriptDetailView: View {
     private func transcribe(_ loaded: LoadedEntry) {
         guard let audio = loaded.document.audioURL else { return }
         Task {
-            _ = await model.coordinator.transcribeEntry(
-                loaded.entry.id, audio: audio, replacing: EntryEdits(loaded.document)
-            )
+            do {
+                let edits = try await model.library.edits(of: entryID)
+                let replaced = await model.coordinator.transcribeEntry(entryID, audio: audio, replacing: edits)
+                guard !replaced, !Self.isUntranscribed(loaded.document) else { return }
+                if let failure = model.coordinator.entryTranscriptionFailure {
+                    model.lastError = failure
+                } else if try await model.library.edits(of: entryID) != edits {
+                    throw LibraryStore.LibraryError.staleContent(entryID)
+                }
+            } catch {
+                model.lastError = FailureText.message(for: error)
+            }
         }
     }
 
@@ -374,6 +383,7 @@ struct TranscriptDetailView: View {
 
     private func reload() async {
         guard let reloaded = try? await model.library.load(entryID), let before = loaded?.document else { return }
+        favorites = Set(reloaded.entry.manifest.favoriteSegments)
         install(reloaded)
         recomputeFiltered()
         let after = reloaded.document

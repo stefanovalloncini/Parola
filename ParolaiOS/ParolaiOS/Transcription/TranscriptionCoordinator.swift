@@ -497,7 +497,7 @@ final class TranscriptionCoordinator {
                 try Task.checkCancellation()
                 let processed = await postProcessed(result)
                 try Task.checkCancellation()
-                let replaced = try await library.replaceTranscript(of: id, with: processed, ifStill: expected)
+                let replaced = try await library.replaceTranscript(of: id, with: processed, ifStill: expected, movingNotes: true)
                 if replaced {
                     try await library.setTranscriptionDetails(modelName: processed.modelName, language: processed.language, for: id)
                     try await library.replaceFavoritesWithTakeMarkers(in: processed.segments, for: id)
