@@ -35,6 +35,9 @@ struct SegmentsScroll: View {
         let captionLength: CaptionLength
     }
 
+    /// Outside the card's own padding, so the lines start where the other layouts' text does.
+    private static let margin = DS.Spacing.large - DS.Spacing.medium
+
     let host: TranscriptHost
 
     @Environment(AppModel.self) private var model
@@ -140,7 +143,7 @@ struct SegmentsScroll: View {
                     }
                 }
                 .frame(maxWidth: layout.width + 2 * DS.Spacing.medium, alignment: .leading)
-                .padding(.horizontal, DS.Spacing.large)
+                .padding(.horizontal, Self.margin)
                 .padding(.top, host.showsTitleHeading ? 0 : DS.Spacing.regular)
                 .padding(.bottom, DS.Spacing.large)
                 .frame(maxWidth: .infinity)
@@ -151,7 +154,7 @@ struct SegmentsScroll: View {
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, _ in scrollHover.scrolled() }
             .onAppear { [rowsWindow] in scrollHover.pointer = { rowsWindow.view?.window?.mouseLocationOutsideOfEventStream } }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
-                readingWidth.measured($0, inset: 2 * DS.Spacing.large + 2 * DS.Spacing.medium, step: textStep, sideBySide: sideBySide)
+                readingWidth.measured($0, inset: 2 * Self.margin + 2 * DS.Spacing.medium, step: textStep, sideBySide: sideBySide)
             }
             .onChange(of: textStep) { _, _ in keepPlace(proxy: proxy) }
             .safeAreaInset(edge: .bottom) {
@@ -162,7 +165,7 @@ struct SegmentsScroll: View {
             }
             .onMoveCommand { moveFocus($0, proxy: proxy) }
             .scrollPosition($scrollPosition)
-            .modifier(RunFollow(host: host, position: $scrollPosition, width: layout.width, inset: DS.Spacing.large + DS.Spacing.medium))
+            .modifier(RunFollow(host: host, position: $scrollPosition, width: layout.width, inset: Self.margin + DS.Spacing.medium))
             .background {
                 WindowAnchorView(anchor: rowsWindow).frame(width: 0, height: 0)
                 PlaybackFollower(host: host, proxy: proxy, playhead: playhead, speakerFilter: speakerFilterBinding, pick: { ids in
