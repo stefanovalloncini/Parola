@@ -15,15 +15,15 @@ extension AppModel {
         }
         dictation.options = { [weak self] in
             guard let settings = self?.settings else { return TranscriptionOptions() }
-            let model = ModelCatalog.dictationModel(picked: settings.modelName, language: settings.language).model
+            let model = ModelCatalog.dictationModel(picked: settings.modelName, language: settings.runLanguage).model
             return TranscriptionOptions(
                 model: model,
-                language: settings.language,
+                language: settings.runLanguage,
                 initialPrompt: self?.dictationInitialPrompt(model: model)
             )
         }
         dictation.processText = { [weak self] in
-            let language = self?.settings.language
+            let language = self?.settings.runLanguage
             let rules = self?.dictationWordRules ?? []
             let hits = self?.wordRuleHits
             let snippets = self?.snippets ?? []

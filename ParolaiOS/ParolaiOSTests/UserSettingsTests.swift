@@ -106,6 +106,18 @@ struct UserSettingsTests {
         #expect(settings.language == "fr")
     }
 
+    @Test("an English-only model runs in English and leaves the language picked before")
+    func englishOnlyKeepsThePick() {
+        let defaults = freshDefaults()
+        let settings = UserSettings(defaults: defaults)
+        settings.language = "it"
+        settings.modelName = "openai_whisper-tiny.en"
+        #expect(settings.runLanguage == "en")
+        settings.modelName = "openai_whisper-tiny"
+        #expect(settings.runLanguage == "it")
+        #expect(UserSettings(defaults: defaults).language == "it")
+    }
+
     @Test("a programmatic write notifies observers")
     func writeIsObservable() async {
         let settings = UserSettings(defaults: freshDefaults())

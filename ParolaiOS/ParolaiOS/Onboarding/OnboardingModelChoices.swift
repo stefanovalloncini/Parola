@@ -18,26 +18,3 @@ enum OnboardingModelChoices {
         return [light, recommended].compactMap { $0 }
     }
 }
-
-extension OnboardingModelChoices {
-    /// An English-only pick sets English; any other pick puts back the language the page found, so a look at an English-only model leaves nothing behind. A language changed on the page before counts as found anew.
-    struct LanguageHold {
-        private var found: String??
-        private var lastSet: String??
-
-        mutating func arrive(finding current: String?) {
-            if lastSet != .some(current) { found = .some(current) }
-        }
-
-        mutating func language(afterPicking id: String, current: String?) -> String? {
-            let language = OnboardingModelChoices.isEnglishOnly(id) ? "en" : (found ?? current)
-            lastSet = .some(language)
-            return language
-        }
-    }
-
-    static func isEnglishOnly(_ id: String) -> Bool {
-        guard case .some(.only(let codes)) = ModelCatalog.variant(id: id)?.languageScope else { return false }
-        return codes == ["en"]
-    }
-}

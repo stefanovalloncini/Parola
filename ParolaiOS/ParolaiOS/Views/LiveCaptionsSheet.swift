@@ -149,7 +149,7 @@ struct LiveCaptionsSheet: View {
         session = s
         let options = TranscriptionOptions(
             model: model.settings.modelName,
-            language: model.settings.language,
+            language: model.settings.runLanguage,
             task: translate ? .translate : .transcribe
         )
         tidier = LiveLineTidier(language: options.language, postProcessor: model.coordinator.postProcessor?() ?? .orthographyOnly)

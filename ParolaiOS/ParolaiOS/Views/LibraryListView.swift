@@ -516,7 +516,7 @@ private struct EmptyLibraryView: View {
 
     private var engineLine: String {
         let name = AppModel.modelLabel(model.settings.modelName)
-        let option = LanguageCatalog.extended.first { $0.code == model.settings.language } ?? LanguageCatalog.auto
+        let option = LanguageCatalog.extended.first { $0.code == model.settings.runLanguage } ?? LanguageCatalog.auto
         return "\(name) · \(LanguageCatalog.displayName(for: option))"
     }
 }

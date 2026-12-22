@@ -56,7 +56,6 @@ struct SettingsSheet: View {
                 }
             }
             .onChange(of: settings.modelName) {
-                if isEnglishOnlyModel { settings.language = "en" }
                 if !supportsTranslate { settings.translate = false }
             }
             if isEnglishOnlyModel {

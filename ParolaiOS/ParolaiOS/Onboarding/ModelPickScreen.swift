@@ -10,7 +10,6 @@ struct ModelPickScreen: View {
     @State private var isConfirming = false
     @State private var showingAll = false
     @State private var lightPick: String?
-    @State private var languageHold = OnboardingModelChoices.LanguageHold()
 
     /// A take records through the live session, so the first model has to be one that can stream it.
     static func offeredGroups(from groups: [(ModelCategory, [ModelVariant])]) -> [(ModelCategory, [ModelVariant])] {
@@ -58,9 +57,6 @@ struct ModelPickScreen: View {
             if lightPick == nil { lightPick = model.settings.modelName }
             if OnboardingPreview.isOn(.moreModels), isActive { showingAll = true }
         }
-        .onChange(of: isActive, initial: true) { _, active in
-            if active { languageHold.arrive(finding: model.settings.language) }
-        }
         .onChange(of: model.settings.modelName) { _, id in
             if id != OnboardingModelChoices.recommended(in: catalog)?.id { lightPick = id }
         }
@@ -95,11 +91,6 @@ struct ModelPickScreen: View {
 
     private func choose(_ id: String) {
         model.settings.modelName = id
-        applyLanguage(for: id)
-    }
-
-    private func applyLanguage(for id: String) {
-        model.settings.language = languageHold.language(afterPicking: id, current: model.settings.language)
     }
 
     private func confirm() {
@@ -107,7 +98,6 @@ struct ModelPickScreen: View {
         isConfirming = true
         model.settings.confirmModelChoice()
         let variant = model.settings.modelName
-        applyLanguage(for: variant)
         let appModel = model
         let download = firstRun
         Task {

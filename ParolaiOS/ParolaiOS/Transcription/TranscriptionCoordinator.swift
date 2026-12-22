@@ -1050,7 +1050,7 @@ final class TranscriptionCoordinator {
     private var currentOptions: TranscriptionOptions {
         TranscriptionOptions(
             model: settings.modelName,
-            language: settings.language,
+            language: settings.runLanguage,
             task: settings.translate ? .translate : .transcribe,
             wordTimestamps: settings.wordTimestamps,
             initialPrompt: settings.initialPrompt.isEmpty ? nil : settings.initialPrompt

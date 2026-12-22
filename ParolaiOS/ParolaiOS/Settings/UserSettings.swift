@@ -89,4 +89,9 @@ final class UserSettings {
         get { languageRaw.isEmpty ? nil : languageRaw }
         set { languageRaw = newValue ?? "" }
     }
+
+    /// What a run is asked for: English while the model knows no other language, whatever `language` says.
+    var runLanguage: String? {
+        ModelCatalog.staticCapabilities(forID: modelName)?.supportedLanguages.isEnglishOnly == true ? "en" : language
+    }
 }
