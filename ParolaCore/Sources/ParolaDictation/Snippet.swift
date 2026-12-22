@@ -30,3 +30,15 @@ public struct Snippet: Codable, Sendable, Identifiable, Hashable {
         enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
     }
 }
+
+extension [Snippet] {
+    /// The snippets of an imported file this list has no trigger for. One whose id is taken, by a snippet whose trigger was edited since, gets an id of its own.
+    public func missing(from imported: [Snippet]) -> [Snippet] {
+        let triggers = Set(map { $0.trigger.lowercased() })
+        var ids = Set(map(\.id))
+        return imported.filter { !triggers.contains($0.trigger.lowercased()) }.map { snippet in
+            guard !ids.insert(snippet.id).inserted else { return snippet }
+            return Snippet(trigger: snippet.trigger, replacement: snippet.replacement, enabled: snippet.enabled)
+        }
+    }
+}

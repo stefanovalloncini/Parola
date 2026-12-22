@@ -310,4 +310,15 @@ struct SnippetExpanderReadTests {
         let expander = SnippetExpander(snippets: [Snippet(trigger: "q", replacement: "<{{SELECTION}}>")])
         #expect(await expander.process("q") == "<>")
     }
+
+    @Test("a file imported again after a trigger was edited adds that snippet under an id of its own")
+    func importKeepsIDsApart() {
+        let original = Snippet(trigger: "sig", replacement: "Best, Anna")
+        var list = [original]
+        #expect(list.missing(from: [original]).isEmpty)
+        list[0].trigger = "sign off"
+        let added = list.missing(from: [original])
+        #expect(added.map(\.trigger) == ["sig"])
+        #expect(added.first?.id != original.id)
+    }
 }

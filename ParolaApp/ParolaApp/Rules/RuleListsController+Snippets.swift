@@ -38,8 +38,7 @@ extension RuleListsController {
             let imported = try await OffMain.io {
                 try JSONDecoder().decode([Snippet].self, from: Data(contentsOf: url))
             }
-            let existing = Set(snippets.map { $0.trigger.lowercased() })
-            snippets += imported.filter { !existing.contains($0.trigger.lowercased()) }
+            snippets += snippets.missing(from: imported)
         } catch {
             host.phase = .failed(message: String(localized: "Import failed: \(FailureText.message(for: error))"))
         }
