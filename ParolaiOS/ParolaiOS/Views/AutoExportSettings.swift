@@ -17,10 +17,11 @@ struct AutoExportSettings: View {
                         .listRowBackground(Color.clear)
                 } else {
                     ForEach($model.autoExportRules) { $rule in
-                        if filteredRuleIDs.contains(rule.id) {
+                        let id = rule.id
+                        if filteredRuleIDs.contains(id) {
                             NavigationLink {
-                                AutoExportRuleEditor(rule: $rule) {
-                                    model.autoExportRules.removeAll { $0.id == rule.id }
+                                AutoExportRuleEditor(rule: RuleList.binding(to: rule, in: $model.autoExportRules)) {
+                                    model.autoExportRules.removeAll { $0.id == id }
                                 }
                             } label: {
                                 HStack(spacing: DS.Spacing.regular) {

@@ -47,4 +47,15 @@ struct RuleFilterMenu: View {
 
 enum RuleList {
     static let controlsThreshold = 8
+
+    /// Found by id each time: the index in a row's own binding goes stale when an entry is deleted from its page.
+    static func binding<Rule: Identifiable & Sendable>(to rule: Rule, in rules: Binding<[Rule]>) -> Binding<Rule> {
+        Binding(
+            get: { rules.wrappedValue.first { $0.id == rule.id } ?? rule },
+            set: { changed in
+                guard let index = rules.wrappedValue.firstIndex(where: { $0.id == rule.id }) else { return }
+                rules.wrappedValue[index] = changed
+            }
+        )
+    }
 }

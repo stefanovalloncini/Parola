@@ -34,10 +34,11 @@ struct WordsSettings: View {
                         .listRowBackground(Color.clear)
                 } else {
                     ForEach($model.wordRules) { $rule in
-                        if visible.contains(rule.id) {
+                        let id = rule.id
+                        if visible.contains(id) {
                             NavigationLink {
-                                WordEditor(rule: $rule) {
-                                    model.wordRules.removeAll { $0.id == rule.id }
+                                WordEditor(rule: RuleList.binding(to: rule, in: $model.wordRules)) {
+                                    model.wordRules.removeAll { $0.id == id }
                                 }
                             } label: {
                                 WordSummary(rule: $rule)

@@ -33,10 +33,11 @@ struct SnippetSettings: View {
                         .listRowBackground(Color.clear)
                 } else {
                     ForEach($model.snippets) { $snippet in
-                        if visible.contains(snippet.id) {
+                        let id = snippet.id
+                        if visible.contains(id) {
                             NavigationLink {
-                                SnippetEditor(snippet: $snippet) {
-                                    model.snippets.removeAll { $0.id == snippet.id }
+                                SnippetEditor(snippet: RuleList.binding(to: snippet, in: $model.snippets)) {
+                                    model.snippets.removeAll { $0.id == id }
                                 }
                             } label: {
                                 SnippetSummary(snippet: $snippet)
