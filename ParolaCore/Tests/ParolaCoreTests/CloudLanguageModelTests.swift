@@ -8,7 +8,7 @@ struct CloudLanguageModelTests {
     @Test("OpenAI request has bearer auth, JSON body with role messages, and POSTs to /chat/completions")
     func openAIRequest() throws {
         let model = CloudLanguageModel(provider: .openAI, model: "gpt-4o-mini", apiKey: "sk-test")
-        let (request, _) = try model.buildRequest(prompt: "Hello there")
+        let request = try model.buildRequest(prompt: "Hello there")
         #expect(request.url?.absoluteString == "https://api.openai.com/v1/chat/completions")
         #expect(request.httpMethod == "POST")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer sk-test")
@@ -25,7 +25,7 @@ struct CloudLanguageModelTests {
     @Test("Anthropic request uses x-api-key, anthropic-version header, system field, /v1/messages")
     func anthropicRequest() throws {
         let model = CloudLanguageModel(provider: .anthropic, model: "claude-haiku-4-5", apiKey: "sk-ant-test")
-        let (request, _) = try model.buildRequest(prompt: "Summarize this")
+        let request = try model.buildRequest(prompt: "Summarize this")
         #expect(request.url?.absoluteString == "https://api.anthropic.com/v1/messages")
         #expect(request.value(forHTTPHeaderField: "x-api-key") == "sk-ant-test")
         #expect(request.value(forHTTPHeaderField: "anthropic-version") == "2023-06-01")
@@ -40,7 +40,7 @@ struct CloudLanguageModelTests {
     @Test("Groq points to api.groq.com OpenAI-compatible endpoint")
     func groqRequest() throws {
         let model = CloudLanguageModel(provider: .groq, model: "llama-3.3-70b-versatile", apiKey: "gsk-test")
-        let (request, _) = try model.buildRequest(prompt: "Hi")
+        let request = try model.buildRequest(prompt: "Hi")
         #expect(request.url?.host == "api.groq.com")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer gsk-test")
     }
@@ -48,7 +48,7 @@ struct CloudLanguageModelTests {
     @Test("Cerebras points to api.cerebras.ai OpenAI-compatible endpoint")
     func cerebrasRequest() throws {
         let model = CloudLanguageModel(provider: .cerebras, model: "llama-3.3-70b", apiKey: "csk-test")
-        let (request, _) = try model.buildRequest(prompt: "Hi")
+        let request = try model.buildRequest(prompt: "Hi")
         #expect(request.url?.host == "api.cerebras.ai")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer csk-test")
     }
@@ -61,7 +61,7 @@ struct CloudLanguageModelTests {
             ChatTurn(role: .assistant, text: "A1"),
             ChatTurn(role: .user, text: "Q2"),
         ]
-        let (request, _) = try model.buildRequest(history: history, streaming: false)
+        let request = try model.buildRequest(history: history)
         let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any]
         let messages = body?["messages"] as? [[String: String]]
         #expect(messages?.count == 4)
@@ -82,7 +82,7 @@ struct CloudLanguageModelTests {
             ChatTurn(role: .assistant, text: "A1"),
             ChatTurn(role: .user, text: "Q2"),
         ]
-        let (request, _) = try model.buildRequest(history: history, streaming: false)
+        let request = try model.buildRequest(history: history)
         let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any]
         let messages = body?["messages"] as? [[String: String]]
         #expect(messages?.count == 3)
@@ -94,10 +94,7 @@ struct CloudLanguageModelTests {
     @Test("Streaming sets stream:true in OpenAI body")
     func openAIStreaming() throws {
         let model = CloudLanguageModel(provider: .openAI, apiKey: "sk-test")
-        let (request, _) = try model.buildRequest(
-            history: [ChatTurn(role: .user, text: "Hi")],
-            streaming: true
-        )
+        let request = try model.buildRequest(prompt: "Hi")
         let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any]
         #expect(body?["stream"] as? Bool == true)
     }
@@ -106,8 +103,8 @@ struct CloudLanguageModelTests {
     func openAIStreamParser() {
         let line = #"data: {"choices":[{"delta":{"content":"Hello"}}]}"#
         #expect(CloudLanguageModel.parseOpenAIStreamLine(line) == .text("Hello"))
-        #expect(CloudLanguageModel.parseOpenAIStreamLine("data: [DONE]") == .ignore)
-        #expect(CloudLanguageModel.parseOpenAIStreamLine("") == .ignore)
+        #expect(CloudLanguageModel.parseOpenAIStreamLine("data: [DONE]\r") == ReplyPiece(end: .whole))
+        #expect(CloudLanguageModel.parseOpenAIStreamLine("") == nil)
     }
 
     @Test("OpenAI stream line parser surfaces a mid-stream error frame")
@@ -262,6 +259,45 @@ struct CloudLanguageModelTests {
         #expect(reply == "hello back")
     }
 
+    @Test("a reply cut at the length limit is an error for a whole reply, and ends a stream after the text that came", arguments: [
+        (CloudLLMProviderID.openAI, [
+            #"data: {"choices":[{"delta":{"content":"Half a"}}]}"#,
+            #"data: {"choices":[{"delta":{"content":" text"},"finish_reason":"length"}]}"#,
+            "data: [DONE]",
+        ]),
+        (.anthropic, [
+            #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Half a text"}}"#,
+            #"data: {"type":"message_delta","delta":{"stop_reason":"max_tokens","stop_sequence":null},"usage":{"output_tokens":9}}"#,
+            #"data: {"type":"message_stop"}"#,
+        ]),
+        (.openAI, [#"{"choices":[{"message":{"content":"Half a text"},"finish_reason":"length"}]}"#]),
+    ])
+    func cutReply(provider: CloudLLMProviderID, lines: [String]) async throws {
+        let body = lines.joined(separator: "\n\n") + "\n\n"
+        let session = MockTransport.makeSession(handler: MockTransport.Handler { _ in .ok(body: body) })
+        try await expectCutReply(CloudLanguageModel(provider: provider, apiKey: "k", session: session), after: "Half a text")
+    }
+
+    @Test("a stream that closes before the reply's end is no whole reply")
+    func closedEarly() async throws {
+        let body = #"data: {"choices":[{"delta":{"content":"Half a"}}]}"# + "\n\n"
+        let session = MockTransport.makeSession(handler: MockTransport.Handler { _ in .ok(body: body) })
+        let model = CloudLanguageModel(provider: .openAI, apiKey: "k", session: session)
+        await #expect(throws: CloudLLMError.self) { try await model.respond(to: "hi") }
+    }
+
+    @Test("a service that won't stream a model is asked for the reply in one piece")
+    func streamingRefused() async throws {
+        let handler = MockTransport.Handler { request in
+            request.isStreaming
+                ? .status(400, body: #"{"error":{"message":"Your organization must be verified to stream this model.","param":"stream"}}"#)
+                : .ok(body: #"{"choices":[{"message":{"content":"All of it"},"finish_reason":"stop"}]}"#)
+        }
+        let model = CloudLanguageModel(provider: .openAI, apiKey: "k", session: MockTransport.makeSession(handler: handler))
+        #expect(try await model.respond(to: "hi") == "All of it")
+        #expect(handler.requestCount == 2)
+    }
+
     @Test("respond throws requestFailed and captures the body on 500")
     func respondCapturesBodyOn500() async throws {
         let handler = MockTransport.Handler { _ in
@@ -367,6 +403,33 @@ struct CloudLanguageModelTests {
         }
         #expect(handler.requestCount == 0, "token-budget guard must short-circuit before any URL request")
     }
+}
+
+private extension CloudLanguageModel {
+    func buildRequest(prompt: String) throws -> URLRequest {
+        try buildRequest(history: [ChatTurn(role: .user, text: prompt)])
+    }
+}
+
+private extension URLRequest {
+    /// A URLProtocol gets the body as a stream.
+    var isStreaming: Bool {
+        guard let stream = httpBodyStream else { return false }
+        stream.open()
+        defer { stream.close() }
+        let body = (try? JSONSerialization.jsonObject(with: stream)) as? [String: Any]
+        return body?["stream"] as? Bool == true
+    }
+}
+
+/// Asks `model` twice: for a whole reply, which has to fail as cut off, and for a stream, which has to give `text` first.
+func expectCutReply(_ model: any LanguageModel, after text: String) async throws {
+    await #expect(throws: ReplyCutOff.self) { try await model.respond(to: "hi") }
+    var arrived = ""
+    await #expect(throws: ReplyCutOff.self) {
+        for try await piece in model.stream(history: [ChatTurn(role: .user, text: "hi")]) { arrived += piece }
+    }
+    #expect(arrived == text)
 }
 
 enum MockTransport {

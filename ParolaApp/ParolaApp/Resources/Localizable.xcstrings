@@ -7867,6 +7867,35 @@
         }
       }
     },
+    "Not cleaned up: the reply was cut off": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht bereinigt: Die Antwort wurde abgeschnitten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin limpiar: la respuesta se ha cortado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non nettoyé : la réponse a été coupée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza pulizia: la risposta è stata troncata"
+          }
+        }
+      }
+    },
     "Not cleaned up: the reply was empty": {
       "extractionState": "manual",
       "localizations": {
@@ -94299,6 +94328,35 @@
         }
       }
     },
+    "The reply was cut off because it got too long.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Antwort wurde abgeschnitten, weil sie zu lang wurde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La respuesta se ha cortado porque era demasiado larga."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La réponse a été coupée, car elle devenait trop longue."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La risposta è stata troncata perché era troppo lunga."
+          }
+        }
+      }
+    },
     "The server isn't answering at %@.": {
       "extractionState": "manual",
       "localizations": {
@@ -104253,6 +104311,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non modificato: il servizio di IA ha rifiutato o non ha risposto"
+          }
+        }
+      }
+    },
+    "Not edited: the reply was cut off": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht bearbeitet: Die Antwort wurde abgeschnitten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin editar: la respuesta se ha cortado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non modifié : la réponse a été coupée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non modificato: la risposta è stata troncata"
           }
         }
       }

@@ -89,10 +89,12 @@ final class LlamaSession: LocalModelSession {
         }
 
         var pending: [UInt8] = []
+        var ended = false
         for _ in 0..<min(maxTokens, room) {
             if shouldStop() { return }
             let token = llama_sampler_sample(sampler, context, -1)
-            if llama_vocab_is_eog(vocab, token) { break }
+            ended = llama_vocab_is_eog(vocab, token)
+            if ended { break }
             pending += piece(token)
             let complete = Self.completeUTF8Length(pending)
             if complete > 0 {
@@ -103,6 +105,7 @@ final class LlamaSession: LocalModelSession {
             position += 1
         }
         if !pending.isEmpty { emit(String(decoding: pending, as: UTF8.self)) }
+        guard ended else { throw ReplyCutOff() }
     }
 
     private func decode(_ tokens: ArraySlice<llama_token>, at position: Int32, in batch: OpaquePointer) throws {

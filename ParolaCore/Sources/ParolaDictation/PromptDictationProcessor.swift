@@ -174,6 +174,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
         switch error {
         case let failure as DictationCleanupFailure: failure
         case is LanguageModelFactory.Failure: .modelUnavailable
+        case is ReplyCutOff: .replyCutOff
         default: .serviceFailed(service: nil)
         }
     }

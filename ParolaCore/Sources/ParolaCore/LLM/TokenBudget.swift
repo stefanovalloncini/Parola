@@ -88,7 +88,7 @@ public struct TokenBudget: Sendable, Hashable {
         )
     }
 
-    /// Anthropic's calls ask for at most this many tokens, and OpenAI-compatible models stop near it or later.
+    /// The longest text one call is planned for, so a long job is split into calls whose answers fit.
     static let cloudMaxAnswerTokens = 4096
 
     /// What a condensed chat leaves unfilled in its instructions, so the most recent turns still fit.

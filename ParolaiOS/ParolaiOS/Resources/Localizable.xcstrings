@@ -15876,6 +15876,35 @@
         }
       }
     },
+    "The reply was cut off because it got too long.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Antwort wurde abgeschnitten, weil sie zu lang wurde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La respuesta se ha cortado porque era demasiado larga."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La réponse a été coupée, car elle devenait trop longue."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La risposta è stata troncata perché era troppo lunga."
+          }
+        }
+      }
+    },
     "The server isn't answering at %@.": {
       "extractionState": "manual",
       "localizations": {

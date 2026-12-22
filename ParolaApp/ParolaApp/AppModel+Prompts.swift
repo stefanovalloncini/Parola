@@ -403,6 +403,8 @@ extension AppModel {
             return CardMetadataNote(entryID: id, tone: .problem, text: FailureText.message(for: failure, bundle: bundle))
         case let failure as CloudLLMError:
             return CardMetadataNote(entryID: id, tone: .problem, text: FailureText.message(for: failure, bundle: bundle))
+        case let failure as ReplyCutOff:
+            return CardMetadataNote(entryID: id, tone: .problem, text: FailureText.message(for: failure, bundle: bundle))
         case let failure as OllamaError:
             return CardMetadataNote(entryID: id, tone: .problem, text: FailureText.message(for: failure, bundle: bundle))
         case let error? where LanguageModelFactory.isDeclined(error):

@@ -190,7 +190,7 @@ struct LanguageModelSelectionTests {
                 managed: ManagedConfiguration(storage: temporaryDefaults("parola-selection-"))
             )
             let cloud = try #require(model as? CloudLanguageModel)
-            let (request, _) = try cloud.buildRequest(prompt: "hi")
+            let request = try cloud.buildRequest(history: [ChatTurn(role: .user, text: "hi")])
             let body = try JSONSerialization.jsonObject(with: try #require(request.httpBody)) as? [String: Any]
             #expect(body?["model"] as? String == "gpt-4.1-mini")
         }
@@ -272,7 +272,7 @@ struct LanguageModelSelectionTests {
             managed: ManagedConfiguration(storage: temporaryDefaults("parola-selection-"))
         )
         let cloud = try #require(model as? CloudLanguageModel)
-        let (request, _) = try cloud.buildRequest(prompt: "hi")
+        let request = try cloud.buildRequest(history: [ChatTurn(role: .user, text: "hi")])
         #expect(request.url?.absoluteString == "http://10.0.0.2:8080/v1/chat/completions")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer sk-custom")
         let body = try JSONSerialization.jsonObject(with: try #require(request.httpBody)) as? [String: Any]
@@ -294,7 +294,7 @@ struct LanguageModelSelectionTests {
             managed: ManagedConfiguration(storage: temporaryDefaults("parola-selection-"))
         )
         let cloud = try #require(model as? CloudLanguageModel)
-        let (request, _) = try cloud.buildRequest(prompt: "hi")
+        let request = try cloud.buildRequest(history: [ChatTurn(role: .user, text: "hi")])
         #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
         }
     }

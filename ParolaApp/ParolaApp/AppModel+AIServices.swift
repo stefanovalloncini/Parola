@@ -462,6 +462,8 @@ extension AppModel {
                 return try await PromptRunner.run(prompt, on: input, model: model)
             } catch is CancellationError {
                 throw CancellationError()
+            } catch let cut as ReplyCutOff {
+                throw cut
             } catch {
                 throw await self.dictationCleanupFailure(building: false)
             }
