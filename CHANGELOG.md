@@ -80,6 +80,7 @@
 - Cohere Transcribe 2.0 Nano, a new model in 14 languages, made the fewest mistakes in our tests, above all on Italian and on voices far from the microphone. It works on files and finished recordings, not on live text or dictation.
 - Parakeet TDT Ultra is faster than Parakeet v3 and more accurate, and is the Parakeet offered for new downloads. Parakeet v3 stays for anyone who has it.
 - With words in Custom vocabulary, or with `--prompt`, Whisper no longer gets the time of every word wrong. In quiet or noisy recordings that also lost lines or put them in the wrong place.
+- Over voices too far away to follow, a Cohere transcript no longer fills with the same word written dozens of times.
 
 ### Working with transcripts
 - Trim Audio…, in the Transcript menu and a row's menu, cuts parts out of a recording: the dead air before the first word and after the last with Trim to Speech, or any stretch in the middle. Cut from Recording… in the selection bar cuts the selected lines. The sheet plays the result before anything is cut. Lines, flags and chapters move with the audio, and the original stays in Recently Deleted for 30 days; Edit ▸ Undo or Restore Original, under the title, brings it back. A recording with video is cut where asked and its picture is encoded again, which can take several minutes for an hour of video.
