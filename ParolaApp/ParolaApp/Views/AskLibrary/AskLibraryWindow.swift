@@ -224,9 +224,13 @@ struct AskLibraryTurnView: View {
                     sources(answer)
                 }
             } else if let failure = turn.failure {
-                Label { Text(verbatim: failure) } icon: { Image(systemName: "exclamationmark.triangle") }
+                Label { Text(verbatim: failure.message) } icon: { Image(systemName: "exclamationmark.triangle") }
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.warningText)
+                if failure.opensSettings {
+                    OpenAISettingsButton(leaf: "Button.OpenAISettings")
+                        .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                }
             } else if isRunning {
                 ChatThinkingIndicator(isActive: true)
                     .accessibilityLabel("Answering")

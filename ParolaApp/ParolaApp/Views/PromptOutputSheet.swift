@@ -28,7 +28,12 @@ struct PromptOutputSheet: View {
             ContentUnavailableView {
                 Label("Couldn't Run This Prompt", systemImage: "exclamationmark.triangle")
             } description: {
-                Text(verbatim: failure)
+                Text(verbatim: failure.message)
+            } actions: {
+                if failure.opensSettings {
+                    OpenAISettingsButton(leaf: "PromptOutput.Button.OpenAISettings")
+                        .buttonStyle(DSPillButtonStyle(kind: .secondary))
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if shownText.isEmpty {

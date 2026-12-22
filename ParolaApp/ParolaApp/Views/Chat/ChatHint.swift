@@ -90,21 +90,27 @@ struct ChatUnavailable: View {
 
 /// A turn that got no answer, shown under the conversation instead of in place of it.
 struct ChatTurnFailure: View {
-    let message: String
+    let failure: AIFailure
 
     var body: some View {
-        Label {
-            Text(verbatim: message)
-        } icon: {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(DS.Color.warningText)
+        VStack(alignment: .leading, spacing: DS.Spacing.small) {
+            Label {
+                Text(verbatim: failure.message)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(DS.Color.warningText)
+            }
+            .font(DS.Font.secondary)
+            .foregroundStyle(DS.Color.secondaryText)
+            .accessibilityElement(children: .combine)
+            .axLeaf("Chat.Label.TurnFailure")
+            if failure.opensSettings {
+                OpenAISettingsButton(leaf: "Chat.Button.OpenAISettings")
+                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+            }
         }
-        .font(DS.Font.secondary)
-        .foregroundStyle(DS.Color.secondaryText)
         .padding(.vertical, DS.Spacing.small)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .axLeaf("Chat.Label.TurnFailure")
     }
 }
 

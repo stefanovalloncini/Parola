@@ -5,7 +5,7 @@ import ParolaCore
 enum CatchUpState: Equatable {
     case working
     case ready(String)
-    case failed(String)
+    case failed(AIFailure)
 }
 
 extension AppModel {
@@ -26,11 +26,11 @@ extension AppModel {
             let state: CatchUpState
             do {
                 let summary = try await CatchMeUp.summarise(segments, budget: budget, makeModel: makeModel)
-                state = summary.map(CatchUpState.ready) ?? .failed(String(localized: "Nothing has been said yet."))
+                state = summary.map(CatchUpState.ready) ?? .failed(AIFailure(message: String(localized: "Nothing has been said yet.")))
             } catch is CancellationError {
                 return
             } catch {
-                state = .failed(FailureText.message(for: error))
+                state = .failed(AIFailure(FailureText.message(for: error), from: error))
             }
             guard !Task.isCancelled, let self else { return }
             self.catchUp = state

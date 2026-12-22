@@ -46,7 +46,7 @@ struct SheetKeysTests {
         let shownDismissed = !shown.window.isVisible
         #expect(shownDismissed)
         shown.close()
-        let failed = host(PromptOutputSheet(output: .init(promptName: "Bullet points", text: "", failure: "No model")), model: model)
+        let failed = host(PromptOutputSheet(output: .init(promptName: "Bullet points", text: "", failure: AIFailure(message: "No model"))), model: model)
         defer { failed.close() }
         let failedEscape = failed.press(.escape)
         #expect(failedEscape)

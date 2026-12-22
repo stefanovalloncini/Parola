@@ -68,10 +68,14 @@ struct CatchMeUpCard: View {
                     .foregroundStyle(DS.Color.primaryText)
             }
             .frame(maxHeight: 220)
-        case .failed(let reason):
-            Label { Text(verbatim: reason) } icon: { Image(systemName: "exclamationmark.triangle") }
+        case .failed(let failure):
+            Label { Text(verbatim: failure.message) } icon: { Image(systemName: "exclamationmark.triangle") }
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.warningText)
+            if failure.opensSettings {
+                OpenAISettingsButton(leaf: "Button.OpenAISettings")
+                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+            }
         }
     }
 }

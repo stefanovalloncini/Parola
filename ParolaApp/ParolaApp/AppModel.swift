@@ -1037,7 +1037,7 @@ final class AppModel {
         let id = UUID()
         let promptName: String
         let text: String
-        var failure: String?
+        var failure: AIFailure?
     }
 
     // MARK: - Auto-export rules
