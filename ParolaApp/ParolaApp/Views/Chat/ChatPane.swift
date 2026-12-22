@@ -37,7 +37,6 @@ struct ChatPane: View {
     @State private var loaded: LoadedSession?
     @State private var sessionError: String?
     @State private var turnFailure: AIFailure?
-    @State private var input: String = ""
     @State private var displayedHistory: [ChatMessage] = []
     @State private var focusAction = FocusChatComposerAction()
     @State private var isSearching: Bool = false
@@ -81,6 +80,10 @@ struct ChatPane: View {
     private var turn: ChatReplies.Turn? { replies.turn(for: model.selectedEntryID) }
     private var isReplying: Bool { turn?.isReplying == true }
     private var isSending: Bool { isReplying && turn?.isWaiting == true }
+    private var input: String {
+        get { replies.draft(for: model.selectedEntryID) }
+        nonmutating set { replies.setDraft(newValue, for: model.selectedEntryID) }
+    }
 
     private var waitingNote: String? {
         let choice = model.resolvedLanguageModelChoice(for: .chat)
@@ -278,20 +281,24 @@ struct ChatPane: View {
 
     private var composer: some View {
         ChatComposer(
-            input: $input,
-            presets: presetRows,
-            presetsDisabled: presetsDisabled,
+            input: draft(of: model.selectedEntryID),
             isReplying: isReplying,
             isSendDisabled: isSendDisabled,
             focused: $composerFocused,
             onSend: send,
             onStop: stopReply,
-            onPreset: sendPreset,
             onDrop: { urls in
                 attachFiles(urls)
                 return !urls.isEmpty
             }
-        )
+        ) {
+            ComposerPromptsMenu(presets: presetRows, isDisabled: presetsDisabled, onSend: sendPreset)
+        }
+    }
+
+    /// Bound to the entry it was made for, so a late write from the field can't land in the next one's draft.
+    private func draft(of entryID: LibraryEntry.ID?) -> Binding<String> {
+        Binding(get: { replies.draft(for: entryID) }, set: { replies.setDraft($0, for: entryID) })
     }
 
     private func noteComposerFocus(_ focused: Bool) {
@@ -437,6 +444,7 @@ struct ChatPane: View {
     private func attachFiles(_ urls: [URL]) {
         let readable = urls.filter { ChatAttachment.isReadableTextFile($0) }
         guard !readable.isEmpty else { return }
+        let draft = draft(of: model.selectedEntryID)
         Task {
             for url in readable {
                 let raw = try? await OffMain.io { () -> String in
@@ -445,11 +453,11 @@ struct ChatPane: View {
                     return try String(contentsOf: url, encoding: .utf8)
                 }
                 guard let raw else { continue }
-                input = ChatAttachment.attach(
-                    input: input,
+                draft.wrappedValue = ChatAttachment.attach(
+                    input: draft.wrappedValue,
                     filename: url.lastPathComponent,
                     content: raw,
-                    maxCharacters: ChatAttachment.maxCharacters(messageLimit: session?.messageCharacterLimit, input: input)
+                    maxCharacters: ChatAttachment.maxCharacters(messageLimit: session?.messageCharacterLimit, input: draft.wrappedValue)
                 )
             }
             composerFocused = true

@@ -112,4 +112,20 @@ struct ChatRepliesTests {
         #expect(replies.stop(silent).outcome == .unanswered)
         #expect(kept.turns["b"] == nil)
     }
+
+    @Test("a typed draft stays with its entry, and an unsaved transcript's goes with it")
+    func draftsStayWithTheirEntry() {
+        replies.setDraft("Who ships it?", for: "a")
+        replies.setDraft("What was decided?", for: nil)
+        jobs.adoptUnsaved(as: "b")
+        #expect(replies.draft(for: "a") == "Who ships it?")
+        #expect(replies.draft(for: "b") == "What was decided?")
+        #expect(replies.draft(for: nil).isEmpty)
+
+        replies.setDraft("And then?", for: nil)
+        jobs.cancelUnsaved()
+        #expect(replies.draft(for: nil).isEmpty)
+        jobs.cancelAll(for: "a")
+        #expect(replies.draft(for: "a") == "Who ships it?")
+    }
 }

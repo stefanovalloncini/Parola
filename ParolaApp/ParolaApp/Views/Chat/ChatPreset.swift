@@ -17,10 +17,14 @@ struct ChatPreset: Identifiable {
 
     @MainActor static let builtIns = rows(for: [])
 
+    @MainActor init(_ prompt: Prompt, bundle: Bundle = .main) {
+        self.prompt = prompt
+        title = prompt.displayName(bundle: bundle)
+        slug = ChatPane.identifierSlug(prompt.name)
+    }
+
     @MainActor static func rows(for userPrompts: [Prompt], bundle: Bundle = .main) -> [ChatPreset] {
-        ChatPane.presets(userPrompts: userPrompts).map {
-            ChatPreset(prompt: $0, title: $0.displayName(bundle: bundle), slug: ChatPane.identifierSlug($0.name))
-        }
+        ChatPane.presets(userPrompts: userPrompts).map { ChatPreset($0, bundle: bundle) }
     }
 
     static func suggested(in rows: [ChatPreset]) -> [ChatPreset] {

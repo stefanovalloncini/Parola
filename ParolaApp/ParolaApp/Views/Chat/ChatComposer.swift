@@ -1,27 +1,25 @@
 import SwiftUI
 import ParolaCore
 
-/// The question field at the column's foot: prompts behind a plus, the send button inside the field.
-struct ChatComposer: View {
+/// The question field at the column's foot: what the page puts before the words, then the send button inside the field.
+struct ChatComposer<Leading: View>: View {
     @Binding var input: String
-    let presets: [ChatPreset]
-    let presetsDisabled: Bool
     let isReplying: Bool
     let isSendDisabled: Bool
     let focused: FocusState<Bool>.Binding
     let onSend: () -> Void
     let onStop: () -> Void
-    let onPreset: (Prompt) -> Void
-    let onDrop: ([URL]) -> Bool
+    /// Nil on a page whose questions take no files.
+    var onDrop: (([URL]) -> Bool)?
+    @ViewBuilder let leading: Leading
 
-    @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     @Environment(\.transcriptTextStep) private var textStep
 
     var body: some View {
         HStack(alignment: .bottom, spacing: DS.Spacing.small) {
-            promptsMenu
+            leading
             TextField("Ask a question", text: $input, axis: .vertical)
                 .lineLimit(1...5)
                 .textFieldStyle(.plain)
@@ -44,31 +42,10 @@ struct ChatComposer: View {
                 .strokeBorder(DS.Palette.divider, lineWidth: 1 / displayScale)
         )
         .shadow(color: colorScheme == .light ? .black.opacity(0.06) : .clear, radius: 8, y: 2)
-        .dropDestination(for: URL.self) { urls, _ in
-            onDrop(urls)
-        } isTargeted: { targeted in
-            model.dragOverComposer = targeted
-        }
+        .modifier(ComposerDrop(onDrop: onDrop))
         .readingColumnFrame(textStep)
         .padding(.top, DS.Spacing.small)
         .padding(.bottom, DS.Spacing.medium)
-    }
-
-    private var promptsMenu: some View {
-        Menu {
-            ChatPromptMenuItems(presets: presets, isDisabled: presetsDisabled, onSend: onPreset)
-        } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(DS.Color.secondaryText)
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(GlyphButtonStyle(side: 28, form: .circle))
-        .fixedSize()
-        .help("Prompts")
-        .accessibilityLabel("Prompts")
-        .axLeaf("Composer.Menu.Prompts")
     }
 
     @ViewBuilder
@@ -98,6 +75,47 @@ struct ChatComposer: View {
             .background(
                 Circle().fill(dimmed ? DS.Color.secondaryText.opacity(0.4) : DS.Color.accentFill)
             )
+    }
+}
+
+/// The prompts behind a plus.
+struct ComposerPromptsMenu: View {
+    let presets: [ChatPreset]
+    let isDisabled: Bool
+    let onSend: (Prompt) -> Void
+
+    var body: some View {
+        Menu {
+            ChatPromptMenuItems(presets: presets, isDisabled: isDisabled, onSend: onSend)
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(DS.Color.secondaryText)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(GlyphButtonStyle(side: 28, form: .circle))
+        .fixedSize()
+        .help("Prompts")
+        .accessibilityLabel("Prompts")
+        .axLeaf("Composer.Menu.Prompts")
+    }
+}
+
+private struct ComposerDrop: ViewModifier {
+    let onDrop: (([URL]) -> Bool)?
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        if let onDrop {
+            content.dropDestination(for: URL.self) { urls, _ in
+                onDrop(urls)
+            } isTargeted: { targeted in
+                model.dragOverComposer = targeted
+            }
+        } else {
+            content
+        }
     }
 }
 
