@@ -136,6 +136,7 @@ struct AskAIItems: View {
     static let reshape = rows([
         ("Bullet points", "list.bullet"),
         ("Split into paragraphs", "paragraphsign"),
+        ("Follow-up email", "envelope"),
         ("Generate FAQ", "questionmark.text.page"),
         ("Create a mind map", "point.3.connected.trianglepath.dotted"),
     ])

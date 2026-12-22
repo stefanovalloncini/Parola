@@ -191,21 +191,41 @@ public extension Prompt {
             isBuiltIn: true,
             version: 1
         ),
+        Prompt(
+            id: followUpEmailID,
+            name: "Follow-up email",
+            instructions: "Write a short follow-up email to the people in the meeting transcribed below. The first line is \"Subject:\" and the meeting's topic in a few words, then an empty line, then the email: a greeting, at most one line of thanks, what was decided, each task with who does it and by when, and what is still open. Skip any part the meeting didn't have; if nobody decided anything or took a task, say so in one line and stop. Use only what was said, with no invented names, tasks, dates or decisions and no placeholders. Write in the language of the transcript, as plain text without Markdown.",
+            isBuiltIn: true,
+            version: 1
+        ),
     ]
 
-    /// Built-ins that answer with a short list whatever the input's length; every other prompt,
+    /// The Follow-up email built-in.
+    static let followUpEmailID = UUID(uuidString: "00000000-0000-0000-0000-000000000014")!
+
+    /// Makes one email of the several a long meeting gives, one for each window of its transcript.
+    static let followUpEmailMerge = Prompt(
+        name: "Follow-up email",
+        instructions: "Several emails follow, one for each part of the same meeting. Write one email with the content of all of them: all the decisions, then all the tasks with who does them and by when, then all the points still open, each said once. If a later email changes or settles something, use only the later version. The first line is \"Subject:\" and the meeting's topic in a few words, then an empty line, then one greeting. Leave nothing else out and add nothing. Keep the language of the emails, as plain text without Markdown."
+    )
+
+    /// The built-ins offered for a dictation or a selection; Follow-up email reads a whole meeting.
+    static let dictationBuiltIns = builtIns.filter { $0.id != followUpEmailID }
+
+    /// Built-ins that answer briefly whatever the input's length; every other prompt,
     /// user prompts included, may answer at the length of what it was given.
     var answerLength: AnswerLength {
-        Self.listAnswerIDs.contains(id) ? .brief : .asLongAsInput
+        Self.briefAnswerIDs.contains(id) ? .brief : .asLongAsInput
     }
 
-    // Bullet points, Action items, Highlight key points, Extract questions, Extract statistics.
-    private static let listAnswerIDs = Set([
+    // Bullet points, Action items, Highlight key points, Extract questions, Extract statistics, Follow-up email.
+    private static let briefAnswerIDs = Set([
         "00000000-0000-0000-0000-000000000005",
         "00000000-0000-0000-0000-000000000006",
         "00000000-0000-0000-0000-00000000000D",
         "00000000-0000-0000-0000-00000000000E",
         "00000000-0000-0000-0000-000000000011",
+        "00000000-0000-0000-0000-000000000014",
     ].compactMap(UUID.init(uuidString:)))
 
     static let rewritePresets: [Prompt] = {
