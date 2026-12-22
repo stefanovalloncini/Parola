@@ -122,7 +122,7 @@ public enum LibraryAnswerEvent: Sendable {
 
 /// Which lines of the recordings in scope a question is answered from.
 public enum LibraryQuestionReading: Sendable, Hashable {
-    /// The lines that hold the question's words.
+    /// The lines that hold the question's words; when a scope narrower than the library has none, as `everyRecording`.
     case matches
     /// Each recording's share, newest first, whatever words the question holds.
     case everyRecording
@@ -212,6 +212,11 @@ public actor LibraryQuestionSession {
         var passages = LibraryPassages.pack(
             documents: documents, terms: terms, room: budget.tokens - used, budget: budget, limit: Self.maxPassages
         )
+        if passages.isEmpty, !terms.isEmpty, scope != .all {
+            passages = LibraryPassages.pack(
+                documents: await scopedDocuments(), terms: [], room: budget.tokens - used, budget: budget, limit: Self.maxPassages
+            )
+        }
         guard !passages.isEmpty else {
             return LibraryAnswer(question: question, text: "", passages: [])
         }
@@ -259,12 +264,8 @@ public actor LibraryQuestionSession {
         if terms.count > 1 {
             for term in terms.prefix(6) { lists.append(await source.search(term, among: allowed)) }
         }
-        var ranked = LibraryPassages.merged(lists)
-        if ranked.isEmpty, let scoped, scope != .all {
-            ranked = scoped
-        }
         var documents: [LibraryQuestionDocument] = []
-        for id in ranked.prefix(Self.maxEntries) {
+        for id in LibraryPassages.merged(lists).prefix(Self.maxEntries) {
             if let document = await source.document(id) { documents.append(document) }
         }
         return documents
