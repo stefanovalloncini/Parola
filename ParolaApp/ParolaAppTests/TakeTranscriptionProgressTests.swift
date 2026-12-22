@@ -72,7 +72,7 @@ extension TranscriberMockSuites {
 
                 let streamed = await waitUntil { model.takePartialText == "hello there" && model.takeTranscribeStage == .transcribing }
                 #expect(streamed)
-                #expect(model.filePartialText.isEmpty, "the file pane's words belong to a file's run")
+                #expect(model.liveRun.partial.isEmpty, "the file pane's words belong to a file's run")
                 #expect(model.phase == .idle)
                 #expect(model.showStage())
                 let shown = ContentRoutes.stageTranscription(for: model)

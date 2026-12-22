@@ -78,13 +78,13 @@ extension TranscriberMockSuites {
                 #expect(model.fileRunGeneration != zombieToken)
 
                 model.mediaDurationSeconds = 100
-                model.filePartialText = "the live run's text"
+                model.liveRun.partial = "the live run's text"
                 zombiePartial("zombie text")
                 zombieProgress(50)
                 zombieStage(.transcribing)
                 try await Task.sleep(for: .milliseconds(200))
 
-                #expect(model.filePartialText == "the live run's text")
+                #expect(model.liveRun.partial == "the live run's text")
                 #expect(model.fileTranscribeFraction == nil)
                 #expect(model.fileTranscribeStage == nil)
                 #expect(model.phase == .ready)
@@ -100,7 +100,7 @@ extension TranscriberMockSuites {
             model.makeFileProgressHandler(runToken: token)(50)
 
             let landed = await waitUntil {
-                model.filePartialText == "live text" && model.fileTranscribeFraction == 0.5
+                model.liveRun.partial == "live text" && model.fileTranscribeFraction == 0.5
             }
             #expect(landed)
         }

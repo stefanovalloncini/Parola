@@ -8,14 +8,18 @@ struct RunFollow: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var follows = true
     @State private var isTurningBack = false
+    /// The person's own hand moved the page; the app's scrolls and a window settling don't count.
+    @State private var wasDragged = false
 
     /// This close to the end still counts as reading along.
     private static let reach: CGFloat = 60
 
     func body(content: Content) -> some View {
         content
-            .onScrollPhaseChange { old, new, context in
-                guard host.isRunning, new == .idle, old != .animating else { return }
+            .onScrollPhaseChange { _, new, context in
+                if new == .interacting || new == .tracking { wasDragged = true }
+                guard host.isRunning, new == .idle, wasDragged else { return }
+                wasDragged = false
                 let geometry = context.geometry
                 follows = geometry.visibleRect.maxY >= geometry.contentSize.height - Self.reach
             }

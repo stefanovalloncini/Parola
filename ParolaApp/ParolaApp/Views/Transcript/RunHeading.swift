@@ -17,6 +17,7 @@ struct RunHeading: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, DS.Layout.transcriptTop)
         .padding(.bottom, DS.Layout.transcriptTitleGap)
+        .overlay(alignment: .bottomLeading) { RunCaret() }
         .accessibilityElement(children: .contain)
         .axLeaf("Run.Heading.Title")
     }
@@ -159,6 +160,29 @@ private struct Glint: ViewModifier {
             } animation: { phase in phase == 0 ? nil : .linear(duration: 1.6) }
         } else {
             content
+        }
+    }
+}
+
+/// Blinks where the first line will stand, until it does.
+private struct RunCaret: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// From the heading's foot to the first line's text, under its time.
+    private static let drop: CGFloat = 34
+
+    var body: some View {
+        if model.liveRun.transcript.segments.isEmpty {
+            TimelineView(.periodic(from: .now, by: StreamingReveal.caretBlinkPeriod)) { context in
+                let beat = Int(context.date.timeIntervalSinceReferenceDate / StreamingReveal.caretBlinkPeriod)
+                Capsule()
+                    .fill(DS.Color.accentInk)
+                    .frame(width: 2, height: 20)
+                    .opacity(reduceMotion || beat.isMultiple(of: 2) ? 1 : 0)
+            }
+            .offset(y: Self.drop)
+            .accessibilityHidden(true)
         }
     }
 }

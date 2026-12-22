@@ -6,6 +6,7 @@ struct RunInspector: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let outline = RunOutline.entries(of: model.liveRun.transcript.segments, seconds: model.playback.durationSeconds)
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.medium) {
                 section("So Far") {
@@ -13,18 +14,15 @@ struct RunInspector: View {
                     fact("Words", AppFormat.integer(model.liveRun.wordCount), known: model.liveRun.wordCount > 0)
                     fact("Language", model.settings.selectedLanguage.flatMap { LanguageDisplay.name(for: $0) } ?? String(localized: "Auto"), known: true)
                 }
-                let outline = RunOutline.entries(of: model.liveRun.transcript.segments, seconds: model.playback.durationSeconds)
                 if !outline.isEmpty {
                     section("Outline") {
                         ForEach(outline) { entry in outlineRow(entry) }
                     }
-                    .transition(.opacity)
                 }
                 if model.features.isEnabled(.ai) {
                     section("When It's Done") { summarize }
                 }
             }
-            .animation(DS.Motion.listRows, value: model.liveRun.version)
             .padding(.horizontal, DS.Spacing.regular)
             .padding(.top, DS.Spacing.medium)
             .padding(.bottom, DS.Spacing.large)

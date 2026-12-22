@@ -10,6 +10,8 @@ final class LiveRun {
     /// Moves with every change of `transcript`.
     private(set) var version = 0
     private(set) var wordCount = 0
+    /// The engine's newest stretch of text, which the bridge reports.
+    var partial = ""
     /// The file being transcribed; nil for a Transcribe Again, whose entry has a page of its own to go back to.
     private(set) var file: URL?
     /// The person went to the Library while it runs; its row in the sidebar leads back.
@@ -59,6 +61,7 @@ final class LiveRun {
         pacer = LinePacer()
         nextID = 0
         wordCount = 0
+        if !partial.isEmpty { partial = "" }
         guard !transcript.segments.isEmpty else { return }
         transcript = Self.blank
         version += 1
@@ -80,36 +83,5 @@ final class LiveRun {
         }
         transcript.segments = segments
         version += 1
-    }
-}
-
-extension AppModel {
-    /// What the run's row in the sidebar is called; nil with no run to go back to. A take's run has its Recording row.
-    var runRowName: String? {
-        if case .fetchingLink(let title, _, _) = phase { return title ?? String(localized: "Link") }
-        guard let file = liveRun.file else { return nil }
-        if let linkRunTitle, linkRunTitle.file == file { return linkRunTitle.title }
-        return file.deletingPathExtension().lastPathComponent
-    }
-
-    /// Leaves a running file or link to finish on its own while the Library takes the page.
-    func setRunAside() {
-        guard runIsOnScreen, runRowName != nil else { return }
-        liveRun.isAside = true
-    }
-
-    /// Back to the run's page, over whatever is open, and it ends in front of the person again.
-    func showRun() {
-        guard runRowName != nil, !runIsOnScreen else { return }
-        clearSearch()
-        if transcript != nil { closeTranscript() }
-        if let file = liveRun.file {
-            sourceFileURL = file
-            installPlayer(for: file)
-            if !phase.isRun { phase = .transcribing(file: file) }
-        }
-        liveRun.isAside = false
-        liveRun.returnedAt = loadEntryGeneration
-        route = .transcript
     }
 }

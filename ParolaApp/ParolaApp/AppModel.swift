@@ -522,7 +522,6 @@ final class AppModel {
     @ObservationIgnored private var takeWork: [Int: Task<Void, Never>] = [:]
     var livePartialText: String = ""
     var liveVoiceActive: Bool = false
-    var filePartialText: String = ""
     let liveRun = LiveRun()
     /// The take run the Stage shows while it transcribes; nil once the run ends or is stopped, so its late callbacks land nowhere.
     private(set) var takeTranscription: TakeTranscription? {
@@ -2131,7 +2130,6 @@ final class AppModel {
     /// Whatever run holds the token loses it, and what it last painted goes with it.
     private func retireCurrentFileRun() {
         fileRunGeneration &+= 1
-        clearLiveText()
         liveRun.end()
         fileTranscribeFraction = nil
         fileTranscribeStage = nil
@@ -3332,6 +3330,8 @@ final class AppModel {
                 return
             }
             if !startsOutOfSight, let duration, self.mediaDurationSeconds == nil { self.mediaDurationSeconds = duration }
+            // The player and the outline have the length from the start, not only with the finished text.
+            if let duration, self.sourceFileURL == fileURL { self.playback.durationSeconds = duration }
         }
         clearLiveText()
         fileTranscribeFraction = nil
@@ -3594,8 +3594,8 @@ final class AppModel {
 
     func makeFilePartialCoalescer(runToken: Int) -> MainActorCoalescer<String> {
         MainActorCoalescer(minimumInterval: Self.partialTextInterval) { [weak self] text in
-            guard let self, self.fileRunGeneration == runToken, self.filePartialText != text else { return }
-            self.filePartialText = text
+            guard let self, self.fileRunGeneration == runToken, self.liveRun.partial != text else { return }
+            self.liveRun.partial = text
         }
     }
 
@@ -3609,7 +3609,6 @@ final class AppModel {
     }
 
     func clearLiveText() {
-        if !filePartialText.isEmpty { filePartialText = "" }
         liveRun.clear()
     }
 

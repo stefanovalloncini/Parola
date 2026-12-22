@@ -918,7 +918,7 @@ struct TranscribeProgress {
         self.init(
             fraction: model.fileTranscribeFraction,
             stage: model.fileTranscribeStage,
-            hasPartialText: !model.filePartialText.isEmpty
+            hasPartialText: !model.liveRun.partial.isEmpty
         )
     }
 }

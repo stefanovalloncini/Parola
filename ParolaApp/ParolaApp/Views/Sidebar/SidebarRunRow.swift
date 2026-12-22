@@ -23,7 +23,6 @@ struct SidebarRunRow: View {
                     HStack(spacing: DS.Spacing.small) {
                         Text(verbatim: name)
                             .lineLimit(1)
-                            .truncationMode(.middle)
                             .foregroundStyle(DS.Color.primaryText)
                         Spacer(minLength: DS.Spacing.small)
                         if let fraction {

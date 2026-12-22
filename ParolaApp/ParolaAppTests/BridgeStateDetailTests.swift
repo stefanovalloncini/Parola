@@ -33,7 +33,7 @@ struct BridgeStateDetailTests {
         model.phase = .transcribing(file: URL(fileURLWithPath: "/tmp/take.wav"))
         model.fileTranscribeFraction = 0.42
         model.fileTranscribeStage = .transcribing
-        model.filePartialText = "half a sentence"
+        model.liveRun.partial = "half a sentence"
 
         let detail = try object(server.snapshotState(), "phaseDetail")
 

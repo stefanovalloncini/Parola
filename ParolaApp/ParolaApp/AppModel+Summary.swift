@@ -150,7 +150,8 @@ extension AppModel {
 
     /// The toolbar picker's tabs: Notes only for an entry that has some, or while it is open to write the first.
     var offeredPaneModes: [TranscriptPaneMode] {
-        TranscriptPaneMode.allCases.filter { mode in
+        if runIsOnScreen { return features.isEnabled(.ai) ? [.transcript, .summary, .chat] : [.transcript] }
+        return TranscriptPaneMode.allCases.filter { mode in
             guard mode == .notes else { return canShow(mode) }
             return canShow(mode) && (transcriptPaneMode == .notes || !selectedEntryTakeNotes.isEmpty)
         }

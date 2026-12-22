@@ -19,7 +19,7 @@ extension TranscriberMockSuites {
                 let model = makeRecordingModel("record-over-file")
                 await model.pinModel("openai_whisper-tiny")
                 model.beginFileTranscription(fileURL: file, translateOverride: nil)
-                await waitUntil { model.filePartialText == "the file" }
+                await waitUntil { model.liveRun.partial == "the file" }
 
                 try await startMeteredTake(model)
 
@@ -50,7 +50,7 @@ extension TranscriberMockSuites {
                 model.exportNotice = earlier
 
                 model.beginFileTranscription(fileURL: file, translateOverride: nil)
-                await waitUntil { model.filePartialText == "the file" }
+                await waitUntil { model.liveRun.partial == "the file" }
 
                 try await startMeteredTake(model)
                 #expect(model.exportNotice?.whileTakeRuns == true)

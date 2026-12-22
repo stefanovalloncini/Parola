@@ -49,11 +49,11 @@ struct FileHandlerCoalescingTests {
         model.phase = .loadingModel(name: "openai_whisper-tiny")
         partials.send("before the cancel")
         stage(.preparingAudio)
-        let transcribingWithPartialText = await waitUntil { model.phase == .transcribing(file: file) && !model.filePartialText.isEmpty }
+        let transcribingWithPartialText = await waitUntil { model.phase == .transcribing(file: file) && !model.liveRun.partial.isEmpty }
         #expect(transcribingWithPartialText)
 
         model.cancelCurrentWork()
-        #expect(model.filePartialText.isEmpty)
+        #expect(model.liveRun.partial.isEmpty)
         model.phase = .downloadingModel(name: "openai_whisper-tiny", progress: 0.2)
 
         partials.send("after the cancel")
@@ -63,7 +63,7 @@ struct FileHandlerCoalescingTests {
         await settle({ progress.hopCount }, past: 0)
         try? await Task.sleep(for: .milliseconds(50))
 
-        #expect(model.filePartialText.isEmpty)
+        #expect(model.liveRun.partial.isEmpty)
         #expect(model.fileTranscribeFraction == nil)
         #expect(model.fileTranscribeStage == nil)
         #expect(model.phase == .downloadingModel(name: "openai_whisper-tiny", progress: 0.2))
@@ -79,7 +79,7 @@ struct FileHandlerCoalescingTests {
 
         await settle({ coalescer.hopCount }, past: 0)
         #expect(coalescer.hopCount == 1)
-        #expect(model.filePartialText == "partial 19")
+        #expect(model.liveRun.partial == "partial 19")
     }
 
     @Test("partials spaced a hop apart each reach the pane")
@@ -91,7 +91,7 @@ struct FileHandlerCoalescingTests {
         for index in 0..<3 {
             coalescer.send("partial \(index)")
             await settle({ coalescer.hopCount }, past: index)
-            seen.append(model.filePartialText)
+            seen.append(model.liveRun.partial)
         }
 
         #expect(seen == ["partial 0", "partial 1", "partial 2"])
@@ -195,7 +195,7 @@ struct FileHandlerCoalescingTests {
 
         await settle({ partials.hopCount }, past: 0)
         await settle({ progress.hopCount }, past: 0)
-        #expect(model.filePartialText == "")
+        #expect(model.liveRun.partial == "")
         #expect(model.fileTranscribeFraction == nil)
     }
 
@@ -212,10 +212,10 @@ struct FileHandlerCoalescingTests {
         }
 
         for _ in 0..<200 {
-            if model.filePartialText == "partial 9" && model.fileTranscribeFraction == 0.1 { break }
+            if model.liveRun.partial == "partial 9" && model.fileTranscribeFraction == 0.1 { break }
             try? await Task.sleep(for: .milliseconds(5))
         }
-        #expect(model.filePartialText == "partial 9")
+        #expect(model.liveRun.partial == "partial 9")
         #expect(model.fileTranscribeFraction == 0.1)
     }
 }
