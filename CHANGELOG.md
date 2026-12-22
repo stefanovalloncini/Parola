@@ -33,13 +33,11 @@
 - Find & Replace becomes Words, as on the Mac: each entry applies to dictation, to transcripts or to both, and starred or used ones go to the speech model when you dictate. Existing rules move over and apply to both.
 - The library sorts by length, by when an entry was last opened and by when it was last edited.
 - While you record, the Lock Screen and the Dynamic Island show the last line heard and the sound level of the last ten seconds.
-- The last onboarding screen can start a first recording, and shows how to put Record on the Action Button, in Control Center or on the Lock Screen.
 - The player draws the recording's loudness as bars, the played part in the accent color, with a mark at each favorite line.
 - Add to Note, a Shortcuts action, adds text to the note on a transcript line (on the Mac too), and the iPhone and iPad show line notes under their lines.
 - The app has its icon on the Home Screen, the same drawing as on the Mac.
 - Opening the app no longer flashes a green screen first: the launch screen is white, or black in Dark Mode, like the page that follows.
 - The introduction's pages scroll when larger text makes them taller than the screen, and the main button stays in view.
-- The introduction's model page opens on the selected model, and lists only models that can record on iPhone and iPad.
 - The model page's headings and descriptions follow the interface language, and on an iPad the welcome page says iPad instead of iPhone.
 - The introduction asks for the language before the model.
 - Introduction pages move with Continue, Back and Skip, not by swiping, so the model page's download question and the microphone prompt can't be passed by accident.
@@ -69,8 +67,7 @@
 - While you record, the Stage, the pill and the menu bar item say when the microphone, the call or the recorded app sends no sound, or the microphone sends only silence; the warning goes when sound comes back. Recording an app now picks itself up when its audio stalls, the output device changes or the Mac's audio restarts, and the stretch it missed is kept as silence so it stays in time with your microphone.
 
 ### Transcription
-- Add a WhisperKit model folder of your own with Add Model… in Settings ▸ Local Models, by dropping the folder on that pane, or with `parola models add`. Parola copies it into Added Models in the models folder, lists it under Added by you in every model list, and never goes online for it. Remove moves the folder to the Trash.
-- If a model folder you added is gone, dictation and live text use the default model, and Settings ▸ Dictation says so.
+- Add a WhisperKit model folder of your own with Add Model… in Settings ▸ Local Models, by dropping the folder on that pane, or with `parola models add`. Parola copies it into Added Models in the models folder, lists it under Added by you in every model list, and never goes online for it. Remove moves the folder to the Trash. If a model folder you added is gone, dictation and live text use the default model, and Settings ▸ Dictation says so.
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.
 - Transcribe Again can send the audio of a file or a link to an online service picked in its Model menu. A transcript made online offers Transcribe Again with the same service, and says so before it runs.
 - A watched folder can send every file that arrives in it to an online service, chosen in the folder's options. Folders stay on this Mac unless you choose one.
@@ -84,8 +81,7 @@
 
 ### Working with transcripts
 - Trim Audio…, in the Transcript menu and a row's menu, cuts parts out of a recording: the dead air before the first word and after the last with Trim to Speech, or any stretch in the middle. Cut from Recording… in the selection bar cuts the selected lines. The sheet plays the result before anything is cut. Lines, flags and chapters move with the audio, and the original stays in Recently Deleted for 30 days; Edit ▸ Undo or Restore Original, under the title, brings it back. A recording with video is cut where asked and its picture is encoded again, which can take several minutes for an hour of video.
-- Transcribe Again keeps the transcript it replaces. Compare with Previous, in the Transcript menu and under the title, shows what changed word by word: side by side in a wide window, struck and tinted in one column in a narrow one, each side with its model, language and date. A click on a change plays it, and ⌘↓ and ⌘↑ step through the changes. Keep This One keeps either transcript; Edit ▸ Undo takes the choice back.
-- Keeping the previous transcript asks first when the newer one has a summary, chapters, chat, a translation, notes, favorites or named speakers, and names what would be deleted.
+- Transcribe Again keeps the transcript it replaces. Compare with Previous, in the Transcript menu and under the title, shows what changed word by word: side by side in a wide window, struck and tinted in one column in a narrow one, each side with its model, language and date. A click on a change plays it, and ⌘↓ and ⌘↑ step through the changes. Keep This One keeps either transcript; Edit ▸ Undo takes the choice back. Keeping the previous transcript asks first when the newer one has a summary, chapters, chat, a translation, notes, favorites or named speakers, and names what would be deleted.
 - In a transcript with two or more speakers, a thin band under the player's track shows who speaks when, in each speaker's color. Pointing at it names the speaker, and with a speaker filter on, the other speakers' stretches fade. Full-screen video, the mini player and the player on iPhone and iPad show the band too.
 - In full-screen video, a flag added with M or the flag button shows "Flag added" and its time over the video for a moment, without bringing the controls back. VoiceOver reads it out.
 - Copy Time (⌃⌘C, in the Transcript menu) copies the playhead's time as 12:34, or 1:02:03 past an hour. A click on the time in the player does the same, and in full-screen video the key shows "Copied" with the time.
@@ -105,19 +101,16 @@
 
 ### General
 - Desktop widgets: Last Transcript opens your newest transcript, Record starts a recording and shows its clock while it runs, and Today shows the words you dictated and the audio you transcribed today. Settings ▸ General can keep titles out of them.
-- The widgets no longer say Recording after Parola has quit or crashed during a recording.
 - A short tip points out a recent feature the first time you come across it: muting or changing the microphone and labelling markers during a recording, Copy Time, the library's grid and the speaker band. One a day at most, and none on the first day. Settings ▸ General turns tips off or shows them again.
 - The Supertonic voices for Read Aloud need one new download (about 172 MB) after this update.
 
 ### Command line
-- `parola app transcribe --wait` says when Parola is waiting for an answer to its question, instead of sitting silent.
 - `parola --version` and `parola-mcp --version` show the build number and the commit the tool was built from as well as the version. When the Parola app on the Mac is a newer build, `parola` says so in one line on stderr (never with `--mcp`).
-- A Release build of the app made in Xcode carries `parola` and `parola-mcp` in `Parola.app/Contents/Helpers`, as builds made with `scripts/release.sh` always did.
 - Settings ▸ MCP & Automation can install a `parola` command in `~/.local/bin` that runs the tool inside the app, so it updates with the app. The row says whether that folder is on your PATH, and Remove takes the command away.
 - `parola transcribe` shows how far a file has got while it is transcribed, when the file's length is known. In a log or a pipe, every progress bar prints a line at each 10 % instead of redrawing one line, and under `--mcp` the `transcribing` events carry a `fraction`.
 - `parola transcribe --save-to-library` adds the transcript and its audio to the library as an entry, filed in `--folder` when given, and prints the entry's id.
 - `parola app <command> [json]` sends a command to the running Parola over its automation bridge and prints the reply as JSON. `parola app --list` lists the commands, each with a one-line summary.
-- `parola app transcribe` queues files in the running Parola with their own language, model, export formats and export folder. With `--wait` it follows them with a progress bar, prints each file's library entry and exports, and exits with 1 when one fails or Parola refuses one, which it names.
+- `parola app transcribe` queues files in the running Parola with their own language, model, export formats and export folder. With `--wait` it follows them with a progress bar, prints each file's library entry and exports, and exits with 1 when one fails or Parola refuses one, which it names. `parola app transcribe --wait` says when Parola is waiting for an answer to its question, instead of sitting silent.
 - On a Mac with a managed configuration, `parola` and `parola-mcp` no longer accept an environment variable in its place, so the features your organization switched off stay off.
 
 ### Automation
@@ -139,7 +132,7 @@
 - A watched folder's export to the Auto-Export folder, made without a library entry, no longer marks the file with the audio file's full path, which sync could carry to iCloud. A file exported before this gets one numbered copy the next time that audio file is exported.
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
 - With dictation turned off by your organization, the note in Settings ▸ Words no longer talks about dictated text and the speech model.
-- A Transcribe Again that fails, for example on an online service with no key, keeps the transcript open and says why in a notice, instead of going to the Library with "Something went wrong".
+- A Transcribe Again that fails, for example on an online service with no key, keeps the transcript open and says why in a notice, instead of going to the Library with "Something went wrong". A failed Transcribe Again says the earlier transcript was kept, where it said the file has no transcript, and names the transcript by the title the page shows.
 - Scrolling a transcript is smoother.
 - The headings in the model lists (Fastest, Highest accuracy and the rest) follow the interface language.
 - Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.
@@ -150,7 +143,6 @@
 - Retry on a watched-folder file that failed runs it where its folder sends files, on this Mac or the folder's online service, and no longer on the service picked for files you open.
 - A meeting's full transcription now writes its Auto-Export files, the copy of the recording included. Before, they were written only when the full transcription didn't replace the live one.
 - A warning alert is titled for what failed. "Parola kept the audio" no longer comes up as "Couldn't save to your library", and dictation, translation, favorites, flags, Compare with Previous and Delete Audio each get a title of their own.
-- A failed Transcribe Again says the earlier transcript was kept, where it said the file has no transcript, and names the transcript by the title the page shows.
 - Switching Read Aloud between two kinds of downloaded voice no longer waits for the old voice to finish a sentence that won't be played.
 - A list of yours that Parola can't read, such as snippets or Words after going back to an older version, is left as it is instead of being replaced by an empty one.
 - Fixed a way that recording an app could hang when the output device changes its sample rate mid-recording.
