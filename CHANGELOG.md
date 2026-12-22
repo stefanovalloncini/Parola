@@ -155,6 +155,7 @@
 - With Segments filtered to one speaker, renaming that speaker from another tab no longer leaves the page blank.
 - Transcribe Again while a file or a link is being transcribed waits for it to finish, and says so. It used to stop the file or the link without a word.
 - A recording that starts during a Transcribe Again no longer drops it: the transcript is run again after the recording, with the model and language you picked.
+- A Transcribe Again that fails after you opened another transcript no longer replaces that one with an error in the Library. A notice names the transcript that failed, with Retry.
 - Scrolling a transcript is smoother.
 - Search Everything (⌘K) shows the right keys for its Go to commands, ⌘1 to ⌘7 instead of ⌥⌘1 to ⌥⌘7.
 - The headings in the model lists (Fastest, Highest accuracy and the rest) follow the interface language.

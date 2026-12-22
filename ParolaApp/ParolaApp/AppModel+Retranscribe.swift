@@ -372,9 +372,7 @@ extension AppModel {
         stopTakeRunForNewWork()
         cancelAndTrack(&fileTranscribeTask)
         fileTranscribeTask = Task { [weak self] in
-            await self?.runRetranscription(
-                entryID: entryID, modelName: choices.modelName, options: options, runToken: runToken, kind: choices.landing
-            )
+            await self?.runRetranscription(entryID: entryID, choices: choices, options: options, runToken: runToken)
         }
         let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
         noteRequeue(.rerun(DeferredRerun(entryID: entryID, choices: choices), title: title), for: fileTranscribeTask)
@@ -382,11 +380,11 @@ extension AppModel {
 
     private func runRetranscription(
         entryID: LibraryEntry.ID,
-        modelName: String,
+        choices: RerunChoices,
         options: TranscriptionOptions,
-        runToken: Int,
-        kind: RunLanding.Kind
+        runToken: Int
     ) async {
+        let modelName = choices.modelName
         var landing: Task<LibraryEntry, any Error>?
         var engineFile: URL?
         var showsRun = false
@@ -431,11 +429,11 @@ extension AppModel {
             // transcript is gone: check rather than overwrite a take the user stopped.
             try Task.checkCancellation()
             var rerun = RunLanding.rerun(of: loaded, transcript: processed, library: library.libraryURL)
-            if kind == .retriedTake { rerun = .retriedTake(of: loaded, transcript: processed, audio: audioURL) }
+            if choices.landing == .retriedTake { rerun = .retriedTake(of: loaded, transcript: processed, audio: audioURL) }
             landing = land(rerun)
             dropRequeue(of: fileTranscribeTask)
         } catch {
-            if fileRunGeneration == runToken { noteRetranscriptionFailure(error, of: entryID) }
+            if fileRunGeneration == runToken { noteRetranscriptionFailure(error, of: DeferredRerun(entryID: entryID, choices: choices)) }
         }
         if let landing {
             let saved = (try? await landing.value) != nil
@@ -448,6 +446,8 @@ extension AppModel {
             foregroundLetGo()
             return
         }
+        // Its stage events can have taken the phase of a model download that ran beside it.
+        if !showsRun { leaveRunPhase() }
         filePartialText = ""
         fileTranscribeFraction = nil
         fileTranscribeStage = nil
@@ -456,10 +456,18 @@ extension AppModel {
     }
 
     /// The entry on screen is whole after a failed run, so it stays open with a notice; a broken model keeps the error card's Download Again.
-    private func noteRetranscriptionFailure(_ error: any Error, of entryID: LibraryEntry.ID) {
+    /// A run whose entry isn't open leaves the page alone, and its notice names the entry; one deleted meanwhile has nothing to say.
+    private func noteRetranscriptionFailure(_ error: any Error, of rerun: DeferredRerun) {
+        let entryID = rerun.entryID
         let cancelled = error is CancellationError || Task.isCancelled
-        guard !cancelled, selectedEntryID == entryID, transcript != nil, Self.modelThatFailedToLoad(error) == nil,
-              libraryEntry(id: entryID) != nil else {
+        guard cancelled || selectedEntryID == entryID else {
+            leaveRunPhase()
+            guard let entry = libraryEntry(id: entryID) else { return }
+            let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
+            reportRunFailure(error, name: title, retry: .rerun(rerun, title: title), keepsEarlierTranscript: !entry.modelName.isEmpty)
+            return
+        }
+        guard !cancelled, transcript != nil, Self.modelThatFailedToLoad(error) == nil, libraryEntry(id: entryID) != nil else {
             applyTranscriptionError(error)
             return
         }

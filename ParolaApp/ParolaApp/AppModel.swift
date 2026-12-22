@@ -3497,7 +3497,7 @@ final class AppModel {
     }
 
     /// Hands the phase back only while it still shows the run; a model download from Settings keeps its bar.
-    private func leaveRunPhase() {
+    func leaveRunPhase() {
         switch phase {
         case .downloadingModel where downloadTask != nil: break
         case .loadingModel, .downloadingModel, .transcribing, .fetchingLink: phase = transcript == nil ? .idle : .ready

@@ -237,9 +237,13 @@ extension AppModel {
         case .watched(let arrival):
             requeueWatchedFile(arrival)
         case .rerun(let rerun, _):
-            runDeferredRerun(rerun)
-            guard deferredReruns.contains(rerun) else { return }
-            if takeIsRunning { noteRunWaitsForTake() } else { noteArrivalWaitsForRun() }
+            Task { [weak self] in
+                guard let self else { return }
+                if !foregroundIsHeld { _ = try? await openEntry(rerun.entryID) }
+                runDeferredRerun(rerun)
+                guard deferredReruns.contains(rerun) else { return }
+                if takeIsRunning { noteRunWaitsForTake() } else { noteArrivalWaitsForRun() }
+            }
         }
     }
 
