@@ -1,8 +1,7 @@
 import Foundation
 
 /// Keeps the library's folder list in `<library>/.folders/folders.json`. The app owns it and edits it;
-/// the CLI and MCP server read it. Every edit takes the lock, re-reads the file, applies the change and
-/// replaces the file atomically, so two processes never overwrite each other.
+/// the CLI and MCP server read it.
 public actor LibraryFolderStore {
     public enum StoreError: Error, LocalizedError, Equatable {
         case emptyName
@@ -25,32 +24,11 @@ public actor LibraryFolderStore {
     }
 
     public static let currentVersion = 1
-    static let directoryName = ".folders"
-
-    private struct FileContents: Codable {
-        var version: Int
-        var folders: [LibraryFolder]
-    }
-
-    private struct FileStamp: Equatable {
-        var modified: timespec?
-        var size: Int64?
-        var inode: UInt64?
-
-        static func == (lhs: FileStamp, rhs: FileStamp) -> Bool {
-            lhs.modified?.tv_sec == rhs.modified?.tv_sec
-                && lhs.modified?.tv_nsec == rhs.modified?.tv_nsec
-                && lhs.size == rhs.size
-                && lhs.inode == rhs.inode
-        }
-    }
 
     private let role: LibraryStore.Role
-    private let directoryURL: URL
-    private let fileURL: URL
-    private let lockURL: URL
-    private var stamp: FileStamp
-    private var newerThanKnown = false
+    private let file: LibraryListFile<LibraryFolder>
+    private var stamp: LibraryListFile<LibraryFolder>.Stamp
+    private var newerThanKnown: Bool
 
     public private(set) var tree: LibraryFolderTree
     /// What the file held when the store was built, for a caller that needs a list before its first `await`.
@@ -60,54 +38,22 @@ public actor LibraryFolderStore {
 
     public init(libraryURL: URL, role: LibraryStore.Role = .owner) {
         self.role = role
-        let directory = libraryURL.appendingPathComponent(Self.directoryName, isDirectory: true)
-        self.directoryURL = directory
-        self.fileURL = directory.appendingPathComponent("folders.json")
-        self.lockURL = directory.appendingPathComponent("folders.lock")
-        if role == .owner {
-            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        }
-        let loaded = Self.read(fileURL: fileURL)
-        switch loaded.outcome {
-        case .missing:
-            self.tree = .empty
-            self.stamp = loaded.stamp
-        case .ok(let folders), .newer(let folders):
-            self.tree = LibraryFolderTree(folders: folders)
-            self.stamp = loaded.stamp
-            if case .newer = loaded.outcome { self.newerThanKnown = true }
-        case .unreadable:
-            self.tree = .empty
-            self.stamp = loaded.stamp
-            if role == .owner { Self.setAsideUnreadable(fileURL: fileURL, lockURL: lockURL) }
-            self.stamp = Self.stamp(of: fileURL)
-        }
-        self.initialTree = tree
+        file = LibraryListFile(libraryURL: libraryURL, version: Self.currentVersion)
+        if role == .owner { file.createDirectory() }
+        let loaded = file.load(movingUnreadableAside: role == .owner)
+        tree = LibraryFolderTree(folders: loaded.items)
+        stamp = loaded.stamp
+        newerThanKnown = loaded.isNewer
+        initialTree = tree
     }
 
     /// Picks up another process's write. True when the list changed.
     @discardableResult
     public func reloadIfChangedElsewhere() -> Bool {
-        guard Self.stamp(of: fileURL) != stamp else { return false }
-        let loaded = Self.read(fileURL: fileURL)
+        guard file.stamp() != stamp else { return false }
         let previous = tree
         let wasReadOnly = newerThanKnown
-        switch loaded.outcome {
-        case .missing:
-            tree = .empty
-            newerThanKnown = false
-        case .ok(let folders):
-            tree = LibraryFolderTree(folders: folders)
-            newerThanKnown = false
-        case .newer(let folders):
-            tree = LibraryFolderTree(folders: folders)
-            newerThanKnown = true
-        case .unreadable:
-            tree = .empty
-            newerThanKnown = false
-            if role == .owner { Self.setAsideUnreadable(fileURL: fileURL, lockURL: lockURL) }
-        }
-        stamp = Self.stamp(of: fileURL)
+        take(file.load(movingUnreadableAside: role == .owner))
         return tree != previous || newerThanKnown != wasReadOnly
     }
 
@@ -250,110 +196,22 @@ public actor LibraryFolderStore {
         list.map { $0.id == folder.id ? folder : $0 }
     }
 
-    /// Lock, re-read, apply, replace. `change` returns the list to write (nil for no change) and the result.
+    /// `change` returns the list to write (nil for no change) and the result.
     private func edit<T>(_ change: ([LibraryFolder]) throws -> ([LibraryFolder]?, T)) throws -> T {
         guard role == .owner else { throw StoreError.readOnly }
-        try? FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-        let descriptor = open(lockURL.path, O_CREAT | O_RDWR, 0o644)
-        guard descriptor >= 0 else { throw CocoaError(.fileWriteNoPermission) }
-        flock(descriptor, LOCK_EX)
-        defer {
-            flock(descriptor, LOCK_UN)
-            close(descriptor)
-        }
-        var loaded = Self.read(fileURL: fileURL)
-        if case .unreadable = loaded.outcome {
-            Self.moveAsideUnreadable(fileURL: fileURL)
-            loaded = Self.read(fileURL: fileURL)
-        }
-        let existing: [LibraryFolder]
-        switch loaded.outcome {
-        case .newer(let folders):
-            tree = LibraryFolderTree(folders: folders)
-            newerThanKnown = true
-            stamp = loaded.stamp
-            throw StoreError.newerVersion
-        case .ok(let folders): existing = folders
-        case .missing, .unreadable: existing = []
-        }
-        newerThanKnown = false
-        let (updated, result) = try change(existing)
-        guard let updated else {
-            tree = LibraryFolderTree(folders: existing)
-            stamp = loaded.stamp
-            return result
-        }
-        let data = try Self.encoded(FileContents(version: Self.currentVersion, folders: updated))
-        try data.write(to: fileURL, options: .atomic)
-        tree = LibraryFolderTree(folders: updated)
-        stamp = Self.stamp(of: fileURL)
+        let (loaded, result) = try file.edit(change)
+        take(loaded)
+        guard let result else { throw StoreError.newerVersion }
         return result
     }
 
-    private enum Outcome {
-        case missing
-        case ok([LibraryFolder])
-        case newer([LibraryFolder])
-        case unreadable
+    private func take(_ loaded: LibraryListFile<LibraryFolder>.Loaded) {
+        tree = LibraryFolderTree(folders: loaded.items)
+        stamp = loaded.stamp
+        newerThanKnown = loaded.isNewer
     }
+}
 
-    private nonisolated static func read(fileURL: URL) -> (outcome: Outcome, stamp: FileStamp) {
-        let before = stamp(of: fileURL)
-        guard let data = try? Data(contentsOf: fileURL) else {
-            return (FileManager.default.fileExists(atPath: fileURL.path) ? .unreadable : .missing, before)
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        if let contents = try? decoder.decode(FileContents.self, from: data) {
-            return (contents.version > currentVersion ? .newer(contents.folders) : .ok(contents.folders), before)
-        }
-        struct VersionOnly: Decodable { var version: Int }
-        if let header = try? decoder.decode(VersionOnly.self, from: data), header.version > currentVersion {
-            return (.newer([]), before)
-        }
-        return (.unreadable, before)
-    }
-
-    private nonisolated static func encoded(_ contents: FileContents) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        return try encoder.encode(contents)
-    }
-
-    /// Under the lock, so a file another process has just replaced isn't moved aside by mistake.
-    private nonisolated static func setAsideUnreadable(fileURL: URL, lockURL: URL) {
-        let descriptor = open(lockURL.path, O_CREAT | O_RDWR, 0o644)
-        guard descriptor >= 0 else { return }
-        flock(descriptor, LOCK_EX)
-        defer {
-            flock(descriptor, LOCK_UN)
-            close(descriptor)
-        }
-        if case .unreadable = read(fileURL: fileURL).outcome { moveAsideUnreadable(fileURL: fileURL) }
-    }
-
-    private nonisolated static func moveAsideUnreadable(fileURL: URL) {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withFullDate, .withTime, .withDashSeparatorInDate]
-        let stamp = formatter.string(from: Date()).replacingOccurrences(of: ":", with: "")
-        var destination = fileURL.deletingLastPathComponent().appendingPathComponent("folders-unreadable-\(stamp).json")
-        var attempt = 2
-        while FileManager.default.fileExists(atPath: destination.path) {
-            destination = fileURL.deletingLastPathComponent().appendingPathComponent("folders-unreadable-\(stamp)-\(attempt).json")
-            attempt += 1
-        }
-        do {
-            try FileManager.default.moveItem(at: fileURL, to: destination)
-            ParolaLog.error(.library, "the folder list could not be read and was moved aside")
-        } catch {
-            ParolaLog.error(.library, "the folder list could not be read and could not be moved aside", [.error: .error(error)])
-        }
-    }
-
-    private nonisolated static func stamp(of url: URL) -> FileStamp {
-        var info = stat()
-        guard stat(url.path, &info) == 0 else { return FileStamp() }
-        return FileStamp(modified: info.st_mtimespec, size: Int64(info.st_size), inode: UInt64(info.st_ino))
-    }
+extension LibraryFolder: LibraryListItem {
+    static var listName: String { "folders" }
 }
