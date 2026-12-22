@@ -2,8 +2,6 @@ export const captions = {
   en: {
     windowTitle: "Talk — Urban Cooling.mp4",
     time: "14:22 / 42:10",
-    source: "System Audio",
-    lang: "IT → EN",
     lines: [
       "Welcome everyone, thanks for joining.",
       "We measured six streets across the city,",
@@ -15,8 +13,6 @@ export const captions = {
   it: {
     windowTitle: "Conferenza — Raffrescamento urbano.mp4",
     time: "14:22 / 42:10",
-    source: "Audio di sistema",
-    lang: "EN → IT",
     lines: [
       "Benvenuti a tutti, grazie di esserci.",
       "Abbiamo misurato sei strade in città,",
