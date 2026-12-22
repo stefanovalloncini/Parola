@@ -523,6 +523,10 @@ enum FailureText {
             #else
             return String(localized: "iOS can't read this kind of file.", bundle: bundle)
             #endif
+        #if os(macOS)
+        case FixedFailureText.audioCopyNotWritten:
+            return String(localized: "Parola couldn't write a working copy of the audio to your disk. Free up some space and try again.", bundle: bundle)
+        #endif
         case FixedFailureText.noAudioToReplace:
             return String(localized: "This transcript has no audio to replace.", bundle: bundle)
         case FixedFailureText.modelDownloadsDisabled:

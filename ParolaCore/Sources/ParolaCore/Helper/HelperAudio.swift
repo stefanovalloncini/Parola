@@ -10,6 +10,8 @@ enum HelperAudio {
     static let sampleRate = Double(WhisperKit.sampleRate)
     /// Seconds decoded at a time, as Whisper's loader takes them.
     static let sliceSeconds = 600.0
+    /// Room the copy leaves on the disk beyond its own size.
+    static let spareDiskBytes = 100_000_000.0
 
     /// Writes the copy into `folder` and returns it. A file that doesn't decode fails as an engine's read would, so the
     /// session's own recovery for damaged audio still runs.
@@ -50,7 +52,7 @@ enum HelperAudio {
     private static func write(
         _ url: URL, to output: URL, folder: URL, isCancelled: () -> Bool, progress: (@Sendable (Double) -> Void)?
     ) throws -> AVAudioFramePosition {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try onDisk { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         let input = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
         let rate = input.fileFormat.sampleRate
         guard rate > 0, rate.isFinite else { return 0 }
@@ -58,14 +60,18 @@ enum HelperAudio {
         guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false) else {
             return 0
         }
-        let file = try AVAudioFile(forWriting: output, settings: format.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+        let needed = duration * sampleRate * Double(MemoryLayout<Float>.size) + spareDiskBytes
+        if let space = DiskSpace.reading(folder), Double(space.freeBytes) < needed { throw notWritten }
+        let file = try onDisk {
+            try AVAudioFile(forWriting: output, settings: format.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+        }
         var time = 0.0
         while time < duration {
             if isCancelled() { throw CancellationError() }
             let end = min(time + sliceSeconds, duration)
             try autoreleasepool {
                 let buffer = try AudioProcessor.loadAudio(fromFile: input, startTime: time, endTime: end)
-                try file.write(from: buffer)
+                try onDisk { try file.write(from: buffer) }
             }
             time = end
             progress?(min(1, time / duration))
@@ -73,5 +79,12 @@ enum HelperAudio {
         let written = file.length
         if #available(macOS 15.0, iOS 18.0, *) { file.close() }
         return written
+    }
+
+    private static let notWritten = ParolaError.ioError(FixedFailureText.audioCopyNotWritten)
+
+    /// A copy that can't be written is the disk's fault, whatever code Core Audio gives it, and never the file's.
+    private static func onDisk<T>(_ write: () throws -> T) throws -> T {
+        do { return try write() } catch { throw notWritten }
     }
 }

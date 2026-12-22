@@ -64268,6 +64268,35 @@
         }
       }
     },
+    "Parola couldn't write a working copy of the audio to your disk. Free up some space and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte keine Arbeitskopie des Audios auf die Festplatte schreiben. Speicherplatz freigeben und erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido escribir en el disco una copia de trabajo del audio. Libera espacio y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu écrire une copie de travail de l'audio sur votre disque. Libérez de l'espace et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscito a scrivere sul disco una copia di lavoro dell'audio. Libera un po' di spazio e riprova."
+          }
+        }
+      }
+    },
     "The file is copy-protected.": {
       "extractionState": "manual",
       "localizations": {
