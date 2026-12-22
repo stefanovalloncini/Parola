@@ -109,6 +109,7 @@ final class TranscriptionCoordinator {
     @ObservationIgnored private var streamingSession: (any StreamingTranscriber)?
     @ObservationIgnored private var finishingSession: (any StreamingTranscriber)?
     @ObservationIgnored private(set) var streamingTask: Task<Void, Never>?
+    @ObservationIgnored private var sessionStarted = false
     @ObservationIgnored private var transcribeTask: Task<Void, Never>?
     @ObservationIgnored private var transcribeGeneration = 0
     @ObservationIgnored private var recordingGeneration: Int = 0
@@ -573,6 +574,7 @@ final class TranscriptionCoordinator {
         endedSeconds = nil
         captureIsUp = false
         modelIsMissing = false
+        sessionStarted = false
         liveSegments = []
         liveLineTidier = makeLiveLineTidier()
         livePartialText = ""
@@ -611,7 +613,7 @@ final class TranscriptionCoordinator {
             do {
                 if let downloadGate {
                     let allowed = await downloadGate.allowsDownload(of: settings.modelName)
-                    guard takeIsLive(generation), !Task.isCancelled else { return }
+                    guard takeIsStillStarting(generation) else { return }
                     if !allowed {
                         cancelRecording()
                         phase = .idle
@@ -624,6 +626,7 @@ final class TranscriptionCoordinator {
                     guard generation == recordingGeneration, streamingSession != nil else { return }
                     captureIsUp = true
                 }
+                sessionStarted = true
                 let events = try await session.start(
                     options: currentOptions,
                     speakerLabeler: nil,
@@ -739,6 +742,12 @@ final class TranscriptionCoordinator {
     /// Stops the take the way the sheet's Stop does and waits for it to land; empty when nothing was heard.
     func stopAndWaitForText() async -> String {
         guard hasTake else { return "" }
+        guard sessionStarted else {
+            // Nothing is recorded yet, and the start may be waiting for an answer nobody is there to give.
+            cancelRecording()
+            phase = .idle
+            return ""
+        }
         let take = recordingGeneration
         stopRecording()
         return await withCheckedContinuation { textWaiters.append((take, $0)) }

@@ -175,18 +175,14 @@ struct TakeMarkTests {
     func stopDuringTeardown() async throws {
         let gate = Gate()
         let rig = try await makeRig(waitsForStart: false) { _ in await gate.wait() }
-        var returned = false
-        Task {
-            _ = await rig.coordinator.stopAndWaitForText()
-            returned = true
-        }
-        try await pollUntil { rig.coordinator.phase == .finishing }
+        let starting = rig.coordinator.streamingTask
 
-        gate.open()
-        try await pollUntil { returned }
-
+        #expect(await rig.coordinator.stopAndWaitForText() == "")
         #expect(rig.coordinator.phase == .idle)
         #expect(!rig.coordinator.hasTake)
+
+        gate.open()
+        await starting?.value
         #expect(rig.session.starts.withLock { $0 } == 0)
         #expect(!rig.log.all.contains("activate"))
     }
