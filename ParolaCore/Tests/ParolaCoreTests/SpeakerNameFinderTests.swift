@@ -87,6 +87,16 @@ struct SpeakerNameFinderTests {
         #expect(found.isEmpty)
     }
 
+    @Test("a line that calls two people names neither, whoever answers")
+    func addressToTwoPeople() async throws {
+        let line = "Anna, Marco, which of you wants to start?"
+        let transcript = Self.transcript([("Speaker 1", line), ("Speaker 2", "I'll go first.")])
+        let found = try await find(
+            Self.reply([("Speaker 2", "Anna", "address", line)]), in: transcript, unnamed: ["Speaker 1", "Speaker 2"]
+        )
+        #expect(found.isEmpty)
+    }
+
     @Test("an address the speaker says to themselves is dropped")
     func addressBySameSpeaker() async throws {
         let found = try await find(Self.reply([("Speaker 1", "Maria", "address", "Maria, what do you think")]))

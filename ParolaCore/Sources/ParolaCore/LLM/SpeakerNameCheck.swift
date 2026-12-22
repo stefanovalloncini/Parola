@@ -159,7 +159,7 @@ public enum SpeakerNameCheck {
               !isPossessive(text, words: words, name: name), !isQuoted(text, before: first) else { return false }
         switch evidence {
         case .introduction: return introduces(in: text, words: words, name: name, at: index, in: segments)
-        case .address: return isCalled(in: text, from: first, to: last)
+        case .address: return isCalled(in: text, words: words, name: name)
         }
     }
 
@@ -290,11 +290,20 @@ public enum SpeakerNameCheck {
     }
 
     /// A called name opens a sentence ("Anna, …") or closes a question after a comma ("…, Anna?"); anywhere else it is mentioned.
-    private static func isCalled(in text: String, from first: SpeakerNameText.Word, to last: SpeakerNameText.Word) -> Bool {
-        let before = text[..<first.range.lowerBound].last { !$0.isWhitespace }
-        let after = text[last.range.upperBound...].first { !$0.isWhitespace }
-        if after == ",", before.map({ ".?!…¿¡".contains($0) }) ?? true { return true }
+    private static func isCalled(in text: String, words: [SpeakerNameText.Word], name: Range<Int>) -> Bool {
+        let before = text[..<words[name.lowerBound].range.lowerBound].last { !$0.isWhitespace }
+        let after = mark(after: words[name.upperBound - 1], in: text)
+        if after == ",", before.map({ ".?!…¿¡".contains($0) }) ?? true { return !callsAnother(text, words: words, after: name.upperBound) }
         return before == "," && after == "?"
+    }
+
+    /// "Anna, Marco, which of you…" calls two people, and either may be the one who answers.
+    private static func callsAnother(_ text: String, words: [SpeakerNameText.Word], after end: Int) -> Bool {
+        end < words.count && text[words[end].range].first?.isUppercase == true && mark(after: words[end], in: text) == ","
+    }
+
+    private static func mark(after word: SpeakerNameText.Word, in text: String) -> Character? {
+        text[word.range.upperBound...].first { !$0.isWhitespace }
     }
 
     /// "Tom's brother", "Tom Smith's idea": the name, or a capitalised word it runs on into, is someone else's thing.
