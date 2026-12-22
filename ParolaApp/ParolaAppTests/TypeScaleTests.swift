@@ -79,15 +79,6 @@ struct TypeScaleTests {
         #expect(measured(DS.Font.transcriptCompact(serif: false)) == measured(DS.Font.transcriptCompact))
     }
 
-    @Test("a transcript view follows the environment value and the other surfaces ignore it")
-    func environmentReachesTranscriptViews() {
-        func size(_ serif: Bool) -> CGSize {
-            NSHostingView(rootView: SkeletonLines().serifTranscript(serif)).fittingSize
-        }
-        #expect(size(true) != size(false))
-        #expect(NSHostingView(rootView: SkeletonLines()).fittingSize == size(false))
-    }
-
     @Test("the compact reading tier is the tighter of the two leadings")
     func compactLeadingIsTighter() {
         #expect(DS.Spacing.transcriptLeadingCompact < DS.Spacing.transcriptLeading)

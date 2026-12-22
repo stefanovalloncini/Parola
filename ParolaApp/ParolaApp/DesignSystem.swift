@@ -75,7 +75,6 @@ enum DS {
 
     enum Size {
         static let progressBarHeight: CGFloat = 6
-        static let liveTranscriptMinHeight: CGFloat = 180
         static let readingWidth: CGFloat = 720
     }
 
