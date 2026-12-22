@@ -196,6 +196,21 @@ enum TakeRemote {
         return String(localized: "Marker · \(label)", bundle: bundle)
     }
 
+    /// A line for the call's chat, so it is offered only while a call or the Mac's audio records.
+    nonisolated static func offersNotice(_ take: RecordingSession?) -> Bool {
+        take?.source == .systemAudio && take?.isCapturing == true
+    }
+
+    nonisolated static func participantNotice(bundle: Bundle = .main) -> String {
+        String(localized: "I'm recording this call to transcribe it. Tell me if you'd rather I didn't.", bundle: bundle)
+    }
+
+    static func copyParticipantNotice(to pasteboard: NSPasteboard = .general) {
+        pasteboard.clearContents()
+        pasteboard.setString(participantNotice(), forType: .string)
+        announce(String(localized: "Copied"), priority: .low)
+    }
+
     static func toggleMicMute(_ model: AppModel) {
         model.toggleTakeMicMute()
     }

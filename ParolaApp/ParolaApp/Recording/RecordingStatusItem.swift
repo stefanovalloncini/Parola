@@ -100,6 +100,12 @@ final class RecordingStatusItem: NSObject {
                 ? String(localized: "Hide Live Transcript", bundle: bundle) : String(localized: "Show Live Transcript", bundle: bundle)
             controls.append(Control(title: title, isEnabled: true, action: #selector(toggleLiveTranscript)))
         }
+        if take.source == .systemAudio {
+            controls.append(Control(
+                title: String(localized: "Copy Notice for Participants", bundle: bundle), isEnabled: TakeRemote.offersNotice(take),
+                action: #selector(copyParticipantNotice)
+            ))
+        }
         if pillHidden {
             controls.append(Control(title: String(localized: "Show Recording Pill", bundle: bundle), isEnabled: true, action: #selector(showRecordingPill)))
         }
@@ -410,6 +416,10 @@ final class RecordingStatusItem: NSObject {
 
     @objc private func toggleLiveTranscript() {
         model?.toggleLiveTranscript()
+    }
+
+    @objc private func copyParticipantNotice() {
+        TakeRemote.copyParticipantNotice()
     }
 
     @objc private func showRecordingPill() {
