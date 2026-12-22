@@ -412,9 +412,9 @@ struct StageFacts: View {
                                     .disabled(!model.canCatchUp || model.catchUp == .working)
                             }
                         } label: {
-                            Text(verbatim: modeLine)
+                            StageMenuLabel(name: modeLine)
                         }
-                        .menuStyle(.borderlessButton)
+                        .stageMenu()
                         .fixedSize()
                         .axLeaf("Stage.Menu.LiveTranscript")
                     } else {
@@ -620,13 +620,13 @@ struct StageDeviceMenu: View {
                 menu(name: deviceName)
             } else if model.takeHasMicrophone {
                 HStack(spacing: DS.Spacing.snug) {
-                    label(name: take.source.meterLabel, opensMenu: false)
+                    source
                     Text(verbatim: "·")
                         .foregroundStyle(DS.Color.secondaryText.opacity(0.7))
                     menu(name: model.takeMicDevice ?? String(localized: "Microphone"))
                 }
             } else {
-                label(name: take.source.meterLabel, opensMenu: false)
+                source
             }
         }
         .fixedSize()
@@ -643,11 +643,9 @@ struct StageDeviceMenu: View {
             .labelsHidden()
             .disabled(!Self.canChoose(countingIn: take.isCountingIn, canSwitch: model.takeCanSwitchMicrophone))
         } label: {
-            label(name: name, opensMenu: true)
+            StageMenuLabel(name: name)
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
+        .stageMenu()
         .help(Self.help(canChoose: take.isCountingIn || model.takeCanSwitchMicrophone, switchingTo: switchTarget))
         .accessibilityLabel("Input device")
         .accessibilityValue(Text(verbatim: name))
@@ -711,17 +709,9 @@ struct StageDeviceMenu: View {
         )
     }
 
-    private func label(name: String, opensMenu: Bool) -> some View {
-        HStack(spacing: DS.Spacing.tight) {
-            Text(verbatim: name)
-                .lineLimit(1)
-            if opensMenu {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
-                    .accessibilityHidden(true)
-            }
-        }
-        .contentShape(Rectangle())
+    private var source: some View {
+        Text(verbatim: take.source.meterLabel)
+            .lineLimit(1)
     }
 
     private func name(of uid: String) -> String? {
@@ -784,6 +774,42 @@ struct StageMarkerCount: View {
     }
 }
 
+/// A menu's name in the facts line, with the arrow that says it opens.
+private struct StageMenuLabel: View {
+    let name: String
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.tight) {
+            Text(verbatim: name)
+                .lineLimit(1)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 9, weight: .semibold))
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// The facts line's menus are plain words, brighter under the pointer.
+private struct StageMenuChrome: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .foregroundStyle(hovering && isEnabled ? DS.Color.primaryText : DS.Color.secondaryText)
+            .rowStateAnimation(hovering)
+            .onHover { hovering = $0 }
+    }
+}
+
+private extension View {
+    func stageMenu() -> some View { modifier(StageMenuChrome()) }
+}
+
 /// The take's category, Transcription or Meeting, as a menu after the device; it is the user's to change until Stop.
 struct StageCategoryMenu: View {
     let take: RecordingSession
@@ -802,18 +828,9 @@ struct StageCategoryMenu: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            HStack(spacing: DS.Spacing.tight) {
-                Text(verbatim: TakeCategoryPicker.title(for: take.category))
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
-                    .accessibilityHidden(true)
-            }
-            .contentShape(Rectangle())
+            StageMenuLabel(name: TakeCategoryPicker.title(for: take.category))
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
+        .stageMenu()
         .fixedSize()
         .help("Choose the category this recording is saved to")
         .accessibilityLabel("Category")

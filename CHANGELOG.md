@@ -108,6 +108,7 @@ The changes you are most likely to notice:
 - A recording started while the previous one is still being transcribed saves that one at once, as before, and Parola now transcribes it by itself once the new recording is over, instead of waiting for Transcribe. Its library row says so while it waits.
 - A microphone recording on Parakeet shows its words as you speak, as Whisper recordings do. The transcript is still written in full when you stop. Stream microphone in real time in Settings ▸ General turns it off.
 - While you record, the Stage, the pill and the menu bar item say when the microphone, the call or the recorded app sends no sound, or the microphone sends only silence; the warning goes when sound comes back. Recording an app now picks itself up when its audio stalls, the output device changes or the Mac's audio restarts, and the stretch it missed is kept as silence so it stays in time with your microphone.
+- The recording page's buttons light up under the pointer. Pause, Mute, Mark and Notes share one bar, with Stop beside it and Discard as a small trash button.
 
 ### Transcription
 - Add a WhisperKit model folder of your own with Add Model… in Settings ▸ Local Models, by dropping the folder on that pane, or with `parola models add`. Parola copies it into Added Models in the models folder, lists it under Added by you in every model list, and never goes online for it. Remove moves the folder to the Trash. If a model folder you added is gone, dictation and live text use the default model, and Settings ▸ Dictation says so.

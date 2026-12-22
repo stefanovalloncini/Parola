@@ -62,19 +62,16 @@ struct StageControls: View {
         text + " (" + key + ")"
     }
 
-    /// The glass each control morphs from: whatever ends the take sits in Stop's capsule, so Stop becomes Finish, or the Finishing pill and then Stop Transcribing and Open.
+    /// The glass each control morphs from: Pause, Mute, Mark and Notes share one, and whatever ends the take sits in Stop's capsule, so Stop becomes Finish, or the Finishing pill and then Stop Transcribing and Open.
     enum GlassShape: Hashable, Sendable {
-        case pause, mute, mark, notes, end, discard, note, keep
+        case controls, end, discard, note, keep
     }
 
     /// Under Reduce Motion no glass carries an identity, so nothing morphs and the controls only crossfade.
     nonisolated static func glassShape(_ control: Control, reduceMotion: Bool) -> GlassShape? {
         guard !reduceMotion else { return nil }
         switch control {
-        case .pause: return .pause
-        case .mute: return .mute
-        case .mark: return .mark
-        case .notes: return .notes
+        case .pause, .mute, .mark, .notes: return .controls
         case .discard: return .discard
         case .callNote: return .note
         case .keepRecording: return .keep
@@ -183,23 +180,26 @@ struct StageControls: View {
         .morphs(as: .open, in: glass, reduceMotion: reduceMotion)
     }
 
-    /// A narrow Stage keeps every control and draws Notes as its sign alone.
+    /// The controls that leave the take running sit in one glass, apart from Stop and Discard…. A narrow Stage keeps every one and draws them as signs alone.
     private var bar: some View {
         ViewThatFits(in: .horizontal) {
-            barControls(namesNotes: true)
-            barControls(namesNotes: false)
+            barControls(named: true)
+            barControls(named: false)
         }
     }
 
-    private func barControls(namesNotes: Bool) -> some View {
+    private func barControls(named: Bool) -> some View {
         HStack(spacing: DS.Spacing.regular) {
             if take.isArming {
                 cancelButton
             } else {
-                pauseButton
-                if model.takeHasMicrophone { muteButton }
-                markButton
-                notesButton(named: namesNotes)
+                StageControlGroup(named: named) {
+                    pauseButton
+                    if model.takeHasMicrophone { muteButton }
+                    markButton
+                    notesButton
+                }
+                .morphs(as: .pause, in: glass, reduceMotion: reduceMotion)
                 stopButton
                 discardButton
             }
@@ -289,46 +289,37 @@ struct StageControls: View {
             Label("Mark", systemImage: "flag.fill")
                 .symbolEffect(.bounce.up, value: reduceMotion ? 0 : take.markers.count)
         }
-        .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: 18))
         .disabled(!take.isCapturing)
         .help(Self.help(for: .mark))
         .accessibilityLabel("Add Marker")
         .axLeaf("Stage.Button.Mark")
         .markerLabels(labels, press: markerPress)
-        .morphs(as: .mark, in: glass, reduceMotion: reduceMotion)
         .tip(.markerLabels, when: take.isCapturing && !labels.isEmpty, used: take.markerLabels.contains { $0 != nil }, arrowEdge: .top)
     }
 
-    private func notesButton(named: Bool) -> some View {
+    private var notesButton: some View {
         Button {
             notesShown.toggle()
         } label: {
-            HStack(spacing: DS.Spacing.snug) {
+            Label {
+                Text("Notes")
+            } icon: {
                 Image(systemName: "note.text")
                     .foregroundStyle(notesShown ? DS.Color.accentInk : DS.Color.primaryText)
-                if named { Text("Notes") }
             }
         }
-        .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: 18))
         .help(notesShown ? "Hide Notes" : "Show Notes")
         .accessibilityLabel(notesShown ? "Hide Notes" : "Show Notes")
         .axLeaf("Stage.Button.Notes")
-        .morphs(as: .notes, in: glass, reduceMotion: reduceMotion)
     }
 
     private var discardButton: some View {
         Button {
             discarding = take.takeID
         } label: {
-            Label {
-                Text("Discard…")
-            } icon: {
-                Image(systemName: "trash")
-                    .font(.system(size: 12))
-                    .foregroundStyle(DS.Color.secondaryText)
-            }
+            Image(systemName: "trash")
         }
-        .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: 18))
+        .buttonStyle(GlassCapsuleButtonStyle(prominence: .secondary, height: Self.buttonHeight, horizontalPadding: 0, minWidth: Self.buttonHeight))
         .disabled(!take.isCapturing)
         .help("Discard Recording…")
         .accessibilityLabel("Discard Recording…")
@@ -394,12 +385,10 @@ struct StageControls: View {
             }
             .accessibilityHidden(true)
         }
-        .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: 18))
         .disabled(!take.isCapturing)
         .help(Self.help(for: take.isPaused ? .resume : .pause))
         .accessibilityLabel(spoken)
         .axLeaf("Stage.Button.Pause")
-        .morphs(as: .pause, in: glass, reduceMotion: reduceMotion)
     }
 
     /// Both labels sit in one stack, as Pause's do, so the bar keeps its width as the microphone mutes and unmutes.
@@ -421,13 +410,11 @@ struct StageControls: View {
             }
             .accessibilityHidden(true)
         }
-        .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: 18))
         .disabled(!take.isCapturing)
         .help(TakeRemote.muteTitle(muted: muted))
         .accessibilityLabel(Text(verbatim: TakeRemote.muteTitle(muted: muted)))
         .accessibilityValue(Text(verbatim: TakeRemote.micState(muted: muted)))
         .axLeaf("Stage.Button.Mute")
-        .morphs(as: .mute, in: glass, reduceMotion: reduceMotion)
         .tip(.muteMicrophone, when: take.isCapturing, used: muted, arrowEdge: .top)
     }
 

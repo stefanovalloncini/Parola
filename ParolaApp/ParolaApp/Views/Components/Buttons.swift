@@ -226,3 +226,38 @@ struct GlyphButtonAppearance: Equatable {
         }
     }
 }
+
+/// `.plain` that answers the pointer: words or a sign with nothing behind them until it is over them. The light reaches past the
+/// label, so putting it on a button moves nothing.
+struct QuietButtonStyle: ButtonStyle {
+    var reach = CGSize(width: 5, height: 3)
+
+    func makeBody(configuration: Configuration) -> some View {
+        Chrome(configuration: configuration, reach: reach)
+    }
+
+    private struct Chrome: View {
+        let configuration: Configuration
+        let reach: CGSize
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : DS.Opacity.disabled)
+                .contentShape(Rectangle())
+                .background {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(isEnabled && hovering ? DS.Palette.surfaceHover : .clear)
+                        .padding(.horizontal, -reach.width)
+                        .padding(.vertical, -reach.height)
+                }
+                .rowStateAnimation(hovering)
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+extension ButtonStyle where Self == QuietButtonStyle {
+    static var quiet: QuietButtonStyle { QuietButtonStyle() }
+}
