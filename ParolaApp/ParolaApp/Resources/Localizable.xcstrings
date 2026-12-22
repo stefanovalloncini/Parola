@@ -83855,6 +83855,35 @@
         }
       }
     },
+    "Dictation uses this model from now on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Diktat verwendet ab jetzt dieses Modell."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dictado usa este modelo a partir de ahora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La dictée utilise désormais ce modèle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da ora la dettatura usa questo modello."
+          }
+        }
+      }
+    },
     "Use %@": {
       "extractionState": "manual",
       "localizations": {

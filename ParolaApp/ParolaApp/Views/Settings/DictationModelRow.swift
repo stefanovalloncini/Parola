@@ -31,7 +31,29 @@ struct DictationModelRow: View {
                     .font(.subheadline)
                     .axLeaf("Dictation.Label.ModelWarning")
             }
+            ForEach(modelsForTheLanguage) { variant in
+                Button("Use \(variant.displayName)") { settings.dictationModelRaw = variant.id }
+                    .buttonStyle(.quiet)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(DS.Color.accentInk)
+                    .help("Dictation uses this model from now on.")
+                    .axLeaf("Dictation.Button.UseModel")
+            }
         }
+    }
+
+    /// Up to two models that speak the chosen language when the one dictation runs on doesn't, installed ones first.
+    private var modelsForTheLanguage: [ModelVariant] {
+        guard let language = model.settings.selectedLanguage else { return [] }
+        let installed = Set(model.availableModels.filter(\.isInstalled).map(\.name))
+        let runs = ModelCatalog.dictationModel(
+            picked: model.dictationPickedModel, language: language, isInstalled: { installed.contains($0) }
+        ).model
+        guard ModelCatalog.staticCapabilities(forID: runs)?.supportedLanguages.allows(language) == false else { return [] }
+        let speaking = ModelCatalog.dictationVariants(
+            language: language, isInstalled: { installed.contains($0) }, memory: model.physicalMemoryBytes
+        )
+        return Array((speaking.filter { installed.contains($0.id) } + speaking.filter { !installed.contains($0.id) }).prefix(2))
     }
 
     private var installedGroups: [(ModelCategory, [ModelVariant])] {
