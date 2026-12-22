@@ -19,7 +19,7 @@ extension LoneModifierEventSource {
 
 @MainActor
 final class NSEventLoneModifierSource: LoneModifierEventSource {
-    private static let mask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+    private static let mask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown, .systemDefined, .leftMouseDown, .rightMouseDown, .otherMouseDown]
 
     func install(key: LoneModifierKey, handler: @escaping @MainActor (LoneModifierPress.Input) -> Void) -> [Any] {
         install(key: key, allowsShift: false, handler: handler)
@@ -56,11 +56,19 @@ final class NSEventLoneModifierSource: LoneModifierEventSource {
         for token in tokens { NSEvent.removeMonitor(token) }
     }
 
-    private nonisolated static func read(_ event: NSEvent, for key: LoneModifierKey, allowsShift: Bool) -> LoneModifierPress.Input? {
+    nonisolated static func read(_ event: NSEvent, for key: LoneModifierKey, allowsShift: Bool) -> LoneModifierPress.Input? {
         let type = event.type
+        if type == .systemDefined { return isMediaKeyDown(event) ? .otherInput : nil }
         if type == .keyDown, SyntheticKeyEvent.isOwn(event.cgEvent) { return nil }
         let carriesKeyCode = type == .keyDown || type == .flagsChanged
         return key.input(type: type, keyCode: carriesKeyCode ? event.keyCode : 0, rawFlags: event.modifierFlags.rawValue, allowsShift: allowsShift)
+    }
+}
+
+private extension NSEventLoneModifierSource {
+    /// A brightness, volume or playback key going down: subtype 8 with key state 0x0A, as IOKit's ev_keymap.h packs it. Every click sends other system events.
+    nonisolated static func isMediaKeyDown(_ event: NSEvent) -> Bool {
+        event.subtype.rawValue == 8 && (event.data1 >> 8) & 0xFF == 0x0A
     }
 }
 
