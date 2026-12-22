@@ -89,7 +89,9 @@ public struct MeetingRecord: Sendable {
 /// A library as one CSV file, `id,title,created,duration,kind,labels,summary,notes,transcript`, and back.
 ///
 /// The transcript is one paragraph per turn: `[0:23] Name` on one line, the words on the next. Notes are `[0:23] note`
-/// lines, and labels are one to a line. Turns that start in the same second carry milliseconds, `[0:23.400]`. Reading also takes other apps' exports: fields split by commas, semicolons or tabs, whichever the header uses;
+/// lines, and labels are one to a line. Turns that start in the same second carry milliseconds, `[0:23.400]`.
+/// A field that starts with `=`, `+`, `-` or `@` gets an apostrophe before it, so no spreadsheet runs it as a formula; reading
+/// takes it off. Reading also takes other apps' exports: fields split by commas, semicolons or tabs, whichever the header uses;
 /// column names match ignoring case, spaces and underscores; `document_id`, `document_title` and `document_created`
 /// stand for `id`, `title` and `created`; other columns are ignored.
 public enum MeetingCSV {
@@ -193,7 +195,7 @@ public enum MeetingCSV {
                 notesText(record.notes, takeNotes: record.takeNotes, segments: record.transcript.segments),
                 turnsText(record.transcript.segments),
             ]
-            lines.append(fields.map(CSVText.quoted).joined(separator: ","))
+            lines.append(fields.map { CSVText.quoted(CSVText.asText($0)) }.joined(separator: ","))
         }
         return lines.joined(separator: "\r\n") + "\r\n"
     }
@@ -269,7 +271,7 @@ public enum MeetingCSV {
                 continue
             }
             func value(_ name: String) -> String {
-                column[name].map { row[$0].trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+                column[name].map { CSVText.original(row[$0].trimmingCharacters(in: .whitespacesAndNewlines)) } ?? ""
             }
             let id = value("id"), title = oneLine(value("title")), created = value("created")
             guard !id.isEmpty, !title.isEmpty, !created.isEmpty else {
@@ -479,6 +481,16 @@ public enum MeetingCSV {
 
 /// RFC 4180: a separator between fields, CRLF or LF between records, and a quoted field may hold separators, doubled quotes and line breaks.
 enum CSVText {
+    /// A field already starting with an apostrophe and one of those signs gets one more, so `original` gives every field back.
+    static func asText(_ field: String) -> String {
+        let field = field.trimmingCharacters(in: .whitespacesAndNewlines)
+        return field.prefixMatch(of: /'*[=+\-@]/) == nil ? field : "'" + field
+    }
+
+    static func original(_ field: String) -> String {
+        field.prefixMatch(of: /'+[=+\-@]/) == nil ? field : String(field.dropFirst())
+    }
+
     static func quoted(_ field: String) -> String {
         guard field.contains(where: { $0 == "," || $0 == ";" || $0 == "\t" || $0 == "\"" || $0.isNewline }) else { return field }
         return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""

