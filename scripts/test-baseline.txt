@@ -3,7 +3,7 @@
 # To record new counts, for example after removing tests on purpose: scripts/check.sh --update-baseline
 core 5070 582
 core-slow 3 1
-app 5835 722
+app 5847 722
 scenarios 18 10
 bench 38 6
 ios 347 52
