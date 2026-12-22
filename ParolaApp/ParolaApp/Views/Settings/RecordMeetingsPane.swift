@@ -4,7 +4,7 @@ import ParolaCore
 struct RecordMeetingsPane: View {
     @Environment(AppModel.self) private var model
     @State private var defaultInputIsBluetooth = false
-    @AppStorage(WholeMacTap.enabledKey, store: DefaultsStore.current) private var tapsWholeMac = false
+    private var tapsWholeMac: Bool { WholeMacTap.isEnabled(in: DefaultsStore.current) }
 
     /// A build that records only meetings has no Microphone pane, so the take's switches come here.
     nonisolated static func showsRecordingControls(features: FeatureSet) -> Bool {

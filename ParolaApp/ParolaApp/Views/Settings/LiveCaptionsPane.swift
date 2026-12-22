@@ -6,7 +6,7 @@ struct LiveCaptionsPane: View {
     @Environment(LiveCaptionsController.self) private var liveCaptions
     @AppStorage(SettingKey.liveCaptionsOpacity.rawValue, store: DefaultsStore.current) private var opacity: Double = SettingKey.liveCaptionsOpacity.defaultDouble
     @AppStorage(SettingKey.liveCaptionsFontSize.rawValue, store: DefaultsStore.current) private var fontSize: Double = SettingKey.liveCaptionsFontSize.defaultDouble
-    @AppStorage(WholeMacTap.enabledKey, store: DefaultsStore.current) private var tapsWholeMac = false
+    private var tapsWholeMac: Bool { WholeMacTap.isEnabled(in: DefaultsStore.current) }
 
     var body: some View {
         @Bindable var settings = model.settings
