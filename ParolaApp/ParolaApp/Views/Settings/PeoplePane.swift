@@ -34,7 +34,7 @@ struct PeoplePane: View {
             Section {
                 PeopleDirectoryList(inForm: true)
             } footer: {
-                Text("A person carries a colour and a name across every transcript they speak in. Renaming or merging rewrites the name in the transcripts that point at them.")
+                Text("A person carries a color and a name across every transcript they speak in. Renaming or merging rewrites the name in the transcripts that point at them.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -17,15 +17,16 @@ struct StorageRow: View {
             HStack(spacing: 8) {
                 Image(systemName: "folder")
                     .foregroundStyle(DS.Color.secondaryText)
-                Text("Models folder:")
+                    .frame(width: 20)
+                Text("Models folder")
                     .font(DS.Font.bodyStrong)
                     .foregroundStyle(DS.Color.secondaryText)
+                Spacer()
                 Text(verbatim: model.cacheDirectoryDisplayPath)
                     .font(DS.Font.body)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Spacer()
                 Button("Reveal in Finder") { model.revealCacheDirectory() }
                     .axLeaf("LocalModels.Button.RevealFolder")
                 Button("Choose…") { chooseStorage() }

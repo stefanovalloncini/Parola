@@ -2798,35 +2798,6 @@
         }
       }
     },
-    "The speaker labelling model isn't available.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Modell zur Sprechererkennung ist nicht verfügbar."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El modelo para identificar hablantes no está disponible."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le modèle de détection des intervenants n'est pas disponible."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il modello per distinguere gli speaker non è disponibile."
-          }
-        }
-      }
-    },
     "The speech model isn't loaded.": {
       "extractionState": "manual",
       "localizations": {
@@ -9976,7 +9947,7 @@
         }
       }
     },
-    "The send was cancelled.": {
+    "The send was canceled.": {
       "extractionState": "manual",
       "localizations": {
         "de": {

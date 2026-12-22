@@ -756,7 +756,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "summarizeLatestEntry",
                 area: .library,
-                summary: "Runs the summarise prompt on the most recent library entry.",
+                summary: "Runs the summarize prompt on the most recent library entry.",
                 kind: .mutating,
                 args: [
                     .init(name: "options", kind: .object, required: false, summary: "SummaryOptions fields to override, merged over the saved options"),

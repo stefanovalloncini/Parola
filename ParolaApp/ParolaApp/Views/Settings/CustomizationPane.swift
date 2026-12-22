@@ -50,17 +50,17 @@ struct CustomizationPane: View {
 
             SettingsSection("Text") {
                 SettingRow("Monospaced timestamps",
-                           description: "Use a fixed-width font for timestamps in the transcript.") {
+                           description: "Shows timestamps in the transcript in a fixed-width font.") {
                     Toggle("", isOn: $settings.monospacedTimestamps).labelsHidden()
                         .axLeaf("Customization.Toggle.MonospacedTimestamps")
                 }
                 SettingRow("Show timestamps",
-                           description: "Show when each paragraph and segment starts.") {
+                           description: "Shows when each paragraph and segment starts.") {
                     Toggle("", isOn: $settings.showTranscriptTimestamps).labelsHidden()
                         .axLeaf("Customization.Toggle.ShowTimestamps")
                 }
                 SettingRow("Show milliseconds",
-                           description: "Add milliseconds to the transcript's timestamps.") {
+                           description: "Adds milliseconds to the transcript's timestamps.") {
                     Toggle("", isOn: $settings.showTimestampMilliseconds).labelsHidden()
                         .disabled(!model.settings.showTranscriptTimestamps)
                         .axLeaf("Customization.Toggle.ShowMilliseconds")

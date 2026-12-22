@@ -147,11 +147,11 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "styleFolder",
                 area: .library,
-                summary: "Sets a folder's colour and symbol as the Edit Folder sheet does; an omitted or null field clears it. Colours: blue, teal, green, yellow, orange, red, pink, purple, graphite. One undo step.",
+                summary: "Sets a folder's color and symbol as the Edit Folder sheet does; an omitted or null field clears it. Colors: blue, teal, green, yellow, orange, red, pink, purple, graphite. One undo step.",
                 kind: .mutating,
                 args: [
                     .init(name: "id", kind: .string(), required: true, summary: "Folder id from listFolders"),
-                    .init(name: "color", kind: .string(), required: false, summary: "A colour name, or null for none"),
+                    .init(name: "color", kind: .string(), required: false, summary: "A color name, or null for none"),
                     .init(name: "symbol", kind: .string(), required: false, summary: "An SF Symbol name, or null for the plain folder"),
                 ],
                 handler: { args, ctx in

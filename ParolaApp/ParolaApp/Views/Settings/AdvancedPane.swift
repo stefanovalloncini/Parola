@@ -67,7 +67,7 @@ struct AdvancedPane: View {
 
     nonisolated static func resetAllMessage(bundle: Bundle = .main) -> String {
         String(
-            localized: "Every Settings pane returns to its defaults. This also deletes your watched folders, rules, snippets, export presets, Send To destinations, per-app dictation settings, and AI services with their API keys. Library entries, models, custom prompts, and the Supertonic licence acknowledgement are kept.",
+            localized: "Every Settings pane returns to its defaults. This also deletes your watched folders, rules, snippets, export presets, Send To destinations, per-app dictation settings, and AI services with their API keys. Library entries, models, custom prompts, and the Supertonic license acknowledgement are kept.",
             bundle: bundle
         )
     }

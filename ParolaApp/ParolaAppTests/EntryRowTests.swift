@@ -221,7 +221,7 @@ struct JobRowTests {
         let running = text(.transcribing, progress: 0.32)
         #expect(running.contains("32"))
         #expect(running.hasPrefix("Transcribing · "))
-        #expect(text(.cancelled, progress: 0.4) == "Cancelled")
+        #expect(text(.cancelled, progress: 0.4) == "Canceled")
         #expect(text(.failed, error: "no audio track") == "no audio track")
         #expect(text(.failed, error: "Transcription failed: no audio track") == "no audio track")
         #expect(text(.failed) == "Failed")

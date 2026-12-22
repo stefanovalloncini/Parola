@@ -28,7 +28,7 @@ struct MultiTrackSheet: View {
             content: { contentBody },
             footer: { footerBody }
         )
-        .sheetDescription(Text("One file per speaker, transcribed into one conversation. Each line is labelled with its file's speaker."))
+        .sheetDescription(Text("One file per speaker, transcribed into one conversation. Each line is labeled with its file's speaker."))
         .sheetSize(width: 540, minHeight: 420, maxHeight: 680)
         .footerHasCancel()
         .axBranch("MultiTrack")

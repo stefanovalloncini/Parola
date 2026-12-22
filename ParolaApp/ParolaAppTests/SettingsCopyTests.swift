@@ -339,7 +339,7 @@ struct SettingsCopyTests {
     func oneModelsFolderRow() {
         let model = makeModel("settings-copy-models-folder")
         let row = words(StorageRow(), model: model)
-        #expect(row.contains("Models folder:"), "\(row)")
+        #expect(row.contains("Models folder"), "\(row)")
         #expect(row.contains(model.cacheDirectoryDisplayPath), "\(row)")
         #expect(row.contains("Reveal in Finder"), "\(row)")
         let advanced = words(AdvancedPane(), model: model)

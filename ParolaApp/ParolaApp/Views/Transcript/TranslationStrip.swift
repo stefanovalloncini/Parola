@@ -44,7 +44,7 @@ struct TranslationStrip: View {
             .font(.system(size: 13))
             .foregroundStyle(DS.Color.secondaryText)
             .accessibilityHidden(true)
-        Text(cancelling ? String(localized: "Cancelling…") : progressLabel(completed: completed, total: total))
+        Text(cancelling ? String(localized: "Canceling…") : progressLabel(completed: completed, total: total))
             .font(DS.Font.secondary)
             .monospacedDigit()
             .foregroundStyle(DS.Color.secondaryText)

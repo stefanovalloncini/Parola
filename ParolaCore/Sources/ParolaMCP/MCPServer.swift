@@ -124,7 +124,7 @@ public actor MCPServer {
             if Task.isCancelled { throw CancellationError() }
             return JSONRPCResponse.success(
                 id: request.id,
-                result: MCPToolCallResult(text: "Cancelled: \(name)", isError: true)
+                result: MCPToolCallResult(text: "Canceled: \(name)", isError: true)
             )
         } catch {
             return JSONRPCResponse.success(

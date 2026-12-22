@@ -48,7 +48,7 @@ struct RecordMeetingsPane: View {
                     )
                 }
             }
-            SettingsSection {
+            SettingsSection("Calls") {
                 SettingRow("Detect calls",
                            description: "Asks to record when a call starts in a meeting app like Zoom, Teams or Slack, or in a browser. Parola knows a call has started when an app keeps your microphone on and plays sound. Nothing leaves your Mac.") {
                     Toggle("", isOn: $detector.isEnabled).labelsHidden()
@@ -66,6 +66,8 @@ struct RecordMeetingsPane: View {
                         .disabled(!detector.isEnabled)
                         .axLeaf("RecordMeetings.Toggle.AutoStop")
                 }
+            }
+            SettingsSection("Calendar") {
                 SettingRow("Name meetings after the calendar event",
                            description: "When a meeting recording starts, Parola names it after the event under way in your calendar. Only the events around that moment are read, and nothing leaves your Mac.") {
                     Toggle("", isOn: Binding(
@@ -99,10 +101,12 @@ struct RecordMeetingsPane: View {
                 if let note = model.calendarMeetings.accessNote {
                     SettingsWarning(note)
                 }
+            }
+            SettingsSection("Settings.Section.Recording") {
                 SettingRow("Record only the meeting app's audio",
                            description: tapsWholeMac
-                               ? "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. A call in a browser records that browser, or all of your Mac's audio if the browser hasn't played anything yet."
-                               : "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. Calls in a browser always record all of your Mac's audio.") {
+                               ? "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays sound through a separate background program, which the recording could miss. A call in a browser records that browser, or all of your Mac's audio if the browser hasn't played anything yet."
+                               : "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays sound through a separate background program, which the recording could miss. Calls in a browser always record all of your Mac's audio.") {
                     Toggle("", isOn: $settings.meetingCaptureAppOnly).labelsHidden()
                         .axLeaf("RecordMeetings.Toggle.AppOnly")
                 }

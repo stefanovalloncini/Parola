@@ -59,7 +59,7 @@ public extension Prompt {
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
             name: "Cleanup",
-            instructions: "Clean up the transcript below. Remove filler words and false starts. Fix obvious transcription errors. Preserve speaker labels and the order of ideas. Don't rephrase, summarise, or change meaning.",
+            instructions: "Clean up the transcript below. Remove filler words and false starts. Fix obvious transcription errors. Preserve speaker labels and the order of ideas. Don't rephrase, summarize, or change meaning.",
             isBuiltIn: true,
             version: 1
         ),

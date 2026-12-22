@@ -133,7 +133,7 @@ enum YtDlpInstaller {
             ParolaLog.error(.youtube, "brew \(command) hit its deadline", [.elapsed: elapsed])
             return .timedOut
         case .cancelled:
-            ParolaLog.notice(.youtube, "brew \(command) cancelled", [.elapsed: elapsed])
+            ParolaLog.notice(.youtube, "brew \(command) canceled", [.elapsed: elapsed])
             return .cancelled
         case .exited:
             let status = Int(proc.terminationStatus)

@@ -98,13 +98,12 @@ struct AIServicesPane: View {
     private var servicesSection: some View {
         Section {
             servicesList
+            HStack {
+                addMenu
+                Spacer()
+            }
         } header: {
             Text("Your services")
-        } footer: {
-            HStack {
-                Spacer()
-                addMenu
-            }
         }
     }
 

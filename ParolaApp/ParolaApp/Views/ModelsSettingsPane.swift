@@ -183,7 +183,7 @@ struct ModelsSettingsPane: View {
     @ViewBuilder
     private var freeSpaceRow: some View {
         if let space = model.modelsDiskSpace {
-            UsageRow(icon: "internaldrive", label: "Free space:", value: Self.freeSpaceText(space))
+            UsageRow(icon: "internaldrive", label: "Free space", value: Self.freeSpaceText(space))
         }
     }
 
@@ -197,7 +197,7 @@ struct ModelsSettingsPane: View {
     private var modelsUsageRow: some View {
         let summary = model.modelsOnDiskSummary
         if summary.bytes > 0 {
-            UsageRow(icon: DS.Symbol.speechModel, label: "Models:", value: summary.usageText)
+            UsageRow(icon: DS.Symbol.speechModel, label: "Models", value: summary.usageText)
         }
     }
 
@@ -206,7 +206,7 @@ struct ModelsSettingsPane: View {
         if let bytes = model.speakerModelsBytes {
             UsageRow(
                 icon: DS.Symbol.people,
-                label: "Speaker detection:",
+                label: "Speaker detection",
                 value: AppFormat.byteSize(bytes),
                 delete: UsageRow.Delete(
                     help: "Delete the speaker detection models",
@@ -226,7 +226,7 @@ struct ModelsSettingsPane: View {
     @ViewBuilder
     private var voicesUsageRow: some View {
         if let summary = model.voiceDownloads.summary {
-            UsageRow(icon: DS.Symbol.voice, label: "Voices on disk:", value: summary.usageText)
+            UsageRow(icon: DS.Symbol.voice, label: "Voices on disk", value: summary.usageText)
         }
     }
 
@@ -236,7 +236,7 @@ struct ModelsSettingsPane: View {
         if !model.libraryEntries.isEmpty {
             UsageRow(
                 icon: "tray.full",
-                label: "Library:",
+                label: "Library",
                 value: AppModel.libraryUsageText(entries: model.libraryEntries.count, bytes: totalBytes)
             )
         }

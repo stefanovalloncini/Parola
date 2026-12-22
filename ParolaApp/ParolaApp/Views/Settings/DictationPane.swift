@@ -48,7 +48,7 @@ struct DictationPane: View {
                 modeName: currentModeName
             )
         }
-        SettingsSection {
+        SettingsSection("Dictation") {
             SettingRow("Mode",
                        descriptionVerbatim: model.settings.dictationMode.description) {
                 Picker("", selection: $userSettings.dictationModeRaw) {
@@ -67,7 +67,7 @@ struct DictationPane: View {
                 Toggle("", isOn: $userSettings.dictationMatchesKeyboardLanguage).labelsHidden()
                     .axLeaf("Dictation.Toggle.MatchKeyboardLanguage")
             }
-            SettingRow("Activation key",
+            SettingRow("Dictation shortcut",
                        descriptionVerbatim: activationDescription) {
                 HotkeyRecorder(
                     keyCode: $userSettings.dictationKeyCode,
@@ -200,7 +200,7 @@ struct DictationPane: View {
     }
 
     private var enableDescription: String {
-        String(localized: "Arms the activation key so you can dictate into any app. A mic icon in the menu bar also starts and stops it.")
+        String(localized: "Turns on the dictation shortcut so you can dictate into any app. A mic icon in the menu bar also starts and stops it.")
     }
 
     private var isBareFunctionKey: Bool {
@@ -265,7 +265,7 @@ struct DictationPermissionsSection: View {
         SettingsSection("Permissions") {
             PermissionRow(
                 title: String(localized: "Accessibility"),
-                detail: String(localized: "Lets Parola type dictated text into other apps. The near-field indicator also uses it to find your text field."),
+                detail: String(localized: "Lets Parola type dictated text into other apps. The Near field indicator also needs it to find the field you're typing in."),
                 granted: permissions.accessibilityGranted,
                 axID: "Dictation.Button.GrantAccessibility",
                 action: { permissions.openAccessibilitySettings() },

@@ -258,7 +258,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "answerVoiceAcknowledgement",
                 area: .test,
-                summary: "Test mode: answers the Supertonic licence sheet: accept starts the download and remembers the answer, otherwise nothing downloads. Replies {answered}.",
+                summary: "Test mode: answers the Supertonic license sheet: accept starts the download and remembers the answer, otherwise nothing downloads. Replies {answered}.",
                 kind: .mutating,
                 args: [
                     .init(name: "accept", kind: .boolean, required: true, summary: "Agree and download, or cancel"),

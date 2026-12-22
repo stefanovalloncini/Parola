@@ -15,7 +15,7 @@ struct GeneralPane: View {
 
     static func streamDescription(recordingStopAction: RecordingStopAction, bundle: Bundle = .main) -> String {
         let base = String(
-            localized: "On Whisper models the transcript appears as you speak. On Parakeet the words show as you speak and the full transcript comes when you stop. Other engines record the take first. Off always records first, then transcribes.",
+            localized: "On Whisper models the transcript appears as you speak. On Parakeet the words show as you speak and the full transcript comes when you stop. With other engines the transcript comes when you stop. Off always records first, then transcribes.",
             bundle: bundle
         )
         guard recordingStopAction == .saveAudioOnly else { return base }
@@ -56,7 +56,7 @@ struct GeneralPane: View {
 
             SettingsSection("Files you add") {
                 SettingRow("When a file was already transcribed",
-                           description: "Parola recognises a file by its contents, so a renamed copy counts as the same recording. In a batch, “Ask me” skips the file.") {
+                           description: "Parola recognizes a file by its contents, so a renamed copy counts as the same recording. In a batch, “Ask me” skips the file.") {
                     Picker("", selection: $settings.duplicateImportPolicy) {
                         ForEach(DuplicateImportPolicy.allCases) { policy in
                             Text(policy.label).tag(policy)

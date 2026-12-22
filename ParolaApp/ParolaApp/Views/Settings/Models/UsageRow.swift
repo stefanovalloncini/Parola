@@ -16,12 +16,10 @@ struct UsageRow: View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .foregroundStyle(DS.Color.secondaryText)
+                .frame(width: 20)
             Text(label)
                 .font(DS.Font.bodyStrong)
                 .foregroundStyle(DS.Color.secondaryText)
-            Text(value)
-                .font(DS.Font.body.monospacedDigit())
-                .foregroundStyle(.primary)
             Spacer()
             if let delete {
                 if delete.isDeleting {
@@ -36,6 +34,9 @@ struct UsageRow: View {
                     .accessibilityLabel(Text(delete.help))
                 }
             }
+            Text(value)
+                .font(DS.Font.body.monospacedDigit())
+                .foregroundStyle(.primary)
         }
     }
 }

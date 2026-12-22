@@ -29,7 +29,7 @@ enum IntentActionError: LocalizedError, Equatable {
         case .libraryEmpty:
             return "There's nothing in your library yet."
         case .cancelled:
-            return "The work was cancelled."
+            return "The work was canceled."
         case .failed(let message):
             return message
         }

@@ -8960,7 +8960,7 @@
         }
       }
     },
-    "Download cancelled": {
+    "Download canceled": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -10663,7 +10663,7 @@
       }
     },
     "Queue.Section.Cancelled": {
-      "comment": "The Queue page group of files that were stopped; a job's own status keeps the plain \"Cancelled\".",
+      "comment": "The Queue page group of files that were stopped; a job's own status keeps the plain \"Canceled\".",
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -10675,7 +10675,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelled"
+            "value": "Canceled"
           }
         },
         "es": {
@@ -11357,31 +11357,31 @@
         }
       }
     },
-    "Speaker detection:": {
+    "Speaker detection": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sprechererkennung:"
+            "value": "Sprechererkennung"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detección de hablantes:"
+            "value": "Detección de hablantes"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Détection des intervenants :"
+            "value": "Détection des intervenants"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Identificazione degli speaker:"
+            "value": "Identificazione degli speaker"
           }
         }
       }
@@ -13124,7 +13124,7 @@
         }
       }
     },
-    "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. A call in a browser records that browser, or all of your Mac's audio if the browser hasn't played anything yet.": {
+    "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays sound through a separate background program, which the recording could miss. A call in a browser records that browser, or all of your Mac's audio if the browser hasn't played anything yet.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -13153,7 +13153,7 @@
         }
       }
     },
-    "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. Calls in a browser always record all of your Mac's audio.": {
+    "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays sound through a separate background program, which the recording could miss. Calls in a browser always record all of your Mac's audio.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -16293,7 +16293,7 @@
         }
       }
     },
-    "A person carries a colour and a name across every transcript they speak in. Renaming or merging rewrites the name in the transcripts that point at them.": {
+    "A person carries a color and a name across every transcript they speak in. Renaming or merging rewrites the name in the transcripts that point at them.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -17396,35 +17396,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Azioni:"
-          }
-        }
-      }
-    },
-    "Activation key": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aktivierungstaste"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tecla de activación"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touche d'activation"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tasto di attivazione"
           }
         }
       }
@@ -19912,31 +19883,31 @@
         }
       }
     },
-    "Arms the activation key so you can dictate into any app. A mic icon in the menu bar also starts and stops it.": {
+    "Turns on the dictation shortcut so you can dictate into any app. A mic icon in the menu bar also starts and stops it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schaltet die Aktivierungstaste scharf, um in jede App zu diktieren. Auch ein Mikrofonsymbol in der Menüleiste startet und stoppt das Diktat."
+            "value": "Schaltet den Kurzbefehl für Diktat ein, damit du in jede App diktieren kannst. Auch ein Mikrofonsymbol in der Menüleiste startet und stoppt das Diktat."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prepara la tecla de activación para dictar en cualquier app. El icono del micrófono en la barra de menús también inicia y detiene el dictado."
+            "value": "Activa el atajo de dictado para que puedas dictar en cualquier app. El icono del micrófono en la barra de menús también inicia y detiene el dictado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active la touche d'activation pour dicter dans n'importe quelle app. Une icône de micro dans la barre des menus démarre et arrête aussi la dictée."
+            "value": "Active le raccourci de dictée pour que vous puissiez dicter dans n'importe quelle app. Une icône de micro dans la barre des menus démarre et arrête aussi la dictée."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attiva il tasto di scelta rapida per dettare in qualsiasi app. Anche l'icona del microfono nella barra dei menu avvia e ferma la dettatura."
+            "value": "Attiva la scorciatoia per la dettatura, così puoi dettare in qualsiasi app. Anche l'icona del microfono nella barra dei menu avvia e ferma la dettatura."
           }
         }
       }
@@ -23150,31 +23121,31 @@
         }
       }
     },
-    "Free space:": {
+    "Free space": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freier Speicher:"
+            "value": "Freier Speicher"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Espacio libre:"
+            "value": "Espacio libre"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Espace libre :"
+            "value": "Espace libre"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spazio libero:"
+            "value": "Spazio libero"
           }
         }
       }
@@ -25113,7 +25084,7 @@
         }
       }
     },
-    "Cancelled": {
+    "Canceled": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -25142,7 +25113,7 @@
         }
       }
     },
-    "Cancelling…": {
+    "Canceling…": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -25154,7 +25125,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelling…"
+            "value": "Canceling…"
           }
         },
         "es": {
@@ -31459,7 +31430,7 @@
         }
       }
     },
-    "Dictation cancelled": {
+    "Dictation canceled": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -33387,7 +33358,7 @@
         }
       }
     },
-    "Every Settings pane returns to its defaults. This also deletes your watched folders, rules, snippets, export presets, Send To destinations, per-app dictation settings, and AI services with their API keys. Library entries, models, custom prompts, and the Supertonic licence acknowledgement are kept.": {
+    "Every Settings pane returns to its defaults. This also deletes your watched folders, rules, snippets, export presets, Send To destinations, per-app dictation settings, and AI services with their API keys. Library entries, models, custom prompts, and the Supertonic license acknowledgement are kept.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -41126,7 +41097,7 @@
         }
       }
     },
-    "Lets Parola type dictated text into other apps. The near-field indicator also uses it to find your text field.": {
+    "Lets Parola type dictated text into other apps. The Near field indicator also needs it to find the field you're typing in.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -41309,35 +41280,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cartella della libreria"
-          }
-        }
-      }
-    },
-    "Library:": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mediathek:"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Biblioteca:"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bibliothèque :"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Libreria:"
           }
         }
       }
@@ -43597,31 +43539,31 @@
         }
       }
     },
-    "Models folder:": {
+    "Models folder": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modellordner:"
+            "value": "Modellordner"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carpeta de modelos:"
+            "value": "Carpeta de modelos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dossier des modèles :"
+            "value": "Dossier des modèles"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cartella dei modelli:"
+            "value": "Cartella dei modelli"
           }
         }
       }
@@ -43680,35 +43622,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pannello modelli — vedi Unit 5b"
-          }
-        }
-      }
-    },
-    "Models:": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modelle:"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modelos:"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modèles :"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modelli:"
           }
         }
       }
@@ -50191,7 +50104,7 @@
         }
       }
     },
-    "Parola recognises a file by its contents, so a renamed copy counts as the same recording. In a batch, “Ask me” skips the file.": {
+    "Parola recognizes a file by its contents, so a renamed copy counts as the same recording. In a batch, “Ask me” skips the file.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -63977,7 +63890,7 @@
         }
       }
     },
-    "The send was cancelled.": {
+    "The send was canceled.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -65947,7 +65860,7 @@
         }
       }
     },
-    "The trim was cancelled. The recording is as it was.": {
+    "The trim was canceled. The recording is as it was.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -68395,36 +68308,7 @@
         }
       }
     },
-    "The speaker labelling model isn't available.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Modell zur Sprechererkennung ist nicht verfügbar."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El modelo para identificar hablantes no está disponible."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le modèle de détection des intervenants n'est pas disponible."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il modello per distinguere gli speaker non è disponibile."
-          }
-        }
-      }
-    },
-    "The speakers you name, the colour each one wears, and where they show up.": {
+    "The speakers you name, the color each one wears, and where they show up.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -71747,35 +71631,6 @@
         }
       }
     },
-    "Transcript appears as you speak. Off records the whole take first, then transcribes.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Transkript erscheint beim Sprechen. Wenn aus, wird erst die ganze Aufnahme gemacht und dann transkribiert."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La transcripción aparece mientras hablas. Si está desactivado, primero graba todo y luego transcribe."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La transcription s'affiche pendant que vous parlez. Sinon, l'enregistrement complet est fait d'abord, puis transcrit."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La trascrizione appare mentre parli. Se disattivato, registra tutto e poi trascrive."
-          }
-        }
-      }
-    },
     "Transcript appears here as it comes in": {
       "extractionState": "manual",
       "localizations": {
@@ -74430,31 +74285,31 @@
         }
       }
     },
-    "Use a fixed-width font for timestamps in the transcript.": {
+    "Shows timestamps in the transcript in a fixed-width font.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für Zeitstempel im Transkript eine Schrift mit fester Breite verwenden."
+            "value": "Zeigt die Zeitstempel im Transkript in einer Schrift mit fester Breite."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa un tipo de letra de ancho fijo para las marcas de tiempo de la transcripción."
+            "value": "Muestra las marcas de tiempo de la transcripción con un tipo de letra de ancho fijo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utiliser une police à chasse fixe pour l'horodatage de la transcription."
+            "value": "Affiche l'horodatage de la transcription dans une police à chasse fixe."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa un font a larghezza fissa per i timestamp nella trascrizione."
+            "value": "Mostra i timestamp della trascrizione in un font a larghezza fissa."
           }
         }
       }
@@ -80297,7 +80152,7 @@
         }
       }
     },
-    "The download was cancelled.": {
+    "The download was canceled.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -80500,7 +80355,7 @@
         }
       }
     },
-    "Supertonic is released under the BigScience OpenRAIL-M licence. You can use the voice for free, within these limits:": {
+    "Supertonic is released under the BigScience OpenRAIL-M license. You can use the voice for free, within these limits:": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -80757,35 +80612,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Libererà %@ sul disco. Potrai scaricare di nuovo la voce quando vuoi."
-          }
-        }
-      }
-    },
-    "Voices on disk:": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stimmen auf der Festplatte:"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voces en el disco:"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voix sur le disque :"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voci su disco:"
           }
         }
       }
@@ -86675,31 +86501,31 @@
         }
       }
     },
-    "On Whisper models the transcript appears as you speak. On Parakeet the words show as you speak and the full transcript comes when you stop. Other engines record the take first. Off always records first, then transcribes.": {
+    "On Whisper models the transcript appears as you speak. On Parakeet the words show as you speak and the full transcript comes when you stop. With other engines the transcript comes when you stop. Off always records first, then transcribes.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mit Whisper-Modellen erscheint das Transkript beim Sprechen. Mit Parakeet erscheinen die Wörter beim Sprechen, das vollständige Transkript folgt nach dem Stoppen. Andere Engines nehmen zuerst auf. Wenn aus, wird immer zuerst aufgenommen und dann transkribiert."
+            "value": "Mit Whisper-Modellen erscheint das Transkript beim Sprechen. Mit Parakeet erscheinen die Wörter beim Sprechen, das vollständige Transkript folgt nach dem Stoppen. Mit anderen Engines folgt das Transkript nach dem Stoppen. Wenn aus, wird immer zuerst aufgenommen und dann transkribiert."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con los modelos Whisper, la transcripción aparece mientras hablas. Con Parakeet, las palabras aparecen mientras hablas y la transcripción completa llega cuando detengas la grabación. Los demás motores graban primero. Si está desactivado, siempre graba primero y luego transcribe."
+            "value": "Con los modelos Whisper, la transcripción aparece mientras hablas. Con Parakeet, las palabras aparecen mientras hablas y la transcripción completa llega cuando detengas la grabación. Con los demás motores, la transcripción llega cuando detienes la grabación. Si está desactivado, siempre graba primero y luego transcribe."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avec les modèles Whisper, la transcription s'affiche pendant que vous parlez. Avec Parakeet, les mots s'affichent pendant que vous parlez et la transcription complète arrive à l'arrêt. Les autres moteurs enregistrent d'abord. Si l'option est désactivée, Parola enregistre toujours d'abord, puis transcrit."
+            "value": "Avec les modèles Whisper, la transcription s'affiche pendant que vous parlez. Avec Parakeet, les mots s'affichent pendant que vous parlez et la transcription complète arrive à l'arrêt. Avec les autres moteurs, la transcription arrive à l'arrêt. Si l'option est désactivée, Parola enregistre toujours d'abord, puis transcrit."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con i modelli Whisper la trascrizione compare mentre parli. Con Parakeet le parole compaiono mentre parli e la trascrizione completa arriva quando ti fermi. Gli altri motori registrano prima la ripresa. Se disattivato, registra sempre prima e poi trascrive."
+            "value": "Con i modelli Whisper la trascrizione compare mentre parli. Con Parakeet le parole compaiono mentre parli e la trascrizione completa arriva quando ti fermi. Con gli altri motori la trascrizione arriva quando ti fermi. Se disattivato, registra sempre prima e poi trascrive."
           }
         }
       }
@@ -98185,7 +98011,7 @@
         }
       }
     },
-    "One file per speaker, transcribed into one conversation. Each line is labelled with its file's speaker.": {
+    "One file per speaker, transcribed into one conversation. Each line is labeled with its file's speaker.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -100186,7 +100012,7 @@
         }
       }
     },
-    "Show when each paragraph and segment starts." : {
+    "Shows when each paragraph and segment starts." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -100215,7 +100041,7 @@
         }
       }
     },
-    "Add milliseconds to the transcript's timestamps." : {
+    "Adds milliseconds to the transcript's timestamps." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -100239,7 +100065,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aggiungi i millisecondi ai timestamp della trascrizione."
+            "value" : "Aggiunge i millisecondi ai timestamp della trascrizione."
           }
         }
       }
@@ -108960,6 +108786,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Link che avviano una registrazione"
+          }
+        }
+      }
+    },
+    "Calls": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llamadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appels"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiamate"
+          }
+        }
+      }
+    },
+    "Settings.Section.Recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazione"
           }
         }
       }

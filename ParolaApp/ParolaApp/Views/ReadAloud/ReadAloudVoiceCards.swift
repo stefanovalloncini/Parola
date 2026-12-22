@@ -266,7 +266,7 @@ private struct NeuralVoiceCard: View {
         guard !isDownloading, let failure = board.failures[pack.id] else { return nil }
         switch failure {
         case .cancelled:
-            return String(localized: "The download was cancelled.")
+            return String(localized: "The download was canceled.")
         case .failed:
             return String(localized: "The download didn't finish. Check the connection and try again.")
         case .notEnoughSpace(let needed):

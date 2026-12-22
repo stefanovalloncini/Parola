@@ -476,7 +476,7 @@ final class DictationController {
             }
             return
         }
-        speak(String(localized: "Dictation cancelled"), .medium)
+        speak(String(localized: "Dictation canceled"), .medium)
     }
 
     /// The first press's model download, which the coordinator still counts as a start: the press is dropped with it.
@@ -486,7 +486,7 @@ final class DictationController {
         stopWatchingEscape()
         hideHUD()
         if let coord = coordinator { Task { await coord.cancelListening() } }
-        speak(String(localized: "Download cancelled"), .medium)
+        speak(String(localized: "Download canceled"), .medium)
     }
 
     /// The press is dropped and its recorder let go; the warm goes on loading for the next press.
@@ -495,7 +495,7 @@ final class DictationController {
         stopWatchingEscape()
         hideHUD()
         if let coord = coordinator { Task { await coord.cancelListening() } }
-        speak(String(localized: "Dictation cancelled"), .medium)
+        speak(String(localized: "Dictation canceled"), .medium)
     }
 
     /// News the coordinator rests on that needs no action: shown and gone without the failure sound.

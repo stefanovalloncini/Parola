@@ -274,7 +274,7 @@ struct AppJobFollower: Sendable {
         case .failed:
             output.line("✘ \(name): \(report.error ?? "failed")")
         case .cancelled:
-            output.line("⨯ \(name): cancelled")
+            output.line("⨯ \(name): canceled")
         default:
             break
         }

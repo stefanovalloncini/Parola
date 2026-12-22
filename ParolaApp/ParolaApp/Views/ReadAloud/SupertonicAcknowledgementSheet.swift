@@ -8,7 +8,7 @@ struct SupertonicAcknowledgementSheet: View {
     var body: some View {
         SheetFrame(title: "Before you download this voice", onClose: onCancel) {
             VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                Text("Supertonic is released under the BigScience OpenRAIL-M licence. You can use the voice for free, within these limits:")
+                Text("Supertonic is released under the BigScience OpenRAIL-M license. You can use the voice for free, within these limits:")
                     .font(DS.Font.body)
                     .foregroundStyle(DS.Color.primaryText)
                     .fixedSize(horizontal: false, vertical: true)

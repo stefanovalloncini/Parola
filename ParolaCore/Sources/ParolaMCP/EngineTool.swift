@@ -167,7 +167,7 @@ public enum EngineTool: String, CaseIterable, Sendable {
             return MCPTool(
                 name: rawValue,
                 annotations: annotations,
-                description: "Transcribe an audio file and summarise it with the on-device LLM: a short summary, then its chapters with their start times. Long recordings are summarised part by part.",
+                description: "Transcribe an audio file and summarize it with the on-device LLM: a short summary, then its chapters with their start times. Long recordings are summarised part by part.",
                 inputSchema: AnyEncodable([
                     "type": "object",
                     "properties": [

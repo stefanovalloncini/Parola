@@ -35,7 +35,7 @@ enum BatchJobStatus {
             guard progress >= 0.01 else { return String(localized: "Transcribing…") }
             return String(localized: "Transcribing · \(AppFormat.percent(progress))")
         case .cancelled:
-            return String(localized: "Cancelled")
+            return String(localized: "Canceled")
         case .failed:
             guard let error, !error.isEmpty else { return String(localized: "Failed") }
             return AppModel.errorDetail(from: FailureText.reason(error))

@@ -56,7 +56,7 @@ struct Transcribe: AsyncParsableCommand {
     @Option(name: .long, help: "Hint for the diarizer: number of speakers in the audio. Omit to auto-detect.")
     var speakers: Int?
 
-    @Flag(name: .long, help: "Treat the files as one conversation with one file per speaker, 2 to 8 files that start at the same moment. Each file is transcribed on its own and every line is labelled with its file's speaker; a voice that leaks into another microphone is written once. --save keeps a mix of all the files as the bundle's audio.")
+    @Flag(name: .long, help: "Treat the files as one conversation with one file per speaker, 2 to 8 files that start at the same moment. Each file is transcribed on its own and every line is labeled with its file's speaker; a voice that leaks into another microphone is written once. --save keeps a mix of all the files as the bundle's audio.")
     var tracks: Bool = false
 
     @Option(name: .long, help: "With --tracks, a file's speaker, once per file in the order the files are given. Defaults to each file's name without the extension.")
@@ -511,7 +511,7 @@ struct Transcribe: AsyncParsableCommand {
             case .failed(let id, let reason, _):
                 if let job = jobByID[id] { stderr("✘ \(job.url.lastPathComponent): \(reason)") }
             case .cancelled(let id):
-                if let job = jobByID[id] { stderr("⨯ \(job.url.lastPathComponent): cancelled") }
+                if let job = jobByID[id] { stderr("⨯ \(job.url.lastPathComponent): canceled") }
             case .progress, .stage:
                 break
             case .finished:

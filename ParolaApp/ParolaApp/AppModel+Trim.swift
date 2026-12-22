@@ -117,7 +117,7 @@ extension AppModel {
             String(localized: "The original recording is no longer in Recently Deleted.", bundle: bundle)
         case nil:
             error is CancellationError
-                ? String(localized: "The trim was cancelled. The recording is as it was.", bundle: bundle)
+                ? String(localized: "The trim was canceled. The recording is as it was.", bundle: bundle)
                 : String(localized: "The recording wasn't trimmed. \(FailureText.message(for: error))", bundle: bundle)
         }
     }

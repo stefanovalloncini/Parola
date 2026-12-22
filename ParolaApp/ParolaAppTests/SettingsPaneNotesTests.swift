@@ -157,7 +157,7 @@ struct SettingsPaneNotesTests {
         await model.awaitModelListRefresh()
         model.modelActionError = "Couldn't delete the model: the folder is locked."
         let found = elements(ModelsSettingsPane(), model: model, height: 2400)
-        expectUnder("Couldn't delete the model", row: "Models folder:", in: found)
+        expectUnder("Couldn't delete the model", row: "Models folder", in: found)
         #expect(leaf("Models.Button.DismissError", in: found) != nil)
     }
 

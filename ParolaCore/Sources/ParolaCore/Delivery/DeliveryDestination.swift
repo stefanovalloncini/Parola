@@ -146,7 +146,7 @@ public enum NetworkFailure: String, Sendable, Equatable {
         case .cannotConnect: return "The server refused the connection."
         case .hostNotFound: return "The address couldn't be found."
         case .tlsFailed: return "The server's certificate isn't trusted."
-        case .cancelled: return "The send was cancelled."
+        case .cancelled: return "The send was canceled."
         case .other: return "The connection failed."
         }
     }
