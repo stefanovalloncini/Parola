@@ -60,7 +60,7 @@ struct ReadAloudVoiceSheet: View {
 
     private var footerBody: some View {
         HStack(spacing: DS.Spacing.small) {
-            Button("Get more voices…") { model.openMoreVoices() }
+            Button("Get More Voices…") { model.openMoreVoices() }
                 .sheetSecondaryAction()
                 .axLeaf("Button.MoreVoices")
             Spacer(minLength: 0)

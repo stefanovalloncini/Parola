@@ -206,7 +206,7 @@ struct ReadAloudVoicesTests {
             ("Use the built-in voice for now", "Usa la voce integrata per ora"),
             ("Couldn't continue with %@.", "Impossibile continuare con %@."),
             ("Choose Voice…", "Scegli la voce…"),
-            ("Get more voices…", "Scarica altre voci…"),
+            ("Get More Voices…", "Scarica altre voci…"),
             ("Automatic (best installed)", "Automatica (la migliore installata)"),
             ("Read Aloud", "Leggi ad alta voce"),
             ("The voice Parola reads with, one for each language.", "La voce con cui Parola legge, una per ogni lingua."),

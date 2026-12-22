@@ -127,7 +127,7 @@ struct ReadAloudPane: View {
             Text("Voices")
         } footer: {
             HStack {
-                Button("Get more voices…") { model.openMoreVoices() }
+                Button("Get More Voices…") { model.openMoreVoices() }
                     .axLeaf("ReadAloud.Button.MoreVoices")
                 Spacer(minLength: 0)
             }
