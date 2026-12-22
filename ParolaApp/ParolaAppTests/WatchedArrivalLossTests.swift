@@ -488,6 +488,30 @@ extension TranscriberMockSuites {
             model.fileTranscribeTask = nil
         }
 
+        @Test("a file whose run ends the helper goes behind the others, and a second run in a row to end it stops the line with both in it")
+        func helperStopKeepsTheLine() async throws {
+            let folder = try makeFolder("helper-stop")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let model = makeModel(library: makeTempLibraryURL("loss-helper-stop"), defaults: temporaryDefaults())
+            let handedBack = HandedBack()
+            model.offerWatchedFileAgain = { handedBack.urls.append($0) }
+            let first = WatchedArrival(url: folder.appendingPathComponent("first.wav"))
+            let second = WatchedArrival(url: folder.appendingPathComponent("second.wav"))
+            model.fileTranscribeTask = Task {}
+            model.watchedArrivals = [first, second]
+
+            model.failArrival(first, error: EngineHelperError.transcriptionStopped)
+            #expect(model.watchedArrivals.map(\.id) == [second.id, first.id])
+            #expect(model.watchedLanePausedAt == nil)
+
+            model.failArrival(second, error: EngineHelperError.transcriptionStopped)
+            #expect(model.watchedArrivals.map(\.id) == [second.id, first.id])
+            #expect(model.watchedLanePausedAt != nil)
+            #expect(handedBack.urls.isEmpty)
+            model.watchedArrivals = []
+            model.fileTranscribeTask = nil
+        }
+
         @Test("which failures wait for the folder: a stalled read and a missing file, not a file that won't decode")
         func whatWaitsForTheFolder() {
             let url = URL(fileURLWithPath: "/Volumes/Share/memo.wav")

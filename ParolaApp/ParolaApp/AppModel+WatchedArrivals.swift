@@ -74,6 +74,8 @@ struct WatchedArrival: Codable, Equatable, Identifiable, Sendable {
     /// The watched folder it came from; nil when that isn't known, and the file's own folder stands in.
     var folderID: UUID?
     var folderPath: String?
+    /// The files that landed since its run ended with the helper process; nil when none of its runs did.
+    var landingsSinceHelperStop: Int?
 
     var folderURL: URL {
         folderPath.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? url.deletingLastPathComponent()
@@ -630,7 +632,10 @@ extension AppModel {
         ringsWhenDry: Bool, install: Int? = nil
     ) {
         guard let index = watchedArrivals.firstIndex(where: { $0.id == arrival.id }) else { return }
-        watchedArrivals[index].isLanding = true
+        var line = watchedArrivals
+        line[index].isLanding = true
+        for waiting in line.indices { line[waiting].landingsSinceHelperStop? += 1 }
+        watchedArrivals = line
         Task { [weak self] in
             do {
                 let landed = try await saving.value
@@ -670,6 +675,7 @@ extension AppModel {
             waitForFolder(arrival)
             return
         }
+        if error is EngineHelperError, keepsPlaceAfterHelperStop(arrival, error: error, announces: announces) { return }
         if backgroundArrivalID == arrival.id || announces {
             if backgroundArrivalID == arrival.id {
                 watchedLaneTask = nil
@@ -722,6 +728,36 @@ extension AppModel {
         ParolaLog.info(.library, "a watched-folder file couldn't be read and waits for its folder")
         unreachableArrivalIDs.insert(arrival.id)
         pumpWatchedLane()
+    }
+
+    /// The file or the model may have ended the helper, so the file runs again after the others. A second run in a row to end
+    /// it stops the lane with every file waiting. False when files landed between two such runs of this one: the fault is its own.
+    private func keepsPlaceAfterHelperStop(_ arrival: WatchedArrival, error: any Error, announces: Bool) -> Bool {
+        var line = watchedArrivals
+        guard let index = line.firstIndex(where: { $0.id == arrival.id }) else { return false }
+        if line.contains(where: { $0.landingsSinceHelperStop == 0 }) {
+            for waiting in line.indices where line[waiting].landingsSinceHelperStop == 0 { line[waiting].landingsSinceHelperStop = nil }
+            watchedArrivals = line
+            pauseWatchedLane(at: arrival, error: error, announces: announces)
+            return true
+        }
+        guard line[index].landingsSinceHelperStop == nil else { return false }
+        line[index].landingsSinceHelperStop = 0
+        line.append(line.remove(at: index))
+        watchedArrivals = line
+        if backgroundArrivalID == arrival.id {
+            watchedLaneTask = nil
+            backgroundArrivalID = nil
+            runningArrivalNotice = nil
+        }
+        if visibleArrivalID == arrival.id {
+            visibleArrivalID = nil
+            // Its error pane offers a Retry, which would run a second copy beside the one in the line.
+            if !announces { phase = transcript == nil ? .idle : .ready }
+        }
+        ParolaLog.notice(.library, "the helper process ended during a watched-folder file; it runs again after the others")
+        pumpWatchedLane()
+        return true
     }
 
     /// The file keeps its place; the next foreground run that ends, a model install or Retry starts the lane again.
