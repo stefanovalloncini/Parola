@@ -155,6 +155,7 @@
 - Fixed a way that recording an app could hang when the output device changes its sample rate mid-recording.
 - An app recording no longer plays at the wrong speed when the output device changes its sample rate just as the recording starts or reconnects.
 - Sound that plays only in the right channel is recorded. Before, a Mac audio or app recording kept the left channel alone, and such sound came out as silence.
+- An MCP client or a program on the automation bridge could read, change or permanently delete a `.parola` document outside the library by putting a path in an entry id. Such an id is refused.
 
 ## 1.0.0 — 2026-12-05
 

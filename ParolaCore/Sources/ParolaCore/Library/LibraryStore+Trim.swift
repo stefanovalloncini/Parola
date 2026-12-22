@@ -44,10 +44,6 @@ extension LibraryStore {
     /// The library's folder for a trim's scratch, named so no scan or launch salvage takes what is in it for an entry.
     public nonisolated static let trimFolderName = ".trim"
 
-    private nonisolated func bundle(_ id: LibraryEntry.ID) -> URL {
-        libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
-    }
-
     /// Cuts `ranges` out of the entry's recording, in seconds of the recording as it is. A range that reaches the
     /// entry's end runs to the end of the file. The entry as it was becomes its own copy in Recently Deleted before the
     /// entry changes, and the audio and everything timed by it change together in one rename. A recording with a picture
@@ -78,7 +74,7 @@ extension LibraryStore {
         keepAwake: KeepAwake,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> TrimOutcome {
-        let live = bundle(id)
+        let live = try bundle(id)
         let read = try await readForTrim(id, stop: stop, progress: progress)
         let source = read.source
         let length = read.manifest.durationSeconds ?? read.transcript.durationSeconds ?? source.seconds
@@ -154,7 +150,7 @@ extension LibraryStore {
     private func readForTrim(
         _ id: LibraryEntry.ID, stop: AudioTrim.Stop, progress: @escaping @Sendable (Double) -> Void
     ) async throws -> TrimReading {
-        let live = bundle(id)
+        let live = try bundle(id)
         guard FileManager.default.fileExists(atPath: live.path) else { throw LibraryError.notFound(id) }
         let manifest = try makeEntry(bundleURL: live).manifest
         guard manifest.deletedAt == nil else { throw TrimRefusal.inRecentlyDeleted }
@@ -225,7 +221,7 @@ extension LibraryStore {
         swapped: inout Bool
     ) throws -> CommittedTrim {
         let fm = FileManager.default
-        let live = bundle(id)
+        let live = try bundle(id)
         guard fm.fileExists(atPath: live.path) else { throw LibraryError.notFound(id) }
         let manifest = try makeEntry(bundleURL: live).manifest
         guard manifest.deletedAt == nil else { throw TrimRefusal.inRecentlyDeleted }
@@ -325,8 +321,8 @@ extension LibraryStore {
     public func restoreReplacedContent(
         of id: LibraryEntry.ID, from copyID: LibraryEntry.ID, at now: Date = Date()
     ) async throws -> RestoreOutcome {
-        let live = bundle(id)
-        let copy = bundle(copyID)
+        let live = try bundle(id)
+        let copy = try bundle(copyID)
         guard FileManager.default.fileExists(atPath: live.path) else { throw LibraryError.notFound(id) }
         guard copyID != id else { throw TrimRefusal.originalGone }
         guard Self.volumeSupport(at: libraryURL).swap else { throw TrimRefusal.volumeCannotSwap }
@@ -372,8 +368,8 @@ extension LibraryStore {
         _ id: LibraryEntry.ID, copyID: LibraryEntry.ID, scratch: URL, picture: Bool, at now: Date, listed: inout URL?, swapped: inout Bool
     ) throws -> RestoreOutcome {
         let fm = FileManager.default
-        let live = bundle(id)
-        let copy = bundle(copyID)
+        let live = try bundle(id)
+        let copy = try bundle(copyID)
         guard fm.fileExists(atPath: live.path) else { throw LibraryError.notFound(id) }
         let manifest = try makeEntry(bundleURL: live).manifest
         guard manifest.deletedAt == nil else { throw TrimRefusal.inRecentlyDeleted }

@@ -767,11 +767,18 @@ public actor LibraryStore {
         )
     }
 
+    /// Where the entry's bundle is, or would be. An id with a slash could name a bundle outside the library, so it names no entry.
+    nonisolated func bundle(_ id: LibraryEntry.ID) throws -> URL {
+        // By byte, as the file system splits a path: a combining mark after a slash hides that slash from Character.
+        guard !id.utf8.contains(UInt8(ascii: "/")) else { throw LibraryError.notFound(id) }
+        return libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+    }
+
     public func load(_ id: LibraryEntry.ID) async throws -> LoadedEntry {
+        let bundleURL = try bundle(id)
         if let cached = cachedLoaded.value(for: id) {
             return cached
         }
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1145,7 +1152,7 @@ public actor LibraryStore {
         notes: [Int: String]? = nil,
         expectingContent: ContentStamp? = nil
     ) async throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1198,7 +1205,7 @@ public actor LibraryStore {
         reindex: Bool = true,
         _ transform: @Sendable (inout Transcript) -> Void
     ) async throws -> Transcript {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1217,7 +1224,7 @@ public actor LibraryStore {
 
     /// What a person can change in an entry, read from what is stored.
     public func edits(of id: LibraryEntry.ID) async throws -> EntryEdits {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
         return EntryEdits(try await decodedDocument(id: id, at: bundleURL))
     }
@@ -1227,7 +1234,7 @@ public actor LibraryStore {
     public func replaceTranscript(
         of id: LibraryEntry.ID, with transcript: Transcript, ifStill expected: EntryEdits
     ) async throws -> Bool {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
         await beginMutation(of: id)
         defer { endMutation(of: id) }
@@ -1283,7 +1290,7 @@ public actor LibraryStore {
     public func replaceTranscriptKeepingPrevious(
         _ transcript: Transcript, for id: LibraryEntry.ID, transcribedAt: Date = Date()
     ) async throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
         await beginMutation(of: id)
         defer { endMutation(of: id) }
@@ -1315,7 +1322,7 @@ public actor LibraryStore {
 
     /// The transcript the last Transcribe Again replaced, as it is kept; nil when none is.
     public func previousTranscript(of id: LibraryEntry.ID) async throws -> Transcript? {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
         guard try makeEntry(bundleURL: bundleURL).manifest.previousTranscript != nil else { return nil }
         return try await offActorThrowingIO { try PreviousTranscriptFile.read(in: bundleURL) }
@@ -1325,7 +1332,7 @@ public actor LibraryStore {
     /// keeping it. Returns the transcript it took out and when that was made, or nil when none is kept.
     @discardableResult
     public func restorePreviousTranscript(of id: LibraryEntry.ID) async throws -> (replaced: Transcript, transcribedAt: Date)? {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
         await beginMutation(of: id)
         defer { endMutation(of: id) }
@@ -1348,7 +1355,7 @@ public actor LibraryStore {
     /// Stops keeping the replaced transcript. Returns it with its stamp, so the choice can be undone, or nil when none is kept.
     @discardableResult
     public func discardPreviousTranscript(of id: LibraryEntry.ID) async throws -> (transcript: Transcript, stamp: PreviousTranscriptStamp)? {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
         await beginMutation(of: id)
         defer { endMutation(of: id) }
@@ -1362,7 +1369,7 @@ public actor LibraryStore {
 
     /// Keeps `transcript` beside the entry again as the one its transcript replaced, as `discardPreviousTranscript` found it.
     public func keepPreviousTranscript(_ transcript: Transcript, stamp: PreviousTranscriptStamp, for id: LibraryEntry.ID) async throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
         await beginMutation(of: id)
         defer { endMutation(of: id) }
@@ -1374,7 +1381,7 @@ public actor LibraryStore {
     /// Re-stamps the engine and language on an entry the user transcribed again. `updateTranscript`
     /// leaves them alone, so without this the rows keep naming the model of the run that was replaced.
     public func setTranscriptionDetails(modelName: String, language: String, for id: LibraryEntry.ID) throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1388,7 +1395,7 @@ public actor LibraryStore {
     /// Replaces a title the app stored, such as a take's, without marking it as one the user typed.
     @discardableResult
     public func replaceStoredTitle(_ title: String, for id: LibraryEntry.ID) async throws -> LibraryEntry {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1406,7 +1413,7 @@ public actor LibraryStore {
 
     /// Changes the category of an entry.
     public func setCategory(_ category: EntryCategory, for id: LibraryEntry.ID) throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1424,8 +1431,7 @@ public actor LibraryStore {
         var changed: [LibraryEntry.ID] = []
         defer { if !changed.isEmpty { announceManifestEdit() } }
         for id in ids {
-            let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
-            guard FileManager.default.fileExists(atPath: bundleURL.path) else { continue }
+            guard let bundleURL = try? bundle(id), FileManager.default.fileExists(atPath: bundleURL.path) else { continue }
             let wrote = try ParolaDocument.updateManifestIfChanged(at: bundleURL) { $0.folderID = folderID }
             guard wrote else { continue }
             changed.append(id)
@@ -1436,7 +1442,7 @@ public actor LibraryStore {
 
     /// Toggles or sets the pinned flag on an entry.
     public func setPinned(_ pinned: Bool, for id: LibraryEntry.ID) throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1449,7 +1455,7 @@ public actor LibraryStore {
     /// Renames an entry's display title by storing it in the manifest's `title` field,
     /// then re-indexes so search matches the new title.
     public func renameEntry(_ id: LibraryEntry.ID, to newName: String) async throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1467,7 +1473,7 @@ public actor LibraryStore {
 
     /// Puts back a title together with how it was set, as undoing a rename needs; a nil title shows the file's name again.
     public func restoreTitle(_ title: String?, source: TitleSource?, for id: LibraryEntry.ID) async throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1520,7 +1526,7 @@ public actor LibraryStore {
     /// Replaces the entry's summary, or clears it when `summary` is nil, and re-indexes: summary text is searchable.
     /// `chapters`, when given, replaces the entry's chapter list in the same write, so the two never disagree on disk.
     public func setSummary(_ summary: Summary?, chapters: [Chapter]? = nil, for id: LibraryEntry.ID) async throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1546,7 +1552,7 @@ public actor LibraryStore {
     /// Returns the entry as it now stands, so a caller can update its row without listing the library.
     @discardableResult
     public func setCardMetadata(aiTitle: String?, shortSummary: String?, for id: LibraryEntry.ID) async throws -> LibraryEntry {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1570,7 +1576,7 @@ public actor LibraryStore {
     /// Appends a delivery receipt to the entry. Receipts are not searchable, so this write skips
     /// the index.
     public func appendDelivery(_ receipt: DeliveryReceipt, for id: LibraryEntry.ID) throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1593,7 +1599,7 @@ public actor LibraryStore {
         for id: LibraryEntry.ID,
         _ transform: @Sendable (inout [String: UUID]) -> Void
     ) throws -> [String: UUID] {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1612,7 +1618,7 @@ public actor LibraryStore {
         for id: LibraryEntry.ID,
         _ transform: @Sendable (inout SpeakerNameSuggestions) -> Void
     ) throws -> SpeakerNameSuggestions {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1630,7 +1636,7 @@ public actor LibraryStore {
     /// Sets a note for a segment within an entry, then re-indexes so notes are searchable.
     /// Pass `nil` or empty to clear it.
     public func setSegmentNote(_ note: String?, segmentID: Int, for id: LibraryEntry.ID) async throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1672,7 +1678,7 @@ public actor LibraryStore {
     private func changeTakeNotes(
         for id: LibraryEntry.ID, reindex: Bool, _ change: (inout [TakeNote]) -> Void
     ) async throws -> LibraryEntry {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1702,7 +1708,7 @@ public actor LibraryStore {
     /// Replaces the entry's flags. An empty list is kept as one, so take markers never come back as flags.
     @discardableResult
     public func setFlags(_ flags: [EntryFlag], for id: LibraryEntry.ID) throws -> LibraryEntry {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1716,7 +1722,7 @@ public actor LibraryStore {
     /// what a new transcript does to favorites that named the old segments.
     @discardableResult
     public func replaceFavoritesWithTakeMarkers(in segments: [TranscriptSegment], for id: LibraryEntry.ID) throws -> LibraryEntry {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1727,7 +1733,7 @@ public actor LibraryStore {
     }
 
     private func updateFavorites(for id: LibraryEntry.ID, _ mutate: (inout Set<Int>) -> Void) throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1756,8 +1762,8 @@ public actor LibraryStore {
     public func setLabels(_ labels: [LibraryEntry.ID: [String]]) throws {
         var failure: (any Error)?
         for (id, names) in labels {
-            let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
             do {
+                let bundleURL = try bundle(id)
                 guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
                 try ParolaDocument.updateManifest(at: bundleURL) { $0.labels = LibraryLabel.distinct(names) }
                 try recacheEntry(at: bundleURL, announcing: false)
@@ -1771,7 +1777,7 @@ public actor LibraryStore {
 
     /// Moves `file` into the entry in place of its audio, under the audio's own name; the rest of the entry stays as it was.
     public func replaceAudio(of id: LibraryEntry.ID, with file: URL) async throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1808,7 +1814,7 @@ public actor LibraryStore {
     /// entry cut short between the two opens without audio either way, and its next load clears what was left.
     @discardableResult
     public func deleteAudio(of id: LibraryEntry.ID, at now: Date = Date()) async throws -> LibraryEntry {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1876,7 +1882,7 @@ public actor LibraryStore {
 
     /// Records the length the entry's media actually measures, for a transcript that stored a wrong one.
     public func setDurationSeconds(_ seconds: Double, for id: LibraryEntry.ID) throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1888,7 +1894,7 @@ public actor LibraryStore {
 
     /// Stamps the entry's `lastOpenedAt` so the library can show when it was last viewed.
     public func markOpened(id: LibraryEntry.ID, at now: Date = Date()) throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1964,7 +1970,7 @@ public actor LibraryStore {
     /// Soft-deletes by stamping `deletedAt`. The bundle stays on disk so it can be restored,
     /// but the entry leaves search and Spotlight immediately.
     public func delete(_ id: LibraryEntry.ID, at now: Date = Date()) async throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1977,7 +1983,7 @@ public actor LibraryStore {
 
     /// Reverses a soft-delete by clearing `deletedAt` and re-indexing the entry.
     public func restore(_ id: LibraryEntry.ID) async throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
@@ -1993,7 +1999,7 @@ public actor LibraryStore {
 
     /// Permanently removes a bundle from disk.
     public func purge(_ id: LibraryEntry.ID) async throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }

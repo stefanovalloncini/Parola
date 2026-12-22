@@ -917,6 +917,28 @@ struct LibraryStoreTests {
         }
     }
 
+    /// A combining mark after the slash makes the two one Character, which a check by Character would miss.
+    @Test("an id that leads to a document outside the library is refused, and the document stays as it was", arguments: ["", "\u{301}"])
+    func idsStayInsideTheLibrary(prefix: String) async throws {
+        let (store, library) = try makeTempLibrary()
+        let name = prefix + "parola-outside-\(UUID().uuidString)"
+        let outside = library.deletingLastPathComponent().appendingPathComponent("\(name).parola", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        try ParolaDocument.write(transcript: makeTranscript(), audioURL: try makeFakeAudio(), to: outside)
+        let manifestURL = outside.appendingPathComponent("manifest.json")
+        let manifest = try Data(contentsOf: manifestURL)
+        let id = "../" + name
+        #expect(FileManager.default.fileExists(atPath: library.path + "/" + id + ".parola"))
+
+        await #expect(throws: LibraryStore.LibraryError.self) { try await store.load(id) }
+        await #expect(throws: LibraryStore.LibraryError.self) { try await store.updateTranscript(makeTranscript(), for: id) }
+        await #expect(throws: LibraryStore.LibraryError.self) { try await store.markOpened(id: id) }
+        await #expect(throws: LibraryStore.LibraryError.self) { try await store.deleteAudio(of: id) }
+        await #expect(throws: LibraryStore.LibraryError.self) { try await store.delete(id) }
+        await #expect(throws: LibraryStore.LibraryError.self) { try await store.purge(id) }
+        #expect(try Data(contentsOf: manifestURL) == manifest)
+    }
+
     @Test("adopt imports an existing .parola bundle without re-transcribing")
     func adoptParolaBundle() async throws {
         let (store, tmp) = try makeTempLibrary()
