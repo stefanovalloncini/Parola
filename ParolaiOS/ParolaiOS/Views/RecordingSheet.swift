@@ -74,7 +74,10 @@ struct RecordingSheet: View {
                 default: waitsForWriter = false
                 }
                 if phase == .idle, !waitsForWriter { dismiss() }
-                if phase != .recording { showingPocketMode = false }
+                switch phase {
+                case .recording, .downloadingModel: break
+                default: showingPocketMode = false
+                }
             }
             .fullScreenCover(isPresented: $showingPocketMode) {
                 PocketModeView(
@@ -121,8 +124,7 @@ struct RecordingSheet: View {
 
     private var isPreparing: Bool {
         switch coordinator.takePhase {
-        case .downloadingModel: true
-        case .recording: coordinator.levelMeter?.firstReadingAt == nil && coordinator.liveSegments.isEmpty && coordinator.livePartialText.isEmpty
+        case .recording, .downloadingModel: coordinator.levelMeter?.firstReadingAt == nil && coordinator.liveSegments.isEmpty && coordinator.livePartialText.isEmpty
         default: false
         }
     }
@@ -171,20 +173,25 @@ struct RecordingSheet: View {
                 Text("Getting ready…")
                     .font(.system(size: 28, weight: .light, design: .rounded))
                     .foregroundStyle(.secondary)
-                if case .downloadingModel(let name, let progress) = coordinator.takePhase {
-                    ProgressView(value: progress)
-                        .tint(DS.Color.accentFill)
-                        .frame(width: 220)
-                    Text("Downloading \(AppModel.modelLabel(name)) · \(progress.formatted(.percent.precision(.fractionLength(0))))")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                downloadProgress
             }
         } else {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 clock
                     .font(.system(size: timerSize, weight: .light, design: .rounded))
             }
+        }
+    }
+
+    @ViewBuilder
+    private var downloadProgress: some View {
+        if case .downloadingModel(let name, let progress) = coordinator.takePhase {
+            ProgressView(value: progress)
+                .tint(DS.Color.accentFill)
+                .frame(width: 220)
+            Text("Downloading \(AppModel.modelLabel(name)) · \(progress.formatted(.percent.precision(.fractionLength(0))))")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -232,6 +239,14 @@ struct RecordingSheet: View {
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, DS.Spacing.large)
                 }
+                if coordinator.modelIsMissing, !isFinishing {
+                    Text("The model couldn’t be downloaded. The recording goes on, and you can transcribe it later.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, DS.Spacing.large)
+                }
+                downloadProgress
             }
         }
     }

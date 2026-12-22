@@ -37,6 +37,8 @@ final class TranscriptionCoordinator {
     private(set) var takeMarkers: [TimeInterval] = []
     private(set) var notes: NotesDraft
     private(set) var captureIsUp = false
+    /// The take's model could not be downloaded, so it records on without words.
+    private(set) var modelIsMissing = false
     private(set) var savedTakes = 0
     @ObservationIgnored private var pausedTotal: Duration = .zero
     @ObservationIgnored private var pausedSince: ContinuousClock.Instant?
@@ -570,6 +572,7 @@ final class TranscriptionCoordinator {
         takeMarkers = []
         endedSeconds = nil
         captureIsUp = false
+        modelIsMissing = false
         liveSegments = []
         liveLineTidier = makeLiveLineTidier()
         livePartialText = ""
@@ -592,6 +595,9 @@ final class TranscriptionCoordinator {
         publishActivity()
 
         streamingTask = Task {
+            await session.whenDownloadFails { [weak self] in
+                Task { @MainActor [weak self] in self?.recordOnWithoutModel(generation) }
+            }
             await endLiveCaptions?()
             guard takeIsStillStarting(generation) else { return }
             guard await requestMicrophonePermission() else {
@@ -669,6 +675,12 @@ final class TranscriptionCoordinator {
         phase = .idle
         endTake(generation, outcome: .discarded)
         return false
+    }
+
+    private func recordOnWithoutModel(_ generation: Int) {
+        guard takeIsLive(generation) else { return }
+        modelIsMissing = true
+        phase = .recording
     }
 
     private func publishActivity(elapsed: Double? = nil) {
@@ -1095,7 +1107,7 @@ final class TranscriptionCoordinator {
                     if case .downloadingModel = self.takePhase { self.phase = resume() }
                     return
                 }
-                guard self.finishingSession == nil else { return }
+                guard self.finishingSession == nil, !self.modelIsMissing else { return }
                 self.phase = .downloadingModel(name: modelName, progress: fraction)
             }
         }
