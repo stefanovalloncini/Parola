@@ -33,6 +33,16 @@ extension AppModel {
         return phrases.count
     }
 
+    /// Adds the phrase, or switches it back on where the list has it turned off; a pasted list leaves those off.
+    func ignorePhrase(_ phrase: String) {
+        guard !phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        addIgnoredPhrases(fromList: phrase)
+        let ignored = IgnoredSegments.normalized(phrase)
+        for index in ignoredSegmentRules.indices where !ignoredSegmentRules[index].enabled {
+            if IgnoredSegments.normalized(ignoredSegmentRules[index].pattern) == ignored { ignoredSegmentRules[index].enabled = true }
+        }
+    }
+
     func saveIgnoredSegmentRules() {
         defaults.writeJSON(ignoredSegmentRules, forKey: "ignoredSegmentRules")
     }

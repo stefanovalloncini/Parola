@@ -56,10 +56,12 @@
 - The clean-up that empties Recently Deleted after 30 days no longer takes a transcript you have just recovered, on the Mac too.
 - Music from another app keeps playing while you dictate with the Parola keyboard. The first dictation used to stop it.
 - Deleting for good from Recently Deleted takes only transcripts that are on screen and still there, not ones just recovered or hidden by a search, and the question says how many.
+- Deleting for good from Recently Deleted takes only transcripts that are on screen and still there, not ones just recovered or hidden by a search, and the question says how many. The clean-up after 30 days leaves a transcript you have just recovered too, on the Mac as well.
 - On iPad, a transcript's page acts only on the transcript it shows. A chat answer that came late, or a transcript that couldn't be opened, left one transcript's title over another, and Delete Audio then erased the wrong recording. The page closes when its transcript is deleted, and a prompt's result opens only on the transcript it was asked for.
 - Transcribe Again keeps its result when a line was starred before it, says so when a change made meanwhile stopped it, and moves line notes to the lines at the same moment. The page shows the new text even if you left it and came back during the run.
-- Closing Chat while it is thinking and opening it again keeps the question and its answer, and renaming a speaker afterwards keeps the chat, the summary and the chapters.
+- Closing Chat while it is thinking and opening it again keeps the question and its answer, and renaming a speaker afterwards keeps the chat, the summary and the chapters. A page filtered by that speaker no longer goes blank.
 - The player shows Play again when a recording ends, or when a call or unplugged headphones stop it.
+- Title order, and search in Recently Deleted, go by the titles shown, and an open transcript follows a new title. The library's filter can be turned off at the largest text sizes, and Ignore This Phrase… switches a phrase back on if the list had it off.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.

@@ -97,7 +97,7 @@ struct TranscriptDetailView: View {
                         TextField("Phrase", text: Binding(get: { ignoringPhrase ?? "" }, set: { ignoringPhrase = $0 }))
                         Button("Cancel", role: .cancel) { ignoringPhrase = nil }
                         Button("Ignore Phrase") {
-                            if let phrase = ignoringPhrase { model.addIgnoredPhrases(fromList: phrase) }
+                            if let phrase = ignoringPhrase { model.ignorePhrase(phrase) }
                             ignoringPhrase = nil
                         }
                     } message: {
