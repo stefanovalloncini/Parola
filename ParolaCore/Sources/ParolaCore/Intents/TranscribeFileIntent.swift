@@ -5,6 +5,9 @@ public struct TranscribeFileIntent: AppIntent {
     public static let title: LocalizedStringResource = "Transcribe File"
     public static let description = IntentDescription("Transcribes an audio or video file in Parola and returns the transcript text. The model, the language and speaker detection follow Parola's settings unless you pick them here.")
     public static let openAppWhenRun: Bool = true
+    #if os(iOS)
+    public static let isDiscoverable: Bool = false
+    #endif
 
     @Parameter(title: "File", supportedTypeIdentifiers: ["public.audiovisual-content"])
     public var file: IntentFile

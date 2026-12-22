@@ -54,6 +54,9 @@ public struct SummarizeLastTranscriptIntent: AppIntent {
     public static let title: LocalizedStringResource = "Summarize Last Transcript"
     public static let description = IntentDescription("Generates a summary for your most recent transcript in Parola.")
     public static let openAppWhenRun: Bool = true
+    #if os(iOS)
+    public static let isDiscoverable: Bool = false
+    #endif
 
     public init() {}
 

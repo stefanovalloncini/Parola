@@ -104,6 +104,9 @@ public struct StartDictationIntent: AppIntent {
     public static let title: LocalizedStringResource = "Start Dictation"
     public static let description = IntentDescription("Starts a push-to-talk dictation session in Parola.")
     public static let openAppWhenRun: Bool = false
+    #if os(iOS)
+    public static let isDiscoverable: Bool = false
+    #endif
 
     public init() {}
 
@@ -119,6 +122,9 @@ public struct StopDictationIntent: AppIntent {
     public static let title: LocalizedStringResource = "Stop Dictation"
     public static let description = IntentDescription("Stops the current dictation session in Parola and inserts the result.")
     public static let openAppWhenRun: Bool = false
+    #if os(iOS)
+    public static let isDiscoverable: Bool = false
+    #endif
 
     public init() {}
 
