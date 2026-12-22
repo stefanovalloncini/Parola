@@ -24,7 +24,7 @@ struct LastTranscriptWidget: Widget {
 
 struct RecordWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "app.parola.widget.record", provider: DesktopWidgetProvider()) { entry in
+        StaticConfiguration(kind: "app.parola.widget.record", provider: DesktopWidgetProvider(rechecksTake: true)) { entry in
             RecordWidgetView(entry: entry)
         }
         .configurationDisplayName("Record")
@@ -93,6 +93,8 @@ struct DesktopWidgetEntry: TimelineEntry {
 }
 
 struct DesktopWidgetProvider: TimelineProvider {
+    var rechecksTake = false
+
     func placeholder(in context: Context) -> DesktopWidgetEntry {
         DesktopWidgetEntry(date: Date(), snapshot: .sample)
     }
@@ -107,7 +109,9 @@ struct DesktopWidgetProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<DesktopWidgetEntry>) -> Void) {
-        let plan = DesktopWidgetTimeline.plan(for: DesktopWidgetStore.read(from: DesktopWidgetStore.containerURL), now: Date())
+        let plan = DesktopWidgetTimeline.plan(
+            for: DesktopWidgetStore.read(from: DesktopWidgetStore.containerURL), now: Date(), rechecksTake: rechecksTake
+        )
         let policy: TimelineReloadPolicy = plan.reloadAt.map { .after($0) } ?? .never
         completion(Timeline(entries: plan.entries.map(DesktopWidgetEntry.init), policy: policy))
     }

@@ -1,4 +1,5 @@
 import Foundation
+import os
 #if os(macOS)
 import Security
 #endif
@@ -27,11 +28,17 @@ public enum DesktopWidgetStore {
         #endif
     }()
 
+    /// The app holds this file's lock from its first write until the process ends, however it ends.
+    static let presenceFileName = "desktop-widgets.running"
+
+    private static let held = OSAllocatedUnfairLock<[String: Int32]>(initialState: [:])
+
     @discardableResult
     public static func write(_ snapshot: DesktopWidgetSnapshot, to directory: URL?) -> Bool {
         guard let directory else { return false }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            holdPresence(in: directory)
             try JSONEncoder().encode(snapshot).write(to: directory.appendingPathComponent(DesktopWidgetSnapshot.fileName), options: .atomic)
             return true
         } catch {
@@ -39,11 +46,40 @@ public enum DesktopWidgetStore {
         }
     }
 
+    /// The take counts only while the app that wrote it is running.
     public static func read(from directory: URL?) -> DesktopWidgetSnapshot? {
         guard let directory,
-              let data = try? Data(contentsOf: directory.appendingPathComponent(DesktopWidgetSnapshot.fileName))
+              let data = try? Data(contentsOf: directory.appendingPathComponent(DesktopWidgetSnapshot.fileName)),
+              var snapshot = try? JSONDecoder().decode(DesktopWidgetSnapshot.self, from: data)
         else { return nil }
-        return try? JSONDecoder().decode(DesktopWidgetSnapshot.self, from: data)
+        if snapshot.take != nil, !isAppRunning(in: directory) { snapshot.take = nil }
+        return snapshot
+    }
+
+    private static func holdPresence(in directory: URL) {
+        let path = directory.appendingPathComponent(presenceFileName).path
+        held.withLock { held in
+            guard held[path] == nil else { return }
+            let file = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
+            guard file >= 0 else { return }
+            // A widget checking at this instant holds it for a moment.
+            for _ in 0..<20 {
+                if flock(file, LOCK_EX | LOCK_NB) == 0 {
+                    held[path] = file
+                    return
+                }
+                usleep(5_000)
+            }
+            close(file)
+        }
+    }
+
+    /// Only a missing file or a free lock says the app is gone; a check that fails any other way leaves the take showing.
+    private static func isAppRunning(in directory: URL) -> Bool {
+        let file = open(directory.appendingPathComponent(presenceFileName).path, O_RDONLY | O_CLOEXEC)
+        guard file >= 0 else { return errno != ENOENT }
+        defer { close(file) }
+        return flock(file, LOCK_SH | LOCK_NB) != 0
     }
 
     #if os(macOS)

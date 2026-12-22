@@ -162,8 +162,13 @@ public enum DesktopWidgetTimeline {
         public let reloadAt: Date?
     }
 
+    /// How often a widget showing a take looks again, since an app that crashed reloads nothing.
+    static let takeRecheck: TimeInterval = 300
+
     /// The snapshot now, then again at midnight with today's figures at zero, and a reload there for the day after.
-    public static func plan(for snapshot: DesktopWidgetSnapshot?, now: Date, calendar: Calendar = .current) -> Plan {
+    public static func plan(
+        for snapshot: DesktopWidgetSnapshot?, now: Date, rechecksTake: Bool = false, calendar: Calendar = .current
+    ) -> Plan {
         guard let snapshot else { return Plan(entries: [Entry(date: now, snapshot: nil)], reloadAt: nil) }
         let current = snapshot.resolved(at: now, calendar: calendar)
         let midnight = current.today.end
@@ -172,7 +177,7 @@ public enum DesktopWidgetTimeline {
                 Entry(date: now, snapshot: current),
                 Entry(date: midnight, snapshot: current.resolved(at: midnight, calendar: calendar)),
             ],
-            reloadAt: midnight
+            reloadAt: rechecksTake && current.take != nil ? min(midnight, now.addingTimeInterval(takeRecheck)) : midnight
         )
     }
 }

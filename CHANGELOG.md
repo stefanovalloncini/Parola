@@ -104,6 +104,7 @@
 
 ### General
 - Desktop widgets: Last Transcript opens your newest transcript, Record starts a recording and shows its clock while it runs, and Today shows the words you dictated and the audio you transcribed today. Settings ▸ General can keep titles out of them.
+- The widgets no longer say Recording after Parola has quit or crashed during a recording.
 - A short tip points out a recent feature the first time you come across it: muting or changing the microphone and labelling markers during a recording, Copy Time, the library's grid and the speaker band. One a day at most, and none on the first day. Settings ▸ General turns tips off or shows them again.
 - The Supertonic voices for Read Aloud need one new download (about 172 MB) after this update.
 

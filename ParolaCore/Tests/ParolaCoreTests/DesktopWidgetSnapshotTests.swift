@@ -139,6 +139,19 @@ struct DesktopWidgetSnapshotTests {
         #expect(DesktopWidgetStore.read(from: nil) == nil)
     }
 
+    @Test("a take left in the file by an app that is gone is not read")
+    func takeOfAGoneApp() throws {
+        let directory = try makeDirectory()
+        let left = DesktopWidgetSnapshot(
+            latest: nil, today: .init(wordsDictated: 1, minutesTranscribed: 1, end: .distantFuture),
+            take: .running(clockStart: Date(timeIntervalSince1970: 2_000)), canRecord: true
+        )
+        try JSONEncoder().encode(left).write(to: directory.appendingPathComponent(DesktopWidgetSnapshot.fileName))
+        #expect(DesktopWidgetStore.read(from: directory)?.take == nil)
+        FileManager.default.createFile(atPath: directory.appendingPathComponent(DesktopWidgetStore.presenceFileName).path, contents: nil)
+        #expect(DesktopWidgetStore.read(from: directory)?.take == nil, "a lock file nobody holds is what a crash leaves")
+    }
+
     @Test("a widget shows the snapshot now and today's figures at zero from midnight, and asks again then")
     func timelineFromASnapshot() {
         let snapshot = DesktopWidgetSnapshot.make(

@@ -163,6 +163,29 @@ struct DesktopWidgetPublisherTests {
         #expect(reloads == 2)
     }
 
+    @Test("a write still under way when the app quits doesn't bring the take back")
+    func lateWriteAfterQuit() async {
+        let written = OSAllocatedUnfairLock<[DesktopWidgetSnapshot]>(initialState: [])
+        let building = OSAllocatedUnfairLock(initialState: false)
+        let release = DispatchSemaphore(value: 0)
+        let taking = snapshot(minutes: 3, take: .running(clockStart: Date(timeIntervalSince1970: 1_000)))
+        let publisher = DesktopWidgetPublisher()
+        publisher.isAvailable = { true }
+        publisher.write = { snapshot in written.withLock { $0.append(snapshot) }; return true }
+        publisher.reload = {}
+        publisher.source = { { building.withLock { $0 = true }; _ = release.wait(timeout: .now() + 10); return taking } }
+        let publish = Task { await publisher.publish() }
+        let started = await waitUntil { building.withLock { $0 } }
+        #expect(started)
+        publisher.source = { { taking } }
+
+        publisher.finishForQuit()
+        release.signal()
+        await publish.value
+
+        #expect(written.withLock { $0.map(\.take) } == [nil])
+    }
+
     @Test("with titles off in Settings the model hands over no title or first line")
     func titlesSwitch() throws {
         let defaults = temporaryDefaults()

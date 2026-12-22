@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 import ParolaCore
 import WidgetKit
 
@@ -20,6 +21,9 @@ final class DesktopWidgetPublisher {
     private var tail: Task<Void, Never>?
     private var deferredReload: Task<Void, Never>?
     private var lastReload: ContinuousClock.Instant?
+    private var isPublishing = false
+    /// True once the quit's own write is done: one still under way off the main actor must not land after it.
+    private let closed = OSAllocatedUnfairLock(initialState: false)
     private(set) var lastWritten: DesktopWidgetSnapshot?
     /// Set once the container turns out to be missing: a build signed to run locally never gets one.
     private(set) var isStopped = false
@@ -77,11 +81,14 @@ final class DesktopWidgetPublisher {
         guard !isStopped, let build = source() else { return }
         let isAvailable = isAvailable
         let write = write
+        let closed = closed
         let last = lastWritten
+        isPublishing = true
+        defer { isPublishing = false }
         let outcome = await Task.detached(priority: .utility) { () -> Outcome in
             guard isAvailable() else { return .unavailable }
             let snapshot = build()
-            guard snapshot != last, write(snapshot) else { return .unchanged }
+            guard snapshot != last, closed.withLock({ $0 ? false : write(snapshot) }) else { return .unchanged }
             return .written(snapshot)
         }.value
         switch outcome {
@@ -123,12 +130,20 @@ final class DesktopWidgetPublisher {
 
     /// A quit can end a take after the last write, or come while a change waits out its delay; either would stay on the widgets until the next launch.
     func finishForQuit() {
-        let waiting = pending != nil && !isStopped
+        let waiting = (pending != nil || isPublishing) && !isStopped
+        let publishing = isPublishing
         pending?.cancel()
         pending = nil
-        guard var snapshot = (waiting ? source()?() : nil) ?? lastWritten else { return }
-        snapshot.take = nil
-        guard snapshot != lastWritten, write(snapshot) else { return }
+        guard var last = (waiting ? source()?() : nil) ?? lastWritten else { return }
+        last.take = nil
+        let snapshot = last
+        let write = write
+        let previous = lastWritten
+        let written = closed.withLock { closed in
+            closed = true
+            return (publishing || snapshot != previous) && write(snapshot)
+        }
+        guard written else { return }
         lastWritten = snapshot
         reloadNow()
     }
