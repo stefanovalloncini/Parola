@@ -196,6 +196,7 @@
 - Scrolling a transcript in Segments no longer lights up every line that passes under the pointer: the line it stops on shows its buttons.
 - The Queue has one name. A watched folder's notice, its options, the search field and the notification at the end still called it "Batch".
 - A file dropped on the window while another is being transcribed says that it starts when that one ends. It used to wait without a word.
+- Near the end of a long file, the progress no longer switches back and forth between the percent and "Finishing…".
 
 ## 1.0.0 — 2026-12-05
 

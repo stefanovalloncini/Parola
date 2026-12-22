@@ -27,7 +27,6 @@ struct TranscribingPane: View {
 
     private static let tailID = "transcribing.tail"
     private static let finishingProgressThreshold = 0.9
-    private static let finishingStallSeconds: Double = 3
     private static let preparingGraceSeconds: Double = 2.5
     private var hasText: Bool { !partial.isEmpty }
     private var awaitingFirstOutput: Bool { !hasText && progress == nil }
@@ -40,6 +39,11 @@ struct TranscribingPane: View {
         guard awaitingFirstOutput else { return false }
         if let stage { return stage == .preparingAudio }
         return heuristic
+    }
+
+    /// A long file takes several seconds for each percent, so a wait means the end only when it outlasts that file's own pace.
+    static func finishingStall(elapsed: TimeInterval, progress: Double) -> TimeInterval {
+        max(3, 4 * elapsed / (progress * 100))
     }
 
     private var recordedTake: AppModel.RecordedTake? {
@@ -108,7 +112,8 @@ struct TranscribingPane: View {
         }
         .task(id: progress) {
             guard let progress, progress >= Self.finishingProgressThreshold, !checks else { return }
-            try? await Task.sleep(for: .seconds(Self.finishingStallSeconds))
+            let elapsed = Date().timeIntervalSince(startDate)
+            try? await Task.sleep(for: .seconds(Self.finishingStall(elapsed: elapsed, progress: progress)))
             guard !Task.isCancelled else { return }
             withAnimation(.easeInOut(duration: 0.3)) { isFinishing = true }
         }

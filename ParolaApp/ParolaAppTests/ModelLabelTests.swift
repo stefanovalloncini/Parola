@@ -88,6 +88,13 @@ struct PreparingStageGateTests {
         #expect(TranscribingPane.showsPreparing(stage: nil, heuristic: heuristic, awaitingFirstOutput: true) == heuristic)
     }
 
+    @Test("a long file's slow percents don't count as finishing")
+    func finishingWaitsLongerOnALongFile() {
+        #expect(TranscribingPane.finishingStall(elapsed: 20, progress: 0.95) == 3)
+        // Three hours of audio at about nine seconds a percent.
+        #expect(TranscribingPane.finishingStall(elapsed: 855, progress: 0.95) == 36)
+    }
+
     @Test("stage reports drive AppModel.fileTranscribeStage")
     func modelTracksStages() {
         let model = AppModel(skipBootstrap: true, defaults: makeIsolatedDefaults(), libraryURL: makeTempLibraryURL("stage"))
