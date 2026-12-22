@@ -22,7 +22,7 @@ extension AppModel {
         SearchTokenInput.split(searchQuery).text
     }
 
-    /// A search that starts on a folder page or a person's page starts with that folder or person as a chip.
+    /// A search that starts on a folder's, a person's or a label's page starts with that folder, person or label as a chip.
     func typeInSearchField(_ typed: String) {
         var chips = SearchTokenInput.split(searchQuery).chips
         let starting = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -53,12 +53,13 @@ extension AppModel {
         features.isEnabled(.youtube) && PastedLink.url(from: text) != nil
     }
 
-    /// The folder or person the Library page is narrowed to, as the tokens that search inside it.
+    /// The folder, person or label the Library page is narrowed to, as the tokens that search inside it.
     func searchContextTokens() -> [LibrarySearchQuery.Token] {
         guard isBrowsingLibrary else { return [] }
         var tokens: [LibrarySearchQuery.Token] = []
         if let folder = folderPage { tokens.append(searchToken(for: folder)) }
         if let id = personFilter, let person = peopleController.person(id: id) { tokens.append(.init(kind: .person, value: person.name)) }
+        if let label = labels.labelFilter { tokens.append(.init(kind: .label, value: label)) }
         return tokens
     }
 
