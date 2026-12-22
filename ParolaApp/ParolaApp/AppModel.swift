@@ -1726,9 +1726,10 @@ final class AppModel {
         return false
     }
 
-    /// The Library page with nothing narrowing it: no category or person filter, and no search results.
+    /// The Library page with nothing narrowing it: no category, folder, person or label filter, and no search results.
     var isBrowsingWholeLibrary: Bool {
-        isBrowsingLibrary && libraryFilter == nil && folderFilter == nil && personFilter == nil && !hasSearchResults
+        isBrowsingLibrary && libraryFilter == nil && folderFilter == nil && personFilter == nil && labels.labelFilter == nil
+            && !hasSearchResults
     }
 
     private var openedFromSearch: Bool {
