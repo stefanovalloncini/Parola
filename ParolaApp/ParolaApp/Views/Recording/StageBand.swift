@@ -93,8 +93,13 @@ struct StageBand: View {
         let restOpacity = Self.restLineOpacity(increasedContrast: contrast == .increased)
         ZStack {
             Canvas { context, size in
+                let ink = DS.Color.primaryText.opacity(restOpacity)
+                let shading = GraphicsContext.Shading.linearGradient(
+                    Gradient(stops: [.init(color: ink, location: 0.92), .init(color: ink.opacity(0), location: 1)]),
+                    startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0)
+                )
                 for lane in Self.lanes(micLane.shown ? 2 : 1, in: size) {
-                    context.fill(Path(CGRect(x: 0, y: lane.midY - 0.5, width: size.width, height: 1)), with: .color(DS.Color.primaryText.opacity(restOpacity)))
+                    context.fill(Path(CGRect(x: 0, y: lane.midY - 0.5, width: size.width, height: 1)), with: shading)
                 }
             }
             .accessibilityHidden(true)

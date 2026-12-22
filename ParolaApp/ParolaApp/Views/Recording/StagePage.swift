@@ -359,17 +359,32 @@ struct StageFacts: View {
         }
         .font(DS.Font.secondary)
         .foregroundStyle(DS.Color.secondaryText)
-        // Hung in the gap above the band, so the line coming and going moves nothing on the Stage.
+        // Hung in the gap above the band, so a line coming and going moves nothing on the Stage.
         .overlay(alignment: .bottom) {
-            StageNoticeLine(take: take)
-                .frame(width: StageLiveText.width)
-                .alignmentGuide(.bottom) { $0[.top] - DS.Spacing.snug }
-                .allowsHitTesting(false)
+            VStack(spacing: DS.Spacing.snug) {
+                if Self.saysMuted(mode: take.mode, source: take.source, muted: model.takeMicMuted) {
+                    Label("Microphone muted", systemImage: "mic.slash")
+                        .symbolVariant(.fill)
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.warningText)
+                        .fontWeight(.medium)
+                        .axLeaf("Stage.Label.Muted")
+                }
+                StageNoticeLine(take: take)
+            }
+            .frame(width: StageLiveText.width)
+            .alignmentGuide(.bottom) { $0[.top] - DS.Spacing.snug }
+            .allowsHitTesting(false)
         }
         .onPreferenceChange(CategoryInToolbarKey.self) { inToolbar in
             if model.takeCategoryInToolbar != inToolbar { model.takeCategoryInToolbar = inToolbar }
         }
         .onDisappear { model.takeCategoryInToolbar = false }
+    }
+
+    /// A meeting's lane already says it, and a paused take says PAUSED instead.
+    nonisolated static func saysMuted(mode: StageMode, source: AppModel.RecordSource, muted: Bool) -> Bool {
+        muted && mode == .live && source == .microphone
     }
 
     /// The category menu and then the mode line give way as the window narrows; once the menu goes, the toolbar takes the category.
@@ -463,7 +478,7 @@ struct StageFacts: View {
                 statusWord("PAUSED", color: DS.Color.warningText)
             case .finishing:
                 TakeLight(take: take)
-                statusWord("REC", color: DS.Color.secondaryText)
+                statusWord("SAVING", color: DS.Color.secondaryText)
             case .failed where take.failedWhile == .starting:
                 // Above "Couldn't start the recording" a take that never ran has nothing to add; the blank keeps the line's height.
                 Text(verbatim: " ")
