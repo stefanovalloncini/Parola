@@ -665,6 +665,7 @@ extension AppModel {
         let hitPosition = searchMatches[id]?.firstHit
         return Task { [weak self] in
             guard let self else { throw CancellationError() }
+            flushTranscriptText()
             await flushPendingTranscriptSave()
             do {
                 let loaded = try await library.load(id)
@@ -674,6 +675,8 @@ extension AppModel {
                 guard loaded.entry.deletedAt == nil else { throw LibraryStore.LibraryError.inTrash(id) }
                 // Opened before the library's list has it, as Spotlight or Shortcuts can at launch: Transcribe Again and the title read the list.
                 if libraryEntry(id: id) == nil { landLibraryEntry(loaded.entry) }
+                // The flush the selection makes comes after the swap below, when words still being typed would land in the new transcript.
+                flushTranscriptText()
                 installStoredTranscript(loaded.document.transcript)
                 closeFind()
                 sourceFileURL = loaded.document.audioURL

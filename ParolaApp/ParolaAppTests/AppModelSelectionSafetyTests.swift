@@ -138,6 +138,35 @@ struct AppModelSelectionSafetyTests {
         #expect(model.pendingTranscriptSaveTask == nil, "nothing of it is on its way to the open entry")
     }
 
+    @MainActor
+    private final class Typing {
+        var words: String?
+        init(_ words: String) { self.words = words }
+    }
+
+    @Test("words still being typed in the editor go to their own entry when another opens")
+    func typedWordsStayWithTheirTranscript() async throws {
+        let model = makeModel()
+        let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        let first = try await store.add(transcript: makeTranscript("first"), audioSource: nil, category: .transcription)
+        let second = try await store.add(transcript: makeTranscript("second"), audioSource: nil, category: .transcription)
+        try await model.openEntry(first.id)
+        let typing = Typing("first, typed on")
+        model.transcriptTextFlush = TranscriptTextFlush(owner: ObjectIdentifier(typing)) { [weak model] in
+            guard let words = typing.words else { return }
+            typing.words = nil
+            model?.editSegment(id: 0, newText: words)
+        }
+
+        try await model.openEntry(second.id)
+
+        #expect(model.transcript?.segments.first?.text == "second")
+        let saved = await poll {
+            (try? await model.library.load(first.id))?.document.transcript.segments.first?.text == "first, typed on"
+        }
+        #expect(saved)
+    }
+
     @Test("batch events paint the batch's phase and leave a take recording on its Stage")
     func batchEventsLeaveTheTake() async {
         let model = makeModel()
