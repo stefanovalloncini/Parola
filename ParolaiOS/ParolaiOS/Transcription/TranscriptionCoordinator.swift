@@ -141,6 +141,7 @@ final class TranscriptionCoordinator {
     }
 
     func reset() {
+        guard !hasTake else { return }
         checkpointTask?.cancel()
         checkpointTask = nil
         if takePhase == .idle, !filePhase.isBusy { filePhase = .idle }
