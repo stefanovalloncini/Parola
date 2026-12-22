@@ -161,7 +161,7 @@ final class CalendarMeetings {
     @ObservationIgnored private var settled: [String: Date] = [:]
     /// The meeting Not Now was given for: a call of its own that starts within its window is taken in quietly.
     @ObservationIgnored private var dismissed: UpcomingMeeting?
-    /// A call in another app that started while a meeting was offered; it is offered once the meeting's prompt goes unanswered.
+    /// A call that started while a meeting was offered and didn't join its prompt; it is offered once that prompt goes unanswered.
     @ObservationIgnored private var waitingCall: String?
     @ObservationIgnored private var lastRead: Date?
     @ObservationIgnored private var readSerial = 0
@@ -409,7 +409,7 @@ final class CalendarMeetings {
         settled[meeting.id] = UpcomingMeetingRules.windowEnd(of: meeting)
     }
 
-    /// A call that starts while its meeting is offered joins that prompt, and one that starts after Not Now on it is muted with it; another app's call waits for the prompt to go.
+    /// A call that starts while its meeting is offered joins that prompt, and one that starts after Not Now on it is muted with it; another app's call, or a second one, waits for the prompt to go.
     func takesCall(_ appName: String) -> Bool {
         let now = standIns.now()
         if let current = starting, !UpcomingMeetingRules.isStarting(current.meeting, at: now) { lowerUnanswered() }
@@ -417,7 +417,7 @@ final class CalendarMeetings {
             if current.callApp == nil, current.meeting.accepts(call: appName) {
                 current.callApp = appName
                 starting = current
-            } else if !current.meeting.accepts(call: appName) {
+            } else if current.callApp != appName {
                 waitingCall = appName
             }
             return true
