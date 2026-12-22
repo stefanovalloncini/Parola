@@ -166,15 +166,27 @@ final class MeetingCSVController {
                 suggestedName: name + ".csv", allowedTypes: [.commaSeparatedText]
             ) else { return }
             var records: [MeetingRecord] = []
+            var failures: [ExportNotice.Failure] = []
             for entry in entries {
-                guard let loaded = try? await model.library.load(entry.id) else { continue }
-                records.append(MeetingRecord(loaded, title: LibraryEntryDisplay.listTitle(for: loaded.entry, showsAITitle: showsAITitle)))
+                do {
+                    let loaded = try await model.library.load(entry.id)
+                    records.append(MeetingRecord(loaded, title: LibraryEntryDisplay.listTitle(for: loaded.entry, showsAITitle: showsAITitle)))
+                } catch {
+                    ParolaLog.error(.export, "a transcript was left out of the library CSV", [.error: .error(error)])
+                    failures.append(ExportNotice.Failure(
+                        name: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showsAITitle),
+                        reason: FailureText.message(for: error)
+                    ))
+                }
             }
             let written = records
             do {
                 try await OffMain.io {
                     try Data(MeetingCSV.write(written).utf8).write(to: url, options: .atomic)
                     OutputMarker.mark(url)
+                }
+                if !failures.isEmpty {
+                    model.exportNotice = .bulk(exported: written.count, of: entries.count, failures: failures, folder: url)
                 }
             } catch {
                 ParolaLog.error(.export, "library CSV export failed", [.error: .error(error)])
