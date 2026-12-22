@@ -13,7 +13,7 @@ struct DictateControl: ControlWidget {
 
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: DictationShared.controlKind, provider: Provider()) { running in
-            ControlWidgetButton(action: OpenURLIntent(DictationShared.url)) {
+            ControlWidgetButton(action: OpenDictationIntent()) {
                 Label {
                     Text(running ? "Dictating" : "Dictate", tableName: "RecordingActivity")
                 } icon: {
