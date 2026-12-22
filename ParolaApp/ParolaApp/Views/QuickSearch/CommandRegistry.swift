@@ -121,36 +121,35 @@ enum CommandRegistry {
     }
 
     private static func goCommands(_ model: AppModel, idle: Bool) -> [AppCommand] {
-        let option: EventModifiers = [.command, .option]
         var commands = [
             AppCommand(id: "go.library", title: String(localized: "Go to Library"), symbol: "books.vertical",
-                       shortcut: CommandShortcut("1", option), isEnabled: idle) { model.goHome() },
+                       shortcut: CommandShortcut("1"), isEnabled: idle) { model.goHome() },
             AppCommand(id: "go.transcriptions", title: String(localized: "Go to Transcriptions"), symbol: DS.categorySymbol(for: .transcription),
-                       shortcut: CommandShortcut("2", option), isEnabled: idle) { model.browseCategory(.transcription) },
+                       shortcut: CommandShortcut("2"), isEnabled: idle) { model.browseCategory(.transcription) },
         ]
         if model.features.isEnabled(.meetings) {
             commands.append(AppCommand(
                 id: "go.meetings", title: String(localized: "Go to Meetings"), symbol: DS.categorySymbol(for: .meeting),
-                shortcut: CommandShortcut("3", option), isEnabled: idle
+                shortcut: CommandShortcut("3"), isEnabled: idle
             ) { model.browseCategory(.meeting) })
         }
         if model.features.isEnabled(.dictation) {
             commands.append(AppCommand(
                 id: "go.dictations", title: String(localized: "Go to Dictations"), symbol: DS.categorySymbol(for: .dictation),
-                shortcut: CommandShortcut("4", option), isEnabled: idle
+                shortcut: CommandShortcut("4"), isEnabled: idle
             ) { model.browseCategory(.dictation) })
         }
         commands.append(AppCommand(
             id: "go.queue", title: String(localized: "Go to Queue"), symbol: DS.Symbol.queue,
-            shortcut: CommandShortcut("5", option), isEnabled: idle && model.sidebarShowsActivity
+            shortcut: CommandShortcut("5"), isEnabled: idle && model.sidebarShowsActivity
         ) { model.openQueue() })
         commands.append(AppCommand(
             id: "go.recentlyDeleted", title: String(localized: "Go to Recently Deleted"), symbol: "trash",
-            shortcut: CommandShortcut("6", option), isEnabled: idle
+            shortcut: CommandShortcut("6"), isEnabled: idle
         ) { model.openRecentlyDeleted() })
         commands.append(AppCommand(
             id: "go.statistics", title: String(localized: "Go to Statistics"), symbol: "chart.xyaxis.line",
-            shortcut: CommandShortcut("7", option), isEnabled: idle
+            shortcut: CommandShortcut("7"), isEnabled: idle
         ) { model.openStatistics() })
         return commands
     }
