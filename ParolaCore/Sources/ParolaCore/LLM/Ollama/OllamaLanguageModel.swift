@@ -27,7 +27,9 @@ struct OllamaLanguageModel: LanguageModel {
     }
 
     func respond(history: [ChatTurn]) async throws -> String {
-        try await ReplyReader.whole { try await read(history, emit: $0) }
+        let text = try await ReplyReader.whole { try await read(history, emit: $0) }
+        guard text.contains(where: { !$0.isWhitespace }) else { throw OllamaError.malformedResponse }
+        return text
     }
 
     func stream(history: [ChatTurn]) -> AsyncThrowingStream<String, Error> {
@@ -70,17 +72,25 @@ struct OllamaLanguageModel: LanguageModel {
     }
 
     static func parseStreamLine(_ line: String) -> ReplyPiece? {
+        guard line.contains(where: { !$0.isWhitespace }) else { return nil }
         struct Chunk: Decodable {
-            struct Message: Decodable { let content: String? }
+            struct Message: Decodable {
+                let content: String?
+                let thinking: String?
+            }
             let message: Message?
             let done: Bool?
             let done_reason: String?
             let error: String?
         }
-        guard let chunk = try? JSONDecoder().decode(Chunk.self, from: Data(line.utf8)) else { return nil }
-        if let error = chunk.error { return .streamError(error) }
-        let end: ReplyPiece.End? = chunk.done == true ? (chunk.done_reason == "length" ? .cutOff : .whole) : nil
-        return ReplyPiece(text: chunk.message?.content ?? "", end: end)
+        let payload = Data(line.utf8)
+        guard let chunk = try? JSONDecoder().decode(Chunk.self, from: payload) else { return ReplyPiece(end: .unreadable) }
+        if chunk.error != nil { return .streamError(in: payload) }
+        let isLast = chunk.done == true
+        return ReplyPiece(
+            text: chunk.message?.content ?? "", reasons: chunk.message?.thinking?.isEmpty == false,
+            end: isLast ? (chunk.done_reason == "length" ? .cutOff : .whole) : nil, isLast: isLast
+        )
     }
 }
 

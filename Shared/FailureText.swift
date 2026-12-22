@@ -421,6 +421,10 @@ enum FailureText {
             return String(localized: "The server failed mid-response: \(text)", bundle: bundle)
         case .streamError(let id, let text):
             return String(localized: "\(providerName(id)) failed mid-response: \(text)", bundle: bundle)
+        case .declined(.custom):
+            return String(localized: "The server wouldn't answer this request.", bundle: bundle)
+        case .declined(let id):
+            return String(localized: "\(providerName(id)) wouldn't answer this request.", bundle: bundle)
         case .malformedResponse(.custom):
             return String(localized: "The server returned a malformed response.", bundle: bundle)
         case .malformedResponse(let id):

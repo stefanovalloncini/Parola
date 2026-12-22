@@ -13,27 +13,41 @@ struct ReplyPiece: Equatable, Sendable {
     enum End: Equatable, Sendable {
         case whole
         case cutOff
+        case declined
         case failed(String)
+        case unreadable
     }
 
     var text = ""
+    /// The model is reasoning: no text yet, but the reply moves on.
+    var reasons = false
     var end: End?
+    /// Nothing follows, even when the server leaves the connection open.
+    var isLast = false
 
     static let ignore = ReplyPiece()
     static func text(_ text: String) -> ReplyPiece { ReplyPiece(text: text) }
     static func streamError(_ message: String) -> ReplyPiece { ReplyPiece(end: .failed(message)) }
+
+    /// The error a server put in `payload`, in its own words when they can be read.
+    static func streamError(in payload: Data) -> ReplyPiece {
+        .streamError(ServerErrorBody.message(in: String(decoding: payload, as: UTF8.self)) ?? "stream error")
+    }
 }
 
 /// Reads one reply from a model server as it is written. A slow reply is waited for as long as it goes on; only silence ends it.
 struct ReplyReader: Sendable {
-    /// How long a server may say nothing: until its first words it may be loading the model or reasoning.
+    /// How long a reply may stand still. Until its first words the server may be loading the model, and a ping shows it
+    /// is there; after them only text and reasoning count.
     struct Silence: Sendable {
         var beforeText = Duration.seconds(300)
+        var beforeTextWithPings = Duration.seconds(600)
         var afterText = Duration.seconds(60)
     }
 
     enum Failure: Error {
         case refused(status: Int, body: String)
+        case declined
         case streamError(String)
         case malformed
     }
@@ -52,23 +66,42 @@ struct ReplyReader: Sendable {
     /// Reads a reply sent in one piece, by a server that doesn't stream.
     var parseBody: @Sendable (Data) -> ReplyPiece? = { _ in nil }
 
+    private struct Progress {
+        var movedOn = SuspendingClock.now
+        var heard = SuspendingClock.now
+        var hasText = false
+
+        mutating func note(_ piece: ReplyPiece) {
+            heard = .now
+            if piece.reasons || !piece.text.isEmpty { movedOn = heard }
+            if !piece.text.isEmpty { hasText = true }
+        }
+
+        func deadline(_ silence: Silence) -> SuspendingClock.Instant {
+            hasText
+                ? movedOn.advanced(by: silence.afterText)
+                : min(heard.advanced(by: silence.beforeText), movedOn.advanced(by: silence.beforeTextWithPings))
+        }
+    }
+
     /// Hands each piece of text to `emit` as it arrives, and returns only when the server said the reply is whole.
     func read(_ request: URLRequest, emit: @escaping @Sendable (String) -> Void) async throws {
-        let heard = OSAllocatedUnfairLock(initialState: (at: SuspendingClock.now, limit: silence.beforeText))
+        let progress = OSAllocatedUnfairLock(initialState: Progress())
         do {
             try await withThrowingTaskGroup(of: Void.self) { group in
                 defer { group.cancelAll() }
                 group.addTask {
-                    try await receive(request) { text in
-                        heard.withLock { $0 = (.now, text.isEmpty ? $0.limit : silence.afterText) }
-                        if !text.isEmpty { emit(text) }
+                    try await receive(request) { piece in
+                        progress.withLock { $0.note(piece) }
+                        if !piece.text.isEmpty { emit(piece.text) }
                     }
                 }
                 group.addTask {
                     while true {
-                        let due = heard.withLock { $0.at.advanced(by: $0.limit) }
-                        guard SuspendingClock.now < due else { throw URLError(.timedOut) }
-                        try await Task.sleep(until: due, clock: .suspending)
+                        let deadline = progress.withLock { $0.deadline(silence) }
+                        guard SuspendingClock.now < deadline else { throw URLError(.timedOut) }
+                        // The first words bring the deadline forward, so no sleep outlasts the shorter limit.
+                        try await Task.sleep(until: min(deadline, .now + silence.afterText), clock: .suspending)
                     }
                 }
                 _ = try await group.next()
@@ -79,8 +112,8 @@ struct ReplyReader: Sendable {
         }
     }
 
-    /// `heard` gets the text of every line, empty for one that only shows the server is still at work.
-    private func receive(_ request: URLRequest, heard: (String) -> Void) async throws {
+    /// `heard` gets every line, an empty piece for one that only shows the server is there.
+    private func receive(_ request: URLRequest, heard: (ReplyPiece) -> Void) async throws {
         let (bytes, response) = try await session.bytes(for: request, delegate: SameHostRedirects())
         guard let http = response as? HTTPURLResponse else { throw Failure.malformed }
         guard (200..<300).contains(http.statusCode) else {
@@ -91,40 +124,54 @@ struct ReplyReader: Sendable {
             }
             throw Failure.refused(status: http.statusCode, body: String(decoding: body, as: UTF8.self))
         }
-        heard("")
+        heard(.ignore)
         var streamed = false
         var end: ReplyPiece.End?
         var body = Data()
-        func take(_ line: Data) throws {
+        /// Whether the line was the reply's last.
+        func take(_ line: Data) throws -> Bool {
             guard let piece = parseLine(String(decoding: line, as: UTF8.self)) else {
                 if !streamed { body += line + [0x0A] }
-                return heard("")
+                heard(.ignore)
+                return false
             }
             streamed = true
-            heard(piece.text)
-            if case .failed(let message) = piece.end { throw Failure.streamError(message) }
-            if end != .cutOff { end = piece.end ?? end }
+            heard(piece)
+            switch piece.end {
+            case .unreadable where end == nil: throw Failure.malformed
+            case .failed(let message): throw Failure.streamError(message)
+            case .whole where end != nil, .unreadable, nil: break
+            case let said: end = said
+            }
+            return piece.isLast
         }
         var line = Data()
+        var finished = false
         // `bytes.lines` also breaks at U+2028 and U+0085, which JSON text may hold as they are.
         for try await byte in bytes {
             guard byte == 0x0A else {
                 line.append(byte)
                 continue
             }
-            try take(line)
+            finished = try take(line)
             line.removeAll(keepingCapacity: true)
+            if finished { break }
         }
-        try take(line)
+        if finished {
+            bytes.task.cancel()
+        } else {
+            _ = try take(line)
+        }
         if !streamed, let piece = parseBody(body) {
-            heard(piece.text)
+            heard(piece)
             end = piece.end
         }
         switch end {
         case .whole: return
         case .cutOff: throw ReplyCutOff()
+        case .declined: throw Failure.declined
         case .failed(let message): throw Failure.streamError(message)
-        case nil: throw Failure.malformed
+        case .unreadable, nil: throw Failure.malformed
         }
     }
 
