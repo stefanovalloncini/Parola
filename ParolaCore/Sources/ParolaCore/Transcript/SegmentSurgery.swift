@@ -22,7 +22,7 @@ public enum SegmentSurgery {
             id: firstID,
             start: segment.start,
             end: boundary,
-            text: joinWords(words[..<index].map(\.word)),
+            text: text(ofWordsAt: Array(0..<index), in: segment),
             speaker: segment.speaker,
             words: reindex(Array(words[..<index]), segmentID: firstID),
             paragraphBreak: segment.paragraphBreak
@@ -31,7 +31,7 @@ public enum SegmentSurgery {
             id: secondID,
             start: boundary,
             end: segment.end,
-            text: joinWords(words[index...].map(\.word)),
+            text: text(ofWordsAt: Array(index..<words.count), in: segment),
             speaker: segment.speaker,
             words: reindex(Array(words[index...]), segmentID: secondID)
         )
@@ -115,6 +115,38 @@ public enum SegmentSurgery {
             }
         }
         return best
+    }
+
+    /// The words at `kept` as the line writes them, since Japanese and Chinese put no space between words; joined with spaces when the line doesn't hold them all in order.
+    static func text(ofWordsAt kept: [Int], in segment: TranscriptSegment) -> String {
+        let words = (segment.words ?? []).map(\.word)
+        let line = segment.text
+        guard let places = Self.places(of: words, in: line) else { return joinWords(kept.map { words[$0] }) }
+        var text = ""
+        var previous: Int?
+        for index in kept {
+            if let previous, index > previous + 1, text.last?.isWhitespace == false,
+               line[places[previous].upperBound..<places[index].lowerBound].contains(where: \.isWhitespace) {
+                text += " "
+            }
+            let start = index == 0 ? line.startIndex : places[index].lowerBound
+            let end = index + 1 < places.count ? places[index + 1].lowerBound : line.endIndex
+            text += line[start..<end]
+            previous = index
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func places(of words: [String], in line: String) -> [Range<String.Index>]? {
+        var places: [Range<String.Index>] = []
+        var cursor = line.startIndex
+        for word in words {
+            let word = word.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let place = word.isEmpty ? cursor..<cursor : line.range(of: word, range: cursor..<line.endIndex) else { return nil }
+            places.append(place)
+            cursor = place.upperBound
+        }
+        return places
     }
 
     static func joinWords(_ tokens: [String]) -> String {

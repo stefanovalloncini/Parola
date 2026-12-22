@@ -56,7 +56,8 @@ public enum TranscriptTrim {
         for segment in transcript.segments {
             let end = max(segment.start, segment.end)
             if let words = segment.words, !words.isEmpty {
-                let keptWords = words.compactMap { mapped($0, plan: plan) }
+                let mappedWords = words.map { mapped($0, plan: plan) }
+                let keptWords = mappedWords.compactMap { $0 }
                 guard let first = keptWords.first, let last = keptWords.last else {
                     dropped.insert(segment.id)
                     touched = true
@@ -71,7 +72,7 @@ public enum TranscriptTrim {
                 } else if spells(words, segment.text) {
                     touched = true
                     out.words = SegmentSurgery.reindex(keptWords, segmentID: segment.id)
-                    out.text = SegmentSurgery.joinWords(keptWords.map(\.word))
+                    out.text = SegmentSurgery.text(ofWordsAt: words.indices.filter { mappedWords[$0] != nil }, in: segment)
                     retexted.insert(segment.id)
                 } else {
                     touched = true

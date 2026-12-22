@@ -203,7 +203,7 @@ actor DiarizationService {
         for run in runs {
             let runWords = Array(labeledWords[run.range])
             guard let first = runWords.first, let last = runWords.last else { continue }
-            let text = Self.joinWordTexts(runWords.map(\.word)).trimmingCharacters(in: .whitespaces)
+            let text = SegmentSurgery.text(ofWordsAt: Array(run.range), in: segment)
             guard !text.isEmpty else { continue }
             let id = parts.isEmpty ? segment.id : startingID
             if !parts.isEmpty { startingID += 1 }

@@ -37,6 +37,20 @@ struct TranscriptTrimTests {
         #expect(result.transcript.durationSeconds == 18)
     }
 
+    @Test("a cut through a Japanese line adds no space, and one through an elision keeps the words apart")
+    func cutKeepsTheLineAsWritten() throws {
+        func trimmed(_ text: String, _ words: [String]) throws -> String? {
+            let timings = words.enumerated().map { Self.word(0, $0, $1, Double($0) * 2 + 1, Double($0) * 2 + 2) }
+            let transcript = Transcript(
+                segments: [TranscriptSegment(id: 0, start: 1, end: 10, text: text, words: timings)],
+                language: "ja", modelName: "m", durationSeconds: 20
+            )
+            return TranscriptTrim.apply(try Self.plan([2.5..<4.5]), to: transcript).transcript.segments.first?.text
+        }
+        #expect(try trimmed("今日はいい天気", ["今日", "は", "いい", "天気"]) == "今日いい天気")
+        #expect(try trimmed("l'altro giorno", ["l", "'altro", "giorno"]) == "l giorno")
+    }
+
     @Test("a line with every word cut goes; a line in silence that loses nothing keeps its text")
     func droppedAndUntouched() throws {
         let transcript = Transcript(segments: [

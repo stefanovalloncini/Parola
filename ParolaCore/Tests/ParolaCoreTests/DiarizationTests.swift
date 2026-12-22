@@ -109,6 +109,24 @@ struct DiarizationTests {
         #expect(merged.segments[1].text == "un po' qua")
     }
 
+    @Test("a Japanese line split between speakers keeps its text without spaces")
+    func splitRunKeepsJapaneseWhole() {
+        let words = [
+            word(0, 0, 1, "今日"),
+            word(1, 1, 2, "は、"),
+            word(2, 2, 3, "いい"),
+            word(3, 3, 4, "天気です。")
+        ]
+        let seg = TranscriptSegment(id: 0, start: 0, end: 4, text: "今日は、いい天気です。", words: words)
+        let transcript = Transcript(segments: [seg], language: "ja", modelName: "tiny")
+        let result = diarization([
+            speakerSegment(0, 0, 2),
+            speakerSegment(1, 2, 4)
+        ])
+        let merged = DiarizationService.merge(transcript: transcript, diarization: result)
+        #expect(merged.segments.map(\.text) == ["今日は、", "いい天気です。"])
+    }
+
     @Test("words inherit their per-word speaker when present")
     func wordsCarrySpeakerLabel() {
         let words = [

@@ -74,6 +74,16 @@ struct SegmentSurgeryTests {
         #expect(split.segments[1].text == "ieri")
     }
 
+    @Test("split cuts a Chinese line without adding spaces, and joins the words when the line doesn't hold them")
+    func splitKeepsTheLineAsWritten() throws {
+        func halves(of text: String) throws -> [String] {
+            let line = TranscriptSegment(id: 0, start: 0, end: 4, text: text, words: Self.words(["今天", "天气", "很", "好。"], segmentID: 0))
+            return try #require(SegmentSurgery.split(segments: [line], id: 0, atWordIndex: 2)).segments.map(\.text)
+        }
+        #expect(try halves(of: "今天天气很好。") == ["今天天气", "很好。"])
+        #expect(try halves(of: "明天天气很好。") == ["今天 天气", "很 好。"])
+    }
+
     @Test("split at a fraction without words cuts at the nearest whitespace with interpolated times")
     func splitAtFractionWithoutWords() throws {
         let split = try #require(SegmentSurgery.split(segments: Self.plain, id: 0, atFraction: 0.5))
