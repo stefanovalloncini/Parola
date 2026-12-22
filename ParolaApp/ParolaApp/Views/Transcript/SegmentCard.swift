@@ -275,6 +275,8 @@ struct SegmentCard: View {
 
     static let slotWidth: CGFloat = 112
     static let slotHeight: CGFloat = 24
+    private static let slotOverhang: CGFloat = 5
+    private static let slotBaselineBelowCentre: CGFloat = 4.5
 
     private var showsHoverControls: Bool {
         Self.showsActionStrip(hovering: hovering, timingPopoverOpen: timingPopoverOpen, isEditing: isEditing)
@@ -293,6 +295,9 @@ struct SegmentCard: View {
             }
         }
         .frame(width: Self.slotWidth, height: Self.slotHeight, alignment: .trailing)
+        // The buttons overhang the line, so the slot adds no air above the time; its baseline centres the time on them.
+        .alignmentGuide(.firstTextBaseline) { $0.height / 2 + Self.slotBaselineBelowCentre }
+        .padding(.vertical, -Self.slotOverhang)
         .animation(reduceMotion ? nil : DS.Motion.rowState, value: showsHoverControls)
     }
 
