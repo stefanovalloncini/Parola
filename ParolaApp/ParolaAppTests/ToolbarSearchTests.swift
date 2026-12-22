@@ -18,7 +18,7 @@ struct ToolbarSearchTests {
     func titles() {
         #expect(AppModel.Route.transcript.searchTitle() == "Search Library")
         #expect(AppModel.Route.queue.searchTitle() == "Search Queue")
-        #expect(AppModel.Route.batch.searchTitle() == "Search Batch")
+        #expect(AppModel.Route.batch.searchTitle() == "Search Queue")
         #expect(AppModel.Route.recentlyDeleted.searchTitle() == "Search Recently Deleted")
         #expect(AppModel.Route.statistics.searchTitle() == nil)
         #expect(AppModel.Route.recording.searchTitle() == nil)

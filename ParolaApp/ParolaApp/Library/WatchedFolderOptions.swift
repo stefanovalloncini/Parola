@@ -84,7 +84,7 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
     ) -> String? {
         var parts: [String] = []
         if let serviceName { parts.append(String(localized: "Audio sent to \(serviceName)", bundle: bundle)) }
-        if !autoTranscribes, batchIsEnabled { parts.append(String(localized: "Waits in Batch", bundle: bundle)) }
+        if !autoTranscribes, batchIsEnabled { parts.append(String(localized: "Waits in the Queue", bundle: bundle)) }
         if !includesSubfolders { parts.append(String(localized: "Only this folder", bundle: bundle)) }
         let formats = presets(in: library).map { $0.spec.format.fileExtension.uppercased() }
         if !formats.isEmpty {

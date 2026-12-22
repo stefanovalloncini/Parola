@@ -36,7 +36,7 @@ struct WatchedFolderOptionsSheet: View {
     private var transcriptionSection: some View {
         SettingsSection("New Files") {
             if model.features.isEnabled(.batch) {
-                SettingRow("Auto-Transcribe", description: "Off: new files wait in Batch until you start them.") {
+                SettingRow("Auto-Transcribe", description: "Off: new files wait in the Queue until you start them.") {
                     Toggle("", isOn: binding(\.autoTranscribes)).labelsHidden()
                         .axLeaf("WatchedFolders.Options.Toggle.AutoTranscribe")
                 }

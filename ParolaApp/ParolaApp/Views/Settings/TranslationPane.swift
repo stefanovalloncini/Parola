@@ -116,7 +116,7 @@ struct TranslationPane: View {
         case .meetings: "Meetings"
         case .recordings: "Recordings"
         case .watchedFolders: "Watched folders"
-        case .batch: "Batch"
+        case .batch: "Queue"
         }
     }
 }

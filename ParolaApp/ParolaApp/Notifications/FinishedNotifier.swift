@@ -184,7 +184,7 @@ final class FinishedNotifier: NSObject {
             content.body = entryBody(seconds: seconds, speakers: speakers, bundle: bundle)
             content.categoryIdentifier = entryCategoryID
         case .batch(let done, let failed):
-            content.title = String(localized: "Batch finished", bundle: bundle)
+            content.title = String(localized: "Queue finished", bundle: bundle)
             content.body = batchBody(done: done, failed: failed, bundle: bundle)
         case .watchedFolders(let files, _):
             content.title = String(localized: "Watched Folders", bundle: bundle)

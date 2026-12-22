@@ -195,8 +195,8 @@ struct ArrivalNotice: Equatable, Identifiable {
         case .unsaved: String(localized: "Couldn't save \(name) to your library", bundle: bundle)
         case .queued(let count):
             count == 1
-                ? String(localized: "Added \(name) to Batch", bundle: bundle)
-                : String(localized: "Added \(count) files to Batch", bundle: bundle)
+                ? String(localized: "Added \(name) to the Queue", bundle: bundle)
+                : String(localized: "Added \(count) files to the Queue", bundle: bundle)
         case .exported: String(localized: "Transcribed \(name) and exported it", bundle: bundle)
         }
     }

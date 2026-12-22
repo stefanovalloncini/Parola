@@ -114,7 +114,7 @@ struct FinishedNotificationTests {
         #expect(content.threadIdentifier == FinishedNotifier.threadID)
         #expect(content.sound == nil)
         if scenario == .batchUnderTheMinimum {
-            #expect(content.title == "Batch finished")
+            #expect(content.title == "Queue finished")
             #expect(content.body == "3 files transcribed.")
             #expect(content.userInfo[FinishedNotifier.targetKey] as? String == FinishedRun.Target.queue.rawValue)
         } else {

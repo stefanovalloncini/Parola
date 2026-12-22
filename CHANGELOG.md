@@ -194,6 +194,7 @@
 - When a transcription ends, its live text no longer spills out of its box for a moment while the finished page appears.
 - In the introduction, a model that didn't download is named with the reason and a Try Again button. The page used to say "You're ready." over a line of red text.
 - Scrolling a transcript in Segments no longer lights up every line that passes under the pointer: the line it stops on shows its buttons.
+- The Queue has one name. A watched folder's notice, its options, the search field and the notification at the end still called it "Batch".
 
 ## 1.0.0 — 2026-12-05
 

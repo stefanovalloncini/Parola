@@ -134,7 +134,7 @@ struct WatchedFolderOptionsTests {
         options.exportsToAutoExportFolder = true
         #expect(
             options.summary(presets: ExportPreset.builtIns)
-                == "Waits in Batch · Only this folder · Exports TXT, SRT to the Auto-Export folder · Not saved to Library"
+                == "Waits in the Queue · Only this folder · Exports TXT, SRT to the Auto-Export folder · Not saved to Library"
         )
     }
 
@@ -173,7 +173,7 @@ struct WatchedFolderOptionsTests {
         options.savesToLibrary = false
         #expect(
             options.summary(presets: ExportPreset.builtIns, bundle: bundle)
-                == "Resta in Batch · Solo questa cartella · Esporta TXT · Non salvato nella libreria"
+                == "Resta nella coda · Solo questa cartella · Esporta TXT · Non salvato nella libreria"
         )
         let file = URL(fileURLWithPath: "/tmp/Standup.wav")
         #expect(ArrivalNotice(queued: file).title(bundle: bundle) == "Standup aggiunto a Batch")
@@ -185,7 +185,7 @@ struct WatchedFolderOptionsTests {
     func italianStrings() throws {
         let bundle = try italian()
         let keys = [
-            "Options…", "New Files", "Auto-Transcribe", "Off: new files wait in Batch until you start them.",
+            "Options…", "New Files", "Auto-Transcribe", "Off: new files wait in the Queue until you start them.",
             "Folder Depth", "This Folder Only", "Include Subfolders", "Save to Library",
             "Off: the transcript is only exported.", "Choose an export format first.", "Export Formats", "Export To",
             "Next to the File", "Auto-Export Folder", "Choose an Auto-Export folder in Auto-Export settings.",

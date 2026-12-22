@@ -13,7 +13,7 @@ extension AppModel.Route {
         switch self {
         case .transcript: String(localized: "Search Library", bundle: bundle)
         case .queue: String(localized: "Search Queue", bundle: bundle)
-        case .batch: String(localized: "Search Batch", bundle: bundle)
+        case .batch: String(localized: "Search Queue", bundle: bundle)
         case .recentlyDeleted: String(localized: "Search Recently Deleted", bundle: bundle)
         case .statistics, .recording: nil
         }

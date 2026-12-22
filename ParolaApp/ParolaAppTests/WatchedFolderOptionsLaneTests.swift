@@ -126,12 +126,12 @@ extension TranscriberMockSuites {
 
                     model.handleWatchedArrival(try #require(rig.files["One"]))
                     #expect(model.arrivalNotice?.state == .queued(1))
-                    #expect(model.arrivalNotice?.title() == "Added One to Batch")
+                    #expect(model.arrivalNotice?.title() == "Added One to the Queue")
                     model.handleWatchedArrival(try #require(rig.files["Two"]))
                     model.handleWatchedArrival(try #require(rig.files["Two"]))
 
                     #expect(model.arrivalNotice?.state == .queued(2))
-                    #expect(model.arrivalNotice?.title() == "Added 2 files to Batch")
+                    #expect(model.arrivalNotice?.title() == "Added 2 files to the Queue")
                     #expect(model.batchJobs.map(\.displayName) == ["One", "Two"])
                     let allPending = model.batchJobs.allSatisfy { $0.status == .pending }
                     #expect(allPending)
