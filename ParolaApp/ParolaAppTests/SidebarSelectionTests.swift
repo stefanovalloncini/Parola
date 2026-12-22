@@ -24,6 +24,14 @@ struct SidebarSelectionTests {
         #expect(SidebarSelection.current(page(person: giulia), sidebarPeople: [giulia], showsActivity: false, showsRecording: false) == .person(giulia))
     }
 
+    @Test("a label whose last transcript lost it highlights nothing, so a click on Library is not ignored")
+    func labelWithoutARow() {
+        var shown = page()
+        shown.labelKey = "draft"
+        #expect(SidebarSelection.current(shown, sidebarPeople: [], labels: ["draft"], showsActivity: false, showsRecording: false) == .label("draft"))
+        #expect(SidebarSelection.current(shown, sidebarPeople: [], showsActivity: false, showsRecording: false) == nil)
+    }
+
     @Test("a person without a sidebar row highlights nothing")
     func hiddenPerson() {
         #expect(SidebarSelection.current(page(person: giulia), sidebarPeople: [], showsActivity: false, showsRecording: false) == nil)

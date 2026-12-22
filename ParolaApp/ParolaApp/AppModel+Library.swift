@@ -816,6 +816,7 @@ extension AppModel {
             libraryFilter = nil
             folderFilter = nil
             personFilter = nil
+            labels.labelFilter = nil
             clearSearch()
         }
         forgetLibraryOrigin()
@@ -890,6 +891,7 @@ extension AppModel {
         libraryFilter = nil
         folderFilter = nil
         personFilter = nil
+        labels.labelFilter = nil
         route = page
     }
 

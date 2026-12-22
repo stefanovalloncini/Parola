@@ -176,7 +176,9 @@ struct LibraryOriginTests {
     func opensOverAPage() async throws {
         let model = makeModel()
         let entry = try await seedEntry(in: model, text: "voice memo")
+        model.labels.labelFilter = "Clients"
         model.openStatistics()
+        #expect(model.labels.labelFilter == nil)
 
         #expect(await openEntry(entry.id, in: model))
 
@@ -216,6 +218,7 @@ struct LibraryOriginTests {
         )
         await model.openProjectDocument(at: base.appendingPathExtension("parola"))
 
+        model.labels.labelFilter = "Clients"
         #expect(model.transcriptOrigin == nil, "this transcript was never in a list")
         #expect(model.canReturnToOrigin, "the link still shows — reading Library, per B3")
 
@@ -224,6 +227,7 @@ struct LibraryOriginTests {
         let transcriptCleared = await waitUntil { model.transcript == nil }
         #expect(transcriptCleared)
         #expect(model.libraryFilter == nil, "no origin means goHome, not the last entry's category")
+        #expect(model.labels.labelFilter == nil, "Back to Library means the whole library")
         #expect(model.isBrowsingLibrary)
     }
 

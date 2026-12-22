@@ -33,7 +33,7 @@ enum SidebarSelection {
         switch destination(of: page) {
         case .person(let id)? where !sidebarPeople.contains(id): return nil
         case .folder(let id)? where !folders.contains(id): return nil
-        case .label(let key)? where !labels.contains(key): return .library
+        case .label(let key)? where !labels.contains(key): return nil
         case .activity? where !showsActivity: return nil
         case .recording? where !showsRecording: return nil
         case let item: return item

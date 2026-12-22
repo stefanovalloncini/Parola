@@ -203,6 +203,18 @@ struct LibraryListContentTests {
         #expect(byDate.isEmpty)
     }
 
+    @Test("a label's page leaves out a label that only sounds the same, as the sidebar counts them")
+    func labelsThatCompareEqualStayApart() {
+        let entries = [
+            entry(id: "a", title: "Alpha", offset: 100, labels: ["Straße"]),
+            entry(id: "b", title: "Beta", offset: 200, labels: ["strasse"]),
+        ]
+        let rows = LibraryListContent.rows(
+            from: entries, category: nil, labelFilter: "Strasse", languageFilter: nil, dateRange: .all, personFilter: nil
+        )
+        #expect(rows.map(\.id) == ["b"])
+    }
+
     @Test("a browse list waits under the results only where clearing the query would show it")
     func browseListUnderTheResults() {
         #expect(LibraryListContent.showsBrowseList(hasTranscript: false, failed: false))

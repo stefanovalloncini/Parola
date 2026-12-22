@@ -183,9 +183,10 @@ enum LibraryListContent {
         folder: Set<UUID>?
     ) -> Bool {
         let cutoff = dateRange.cutoff
+        let labelKey = labelFilter.map(LibraryLabel.normalizedName)
         return entries.contains {
             matches(
-                $0, category: category, labelFilter: labelFilter, languageFilter: languageFilter,
+                $0, category: category, labelKey: labelKey, languageFilter: languageFilter,
                 cutoff: cutoff, personFilter: personFilter, folder: folder
             )
         }
@@ -194,7 +195,7 @@ enum LibraryListContent {
     private static func matches(
         _ entry: LibraryEntry,
         category: EntryCategory?,
-        labelFilter: String?,
+        labelKey: String?,
         languageFilter: String?,
         cutoff: Date?,
         personFilter: UUID?,
@@ -203,10 +204,7 @@ enum LibraryListContent {
         if let category, entry.category != category { return false }
         if let folder, !(entry.folderID.map(folder.contains) ?? false) { return false }
         if let personFilter, !entry.assigns(personID: personFilter) { return false }
-        if let labelFilter,
-           !entry.labels.contains(where: { $0.localizedCaseInsensitiveCompare(labelFilter) == .orderedSame }) {
-            return false
-        }
+        if let labelKey, !entry.labels.contains(where: { LibraryLabel.normalizedName($0) == labelKey }) { return false }
         if let languageFilter, LanguageDisplay.code(for: entry.language) != languageFilter { return false }
         if let cutoff, entry.createdAt < cutoff { return false }
         return true
@@ -269,9 +267,10 @@ enum LibraryListContent {
         folder: Set<UUID>? = nil
     ) -> [LibraryEntry] {
         let cutoff = dateRange.cutoff
+        let labelKey = labelFilter.map(LibraryLabel.normalizedName)
         let filtered = entries.filter {
             matches(
-                $0, category: category, labelFilter: labelFilter, languageFilter: languageFilter,
+                $0, category: category, labelKey: labelKey, languageFilter: languageFilter,
                 cutoff: cutoff, personFilter: personFilter, folder: folder
             )
         }
