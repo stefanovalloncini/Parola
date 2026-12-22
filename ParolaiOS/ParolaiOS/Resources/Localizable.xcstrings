@@ -11049,35 +11049,6 @@
         }
       }
     },
-    "Delete all permanently?": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alles endgültig löschen?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Eliminar todo definitivamente?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout supprimer définitivement ?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminare tutto definitivamente?"
-          }
-        }
-      }
-    },
     "Delete permanently": {
       "extractionState": "manual",
       "localizations": {
@@ -22204,6 +22175,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Qui niente ha questa etichetta."
+          }
+        }
+      }
+    },
+    "Delete %lld items permanently?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Einträge endgültig löschen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar %lld elementos definitivamente?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer définitivement %lld éléments ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare %lld elementi definitivamente?"
           }
         }
       }

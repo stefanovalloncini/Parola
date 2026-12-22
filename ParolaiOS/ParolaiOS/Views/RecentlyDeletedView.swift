@@ -4,25 +4,12 @@ import ParolaCore
 struct RecentlyDeletedView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var confirming: Purge?
+    /// The entries the question on screen counts, and the only ones its answer deletes.
+    @State private var confirming: [LibraryEntry.ID] = []
     @State private var searchText = ""
     @State private var sortOrder: SortOrder = .recentlyDeleted
     @State private var selected = Set<LibraryEntry.ID>()
     @State private var editMode: EditMode = .inactive
-
-    enum Purge: Identifiable {
-        case entry(LibraryEntry.ID)
-        case selection
-        case everything
-
-        var id: String {
-            switch self {
-            case .entry(let id): id
-            case .selection: "selection"
-            case .everything: "everything"
-            }
-        }
-    }
 
     enum SortOrder: String, CaseIterable, Identifiable {
         case recentlyDeleted
@@ -60,11 +47,11 @@ struct RecentlyDeletedView: View {
             .toolbar { toolbarContent }
             .confirmationDialog(
                 confirmationTitle,
-                isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+                isPresented: Binding(get: { !confirming.isEmpty }, set: { if !$0 { confirming = [] } }),
                 titleVisibility: .visible
             ) {
                 Button("Delete permanently", role: .destructive) { purgeConfirmed() }
-                Button("Cancel", role: .cancel) { confirming = nil }
+                Button("Cancel", role: .cancel) { confirming = [] }
             } message: {
                 Text("This can’t be undone.")
             }
@@ -109,9 +96,10 @@ struct RecentlyDeletedView: View {
                 Button { model.restoreAllDeleted() } label: {
                     Label("Recover All", systemImage: "arrow.uturn.backward")
                 }
-                Button(role: .destructive) { confirming = .everything } label: {
+                Button(role: .destructive) { confirming = visibleEntries.map(\.id) } label: {
                     Label("Delete All…", systemImage: "trash")
                 }
+                .disabled(visibleEntries.isEmpty)
             } label: {
                 Image(systemName: "ellipsis")
             }
@@ -129,8 +117,8 @@ struct RecentlyDeletedView: View {
                 }
                 .disabled(selected.isEmpty)
                 Spacer()
-                Button("Delete", role: .destructive) { confirming = .selection }
-                    .disabled(selected.isEmpty)
+                Button("Delete", role: .destructive) { confirming = selectedOnScreen }
+                    .disabled(selectedOnScreen.isEmpty)
             }
         }
     }
@@ -141,22 +129,17 @@ struct RecentlyDeletedView: View {
     }
 
     private var confirmationTitle: LocalizedStringKey {
-        switch confirming {
-        case .everything: "Delete all permanently?"
-        default: "Delete permanently?"
-        }
+        confirming.count > 1 ? "Delete \(confirming.count) items permanently?" : "Delete permanently?"
     }
 
     private func purgeConfirmed() {
-        switch confirming {
-        case .entry(let id): model.purgeEntry(id)
-        case .selection:
-            for id in selected { model.purgeEntry(id) }
-            selected = []
-        case .everything: model.purgeAllDeleted()
-        case nil: break
-        }
-        confirming = nil
+        model.purgeDeleted(confirming)
+        selected.subtract(confirming)
+        confirming = []
+    }
+
+    private var selectedOnScreen: [LibraryEntry.ID] {
+        visibleEntries.map(\.id).filter { selected.contains($0) }
     }
 
     private var visibleEntries: [LibraryEntry] {
@@ -223,7 +206,7 @@ struct RecentlyDeletedView: View {
             .tint(DS.Color.accentFill)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button(role: .destructive) { confirming = .entry(entry.id) } label: {
+            Button(role: .destructive) { confirming = [entry.id] } label: {
                 Label("Delete", systemImage: "trash")
             }
         }

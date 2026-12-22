@@ -166,14 +166,14 @@ struct AppModelLibraryTests {
         #expect(model.deletedEntries.isEmpty)
     }
 
-    @Test("purgeEntry permanently removes a soft-deleted entry")
+    @Test("purgeDeleted permanently removes a soft-deleted entry")
     func purgeRemovesPermanently() async throws {
         let (model, _) = try makeModel()
         let target = try await model.library.add(transcript: transcript("gone"), audioSource: nil)
         model.deleteEntry(target.id)
         try await pollUntil { model.deletedEntries.map(\.id) == [target.id] }
 
-        model.purgeEntry(target.id)
+        model.purgeDeleted([target.id])
         try await pollUntil { model.libraryEntries.isEmpty && model.deletedEntries.isEmpty }
 
         #expect(model.libraryEntries.isEmpty)
@@ -182,7 +182,7 @@ struct AppModelLibraryTests {
         #expect(stillOnDisk == false)
     }
 
-    @Test("the delete, restore, purge lifecycle ends with the entry gone")
+    @Test("a purge leaves an entry recovered since the list was drawn, and takes it once it is deleted again")
     func deleteRestorePurgeLifecycle() async throws {
         let (model, _) = try makeModel()
         let target = try await model.library.add(transcript: transcript("lifecycle"), audioSource: nil)
@@ -193,7 +193,13 @@ struct AppModelLibraryTests {
         model.restoreEntry(target.id)
         try await pollUntil { model.libraryEntries.map(\.id) == [target.id] }
 
-        model.purgeEntry(target.id)
+        await model.purgeDeleted([target.id]).value
+        #expect(FileManager.default.fileExists(atPath: target.bundleURL.path))
+        #expect(model.lastError == nil)
+
+        model.deleteEntry(target.id)
+        try await pollUntil { model.deletedEntries.map(\.id) == [target.id] }
+        model.purgeDeleted([target.id])
         try await pollUntil { model.libraryEntries.isEmpty && model.deletedEntries.isEmpty }
 
         #expect(model.libraryEntries.isEmpty)

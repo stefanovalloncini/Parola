@@ -55,6 +55,7 @@
 - Once you agree to download a model over a limited connection, Parola doesn't ask again for that model until the app is closed, so a first recording during the download starts without the question.
 - The clean-up that empties Recently Deleted after 30 days no longer takes a transcript you have just recovered, on the Mac too.
 - Music from another app keeps playing while you dictate with the Parola keyboard. The first dictation used to stop it.
+- Deleting for good from Recently Deleted takes only transcripts that are on screen and still there, not ones just recovered or hidden by a search, and the question says how many.
 - On iPad, a transcript's page acts only on the transcript it shows. A chat answer that came late, or a transcript that couldn't be opened, left one transcript's title over another, and Delete Audio then erased the wrong recording.
 - Transcribe Again keeps its result when a line was starred before it, says so when a change made meanwhile stopped it, and moves line notes to the lines at the same moment. The page shows the new text even if you left it and came back during the run.
 

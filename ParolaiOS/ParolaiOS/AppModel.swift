@@ -81,6 +81,7 @@ final class AppModel {
 
     @ObservationIgnored var searchTask: Task<Void, Never>?
     @ObservationIgnored var refreshTask: Task<Void, Never>?
+    @ObservationIgnored var restoringAll: Task<Void, Never>?
     @ObservationIgnored var modelListTask: Task<Void, Never>?
     @ObservationIgnored var storageTask: Task<Void, Never>?
 

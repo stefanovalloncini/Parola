@@ -156,7 +156,9 @@ extension AppModel {
 
     func restoreAllDeleted() {
         let ids = deletedEntries.map(\.id)
-        Task {
+        let earlier = restoringAll
+        restoringAll = Task {
+            await earlier?.value
             for id in ids {
                 do { try await library.restore(id) } catch { lastError = FailureText.message(for: error) }
             }
@@ -164,11 +166,20 @@ extension AppModel {
         }
     }
 
-    func purgeAllDeleted() {
-        let ids = deletedEntries.map(\.id)
-        Task {
+    /// Deletes for good, leaving out any entry recovered since the list was drawn.
+    @discardableResult
+    func purgeDeleted(_ ids: [LibraryEntry.ID]) -> Task<Void, Never> {
+        let earlier = restoringAll
+        return Task {
+            await earlier?.value
             for id in ids {
-                do { try await library.purge(id) } catch { lastError = FailureText.message(for: error) }
+                do {
+                    try await library.purge(id, onlyIfDeleted: true)
+                } catch LibraryStore.LibraryError.notInTrash(_) {
+                    continue
+                } catch {
+                    lastError = FailureText.message(for: error)
+                }
             }
             refreshLibrary()
         }
@@ -189,17 +200,6 @@ extension AppModel {
         Task {
             do {
                 try await library.restore(id)
-            } catch {
-                lastError = FailureText.message(for: error)
-            }
-            refreshLibrary()
-        }
-    }
-
-    func purgeEntry(_ id: LibraryEntry.ID) {
-        Task {
-            do {
-                try await library.purge(id)
             } catch {
                 lastError = FailureText.message(for: error)
             }
