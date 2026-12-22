@@ -318,7 +318,7 @@ struct TranscriptRenderBreadthTests {
 
             // With hundreds of tests in one app, AppKit can leave a window out of a pointer that never moved.
             guard pointer.wasSeen else { return }
-            let shown = await waitUntil(timeoutMs: 5000) {
+            let shown = await waitUntil {
                 HostedAccessibility.elements(in: hosted.host).count { $0.identifier?.hasSuffix("Card.Button.Edit") == true } == 1
             }
             #expect(shown)
