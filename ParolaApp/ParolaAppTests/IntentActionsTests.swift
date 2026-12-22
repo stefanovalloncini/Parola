@@ -442,6 +442,7 @@ extension TranscriberMockSuites {
         }
 
         private func clearPerformers() {
+            IntentPerformers.startRecording = nil
             IntentPerformers.stopRecording = nil
             IntentPerformers.transcribeFile = nil
             IntentPerformers.installedModels = nil
@@ -458,6 +459,7 @@ extension TranscriberMockSuites {
             let model = makeModel("hooks")
             model.registerIntentPerformers()
 
+            #expect(IntentPerformers.startRecording != nil)
             #expect(IntentPerformers.stopRecording != nil)
             #expect(IntentPerformers.transcribeFile != nil)
             #expect(IntentPerformers.installedModels != nil)

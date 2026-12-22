@@ -663,7 +663,14 @@ final class AppModel {
 
     func toggleMicRecording() {
         if let take = recording, take.isRunning {
-            if take.source == .microphone { stopTake() }
+            if take.state == .finishing {
+                let waiting = take.nextStart
+                waiting?.cancel()
+                let next = waiting == nil ? startMicOnceTakeFinishes() : nil
+                updateSession(of: take.takeID) { $0.nextStart = next }
+            } else if take.source == .microphone {
+                stopTake()
+            }
             return
         }
         switch phase {
@@ -674,6 +681,20 @@ final class AppModel {
         default:
             // A take still transcribing gives way to the next one, whatever else holds the phase.
             if takeRun != nil { startRecording(source: .microphone) }
+        }
+    }
+
+    private func startMicOnceTakeFinishes() -> Task<Void, Never> {
+        Task {
+            do {
+                try await waitToStartTake(.microphone)
+                startRecording(source: .microphone)
+            } catch IntentActionError.failed(let message) {
+                refusalBeep?()
+                exportNotice = ExportNotice(message: message, failures: [], folder: nil, tone: .failure)
+            } catch {
+                // Another press or Cancel took it back, or a quit is under way.
+            }
         }
     }
 
@@ -2291,7 +2312,9 @@ final class AppModel {
         if !keepsTake {
             deferredArrivals = []
             deferredLinks = []
+            deferredReruns = []
             deferredJobs = []
+            recording?.nextStart?.cancel()
         }
         forgetIntakeFoldersOfStoppedWork()
         cancelAndTrack(&downloadTask)

@@ -37,6 +37,11 @@ extension ParolaAutomationServer {
                     try ctx.require(recordSource.feature)
                     let category = try args.optionalString("category").flatMap(EntryCategory.init(rawValue:))
                     let targets = try args.optionalStringArray("targetBundleIDs") ?? []
+                    do {
+                        try await ctx.model.waitToStartTake(recordSource)
+                    } catch let error as IntentActionError {
+                        throw AutomationError.precondition(error.localizedDescription)
+                    }
                     ctx.model.pendingRecordingCategory = category
                     if !targets.isEmpty { ctx.model.pendingCaptureBundleIDs = Set(targets) }
                     ctx.model.startRecording(source: recordSource, wantsTranscript: true)

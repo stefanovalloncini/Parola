@@ -45,7 +45,7 @@ extension ParolaAutomationServer {
                     case "mic.toggle":
                         ctx.model.toggleMicRecording()
                     case "mic.stop":
-                        if micTakeRunning { ctx.model.toggleMicRecording() }
+                        if micTakeRunning, ctx.model.recording?.state != .finishing { ctx.model.toggleMicRecording() }
                     case "captions.toggle":
                         SystemShortcut.liveCaptions.perform(on: ctx.model)
                     case "scratchpad.toggle":

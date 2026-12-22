@@ -252,7 +252,7 @@ on the active Space; unpinned it stays off full-screen Spaces and the pill stand
 unpinned panel only comes up on one), and is `null` otherwise. `listWindows` gives each window's `ignoresMouseEvents`
 and `movableByBackground`. `setLiveTranscriptPanel {on}` shows or hides the
 floating panel. The `meetingLiveTranscript` and `liveTextModel` settings turn the live transcript on and pick its model.
-The `recordingStopAction` setting (`transcribe` / `saveAudioOnly`) decides what Stop does with a take started from the app: with `saveAudioOnly` it saves the audio without words and opens the entry. `startRecording` always transcribes; `simulateHotkey` with `mic.start` starts the take the Record button starts.
+The `recordingStopAction` setting (`transcribe` / `saveAudioOnly`) decides what Stop does with a take started from the app: with `saveAudioOnly` it saves the audio without words and opens the entry. `startRecording` always transcribes; it waits up to 30 s for a take that is still finishing, and is `PRECONDITION` while another take records. `simulateHotkey` with `mic.start` starts the take the Record button starts.
 `simulateMeetingCall {app}` (test mode) starts a call in that app the way the meeting detector does, which raises the call banner (`meetingDetectedApp`); without `app` it answers Not Now and forgets the call, so the Record menu stops offering it.
 `failure` is the failed state's message, `null` unless `state` is `failed`. `failedWhile` says what the take was
 doing when it failed — `starting` / `recording` / `transcribing` — or `null` while it hasn't failed.

@@ -4416,6 +4416,35 @@
         }
       }
     },
+    "Parola is still saving the last recording. Try again when it finishes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola sichert noch die letzte Aufnahme. Erneut versuchen, wenn das fertig ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola aún está guardando la última grabación. Vuelve a intentarlo cuando termine."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas fini de sauvegarder le dernier enregistrement. Réessayez quand ce sera fait."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola sta ancora salvando l'ultima registrazione. Riprova quando ha finito."
+          }
+        }
+      }
+    },
     "Parola is still working on this recording. Try again when it finishes.": {
       "extractionState": "manual",
       "localizations": {

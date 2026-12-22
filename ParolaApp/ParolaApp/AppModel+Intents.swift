@@ -79,6 +79,10 @@ extension AppModel {
         IntentPerformers.installedModels = { [weak self] in
             self?.availableModels.filter(\.isInstalled).map(\.name) ?? []
         }
+        IntentPerformers.startRecording = { [weak self] in
+            guard let self else { throw IntentActionError.cancelled }
+            try await self.startRecordingFromIntent()
+        }
         IntentPerformers.stopRecording = { [weak self] in
             guard let self else { throw IntentActionError.cancelled }
             return try await self.stopRecordingFromIntent()
@@ -178,6 +182,31 @@ extension AppModel {
         if takeIsRunning { throw IntentActionError.recordingInProgress }
         if batchIsRunning { throw IntentActionError.batchInProgress }
         if transcribeTaskRunning { throw IntentActionError.transcriptionInProgress }
+    }
+
+    func startRecordingFromIntent() async throws {
+        try await waitToStartTake(.microphone)
+        startRecording(source: .microphone, wantsTranscript: true)
+    }
+
+    /// A start still waiting after this long is turned down, so no recording begins when nobody expects it any more.
+    nonisolated static let finishingTakeWait: Duration = .seconds(30)
+
+    /// For a caller told whether its take began: waits for one still finishing, then throws whatever would turn Record away.
+    func waitToStartTake(_ source: RecordSource) async throws {
+        guard features.isEnabled(source.feature) else {
+            throw IntentActionError.failed(FailureText.message(for: ParolaError.featureDisabled(source.feature)))
+        }
+        let deadline = ContinuousClock.now + Self.finishingTakeWait
+        while recording?.state == .finishing {
+            guard ContinuousClock.now < deadline else {
+                throw IntentActionError.failed(String(localized: "Parola is still saving the last recording. Try again when it finishes."))
+            }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        try Task.checkCancellation()
+        if recordingActive { throw IntentActionError.recordingInProgress }
+        if quitPending { throw IntentActionError.cancelled }
     }
 
     func stopRecordingFromIntent() async throws -> String {

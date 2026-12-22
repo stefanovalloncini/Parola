@@ -71,6 +71,8 @@ struct RecordingSession: Equatable, Sendable {
     let titleDate: Date
     var device: String?
     var sourceAppBundleID: String?
+    /// The recording asked for while this one finishes; another press of the shortcut, or Cancel, takes it back.
+    var nextStart: Task<Void, Never>?
     /// The library folder the take was started in; it lands there.
     var folderID: UUID?
     /// The guests of the calendar event the take started during, offered first when its speakers are named.
