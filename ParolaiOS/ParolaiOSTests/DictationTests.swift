@@ -373,6 +373,7 @@ struct DictationSessionTests {
         rig.session.handle(.stop)
         try await pollUntil { rig.store.readState().failureFor == "u1" }
         #expect(rig.session.phase == .ready)
+        #expect(rig.session.notice != nil)
         #expect(await utterance.cancelCalls == 1)
     }
 

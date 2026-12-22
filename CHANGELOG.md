@@ -71,7 +71,7 @@
 - Music from another app keeps playing while you dictate with the Parola keyboard. The first dictation used to stop it.
 - The Parola keyboard stops showing why a dictation failed after two minutes, instead of until you tapped Try again.
 - A dictation cut off by a call no longer ends the one you start right after it.
-- What you dictate with the Parola keyboard is saved in Dictations as text, on this device, whether or not it reached the field. Text that is ready after the keyboard has gone waits two minutes for it to come back.
+- What you dictate with the Parola keyboard is saved in Dictations as text, on this device, whether or not it reached the field. Text that is ready after the keyboard has gone waits two minutes for it to come back. When a dictation fails, Parola says why.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.

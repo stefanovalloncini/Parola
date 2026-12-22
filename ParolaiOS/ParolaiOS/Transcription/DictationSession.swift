@@ -174,7 +174,7 @@ final class DictationSession {
                 guard !Task.isCancelled else { return }
                 writing?.cancel()
                 await draining.cancel()
-                self?.finishWithFailure(id: id, token: token)
+                self?.finishWithFailure(id: id, token: token, reason: Self.tookTooLong)
             }
         } else {
             utteranceTask?.cancel()
@@ -264,6 +264,7 @@ final class DictationSession {
             return
         }
         idleTask?.cancel()
+        notice = nil
         phase = .listening
         endsAt = nil
         utteranceID = id
@@ -275,19 +276,19 @@ final class DictationSession {
         armLimit(utteranceLimit) { $0.stopUtterance() }
         utteranceTask = Task { [weak self] in
             var heard: Transcript?
-            var failed = false
+            var failure: String?
             var needsApp = false
             do {
                 let events = try await session.start(options: options, speakerLabeler: nil, downloadProgress: nil)
                 for await event in events {
                     switch event {
                     case .finished(let transcript): heard = transcript
-                    case .failed: failed = true
+                    case .failed(let text): failure = FailureText.reason(text)
                     default: break
                     }
                 }
             } catch {
-                failed = true
+                failure = FailureText.message(for: error)
                 needsApp = error is StreamingCaptureFailed && self?.isInBackground() == true
                 ParolaLog.error(.audioCapture, "dictation take failed", [.error: .error(error)])
             }
@@ -295,7 +296,7 @@ final class DictationSession {
             if needsApp {
                 self?.reopen(id: id, token: token)
             } else {
-                await self?.complete(id: id, token: token, heard: heard, failed: failed)
+                await self?.complete(id: id, token: token, heard: heard, failure: failure)
             }
         }
     }
@@ -310,14 +311,14 @@ final class DictationSession {
     }
 
     private func abandonUtterance() {
-        guard phase == .working || phase == .listening, let id = utteranceID else { return }
+        guard phase == .working || phase == .listening, let id = utteranceID, let token = utteranceToken else { return }
         utteranceTask?.cancel()
         utteranceTask = nil
         if let streaming {
             self.streaming = nil
             Task { await streaming.cancel() }
         }
-        finishWithFailure(id: id, token: utteranceToken)
+        finishWithFailure(id: id, token: token, reason: Self.tookTooLong)
     }
 
     private func isCurrent(_ token: UUID?) -> Bool {
@@ -325,22 +326,22 @@ final class DictationSession {
         return token == utteranceToken || token == drainingToken
     }
 
-    private func complete(id: String, token: UUID, heard: Transcript?, failed: Bool) async {
+    private func complete(id: String, token: UUID, heard: Transcript?, failure: String?) async {
         guard let heard, !heard.text.isEmpty else {
-            deliver("", id: id, token: token, failed: failed)
+            if let failure {
+                finishWithFailure(id: id, token: token, reason: failure)
+            } else {
+                deliver("", id: id, token: token)
+            }
             return
         }
         let processed = await processText()(heard.text)
-        deliver(processed, id: id, token: token, failed: false)
+        deliver(processed, id: id, token: token)
         if !processed.isEmpty { await saveText(processed, heard) }
     }
 
-    private func deliver(_ text: String, id: String, token: UUID, failed: Bool) {
+    private func deliver(_ text: String, id: String, token: UUID) {
         guard isCurrent(token) else { return }
-        guard !failed else {
-            finishWithFailure(id: id, token: token)
-            return
-        }
         let current = store.readRequest().id
         store.updateState { DictationHandshake.finish(&$0, id: id, text: text, current: current, now: Date()) }
         settle(token: token)
@@ -353,11 +354,14 @@ final class DictationSession {
         settle(token: token)
     }
 
-    private func finishWithFailure(id: String, token: UUID?) {
+    private static var tookTooLong: String { String(localized: "Writing it down took too long. Try again.") }
+
+    private func finishWithFailure(id: String, token: UUID, reason: String) {
         guard isCurrent(token) else { return }
         let message = String(localized: "Couldn’t write that down. Open Parola to see why.")
         let current = store.readRequest().id
         store.updateState { DictationHandshake.fail(&$0, id: id, message: message, current: current, now: Date()) }
+        if showsScreen { notice = reason } else { reportRefusal(reason) }
         settle(token: token)
     }
 
