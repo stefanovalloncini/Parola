@@ -25,13 +25,17 @@ INTENT_TEXT = re.compile(
 
 def compiled_texts(derived: Path, build: str, sources: tuple) -> dict:
     folders = [str(ROOT / source) + "/" for source in sources]
-    found = {}
-    for file in (derived / "Build/Intermediates.noindex" / build).rglob("*.stringsdata"):
+    newest = {}
+    files = (derived / "Build/Intermediates.noindex" / build).rglob("*.stringsdata")
+    # Each configuration keeps its own, so an old Release build's can still list texts the source has lost.
+    for file in sorted(files, key=lambda file: file.stat().st_mtime):
         data = json.loads(file.read_text())
         source = data.get("source", "")
-        if not source.startswith(tuple(folders)) or not Path(source).exists():
-            continue
-        for entry in data.get("tables", {}).get("Localizable", []):
+        if source.startswith(tuple(folders)) and Path(source).exists():
+            newest[source] = data.get("tables", {}).get("Localizable", [])
+    found = {}
+    for source, entries in newest.items():
+        for entry in entries:
             line = (entry.get("location") or {}).get("startingLine", 1)
             found.setdefault(entry["key"], f"{Path(source).relative_to(ROOT)}:{line}")
     return found
