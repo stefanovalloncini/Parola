@@ -43,7 +43,7 @@ struct AdvancedPane: View {
             SettingsSection("Reset") {
                 SettingRow("All settings",
                            description: "Returns every setting to its default. Models on disk are untouched.") {
-                    Button("Reset all settings…", role: .destructive) {
+                    Button("Reset All Settings…", role: .destructive) {
                         resetAllConfirming = true
                     }
                     .axLeaf("Advanced.Button.ResetAll")
