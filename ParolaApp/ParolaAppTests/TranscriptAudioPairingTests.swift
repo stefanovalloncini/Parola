@@ -333,7 +333,7 @@ extension TranscriberMockSuites {
             }
         }
 
-        @Test("a Shortcut sent from another page leaves the page alone, and its run is on the transcript page when the user goes there")
+        @Test("a Shortcut sent from another page leaves the page alone, and its run opens from its row in the sidebar")
         func shortcutRunWaitsOnItsPage() async throws {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
@@ -349,7 +349,8 @@ extension TranscriberMockSuites {
                 try #require(started, "the Shortcut never started a run")
                 #expect(model.route == .statistics, "a Shortcut changed the page")
                 #expect(model.sourceFileURL == wav, "the run started out of sight, so its page would show nothing")
-                model.goHome()
+                await model.showRun()?.value
+                #expect(model.runIsOnScreen)
                 await gate.open()
 
                 let landed = await waitUntil { model.selectedEntryID != nil }

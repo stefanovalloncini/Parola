@@ -14,9 +14,14 @@ struct RunFollow: ViewModifier {
     @State private var isTurningBack = false
     /// The heading outlives the run by the blink in which the page turns back.
     @State private var holdsHeading = false
-    @State private var isAtTop = true
+    @State private var place = Place()
     /// The person's own hand moved the page; the app's scrolls and a window settling don't count.
     @State private var wasDragged = false
+
+    /// Not observed: only the end of a run reads it, and a scroll must not draw the page again.
+    private final class Place {
+        var isAtTop = true
+    }
 
     /// This close to the end still counts as reading along.
     private static let reach: CGFloat = 60
@@ -30,7 +35,7 @@ struct RunFollow: ViewModifier {
                 let geometry = context.geometry
                 follows = geometry.visibleRect.maxY >= geometry.contentSize.height - Self.reach
             }
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 1 } action: { _, atTop in isAtTop = atTop }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 1 } action: { _, atTop in place.isAtTop = atTop }
             .onChange(of: host.version) { _, _ in
                 guard host.isRunning, follows, !wasDragged else { return }
                 withAnimation(reduceMotion ? nil : .linear(duration: 0.25)) { position.scrollTo(edge: .bottom) }
@@ -38,7 +43,7 @@ struct RunFollow: ViewModifier {
             .onChange(of: host.isRunning, initial: true) { was, running in
                 if running {
                     position.scrollTo(edge: .bottom)
-                } else if was, model.runRowName == nil, follows, !wasDragged, !isAtTop {
+                } else if was, model.runRowName == nil, follows, !wasDragged, !place.isAtTop {
                     turnBack()
                 }
                 follows = true
