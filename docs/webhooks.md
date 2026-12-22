@@ -36,6 +36,7 @@ A 2xx answer counts as delivered. These answers will not change on a second try,
   "summary": "Ada and Grace go over the export rewrite.",
   "chapters": [{ "title": "Welcome", "start": 0 }],
   "actionItems": ["Write the release note"],
+  "notes": [{ "time": 492, "text": "Launch slips to March if legal is late" }],
   "segments": [
     { "start": 0, "end": 3.5, "speaker": "Ada", "text": "Welcome back to the show." }
   ]
@@ -58,6 +59,7 @@ A 2xx answer counts as delivered. These answers will not change on a second try,
 | `summary` | string | Left out when there is no summary. |
 | `chapters` | array | `title` and `start` (seconds), as the transcript shows them, the user's edits included. Empty when there are none. |
 | `actionItems` | array of strings | Empty when there are none. |
+| `notes` | array | `time` (seconds) and `text` of each line written about the recording. Left out when there are none. |
 | `segments` | array | `start`, `end`, `speaker` (left out when unlabelled) and `text`. Present only when "Include segments" is on. |
 
 "Send Test" posts a sample transcript with this same shape and shows the HTTP status the server answered.

@@ -165,6 +165,16 @@ public enum TranscriptTrim {
         }
     }
 
+    /// The lines written outside the cuts, on the trimmed time.
+    public static func takeNotes(_ notes: [TakeNote], plan: TrimPlan) -> [TakeNote] {
+        notes.compactMap { note in
+            guard case .kept(let time) = plan.position(of: note.time) else { return nil }
+            var out = note
+            out.time = time
+            return out
+        }
+    }
+
     public static func markers(_ markers: [TimeInterval], plan: TrimPlan) -> [TimeInterval] {
         markers.compactMap { time in
             guard case .kept(let mapped) = plan.position(of: time) else { return nil }
@@ -196,6 +206,10 @@ public enum TranscriptTrim {
         })
         out.speakerAssignments = manifest.speakerAssignments.filter { heard.contains($0.key) }
         out.flags = manifest.flags.map { flags($0, plan: plan) }
+        out.takeNotes = manifest.takeNotes.flatMap { notes in
+            let mapped = takeNotes(notes, plan: plan)
+            return mapped.isEmpty ? nil : mapped
+        }
         out.takeMarkers = manifest.takeMarkers.flatMap { markers in
             let mapped = Self.markers(markers, plan: plan)
             return mapped.isEmpty ? nil : mapped
@@ -212,22 +226,27 @@ public struct TrimImpact: Sendable, Equatable {
     public let removedSeconds: Double
     public let lines: Int
     public let flags: Int
+    /// Lines written about the recording whose moment is cut.
+    public let takeNotes: Int
     public let chapters: Int
     /// The parts that would be marked as written before the trim.
     public let staleParts: [TrimStalePart]
 
-    public init(plan: TrimPlan, transcript: Transcript, flags: [EntryFlag]) {
+    public init(plan: TrimPlan, transcript: Transcript, flags: [EntryFlag], takeNotes: [TakeNote] = []) {
         let result = TranscriptTrim.apply(plan, to: transcript)
         let chapterList = transcript.chapters ?? transcript.summary?.chapters ?? []
         duration = plan.duration
         removedSeconds = plan.removedSeconds
         lines = result.dropped.count
         self.flags = flags.count - TranscriptTrim.flags(flags, plan: plan).count
+        self.takeNotes = takeNotes.count - TranscriptTrim.takeNotes(takeNotes, plan: plan).count
         chapters = chapterList.count - TranscriptTrim.chapters(chapterList, plan: plan).count
         staleParts = result.touchedSpeech ? transcript.writtenParts : []
     }
 
     public init(plan: TrimPlan, document: ParolaDocument) {
-        self.init(plan: plan, transcript: document.transcript, flags: document.manifest.flags ?? [])
+        self.init(
+            plan: plan, transcript: document.transcript, flags: document.manifest.flags ?? [], takeNotes: document.manifest.takeNotes ?? []
+        )
     }
 }

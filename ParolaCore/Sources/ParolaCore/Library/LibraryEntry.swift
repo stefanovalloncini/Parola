@@ -46,6 +46,7 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     public var audioDeletedAt: Date? { manifest.audioDeletedAt }
     /// The moments flagged in this recording, earliest first.
     public var flags: [EntryFlag] { (manifest.flags ?? []).sortedByTime() }
+    public var takeNotes: [TakeNote] { (manifest.takeNotes ?? []).sortedByTime() }
     /// The people this transcript's speakers stand for.
     public var personIDs: Set<UUID> { Set(manifest.speakerAssignments.values) }
 

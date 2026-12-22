@@ -18,6 +18,35 @@ struct FavoriteSegmentsManifestTests {
         #expect(!encoded.contains("favoriteSegments"))
     }
 
+    @Test("a manifest from before notes reads as none and writes back every byte it had")
+    func manifestWithoutTakeNotes() throws {
+        let json = #"""
+        {
+          "category" : "meeting",
+          "createdAt" : "2026-05-18T00:00:00Z",
+          "favoriteSegments" : [
+            3
+          ],
+          "language" : "en",
+          "modelName" : "m",
+          "originalAudioName" : "x.mp3",
+          "segmentNotes" : {
+            "3" : "on a line"
+          },
+          "source" : "microphone",
+          "version" : 2
+        }
+        """#
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let manifest = try decoder.decode(ParolaDocument.Manifest.self, from: Data(json.utf8))
+        #expect(manifest.takeNotes == nil)
+        #expect(String(decoding: try encoder.encode(manifest), as: UTF8.self) == json)
+    }
+
     @Test("round-trips favorites sorted and exposes them as a set on the entry")
     func roundTrip() throws {
         var manifest = ParolaDocument.Manifest(originalAudioName: "x.mp3", modelName: "m", language: "en")

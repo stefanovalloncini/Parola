@@ -30,10 +30,13 @@ public struct MeetingRecord: Sendable {
     /// Notes by segment id, as a manifest keeps them.
     public var notes: [String: String]
     public var labels: [String]
+    /// The lines written about the recording. Written to the notes column by their own times; a row read back has them as notes on the lines.
+    public var takeNotes: [TakeNote]
 
     public init(
         id: String, title: String, createdAt: Date, durationSeconds: Double? = nil, kind: EntryCategory? = nil,
-        summary: String? = nil, transcript: Transcript, notes: [String: String] = [:], labels: [String] = []
+        summary: String? = nil, transcript: Transcript, notes: [String: String] = [:], labels: [String] = [],
+        takeNotes: [TakeNote] = []
     ) {
         self.id = id
         self.title = title
@@ -44,6 +47,7 @@ public struct MeetingRecord: Sendable {
         self.transcript = transcript
         self.notes = notes
         self.labels = labels
+        self.takeNotes = takeNotes
     }
 
     /// An entry imported from a CSV goes out under the id it came in with, so another library that took the same row skips it.
@@ -60,7 +64,8 @@ public struct MeetingRecord: Sendable {
             summary: transcript.summary?.text,
             transcript: transcript,
             notes: loaded.entry.segmentNotes,
-            labels: loaded.entry.labels
+            labels: loaded.entry.labels,
+            takeNotes: loaded.entry.takeNotes
         )
     }
 
@@ -152,7 +157,7 @@ public enum MeetingCSV {
                 record.kind?.rawValue ?? "",
                 record.labels.joined(separator: "\n"),
                 record.summary ?? "",
-                notesText(record.notes, segments: record.transcript.segments),
+                notesText(record.notes, takeNotes: record.takeNotes, segments: record.transcript.segments),
                 turnsText(record.transcript.segments),
             ]
             lines.append(fields.map(CSVText.quoted).joined(separator: ","))
@@ -170,14 +175,17 @@ public enum MeetingCSV {
         .joined(separator: "\n\n")
     }
 
-    static func notesText(_ notes: [String: String], segments: [TranscriptSegment]) -> String {
+    static func notesText(_ notes: [String: String], takeNotes: [TakeNote] = [], segments: [TranscriptSegment]) -> String {
         let starts = Dictionary(segments.map { (String($0.id), $0.start) }, uniquingKeysWith: { first, _ in first })
-        return notes.compactMap { key, note -> (start: Double, id: Int, line: String)? in
+        let onLines = notes.compactMap { key, note -> (start: Double, id: Int, line: String)? in
             let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let start = starts[key], !text.isEmpty else { return nil }
             return (start, Int(key) ?? 0, "[\(clock(start))] \(text)")
         }
-        .sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+        let written = takeNotes.tidied().enumerated().map { index, note in
+            (start: note.time, id: index, line: "[\(clock(note.time))] \(note.text)")
+        }
+        return (onLines + written).sorted { ($0.start, $0.id) < ($1.start, $1.id) }
         .map(\.line)
         .joined(separator: "\n")
     }

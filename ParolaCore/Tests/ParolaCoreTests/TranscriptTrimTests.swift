@@ -257,6 +257,21 @@ struct TranscriptTrimTests {
         #expect(out.wordCount == 2)
     }
 
+    @Test("the notes written about a take move with its time, and one inside a cut goes")
+    func takeNotes() throws {
+        let transcript = Transcript(segments: [], language: "it", modelName: "m", durationSeconds: 20)
+        let kept = [TakeNote(time: 1, text: "prima"), TakeNote(time: 9, text: "dopo")]
+        let manifest = ParolaDocument.Manifest(
+            originalAudioName: "a.wav", modelName: "m", language: "it",
+            takeNotes: [kept[0], TakeNote(time: 5, text: "tagliata"), kept[1]]
+        )
+        let plan = try Self.plan([4..<7])
+
+        let out = TranscriptTrim.manifest(manifest, plan: plan, result: TranscriptTrim.apply(plan, to: transcript))
+
+        #expect(out.takeNotes == [kept[0], TakeNote(id: kept[1].id, time: 6, text: "dopo")])
+    }
+
     @Test("the stale marks round-trip, and a mark a later release adds reads as none")
     func staleCoding() throws {
         var transcript = Transcript(segments: [], language: "it", modelName: "m")

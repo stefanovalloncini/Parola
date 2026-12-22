@@ -114,6 +114,9 @@ public enum ObsidianNoteRenderer {
         if options.body.summary, let summary = summarySection(payload) {
             blocks.append(summary)
         }
+        if let notes = notesSection(payload) {
+            blocks.append(notes)
+        }
         if options.body.transcript, let transcript = transcriptSection(payload, options: options) {
             blocks.append(transcript)
         }
@@ -247,6 +250,12 @@ public enum ObsidianNoteRenderer {
             )
         }
         return blocks.joined(separator: "\n\n")
+    }
+
+    private static func notesSection(_ payload: DeliveryPayload) -> String? {
+        let bullets = (payload.takeNotes ?? []).map { "- \(Timecode.format($0.time)) — \(oneLine($0.text))" }
+        guard !bullets.isEmpty else { return nil }
+        return "## Notes\n\n" + bullets.joined(separator: "\n")
     }
 
     private static func transcriptSection(

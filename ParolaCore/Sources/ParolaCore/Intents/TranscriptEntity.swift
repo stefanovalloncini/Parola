@@ -138,9 +138,9 @@ public enum TranscriptEntityLookup {
         return text
     }
 
-    public static func exportable(_ id: String, in source: Source) async throws -> (title: String, transcript: Transcript) {
+    public static func exportable(_ id: String, in source: Source) async throws -> (title: String, transcript: Transcript, takeNotes: [TakeNote]) {
         let loaded = try await loaded(id, in: source)
-        return (loaded.entry.title, loaded.document.transcript)
+        return (loaded.entry.title, loaded.document.transcript, loaded.entry.takeNotes)
     }
 
     /// Adds `text` on a new line of the note on the line spoken at `seconds`, or on the last line when nil, and returns that line's id.

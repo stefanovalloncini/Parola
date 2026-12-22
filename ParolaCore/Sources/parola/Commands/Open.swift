@@ -22,7 +22,9 @@ struct Open: AsyncParsableCommand {
         try requireOutputFolder(for: output)
         let url = URL(fileURLWithPath: input).resolvingSymlinksInPath()
         let doc = try ParolaDocument.read(at: url)
-        let exporter = Exporters.exporter(for: format)
+        var spec = ExportSpec.standard(for: format)
+        spec.options.takeNotes = doc.manifest.takeNotes ?? []
+        let exporter = Exporters.exporter(for: spec)
         if let output {
             try exporter.render(doc.transcript).write(to: URL(fileURLWithPath: output), options: .atomic)
         } else {

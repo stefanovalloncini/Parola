@@ -175,6 +175,11 @@ public struct WebhookBody: Encodable, Sendable, Equatable {
         var start: Double
     }
 
+    struct Note: Encodable, Equatable {
+        var time: Double
+        var text: String
+    }
+
     struct Segment: Encodable, Equatable {
         var start: Double
         var end: Double
@@ -196,6 +201,7 @@ public struct WebhookBody: Encodable, Sendable, Equatable {
     var summary: String?
     var chapters: [Chapter]
     var actionItems: [String]
+    var notes: [Note]?
     var segments: [Segment]?
 
     init(_ payload: DeliveryPayload, includeSegments: Bool) {
@@ -212,6 +218,7 @@ public struct WebhookBody: Encodable, Sendable, Equatable {
         summary = payload.summary?.text
         chapters = payload.chapters.map { Chapter(title: $0.title, start: $0.start) }
         actionItems = payload.summary?.actionItems ?? []
+        notes = payload.takeNotes?.map { Note(time: $0.time, text: $0.text) }
         segments = includeSegments
             ? payload.transcript.segments.map { Segment(start: $0.start, end: $0.end, speaker: $0.speaker, text: $0.text) }
             : nil

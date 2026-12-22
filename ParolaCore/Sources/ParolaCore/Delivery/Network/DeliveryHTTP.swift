@@ -154,15 +154,17 @@ public struct NotionHeadings: Sendable, Equatable {
     public var summary: String
     public var actionItems: String
     public var chapters: String
+    public var notes: String
     public var transcript: String
 
     public init(
         summary: String = "Summary", actionItems: String = "Action Items",
-        chapters: String = "Chapters", transcript: String = "Transcript"
+        chapters: String = "Chapters", notes: String = "Notes", transcript: String = "Transcript"
     ) {
         self.summary = summary
         self.actionItems = actionItems
         self.chapters = chapters
+        self.notes = notes
         self.transcript = transcript
     }
 }

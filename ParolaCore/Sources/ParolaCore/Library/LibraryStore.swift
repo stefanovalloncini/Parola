@@ -478,7 +478,7 @@ public actor LibraryStore {
                     return .init(
                         id: entry.id, title: entry.title, text: "",
                         auxiliaryText: Self.searchAuxiliaryText(
-                            notes: entry.segmentNotes, transcript: nil,
+                            notes: entry.segmentNotes, takeNotes: entry.takeNotes, transcript: nil,
                             aiTitle: entry.aiTitle, shortSummary: entry.shortSummary,
                             fileName: Self.searchedFileName(of: entry)
                         ),
@@ -493,7 +493,7 @@ public actor LibraryStore {
                     title: entry.title,
                     text: doc.transcript.text,
                     auxiliaryText: Self.searchAuxiliaryText(
-                        notes: entry.segmentNotes, transcript: doc.transcript,
+                        notes: entry.segmentNotes, takeNotes: entry.takeNotes, transcript: doc.transcript,
                         aiTitle: entry.aiTitle, shortSummary: entry.shortSummary,
                         fileName: Self.searchedFileName(of: entry)
                     ),
@@ -880,6 +880,7 @@ public actor LibraryStore {
         consumesAudio: Bool = false,
         takeMarkers: [TimeInterval]? = nil,
         takeMarkerLabels: [String?]? = nil,
+        takeNotes: [TakeNote] = [],
         sourceAppBundleID: String? = nil,
         folderID: UUID? = nil,
         conversationSpeakers: [String]? = nil,
@@ -912,6 +913,7 @@ public actor LibraryStore {
                     movesAudio: consumesAudio,
                     takeMarkers: takeMarkers,
                     takeMarkerLabels: takeMarkerLabels,
+                    takeNotes: takeNotes,
                     sourceAppBundleID: sourceAppBundleID,
                     folderID: folderID,
                     conversationSpeakers: conversationSpeakers,
@@ -1022,7 +1024,7 @@ public actor LibraryStore {
                 title: entry.title,
                 text: text,
                 auxiliaryText: Self.searchAuxiliaryText(
-                    notes: entry.segmentNotes, transcript: transcript,
+                    notes: entry.segmentNotes, takeNotes: entry.takeNotes, transcript: transcript,
                     aiTitle: entry.aiTitle, shortSummary: entry.shortSummary,
                     fileName: Self.searchedFileName(of: entry)
                 ),
@@ -1097,6 +1099,7 @@ public actor LibraryStore {
     /// `transcript` is nil for a bundle whose transcript is unreadable; its manifest notes still index.
     static func searchAuxiliaryText(
         notes: [String: String],
+        takeNotes: [TakeNote] = [],
         transcript: Transcript?,
         aiTitle: String?,
         shortSummary: String?,
@@ -1107,6 +1110,7 @@ public actor LibraryStore {
         if let shortSummary, !shortSummary.isEmpty { parts.append(shortSummary) }
         if let summary = transcript?.summary?.text, !summary.isEmpty { parts.append(summary) }
         parts.append(contentsOf: notes.sorted { $0.key < $1.key }.map(\.value))
+        parts.append(contentsOf: takeNotes.map(\.text))
         parts.append(contentsOf: transcript?.uniqueSpeakers ?? [])
         if let fileName, !fileName.isEmpty { parts.append(fileName) }
         return parts.joined(separator: "\n")
@@ -1643,6 +1647,24 @@ public actor LibraryStore {
         if let transcript = await transcriptForReindex(id, at: bundleURL) {
             await indexEntry(entry, transcript: transcript)
         }
+    }
+
+    /// Replaces the lines written about the recording, then re-indexes so their words are searchable, unless `reindex` is off for a line still being typed. An empty list takes the field away.
+    @discardableResult
+    public func setTakeNotes(_ notes: [TakeNote], for id: LibraryEntry.ID, reindex: Bool = true) async throws -> LibraryEntry {
+        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else {
+            throw LibraryError.notFound(id)
+        }
+        let kept = notes.tidied()
+        try ParolaDocument.updateManifest(at: bundleURL) { manifest in
+            manifest.takeNotes = kept.isEmpty ? nil : kept
+        }
+        let entry = try recacheEntry(at: bundleURL)
+        if reindex, let transcript = await transcriptForReindex(id, at: bundleURL) {
+            await indexEntry(entry, transcript: transcript)
+        }
+        return entry
     }
 
     public func setSegmentFavorite(_ isFavorite: Bool, segmentID: Int, for id: LibraryEntry.ID) throws {

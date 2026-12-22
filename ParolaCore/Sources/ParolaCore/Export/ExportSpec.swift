@@ -230,6 +230,8 @@ public struct ExportOptions: Sendable, Codable, Hashable {
     public var startsAtMediaTimecode: Bool
     /// The heading of a Markdown, HTML, PDF or Final Cut export; without one it comes from the transcript's source. Never saved.
     public var documentTitle: String?
+    /// The lines written about the recording, which a Markdown export lists after the transcript. Never saved.
+    public var takeNotes: [TakeNote] = []
 
     private enum CodingKeys: String, CodingKey {
         case timestamps, endTimestamps, milliseconds, speakers, captionLength, htmlTheme, grouping, content, favoritesOnly
@@ -287,6 +289,7 @@ public struct ExportOptions: Sendable, Codable, Hashable {
         out.content = format.contentChoices.contains(content) ? content : .translation
         out.favoritesOnly = favoritesOnly
         out.documentTitle = documentTitle
+        out.takeNotes = takeNotes
         for field in format.optionFields {
             switch field {
             case .timestamps: out.timestamps = timestamps
@@ -418,8 +421,8 @@ public struct ExportSpec: Sendable, Codable, Hashable {
 
     /// The transcript with every time moved to where this export starts its clock; the media's length stays as it is.
     private func shifted(_ transcript: Transcript) -> Transcript {
-        let shift = options.startOffset + (options.startsAtMediaTimecode ? transcript.mediaTimecode ?? 0 : 0)
-        guard shift != 0, shift.isFinite else { return transcript }
+        let shift = clockShift(for: transcript)
+        guard shift != 0 else { return transcript }
         var out = transcript
         out.segments = transcript.segments.map { segment in
             var segment = segment
@@ -438,6 +441,12 @@ public struct ExportSpec: Sendable, Codable, Hashable {
             out.chapters = chapters.map { Chapter(id: $0.id, title: $0.title, start: $0.start + shift) }
         }
         return out
+    }
+
+    /// Seconds this export adds to every time it writes.
+    func clockShift(for transcript: Transcript) -> Double {
+        let shift = options.startOffset + (options.startsAtMediaTimecode ? transcript.mediaTimecode ?? 0 : 0)
+        return shift.isFinite ? shift : 0
     }
 
     /// A Final Cut caption and a DOTE line carry one text, so they read "both" as the translation.

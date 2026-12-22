@@ -62,6 +62,9 @@ public struct MarkdownExporter: TranscriptExporter {
                 out += "\(body)\(tail)\n\n"
             }
         }
+        // An export of the favorites alone is those lines and nothing else.
+        let notes = options.favoritesOnly ? "" : NotesMarkdownRenderer.list(options.takeNotes, shift: spec.clockShift(for: transcript))
+        if !notes.isEmpty { out += "## Notes\n\n\(notes)\n\n" }
         return utf8(String(out.dropLast()))
     }
 }

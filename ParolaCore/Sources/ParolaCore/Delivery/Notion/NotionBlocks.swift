@@ -39,6 +39,13 @@ public enum NotionBlocks {
                 blocks.append(contentsOf: textBlocks(type: "bulleted_list_item", runs: richText(line)))
             }
         }
+        if let notes = payload.takeNotes, !notes.isEmpty {
+            heading(headings.notes)
+            for note in notes {
+                let line = "\(Timecode.format(note.time)) \(note.text)"
+                blocks.append(contentsOf: textBlocks(type: "bulleted_list_item", runs: richText(line)))
+            }
+        }
         let turns = transcriptTurns(payload.transcript)
         if !turns.isEmpty {
             heading(headings.transcript)
