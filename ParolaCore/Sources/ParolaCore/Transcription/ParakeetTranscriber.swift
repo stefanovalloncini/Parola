@@ -158,6 +158,7 @@ actor ParakeetTranscriber: Transcriber {
                 fields[.audioSeconds] = .seconds(seconds)
             }
             ParolaLog.error(.engineParakeet, "transcribe failed", fields)
+            if case ParolaError.ioError = error { throw error }
             throw ParolaError.transcriptionFailed("Parakeet transcribe failed: \(error.localizedDescription)")
         }
 

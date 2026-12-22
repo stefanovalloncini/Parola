@@ -108,6 +108,7 @@ actor CohereTranscriber: Transcriber {
                 fields[.audioSeconds] = .seconds(seconds)
             }
             ParolaLog.error(.engineCohere, "transcribe failed", fields)
+            if case ParolaError.ioError = error { throw error }
             throw ParolaError.transcriptionFailed("Cohere Transcribe failed: \(error.localizedDescription)")
         }
 
