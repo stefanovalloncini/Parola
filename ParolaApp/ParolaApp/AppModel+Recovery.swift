@@ -38,7 +38,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
     var companionStopped: Bool?
     /// Mixes of the microphone track that failed.
     var companionFailedMixes: Int?
-    /// The entry a waiting mic track goes into.
+    /// The entry a waiting mic track goes into, or the one that couldn't take the lines typed after its take was saved.
     var entryID: String?
     /// A title the user typed for the take; nil while it has its generated name.
     var typedTitle: String?
@@ -307,6 +307,29 @@ extension AppModel {
         await beforeMicTrackRecorded?()
         micTrackRecords[entryID] = MicTrackRecord(generation: generation, mic: mic)
         return landed
+    }
+
+    /// The take's own checkpoint went with its save, so lines typed since that its entry couldn't take get one of their own, which the next launch saves as an entry; no lines means they are all in.
+    func keepLateNotes(_ lines: [TakeNote], of session: RecordingSession, missingFrom entryID: LibraryEntry.ID) async {
+        let earlier = recoveryCheckpoints.filter { $0.value.kind == .recording && $0.value.entryID == entryID }.map(\.key)
+        if !lines.isEmpty {
+            recoveryGeneration += 1
+            let generation = recoveryGeneration
+            recoveryFileIDs[generation] = UUID()
+            let write = writeRecoveryFile(generation: generation, RecoveryCheckpoint(
+                kind: .recording,
+                startedAt: session.startedAt ?? session.titleDate,
+                modelName: "",
+                source: session.source.entrySource,
+                category: session.category,
+                entryID: entryID,
+                annotations: TakeAnnotations(
+                    typedTitle: session.titleSource == .user ? session.title : nil, notes: lines, folderID: session.folderID
+                )
+            ))
+            guard await write?.value == true else { return }
+        }
+        for generation in earlier { endRecovery(generation) }
     }
 
     /// Rewrites a live checkpoint from what it last said, and waits until the new one is on disk.

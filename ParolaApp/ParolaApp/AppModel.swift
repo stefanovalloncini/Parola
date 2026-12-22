@@ -6484,9 +6484,11 @@ final class AppModel {
             do {
                 let written = try await library.mergeTakeNotes(late, for: entry.id)
                 self?.patchLibraryEntry(id: entry.id) { $0.takeNotes = written.manifest.takeNotes }
+                await self?.keepLateNotes([], of: session, missingFrom: entry.id)
             } catch {
                 self?.updateSession(of: session.takeID) { $0.notesStayUnsaved(late) }
                 self?.warn(FailureText.message(for: error), title: .libraryNotSaved)
+                await self?.keepLateNotes(late.tidied(), of: session, missingFrom: entry.id)
             }
             return entry
         }

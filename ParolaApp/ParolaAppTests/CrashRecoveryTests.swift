@@ -705,6 +705,35 @@ extension TranscriberMockSuites {
             #expect(saved.takeNotes == typed)
         }
 
+        @Test("lines typed after a take was saved come back at the next launch when its entry couldn't take them")
+        func lateNotesComeBack() async throws {
+            let audio = try makeTakeWAV("late-notes")
+            defer { try? FileManager.default.removeItem(at: audio) }
+            try await withMocksCleared(.transcriber) {
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                    failure: MockTranscriberFailure(code: .transcriptionFailed, message: "engine boom")
+                ))
+                let library = makeTempLibraryURL("late-notes")
+                let model = makeRecordingModel("late-notes", library: library)
+                recordAndStop(model, audio: audio, seconds: 2)
+                let failed = await waitUntil { model.recording?.failure != nil && !model.hasPendingTakeWork }
+                #expect(failed)
+                let take = try #require(model.recording?.takeID)
+                let entry = try #require(await landedEntry(model))
+                try FileManager.default.removeItem(at: entry.bundleURL)
+
+                model.writeTakeNote(UUID(), text: "Send the minutes", of: take)
+                model.dismissTakeFailure()
+                let settled = await waitUntil { !model.hasPendingTakeWork }
+                #expect(settled)
+
+                model.recoveryOwner = nil
+                let relaunched = makeRecordingModel("late-notes", library: library)
+                let saved = try #require(await landedEntry(relaunched))
+                #expect(saved.takeNotes.map(\.text) == ["Send the minutes"])
+            }
+        }
+
         @Test("a crash mid-transcription brings the take back under the title typed for it, with its markers and their labels", arguments: [false, true])
         func crashMidTranscriptionKeepsTitleAndMarkers(restores: Bool) async throws {
             try await withMocksCleared(.transcriber) {
