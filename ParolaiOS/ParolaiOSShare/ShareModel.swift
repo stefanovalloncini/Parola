@@ -38,7 +38,7 @@ final class ShareModel {
             guard let type = provider.registeredTypeIdentifiers.first(where: Self.isMedia) else { return nil }
             let suggested = provider.suggestedName ?? String(localized: "Audio")
             let ext = UTType(type)?.preferredFilenameExtension
-            let name = (suggested as NSString).pathExtension.isEmpty && ext != nil ? "\(suggested).\(ext!)" : suggested
+            let name = ShareInboxFormats.accepts(fileName: suggested) ? suggested : ext.map { "\(suggested).\($0)" } ?? suggested
             guard ShareInboxFormats.accepts(fileName: name) else { return nil }
             return Candidate(box: ProviderBox(provider: provider), typeIdentifier: type, name: name)
         }
