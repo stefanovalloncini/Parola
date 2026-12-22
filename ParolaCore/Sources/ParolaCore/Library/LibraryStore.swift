@@ -1676,9 +1676,10 @@ public actor LibraryStore {
     }
 
     /// Writes `changed` into the lines written about the recording: a line gives its words to the one with its id or joins the list, a blank one takes its line away, and every other line stays as the entry has it.
+    /// `reindex` is off for a line still being typed, as for `setTakeNotes`.
     @discardableResult
-    public func mergeTakeNotes(_ changed: [TakeNote], for id: LibraryEntry.ID) async throws -> LibraryEntry {
-        try await changeTakeNotes(for: id, reindex: true) { notes in
+    public func mergeTakeNotes(_ changed: [TakeNote], for id: LibraryEntry.ID, reindex: Bool = true) async throws -> LibraryEntry {
+        try await changeTakeNotes(for: id, reindex: reindex) { notes in
             for line in changed {
                 if let index = notes.firstIndex(where: { $0.id == line.id }) {
                     notes[index].text = line.text
