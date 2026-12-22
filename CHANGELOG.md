@@ -7,6 +7,7 @@ The changes you are most likely to notice:
 - Ask Library answers questions across your recordings, and Catch Me Up sums up a meeting while it is still being recorded.
 - Edit by voice: select text in any app and say what to change.
 - During a recording you can take notes that keep their time, and mute or change the microphone.
+- A transcription opens at once on the page its text ends on, and with Whisper the first lines come within seconds.
 - Cohere Transcribe 2.0 Nano and Parakeet TDT Ultra are new models. Apple Speech transcripts get word timings and speakers.
 - Trim Audio… cuts parts out of a recording, and Compare with Previous shows what a new transcription changed.
 - The iPhone and iPad app comes in the Mac's five languages, with labels, notes and the Words list.
