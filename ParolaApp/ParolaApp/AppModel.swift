@@ -5657,7 +5657,9 @@ final class AppModel {
         await consumer?.value
         if streamingConsumer == consumer { streamingConsumer = nil }
         var message = Self.streamEndedWithoutTranscriptMessage()
+        var stillOpen = take.map(takeIsCurrent) ?? true
         if let take, let letGo = liveTakesFinishingAlone.removeValue(forKey: take.id) {
+            stillOpen = true
             if let recovery = take.recovery { recoveryHeldByTake.remove(recovery) }
             reportTakeFailure(message, take: take.id)
             keepNotesAlone(of: letGo)
@@ -5665,7 +5667,8 @@ final class AppModel {
         // A no-op when .finished already ended the take; it covers a stream that ends without one.
         if recording?.isRunning == true, keepNotesAlone(of: take?.id) { message = Self.savingNotes(message) }
         updateSession(of: take?.id) { if $0.isRunning { $0.fail(message) } }
-        endLiveTake(take)
+        // Ending it twice would delete the checkpoint a failed save of its notes kept for the next launch.
+        if stillOpen { endLiveTake(take) }
     }
 
     /// A take whose file stopped taking writes keeps the audio that landed, saved as interrupted, with Retry.
