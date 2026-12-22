@@ -33,22 +33,6 @@ final class AudioEngineKeepAlive: DictationKeepAlive {
     private nonisolated static func discard(_ buffer: AVAudioPCMBuffer, _ time: AVAudioTime) {}
 }
 
-/// Asks iOS to let the app finish once nothing else keeps it running; whoever starts it ends it.
-@MainActor
-private final class BackgroundTime {
-    private var id = UIBackgroundTaskIdentifier.invalid
-
-    init(_ name: String) {
-        id = UIApplication.shared.beginBackgroundTask(withName: name) { self.end() }
-    }
-
-    func end() {
-        guard id != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(id)
-        id = .invalid
-    }
-}
-
 @MainActor
 @Observable
 final class DictationSession {
@@ -186,7 +170,7 @@ final class DictationSession {
         let wasStarting = phase == .starting
         let draining = isCapturing ? streaming : nil
         let writing = utteranceTask
-        let backgroundTime = draining == nil ? nil : BackgroundTime("Dictation")
+        let backgroundTime = draining == nil ? nil : BackgroundTime(named: "Dictation")
         if let draining, let id = utteranceID, let token = utteranceToken {
             drainingToken = token
             drainTimer = Task { [weak self] in

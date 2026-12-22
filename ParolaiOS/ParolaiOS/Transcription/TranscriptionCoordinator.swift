@@ -589,7 +589,7 @@ final class TranscriptionCoordinator {
         streamingSession = session
         let model = settings.takeModel()
         takeModel = model
-        let checkpoint = TakeCheckpoint(session: session, language: settings.language, modelName: model)
+        let checkpoint = TakeCheckpoint(session: session, language: settings.runLanguage, modelName: model)
         takeCheckpoint = checkpoint
         notes = NotesDraft(
             library: library, checkpoint: checkpoint,
@@ -991,7 +991,7 @@ final class TranscriptionCoordinator {
     /// The live view drops lines by the ignore rules as they stand when a take starts. Find and Replace waits for the finished take.
     private func makeLiveLineTidier() -> LiveLineTidier {
         let rules = postProcessor?().ignoredRules ?? []
-        return LiveLineTidier(language: settings.language, postProcessor: TranscriptPostProcessor(ignoredRules: rules))
+        return LiveLineTidier(language: settings.runLanguage, postProcessor: TranscriptPostProcessor(ignoredRules: rules))
     }
 
     func handleStreamingEvent(_ event: StreamingEvent, generation: Int = 0) {
@@ -1173,7 +1173,7 @@ final class TranscriptionCoordinator {
             if let audio { InflightRecovery.discard(audio) }
             return reason
         }
-        let nothingHeard = Transcript(segments: [], language: settings.language ?? "auto", modelName: "")
+        let nothingHeard = Transcript(segments: [], language: settings.runLanguage ?? "auto", modelName: "")
         guard (try? await land(nothingHeard, audio: nil, extras: extras)) != nil else { return reason }
         if let audio { InflightRecovery.discard(audio) }
         onSalvage?()
