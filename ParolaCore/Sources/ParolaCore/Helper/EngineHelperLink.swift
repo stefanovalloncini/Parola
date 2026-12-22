@@ -364,14 +364,17 @@ public final class EngineHelperLink: Sendable {
             try? await Task.sleep(for: .seconds(1), clock: SuspendingClock())
             enum Step {
                 case stop
+                case wait
                 case send(any HelperChannel, [HelperRequest])
                 case terminate(any HelperChannel, stuckCancel: Bool)
             }
             let step = state.withLock { state -> Step in
-                guard !state.jobs.isEmpty, let channel = state.channel else {
+                guard !state.jobs.isEmpty else {
                     state.ticking = false
                     return .stop
                 }
+                // A helper just ended and its jobs are on their way to the next one.
+                guard let channel = state.channel else { return .wait }
                 let now = SuspendingClock.now
                 if state.lastHeard.duration(to: now) > Self.answerLimit {
                     state.lastHeard = now
@@ -397,6 +400,8 @@ public final class EngineHelperLink: Sendable {
             switch step {
             case .stop:
                 return
+            case .wait:
+                break
             case .send(let channel, let requests):
                 for request in requests { channel.send(request) }
             case .terminate(let channel, let stuckCancel):
