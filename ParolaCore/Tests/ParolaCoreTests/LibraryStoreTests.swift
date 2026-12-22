@@ -713,6 +713,27 @@ struct LibraryStoreTests {
         #expect(await store.listDeleted().isEmpty)
     }
 
+    @Test("a new transcript of the same audio takes each line note to the line at its moment")
+    func replacingMovesLineNotes() async throws {
+        let (store, tmp) = try makeTempLibrary()
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        func transcript(_ starts: [Double]) -> Transcript {
+            let segments = starts.enumerated().map { index, start in
+                TranscriptSegment(id: index, start: start, end: start + 2, text: "line \(index)")
+            }
+            return Transcript(segments: segments, language: "en", modelName: "tiny")
+        }
+        let entry = try await store.add(transcript: transcript([0, 4, 8]), audioSource: nil)
+        try await store.setSegmentNote("about the second", segmentID: 1, for: entry.id)
+        try await store.setSegmentNote("about the third", segmentID: 2, for: entry.id)
+        let edits = try await store.edits(of: entry.id)
+
+        #expect(try await store.replaceTranscript(of: entry.id, with: transcript([0, 1, 3, 7.5]), ifStill: edits, movingNotes: true))
+
+        let notes = try await store.load(entry.id).entry.segmentNotes
+        #expect(notes == ["2": "about the second", "3": "about the third"])
+    }
+
     @Test("a purge over warm caches neither rescans nor drops them, and takes out what it removed")
     func purgeKeepsWarmCaches() async throws {
         let (store, tmp) = try makeTempLibrary()

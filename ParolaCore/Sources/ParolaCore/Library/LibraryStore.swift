@@ -1232,9 +1232,10 @@ public actor LibraryStore {
     }
 
     /// Replaces the transcript only while the entry still holds exactly `expected`, so an edit that reached the store another way is never overwritten. False when something changed.
+    /// `movingNotes` hangs each line note off the new segment at its moment, for a caller that doesn't clear them.
     @discardableResult
     public func replaceTranscript(
-        of id: LibraryEntry.ID, with transcript: Transcript, ifStill expected: EntryEdits
+        of id: LibraryEntry.ID, with transcript: Transcript, ifStill expected: EntryEdits, movingNotes: Bool = false
     ) async throws -> Bool {
         let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
@@ -1242,7 +1243,7 @@ public actor LibraryStore {
         defer { endMutation(of: id) }
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
         guard EntryEdits(try await decodedDocument(id: id, at: bundleURL)) == expected else { return false }
-        try await updateTranscript(transcript, for: id)
+        try await updateTranscript(transcript, for: id, notes: movingNotes ? expected.notes(movedTo: transcript.segments) : nil)
         return true
     }
 

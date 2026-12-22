@@ -23,4 +23,17 @@ public struct EntryEdits: Equatable, Sendable {
             notes: document.manifest.segmentNotes, speakerAssignments: document.manifest.speakerAssignments
         )
     }
+
+    /// The line notes for a newer transcript of the same audio: each goes to the segment that holds the moment its own began, else the next one.
+    func notes(movedTo newer: [TranscriptSegment]) -> [Int: String] {
+        let starts = Dictionary(segments.map { ($0.id, $0.start) }, uniquingKeysWith: { first, _ in first })
+        let last = newer.droppingBlankText().last?.id
+        var moved: [Int: String] = [:]
+        for id in notes.keys.compactMap(Int.init).sorted() {
+            guard let note = notes[String(id)] else { continue }
+            let home = starts[id].flatMap { TakeMarkers.favoriteSegmentIDs(markers: [$0], segments: newer).first ?? last } ?? id
+            moved[home] = moved[home].map { "\($0)\n\(note)" } ?? note
+        }
+        return moved
+    }
 }
