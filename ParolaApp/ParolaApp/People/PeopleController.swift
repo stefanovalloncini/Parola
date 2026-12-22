@@ -459,38 +459,15 @@ extension PeopleController {
 
     /// The one way a speaker label's text changes: the segments and the entry's map move together, inside the same undo step.
     func renameSpeakerLabel(_ label: String, to newName: String) {
-        guard let host else { return }
-        let from = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        let to = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !from.isEmpty, !to.isEmpty, from != to, let current = host.transcript else { return }
-        var edit: SpeakerAssignmentEdit?
-        var used: Person?
-        if let assigned = speakerAssignments[from] {
-            // A label that already stands for someone keeps pointing at them under its new text.
-            edit = SpeakerAssignmentEdit(assign: [to: assigned], clear: [from])
-        } else if let existing = person(named: to) {
-            // Renaming a label to someone the directory knows is an assignment under another name.
-            edit = SpeakerAssignmentEdit(assign: [to: existing.id], clear: [from])
-            used = existing
-        }
-        let renamed = current.renamingSpeaker(from, to: to)
-        guard renamed != current else { return }
-        host.applyTranscriptEdit(
-            renamed, actionName: String(localized: "Rename Speaker"), textChanged: true, favorites: nil, notes: nil,
-            assignments: edit, undoable: true
-        )
-        guard let used else { return }
-        Task { [peopleStore] in
-            // The stored spelling, not the typed one: counting a use must not rename the person.
-            _ = await peopleStore.recordUsage(name: used.name)
-            await refreshPeople()
-        }
+        applySpeakerRenames([label: newName])
     }
 
     /// The Speakers sheet's bulk rename. One simultaneous pass, so a pair like
     /// `["Speaker 1": "Speaker 2", "Speaker 2": "Anna"]` cannot collapse both speakers into Anna:
     /// every segment's new label is read from the label it carried before the pass.
-    func applySpeakerRenames(_ renames: [String: String]) {
+    /// Labels that end up under one name are one speaker from then on. Those in `merged` were folded into another on
+    /// purpose, so the other's person is the one that stays.
+    func applySpeakerRenames(_ renames: [String: String], merging merged: Set<String> = []) {
         guard let host else { return }
         var targets: [String: String] = [:]
         for (from, to) in renames where renamesSomething(from, to: to) {
@@ -498,22 +475,27 @@ extension PeopleController {
                 to.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         guard !targets.isEmpty, let current = host.transcript else { return }
-        var edit = SpeakerAssignmentEdit()
+        let staying = Set(current.uniqueSpeakers).subtracting(targets.keys)
+        var edit = SpeakerAssignmentEdit(clear: targets.keys.filter { speakerAssignments[$0] != nil })
         var reused: [Person] = []
-        for (from, to) in targets {
+        for from in targets.keys.sorted(by: { (merged.contains($0) ? 1 : 0, $0) < (merged.contains($1) ? 1 : 0, $1) }) {
+            guard let to = targets[from], edit.assign[to] == nil else { continue }
+            if staying.contains(to), !merged.contains(to), speakerAssignments[to] != nil { continue }
             if let assigned = speakerAssignments[from] {
+                // A label that already stands for someone keeps pointing at them under its new text.
                 edit.assign[to] = assigned
             } else if let existing = person(named: to) {
+                // Renaming a label to someone the directory knows is an assignment under another name.
                 edit.assign[to] = existing.id
                 reused.append(existing)
             }
-            edit.clear.append(from)
         }
         let renamed = current.renamingSpeakers(targets)
         guard renamed != current else { return }
+        let merges = !merged.isDisjoint(with: targets.keys)
         host.applyTranscriptEdit(
             renamed,
-            actionName: String(localized: "Rename Speaker"),
+            actionName: merges ? String(localized: "Merge Speakers") : String(localized: "Rename Speaker"),
             textChanged: true, favorites: nil, notes: nil,
             assignments: edit.isEmpty ? nil : edit,
             undoable: true

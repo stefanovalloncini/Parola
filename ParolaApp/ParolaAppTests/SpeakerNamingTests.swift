@@ -75,4 +75,28 @@ struct SpeakerNamingTests {
         #expect(model.transcript == before)
         #expect(people.speakerAssignments == ["Ann": ann.id])
     }
+
+    @Test("a merged speaker ends up under the other's name and person, renamed after the merge or not, and one undo parts them", arguments: [nil, "Anna"])
+    func mergeUndoes(_ renamed: String?) async throws {
+        let (model, undo) = try await openModel("naming-merge-\(renamed ?? "kept")")
+        let people = model.peopleController
+        let ann = try await person("Ann", in: model)
+        let bo = try await person("Bo", in: model)
+        await people.assignSpeaker(label: "Ann", to: ann)
+        await people.assignSpeaker(label: "Bo", to: bo)
+        let before = try #require(model.transcript)
+
+        var drafts = SpeakerNameDrafts()
+        drafts.merge("Bo", into: "Ann")
+        if let renamed { drafts.rename("Ann", to: renamed) }
+        people.applySpeakerRenames(drafts.renames, merging: drafts.merged)
+
+        let name = renamed ?? "Ann"
+        #expect(model.transcript?.uniqueSpeakers == [name])
+        #expect(people.speakerAssignments == [name: ann.id])
+
+        undo.undo()
+        #expect(model.transcript == before)
+        #expect(people.speakerAssignments == ["Ann": ann.id, "Bo": bo.id])
+    }
 }
