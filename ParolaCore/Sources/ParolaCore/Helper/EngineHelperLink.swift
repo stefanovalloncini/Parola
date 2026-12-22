@@ -24,7 +24,8 @@ public final class EngineHelperLink: Sendable {
     public static let idleExit: Duration = .seconds(10)
     /// A helper that answers nothing for this long while a job runs is ended, and its jobs with it.
     static let answerLimit: Duration = .seconds(60)
-    /// A cancelled job still running this long after its cancel has the helper ended, so a stuck read can't hold it.
+    /// A cancelled job still running this long after its cancel has the helper ended, so a stuck read can't hold it. Another
+    /// job already under way ends first; new ones wait for the next helper.
     static let cancelLimit: Duration = .seconds(10)
     static let pingEvery = 5
 
@@ -351,7 +352,7 @@ public final class EngineHelperLink: Sendable {
     // MARK: - While jobs run
 
     /// Once a second while jobs run: hands a call's start or end to the helper, pings it, and ends one that stopped answering
-    /// or that still runs a job cancelled a while ago.
+    /// or that runs nothing but a job cancelled a while ago.
     private func watch() async {
         while true {
             try? await Task.sleep(for: .seconds(1), clock: SuspendingClock())
@@ -373,7 +374,7 @@ public final class EngineHelperLink: Sendable {
                 let stuck = state.jobs.values.contains { job in
                     job.channel == state.channelID && job.cancelledAt.map { $0.duration(to: now) > Self.cancelLimit } == true
                 }
-                if stuck {
+                if stuck, !state.jobs.values.contains(where: { $0.started && $0.cancelledAt == nil }) {
                     for id in state.jobs.keys where state.jobs[id]?.cancelledAt != nil { state.jobs[id]?.cancelledAt = now }
                     return .terminate(channel, stuckCancel: true)
                 }
