@@ -22,15 +22,18 @@ struct TranscriptionDefaultsPane: View {
                     Toggle("", isOn: $settings.wordTimestamps).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.WordTimestamps")
                 }
-                SettingRow("Detect speakers",
-                           description: "Splits the transcript by speaker, so each one can be named. Slower, and loads a second model the first time.") {
-                    Toggle("", isOn: $settings.diarize).labelsHidden()
-                        .axLeaf("TranscriptionDefaults.Toggle.Diarize")
-                }
-                ForEach(SpeakerDetectionKind.allCases, id: \.self) { kind in
-                    SettingRow(Self.title(of: kind), description: Self.note(of: kind)) {
-                        Toggle(Self.title(of: kind), isOn: speakerDetectionBinding(kind)).labelsHidden()
-                            .axLeaf("TranscriptionDefaults.Toggle.Diarize.\(kind.rawValue)")
+                SettingRowGroup {
+                    SettingRow("Detect speakers",
+                               description: "Splits the transcript by speaker, so each one can be named. Slower, and loads a second model the first time.") {
+                        Toggle("", isOn: $settings.diarize).labelsHidden()
+                            .axLeaf("TranscriptionDefaults.Toggle.Diarize")
+                    }
+                } children: {
+                    ForEach(SpeakerDetectionKind.allCases, id: \.self) { kind in
+                        SettingRow(Self.title(of: kind), description: Self.note(of: kind)) {
+                            Toggle(Self.title(of: kind), isOn: speakerDetectionBinding(kind)).labelsHidden()
+                                .axLeaf("TranscriptionDefaults.Toggle.Diarize.\(kind.rawValue)")
+                        }
                     }
                 }
             } footer: {
