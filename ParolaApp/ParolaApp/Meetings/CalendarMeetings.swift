@@ -41,6 +41,8 @@ struct UpcomingMeeting: Identifiable, Equatable, Sendable {
 struct StartingMeeting: Equatable, Sendable {
     let meeting: UpcomingMeeting
     var callApp: String?
+    /// The call asked to be recorded, so it asks again once this prompt goes unanswered; one merely running doesn't.
+    var callAsked = false
 }
 
 enum UpcomingMeetingRules {
@@ -401,7 +403,7 @@ final class CalendarMeetings {
         if let app = host.meetingDetectedApp {
             guard accepts(app, for: meeting) else { return false }
             host.meetingDetectedApp = nil
-            open(meeting, call: app)
+            open(meeting, call: app, asked: true)
             return true
         }
         let detector = host.meetingDetector
@@ -418,9 +420,9 @@ final class CalendarMeetings {
         meeting.accepts(call: appName, startedAt: host?.meetingDetector.call(named: appName)?.startedAt ?? standIns.now())
     }
 
-    private func open(_ meeting: UpcomingMeeting, call: String?) {
+    private func open(_ meeting: UpcomingMeeting, call: String?, asked: Bool = false) {
         settle(meeting)
-        starting = StartingMeeting(meeting: meeting, callApp: call)
+        starting = StartingMeeting(meeting: meeting, callApp: call, callAsked: asked)
     }
 
     private func settle(_ meeting: UpcomingMeeting) {
@@ -432,10 +434,11 @@ final class CalendarMeetings {
         let now = standIns.now()
         if let current = starting, !UpcomingMeetingRules.isStarting(current.meeting, at: now) { lowerUnanswered() }
         if var current = starting {
-            if current.callApp == nil, accepts(appName, for: current.meeting) {
+            if current.callApp == appName || (current.callApp == nil && accepts(appName, for: current.meeting)) {
                 current.callApp = appName
+                current.callAsked = true
                 starting = current
-            } else if current.callApp != appName {
+            } else {
                 waitingCall = appName
             }
             return true
@@ -482,7 +485,7 @@ final class CalendarMeetings {
 
     /// The calls the prompt held back ask for themselves again: the one that waited, else the one that had joined it.
     private func lowerUnanswered() {
-        let joined = starting?.callApp
+        let joined = starting.flatMap { $0.callAsked ? $0.callApp : nil }
         starting = nil
         guard let host else { return }
         let detector = host.meetingDetector
