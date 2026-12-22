@@ -114,7 +114,7 @@ private struct AutoExportRuleEditor: View {
                     .onChange(of: extensionsText) { _, new in
                         rule.sourceExtensions = Set(
                             new.split(separator: ",")
-                                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+                                .map { AutoExportRule.normalizedExtension(String($0)) }
                                 .filter { !$0.isEmpty }
                         )
                     }
