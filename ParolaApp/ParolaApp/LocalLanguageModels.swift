@@ -182,6 +182,12 @@ final class LocalLanguageModels {
         )
     }
 
+    /// Waits as a first load of `choice` would, for a caller whose own time limit starts afterwards.
+    func waitForRoom(toLoad choice: LanguageModelProviderChoice) async {
+        guard case .localModel(let id) = choice, !isLoaded(id), let model = LocalLanguageModel.model(id: id) else { return }
+        try? await Self.waitForRoom(for: model, residency: residency, memory: memory)
+    }
+
     /// Holds a first load back while a file run keeps a speech model loaded that leaves no room for this one.
     nonisolated static func waitForRoom(for model: LocalLanguageModel, residency: ModelResidencyCoordinator, memory: UInt64) async throws {
         var logged = false

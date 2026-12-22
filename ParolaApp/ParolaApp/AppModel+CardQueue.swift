@@ -39,6 +39,9 @@ extension AppModel {
             guard let self else { return }
             defer { self.endCardMetadataRun(for: id) }
             var outcome: CardMetadataOutcome = .skipped
+            if forced || self.settings.generatesCardMetadata {
+                await self.localModels.waitForRoom(toLoad: self.resolvedLanguageModelChoice(for: .cardMetadata))
+            }
             // The toggle may have gone off while this card waited its turn.
             if forced || self.settings.generatesCardMetadata, let source = await self.cardSource(transcript, for: id) {
                 let run = await AsyncTimeout.run(timeout, clock: clock) { [weak self] in
