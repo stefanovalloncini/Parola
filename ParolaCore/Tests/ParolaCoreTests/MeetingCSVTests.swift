@@ -140,6 +140,29 @@ struct MeetingCSVTests {
         }
     }
 
+    @Test("a created date keeps its time of day with no zone, a space or a short offset, and text after a date is no date")
+    func createdDates() throws {
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = .current
+        let halfTen = try #require(local.date(from: DateComponents(year: 2025, month: 12, day: 15, hour: 10, minute: 30)))
+        let expected: [String: Date] = [
+            "2025-12-15 10:30:00": halfTen,
+            "2025-12-15T10:30:00": halfTen,
+            "2025-12-15T10:30": halfTen,
+            "2025-12-15": local.startOfDay(for: halfTen),
+            "2025-12-15 23:30:00+00": Date(timeIntervalSince1970: 1_765_841_400),
+            "2025-12-15 10:30:00 -0330": Date(timeIntervalSince1970: 1_765_807_200),
+        ]
+        for (text, date) in expected {
+            let records = try MeetingCSV.read(Data("id,title,created\n1,Standup,\(text)\n".utf8), now: now).records
+            #expect(records.map(\.createdAt) == [date], "\(text)")
+        }
+        for text in ["2025-12-15 garbage", "2025-02-30", "2025-12-15 25:00"] {
+            let reading = try MeetingCSV.read(Data("id,title,created\n1,Standup,\(text)\n".utf8), now: now)
+            #expect(reading.skipped == [.badDate: 1], "\(text)")
+        }
+    }
+
     @Test("a file saved with semicolons or tabs between fields reads as one with commas does")
     func otherSeparators() throws {
         let semicolons = "id;title;created;transcript\r\n1;\"Budget; Q3\";2026-12-01;\"[0:00] Ana\nHello, all\"\r\n"

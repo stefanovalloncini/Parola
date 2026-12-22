@@ -380,23 +380,35 @@ public enum MeetingCSV {
             .joined(separator: " ")
     }
 
-    /// ISO-8601 with or without fractional seconds, a bare date at local midnight, or epoch seconds or milliseconds.
+    /// `yyyy-MM-dd`, then maybe a `T` or a space, a time to the minute, the second or a fraction, and a zone; or epoch seconds or milliseconds.
+    /// A bare date is at local midnight, and a time with no zone is local.
     struct DateReader {
-        private let zoned = ISO8601DateFormatter()
-        private let fractional = ISO8601DateFormatter()
-        private let day = ISO8601DateFormatter()
-
-        init() {
-            fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            day.formatOptions = [.withFullDate]
-            day.timeZone = .current
-        }
+        private let calendar = Calendar(identifier: .gregorian)
 
         func date(from text: String) -> Date? {
             if text.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }), let number = Double(text), number.isFinite {
                 return Date(timeIntervalSince1970: number >= 100_000_000_000 ? number / 1000 : number)
             }
-            return zoned.date(from: text) ?? fractional.date(from: text) ?? day.date(from: text)
+            let written = /([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[T ]([0-9]{2}):([0-9]{2})(?::([0-9]{2})(\.[0-9]+)?)? ?(Z|UTC|[+\-][0-9]{2}(?::?[0-9]{2})?)?)?/
+            guard let (_, year, month, day, hour, minute, second, fraction, zone) = text.wholeMatch(of: written)?.output else { return nil }
+            func number(_ digits: Substring?) -> Int { digits.flatMap { Int($0) } ?? 0 }
+            var parts = DateComponents(calendar: calendar, year: number(year), month: number(month), day: number(day))
+            guard parts.isValidDate, number(hour) < 24, number(minute) < 60, number(second) <= 60,
+                  let timeZone = timeZone(zone) else { return nil }
+            parts.timeZone = timeZone
+            parts.hour = number(hour)
+            parts.minute = number(minute)
+            parts.second = number(second)
+            return parts.date?.addingTimeInterval(fraction.flatMap { Double($0) } ?? 0)
+        }
+
+        private func timeZone(_ zone: Substring?) -> TimeZone? {
+            guard let zone else { return .current }
+            let digits = zone.compactMap(\.wholeNumberValue)
+            guard digits.count >= 2 else { return .gmt }
+            let minutes = digits.count == 4 ? digits[2] * 10 + digits[3] : 0
+            let seconds = ((digits[0] * 10 + digits[1]) * 60 + minutes) * 60
+            return TimeZone(secondsFromGMT: zone.first == "-" ? -seconds : seconds)
         }
     }
 }
