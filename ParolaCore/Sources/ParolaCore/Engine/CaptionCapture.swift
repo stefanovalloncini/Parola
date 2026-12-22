@@ -48,11 +48,15 @@ struct CaptionCapture: Sendable {
             deniedText: FixedFailureText.microphoneNotStarted,
             start: { onBuffer in
                 let deviceID = StreamingTranscriptionSession.resolveInputDeviceID(uid: deviceUID)
-                try processor.startRecordingLive(inputDeviceID: deviceID) { buffer in
+                processor.audioSamples = []
+                processor.audioEnergy = []
+                processor.audioBufferCallback = { [weak processor] buffer in
                     onBuffer(mute?.silenced(buffer) ?? buffer)
                     // Runs on the tap thread, serialized with processBuffer's appends, so this purge can't race them.
-                    processor.purgeAudioSamples(keepingLast: 1)
+                    processor?.purgeAudioSamples(keepingLast: 1)
                 }
+                // Not startRecordingLive: it sets the audio session again without the mixing the app asked for, which stops other apps' music.
+                processor.audioEngine = try processor.setupEngine(inputDeviceID: deviceID)
             },
             stop: { processor.stopRecording() },
             interruptStart: nil

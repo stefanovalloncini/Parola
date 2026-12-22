@@ -52,6 +52,7 @@
 - With Reduce Motion, introduction pages change in place instead of sliding.
 - Once you agree to download a model over a limited connection, Parola doesn't ask again for that model until the app is closed, so a first recording during the download starts without the question.
 - The clean-up that empties Recently Deleted after 30 days no longer takes a transcript you have just recovered, on the Mac too.
+- Music from another app keeps playing while you dictate with the Parola keyboard. The first dictation used to stop it.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
