@@ -6569,8 +6569,12 @@ final class AppModel {
         let flush = QuitFlush(model: self, flushDiagnostics: flushDiagnostics)
         runningQuitFlush = flush
         let finished: Void? = await AsyncTimeout.run(quitFlushLimit, clock: clock) { @MainActor [weak self] in
-            if self?.saveLateNotes() == true { await self?.waitForTakeWork() }
+            let notesAreLate = self?.saveLateNotes() == true
+            // First: a slow disk must not cost the edit the flush holds, which is off its own timer by now.
             await flush.run()
+            guard notesAreLate, let self else { return }
+            await waitForTakeWork()
+            await library.flush()
         }
         runningQuitFlush = nil
         quitFlushed = true
