@@ -197,6 +197,32 @@ struct TrimEntryTests {
 }
 
 extension TrimEntryTests {
+    @Test("a chat reply on its way holds a trim off, and a question asked during the swap comes back")
+    func chatReplyHoldsOffTrims() async throws {
+        let (model, _) = makeModel("chat-reply")
+        let entry = try await seed(model)
+        let replies = model.aiJobs.chatReplies
+        let key = ChatSessionKey(entryID: entry.id, hasTranscript: true)
+        let question = ChatMessage(role: .user, text: "What was decided?")
+        let silent = TranscriptChatSession(transcript: Transcript(segments: [], language: "en", modelName: "stub"), model: SilentModel())
+        #expect(model.trimBlocker(for: entry.id) == nil)
+
+        #expect(replies.ask(question, for: key, in: silent) { _, _ in } != nil)
+        #expect(model.trimBlocker(for: entry.id) != nil)
+        replies.forget(try #require(replies.turn(for: entry.id)))
+        #expect(model.trimBlocker(for: entry.id) == nil)
+
+        model.entryTrims.swapping[entry.id] = ContentStamp(nil)
+        #expect(replies.ask(question, for: key, in: silent) { _, _ in } == nil)
+        #expect(replies.turn(for: entry.id)?.ending == .unanswered(AIFailure(message: AppModel.trimBusyNote())))
+    }
+
+    /// Never says a word.
+    private struct SilentModel: LanguageModel {
+        func respond(history: [ChatTurn]) async throws -> String { "" }
+        func stream(history: [ChatTurn]) -> AsyncThrowingStream<String, Error> { AsyncThrowingStream { _ in } }
+    }
+
     @Test("while a trim or a restore runs, Transcribe Again, the bulk re-run, the bridge's re-run and AI runs on the entry are held off")
     func swapHoldsOffReruns() async throws {
         let (model, _) = makeModel("rerun-gates")

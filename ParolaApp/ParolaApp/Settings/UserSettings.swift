@@ -43,6 +43,7 @@ final class UserSettings {
         case transcriptDisplayModeChanged
         case transcriptDisplayMode
         case upcomingMeetingsFromCalendar
+        case userPrivacyMode
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -271,7 +272,12 @@ final class UserSettings {
 
     // MARK: - AI Services
 
-    var userPrivacyMode: Bool = SettingKey.userPrivacyMode.defaultBool { didSet { defaults.set(userPrivacyMode, for: .userPrivacyMode) } }
+    var userPrivacyMode: Bool = SettingKey.userPrivacyMode.defaultBool {
+        didSet {
+            defaults.set(userPrivacyMode, for: .userPrivacyMode)
+            report(.userPrivacyMode)
+        }
+    }
 
     // MARK: - Words
 

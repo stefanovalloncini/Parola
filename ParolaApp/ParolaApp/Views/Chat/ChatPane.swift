@@ -2,8 +2,8 @@ import SwiftUI
 import ParolaCore
 
 struct ChatSessionKey: Hashable {
-    var entryID: String?
-    var hasTranscript: Bool
+    let entryID: String?
+    let hasTranscript: Bool
     var model: LanguageModelProviderChoice = .onDevice
     var remoteAllowed = true
     var servicesRevision = 0

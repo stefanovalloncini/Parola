@@ -96,9 +96,9 @@ final class AIJobRegistry {
     }
 
     /// The entry was trashed or its transcript replaced, so nothing still running for it may land.
-    func cancelAll(for entryID: LibraryEntry.ID) {
+    func cancelAll(for entryID: LibraryEntry.ID, isDeleted: Bool = false) {
         for (id, owner) in keys where owner.entryID == entryID { drop(id) }
-        chatReplies.cancelAll(for: entryID)
+        chatReplies.cancelAll(for: entryID, isDeleted: isDeleted)
     }
 
     /// Runs asked for before their transcript was saved now belong to the entry it was saved as.

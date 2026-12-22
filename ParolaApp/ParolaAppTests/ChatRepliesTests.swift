@@ -79,6 +79,23 @@ struct ChatRepliesTests {
         #expect(kept.turns == ["b": ["Who ships it?", "Sam does"]])
     }
 
+    @Test("an answer the page hasn't taken in goes with the transcript it was about; a question still waiting comes back")
+    func replacedTranscriptDropsItsAnswer() async throws {
+        let answered = try ask("When do we ship?", of: "a")
+        answered.feed.yield("On Friday")
+        answered.feed.finish()
+        await answered.work.value
+        let waiting = try ask("Who ships it?", of: "b")
+
+        jobs.cancelAll(for: "a")
+        jobs.cancelAll(for: "b")
+        await waiting.work.value
+
+        #expect(kept.turns == ["a": ["When do we ship?", "On Friday"]])
+        #expect(replies.turn(for: "a") == nil)
+        #expect(replies.turn(for: "b")?.ending == .unanswered(nil))
+    }
+
     @Test("a reply stopped part-way keeps the words it had said in its entry, and one stopped before a word gives its question back")
     func stoppedReplyKeepsItsWords() async throws {
         let asked = try ask("What was decided?", of: "a")

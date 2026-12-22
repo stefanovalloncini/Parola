@@ -528,7 +528,7 @@ extension AppModel {
     }
 
     private func moveToRecentlyDeleted(_ id: LibraryEntry.ID) async {
-        aiJobs.cancelAll(for: id)
+        aiJobs.cancelAll(for: id, isDeleted: true)
         dropTakeAfterRecording(id)
         do {
             try await library.delete(id)
@@ -551,7 +551,7 @@ extension AppModel {
             defer { refreshLibrary() }
             do {
                 try await library.purge(id, onlyIfDeleted: true)
-                aiJobs.cancelAll(for: id)
+                aiJobs.cancelAll(for: id, isDeleted: true)
                 audioRemoval.forgetAudioRemoval(of: id)
                 voiceEntryPurged(id)
                 readAloud.entryRemoved(id)

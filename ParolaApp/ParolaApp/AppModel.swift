@@ -1333,6 +1333,8 @@ final class AppModel {
             if settings.transcriptDisplayMode != .transcript { isEditingTranscriptText = false }
         case .upcomingMeetingsFromCalendar:
             calendarMeetings.settingChanged()
+        case .userPrivacyMode:
+            if !isReloadingSettings { aiJobs.chatReplies.endOutdated(by: chatSessionKey) }
         }
     }
 
@@ -1353,6 +1355,7 @@ final class AppModel {
         ruleLists.loadSnippets()
         shortcuts.reload()
         isReloadingSettings = false
+        aiJobs.chatReplies.endOutdated(by: chatSessionKey)
         Task { await liveCaptions?.setSource(chosenCaptionSource()) }
 
         refreshModelList()

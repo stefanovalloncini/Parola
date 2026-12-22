@@ -137,6 +137,8 @@ struct UserSettingsTests {
                 storedWhenReported: true, reportsARepeat: true,
                 firstWriteReports: [.transcriptDisplayModeChanged, .transcriptDisplayMode], repeatWriteReports: [.transcriptDisplayMode]
             )
+        case .userPrivacyMode:
+            Row(key: .userPrivacyMode, write: { $0.userPrivacyMode = !SettingKey.userPrivacyMode.defaultBool }, storedWhenReported: true, reportsARepeat: true)
         case .upcomingMeetingsFromCalendar:
             Row(key: .upcomingMeetingsFromCalendar, write: { $0.upcomingMeetingsFromCalendar = !SettingKey.upcomingMeetingsFromCalendar.defaultBool }, storedWhenReported: true, reportsARepeat: false)
         }
