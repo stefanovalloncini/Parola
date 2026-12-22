@@ -1123,17 +1123,14 @@ final class DictationController {
 
     private func startRepositionLoop() {
         repositionTask?.cancel()
-        guard indicatorStyle.drawn == .nearField else {
-            repositionTask = nil
-            return
-        }
         repositionTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 if Task.isCancelled { return }
                 guard let self else { return }
                 guard let panel = self.hud, panel.isVisible else { continue }
-                guard await self.refreshAnchor() else { continue }
+                let anchorMoved = await self.refreshAnchor()
+                guard anchorMoved || self.hudPositioner?.follows(FrontWindowScreen.current()?.frame ?? .zero) == false else { continue }
                 self.placeHUD(animate: true)
             }
         }
@@ -1153,7 +1150,7 @@ final class DictationController {
         case (_, .refused?), (_, .insertedUncleaned?), (_, .copied?), (_, .edited?), (_, .learned?): failedMessageVisible = true
         default: failedMessageVisible = false
         }
-        let screen = NSScreen.main
+        let screen = FrontWindowScreen.current()
         let frame = screen?.frame ?? .zero
         return DictationHUDPlacement.Context(
             style: indicatorStyle.drawn,
