@@ -25,17 +25,13 @@ struct RunHeading: View {
     @MainActor
     static func name(of model: AppModel) -> String {
         if let title = model.rerunEntryTitle { return title }
-        switch model.transcriptRoutePhase {
-        case .fetchingLink(let title, _, _):
-            return title ?? String(localized: "Link")
-        case .transcribing(let file):
-            if let run = model.linkRunTitle, run.file == file { return run.title }
-            if let take = model.recordedTake, take.file == file { return take.title }
-            return name(of: file)
-        default:
-            if let run = model.linkRunTitle { return run.title }
-            return model.sourceFileURL.map(name(of:)) ?? ""
-        }
+        if case .fetchingLink(let title, _, _) = model.phase { return title ?? String(localized: "Link") }
+        var running = model.liveRun.file
+        if running == nil, case .transcribing(let file) = model.phase { running = file }
+        guard let file = running else { return "" }
+        if let run = model.linkRunTitle, run.file == file { return run.title }
+        if let take = model.recordedTake, take.file == file { return take.title }
+        return name(of: file)
     }
 
     private static func name(of file: URL) -> String {

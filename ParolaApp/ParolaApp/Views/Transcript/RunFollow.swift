@@ -7,6 +7,7 @@ struct RunFollow: ViewModifier {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var follows = true
+    @State private var isTurningBack = false
 
     /// This close to the end still counts as reading along.
     private static let reach: CGFloat = 60
@@ -23,9 +24,10 @@ struct RunFollow: ViewModifier {
                 withAnimation(reduceMotion ? nil : .linear(duration: 0.25)) { position.scrollTo(edge: .bottom) }
             }
             .onChange(of: host.isRunning) { _, running in
-                if !running, follows { position.scrollTo(edge: .top) }
+                if !running, follows { turnBack() }
                 follows = true
             }
+            .opacity(isTurningBack ? 0 : 1)
             .overlay(alignment: .bottom) {
                 if host.isRunning, !follows {
                     Button {
@@ -41,5 +43,31 @@ struct RunFollow: ViewModifier {
                 }
             }
             .animation(DS.Motion.crossfade, value: follows)
+    }
+
+    /// The finished text goes back to its first line in a blink: scrolling there would build every row on the way.
+    private func turnBack() {
+        withAnimation(.easeIn(duration: 0.12)) {
+            isTurningBack = true
+        } completion: {
+            position.scrollTo(edge: .top)
+            withAnimation(.easeOut(duration: 0.28)) { isTurningBack = false }
+        }
+    }
+}
+
+/// A line fades in as it arrives; once the run is over the rows are plain.
+struct RunArrival: ViewModifier {
+    let isRunning: Bool
+
+    @State private var isHere = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isHere || !isRunning ? 1 : 0)
+            .onAppear {
+                guard isRunning else { return isHere = true }
+                withAnimation(.easeOut(duration: 0.45)) { isHere = true }
+            }
     }
 }

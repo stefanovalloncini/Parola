@@ -160,6 +160,7 @@ struct ContinuousChunks: View {
             }
             ForEach(chunks) { chunk in
                 chunkRow(chunk)
+                    .modifier(RunArrival(isRunning: host.isRunning))
                     .id(chunk.id)
             }
         }

@@ -126,6 +126,7 @@ struct SegmentsScroll: View {
                                     if shown { visible.ids.insert(seg.id) } else { visible.ids.remove(seg.id) }
                                 }
                                 .opacity(opacity(for: seg))
+                                .modifier(RunArrival(isRunning: host.isRunning))
                                 .focusable()
                                 .focused($focusedRow, equals: seg.id)
                                 .focusEffectDisabled()
