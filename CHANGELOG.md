@@ -38,6 +38,7 @@ The changes you are most likely to notice:
 - When someone in a transcript says "Hi, I'm Steve", or asks "Maria, what do you think?" and Maria answers, the People list offers that name under the unnamed speaker with the line it came from. Nobody is named until you choose Use. It runs on its own after a transcription while the Summary model stays on this Mac, with Qwen3.5 4B only when something else, such as the automatic summary, has loaded it (Settings ▸ People turns that off), and Suggest Names, in Ask AI and the People menu, runs it on any transcript.
 - Qwen3.5 4B, a language model that runs on this Mac, can be downloaded in Settings ▸ AI Services (2.7 GB, on Macs with 8 GB of memory or more) and picked for any AI task; nothing leaves the Mac. It loads when a task needs it and unloads after five idle minutes. On services other than Apple Intelligence, summaries and chapters now come in the language the transcript is written in, unless you pick another.
 - When Apple's model refuses a part of a long transcript, Parola asks again and, if it still refuses, summarizes the rest and says which minutes are missing. One refused part used to lose the whole summary.
+- Follow-up email, a new prompt, writes a short email from a meeting: what was decided, who does what, what is still open. Open in Mail, on every prompt's result, starts a message with it.
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
@@ -113,6 +114,8 @@ The changes you are most likely to notice:
 - A microphone recording on Parakeet shows its words as you speak, as Whisper recordings do. The transcript is still written in full when you stop. Stream microphone in real time in Settings ▸ General turns it off.
 - While you record, the Stage, the pill and the menu bar item say when the microphone, the call or the recorded app sends no sound, or the microphone sends only silence; the warning goes when sound comes back. Recording an app now picks itself up when its audio stalls, the output device changes or the Mac's audio restarts, and the stretch it missed is kept as silence so it stays in time with your microphone.
 - The recording page's buttons light up under the pointer. Pause, Mute, Mark and Notes share one bar, with Stop beside it and Discard as a small trash button.
+- Join & Record, on an upcoming meeting with a call link, opens the call and starts recording once the call starts, with the event's title and guests. Record stays there for a call Parola can't see.
+- Copy Notice for Participants, in the Recording menu and the menu bar item during a call, copies a line for the call's chat that says you are recording.
 
 ### Transcription
 - Add a WhisperKit model folder of your own with Add Model… in Settings ▸ Local Models, by dropping the folder on that pane, or with `parola models add`. Parola copies it into Added Models in the models folder, lists it under Added by you in every model list, and never goes online for it. Remove moves the folder to the Trash. If a model folder you added is gone, dictation and live text use the default model, and Settings ▸ Dictation says so.
