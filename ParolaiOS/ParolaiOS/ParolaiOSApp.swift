@@ -63,12 +63,6 @@ struct ParolaShortcuts: AppShortcutsProvider {
             systemImageName: "record.circle"
         )
         AppShortcut(
-            intent: SummarizeLastTranscriptIntent(),
-            phrases: ["Summarize my last \(.applicationName) transcript"],
-            shortTitle: "Summarize Last Transcript",
-            systemImageName: "text.alignleft"
-        )
-        AppShortcut(
             intent: SearchTranscriptsIntent(),
             phrases: ["Search \(.applicationName) transcripts"],
             shortTitle: "Search Transcripts",
