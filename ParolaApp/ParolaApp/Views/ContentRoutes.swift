@@ -123,7 +123,7 @@ struct ContentRoutes: View {
         ZStack {
             phaseView
                 .id(phaseViewID)
-                .transition(.opacity)
+                .transition(Self.phaseTransition(for: phaseViewID))
         }
         .animation(.easeInOut(duration: 0.3), value: phaseViewID)
     }
@@ -162,12 +162,19 @@ struct ContentRoutes: View {
 
     private var phaseViewID: Int { Self.phaseViewID(for: model) }
 
+    /// The live words go at once: fading out under the finished page, their box collapses with the text spilling from it.
+    private static func phaseTransition(for id: Int) -> AnyTransition {
+        id == livePaneID ? .asymmetric(insertion: .opacity, removal: .identity) : .opacity
+    }
+
+    private static let livePaneID = 3
+
     static func phaseViewID(for model: AppModel) -> Int {
         switch model.transcriptRoutePhase {
         case .idle: 0
         case .downloadingModel: 1
         case .loadingModel: 2
-        case .transcribing: 3
+        case .transcribing: livePaneID
         case .ready: 5
         case .failed: 6
         case .fetchingLink: 8

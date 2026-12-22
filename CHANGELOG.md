@@ -191,6 +191,7 @@
 - A note added to a line while Transcribe Again was running ended up on another line of the new transcript. It is cleared with the line it was on, like the notes that were there before.
 - While a video is converted before its transcription, the page says "Preparing" and the file's name. It used to say that the model was loading, for as long as the conversion took.
 - After a link has downloaded, the page says that it is being prepared, and the time elapsed goes on. It used to start again from 0:00 and still say "Downloading".
+- When a transcription ends, its live text no longer spills out of its box for a moment while the finished page appears.
 
 ## 1.0.0 — 2026-12-05
 
