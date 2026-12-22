@@ -68250,6 +68250,35 @@
         }
       }
     },
+    "The speaker labeling model isn't available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell zur Sprechererkennung ist nicht verfügbar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El modelo para identificar hablantes no está disponible."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle de détection des intervenants n'est pas disponible."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il modello per distinguere gli speaker non è disponibile."
+          }
+        }
+      }
+    },
     "The speakers you name, the color each one wears, and where they show up.": {
       "extractionState": "manual",
       "localizations": {

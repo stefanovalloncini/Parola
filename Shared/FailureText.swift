@@ -346,7 +346,7 @@ enum FailureText {
         case .cannotConnect: return String(localized: "The server refused the connection.", bundle: bundle)
         case .hostNotFound: return String(localized: "The address couldn't be found.", bundle: bundle)
         case .tlsFailed: return String(localized: "The server's certificate isn't trusted.", bundle: bundle)
-        case .cancelled: return String(localized: "The send was cancelled.", bundle: bundle)
+        case .cancelled: return String(localized: "The send was canceled.", bundle: bundle)
         case .other: return String(localized: "The connection failed.", bundle: bundle)
         }
     }
@@ -586,7 +586,7 @@ enum FailureText {
         case FixedFailureText.dictationModelReady:
             return String(localized: "The model is ready. Hold the key to dictate.", bundle: bundle)
         case FixedFailureText.speakerModelUnavailable:
-            return String(localized: "The speaker labelling model isn't available.", bundle: bundle)
+            return String(localized: "The speaker labeling model isn't available.", bundle: bundle)
         case FixedFailureText.appleSpeechStoppedListening:
             return String(localized: "Apple Speech stopped listening.", bundle: bundle)
         case FixedFailureText.appleSpeechCouldNotStart:

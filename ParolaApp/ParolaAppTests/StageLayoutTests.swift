@@ -298,7 +298,7 @@ struct StageLayoutTests {
         let shown = try #require(onStage.first { $0.identifier?.hasSuffix("Stage.Notice") == true }, "the Stage has no line for it")
         #expect(shown.value == line.message)
         #expect(placed(onStageOf: model, in: hosted) == clear, "the line moved the Stage")
-        let facts = try #require(onStage.first { $0.value == "REC" }).frame
+        let facts = try #require(onStage.first { $0.value == "REC" || $0.value == "SAVING" }).frame
         let band = try #require(onStage.first { $0.label == "Input level" }).frame
         #expect(!shown.frame.intersects(facts) && !shown.frame.intersects(band), "the line overlaps the facts or the band")
         #expect((facts.midY - shown.frame.midY) * (band.midY - shown.frame.midY) < 0, "the line is not between the facts and the band")

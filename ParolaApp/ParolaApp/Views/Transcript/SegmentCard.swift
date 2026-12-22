@@ -276,7 +276,7 @@ struct SegmentCard: View {
     static let slotWidth: CGFloat = 112
     static let slotHeight: CGFloat = 24
     private static let slotOverhang: CGFloat = 5
-    private static let slotBaselineBelowCentre: CGFloat = 4.5
+    nonisolated private static let slotBaselineBelowCentre: CGFloat = 4.5
 
     private var showsHoverControls: Bool {
         Self.showsActionStrip(hovering: hovering, timingPopoverOpen: timingPopoverOpen, isEditing: isEditing)

@@ -132,8 +132,8 @@ struct StageStateTests {
         #expect(StageControls.glassShape(.cancel, reduceMotion: false) == stop)
         #expect(StageControls.glassShape(.finishing, reduceMotion: false) == stop)
         #expect(StageControls.glassShape(.stopTranscribing, reduceMotion: false) == stop)
-        let others = [StageControls.Control.pause, .mark, .discard].map { StageControls.glassShape($0, reduceMotion: false) }
-        #expect(Set(others).count == 3, "each of the other controls keeps a glass of its own")
+        let others = [StageControls.Control.pause, .mute, .mark, .notes, .discard].map { StageControls.glassShape($0, reduceMotion: false) }
+        #expect(Set(others).count == 2, "the controls that leave the take running share one glass, and Discard… has its own")
         #expect(!others.contains(nil))
         #expect(!others.contains(stop))
     }
