@@ -192,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// A take capturing asks first; a quit then waits until every take is in the library and a dictation take is in History, writes what it still owes the disk, and says yes. A second quit meanwhile is refused.
+    /// A take capturing asks first; a quit then waits until every take and finished run is in the library and a dictation take is in History, writes what it still owes the disk, and says yes. A second quit meanwhile is refused.
     static func terminateReply(
         for model: AppModel?,
         ask: @MainActor () -> AppModel.QuitDuringTake,

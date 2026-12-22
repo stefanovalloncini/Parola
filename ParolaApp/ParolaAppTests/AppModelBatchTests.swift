@@ -838,7 +838,7 @@ struct AppModelBatchTests {
         #expect(!FileManager.default.fileExists(atPath: txt.path))
     }
 
-    @Test("pending, failed, and in-flight jobs survive relaunch as pending")
+    @Test("pending, failed, in-flight and not yet saved jobs survive relaunch as pending")
     func batchQueueSurvivesRelaunch() {
         let libURL = makeTempLibraryURL("batch-queue")
         let model = AppModel(skipBootstrap: true, defaults: makeIsolatedDefaults(), libraryURL: libURL)
@@ -846,11 +846,12 @@ struct AppModelBatchTests {
         let failed = Self.makeJob("b", status: .failed)
         let running = Self.makeJob("c", status: .transcribing)
         let done = Self.makeJob("d", status: .done)
-        model.batchJobs = [pending, failed, running, done]
+        let unsaved = BatchJob(url: Self.makeURL("e"), status: .done, transcript: Self.makeTranscript())
+        model.batchJobs = [pending, failed, running, done, unsaved]
 
         let restored = AppModel(skipBootstrap: true, defaults: makeIsolatedDefaults(), libraryURL: libURL)
 
-        #expect(restored.batchJobs.map(\.url) == [pending.url, failed.url, running.url])
+        #expect(restored.batchJobs.map(\.url) == [pending.url, failed.url, running.url, unsaved.url])
         #expect(restored.batchJobs.allSatisfy { $0.status == .pending })
         #expect(restored.batchTask == nil)
         #expect(restored.route == .transcript, "Parola opens on the Library page; the queue waits under Activity")

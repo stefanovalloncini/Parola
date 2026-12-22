@@ -230,6 +230,7 @@ extension AppModel {
             $0.entryID = entryID
             $0.transcript = nil
         }
+        saveBatchQueueSnapshot()
         if let screen = unsavedBatchJobOnScreen, screen.jobID == jobID {
             unsavedBatchJobOnScreen = nil
             if screen.install == derivedArtifactsGeneration, selectedEntryID == nil {
@@ -414,7 +415,10 @@ extension AppModel {
 
     func saveBatchQueueSnapshot() {
         let restorable: Set<BatchJob.Status> = [.pending, .transcribing, .failed]
-        let queued = batchJobs.filter { restorable.contains($0.status) && batchReruns[$0.id] == nil }
+        // A finished job lets go of its transcript once its entry holds it, so one that still has its own isn't saved yet.
+        let queued = batchJobs.filter {
+            batchReruns[$0.id] == nil && (restorable.contains($0.status) || ($0.status == .done && $0.transcript != nil))
+        }
         let saved = (queued + deferredJobs).map { job in
             let choices = batchJobChoices[job.id]
             return SavedQueueJob(

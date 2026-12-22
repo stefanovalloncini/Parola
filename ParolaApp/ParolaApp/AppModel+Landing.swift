@@ -253,7 +253,7 @@ extension AppModel {
     /// Each main-actor turn a finished run lands in: the install, the saved entry, the AI card.
     static let landingSignposter = OSSignposter(subsystem: "app.parola.app", category: "landing")
 
-    /// The one way a finished run reaches the library: the save, then the steps its kind's policy names.
+    /// The one way a finished run reaches the library: the save, which a quit waits for, then the steps its kind's policy names.
     @discardableResult
     func land(_ landing: RunLanding) -> Task<LibraryEntry, any Error> {
         let policy = landing.policy
@@ -261,6 +261,7 @@ extension AppModel {
         let namesFirst = voiceNamingMayRun(on: landing)
         let sidecars = policy.export == .batchPresets && !namesFirst ? writeBatchSidecars(landing) : nil
         let saving = saveLanding(landing, navigation: navigation)
+        trackTakeWork { _ = await saving.result }
         startLandingSteps(
             after: saving, landing, navigation: navigation, sidecars: sidecars, namesByVoice: true,
             sidecarsAfterNames: policy.export == .batchPresets && namesFirst

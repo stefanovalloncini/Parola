@@ -1773,6 +1773,36 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("quitting while a finished file is still being saved waits for its entry, and its checkpoint stays until then")
+        func quitWaitsForAFinishedFile() async throws {
+            let wav = try makeTakeWAV("quit-file-save")
+            defer { try? FileManager.default.removeItem(at: wav) }
+            try await withMocksCleared(.transcriber) {
+                await installMockTranscriber(segments: [(0, 1, "said in the file")])
+                let model = makeModel()
+                await model.pinModel("openai_whisper-tiny")
+                let copy = FetchGate()
+                model.beforeLandingSave = { await copy.wait() }
+                model.beginFileTranscription(fileURL: wav, translateOverride: nil)
+                let shown = await waitUntil { model.phase == .ready && model.transcript?.text == "said in the file" }
+                #expect(shown)
+                await model.pendingRecoveryWrite?.value
+                let quit = QuitReply()
+
+                let reply = AppDelegate.terminateReply(for: model, ask: { .keepRecording }) { quit.value = $0 }
+
+                #expect(reply == .terminateLater)
+                await settle()
+                #expect(quit.value == nil, "the file's media is still being copied")
+                #expect(model.recoveryCheckpointFiles.count == 1, "a quit cut short here offers the file again")
+                await copy.open()
+                await waitUntil { quit.value != nil }
+                #expect(quit.value == true)
+                #expect(await model.library.list().count == 1)
+                #expect(model.recoveryCheckpointFiles.isEmpty)
+            }
+        }
+
         @Test("a quit stops waiting once its limit passes on the model's clock, with a save still on its way")
         func quitWaitIsBounded() async throws {
             let wav = try makeTakeWAV("quit-limit")

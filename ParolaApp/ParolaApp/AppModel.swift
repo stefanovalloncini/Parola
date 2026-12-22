@@ -518,7 +518,7 @@ final class AppModel {
         let annotations: TakeAnnotations
     }
     @ObservationIgnored private var liveTakesFinishingAlone: [Int: FinishingAlone] = [:]
-    /// A live take finishing and every take's save, until its entry exists: what a quit waits for.
+    /// A live take finishing and every run's save, until its entry exists: what a quit waits for.
     @ObservationIgnored private var takeWork: [Int: Task<Void, Never>] = [:]
     var livePartialText: String = ""
     var liveVoiceActive: Bool = false
@@ -3424,7 +3424,6 @@ final class AppModel {
                 filePartialText = ""
                 fileTranscribeFraction = nil
                 fileTranscribeStage = nil
-                if let recoveryToken { endRecovery(recoveryToken) }
                 if outOfSight {
                     leaveRunPhase()
                     letGoOfRunMedia(fileURL)
@@ -3447,6 +3446,7 @@ final class AppModel {
                     mayRemoveAudio: options.task == .transcribe
                 )
                 let entry = land(finished)
+                if let recoveryToken { endRecovery(recoveryToken, onceSaved: entry) }
                 fileRunLanding = FileRunLanding(runToken: runToken, text: processed.text, entry: entry)
                 if let ownedDownload { followLinkAudioIntoLibrary(ownedDownload, entry: entry) }
                 if let arrival { visibleArrivalLanded(arrival, landing: finished, saving: entry) }
@@ -6267,7 +6267,7 @@ final class AppModel {
         }
     }
 
-    private func trackTakeWork(_ work: @escaping @MainActor () async -> Void) {
+    func trackTakeWork(_ work: @escaping @MainActor () async -> Void) {
         takeWorkCounter &+= 1
         let id = takeWorkCounter
         takeWork[id] = Task { [weak self] in
@@ -6596,7 +6596,7 @@ final class AppModel {
         return recording?.isCapturing == true || takeIsUnheard
     }
 
-    /// A live take finishing, a take transcribing, or a take's save still on its way to the library.
+    /// A live take finishing, a take transcribing, or any run's save still on its way to the library.
     var hasPendingTakeWork: Bool {
         !takeWork.isEmpty
     }

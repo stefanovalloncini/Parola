@@ -151,7 +151,7 @@ private struct SavingBeforeQuitNotice: View {
     var body: some View {
         ToastCard(
             status: .running(nil),
-            message: Text("Saving your recording before Parola quits…"),
+            message: Text("Saving to your library before Parola quits…"),
             axPrefix: "SavingBeforeQuit"
         )
         .padding(.bottom, DS.Spacing.large)

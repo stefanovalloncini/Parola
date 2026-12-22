@@ -57601,31 +57601,31 @@
         }
       }
     },
-    "Saving your recording before Parola quits…": {
+    "Saving to your library before Parola quits…": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aufnahme wird vor dem Beenden von Parola gesichert …"
+            "value": "Wird vor dem Beenden von Parola in deiner Mediathek gesichert …"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guardando tu grabación antes de salir de Parola…"
+            "value": "Guardando en tu biblioteca antes de salir de Parola…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sauvegarde de votre enregistrement avant la fermeture de Parola…"
+            "value": "Sauvegarde dans votre bibliothèque avant la fermeture de Parola…"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salvataggio della registrazione prima di chiudere Parola…"
+            "value": "Salvataggio nella libreria prima di chiudere Parola…"
           }
         }
       }

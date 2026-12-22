@@ -335,6 +335,17 @@ extension AppModel {
         deleteCheckpointFiles(id)
     }
 
+    /// A file or link run's checkpoint goes once its entry is saved. A save that fails as Parola quits leaves it for the next launch, since nobody is there to read why.
+    func endRecovery(_ generation: Int, onceSaved saving: Task<LibraryEntry, any Error>) {
+        recoveryHeldByTake.insert(generation)
+        trackTakeWork { [weak self] in
+            let saved = (try? await saving.value) != nil
+            guard let self else { return }
+            recoveryHeldByTake.remove(generation)
+            if saved || !quitPending { endRecovery(generation) }
+        }
+    }
+
     /// Deletes a checkpoint under its own name and wherever it was read from, so a move that failed can't keep it alive.
     private func deleteCheckpointFiles(_ id: UUID) {
         let files = [recoveryFileURL(for: id), recoveryLoadedFiles.removeValue(forKey: id)].compactMap { $0 }
