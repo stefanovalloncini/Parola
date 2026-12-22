@@ -602,15 +602,17 @@ final class TranscriptionCoordinator {
         lastActivityElapsed = 0
         publishActivity()
 
+        let downloadFailed: @Sendable () -> Void = { [weak self] in
+            Task { @MainActor in self?.recordOnWithoutModel(generation) }
+        }
+        let writeFailed: @Sendable (String) -> Void = { [weak self] reason in
+            Task { @MainActor in self?.takeFileFailed(reason, generation: generation) }
+        }
         streamingTask = Task {
-            await session.whenDownloadFails { [weak self] in
-                Task { @MainActor [weak self] in self?.recordOnWithoutModel(generation) }
-            }
+            await session.whenDownloadFails(downloadFailed)
             await endLiveCaptions?()
             guard takeIsStillStarting(generation) else { return }
-            await session.whenWriteFails { [weak self] reason in
-                Task { @MainActor in self?.takeFileFailed(reason, generation: generation) }
-            }
+            await session.whenWriteFails(writeFailed)
             guard await requestMicrophonePermission() else {
                 streamingSession = nil
                 stopObservingAudioSession()
