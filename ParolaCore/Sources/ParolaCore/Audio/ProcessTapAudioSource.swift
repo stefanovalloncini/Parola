@@ -184,7 +184,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
                 try Self.makeWriter(outputFormat: output, outputURL: url, sink: sink, tee: tee)
             }
             guard Self.startDevice(parts) else {
-                Self.tearDown(parts, queue: queue)
+                Self.tearDown(parts)
                 parts.handler.writer.close()
                 throw ParolaError.captureUnavailable(FixedFailureText.appAudioDidNotStart)
             }
@@ -199,7 +199,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             throw error
         }
         guard !cancelled else {
-            Self.tearDown(parts, queue: callbackQueue)
+            Self.tearDown(parts)
             await callbackQueue.drain()
             parts.handler.writer.close()
             removeDiscardedFile()
@@ -395,22 +395,35 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         guard status == noErr, let procID else {
             throw fail()
         }
-        let listener = listenForFormat(of: tap, on: queue, into: reported)
+        let listener = listenForFormat(of: tap, into: reported)
         return TapParts(
             tapID: tap, description: description, aggregateID: aggregateID, ioProcID: procID, formatListener: listener, handler: handler
         )
     }
 
-    /// Runs on the IO queue, so the handler sees the new format no later than the first callback after the change.
-    private static func listenForFormat(
-        of tap: AudioObjectID, on queue: DispatchQueue, into reported: OSAllocatedUnfairLock<AudioStreamBasicDescription>
-    ) -> AudioObjectPropertyListenerBlock? {
-        let listener: AudioObjectPropertyListenerBlock = { _, _ in
-            guard let format = try? tapFormat(of: tap) else { return }
-            reported.withLock { $0 = format }
+    /// Never the IO queue: Core Audio waits on that one for every IO block, so a Core Audio call made there can stop it for good.
+    private static let formatQueue = DispatchQueue(label: "com.parola.process-tap-format")
+
+    /// The block a format listener runs. It returns at once and reads on `worker`, which is serial, so the last read is the newest format.
+    static func formatListener(
+        read: @escaping @Sendable () -> AudioStreamBasicDescription?,
+        into reported: OSAllocatedUnfairLock<AudioStreamBasicDescription>,
+        worker: DispatchQueue = DispatchQueue(label: "com.parola.process-tap-format-read", qos: .userInitiated)
+    ) -> AudioObjectPropertyListenerBlock {
+        { _, _ in
+            worker.async {
+                guard let format = read() else { return }
+                reported.withLock { $0 = format }
+            }
         }
+    }
+
+    private static func listenForFormat(
+        of tap: AudioObjectID, into reported: OSAllocatedUnfairLock<AudioStreamBasicDescription>
+    ) -> AudioObjectPropertyListenerBlock? {
+        let listener = formatListener(read: { try? tapFormat(of: tap) }, into: reported)
         var address = formatAddress
-        let status = AudioObjectAddPropertyListenerBlock(tap, &address, queue, listener)
+        let status = AudioObjectAddPropertyListenerBlock(tap, &address, formatQueue, listener)
         guard status == noErr else {
             ParolaLog.error(.audioCapture, "could not listen for the app audio tap's format", [.count: .int(Int(status))])
             return nil
@@ -418,10 +431,10 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         return listener
     }
 
-    private static func stopListening(_ listener: AudioObjectPropertyListenerBlock?, to tap: AudioObjectID, on queue: DispatchQueue) {
+    private static func stopListening(_ listener: AudioObjectPropertyListenerBlock?, to tap: AudioObjectID) {
         guard let listener else { return }
         var address = formatAddress
-        AudioObjectRemovePropertyListenerBlock(tap, &address, queue, listener)
+        AudioObjectRemovePropertyListenerBlock(tap, &address, formatQueue, listener)
     }
 
     private static var formatAddress: AudioObjectPropertyAddress {
@@ -473,8 +486,8 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         guard status == noErr else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
     }
 
-    private static func tearDown(_ parts: TapParts, queue: DispatchQueue) {
-        stopListening(parts.formatListener, to: parts.tapID, on: queue)
+    private static func tearDown(_ parts: TapParts) {
+        stopListening(parts.formatListener, to: parts.tapID)
         AudioDeviceStop(parts.aggregateID, parts.ioProcID)
         AudioDeviceDestroyIOProcID(parts.aggregateID, parts.ioProcID)
         AudioHardwareDestroyAggregateDevice(parts.aggregateID)
@@ -584,13 +597,13 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             return false
         }
         guard !cancelled, let oldProc = ioProcID, aggregateID != kAudioObjectUnknown else {
-            Self.tearDown(parts, queue: queue)
+            Self.tearDown(parts)
             return false
         }
         AudioDeviceStop(aggregateID, oldProc)
         guard Self.startDevice(parts) else {
             AudioDeviceStart(aggregateID, oldProc)
-            Self.tearDown(parts, queue: queue)
+            Self.tearDown(parts)
             return false
         }
         AudioDeviceDestroyIOProcID(aggregateID, oldProc)
@@ -624,12 +637,12 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             return false
         }
         guard !cancelled, let waited = wait else {
-            Self.tearDown(parts, queue: queue)
+            Self.tearDown(parts)
             return false
         }
         writer.writeSilence(waited.elapsed, format: output)
         guard Self.startDevice(parts) else {
-            Self.tearDown(parts, queue: queue)
+            Self.tearDown(parts)
             return false
         }
         wait = nil
@@ -712,7 +725,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
 
     private func teardownTap() {
         tapDescription = nil
-        Self.stopListening(formatListener, to: tapID, on: callbackQueue)
+        Self.stopListening(formatListener, to: tapID)
         formatListener = nil
         if tapID != kAudioObjectUnknown {
             AudioHardwareDestroyProcessTap(tapID)

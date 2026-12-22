@@ -150,6 +150,7 @@
 - A failed Transcribe Again says the earlier transcript was kept, where it said the file has no transcript, and names the transcript by the title the page shows.
 - Switching Read Aloud between two kinds of downloaded voice no longer waits for the old voice to finish a sentence that won't be played.
 - A list of yours that Parola can't read, such as snippets or Words after going back to an older version, is left as it is instead of being replaced by an empty one.
+- Fixed a way that recording an app could hang when the output device changes its sample rate mid-recording.
 
 ## 1.0.0 — 2026-12-05
 

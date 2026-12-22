@@ -1,5 +1,6 @@
 #if os(macOS)
 import AVFoundation
+import CoreAudio
 import Foundation
 import os
 import Testing
@@ -71,6 +72,29 @@ struct ProcessTapFormatChangeTests {
         #expect(written.withLock { $0 } == beforeStop, "a buffer the IO block delivers after the stop must find the writer closed")
     }
 
+    @Test("a format listener returns at once and reads the new format elsewhere, so nothing Core Audio waits on ever waits on Core Audio")
+    @available(macOS 14.2, *)
+    func listenerNeverBlocks() async throws {
+        let before = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: true))
+        let after = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 44_100, channels: 2, interleaved: true))
+        let moved = after.streamDescription.pointee
+        let reported = OSAllocatedUnfairLock(initialState: before.streamDescription.pointee)
+        let gate = BlockingGate()
+        let listener = ProcessTapAudioSource.formatListener(read: {
+            gate.wait()
+            return moved
+        }, into: reported)
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioTapPropertyFormat, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain
+        )
+
+        listener(1, &address)
+
+        #expect(reported.withLock { $0.mSampleRate } == 48_000, "the listener returned while its read still waits")
+        gate.open()
+        await pollUntil("the new format to be read") { reported.withLock { $0.mSampleRate } == 44_100 }
+    }
+
     /// Ten-millisecond callbacks of a tone, the way the IO proc hands them over.
     @available(macOS 14.2, *)
     private static func feed(_ handler: TapHandler, seconds: Double, in format: AVAudioFormat) throws {
@@ -83,6 +107,23 @@ struct ProcessTapFormatChangeTests {
         for _ in 0..<Int(seconds * 100) {
             handler.process(bufferList: buffer.audioBufferList)
         }
+    }
+}
+
+/// Parks a thread, not a task, until opened: Core Audio's calls block the thread that makes them.
+final class BlockingGate: Sendable {
+    private let semaphore = DispatchSemaphore(value: 0)
+    private let opened = OSAllocatedUnfairLock(initialState: false)
+
+    func wait() {
+        guard !opened.withLock({ $0 }) else { return }
+        semaphore.wait()
+        semaphore.signal()
+    }
+
+    func open() {
+        opened.withLock { $0 = true }
+        semaphore.signal()
     }
 }
 #endif
