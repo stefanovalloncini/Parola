@@ -880,6 +880,7 @@ struct SpeakerVoiceLibraryTests {
             await store.add(VoiceSample(embedding: VoiceTestSupport.voice(5), seconds: 30, entryID: "gone", speaker: "Anna", source: .farSide), for: anna.id)
         }
         try await model.library.delete(deleted.id)
+        try await model.library.delete(purged.id)
 
         model.purgeEntry(purged.id)
         let purgeReached = await waitUntil { await VoiceTestSupport.entriesWithSample(of: anna.id, in: model).count == 3 }

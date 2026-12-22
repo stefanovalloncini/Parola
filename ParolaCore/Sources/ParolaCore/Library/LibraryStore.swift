@@ -6,6 +6,7 @@ public actor LibraryStore {
     public enum LibraryError: Error, LocalizedError {
         case notFound(String)
         case inTrash(String)
+        case notInTrash(String)
         /// A write made from content the entry no longer holds, because a trim or a restore swapped it meanwhile.
         case staleContent(String)
 
@@ -13,6 +14,7 @@ public actor LibraryStore {
             switch self {
             case .notFound(let id): return "Library entry \(id) not found."
             case .inTrash: return "This transcript is in Recently Deleted. Restore it to open it."
+            case .notInTrash: return "This transcript isn't in Recently Deleted."
             case .staleContent: return "This transcript changed while the edit was waiting to be saved."
             }
         }
@@ -1997,12 +1999,13 @@ public actor LibraryStore {
         }
     }
 
-    /// Permanently removes a bundle from disk.
-    public func purge(_ id: LibraryEntry.ID) async throws {
+    /// Permanently removes a bundle from disk; with `onlyIfDeleted`, only one that is in Recently Deleted.
+    public func purge(_ id: LibraryEntry.ID, onlyIfDeleted: Bool = false) async throws {
         let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
+        if onlyIfDeleted, try makeEntry(bundleURL: bundleURL).deletedAt == nil { throw LibraryError.notInTrash(id) }
         let stampBefore = Self.folderStamp(of: libraryURL)
         try FileManager.default.removeItem(at: bundleURL)
         bundleNames?.remove(bundleURL.lastPathComponent)

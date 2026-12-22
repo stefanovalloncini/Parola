@@ -917,6 +917,21 @@ struct LibraryStoreTests {
         }
     }
 
+    @Test("a purge kept to Recently Deleted refuses an entry still in the library, and takes it once it is deleted")
+    func purgeOnlyWhatIsDeleted() async throws {
+        let (store, _) = try makeTempLibrary()
+        let entry = try await store.add(transcript: makeTranscript(), audioSource: try makeFakeAudio())
+
+        await #expect(throws: LibraryStore.LibraryError.self) {
+            try await store.purge(entry.id, onlyIfDeleted: true)
+        }
+        #expect(try await store.load(entry.id).document.audioURL != nil)
+
+        try await store.delete(entry.id)
+        try await store.purge(entry.id, onlyIfDeleted: true)
+        #expect(!FileManager.default.fileExists(atPath: entry.bundleURL.path))
+    }
+
     /// A combining mark after the slash makes the two one Character, which a check by Character would miss.
     @Test("an id that leads to a document outside the library is refused, and the document stays as it was", arguments: ["", "\u{301}"])
     func idsStayInsideTheLibrary(prefix: String) async throws {

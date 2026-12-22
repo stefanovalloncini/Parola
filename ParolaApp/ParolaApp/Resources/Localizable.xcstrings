@@ -70112,6 +70112,35 @@
         }
       }
     },
+    "This transcript isn't in Recently Deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Transkript ist nicht in „Zuletzt gelöscht“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta transcripción no está en Eliminado recientemente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette transcription n'est pas dans Suppressions récentes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa trascrizione non è in Eliminati di recente."
+          }
+        }
+      }
+    },
     "This transcript is in Recently Deleted. Restore it to open it.": {
       "extractionState": "manual",
       "localizations": {

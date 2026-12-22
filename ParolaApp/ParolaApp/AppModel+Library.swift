@@ -546,12 +546,17 @@ extension AppModel {
         }
     }
 
-    func purgeEntry(_ id: LibraryEntry.ID) {
-        Task { [weak self] in
+    /// Waits for the moves, deletes and restores asked for before it, so a purge right after its delete finds the entry in Recently Deleted.
+    @discardableResult
+    func purgeEntry(_ id: LibraryEntry.ID) -> Task<Void, any Error> {
+        let earlier = entryWork
+        return Task { [weak self] in
+            await earlier?.value
             guard let self else { return }
-            aiJobs.cancelAll(for: id)
+            defer { refreshLibrary() }
             do {
-                try await library.purge(id)
+                try await library.purge(id, onlyIfDeleted: true)
+                aiJobs.cancelAll(for: id)
                 audioRemoval.forgetAudioRemoval(of: id)
                 voiceEntryPurged(id)
                 readAloud.entryRemoved(id)
@@ -559,8 +564,8 @@ extension AppModel {
                 if delivery.destinationsEnabled { await delivery.deliveryEngine.cancel(entryID: id) }
             } catch {
                 noteLibraryFailure(String(localized: "Couldn't permanently delete"), error)
+                throw error
             }
-            refreshLibrary()
         }
     }
 

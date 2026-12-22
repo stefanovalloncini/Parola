@@ -464,6 +464,7 @@ enum FailureText {
         switch error {
         case .notFound: return String(localized: "That transcript isn't in your library.", bundle: bundle)
         case .inTrash: return String(localized: "This transcript is in Recently Deleted. Restore it to open it.", bundle: bundle)
+        case .notInTrash: return String(localized: "This transcript isn't in Recently Deleted.", bundle: bundle)
         case .staleContent:
             return String(localized: "This transcript changed while the edit was waiting to be saved.", bundle: bundle)
         }

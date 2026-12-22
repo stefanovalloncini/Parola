@@ -348,7 +348,7 @@ Rows named without the `parola_app_` prefix are raw bridge commands, called thro
 | `resolveDuplicateImport` | **choice**, remember | Press `openExisting`, `transcribeAgain` or `dismiss` (the sheet's Cancel). `remember: true` ticks the sheet's checkbox first, so the choice becomes the `duplicateImportPolicy` setting (`alwaysAsk` / `transcribeAgain` / `openExisting`, also writable with `setSetting`). Replies `{choice, duplicateImportPolicy}`. |
 | `waitForDuplicateImport` | open, timeoutMs | Poll until the "Already in your library" sheet is open, or closed when `open` is false, or the timeout fires (default 10 000 ms). Replies `{matched, observed}`; once matched, also `entryID`, the entry the sheet matched or `null`. |
 | `parola_app_restore_entry` | **id** | Move an entry back from Recently Deleted. |
-| `parola_app_purge_entry` | **id** | Permanently delete from Recently Deleted. |
+| `parola_app_purge_entry` | **id** | Permanently delete from Recently Deleted. `PRECONDITION` when the entry isn't there, `NOT_FOUND` when the library has no such entry. |
 
 ### Prompts + batch + files
 

@@ -684,14 +684,20 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "purgeEntry",
                 area: .library,
-                summary: "Permanently removes a deleted entry.",
+                summary: "Permanently removes an entry that is in Recently Deleted. Refused for any other entry.",
                 kind: .mutating,
                 args: [
                     .init(name: "id", kind: .string(), required: true, summary: "Library entry ID"),
                 ],
                 handler: { args, ctx in
                     let id = try args.string("id")
-                    ctx.model.purgeEntry(id)
+                    do {
+                        try await ctx.model.purgeEntry(id).value
+                    } catch LibraryStore.LibraryError.notFound(_) {
+                        throw AutomationError.notFound(kind: "entry", id: id)
+                    } catch {
+                        throw AutomationError.precondition(FailureText.message(for: error))
+                    }
                     return .object(["purged": .string(id)])
                 }
             ),

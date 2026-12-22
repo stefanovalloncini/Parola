@@ -156,6 +156,7 @@
 - An app recording no longer plays at the wrong speed when the output device changes its sample rate just as the recording starts or reconnects.
 - Sound that plays only in the right channel is recorded. Before, a Mac audio or app recording kept the left channel alone, and such sound came out as silence.
 - An MCP client or a program on the automation bridge could read, change or permanently delete a `.parola` document outside the library by putting a path in an entry id. Such an id is refused.
+- The bridge's `purgeEntry` permanently deleted a transcript that was still in the library, with no way back. It takes only one that is in Recently Deleted.
 
 ## 1.0.0 — 2026-12-05
 
