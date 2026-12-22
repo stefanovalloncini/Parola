@@ -13,6 +13,7 @@ final class NotesDraft {
     @ObservationIgnored private var lastWrite: Task<Void, Never>?
     @ObservationIgnored private var writesInFlight = 0
     @ObservationIgnored private var needsIndex = false
+    @ObservationIgnored private var lastWriteFailed = false
     @ObservationIgnored private let library: LibraryStore
     @ObservationIgnored private let checkpoint: TakeCheckpoint?
     /// The moment a new line gets.
@@ -58,11 +59,12 @@ final class NotesDraft {
 
     func handOver() -> [TakeNote] { pad.handOver() }
 
-    /// The save that took the notes made this entry; what was written since follows them into it.
-    func landed(in id: LibraryEntry.ID) async {
+    /// The save that took the notes made this entry; what was written since follows them into it. False when it could not be written.
+    func landed(in id: LibraryEntry.ID) async -> Bool {
         entryID = id
         save()
         await lastWrite?.value
+        return !lastWriteFailed
     }
 
     func adopt(_ stored: [TakeNote]) {
@@ -100,6 +102,7 @@ final class NotesDraft {
                 ParolaLog.error(.library, "the notes were not saved", [.error: .error(error)])
             }
             writesInFlight -= 1
+            lastWriteFailed = failure != nil
             if reindex || failure != nil { saved(failure) }
         }
     }

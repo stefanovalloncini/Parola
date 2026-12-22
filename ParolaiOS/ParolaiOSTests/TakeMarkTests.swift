@@ -159,6 +159,19 @@ struct TakeMarkTests {
         #expect(abs(time - 10) < 1)
     }
 
+    @Test("Lines that could not follow a take into its entry are told apart, so their copy on disk stays", .timeLimit(.minutes(1)))
+    func linesThatDidNotLand() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-take-marks-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let draft = NotesDraft(library: LibraryStore(libraryURL: folder))
+        draft.write(UUID(), text: "Call Marta")
+
+        let landed = await draft.landed(in: "no such entry")
+
+        #expect(!landed)
+    }
+
     @Test("A take ends the Live Captions before it opens the microphone", .timeLimit(.minutes(1)))
     func takeEndsCaptionsFirst() async throws {
         let ended = OSAllocatedUnfairLock(initialState: 0)

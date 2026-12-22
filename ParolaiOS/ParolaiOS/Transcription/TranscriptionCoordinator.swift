@@ -1064,8 +1064,7 @@ final class TranscriptionCoordinator {
             title: audio.map { InflightRecovery.takeName(for: $0) } ?? InflightRecovery.takeName(startedAt: Date()),
             source: .microphone, takeMarkers: extras.markers.isEmpty ? nil : extras.markers, takeNotes: written
         )
-        await extras.notes.landed(in: entry.id)
-        await removeFiles(audio: audio, extras: extras)
+        if await extras.notes.landed(in: entry.id) { await removeFiles(audio: audio, extras: extras) }
         return entry
     }
 
