@@ -538,7 +538,8 @@ extension AppModel {
         if !words.isEmpty {
             before.append(words)
         }
-        let expander = ruleLists.snippets.contains(where: { $0.enabled }) ? ruleLists.makeSnippetExpander() : nil
+        let userName = peopleController.mePerson?.name ?? NSFullUserName()
+        let expander = ruleLists.snippets.contains(where: { $0.enabled }) ? ruleLists.makeSnippetExpander(userName: userName) : nil
         return DictationProcessorPieces(prompt: prompt, before: before, snippets: expander)
     }
 

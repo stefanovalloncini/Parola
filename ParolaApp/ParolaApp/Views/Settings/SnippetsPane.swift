@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import ParolaCore
 import ParolaDictation
@@ -22,7 +23,7 @@ struct SnippetsPane: View {
                         removeLabel: "Remove Snippet", onRemove: remove
                     ) { snippet in
                         if let binding = binding(for: snippet.id) {
-                            SnippetRow(snippet: binding)
+                            SnippetRow(snippet: binding, isChosen: selection == snippet.id)
                         }
                     }
                 }
@@ -42,12 +43,9 @@ struct SnippetsPane: View {
                     RuleListToolbar(query: $query, placeholder: "Search snippets…", leafPrefix: "Snippets")
                 }
             } footer: {
-                VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-                    Text("Triggers fire on dictated text only; matching is case-insensitive and word-bounded.")
-                    Text("These placeholders expand in the replacement text: {{DATE}} · {{TIME}} · {{ISODATE}} · {{CLIPBOARD}} · {{APP}} · {{SELECTION}}")
-                }
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                Text("Triggers fire on dictated text only; matching is case-insensitive and word-bounded.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             ResetPaneButton(scope: .snippets)
@@ -91,6 +89,8 @@ struct SnippetsPane: View {
 
 private struct SnippetRow: View {
     @Binding var snippet: Snippet
+    let isChosen: Bool
+    @FocusState private var isEditing: Bool
 
     private var canEnable: Bool {
         !snippet.trigger.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -108,7 +108,7 @@ private struct SnippetRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: isEditing ? .firstTextBaseline : .center, spacing: 8) {
             Toggle("Use this snippet", isOn: enabledBinding)
                 .labelsHidden()
                 .disabled(!canEnable)
@@ -120,11 +120,70 @@ private struct SnippetRow: View {
                 .selectsRuleRowOnFocus()
                 .axLeaf("Snippets.TextField.Trigger")
             Text("→").foregroundStyle(DS.Color.secondaryText)
-            TextField("replacement", text: $snippet.replacement, prompt: Text("replacement"))
+            TextField("replacement", text: $snippet.replacement, prompt: Text("replacement"), axis: .vertical)
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
+                .lineLimit(isEditing ? 1...8 : 1...1)
+                .focused($isEditing)
+                .onKeyPress(.return, action: breakLine)
                 .selectsRuleRowOnFocus()
+                .help(Text(verbatim: snippet.replacement.contains("\n") ? snippet.replacement : ""))
                 .axLeaf("Snippets.TextField.Replacement")
+            if isChosen { insertMenu }
+        }
+    }
+
+    private var insertMenu: some View {
+        Menu("Insert") { variables }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(.quiet)
+            .fixedSize()
+            .foregroundStyle(DS.Color.secondaryText)
+            .help("Insert text that is filled in as you dictate, such as the date")
+            .accessibilityRepresentation { Menu("Insert") { variables } }
+            .axLeaf("Snippets.Menu.Insert")
+    }
+
+    private var variables: some View {
+        ForEach(SnippetVariable.allCases, id: \.self) { variable in
+            Button(variable.title) { insert(variable.token) }
+                .axLeaf("Snippets.MenuItem.Variable")
+        }
+    }
+
+    private var editor: NSTextView? {
+        isEditing ? NSApp.keyWindow?.firstResponder as? NSTextView : nil
+    }
+
+    /// Return would leave the field with its text selected, for the next letter to replace.
+    private func breakLine() -> KeyPress.Result {
+        guard let editor, !editor.hasMarkedText() else { return .ignored }
+        editor.insertNewlineIgnoringFieldEditor(nil)
+        return .handled
+    }
+
+    /// At the cursor, or at the end when the field isn't being edited.
+    private func insert(_ token: String) {
+        if let editor {
+            editor.insertText(token, replacementRange: editor.selectedRange())
+        } else {
+            snippet.replacement += token
+        }
+    }
+}
+
+extension SnippetVariable {
+    var title: String {
+        switch self {
+        case .date: String(localized: "Date")
+        case .time: String(localized: "Time of day")
+        case .isoDate: String(localized: "Date as 2026-12-31")
+        case .clipboard: String(localized: "Clipboard")
+        case .selection: String(localized: "Selected text")
+        case .app: String(localized: "App name")
+        case .name: String(localized: "Your name")
+        case .firstName: String(localized: "Your first name")
         }
     }
 }

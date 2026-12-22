@@ -44,10 +44,11 @@ extension RuleListsController {
         }
     }
 
-    func makeSnippetExpander() -> SnippetExpander {
+    func makeSnippetExpander(userName: String? = nil) -> SnippetExpander {
         SnippetExpander(
             snippets: snippets,
-            clipboard: NSPasteboardClipboardReader()
+            clipboard: NSPasteboardClipboardReader(),
+            userName: userName
         )
     }
 }
