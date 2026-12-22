@@ -62,13 +62,14 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        isVisible = true
         if hasFullAccess, listener == nil {
             listener = DictationSignalListener { [weak self] _ in
                 Task { @MainActor in self?.refresh() }
             }
         }
         refresh()
+        // Set after the refresh: the field may not take text until the keyboard is up, so a waiting one goes in on the first poll.
+        isVisible = true
         pollTask?.cancel()
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -81,6 +82,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isVisible = false
+        listener = nil
         pollTask?.cancel()
         pollTask = nil
         fallbackTask?.cancel()
@@ -181,7 +183,7 @@ final class KeyboardViewController: UIInputViewController {
         let request = store.readRequest()
         let session = store.readState()
         switch DictationHandshake.delivery(request: request, state: session, document: document, now: now) {
-        case .insert(let text):
+        case .insert(let text) where isVisible:
             deliver(text, for: request.id)
         case .pending(let text):
             state.status = .pending(text)
@@ -189,13 +191,13 @@ final class KeyboardViewController: UIInputViewController {
         case .failure(let message):
             state.status = .failure(message)
             return
-        case .reopen:
+        case .reopen where isVisible:
             store.updateRequest { DictationHandshake.markDelivered(&$0) }
-            if isVisible, DictationHandshake.isFresh(request, now: now) {
+            if DictationHandshake.isFresh(request, now: now) {
                 startRequest(inSession: false)
                 return
             }
-        case .nothing:
+        case .insert, .reopen, .nothing:
             break
         }
         let running = DictationHandshake.isAlive(session, now: now)

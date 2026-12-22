@@ -8,7 +8,7 @@ struct KeyboardView: View {
     let onCancel: () -> Void
     let onInsertPending: () -> Void
     let onEndSession: () -> Void
-    let inputModeTarget: UIInputViewController
+    weak var inputModeTarget: UIInputViewController?
     let onReturn: () -> Void
     let onDelete: () -> Void
     let canRepeatDelete: () -> Bool
@@ -133,7 +133,7 @@ private let keyFill = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
     ? UIColor(white: 1, alpha: 0.22) : UIColor(white: 1, alpha: 0.95) })
 
 private struct GlobeKey: UIViewRepresentable {
-    let controller: UIInputViewController
+    weak var controller: UIInputViewController?
 
     func makeUIView(context: Context) -> UIButton {
         let button = UIButton(type: .system)
