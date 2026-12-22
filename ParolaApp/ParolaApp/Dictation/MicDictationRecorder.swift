@@ -507,10 +507,7 @@ private actor MicTake {
     }
 
     private func combinedText() -> String {
-        let confirmed = streamingSegments.map(\.text).joined(separator: " ")
-        if streamingPartial.isEmpty { return confirmed }
-        if confirmed.isEmpty { return streamingPartial }
-        return confirmed + " " + streamingPartial
+        ScriptSpacing.joined(streamingSegments.map(\.text) + [streamingPartial])
     }
 
     private func rejectLanguageBeforeCapture() throws {

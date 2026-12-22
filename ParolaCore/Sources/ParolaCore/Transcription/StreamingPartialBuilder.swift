@@ -23,6 +23,7 @@ struct StreamingPartialBuilder {
 
     mutating func add(seek: Int, text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
         let index = insertionIndex(forSeek: seek)
         pieces.insert(Piece(seek: seek, text: trimmed), at: index)
         if index < tailStart {
@@ -60,12 +61,7 @@ struct StreamingPartialBuilder {
         var start = tailStart
         var chars = joinedCount(from: start)
         while start < pieces.count - 1 {
-            let head = pieces[start].text
-            if head.isEmpty {
-                start += 1
-                continue
-            }
-            let remaining = chars - head.count - 1
+            let remaining = chars - pieces[start].text.count - separator(after: start).count
             guard remaining >= tailBudget else { break }
             chars = remaining
             start += 1
@@ -75,14 +71,14 @@ struct StreamingPartialBuilder {
     }
 
     private func joined(from start: Int) -> String {
-        pieces[start...].lazy.map(\.text).filter { !$0.isEmpty }.joined(separator: " ")
+        ScriptSpacing.joined(pieces[start...].lazy.map(\.text))
     }
 
     private func joinedCount(from start: Int) -> Int {
-        var total = 0
-        for piece in pieces[start...] where !piece.text.isEmpty {
-            total += (total == 0 ? 0 : 1) + piece.text.count
-        }
-        return total
+        pieces.indices[start...].reduce(0) { $0 + pieces[$1].text.count + separator(after: $1).count }
+    }
+
+    private func separator(after index: Int) -> String {
+        index + 1 < pieces.count ? ScriptSpacing.separator(between: pieces[index].text, and: pieces[index + 1].text) : ""
     }
 }

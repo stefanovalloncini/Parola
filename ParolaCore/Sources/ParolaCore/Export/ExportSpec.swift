@@ -128,17 +128,17 @@ private struct SpeakerRun {
         }
     }
 
-    /// A lone segment goes out untouched; a merged one joins its members' texts and translations with a space.
+    /// A lone segment goes out untouched; a merged one joins its members' texts and translations as their script spaces them.
     func merged(into translation: inout [Int: String]) -> TranscriptSegment {
         guard isMerged else { return head }
         var out = head
-        out.text = texts.joined(separator: " ")
+        out.text = ScriptSpacing.joined(texts)
         out.end = end
         out.words = words
         if translations.isEmpty {
             translation.removeValue(forKey: head.id)
         } else {
-            translation[head.id] = translations.joined(separator: " ")
+            translation[head.id] = ScriptSpacing.joined(translations)
         }
         return out
     }

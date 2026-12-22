@@ -84,11 +84,7 @@ public enum SegmentSurgery {
     }
 
     private static func joined(_ first: String, _ second: String) -> String {
-        let first = first.trimmingCharacters(in: .whitespacesAndNewlines)
-        let second = second.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !first.isEmpty, !second.isEmpty else { return first + second }
-        let spaceless = CohereWindows.isSpaceless(first, language: nil) && CohereWindows.isSpaceless(second, language: nil)
-        return first + (spaceless ? "" : " ") + second
+        ScriptSpacing.joined([first, second].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
     }
 
     /// A deleted segment's paragraph break passes to the segment after it, unless that one has its own.

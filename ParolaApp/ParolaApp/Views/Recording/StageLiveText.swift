@@ -363,7 +363,7 @@ struct LiveTail: View {
             cursor = NSMaxRange(run.range)
         }
         text.append(Self.body(ns.substring(from: cursor)))
-        if !settled.isEmpty, !partial.isEmpty { text.append(Self.body(" ")) }
+        text.append(Self.body(ScriptSpacing.separator(between: settled, and: partial)))
         var tail = AttributedString(partial)
         tail.foregroundColor = DS.Color.liveTail
         text.append(tail)

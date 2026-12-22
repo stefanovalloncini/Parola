@@ -195,21 +195,18 @@ public struct Transcript: Codable, Hashable, Sendable {
     }
 
     public var text: String {
-        segments
-            .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
+        ScriptSpacing.joined(segments.lazy.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) })
     }
 
     /// Whether `text` has at least `count` characters, without building it: stops at the segment that gets there.
     public func textHasAtLeast(characters count: Int) -> Bool {
         var total = 0
-        var spokenSegments = 0
+        var last = ""
         for segment in segments {
-            let length = segment.text.trimmingCharacters(in: .whitespacesAndNewlines).count
-            guard length > 0 else { continue }
-            spokenSegments += 1
-            total += length + (spokenSegments > 1 ? 1 : 0)
+            let body = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !body.isEmpty else { continue }
+            total += ScriptSpacing.separator(between: last, and: body).count + body.count
+            last = body
             if total >= count { return true }
         }
         return count <= 0

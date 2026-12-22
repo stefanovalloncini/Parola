@@ -65,7 +65,7 @@ struct CloudTranscriber: Transcriber {
             if let language = answer.language { heard[language, default: 0] += part.seconds }
             handlers.onProgress?(part.start + part.seconds)
             if let onPartial = handlers.onPartial {
-                onPartial(StreamingText.tail(of: segments.map(\.text).joined(separator: " "), maxChars: 2000))
+                onPartial(StreamingText.tail(of: ScriptSpacing.joined(segments.map(\.text)), maxChars: 2000))
             }
         }
         let language: String

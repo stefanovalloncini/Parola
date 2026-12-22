@@ -10,12 +10,7 @@ struct SpeechPartialAssembler {
 
     mutating func addFinal(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        if joined.isEmpty {
-            joined = trimmed
-        } else {
-            joined += " " + trimmed
-        }
+        joined += ScriptSpacing.separator(between: joined, and: trimmed) + trimmed
     }
 
     var text: String {

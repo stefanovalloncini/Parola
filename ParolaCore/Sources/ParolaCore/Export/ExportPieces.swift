@@ -19,9 +19,9 @@ enum ExportPieces {
             }
             let tokens = Token.tokens(of: segment)
             guard !tokens.isEmpty else { continue }
-            for token in tokens {
+            for (index, token) in tokens.enumerated() {
                 var piece = open ?? Piece(head: segment, label: label, start: token.start)
-                piece.add(token)
+                piece.add(token, opensSegment: index == 0)
                 if byWord || token.endsSentence {
                     pieces.append(piece)
                     open = nil
@@ -37,7 +37,7 @@ enum ExportPieces {
         if let open { pieces.append(open) }
         return (
             pieces.enumerated().map { index, piece in piece.segment(id: index) },
-            translations.mapValues { $0.joined(separator: " ") }
+            translations.mapValues { ScriptSpacing.joined($0) }
         )
     }
 
@@ -70,7 +70,7 @@ enum ExportPieces {
         let label: String?
         let start: Double
         var end = 0.0
-        var texts: [String] = []
+        var text = ""
         var words: [WordTiming]? = []
 
         init(head: TranscriptSegment, label: String?, start: Double) {
@@ -79,15 +79,16 @@ enum ExportPieces {
             self.start = start
         }
 
-        mutating func add(_ token: Token) {
-            texts.append(token.text)
+        /// Words of one segment keep the space it writes between them.
+        mutating func add(_ token: Token, opensSegment: Bool) {
+            text += (opensSegment ? ScriptSpacing.separator(between: text, and: token.text) : text.isEmpty ? "" : " ") + token.text
             end = max(end, token.end)
             if let word = token.word { words?.append(word) } else { words = nil }
         }
 
         func segment(id: Int) -> TranscriptSegment {
             TranscriptSegment(
-                id: id, start: start, end: end, text: texts.joined(separator: " "), speaker: head.speaker, words: words
+                id: id, start: start, end: end, text: text, speaker: head.speaker, words: words
             )
         }
     }

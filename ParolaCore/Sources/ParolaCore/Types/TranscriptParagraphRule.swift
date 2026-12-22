@@ -83,6 +83,7 @@ public enum TranscriptParagraphRule {
         var out = ""
         var shownSpeaker: String?
         var lastEnd: Double?
+        var lastBody = ""
         var voice = SingleVoiceParagraphs(pause: pause)
 
         for seg in segments {
@@ -99,10 +100,11 @@ public enum TranscriptParagraphRule {
                 shownSpeaker = label
             } else if pauseBreak, !out.isEmpty {
                 out += "\n\n"
-            } else if !out.isEmpty {
-                out += " "
+            } else {
+                out += ScriptSpacing.separator(between: lastBody, and: body)
             }
             out += body
+            lastBody = body
         }
         return out
     }

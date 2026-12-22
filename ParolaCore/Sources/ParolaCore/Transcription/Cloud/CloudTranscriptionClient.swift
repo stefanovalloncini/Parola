@@ -205,7 +205,7 @@ struct CloudTranscriptionClient: Sendable {
         }
         guard !raw.isEmpty, timed.count == raw.count else {
             let texts = raw.compactMap(\.text)
-            guard let text = body.text ?? (texts.isEmpty ? nil : texts.joined(separator: " ")) else { return nil }
+            guard let text = body.text ?? (texts.isEmpty ? nil : ScriptSpacing.joined(texts)) else { return nil }
             return Answer(segments: untimed(text, partSeconds: partSeconds), language: language)
         }
         var segments = timed.sorted { $0.start < $1.start }.enumerated().map { index, segment in

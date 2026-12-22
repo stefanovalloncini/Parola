@@ -19,10 +19,9 @@ public struct TranscriptTranslation: Codable, Hashable, Sendable {
     /// The same join the merged segment's own text gets, applied to a bare id-to-text map.
     static func merging(_ segments: [Int: String], of id: Int, with nextID: Int) -> [Int: String] {
         var out = segments
-        let joined = [segments[id], segments[nextID]]
-            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
+        let joined = ScriptSpacing.joined(
+            [segments[id], segments[nextID]].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+        )
         out.removeValue(forKey: nextID)
         if joined.isEmpty {
             out.removeValue(forKey: id)

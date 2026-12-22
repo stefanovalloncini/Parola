@@ -32,7 +32,7 @@ public struct TranscriptTextStats: Equatable, Sendable {
     }
 }
 
-/// Feeds trimmed segment bodies through every counter at once, joined by one space as `Transcript.text` joins them.
+/// Feeds trimmed segment bodies through every counter at once, joined as `Transcript.text` joins them. A body's end always ends a word.
 private struct TextStatsScanner {
     private let stopWords: Set<String>
     private var fillers = FillerMatcher(fillers: FillerWordCounter.defaultFillers)
@@ -41,7 +41,7 @@ private struct TextStatsScanner {
     private var charCount = 0
     private var wordCount = 0
     private var afterWhitespace = true
-    private var hasText = false
+    private var lastBody = ""
 
     init(stopWords: Set<String>) {
         self.stopWords = stopWords
@@ -50,8 +50,8 @@ private struct TextStatsScanner {
     /// Returns the body's letter-and-digit runs.
     mutating func scan(_ body: String) -> Int {
         guard !body.isEmpty else { return 0 }
-        if hasText { joiningSpace() }
-        hasText = true
+        if !lastBody.isEmpty { join(to: body) }
+        lastBody = body
         var runs = 0
         var runStart: String.Index?
         var runLength = 0
@@ -89,8 +89,8 @@ private struct TextStatsScanner {
         return runs
     }
 
-    private mutating func joiningSpace() {
-        charCount += 1
+    private mutating func join(to body: String) {
+        charCount += ScriptSpacing.separator(between: lastBody, and: body).count
         afterWhitespace = true
         sentences.feed(" ", kind: CharacterKind(" "))
         fillers.separator()
@@ -98,7 +98,7 @@ private struct TextStatsScanner {
 
     func finish(topWordLimit: Int) -> TranscriptTextStats {
         var stats = TranscriptTextStats()
-        guard hasText else { return stats }
+        guard !lastBody.isEmpty else { return stats }
         var sentences = sentences
         stats.charCount = charCount
         stats.wordCount = wordCount

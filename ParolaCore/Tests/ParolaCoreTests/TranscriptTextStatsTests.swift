@@ -60,10 +60,10 @@ private enum LegacyCounters {
 
     static func stats(_ transcript: Transcript, stopWords: Set<String>, limit: Int) -> TranscriptTextStats {
         var stats = TranscriptTextStats()
-        let text = transcript.text
+        let text = transcript.segments.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: " ")
         stats.segmentWordCounts = transcript.segments.map { $0.text.split { !$0.isLetter && !$0.isNumber }.count }
         guard !text.isEmpty else { return stats }
-        stats.charCount = text.count
+        stats.charCount = transcript.text.count
         stats.wordCount = text.split { $0.isWhitespace || $0.isNewline }.count
         stats.sentenceCount = sentences(text)
         stats.fillerCount = fillers(in: text)
