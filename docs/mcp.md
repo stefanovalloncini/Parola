@@ -168,6 +168,15 @@ From a shell, `parola app` sends the same bridge commands without an MCP
 client, and `parola app transcribe` queues files in the app and follows them;
 see [test-bridge.md](test-bridge.md#from-a-shell).
 
+### Hints
+
+`tools/list` gives each tool the MCP `annotations` a client can use to decide
+when to ask you first. `readOnlyHint` is true for tools that change nothing.
+`destructiveHint` is true for those that can delete or replace a file or a
+library entry, such as `parola_transcribe` with `overwrite`. `openWorldHint` is
+true for those that can use the network, which includes downloading a model the
+first time it is needed.
+
 ## parola_search_library
 
 `query` is a string of words, quoted phrases and tokens, the same one Parola's search field takes.

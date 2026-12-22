@@ -22,11 +22,21 @@ public enum EngineTool: String, CaseIterable, Sendable {
         }
     }
 
+    var annotations: MCPToolAnnotations {
+        switch self {
+        case .transcribe: .writes(replaces: true, network: true)
+        case .summarize: .writes(network: true)
+        case .openApp: .writes()
+        case .listModels, .listEngines, .searchLibrary, .listRecent, .chaptersAndFlags, .readEntry, .askLibrary, .libraryStats: .reads
+        }
+    }
+
     public var mcpTool: MCPTool {
         switch self {
         case .transcribe:
             return MCPTool(
                 name: rawValue,
+                annotations: annotations,
                 description: "Transcribe an audio or video file using Parola's on-device engine. Returns the transcript, or a short report and a preview when output_path is set.",
                 inputSchema: AnyEncodable([
                     "type": "object",
@@ -63,18 +73,21 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .listModels:
             return MCPTool(
                 name: rawValue,
+                annotations: annotations,
                 description: "List Parola's model catalog grouped by category, with installation state.",
                 inputSchema: AnyEncodable(["type": "object", "properties": [String: Any]()] as [String: Any])
             )
         case .listEngines:
             return MCPTool(
                 name: rawValue,
+                annotations: annotations,
                 description: "List registered transcription engines and their capabilities.",
                 inputSchema: AnyEncodable(["type": "object", "properties": [String: Any]()] as [String: Any])
             )
         case .searchLibrary:
             return MCPTool(
                 name: rawValue,
+                annotations: annotations,
                 description: "Full-text search over Parola's transcript library. Matches titles, transcript text, summaries, notes and speaker names, and returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match), a snippet and the entry's folder when it is filed in one. Every word must appear, in the title or the transcript, ignoring case and accents; when no recording holds them all, the ones holding some come back marked. Double quotes around words, as in \"weekly sync\", match only that phrase. Tokens narrow the search: in:titles or in:transcripts, person:Anna (or person:\"Anna Moretti\"), folder:Clients, label:Work, lang:it, after:2026-10-01 and before:2026-10-31 (or after:7d, 2w, 3m, 1y). A token with a value Parola can't read counts as plain text.",
                 inputSchema: AnyEncodable([
                     "type": "object",
@@ -89,6 +102,7 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .listRecent:
             return MCPTool(
                 name: rawValue,
+                annotations: annotations,
                 description: "List recent transcripts in Parola's library, each with its folder when it is filed in one.",
                 inputSchema: AnyEncodable([
                     "type": "object",
@@ -101,6 +115,7 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .chaptersAndFlags:
             return MCPTool(
                 name: rawValue,
+                annotations: annotations,
                 description: "Read a library transcript's chapters and flags as JSON: chapters (id, title, start in seconds), in time order, whether the AI wrote them or the user did; flags (id, time in seconds, optional label), the moments the user marked while listening or recording.",
                 inputSchema: AnyEncodable([
                     "type": "object",
@@ -113,6 +128,7 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .readEntry:
             return MCPTool(
                 name: rawValue,
+                annotations: annotations,
                 description: "Read a library transcript whole: its title, the day it was recorded, then one line per segment with its start time and, where known, its speaker.",
                 inputSchema: AnyEncodable([
                     "type": "object",
@@ -125,6 +141,7 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .askLibrary:
             return MCPTool(
                 name: rawValue,
+                annotations: annotations,
                 description: "Ask a question across many library transcripts. Parola searches the library for the question's words, hands the best passages to the on-device model, and returns its answer with each claim cited as [n], followed by the sources: entry id, title and the time in the recording each [n] points to. Nothing leaves this Mac. Give at most one scope: ids, folder, person, or a date range with after and before; without one the whole library is searched.",
                 inputSchema: AnyEncodable([
                     "type": "object",
@@ -142,12 +159,14 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .libraryStats:
             return MCPTool(
                 name: rawValue,
+                annotations: annotations,
                 description: "Report what Parola's library holds: how many transcripts, how much audio, how long transcribing took, and the speed each model ran at. Entries in Recently Deleted are left out.",
                 inputSchema: AnyEncodable(["type": "object", "properties": [String: Any]()] as [String: Any])
             )
         case .summarize:
             return MCPTool(
                 name: rawValue,
+                annotations: annotations,
                 description: "Transcribe an audio file and summarise it with the on-device LLM: a short summary, then its chapters with their start times. Long recordings are summarised part by part.",
                 inputSchema: AnyEncodable([
                     "type": "object",
@@ -162,6 +181,7 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .openApp:
             return MCPTool(
                 name: rawValue,
+                annotations: annotations,
                 description: "Launch Parola.app if it isn't running and wait until the app bridge is reachable. Call this first when the parola_* app tools report the bridge is down.",
                 inputSchema: AnyEncodable([
                     "type": "object",

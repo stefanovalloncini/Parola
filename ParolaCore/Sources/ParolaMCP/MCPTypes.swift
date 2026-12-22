@@ -197,13 +197,31 @@ public struct MCPInitializeResult: Encodable, Sendable {
 
 public struct MCPTool: Encodable, Sendable {
     public let name: String
+    public let annotations: MCPToolAnnotations
     public let description: String
     public let inputSchema: AnyEncodable
 
-    public init(name: String, description: String, inputSchema: AnyEncodable) {
+    public init(name: String, annotations: MCPToolAnnotations, description: String, inputSchema: AnyEncodable) {
         self.name = name
+        self.annotations = annotations
         self.description = description
         self.inputSchema = inputSchema
+    }
+}
+
+/// What a client may assume of a tool before it calls it. All three are always sent, since a missing one reads as the worst case.
+public struct MCPToolAnnotations: Encodable, Sendable, Equatable {
+    /// Changes nothing.
+    public let readOnlyHint: Bool
+    /// Can delete or replace a file or a library entry.
+    public let destructiveHint: Bool
+    /// Can use the network, a model download included.
+    public let openWorldHint: Bool
+
+    public static let reads = Self(readOnlyHint: true, destructiveHint: false, openWorldHint: false)
+
+    public static func writes(replaces: Bool = false, network: Bool = false) -> Self {
+        Self(readOnlyHint: false, destructiveHint: replaces, openWorldHint: network)
     }
 }
 

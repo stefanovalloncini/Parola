@@ -49,6 +49,16 @@ struct ToolRegistryTests {
         }
     }
 
+    @Test("Every listed tool carries the three hints, and none is both read-only and destructive")
+    func toolsCarryAnnotations() throws {
+        for tool in ToolRegistry.allTools() {
+            let parsed = try JSONSerialization.jsonObject(with: JSONEncoder().encode(tool)) as? [String: Any]
+            let hints = try #require(parsed?["annotations"] as? [String: Bool], "\(tool.name) has no annotations")
+            #expect(Set(hints.keys) == ["readOnlyHint", "destructiveHint", "openWorldHint"])
+            #expect(!(tool.annotations.readOnlyHint && tool.annotations.destructiveHint), "\(tool.name)")
+        }
+    }
+
     @Test("Typed tool schema mirrors property declarations")
     func typedToolSchemaShape() throws {
         let export = try #require(TypedToolRegistry.byName["parola_export_transcript"])

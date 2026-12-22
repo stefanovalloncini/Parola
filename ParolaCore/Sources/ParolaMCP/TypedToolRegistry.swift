@@ -69,6 +69,7 @@ public struct TypedTool: Sendable {
 
     public let name: String
     public let bridgeCmd: String
+    public let annotations: MCPToolAnnotations
     public let description: String
     public let properties: [Property]
     public let required: [String]
@@ -79,6 +80,7 @@ public struct TypedTool: Sendable {
     public init(
         name: String,
         bridgeCmd: String,
+        annotations: MCPToolAnnotations,
         description: String,
         properties: [Property],
         required: [String] = [],
@@ -87,6 +89,7 @@ public struct TypedTool: Sendable {
     ) {
         self.name = name
         self.bridgeCmd = bridgeCmd
+        self.annotations = annotations
         self.description = description
         self.properties = properties
         self.required = required
@@ -101,7 +104,7 @@ public struct TypedTool: Sendable {
         schema["properties"] = props
         schema["additionalProperties"] = additionalProperties
         if !required.isEmpty { schema["required"] = required }
-        return MCPTool(name: name, description: description, inputSchema: AnyEncodable(schema))
+        return MCPTool(name: name, annotations: annotations, description: description, inputSchema: AnyEncodable(schema))
     }
 
     public var argKeys: [String] { properties.map(\.name) }
@@ -149,6 +152,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_select_model",
             bridgeCmd: "selectModel",
+            annotations: .writes(),
             description: "Change the model selected in the running app. Pass a variant id from parola_list_models (e.g. 'openai_whisper-large-v3_turbo').",
             properties: [.string("name", description: "Model variant id.")],
             required: ["name"]
@@ -156,6 +160,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_transcribe_file",
             bridgeCmd: "transcribeFile",
+            annotations: .writes(network: true),
             description: "Transcribe a local audio or video file with the currently selected model. Mirrors dropping the file onto the app.",
             properties: [
                 .file("path", description: "Absolute path to the audio or video file."),
@@ -166,6 +171,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_transcribe_youtube",
             bridgeCmd: "transcribeYouTube",
+            annotations: .writes(network: true),
             description: "Submit a link to the running app: a page on YouTube or another site, or a link straight to an audio or video file. The app downloads the audio, then transcribes.",
             properties: [
                 .string("url", description: "Link to a page, or to an audio or video file."),
@@ -175,6 +181,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_load_entry",
             bridgeCmd: "loadEntry",
+            annotations: .writes(),
             description: "Open a library entry by id. Clears any active library filter and shows the transcript.",
             properties: [.string("id", description: "Library entry id.")],
             required: ["id"]
@@ -182,6 +189,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_start_batch",
             bridgeCmd: "startBatch",
+            annotations: .writes(replaces: true, network: true),
             description: "Submit multiple files for batch transcription. Opens the app's Queue, unless a take is recording or its Stage is showing. language, model, exportFormats and exportDir apply to these files only and leave the app's settings alone; files queued with any of them run on this Mac.",
             properties: [.files("paths", description: "Absolute file paths to enqueue.")] + batchChoices,
             required: ["paths"]
@@ -189,6 +197,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_add_batch_files",
             bridgeCmd: "addBatchFiles",
+            annotations: .writes(replaces: true, network: true),
             description: "Append files to the current batch queue without resetting it. Takes the same per-file choices as parola_start_batch.",
             properties: [.files("paths", description: "Absolute file paths to enqueue.")] + batchChoices,
             required: ["paths"]
@@ -196,6 +205,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_run_prompt",
             bridgeCmd: "runPrompt",
+            annotations: .writes(network: true),
             description: "Run a prompt against the currently loaded transcript. List prompts via parola_app_dispatch {command: 'listPrompts'}; pass the prompt's id or name.",
             properties: [
                 .string("id", description: "Prompt id, as returned by listPrompts."),
@@ -206,6 +216,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_get_state",
             bridgeCmd: "getState",
+            annotations: .reads,
             description: "Snapshot the running app's state.",
             properties: [],
             required: []
@@ -213,6 +224,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_get_state_revision",
             bridgeCmd: "getStateRevision",
+            annotations: .reads,
             description: "Returns a counter that rises after each bridge command that changes app state. Changes made in Parola's window don't move it.",
             properties: [],
             required: []
@@ -220,6 +232,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_get_accessibility_tree",
             bridgeCmd: "getAccessibilityTree",
+            annotations: .reads,
             description: "Dump the main window's accessibility tree as JSON. Strictly observational — to act, always go through bridge commands.",
             properties: [
                 .string("windowID", description: "Window id from parola_app_dispatch {command: 'listWindows'}. Defaults to the main window."),
@@ -230,6 +243,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_screenshot",
             bridgeCmd: "screenshot",
+            annotations: .writes(replaces: true),
             description: "Capture the app's main window to a PNG via ScreenCaptureKit. Returns JSON {path, width, height, bytes, windowTitle}. Needs Screen Recording permission; on denial the error includes the windowNumber for a `screencapture -l` fallback.",
             properties: [
                 .string("path", description: "Bare filename for the PNG, stored under Caches/Parola/Screenshots. Defaults to a timestamped name."),
@@ -239,6 +253,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_wait_for_phase",
             bridgeCmd: "waitForPhase",
+            annotations: .reads,
             description: "Poll until the app's phase matches 'phase' or the timeout fires.",
             properties: [
                 .string("phase", enum: ["idle", "downloadingModel", "loadingModel", "fetchingLink", "transcribing", "recording", "ready", "failed"], description: "Phase to wait for. A subtitle burn runs beside the phase; getState's burn field reports it."),
@@ -250,6 +265,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_wait_for_batch_job",
             bridgeCmd: "waitForBatchJob",
+            annotations: .reads,
             description: "Poll until a batch job reaches a terminal status (done/failed/cancelled) or the timeout fires.",
             properties: [
                 .string("jobID", description: "Batch job UUID."),
@@ -261,6 +277,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_wait_for_revision",
             bridgeCmd: "waitForRevision",
+            annotations: .reads,
             description: "Block until the state revision counter reaches 'min' or the timeout fires. The counter rises after each bridge command that changes app state; changes made in Parola's window don't move it.",
             properties: [
                 .int("min", description: "Minimum revision value to wait for."),
@@ -272,6 +289,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_start_dictation",
             bridgeCmd: "startDictation",
+            annotations: .writes(network: true),
             description: "Start a push-to-talk dictation session.",
             properties: [],
             required: []
@@ -279,6 +297,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_stop_dictation",
             bridgeCmd: "stopDictation",
+            annotations: .writes(network: true),
             description: "End the current dictation session and insert the cleaned-up text at the cursor.",
             properties: [],
             required: []
@@ -286,6 +305,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_export_transcript",
             bridgeCmd: "exportTranscript",
+            annotations: .writes(),
             description: "Export the current transcript. The save panel is shown by the app.",
             properties: [
                 .string("format", enum: ["txt", "md", "html", "docx", "pdf", "csv", "tsv", "srt", "vtt", "json", "jsonl", "fcpxml", "lrc", "dote", "avid"], description: "Output format."),
@@ -296,6 +316,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_open_settings",
             bridgeCmd: "openSettings",
+            annotations: .writes(),
             description: "Open the Settings window, optionally focusing a specific pane.",
             properties: [
                 .string("pane", description: "Pane identifier (e.g. 'general', 'dictation')."),
@@ -305,6 +326,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_reset_test_state",
             bridgeCmd: "resetTestState",
+            annotations: .writes(replaces: true),
             description: "Reset the app to a clean state for tests. Only available when launched with --test-mode.",
             properties: [],
             required: []
@@ -331,6 +353,7 @@ public enum TypedToolRegistry {
         ]
         return MCPTool(
             name: "parola_app_dispatch",
+            annotations: .writes(replaces: true, network: true),
             description: "Generic fallback for any bridge command not exposed as a typed tool. Use _handshake to discover the catalog. Prefer typed tools when available.",
             inputSchema: AnyEncodable(schema)
         )
