@@ -206,7 +206,7 @@ struct RecordingCommands: View {
     var body: some View {
         let menu = RecordingMenuState(
             take: model.recording, showsRecording: model.stageHoldsTake,
-            composerFocused: model.chatComposerHasFocus || model.quickSearch.isPresented
+            composerFocused: model.chatComposerHasFocus || model.quickSearch.isPresented || model.recording?.notepadHasKeyboard == true
         )
         let _ = RecordingMenuRefresher.shared.menuDrew()
         Button(menu.cancels ? "Cancel Recording" : "Stop Recording") { TakeRemote.stopOrCancel(model, cancels: menu.cancels) }
