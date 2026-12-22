@@ -454,11 +454,20 @@ final class CalendarMeetings {
         lowerUnanswered()
     }
 
+    /// The calls the prompt held back ask for themselves again: the one that waited, else the one that had joined it.
     private func lowerUnanswered() {
+        let joined = starting?.callApp
         starting = nil
-        guard let app = waitingCall, let detector = host?.meetingDetector else { return }
-        waitingCall = nil
-        if detector.call(named: app) != nil { detector.fire(appName: app) }
+        guard let host else { return }
+        let detector = host.meetingDetector
+        if let app = waitingCall {
+            waitingCall = nil
+            if detector.call(named: app) != nil { detector.fire(appName: app) }
+        }
+        // Set here and not fired: with auto-record on, a call fired again would record again after its take was stopped.
+        guard let joined, detector.call(named: joined) != nil, !detector.isSnoozed(appName: joined),
+              host.meetingPromptMayShow, host.meetingDetectedApp == nil else { return }
+        host.meetingDetectedApp = joined
     }
 
     /// A card's Record, from ten minutes before the meeting until it ends; a call detected for it is the app the take records.
