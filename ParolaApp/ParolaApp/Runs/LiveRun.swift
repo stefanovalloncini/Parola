@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import ParolaCore
 
-/// The transcript of a run as it comes in. The finished page's own rows draw it, so nothing moves when the run ends.
+/// A run on its way to its text: what it is, how far it got, and its transcript as it comes in, which the finished page's own
+/// rows draw, so nothing moves when it ends. It keeps its own record: another entry can be open over it.
 @MainActor
 @Observable
 final class LiveRun {
@@ -14,11 +15,16 @@ final class LiveRun {
     var partial = ""
     /// The file being transcribed; nil for a Transcribe Again, whose entry has a page of its own to go back to.
     private(set) var file: URL?
+    /// The run's step, which `AppModel.phase` stops showing once an entry is opened over it.
+    var phase: AppModel.Phase?
+    /// The length of `file`; the player's belongs to whatever is open.
+    var seconds: Double?
     /// The person went to the Library while it runs; its row in the sidebar leads back.
     var isAside = false
     /// The window's generation when the person came back to the run, which then lands in front of them again.
     @ObservationIgnored var returnedAt: Int?
 
+    @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var pacer = LinePacer()
     @ObservationIgnored private var nextID = 0
     @ObservationIgnored private var revealing: Task<Void, Never>?
@@ -37,6 +43,8 @@ final class LiveRun {
     func end() {
         clear()
         file = nil
+        phase = nil
+        seconds = nil
         isAside = false
         returnedAt = nil
     }
@@ -65,6 +73,7 @@ final class LiveRun {
         guard !transcript.segments.isEmpty else { return }
         transcript = Self.blank
         version += 1
+        onChange?()
     }
 
     private var now: Double { (ContinuousClock.now - started) / .seconds(1) }
@@ -83,5 +92,6 @@ final class LiveRun {
         }
         transcript.segments = segments
         version += 1
+        onChange?()
     }
 }

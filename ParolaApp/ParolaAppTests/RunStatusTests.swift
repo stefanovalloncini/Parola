@@ -58,7 +58,7 @@ struct RunStatusTests {
     }
 
     @Test("the Library takes the page of a running file, and its row brings the run back to end in front of the person")
-    func asideAndBack() {
+    func asideAndBack() async {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("run-aside"))
         model.liveRun.begin(Self.file)
         model.phase = .transcribing(file: Self.file)
@@ -70,10 +70,44 @@ struct RunStatusTests {
         #expect(!model.runIsOnScreen)
         #expect(model.phase == .transcribing(file: Self.file))
 
-        model.showRun()
+        await model.showRun()?.value
         #expect(model.runIsOnScreen)
         #expect(!model.isBrowsingLibrary)
         #expect(model.sourceFileURL == Self.file)
+
+        model.search("harbour")
+        #expect(!model.runIsOnScreen, "results take the page of a run too")
+    }
+
+    @Test("back from an entry opened over a run, the page and the player are the run's, and its lines are the ones that play")
+    func backOverAnEntry() async {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("run-over-entry"))
+        model.liveRun.begin(Self.file)
+        model.phase = .transcribing(file: Self.file)
+        model.liveRun.seconds = 3600
+        model.transcript = Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 5, text: "Another entry.")], language: "en", modelName: "m")
+        model.sourceFileURL = URL(fileURLWithPath: "/tmp/other.wav")
+        model.phase = .ready
+        #expect(model.runRowName == "talk")
+
+        await model.showRun()?.value
+        #expect(model.phase == .transcribing(file: Self.file))
+        #expect(model.transcript == nil)
+        #expect(model.sourceFileURL == Self.file)
+        #expect(model.playback.durationSeconds == 3600)
+        model.liveRun.add([LiveLine(start: 2, text: "A line of the run.")])
+        await waitUntil { !model.playback.segments.isEmpty }
+        #expect(model.playback.segments.map(\.text) == ["A line of the run."])
+    }
+
+    @Test("a new run starts on its own page, whatever became of the one before it")
+    func newRunIsNotAside() {
+        let run = LiveRun()
+        run.begin(Self.file)
+        run.isAside = true
+        run.end()
+        run.begin(Self.file)
+        #expect(!run.isAside)
     }
 
     @Test("the outline opens a new stretch about eight times over the recording")

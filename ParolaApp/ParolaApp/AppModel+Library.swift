@@ -789,33 +789,56 @@ extension AppModel {
         }
     }
 
-    /// What the run's row in the sidebar is called; nil with no run to go back to. A take's run has its Recording row.
+    /// What the run's row in the sidebar is called; nil with no run to go back to. A take's run has its Recording row, and a
+    /// Transcribe Again its entry.
     var runRowName: String? {
-        if case .fetchingLink(let title, _, _) = phase { return title ?? String(localized: "Link") }
+        if case .fetchingLink(let title, _, _)? = liveRun.phase { return title ?? String(localized: "Link") }
         guard let file = liveRun.file else { return nil }
         if let linkRunTitle, linkRunTitle.file == file { return linkRunTitle.title }
         return file.deletingPathExtension().lastPathComponent
     }
 
-    /// Leaves a running file or link to finish on its own while the Library takes the page.
+    /// The phase shows a model download that belongs to no run.
+    var phaseIsModelDownload: Bool {
+        if case .downloadingModel = phase { return modelDownload.task != nil }
+        return false
+    }
+
+    /// The player follows the lines on screen: the run's while its page is up, else the open transcript's.
+    func givePlaybackItsLines() {
+        playback.segments = runIsOnScreen ? liveRun.transcript.segments : transcript?.segments ?? []
+    }
+
+    /// Leaves a running file or link to finish on its own while another page takes the window, from wherever it is left.
     func setRunAside() {
-        guard runIsOnScreen, runRowName != nil else { return }
+        guard transcriptRoutePhase.isRun, runRowName != nil else { return }
         liveRun.isAside = true
+        tearDownPlayer()
+        sourceFileURL = nil
+        givePlaybackItsLines()
     }
 
     /// Back to the run's page, over whatever is open, and it ends in front of the person again.
-    func showRun() {
-        guard runRowName != nil, !runIsOnScreen else { return }
+    @discardableResult
+    func showRun() -> Task<Void, Never>? {
+        guard runRowName != nil, !runIsOnScreen else { return nil }
         clearSearch()
-        if transcript != nil { closeTranscript() }
-        if let file = liveRun.file {
-            sourceFileURL = file
-            installPlayer(for: file)
-            if !phase.isRun { phase = .transcribing(file: file) }
+        closeTranscript()
+        return Task { [weak self] in
+            // The entry over the run takes the player and the source with it when it closes.
+            await self?.awaitTranscriptClose()
+            guard let self, runRowName != nil, let step = liveRun.phase else { return }
+            if let file = liveRun.file {
+                sourceFileURL = file
+                installPlayer(for: file)
+                playback.durationSeconds = liveRun.seconds ?? 0
+            }
+            liveRun.isAside = false
+            liveRun.returnedAt = loadEntryGeneration
+            phase = step
+            route = .transcript
+            givePlaybackItsLines()
         }
-        liveRun.isAside = false
-        liveRun.returnedAt = loadEntryGeneration
-        route = .transcript
     }
 
     func showList() {
@@ -830,6 +853,7 @@ extension AppModel {
 
     /// The transcript toolbar's Back: leaves the list the entry was opened from exactly as it was.
     func returnToOrigin() {
+        setRunAside()
         switch transcriptOrigin {
         case .category(let category):
             libraryFilter = category
@@ -949,6 +973,7 @@ extension AppModel {
         searchQuery = query
         if isNewQuery { updateSearchLink() }
         let q = query.trimmingCharacters(in: .whitespaces)
+        if isNewQuery, !q.isEmpty { setRunAside() }
         if q.isEmpty {
             searchRanking = nil
             searchMatches = [:]

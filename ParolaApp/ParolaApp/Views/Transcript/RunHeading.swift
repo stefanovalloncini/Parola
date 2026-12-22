@@ -25,12 +25,8 @@ struct RunHeading: View {
     /// The name the finished page will open under: the entry's, the take's, the link's own title, or the file's without its extension.
     @MainActor
     static func name(of model: AppModel) -> String {
-        if let title = model.rerunEntryTitle { return title }
-        if case .fetchingLink(let title, _, _) = model.phase { return title ?? String(localized: "Link") }
-        var running = model.liveRun.file
-        if running == nil, case .transcribing(let file) = model.phase { running = file }
-        guard let file = running else { return "" }
-        if let run = model.linkRunTitle, run.file == file { return run.title }
+        if let title = model.rerunEntryTitle ?? model.runRowName { return title }
+        guard case .transcribing(let file) = model.phase else { return "" }
         if let take = model.recordedTake, take.file == file { return take.title }
         return name(of: file)
     }
@@ -94,7 +90,10 @@ private struct RunStatusLine: View {
 
     private func timeLeft(until date: Date) -> some View {
         TimelineView(.periodic(from: startedAt, by: 1)) { context in
-            Text(verbatim: " · ") + Text("\(ETACalculator.format(max(0, date.timeIntervalSince(context.date)))) left")
+            HStack(spacing: 0) {
+                Text(verbatim: " · ")
+                Text("\(ETACalculator.format(max(0, date.timeIntervalSince(context.date)))) left")
+            }
         }
     }
 

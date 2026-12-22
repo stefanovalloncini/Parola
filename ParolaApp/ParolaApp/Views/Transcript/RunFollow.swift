@@ -24,12 +24,13 @@ struct RunFollow: ViewModifier {
                 follows = geometry.visibleRect.maxY >= geometry.contentSize.height - Self.reach
             }
             .onChange(of: host.version) { _, _ in
-                guard host.isRunning, follows else { return }
+                guard host.isRunning, follows, !wasDragged else { return }
                 withAnimation(reduceMotion ? nil : .linear(duration: 0.25)) { position.scrollTo(edge: .bottom) }
             }
             .onChange(of: host.isRunning) { _, running in
-                if !running, follows { turnBack() }
+                if !running, follows, !wasDragged { turnBack() }
                 follows = true
+                wasDragged = false
             }
             .opacity(isTurningBack ? 0 : 1)
             .overlay(alignment: .bottom) {

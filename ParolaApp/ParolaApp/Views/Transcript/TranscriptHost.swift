@@ -42,7 +42,8 @@ enum TranscriptHost {
     var version: Int {
         switch self {
         case .main(let model): model.transcriptVersion
-        case .run(let model): model.liveRun.version
+        // Never the main window's own count, or the finished text could go unnoticed when the two agree.
+        case .run(let model): -1 - model.liveRun.version
         case .viewer(let session): session.transcriptVersion
         }
     }

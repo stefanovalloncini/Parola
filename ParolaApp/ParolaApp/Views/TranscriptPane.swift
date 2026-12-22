@@ -296,13 +296,13 @@ struct TranscriptPane: View {
             if model.player != nil {
                 MediaBar(
                     playback: model.playback,
-                    chapters: model.smartChapters,
-                    flags: model.selectedEntryFlags,
-                    onFlag: model.canAddFlags ? { model.addFlagAtPlayhead() } : nil,
-                    hasTranslation: model.transcript?.translation != nil,
+                    chapters: isRunning ? [] : model.smartChapters,
+                    flags: isRunning ? [] : model.selectedEntryFlags,
+                    onFlag: model.canAddFlags && !isRunning ? { model.addFlagAtPlayhead() } : nil,
+                    hasTranslation: model.transcript?.translation != nil && !isRunning,
                     quietsPlay: model.readingIsOfShownEntry,
-                    find: model.mediaBarFind,
-                    speakerHost: .main(model)
+                    find: isRunning ? nil : model.mediaBarFind,
+                    speakerHost: isRunning ? nil : .main(model)
                 )
                 .stageLandingDestination(.band)
             }
@@ -314,7 +314,7 @@ struct TranscriptPane: View {
             if model.toolbarFit.titleFits, titleInToolbar {
                 ToolbarItem(placement: .principal) {
                     CompactPageTitle(
-                        title: TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name,
+                        title: isRunning ? RunHeading.name(of: model) : TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name,
                         count: nil,
                         isShown: $titleInToolbar,
                         hidden: false

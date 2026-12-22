@@ -12,14 +12,14 @@ struct RunInspector: View {
                 section("So Far") {
                     fact("Length", AppFormat.elapsed(model.playback.durationSeconds), known: model.playback.durationSeconds > 0)
                     fact("Words", AppFormat.integer(model.liveRun.wordCount), known: model.liveRun.wordCount > 0)
-                    fact("Language", model.settings.selectedLanguage.flatMap { LanguageDisplay.name(for: $0) } ?? String(localized: "Auto"), known: true)
+                    fact("Language", language, known: true)
                 }
                 if !outline.isEmpty {
                     section("Outline") {
                         ForEach(outline) { entry in outlineRow(entry) }
                     }
                 }
-                if model.features.isEnabled(.ai) {
+                if model.features.isEnabled(.ai), model.retranscribeRequest == nil {
                     section("When It's Done") { summarize }
                 }
             }
@@ -30,6 +30,11 @@ struct RunInspector: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         .background(DS.Palette.page)
         .axBranch("Run.Inspector")
+    }
+
+    private var language: String {
+        let picked = model.retranscribeRequest.map(\.language) ?? model.settings.selectedLanguage
+        return picked.flatMap { LanguageDisplay.name(for: $0) } ?? String(localized: "Auto")
     }
 
     private func section(_ title: LocalizedStringKey, @ViewBuilder rows: () -> some View) -> some View {

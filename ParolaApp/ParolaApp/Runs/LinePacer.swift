@@ -38,11 +38,6 @@ struct LinePacer {
         defer { pending.removeFirst(count) }
         return Array(pending.prefix(count))
     }
-
-    mutating func rest() -> [LiveLine] {
-        defer { self = LinePacer() }
-        return pending
-    }
 }
 
 extension Array {

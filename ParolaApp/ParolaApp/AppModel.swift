@@ -185,6 +185,8 @@ final class AppModel {
     var chatComposerHasFocus = false
     var phase: Phase = .idle {
         didSet {
+            if phase.isRun, !phaseIsModelDownload, !batchOwnsPhase { liveRun.phase = phase }
+            if oldValue.isRun != phase.isRun { givePlaybackItsLines() }
             forgetFailedSource()
             if callHeldByTake != nil { foregroundLetGo() }
         }
@@ -2157,6 +2159,8 @@ final class AppModel {
         if !keepingDuplicateCheck {
             duplicateCheckTask?.cancel()
             duplicateCheckTask = nil
+            // A link's download and the run over its file are one run to the person; anything else starts on its own page.
+            liveRun.end()
         }
         if fileTranscribeTask != nil { retireCurrentFileRun() }
         stopTakeRunForNewWork()
@@ -2311,6 +2315,7 @@ final class AppModel {
         endTakeTranscription()
         cancelAndTrack(&youtubeTranscribeTask)
         cancelAndTrack(&youtubeSubsTask)
+        liveRun.end()
         // Cancel stops what the window shows; a burn behind a run is stopped from its own strip.
         if !hadWork { burn.cancelBurn() }
         if !keepsTake {
@@ -2645,6 +2650,7 @@ final class AppModel {
         }
         Self.keepF5DictationKey(in: defaults)
         settings.reportChanges { [weak self] in self?.settingChanged($0) }
+        liveRun.onChange = { [weak self] in self?.givePlaybackItsLines() }
         audioRemoval.connect(to: self)
         burn.connect(to: self)
         delivery.connect(to: self)
@@ -3298,7 +3304,8 @@ final class AppModel {
         cancelTranscriptionRuns(keepingDuplicateCheck: fetchedLink != nil)
         // An entry opened since the user started the run, during a download or a duplicate check, keeps the run out of it; another page doesn't, so the run's pane is there when they go back.
         let windowGeneration = windowGeneration ?? loadEntryGeneration
-        let startsOutOfSight = loadEntryGeneration != windowGeneration && liveRun.returnedAt != loadEntryGeneration
+        let startsOutOfSight = liveRun.isAside
+            || (loadEntryGeneration != windowGeneration && liveRun.returnedAt != loadEntryGeneration)
         let runToken = nextFileRunToken()
         liveRun.begin(fileURL)
         let landingKind: RunLanding.Kind = arrival != nil ? .arrival : fetchedLink == nil ? .file : .link
@@ -3330,6 +3337,7 @@ final class AppModel {
                 return
             }
             if !startsOutOfSight, let duration, self.mediaDurationSeconds == nil { self.mediaDurationSeconds = duration }
+            self.liveRun.seconds = duration
             // The player and the outline have the length from the start, not only with the finished text.
             if let duration, self.sourceFileURL == fileURL { self.playback.durationSeconds = duration }
         }
@@ -3353,11 +3361,10 @@ final class AppModel {
         fileTranscribeTask = Task { [weak self] in
             guard let self else { return }
             do {
-                if !startsOutOfSight {
-                    phase = cloud != nil ? .transcribing(file: fileURL)
-                        : store.isInstalled(settings.model) ? .loadingModel(name: settings.model)
-                        : .downloadingModel(name: settings.model, progress: 0)
-                }
+                let opening: Phase = cloud != nil ? .transcribing(file: fileURL)
+                    : store.isInstalled(settings.model) ? .loadingModel(name: settings.model)
+                    : .downloadingModel(name: settings.model, progress: 0)
+                if startsOutOfSight { liveRun.phase = opening } else { phase = opening }
                 modelResidency.sessionRunBegan()
                 defer { modelResidency.sessionRunEnded() }
                 let options = makeOptions(
@@ -3446,6 +3453,8 @@ final class AppModel {
                 if let recoveryToken { endRecovery(recoveryToken) }
                 // Retry and recovery fetch the link again, so the download has no further use.
                 fetchedLink?.media.discard()
+                // Read before the run lets go of what it knows: a failure stays out of the way of whatever the user opened while it ran.
+                let outOfSight = userMovedOn(from: fileURL, since: windowGeneration)
                 // A run a newer one replaced leaves the newer one's pane alone.
                 if fileRunGeneration == runToken {
                     clearLiveText()
@@ -3458,8 +3467,6 @@ final class AppModel {
                 }
                 if !Task.isCancelled {
                     noteFileRunFailure(error, runToken: runToken)
-                    // A failure stays out of the way of whatever the user opened while it ran.
-                    let outOfSight = userMovedOn(from: fileURL, since: windowGeneration)
                     if outOfSight {
                         leaveRunPhase()
                         letGoOfRunMedia(fileURL)
@@ -3623,7 +3630,7 @@ final class AppModel {
                 case .loadingModel, .downloadingModel:
                     self.phase = .transcribing(file: fileURL)
                 default:
-                    break
+                    if self.liveRun.file == fileURL { self.liveRun.phase = .transcribing(file: fileURL) }
                 }
             }
         }
@@ -3714,7 +3721,7 @@ final class AppModel {
     func makeFileProgressCoalescer(runToken: Int) -> MainActorCoalescer<Double> {
         let throttle = ProgressThrottle()
         return MainActorCoalescer { [weak self] seconds in
-            guard let self, self.fileRunGeneration == runToken, let duration = self.mediaDurationSeconds,
+            guard let self, self.fileRunGeneration == runToken, let duration = self.liveRun.seconds ?? self.mediaDurationSeconds,
                   let fraction = throttle.advance(to: seconds, of: duration, during: self.fileTranscribeStage) else { return }
             self.fileTranscribeFraction = fraction
             self.fileEtaFraction = Self.etaFraction(fraction, seconds: seconds, profile: self.fileWorkProfile, stage: self.fileTranscribeStage)
@@ -3893,9 +3900,10 @@ final class AppModel {
                 guard let self else { return }
                 self.endRecovery(recoveryToken)
                 if self.fileRunGeneration == runToken, !Task.isCancelled { self.setAsideIntakeFolder(url.absoluteString) }
+                let outOfSight = self.userMovedOn(since: windowGeneration)
                 self.retireFileRun(runToken)
                 guard !Task.isCancelled else { return }
-                if self.userMovedOn(since: windowGeneration) {
+                if outOfSight {
                     self.leaveRunPhase()
                     self.reportRunFailure(error, name: url.absoluteString, retry: .link(.transcribe(url.absoluteString)))
                 } else {
@@ -3927,9 +3935,13 @@ final class AppModel {
     func makeLinkFetchHandler(runToken: Int) -> @Sendable (LinkFetchEvent) -> Void {
         let readout = OSAllocatedUnfairLock(initialState: LinkFetchReadout())
         let coalescer = MainActorCoalescer<LinkFetchReadout> { [weak self] readout in
-            guard let self, self.fileRunGeneration == runToken, case .fetchingLink = self.phase else { return }
+            guard let self, self.fileRunGeneration == runToken else { return }
             let next = Phase.fetchingLink(title: readout.title, progress: readout.progress, converting: readout.converting)
-            if self.phase != next { self.phase = next }
+            if case .fetchingLink = self.phase {
+                if self.phase != next { self.phase = next }
+            } else if case .fetchingLink = self.liveRun.phase {
+                self.liveRun.phase = next
+            }
         }
         return { event in
             // Sent under the lock: the coalescer keeps the newest value, so it must get them in folding order.
@@ -3995,7 +4007,10 @@ final class AppModel {
                     }
                 }
             }
-            if !Task.isCancelled { self.youtubeSubsTask = nil }
+            if !Task.isCancelled {
+                self.youtubeSubsTask = nil
+                self.liveRun.end()
+            }
         }
         noteRequeue(.link(.subtitles(url.absoluteString)), for: youtubeSubsTask)
         return .started
