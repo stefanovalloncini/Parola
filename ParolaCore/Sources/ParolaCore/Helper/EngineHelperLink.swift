@@ -329,13 +329,19 @@ public final class EngineHelperLink: Sendable {
     private func resend(_ job: Int, _ work: HelperWork) {
         enum Next {
             case none
-            case fail(Job)
+            case fail(Job, any Error)
             case send(any HelperChannel, [HelperRequest])
         }
         let next = state.withLock { state -> Next in
-            guard state.jobs[job] != nil else { return .none }
+            guard let waiting = state.jobs[job] else { return .none }
+            // A cancel that came between the two helpers had none to go to.
+            if waiting.cancelledAt != nil {
+                state.jobs[job] = nil
+                return .fail(waiting, CancellationError())
+            }
             guard let (channel, opening) = connect(&state) else {
-                return state.jobs.removeValue(forKey: job).map(Next.fail) ?? .none
+                state.jobs[job] = nil
+                return .fail(waiting, HelperUnavailable())
             }
             state.jobs[job]?.channel = state.channelID
             state.jobs[job]?.sent = true
@@ -344,7 +350,7 @@ public final class EngineHelperLink: Sendable {
         }
         switch next {
         case .none: break
-        case .fail(let job): job.finish(.failure(HelperUnavailable()))
+        case .fail(let job, let error): job.finish(.failure(error))
         case .send(let channel, let requests): for request in requests { channel.send(request) }
         }
     }

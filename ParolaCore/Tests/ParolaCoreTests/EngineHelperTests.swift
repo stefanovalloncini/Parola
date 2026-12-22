@@ -60,6 +60,14 @@ struct EngineHelperTests {
         }
     }
 
+    /// Hands each request to `onSend` and answers nothing itself.
+    private struct ScriptedChannel: HelperChannel {
+        let onSend: @Sendable (HelperRequest) -> Void
+
+        func send(_ request: HelperRequest) { onSend(request) }
+        func terminate() {}
+    }
+
     /// A model that answers until it is told to stop, saying when it starts.
     private struct EndlessEngine: LocalModelEngine {
         let started: AsyncStream<Void>.Continuation
@@ -222,5 +230,42 @@ struct EngineHelperTests {
 
         answer.cancel()
         await #expect(throws: CancellationError.self) { try await answer.value }
+    }
+
+    @Test("a job cancelled on its way from an ended helper to the next one ends as cancelled and never starts there", .timeLimit(.minutes(1)))
+    func cancelBetweenTwoHelpers() async throws {
+        let tasks = OSAllocatedUnfairLock<[Int: Task<EngineHelperLink.Outcome, any Error>]>(initialState: [:])
+        let ends = OSAllocatedUnfairLock<[@Sendable () -> Void]>(initialState: [])
+        let moved = OSAllocatedUnfairLock<[Int]>(initialState: [])
+        let (sent, sentNow) = AsyncStream<Void>.makeStream()
+        let link = EngineHelperLink(audioFolder: FileManager.default.temporaryDirectory, callYield: CallYield()) { receive, ended in
+            let helper = ends.withLock { ends in
+                ends.append(ended)
+                return ends.count
+            }
+            return ScriptedChannel { request in
+                guard case .start(let job, let work, _) = request else { return }
+                if helper == 1 {
+                    receive(.pong(0))
+                    sentNow.yield()
+                } else {
+                    moved.withLock { $0.append(work.owner) }
+                    for (owner, task) in tasks.withLock({ $0 }) where owner != work.owner { task.cancel() }
+                    receive(.finished(job: job, nil))
+                }
+            }
+        }
+        let running = Dictionary(uniqueKeysWithValues: [1, 2].map { owner in
+            (owner, Task { try await link.run(.unloadSpeechModel(owner: owner)) })
+        })
+        tasks.withLock { $0 = running }
+        for await _ in sent.prefix(2) {}
+
+        ends.withLock { $0[0] }()
+
+        let first = try #require(moved.withLock { $0.first })
+        _ = try await running[first]?.value
+        await #expect(throws: CancellationError.self) { try await running[3 - first]?.value }
+        #expect(moved.withLock { $0 } == [first])
     }
 }
