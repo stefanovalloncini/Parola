@@ -160,7 +160,7 @@ struct ContinuousChunks: View {
             }
             ForEach(chunks) { chunk in
                 chunkRow(chunk)
-                    .modifier(RunArrival(isRunning: host.isRunning))
+                    .modifier(RunArrival(isFresh: chunk.firstSegmentID.map(host.isFresh) ?? false))
                     .id(chunk.id)
             }
         }

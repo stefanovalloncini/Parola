@@ -27,13 +27,17 @@ final class LiveRun {
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var pacer = LinePacer()
     @ObservationIgnored private var nextID = 0
+    /// The lines of the last moments, by the first id of each batch.
+    @ObservationIgnored private var batches: [(first: Int, at: Double)] = []
     @ObservationIgnored private var revealing: Task<Void, Never>?
     @ObservationIgnored private let started = ContinuousClock.now
 
     private static let blank = Transcript(segments: [], language: "", modelName: "")
 
-    /// Often enough to read as a flow, seldom enough that the rows are laid out a few times a second.
-    private static let tick: Duration = .milliseconds(250)
+    /// Often enough to read as a flow, seldom enough that the rows are laid out twice a second.
+    private static let tick: Duration = .milliseconds(500)
+    /// Long enough for a long transcript's rows to be worked out off the main thread.
+    private static let freshSeconds = 1.0
 
     func begin(_ file: URL) {
         clear()
@@ -68,6 +72,7 @@ final class LiveRun {
         revealing = nil
         pacer = LinePacer()
         nextID = 0
+        batches = []
         wordCount = 0
         if !partial.isEmpty { partial = "" }
         guard !transcript.segments.isEmpty else { return }
@@ -78,8 +83,14 @@ final class LiveRun {
 
     private var now: Double { (ContinuousClock.now - started) / .seconds(1) }
 
+    /// The line has just come in. Rows read it as they are made, so it isn't observed.
+    func isFresh(_ id: TranscriptSegment.ID) -> Bool {
+        batches.first { now - $0.at < Self.freshSeconds }.map { id >= $0.first } ?? false
+    }
+
     private func show(_ lines: [LiveLine]) {
         guard !lines.isEmpty else { return }
+        batches = batches.filter { now - $0.at < Self.freshSeconds } + [(nextID, now)]
         var segments = transcript.segments
         for line in lines {
             let index = segments.partitionIndex { $0.start > line.start }

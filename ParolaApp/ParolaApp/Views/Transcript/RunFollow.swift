@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Keeps the newest line of a run in view under its heading until the person scrolls away from it, and gives them the way back.
+/// The page stands still while lines fill it and moves up once they reach its foot: a page that moves with every line can't be read.
 struct RunFollow: ViewModifier {
     let host: TranscriptHost
     @Binding var position: ScrollPosition
@@ -14,14 +15,42 @@ struct RunFollow: ViewModifier {
     @State private var isTurningBack = false
     /// The heading outlives the run by the blink in which the page turns back.
     @State private var holdsHeading = false
+    @State private var pageHeight: CGFloat = 0
     @State private var place = Place()
     /// The person's own hand moved the page; the app's scrolls and a window settling don't count.
     @State private var wasDragged = false
 
-    /// Not observed: only the end of a run reads it, and a scroll must not draw the page again.
+    /// Not observed: a scroll must not draw the page again.
     private final class Place {
-        var isAtTop = true
+        var now = Sample()
+        /// A movement's completion comes before it has begun, so its end is the scroll view's own rest, or this at the latest.
+        var movesUntil: ContinuousClock.Instant?
+        /// The page has been at the newest line, so from here on it moves there.
+        var hasArrived = true
     }
+
+    private struct Sample: Equatable {
+        var offset: CGFloat
+        /// How much of the text is under the foot of the page; negative while there is room left.
+        var below: CGFloat
+        var page: CGFloat
+        var isAtTop: Bool
+
+        init() {
+            (offset, below, page, isAtTop) = (0, 0, 0, true)
+        }
+
+        /// The container is what the insets leave: the toolbar takes the top one and the room under the newest line the bottom one.
+        init(_ geometry: ScrollGeometry) {
+            offset = geometry.contentOffset.y
+            page = geometry.containerSize.height + geometry.contentInsets.bottom
+            below = geometry.contentSize.height - offset - geometry.contentInsets.top - page
+            isAtTop = offset + geometry.contentInsets.top < 1
+        }
+    }
+
+    /// The share of the page left free under the newest line each time it moves up.
+    private static let room: CGFloat = 0.5
 
     /// This close to the end still counts as reading along.
     private static let reach: CGFloat = 60
@@ -30,24 +59,30 @@ struct RunFollow: ViewModifier {
         content
             .onScrollPhaseChange { _, new, context in
                 if new == .interacting || new == .tracking { wasDragged = true }
-                guard host.isRunning, new == .idle, wasDragged else { return }
-                wasDragged = false
-                let geometry = context.geometry
-                follows = geometry.visibleRect.maxY >= geometry.contentSize.height - Self.reach
+                guard host.isRunning, new == .idle else { return }
+                place.movesUntil = nil
+                if wasDragged {
+                    wasDragged = false
+                    follows = Sample(context.geometry).below <= Self.reach
+                }
+                keepUp()
             }
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 1 } action: { _, atTop in place.isAtTop = atTop }
-            .onChange(of: host.version) { _, _ in
-                guard host.isRunning, follows, !wasDragged else { return }
-                withAnimation(reduceMotion ? nil : .linear(duration: 0.25)) { position.scrollTo(edge: .bottom) }
+            .contentMargins(.bottom, host.isRunning || holdsHeading ? pageHeight * Self.room : 0, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
+            .onScrollGeometryChange(for: Sample.self) { geometry in
+                Sample(geometry)
+            } action: { _, sample in
+                place.now = sample
+                keepUp()
             }
             .onChange(of: host.isRunning, initial: true) { was, running in
-                if running {
-                    position.scrollTo(edge: .bottom)
-                } else if was, model.runRowName == nil, follows, !wasDragged, !place.isAtTop {
+                if !running, was, model.runRowName == nil, follows, !wasDragged, !place.now.isAtTop {
                     turnBack()
                 }
                 follows = true
                 wasDragged = false
+                // Back on a run under way, the page opens at its newest line.
+                place.hasArrived = host.transcript?.segments.isEmpty ?? true
             }
             .opacity(isTurningBack ? 0 : 1)
             .overlay(alignment: .top) {
@@ -64,7 +99,7 @@ struct RunFollow: ViewModifier {
                 if host.isRunning, !follows {
                     Button {
                         follows = true
-                        withAnimation(reduceMotion ? nil : DS.Motion.route) { position.scrollTo(edge: .bottom) }
+                        keepUp()
                     } label: {
                         Label("Newest Words", systemImage: "arrow.down")
                     }
@@ -75,6 +110,20 @@ struct RunFollow: ViewModifier {
                 }
             }
             .animation(DS.Motion.crossfade, value: follows)
+    }
+
+    private func keepUp() {
+        let now = place.now
+        // Before its first layout the page has next to no height.
+        guard host.isRunning, follows, !wasDragged, now.below > 0, now.page > Self.reach,
+              place.movesUntil.map({ $0 < .now }) ?? true else { return }
+        // Far from the newest line a movement would build every row on the way.
+        let moves = !reduceMotion && place.hasArrived && now.below < now.page
+        place.hasArrived = true
+        if moves { place.movesUntil = .now + .milliseconds(700) }
+        withAnimation(moves ? .easeInOut(duration: 0.4) : nil) {
+            position.scrollTo(y: now.offset + now.below + now.page * Self.room)
+        }
     }
 
     /// The finished text goes back to its first line in a blink: scrolling there would build every row on the way.
@@ -90,21 +139,5 @@ struct RunFollow: ViewModifier {
                 withAnimation(.easeOut(duration: 0.2)) { holdsHeading = false }
             }
         }
-    }
-}
-
-/// A line fades in as it arrives; once the run is over the rows are plain.
-struct RunArrival: ViewModifier {
-    let isRunning: Bool
-
-    @State private var isHere = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(isHere || !isRunning ? 1 : 0)
-            .onAppear {
-                guard isRunning else { return isHere = true }
-                withAnimation(.easeOut(duration: 0.45)) { isHere = true }
-            }
     }
 }

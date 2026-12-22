@@ -175,6 +175,12 @@ enum TranscriptHost {
         }
     }
 
+    /// A line of a run that has only just come in.
+    func isFresh(_ id: TranscriptSegment.ID) -> Bool {
+        if case .run(let model) = self { return model.liveRun.isFresh(id) }
+        return false
+    }
+
     /// Another entry opens at its top, unless a search hit or an Open from Now Reading is about to place it.
     var startsAtTop: Bool {
         guard playback.pendingRevealSegmentID == nil else { return false }
