@@ -198,6 +198,8 @@ enum SettingKey: String, CaseIterable, Sendable {
     // MARK: - Automation and Updates
     case automationBridgeEnabled
     case sparkleAutomatic
+    /// Sparkle's own key, which it follows as it changes, so nothing has to hand it the value.
+    case sparkleInstallsUpdates = "SUAutomaticallyUpdate"
 
     // MARK: - No pane
     case burnFontSize
@@ -522,6 +524,7 @@ extension SettingKey {
 
         case .automationBridgeEnabled: .bool(Self.bridgeEnabledByDefault, .pane(.automation))
         case .sparkleAutomatic: .bool(true, .pane(.updates))
+        case .sparkleInstallsUpdates: .bool(false, .pane(.updates))
 
         case .burnFontSize: .string(BurnFontSize.medium.rawValue, .noPane)
         case .burnTextColor: .string(BurnTextColor.white.rawValue, .noPane)

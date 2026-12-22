@@ -25822,6 +25822,93 @@
         }
       }
     },
+    "Install updates automatically": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates automatisch installieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar las actualizaciones automáticamente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer les mises à jour automatiquement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installa automaticamente gli aggiornamenti"
+          }
+        }
+      }
+    },
+    "Turn on Check automatically first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst „Automatisch suchen“ aktivieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa primero Buscar automáticamente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activez d'abord Rechercher automatiquement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attiva prima Controlla automaticamente."
+          }
+        }
+      }
+    },
+    "Downloads an update in the background and installs it when you quit Parola.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lädt ein Update im Hintergrund und installiert es, wenn du Parola beendest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descarga la actualización en segundo plano y la instala cuando sales de Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Télécharge la mise à jour en arrière-plan et l'installe quand vous quittez Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica l'aggiornamento in background e lo installa quando esci da Parola."
+          }
+        }
+      }
+    },
     "Check for Updates": {
       "extractionState": "manual",
       "localizations": {
@@ -41962,7 +42049,7 @@
         }
       }
     },
-    "Looks for a new version straight away.": {
+    "Looks for a new version right away.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -74226,31 +74313,31 @@
         }
       }
     },
-    "Updates are signed and verified with Sparkle's EdDSA keys before installation.": {
+    "Parola checks that an update really comes from its developer before installing it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Updates werden vor der Installation mit den EdDSA-Schlüsseln von Sparkle signiert und geprüft."
+            "value": "Parola prüft vor der Installation, ob ein Update wirklich vom Entwickler stammt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las actualizaciones se firman y verifican con las claves EdDSA de Sparkle antes de instalarse."
+            "value": "Parola comprueba que una actualización viene de verdad de su desarrollador antes de instalarla."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les mises à jour sont signées et vérifiées avec les clés EdDSA de Sparkle avant l'installation."
+            "value": "Parola vérifie qu'une mise à jour vient bien de son développeur avant de l'installer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gli aggiornamenti sono firmati e verificati con le chiavi EdDSA di Sparkle prima dell'installazione."
+            "value": "Prima di installare un aggiornamento, Parola controlla che arrivi davvero dal suo sviluppatore."
           }
         }
       }
