@@ -161,10 +161,7 @@ struct LiveCaptionsSheet: View {
         consumer = Task {
             do {
                 guard await model.downloadGate.allowsDownload(of: options.model ?? "") else {
-                    await MainActor.run {
-                        state.isActive = false
-                        state.isLoading = false
-                    }
+                    fail(FailureText.message(for: ParolaError.modelNotFound(AppModel.modelLabel(options.model ?? ""))))
                     return
                 }
                 guard !Task.isCancelled else { return }
@@ -178,19 +175,24 @@ struct LiveCaptionsSheet: View {
                             state.apply(.partial(text: ""))
                         case .confirmed(let segment):
                             state.confirm(segment, printing: tidier.tidy(segment))
+                        case .failed(let text):
+                            fail(text)
                         default:
                             state.apply(event)
                         }
                     }
                 }
             } catch {
-                await MainActor.run {
-                    state.error = FailureText.message(for: error)
-                    state.isActive = false
-                    state.isLoading = false
-                }
+                fail(FailureText.message(for: error))
             }
         }
+    }
+
+    /// Lets go of the session too, or Try Again would find it and start nothing.
+    private func fail(_ message: String) {
+        guard !Task.isCancelled, let ending = detach() else { return }
+        state.error = message
+        Task { await finish(ending, releasingAudio: !model.coordinator.hasTake, discarding: true) }
     }
 
     private func stop() {
