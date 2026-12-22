@@ -40,8 +40,6 @@ final class TranscriptionCoordinator {
     /// The take's model could not be downloaded, so it records on without words.
     private(set) var modelIsMissing = false
     private(set) var savedTakes = 0
-    @ObservationIgnored private var pausedTotal: Duration = .zero
-    @ObservationIgnored private var pausedSince: ContinuousClock.Instant?
     private(set) var interruptionNote: String?
     private(set) var transcribingEntryID: LibraryEntry.ID?
     private(set) var entryTranscriptionFailure: String?
@@ -156,7 +154,7 @@ final class TranscriptionCoordinator {
     func setPaused(_ paused: Bool) {
         guard paused != isPaused, let session = streamingSession else { return }
         pauseEpoch &+= 1
-        applyPause(paused)
+        isPaused = paused
         guard !paused else {
             publishActivity()
             Task { await session.setPaused(true) }
@@ -172,7 +170,7 @@ final class TranscriptionCoordinator {
                 let reopened = await reopenCapture(of: session)
                 guard epoch == pauseEpoch, generation == recordingGeneration, streamingSession != nil else { return }
                 guard reopened else {
-                    applyPause(true)
+                    isPaused = true
                     interruptionNote = String(localized: "Couldn’t turn the microphone back on. Tap play to try again.")
                     publishActivity()
                     return
@@ -182,17 +180,6 @@ final class TranscriptionCoordinator {
             await session.setPaused(false)
             guard generation == recordingGeneration else { return }
             publishActivity()
-        }
-    }
-
-    private func applyPause(_ paused: Bool) {
-        isPaused = paused
-        let now = ContinuousClock.now
-        if paused {
-            pausedSince = now
-        } else if let since = pausedSince {
-            pausedTotal += now - since
-            pausedSince = nil
         }
     }
 
@@ -207,13 +194,13 @@ final class TranscriptionCoordinator {
         }
     }
 
-    /// Seconds of a take that were not paused, from the first sound the meter heard; nil before capture is up.
+    private static let bufferLength = Duration.milliseconds(100)
+
+    /// Seconds of audio in the take's file, so a mark or a note stays on its words however long the microphone was away; nil before capture is up.
     func elapsedSeconds(at now: ContinuousClock.Instant = .now) -> Double? {
-        guard let first = levelMeter?.firstReadingAt else { return nil }
-        var paused = pausedTotal
-        if let since = pausedSince { paused += now - since }
-        let elapsed = now - first - paused
-        return max(0, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
+        guard let session = streamingSession ?? finishingSession, session.backlog.heardSeconds > 0 else { return nil }
+        let sinceBuffer = session.levelMeter.lastReadingAt.map { min(max($0.duration(to: now), .zero), Self.bufferLength) } ?? .zero
+        return session.backlog.heardSeconds + sinceBuffer / Duration.seconds(1)
     }
 
     /// The take's clock: it skips the pauses and stops where the capture did.
@@ -236,8 +223,6 @@ final class TranscriptionCoordinator {
         captureNeedsRestart = false
         interruptionNote = nil
         isPaused = false
-        pausedTotal = .zero
-        pausedSince = nil
     }
 
     func startFileTranscription(at sourceURL: URL) {

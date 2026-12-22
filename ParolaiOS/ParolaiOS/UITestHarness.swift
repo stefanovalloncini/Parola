@@ -126,9 +126,11 @@ private final class ScriptedTake: StreamingTranscriber {
     private struct State {
         var continuation: AsyncStream<StreamingEvent>.Continuation?
         var feeder: Task<Void, Never>?
+        var isPaused = false
     }
 
     private let meter = LevelMeter()
+    let backlog = LiveBacklog()
     private let audioFolder: URL
     private let state = OSAllocatedUnfairLock(initialState: State())
 
@@ -144,10 +146,13 @@ private final class ScriptedTake: StreamingTranscriber {
         downloadProgress: (@Sendable (Double) -> Void)?
     ) async throws -> AsyncStream<StreamingEvent> {
         let (stream, continuation) = AsyncStream.makeStream(of: StreamingEvent.self)
-        let feeder = Task { [meter] in
+        let feeder = Task { [meter, backlog, state] in
             var ticks = 0
             while !Task.isCancelled {
-                meter.record(0.2 + Float(ticks % 5) * 0.1)
+                if !state.withLock({ $0.isPaused }) {
+                    meter.record(0.2 + Float(ticks % 5) * 0.1)
+                    backlog.heard(1_600)
+                }
                 if ticks == 5 { continuation.yield(.confirmed(UITestHarness.segment(id: 0, start: 0, text: Self.line, speaker: nil))) }
                 ticks += 1
                 try? await Task.sleep(for: .milliseconds(100))
@@ -155,6 +160,10 @@ private final class ScriptedTake: StreamingTranscriber {
         }
         state.withLock { $0 = State(continuation: continuation, feeder: feeder) }
         return stream
+    }
+
+    func setPaused(_ paused: Bool) async {
+        state.withLock { $0.isPaused = paused }
     }
 
     func stop() async {

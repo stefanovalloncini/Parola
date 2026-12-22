@@ -42,6 +42,7 @@ private final class Gate: Sendable {
 
 private final class MeteredSession: StreamingTranscriber {
     let meter = LevelMeter()
+    let backlog = LiveBacklog()
     let starts = OSAllocatedUnfairLock(initialState: 0)
     let log: CallLog
 
@@ -82,7 +83,7 @@ struct TakeMarkTests {
     }
 
     private func makeRig(
-        capturedSecondsAgo: Double = 10, waitsForStart: Bool = true, endLiveCaptions: (@MainActor (CallLog) async -> Void)? = nil
+        heardSeconds: Double = 10, waitsForStart: Bool = true, endLiveCaptions: (@MainActor (CallLog) async -> Void)? = nil
     ) async throws -> Rig {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-take-marks-\(UUID().uuidString)", isDirectory: true)
@@ -92,7 +93,8 @@ struct TakeMarkTests {
         let coordinator = TranscriptionCoordinator(library: library, settings: settings)
         let log = CallLog()
         let session = MeteredSession(log: log)
-        session.meter.record(0.5, capturedAt: .now - .seconds(capturedSecondsAgo))
+        session.meter.record(0.5)
+        session.backlog.heard(Int(heardSeconds * 16_000))
         coordinator.makeStreamingSession = { session }
         coordinator.requestMicrophonePermission = { true }
         coordinator.audioSession = QuietAudioSession(log: log)
