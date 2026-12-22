@@ -35,7 +35,7 @@ struct TokenChip: View {
             Button(action: remove) {
                 Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).opacity(0.6)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(QuietButtonStyle(reach: CGSize(width: 3, height: 3)))
             .accessibilityLabel(Text("Remove \(token.text)"))
         }
         .font(.system(size: 13))

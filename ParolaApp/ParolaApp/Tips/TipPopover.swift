@@ -69,7 +69,7 @@ struct TipBubble: View {
                     .frame(width: 16, height: 16)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(QuietButtonStyle(reach: CGSize(width: 2, height: 2)))
             .help("Close")
             .accessibilityLabel("Close")
             .axLeaf("Tip.Button.Close")

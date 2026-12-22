@@ -67,7 +67,7 @@ struct SearchPill: View {
                         .foregroundStyle(iconColor)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(QuietButtonStyle(reach: CGSize(width: 3, height: 3)))
                 .help("Clear search")
                 .accessibilityLabel("Clear search")
                 .axLeaf("\(leaf).Clear")

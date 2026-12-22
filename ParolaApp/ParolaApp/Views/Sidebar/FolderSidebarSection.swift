@@ -30,7 +30,7 @@ struct FolderSidebarSection: View {
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(QuietButtonStyle(reach: .zero))
                 .help("New Folder")
                 .accessibilityLabel("New Folder")
                 .axLeaf("Button.NewFolder")

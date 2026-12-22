@@ -75,7 +75,7 @@ struct NameSuggestionMark: View {
                         .font(DS.Font.secondary)
                         .foregroundStyle(DS.Color.accentInk)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.quiet)
                 .fixedSize()
                 .axLeaf(item.leaf)
             }

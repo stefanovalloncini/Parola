@@ -277,7 +277,7 @@ struct FolderChip: View {
             .background(Capsule(style: .continuous).fill(fill))
             .contentShape(Capsule(style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WashOverButtonStyle(tinted: onAccent))
         .popover(isPresented: open, arrowEdge: .bottom) {
             FolderMovePopover(entryID: entryID) { open.wrappedValue = false }
         }

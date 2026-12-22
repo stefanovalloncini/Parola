@@ -118,7 +118,7 @@ struct TrimStrip: View {
                 .symbolRenderingMode(.hierarchical)
                 .font(DS.Font.bodyStrong)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle(reach: CGSize(width: 2, height: 2)))
         .help("Keep this part")
         .accessibilityLabel("Keep this part")
         .axLeaf("TrimAudio.Button.RemoveCut")

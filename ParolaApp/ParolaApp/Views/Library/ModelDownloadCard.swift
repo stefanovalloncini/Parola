@@ -94,7 +94,7 @@ private struct RunningDownload: View {
                 }
                 Spacer()
                 Button("Cancel", action: cancel)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.quiet)
                     .foregroundStyle(DS.Color.accentInk)
                     .axLeaf("ModelCard.Button.Cancel")
             }

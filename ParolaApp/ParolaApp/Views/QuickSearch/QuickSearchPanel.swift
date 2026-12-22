@@ -92,7 +92,7 @@ struct QuickSearchPanel: View {
                         .padding(.vertical, 2)
                         .background(Capsule().fill(on ? DS.Color.accentWash : DS.Palette.subtleFill))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(WashOverButtonStyle(tinted: false, isChosen: on))
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
             Spacer(minLength: 0)
@@ -200,7 +200,7 @@ private struct QuickSearchSection: View {
                     .font(.system(size: 11.5))
                     .foregroundStyle(DS.Color.secondaryText)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.quiet)
             }
         }
         .font(.system(size: 12))

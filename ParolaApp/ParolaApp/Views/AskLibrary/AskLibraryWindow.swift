@@ -244,7 +244,7 @@ struct AskLibraryTurnView: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(QuietButtonStyle(reach: CGSize(width: 4, height: 2)))
                 .help("Open the recording at this line")
                 .axLeaf("Button.Source.\(citation.number)")
             }

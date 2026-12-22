@@ -67,7 +67,7 @@ struct LibraryLayoutPicker: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle(reach: .zero, isChosen: selected))
         .help(LocalizedStringKey(layout.title))
         .accessibilityLabel(Text(LocalizedStringKey(layout.title)))
         .accessibilityAddTraits(selected ? .isSelected : [])

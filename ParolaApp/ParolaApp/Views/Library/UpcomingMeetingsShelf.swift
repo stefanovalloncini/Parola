@@ -65,7 +65,7 @@ private struct UpcomingMeetingCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(QuietButtonStyle(reach: CGSize(width: 5, height: 1)))
             .padding(.top, DS.Spacing.hair)
             .popover(isPresented: $showsDetails, arrowEdge: .bottom) {
                 UpcomingMeetingDetails(meeting: meeting)

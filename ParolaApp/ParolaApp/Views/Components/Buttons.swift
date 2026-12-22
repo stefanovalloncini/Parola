@@ -231,14 +231,16 @@ struct GlyphButtonAppearance: Equatable {
 /// label, so putting it on a button moves nothing.
 struct QuietButtonStyle: ButtonStyle {
     var reach = CGSize(width: 5, height: 3)
+    var isChosen = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Chrome(configuration: configuration, reach: reach)
+        Chrome(configuration: configuration, reach: reach, isChosen: isChosen)
     }
 
     private struct Chrome: View {
         let configuration: Configuration
         let reach: CGSize
+        let isChosen: Bool
         @Environment(\.isEnabled) private var isEnabled
         @State private var hovering = false
 
@@ -248,13 +250,57 @@ struct QuietButtonStyle: ButtonStyle {
                 .contentShape(Rectangle())
                 .background {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(isEnabled && hovering ? DS.Palette.surfaceHover : .clear)
+                        .fill(isEnabled && hovering && !isChosen ? DS.Palette.surfaceHover : .clear)
                         .padding(.horizontal, -reach.width)
                         .padding(.vertical, -reach.height)
                 }
                 .rowStateAnimation(hovering)
                 .onHover { hovering = $0 }
         }
+    }
+}
+
+/// `.plain` for a label with a fill of its own: the light goes over it, in its capsule or circle.
+struct WashOverButtonStyle: ButtonStyle {
+    var tinted: Bool
+    var isChosen = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Chrome(configuration: configuration, tinted: tinted, isChosen: isChosen)
+    }
+
+    private struct Chrome: View {
+        let configuration: Configuration
+        let tinted: Bool
+        let isChosen: Bool
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : DS.Opacity.disabled)
+                .contentShape(Capsule())
+                .modifier(HoverWash(tinted: tinted, isChosen: isChosen))
+        }
+    }
+}
+
+struct HoverWash: ViewModifier {
+    let tinted: Bool
+    var isChosen = false
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                Capsule()
+                    .fill(GlassCapsuleButtonStyle.wash(
+                        tinted ? .tinted(.clear) : .standard, hovering: hovering && !isChosen, enabled: isEnabled
+                    ))
+                    .allowsHitTesting(false)
+            }
+            .rowStateAnimation(hovering)
+            .onHover { hovering = $0 }
     }
 }
 

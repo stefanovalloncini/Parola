@@ -103,7 +103,7 @@ struct LibraryShortcutRow: View {
         }
         .menuIndicator(.hidden)
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle(reach: .zero))
         .fixedSize()
         .help("More Shortcuts")
         .accessibilityLabel("More Shortcuts")

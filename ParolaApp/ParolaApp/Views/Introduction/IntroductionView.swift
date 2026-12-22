@@ -115,7 +115,7 @@ private struct IntroductionVoiceControls: View {
                 .frame(width: DS.Intro.controlSide, height: DS.Intro.controlSide)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle(reach: .zero))
         .help(name)
         .accessibilityLabel(name)
     }

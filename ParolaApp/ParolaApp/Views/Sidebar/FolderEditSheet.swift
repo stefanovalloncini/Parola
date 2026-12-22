@@ -92,7 +92,7 @@ struct FolderEditSheet: View {
                 }
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle(reach: CGSize(width: 2, height: 2), isChosen: chosen))
         .help(choice.map { Text($0.name) } ?? Text("No Color"))
         .accessibilityLabel(choice.map { Text($0.name) } ?? Text("No Color"))
         .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -114,7 +114,7 @@ struct FolderEditSheet: View {
                         )
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(QuietButtonStyle(reach: .zero, isChosen: chosen))
                 .help(Text(verbatim: FolderSymbol.name(of: choice)))
                 .accessibilityLabel(Text(verbatim: FolderSymbol.name(of: choice)))
                 .accessibilityAddTraits(chosen ? .isSelected : [])

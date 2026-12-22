@@ -132,7 +132,7 @@ private struct ThemePresetGallery: View {
                     .frame(width: 26, height: 26)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(QuietButtonStyle(reach: CGSize(width: 2, height: 2), isChosen: isActive))
                 .help(preset.localizedLabel)
                 .accessibilityLabel(preset.localizedLabel)
                 .accessibilityAddTraits(isActive ? .isSelected : [])

@@ -75,7 +75,7 @@ struct PlayPauseButton: View {
                 .background(Circle().fill(quiet ? DS.Palette.pillFill : DS.Color.accentFill))
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WashOverButtonStyle(tinted: !quiet))
         .help(isPlaying ? "Pause" : "Play")
         .accessibilityLabel(isPlaying ? "Pause" : "Play")
     }
@@ -389,6 +389,8 @@ private struct PlaybackReadout: View {
     let scrubbingTo: Double?
     @Binding var showsRemaining: Bool
     let copyTime: () -> Void
+    @State private var overTime = false
+    @State private var overLength = false
 
     var body: some View {
         let total = playback.durationSeconds
@@ -402,12 +404,22 @@ private struct PlaybackReadout: View {
                 Text(verbatim: PlaybackProgressView.format(current))
                     .foregroundStyle(DS.Color.primaryText)
                     .contentShape(Rectangle())
+                    .background {
+                        RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+                            .fill(overTime ? DS.Palette.surfaceHover : .clear)
+                            .padding(.horizontal, -3)
+                            .padding(.vertical, -2)
+                    }
+                    .rowStateAnimation(overTime)
+                    .onHover { overTime = $0 }
                     .onTapGesture(perform: copyTime)
                     .help("Copy Time")
                     .tip(.copyTime, when: total > 0, arrowEdge: .top)
                 Text(verbatim: " / " + length)
-                    .foregroundStyle(DS.Color.secondaryText)
+                    .foregroundStyle(overLength ? DS.Color.primaryText : DS.Color.secondaryText)
                     .contentShape(Rectangle())
+                    .rowStateAnimation(overLength)
+                    .onHover { overLength = $0 }
                     .onTapGesture { showsRemaining.toggle() }
                     .help(showsRemaining ? "Show the full length" : "Show the time left")
             }

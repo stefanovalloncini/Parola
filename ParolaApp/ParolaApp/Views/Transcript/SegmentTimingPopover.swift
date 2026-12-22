@@ -82,7 +82,7 @@ struct SegmentTimingPopover: View {
                 .contentShape(Rectangle())
                 .opacity(enabled ? 1 : DS.Opacity.disabled)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle(reach: .zero))
         .disabled(!enabled)
         .help(enabled ? help : limitHelp(bound, by: delta))
         .accessibilityLabel(label)

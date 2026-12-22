@@ -104,7 +104,7 @@ struct VideoPanel: View {
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(.white, .black.opacity(0.55))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WashOverButtonStyle(tinted: true))
         .help(help ?? label)
         .accessibilityLabel(label)
     }
@@ -132,7 +132,7 @@ struct VideoHiddenStrip: View {
                 .foregroundStyle(DS.Color.secondaryText)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.quiet)
             .help("Show Video")
             .accessibilityLabel("Show Video")
             .axLeaf("Video.Strip.Show")

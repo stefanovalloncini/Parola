@@ -154,7 +154,7 @@ struct DictationsPagePicker: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle(reach: .zero, isChosen: selected))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

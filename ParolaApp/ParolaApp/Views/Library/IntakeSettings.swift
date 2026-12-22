@@ -165,7 +165,7 @@ private struct IntakeButtonChrome: ViewModifier {
             content
                 .buttonStyle(FilterChipStyle())
         case .quiet:
-            content.buttonStyle(.plain)
+            content.buttonStyle(.quiet)
         }
     }
 }

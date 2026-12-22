@@ -24,7 +24,7 @@ struct ConfidenceSection: View {
                             }
                             if lows.count > Self.rowLimit {
                                 Button(showsAll ? "Show Less" : "Show All") { showsAll.toggle() }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(.quiet)
                                     .font(DS.Font.secondary)
                                     .foregroundStyle(DS.Color.accentInk)
                                     .axLeaf("Confidence.Button.ShowAll")
@@ -84,7 +84,7 @@ struct ConfidenceSection: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle(reach: CGSize(width: 5, height: 2)))
         .help("Jump to \(Timecode.format(seg.start))")
     }
 

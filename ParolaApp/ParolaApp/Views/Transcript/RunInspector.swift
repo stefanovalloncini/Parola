@@ -70,9 +70,8 @@ struct RunInspector: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(InspectorRowButtonStyle())
         .font(DS.Font.body)
-        .inspectorRow()
     }
 
     private var summarize: some View {

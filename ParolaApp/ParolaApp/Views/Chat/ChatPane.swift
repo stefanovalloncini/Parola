@@ -171,7 +171,7 @@ struct ChatPane: View {
                     .foregroundStyle(DS.Color.secondaryText)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.quiet)
             .keyboardShortcut(.escape, modifiers: [])
             .help("Close search")
             .accessibilityLabel("Close search")

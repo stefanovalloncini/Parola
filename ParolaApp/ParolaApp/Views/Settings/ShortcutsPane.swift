@@ -213,7 +213,7 @@ private struct ShortcutButtonsSection: View {
             }
             .onMove { store.move(fromOffsets: $0, toOffset: $1) }
             HStack {
-                ShortcutAddMenu(label: { Label("Add Shortcut", systemImage: "plus") }, axID: "Shortcuts.Add")
+                ShortcutAddMenu(label: { Label("Add Shortcut", systemImage: "plus") }, axID: "Shortcuts.Add", reach: CGSize(width: 5, height: 3))
                     .buttonStyle(.bordered)
                 Spacer()
             }

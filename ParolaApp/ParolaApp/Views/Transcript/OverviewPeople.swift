@@ -161,7 +161,7 @@ struct SpeakerPersonRow: View {
                         .foregroundStyle(DS.Color.accentInk)
                 }
                 .menuStyle(.button)
-                .buttonStyle(.plain)
+                .buttonStyle(.quiet)
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .layoutPriority(1)

@@ -99,7 +99,7 @@ private struct NoteLine<Field: View, Now: View>: View {
                         .font(.system(size: 11))
                         .foregroundStyle(DS.Color.secondaryText)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.quiet)
                 .opacity(hovering ? 1 : 0)
                 .help("Delete Note")
                 .accessibilityLabel("Delete Note")
@@ -116,7 +116,7 @@ private struct NoteLine<Field: View, Now: View>: View {
             let stamp = Timecode.format(note.time)
             if let play {
                 Button { play(note.time) } label: { Text(verbatim: stamp) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.quiet)
                     .foregroundStyle(DS.Color.accentInk)
                     .help("Play from Here")
                     .axLeaf("Notes.Button.Time")

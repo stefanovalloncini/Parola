@@ -65,7 +65,7 @@ struct SidebarShortcuts: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(QuietButtonStyle(reach: CGSize(width: 4, height: 2)))
             .accessibilityLabel("Shortcuts")
             .accessibilityValue(collapsed ? Text("Collapsed") : Text("Expanded"))
             .help(collapsed ? "Show Shortcuts" : "Hide Shortcuts")

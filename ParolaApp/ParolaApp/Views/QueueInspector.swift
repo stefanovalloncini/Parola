@@ -32,7 +32,7 @@ struct QueueInspector: View {
                         .font(DS.Font.secondary)
                         .foregroundStyle(DS.Color.accentInk)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.quiet)
                 .padding(.top, DS.Spacing.small)
                 .axLeaf("Button.EditPresets")
             }

@@ -216,6 +216,7 @@ struct ShortcutAddMenuItems: View {
 struct ShortcutAddMenu<Label: View>: View {
     @ViewBuilder let label: Label
     var axID = "Shortcuts.Add"
+    var reach = CGSize.zero
 
     var body: some View {
         Menu {
@@ -225,7 +226,7 @@ struct ShortcutAddMenu<Label: View>: View {
         }
         .menuIndicator(.hidden)
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle(reach: reach))
         .fixedSize()
         .help("Add Shortcut")
         // Hosted in a Settings pane, the Menu's own AXMenuButton comes out unnamed; the stand-in carries the title.

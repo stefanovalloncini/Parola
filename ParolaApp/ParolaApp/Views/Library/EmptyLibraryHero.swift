@@ -49,14 +49,14 @@ struct EmptyLibraryHero: View {
         Button {
             model.startRecording(source: source)
         } label: {
-            // An explicit fill, so the dot stays red in an inactive window; the plain style fades it while disabled.
+            // An explicit fill, so the dot stays red in an inactive window; the button style fades it while disabled.
             Circle()
                 .fill(DS.Color.recordingFill)
                 .frame(width: 28, height: 28)
                 .frame(width: 96, height: 96)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WashOverButtonStyle(tinted: false))
         .glassEffect(.regular.interactive(), in: .circle)
         .disabled(!model.canStartTake(source))
         .help(source == .microphone ? Text("Record from the microphone") : Text("Record system audio"))
@@ -95,13 +95,13 @@ struct EmptyLibraryHero: View {
                 .foregroundStyle(DS.Color.secondaryText)
             separator
             Button("Open Files…") { model.presentOpenPanel() }
-                .buttonStyle(.plain)
+                .buttonStyle(.quiet)
                 .foregroundStyle(DS.Color.accentInk)
                 .axLeaf("OpenFiles")
             if model.features.isEnabled(.youtube) {
                 separator
                 Button("Transcribe Link…") { model.openLinkSheet(prefill: nil) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.quiet)
                     .foregroundStyle(DS.Color.accentInk)
                     .axLeaf("PasteLink")
             }
