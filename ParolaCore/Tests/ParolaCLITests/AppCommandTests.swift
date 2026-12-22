@@ -123,6 +123,19 @@ struct AppCommandTests {
         #expect(AppTranscribe.exitCode(for: [FollowedJob(file: c, status: .held)]) == 0)
     }
 
+    @Test("a file the app refused makes the run exit with 1, with --wait or without")
+    func refusedFileFails() {
+        let notes = "/Lectures/notes.pdf"
+        let sent = AppTranscribe.SentFiles(
+            queued: QueuedFiles(files: [Self.a, notes], before: []),
+            rows: [.init(id: "A", path: Self.a, status: "pending")], held: 0, refused: [notes]
+        )
+        #expect(sent.snapshot.map(\.status) == [.pending, .refused])
+        let followed = sent.markingRefused([FollowedJob(file: Self.a, status: .done), FollowedJob(file: notes, status: .skipped)])
+        #expect(followed.map(\.status) == [.done, .refused])
+        #expect(AppTranscribe.exitCode(for: followed) == 1)
+    }
+
     private struct StoppedWaiting: Error {}
     private struct StillWaiting: Error {}
 

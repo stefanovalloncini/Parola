@@ -73,16 +73,17 @@ extension AppModel {
         }
     }
 
-    /// Files a script hands to the queue go in the way the Add to Queue half takes them: what isn't media is refused, and what the library holds is skipped.
+    /// Files a script hands to the queue go in the way the Add to Queue half takes them: what isn't media is refused, and what the library holds is skipped. Returns the refused ones.
     @discardableResult
-    func queueFiles(_ urls: [URL], choices: BatchJobChoices? = nil) -> Task<Void, Never> {
+    func queueFiles(_ urls: [URL], choices: BatchJobChoices? = nil) -> Task<[DroppedFiles.Refusal], Never> {
         let hasFFmpeg = hasFFmpeg
         return Task { [weak self] in
             let classification = await DroppedFiles.classifyOffMain(urls, hasFFmpeg: hasFFmpeg)
-            guard let self else { return }
+            guard let self else { return [] }
             noteRefusals(classification.refused)
             addToQueue(urls: classification.all, choices: choices)
             await awaitBatchImport()
+            return classification.refused
         }
     }
 

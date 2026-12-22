@@ -2,12 +2,16 @@ import Foundation
 import ParolaCore
 
 extension ParolaAutomationServer {
+    private static func refusedValue(_ refused: [DroppedFiles.Refusal]) -> AutomationValue {
+        .array(refused.map { .string($0.url.path) })
+    }
+
     func batchCommands() -> [AutomationCommand] {
         [
             AutomationCommand(
                 name: "startBatch",
                 area: .batch,
-                summary: "Queues the given files the way the drop zone's Add to Queue half does: what isn't audio or video is refused with a notice, and files the library already holds are skipped unless the duplicate policy is Transcribe it again. A language, model or export choice applies to these files alone, and they run on this Mac.",
+                summary: "Queues the given files the way the drop zone's Add to Queue half does: what isn't audio or video is refused with a notice, and files the library already holds are skipped unless the duplicate policy is Transcribe it again. A language, model or export choice applies to these files alone, and they run on this Mac. Replies {started, count, refused}, `refused` being the paths it could not take.",
                 kind: .mutating,
                 args: [
                     .init(name: "paths", kind: .stringArray, required: true, summary: "Absolute paths to input files"),
@@ -18,8 +22,8 @@ extension ParolaAutomationServer {
                     let choices = try Self.batchJobChoices(args, model: ctx.model)
                     let urls = try resolveExistingPaths(args)
                     try Self.checkExportFolder(choices)
-                    await ctx.model.queueFiles(urls, choices: choices).value
-                    return .object(["started": .bool(true), "count": .int(urls.count)])
+                    let refused = await ctx.model.queueFiles(urls, choices: choices).value
+                    return .object(["started": .bool(true), "count": .int(urls.count), "refused": Self.refusedValue(refused)])
                 }
             ),
 
@@ -37,8 +41,8 @@ extension ParolaAutomationServer {
                     let choices = try Self.batchJobChoices(args, model: ctx.model)
                     let urls = try resolveExistingPaths(args)
                     try Self.checkExportFolder(choices)
-                    await ctx.model.queueFiles(urls, choices: choices).value
-                    return .object(["added": .int(urls.count)])
+                    let refused = await ctx.model.queueFiles(urls, choices: choices).value
+                    return .object(["added": .int(urls.count), "refused": Self.refusedValue(refused)])
                 }
             ),
 

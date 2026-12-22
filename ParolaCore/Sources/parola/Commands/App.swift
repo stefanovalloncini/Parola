@@ -148,7 +148,7 @@ struct AppTranscribe: AsyncParsableCommand {
     @Option(name: .long, help: "Folder the exports go to. Defaults to beside each file.")
     var outputDir: String?
 
-    @Flag(help: "Wait for the answer to Parola's question about automation using files, then follow the files with a progress bar until each is done. Exits with 1 when any of them failed.")
+    @Flag(help: "Wait for the answer to Parola's question about automation using files, then follow the files with a progress bar until each is done. Exits with 1 when any of them failed or Parola refused one.")
     var wait: Bool = false
 
     @Flag(help: "Emit NDJSON progress on stderr and one MCP-shaped JSON content block on stdout.")
@@ -182,7 +182,7 @@ struct AppTranscribe: AsyncParsableCommand {
             notes.add("Parola holds \(sent.held) of these files until the recording or the transcription it is running ends.")
         }
 
-        let jobs: [FollowedJob]
+        var jobs: [FollowedJob]
         if wait {
             let follower = AppJobFollower(
                 queued: sent.queued, held: sent.held, expectedExports: formats.isEmpty ? nil : formats.count,
@@ -201,6 +201,10 @@ struct AppTranscribe: AsyncParsableCommand {
             jobs = sent.snapshot
         }
 
+        jobs = sent.markingRefused(jobs)
+        for job in jobs where job.status == .refused {
+            output.line("⨯ \(URL(fileURLWithPath: job.file).lastPathComponent): refused; Parola can't open it")
+        }
         for job in jobs where job.status == .skipped {
             output.line("⨯ \(URL(fileURLWithPath: job.file).lastPathComponent): not queued; Parola skips a file its library already holds and one it can't open")
         }
@@ -250,19 +254,24 @@ struct AppTranscribe: AsyncParsableCommand {
         let queued: QueuedFiles
         let rows: [BatchJobRow]
         let held: Int
+        var refused: Set<String> = []
+
+        func markingRefused(_ jobs: [FollowedJob]) -> [FollowedJob] {
+            jobs.map { refused.contains($0.file) ? FollowedJob(file: $0.file, status: .refused) : $0 }
+        }
 
         /// Where each file stands right after the call, for a run without --wait.
         var snapshot: [FollowedJob] {
             let byFile = queued.match(rows, duplicatesSkipped: 0).rows
-            let unmatched = queued.files.filter { byFile[$0] == nil }
-            return queued.files.map { file in
+            let unmatched = queued.files.filter { byFile[$0] == nil && !refused.contains($0) }
+            return markingRefused(queued.files.map { file in
                 guard let row = byFile[file] else {
                     return FollowedJob(file: file, status: held == unmatched.count ? .held : .skipped)
                 }
                 return FollowedJob(
                     file: file, id: row.id, status: FollowedJob.Status(rawValue: row.status) ?? .pending, service: row.service
                 )
-            }
+            })
         }
     }
 
@@ -274,14 +283,17 @@ struct AppTranscribe: AsyncParsableCommand {
         note: @escaping @Sendable (String) -> Void
     ) async throws -> SentFiles {
         let before = Set(BatchJobRow.rows(from: try await bridge.call("getBatchJobs")).map(\.id))
-        _ = try await bridge.startBatch(paths: paths, choices: choices, consentWait: consentWait, note: note)
+        let reply = try await bridge.startBatch(paths: paths, choices: choices, consentWait: consentWait, note: note)
+        let refusedPaths = Set(((reply as? [String: Any])?["refused"] as? [String] ?? []).map(QueuedFiles.resolved))
+        let refused = Set(paths.filter { refusedPaths.contains(QueuedFiles.resolved($0)) })
         let rows = BatchJobRow.rows(from: try await bridge.call("getBatchJobs"))
         let queued = QueuedFiles(files: paths, before: before)
         guard queued.match(rows, duplicatesSkipped: 0).rows.isEmpty,
               let state = try? await bridge.call("getState") as? [String: Any], isBusy(state)
-        else { return SentFiles(queued: queued, rows: rows, held: 0) }
+        else { return SentFiles(queued: queued, rows: rows, held: 0, refused: refused) }
         let duplicates = (try? await bridge.call("getDuplicateImport") as? [String: Any])?["batchDuplicatesSkipped"] as? Int ?? 0
-        return SentFiles(queued: queued, rows: rows, held: queued.match(rows, duplicatesSkipped: duplicates).held)
+        let held = max(0, queued.match(rows, duplicatesSkipped: duplicates).held - refused.count)
+        return SentFiles(queued: queued, rows: rows, held: held, refused: refused)
     }
 
     /// A take that landed or failed stays in `recording` until the next one, so only its live states count.

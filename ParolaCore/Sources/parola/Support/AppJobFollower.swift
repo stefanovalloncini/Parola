@@ -64,6 +64,8 @@ struct FollowedJob: Sendable, Equatable {
         case removed
         /// Never queued: the library already holds it.
         case skipped
+        /// Never queued: Parola could not take the file.
+        case refused
         /// Waiting outside the queue until the take or the run on screen ends.
         case held
     }
@@ -78,7 +80,7 @@ struct FollowedJob: Sendable, Equatable {
     var tookSeconds: Int?
     var service: String?
 
-    var didNotFinish: Bool { [.failed, .cancelled, .removed].contains(status) }
+    var didNotFinish: Bool { [.failed, .cancelled, .removed, .refused].contains(status) }
 
     var json: [String: Any] {
         var out: [String: Any] = ["file": file, "status": status.rawValue]

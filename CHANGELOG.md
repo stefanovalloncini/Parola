@@ -115,7 +115,7 @@
 - `parola transcribe` shows how far a file has got while it is transcribed, when the file's length is known. In a log or a pipe, every progress bar prints a line at each 10 % instead of redrawing one line, and under `--mcp` the `transcribing` events carry a `fraction`.
 - `parola transcribe --save-to-library` adds the transcript and its audio to the library as an entry, filed in `--folder` when given, and prints the entry's id.
 - `parola app <command> [json]` sends a command to the running Parola over its automation bridge and prints the reply as JSON. `parola app --list` lists the commands, each with a one-line summary.
-- `parola app transcribe` queues files in the running Parola with their own language, model, export formats and export folder. With `--wait` it follows them with a progress bar, prints each file's library entry and exports, and exits with 1 when one fails.
+- `parola app transcribe` queues files in the running Parola with their own language, model, export formats and export folder. With `--wait` it follows them with a progress bar, prints each file's library entry and exports, and exits with 1 when one fails or Parola refuses one, which it names.
 - On a Mac with a managed configuration, `parola` and `parola-mcp` no longer accept an environment variable in its place, so the features your organization switched off stay off.
 
 ### Automation
