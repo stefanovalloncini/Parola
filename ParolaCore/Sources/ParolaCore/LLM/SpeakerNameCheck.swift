@@ -154,7 +154,6 @@ public enum SpeakerNameCheck {
     ) -> Bool {
         let text = segments[index].text
         let first = words[name.lowerBound]
-        let last = words[name.upperBound - 1]
         guard saysIt(evidence, label: label, at: index, in: segments), text[first.range].first?.isUppercase == true,
               !isPossessive(text, words: words, name: name), !isQuoted(text, before: first) else { return false }
         switch evidence {
