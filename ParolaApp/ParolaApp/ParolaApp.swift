@@ -40,6 +40,7 @@ func handleParolaOpen(_ url: URL, model: AppModel) {
         startTake(titled: title, in: model) { model.startMeetingRecording() }
     case .search(let query):
         if let query {
+            if model.libraryFilter == .dictation { model.libraryFilter = nil }
             model.search(query)
         } else {
             model.goHome()
