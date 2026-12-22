@@ -160,8 +160,8 @@ private struct ExportPresetRow: View {
                             .foregroundStyle(DS.Color.primaryText)
                     }
                     Text(nameTaken ? LocalizedStringKey("A preset with this name already exists.") : ExportFormatsPane.blurb(for: preset.spec.format))
-                        .font(DS.Font.secondary)
-                        .foregroundStyle(nameTaken ? DS.Color.dangerText : DS.Color.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(nameTaken ? AnyShapeStyle(DS.Color.dangerText) : AnyShapeStyle(.secondary))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: DS.Spacing.small)
