@@ -274,6 +274,39 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("with the whole-Mac tap on, a browser call records the browser only with app-only on and once it has played")
+        func browserCallWithTheTapOn() async throws {
+            let fixture = try? makeSilentMeetingWAV()
+            guard let fixture else { Issue.record("could not write fixture"); return }
+            defer { try? FileManager.default.removeItem(at: fixture) }
+            try await withMocksCleared(.audioSource) {
+                await MockAudioSourceRegistry.shared.install(kind: .system, fixtureURL: fixture)
+
+                let rows: [(tapOn: Bool, appOnly: Bool, objects: [UInt32], targets: Set<String>)] = [
+                    (true, true, [41], ["com.google.Chrome"]),
+                    (true, true, [], []),
+                    (true, false, [41], []),
+                    (false, true, [41], []),
+                ]
+                for row in rows {
+                    let model = makeModel()
+                    model.meetingDetector.isEnabled = true
+                    model.settings.meetingCaptureAppOnly = row.appOnly
+                    model.installedBundleID = { $0.sorted().first }
+                    model.takeAppProcessObjects = { _ in row.objects }
+                    if row.tapOn { model.defaults.set(true, forKey: WholeMacTap.enabledKey) }
+                    model.meetingDetector.simulateStart(bundleID: "com.google.Chrome", host: "meet.google.com")
+
+                    model.startMeetingRecording()
+
+                    #expect(model.activeTake?.captureTargets == row.targets, "\(row)")
+                    #expect(model.activeTake?.sourceAppBundleID == "com.google.Chrome")
+                    model.cancelCurrentWork()
+                    await waitUntil { model.activeTake == nil }
+                }
+            }
+        }
+
         @Test("Record <app> binds the take to a meeting app and to no browser, and a plain system audio take to nothing")
         func shortcutBindsOnlyMeetingApps() async throws {
             let fixture = try? makeSilentMeetingWAV()

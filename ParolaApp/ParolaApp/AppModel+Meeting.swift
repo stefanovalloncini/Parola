@@ -23,12 +23,14 @@ extension AppModel {
         startMeetingRecording(appName: app)
     }
 
-    /// A call in progress records the app that holds it; a browser call records the whole mix, because a browser's call audio plays from helpers the taps' bundle match misses. A name with no call behind it keeps its vendor's IDs.
+    /// A call in progress records the app that holds it; a browser call records the whole mix, because a browser's call audio plays from helpers the taps' bundle match misses. With `WholeMacTap` on, it records the browser if that has an audio process at Record. A name with no call behind it keeps its vendor's IDs.
     func startMeetingRecording(appName: String, automatically: Bool = false) {
         let call = meetingDetector.call(named: appName)
         let bundleIDs: Set<String>
         if let call {
-            bundleIDs = call.isBrowser ? [] : [call.bundleID]
+            let tapsBrowser = call.isBrowser && WholeMacTap.isEnabled(in: defaults) && settings.meetingCaptureAppOnly
+                && !takeAppProcessObjects([call.bundleID]).isEmpty
+            bundleIDs = call.isBrowser && !tapsBrowser ? [] : [call.bundleID]
         } else {
             bundleIDs = MeetingDetector.bundleIDs(forAppName: appName)
         }
