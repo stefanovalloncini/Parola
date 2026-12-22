@@ -300,12 +300,16 @@ extension AppModel {
         guard let transcript else { return }
         let title = currentTranscriptTitle
         Task {
-            let body = await TranscriptMail.body(of: transcript)
-            if TranscriptMail.fitsInBody(body) {
-                openMailMessage(title: title, body: body)
-            } else {
-                composeMail(title: title, attaching: body)
-            }
+            openMailDraft(title: title, body: await TranscriptMail.body(of: transcript))
+        }
+    }
+
+    /// A draft in Mail with the text as its message, or as an attached file when it is too long for one.
+    func openMailDraft(title: String, body: String) {
+        if TranscriptMail.fitsInBody(body) {
+            openMailMessage(title: title, body: body)
+        } else {
+            composeMail(title: title, attaching: body)
         }
     }
 
@@ -330,7 +334,7 @@ extension AppModel {
             return
         }
         guard let service = NSSharingService(named: .composeEmail), service.canPerform(withItems: [fileURL]) else {
-            shareTranscriptAsTextFile()
+            showSharePicker(for: fileURL)
             return
         }
         service.subject = title
@@ -338,7 +342,7 @@ extension AppModel {
     }
 
     func shareTranscriptAsTextFile() {
-        guard let transcript, let anchorView = (NSApp.keyWindow ?? NSApp.mainWindow)?.contentView else { return }
+        guard let transcript else { return }
         let title = currentTranscriptTitle
         Task {
             let text = await Self.plainText(of: transcript)
@@ -350,10 +354,15 @@ extension AppModel {
                 exportNotice = exportFailed(error)
                 return
             }
-            let picker = NSSharingServicePicker(items: [fileURL])
-            let anchor = NSRect(x: anchorView.bounds.midX, y: anchorView.bounds.maxY - 1, width: 1, height: 1)
-            picker.show(relativeTo: anchor, of: anchorView, preferredEdge: .minY)
+            showSharePicker(for: fileURL)
         }
+    }
+
+    private func showSharePicker(for fileURL: URL) {
+        guard let anchorView = (NSApp.keyWindow ?? NSApp.mainWindow)?.contentView else { return }
+        let picker = NSSharingServicePicker(items: [fileURL])
+        let anchor = NSRect(x: anchorView.bounds.midX, y: anchorView.bounds.maxY - 1, width: 1, height: 1)
+        picker.show(relativeTo: anchor, of: anchorView, preferredEdge: .minY)
     }
 
     /// Copy Transcript's text, which Share… hands out too; a long one is built off the main actor.
