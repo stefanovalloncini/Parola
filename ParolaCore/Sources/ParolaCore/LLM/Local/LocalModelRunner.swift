@@ -136,6 +136,24 @@ public actor LocalModelRunner {
         try await run(prompt, model: model, file: file, emit: emit)
     }
 
+    /// Loads `model` ahead of the call that will need it, unless a call is running or waiting; unused, it goes when idle as after a call.
+    public nonisolated func prepare(_ model: LocalLanguageModel, file: URL) async {
+        let now = activity
+        guard now.loaded != model.id, !now.running, now.waiting == 0 else { return }
+        await load(model, file: file)
+    }
+
+    private func load(_ model: LocalLanguageModel, file: URL) {
+        idle.disarm()
+        defer { scheduleIdleUnload() }
+        do {
+            try checkStop(model)
+            _ = try session(for: model, at: file)
+        } catch {
+            ParolaLog.notice(.ai, "local language model couldn't be loaded ahead of its call", [.error: .error(error)])
+        }
+    }
+
     public func unload() {
         idle.disarm()
         unloadsSoon = false
