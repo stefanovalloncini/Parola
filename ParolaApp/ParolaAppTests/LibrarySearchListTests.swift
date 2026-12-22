@@ -287,7 +287,7 @@ struct LibrarySearchListTests {
         let words = HostedAccessibility.words(in: hosted.host)
 
         #expect(words.filter { $0.contains("“take”") }.count == 1, "\(words)")
-        #expect(words.contains("No Results"), "\(words)")
+        #expect(!words.contains("No Results"), "\(words)")
         #expect(words.contains("Search looks in titles and transcript text."), "\(words)")
     }
 

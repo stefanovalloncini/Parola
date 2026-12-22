@@ -199,7 +199,7 @@ struct LibrarySearchResults: View {
     }
 
     private var emptyState: some View {
-        NoResultsView(message: "Search looks in titles and transcript text.")
+        NoResultsView(showsTitle: false, message: "Search looks in titles and transcript text.")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

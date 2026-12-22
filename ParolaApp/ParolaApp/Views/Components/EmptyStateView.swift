@@ -3,14 +3,14 @@ import SwiftUI
 /// The one empty-state layout every route uses: the system's, with pill actions, set above the middle where the eye lands.
 struct EmptyStateView<Actions: View>: View {
     let systemImage: String
-    let title: LocalizedStringKey
+    let title: LocalizedStringKey?
     var message: LocalizedStringKey?
     @ViewBuilder let actions: Actions
     private let hasActions: Bool
 
     init(
         systemImage: String,
-        title: LocalizedStringKey,
+        title: LocalizedStringKey?,
         message: LocalizedStringKey? = nil,
         @ViewBuilder actions: () -> Actions
     ) {
@@ -25,7 +25,9 @@ struct EmptyStateView<Actions: View>: View {
         OpticalCentre {
             ContentUnavailableView {
                 Label {
-                    Text(title)
+                    if let title {
+                        Text(title)
+                    }
                 } icon: {
                     Image(systemName: systemImage)
                         .foregroundStyle(DS.Color.secondaryText)
@@ -81,17 +83,19 @@ extension EmptyStateView where Actions == EmptyView {
     }
 }
 
-/// What a list says when its search or its filters leave nothing: one title, and a quiet way back when filters did it.
+/// What a list says when its search or its filters leave nothing: at most one title, and a quiet way back when filters did it.
 struct NoResultsView: View {
     /// The source key, so the casing rule can be asserted over it.
     static let title = "No Results"
 
     var systemImage = "magnifyingglass"
+    /// Off where the page's own header already says nothing was found.
+    var showsTitle = true
     var message: LocalizedStringKey?
     var clearFilters: (() -> Void)?
 
     var body: some View {
-        EmptyStateView(systemImage: systemImage, title: LocalizedStringKey(Self.title), message: message) {
+        EmptyStateView(systemImage: systemImage, title: showsTitle ? LocalizedStringKey(Self.title) : nil, message: message) {
             if let clearFilters {
                 Button("Clear Filters", action: clearFilters)
                     .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))

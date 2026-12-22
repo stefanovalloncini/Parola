@@ -94,6 +94,7 @@ struct SearchResultRow: View {
     private var accessory: some View {
         if hits?.hits.isEmpty != false, match?.titleMatch != true, let count = match?.matchCount, count > 0 {
             LabelChip(title: LibraryListContent.matchesLabel(count), onAccent: isSelected)
+                .padding(.trailing, titleAccessory == nil ? 0 : RowActionSlot.width + DS.Spacing.snug)
         }
     }
 }

@@ -212,6 +212,10 @@ struct EntryRow<Accessory: View, Actions: View>: View {
         typeSize.isAccessibilitySize ? nil : EntryRowMetrics.height + extraDetailHeight
     }
 
+    private var listsHits: Bool {
+        if case .hits = detail { true } else { false }
+    }
+
     private var extraDetailHeight: CGFloat {
         guard case .hits(let content) = detail else { return 0 }
         let lines = max(content.lines.count, 1) + (content.moreHits > 0 ? 1 : 0)
@@ -256,7 +260,7 @@ struct EntryRow<Accessory: View, Actions: View>: View {
     /// The row pads itself inside its hover wash, so the wash spans what the system selection spans.
     @ViewBuilder
     private var chromedRow: some View {
-        let row = HStack(spacing: DS.Spacing.regular) {
+        let row = HStack(alignment: listsHits ? .top : .center, spacing: DS.Spacing.regular) {
             EntryTile(kind: display.sourceKind, sourceAppBundleID: display.entry.sourceAppBundleID, onAccent: onAccent)
                 .help(rowHelp)
             VStack(alignment: .leading, spacing: 3) {
@@ -395,7 +399,13 @@ struct EntryRow<Accessory: View, Actions: View>: View {
 
     @ViewBuilder
     private func hitTags(_ tags: [String]) -> some View {
-        ForEach(tags, id: \.self) { LabelChip(title: $0, onAccent: onAccent) }
+        if !tags.isEmpty {
+            HStack(spacing: DS.Spacing.small) {
+                ForEach(tags, id: \.self) { LabelChip(title: $0, onAccent: onAccent) }
+            }
+            // Ends where the length above does, short of the "…" slot.
+            .padding(.trailing, titleAccessory == nil ? 0 : RowActionSlot.width + DS.Spacing.snug)
+        }
     }
 
     private var singleDetailLine: some View {
