@@ -62,6 +62,12 @@
 - Closing Chat while it is thinking and opening it again keeps the question and its answer, and renaming a speaker afterwards keeps the chat, the summary and the chapters. A page filtered by that speaker no longer goes blank.
 - The player shows Play again when a recording ends, or when a call or unplugged headphones stop it.
 - Title order, and search in Recently Deleted, go by the titles shown, and an open transcript follows a new title. The library's filter can be turned off at the largest text sizes, and Ignore This Phrase… switches a phrase back on if the list had it off.
+- Removing a word, a snippet or an export rule from its own page can no longer close the app. A snippet file imported twice doesn't make pairs that are deleted together, and an export rule for ".mp4" works as soon as it is typed.
+- Siri and Shortcuts ask for the unlock before they search, read, export or add to a transcript. Transcribe File, Start and Stop Dictation and Summarize Last Transcript could not run on iPhone and are no longer offered there.
+- A model download keeps the screen on, and one cut off half way goes on from where it stopped (on the Mac too). If it fails, the reason shows over Settings instead of staying hidden behind it.
+- Trying an English-only model no longer changes the language to English for good.
+- Turning a large iPhone to landscape or widening the iPad window keeps the open transcript, its sheets and its playback. Going back to a narrow window keeps the playback.
+- The share sheet takes a recording with a dot in its name, such as a date, and leaves nothing behind when a share fails. A file shared before the introduction is transcribed when it ends.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
