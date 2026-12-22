@@ -355,7 +355,7 @@ struct TranscriptDetailView: View {
                 let edits = try await model.library.edits(of: entryID)
                 let replaced = await model.coordinator.transcribeEntry(entryID, audio: audio, replacing: edits)
                 guard !replaced, !Self.isUntranscribed(loaded.document) else { return }
-                if let failure = model.coordinator.entryTranscriptionFailure {
+                if let failure = model.coordinator.transcriptionFailure(of: entryID) {
                     model.lastError = failure
                 } else if try await model.library.edits(of: entryID) != edits {
                     throw LibraryStore.LibraryError.staleContent(entryID)
