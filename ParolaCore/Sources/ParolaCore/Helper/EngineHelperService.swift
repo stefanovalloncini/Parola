@@ -231,13 +231,16 @@ final class LanguageModelHost: @unchecked Sendable {
     private let engine: any LocalModelEngine
     private let queue = DispatchQueue(label: "app.parola.helper.language-model", qos: .userInitiated)
     private var loaded: (owner: Int, model: String, file: URL, session: any LocalModelSession)? {
-        didSet { holding.withLock { $0 = loaded != nil } }
+        didSet {
+            let owner = loaded?.owner
+            holding.withLock { $0 = owner }
+        }
     }
-    private let holding = OSAllocatedUnfairLock(initialState: false)
+    /// The loaded model's owner, readable off the queue so a generation in progress never blocks it.
+    private let holding = OSAllocatedUnfairLock<Int?>(initialState: nil)
 
-    /// Whether a model is in memory; read off the queue, so a generation in progress never blocks it.
     var isHolding: Bool {
-        holding.withLock { $0 }
+        holding.withLock { $0 != nil }
     }
 
     init(engine: any LocalModelEngine) {
@@ -274,7 +277,9 @@ final class LanguageModelHost: @unchecked Sendable {
         }
     }
 
+    /// Returns at once for an owner that holds no model here: behind another's generation it would hold up every request after it.
     func release(_ owner: Int) async {
+        guard holding.withLock({ $0 }) == owner else { return }
         try? await onQueue {
             if self.loaded?.owner == owner { self.loaded = nil }
         }

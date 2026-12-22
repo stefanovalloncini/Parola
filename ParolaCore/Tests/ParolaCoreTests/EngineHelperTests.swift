@@ -15,6 +15,7 @@ struct EngineHelperTests {
 
         init(
             makeTranscriber: @escaping EngineHelperService.MakeTranscriber,
+            languageEngine: (any LocalModelEngine)? = nil,
             receive: @escaping @Sendable (HelperEvent) -> Void,
             ended: @escaping @Sendable () -> Void
         ) {
@@ -24,7 +25,7 @@ struct EngineHelperTests {
             self.ended = ended
             self.service = EngineHelperService(
                 makeTranscriber: makeTranscriber,
-                languageEngine: nil,
+                languageEngine: languageEngine,
                 idleExit: .seconds(600),
                 callYield: CallYield(),
                 send: { event in
@@ -56,6 +57,34 @@ struct EngineHelperTests {
             gone.withLock { $0 = true }
             let ended = ended
             queue.async { ended() }
+        }
+    }
+
+    /// A model that answers until it is told to stop, saying when it starts.
+    private struct EndlessEngine: LocalModelEngine {
+        let started: AsyncStream<Void>.Continuation
+
+        func load(_ model: LocalLanguageModel, from file: URL) throws -> any LocalModelSession {
+            Session(started: started)
+        }
+
+        final class Session: LocalModelSession {
+            let started: AsyncStream<Void>.Continuation
+
+            init(started: AsyncStream<Void>.Continuation) {
+                self.started = started
+            }
+
+            func generate(
+                _ prompt: LocalPrompt,
+                maxTokens: Int,
+                sampling: LocalLanguageModel.Sampling,
+                shouldStop: () -> Bool,
+                emit: (String) -> Void
+            ) throws {
+                started.yield()
+                while !shouldStop() { Thread.sleep(forTimeInterval: 0.001) }
+            }
         }
     }
 
@@ -160,5 +189,38 @@ struct EngineHelperTests {
         let again = try await whisper.transcribe(url: file, options: TranscriptionOptions(), handlers: Recorder().handlers)
         #expect(again.text == "Hello from the helper.")
         #expect(helpers.withLock { $0.count } == 2)
+    }
+
+    @Test("letting go of a speech model while the language model answers holds up no job behind it", .timeLimit(.minutes(1)))
+    func releaseDoesNotWaitForAnAnswer() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("model.gguf")
+        try Data("weights".utf8).write(to: file)
+        let (started, startedNow) = AsyncStream<Void>.makeStream()
+        let link = EngineHelperLink(audioFolder: folder, callYield: CallYield()) { receive, ended in
+            FakeHelper(
+                makeTranscriber: { _, _ in
+                    MockTranscriber.make(response: MockTranscriberResponse(modelName: "tiny"), clock: ContinuousClock())
+                },
+                languageEngine: EndlessEngine(started: startedNow), receive: receive, ended: ended
+            )
+        }
+        let model = LocalLanguageModel.qwen3_5_4B
+        let question = HelperWork.generate(
+            owner: link.newOwner(), model: model.id, file: file, prompt: LocalPrompt(parts: [.text("Hello")]), maxTokens: 16,
+            sampling: model.sampling
+        )
+        let answer = Task { try await link.run(question) }
+        for await _ in started { break }
+
+        let speech = link.newOwner()
+        _ = try await link.run(.loadSpeechModel(owner: speech, engine: .whisperKit, model: "tiny", models: folder))
+        link.release(speech)
+        _ = try await link.run(.loadSpeechModel(owner: link.newOwner(), engine: .parakeet, model: "tiny", models: folder))
+
+        answer.cancel()
+        await #expect(throws: CancellationError.self) { try await answer.value }
     }
 }
