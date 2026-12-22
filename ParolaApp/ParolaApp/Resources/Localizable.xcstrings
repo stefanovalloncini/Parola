@@ -64152,6 +64152,122 @@
         }
       }
     },
+    "%@ isn't downloaded. Download it in Settings › AI Services.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist nicht heruntergeladen. Unter Einstellungen › KI-Dienste herunterladen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no está descargado. Descárgalo en Ajustes › Servicios de IA."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'est pas téléchargé. Téléchargez-le dans Réglages › Services d'IA."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è scaricato. Scaricalo in Impostazioni › Servizi AI."
+          }
+        }
+      }
+    },
+    "Parola couldn't load %@. Delete it in Settings › AI Services and download it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte %@ nicht laden. Unter Einstellungen › KI-Dienste löschen und erneut herunterladen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido cargar %@. Elimínalo en Ajustes › Servicios de IA y vuelve a descargarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu charger %@. Supprimez-le dans Réglages › Services d'IA, puis téléchargez-le à nouveau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscito a caricare %@. Eliminalo in Impostazioni › Servizi AI e scaricalo di nuovo."
+          }
+        }
+      }
+    },
+    "The text is too long for the model: %lld tokens, %lld at most.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Text ist zu lang für das Modell: %lld Tokens, höchstens %lld."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El texto es demasiado largo para el modelo: %lld tokens, %lld como máximo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le texte est trop long pour le modèle : %lld jetons, %lld au maximum."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il testo è troppo lungo per il modello: %lld token, massimo %lld."
+          }
+        }
+      }
+    },
+    "The model stopped with error %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell wurde mit Fehler %@ beendet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El modelo se ha detenido con el error %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle s'est arrêté avec l'erreur %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il modello si è interrotto con l'errore %@."
+          }
+        }
+      }
+    },
     "The file is copy-protected.": {
       "extractionState": "manual",
       "localizations": {

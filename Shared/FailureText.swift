@@ -52,6 +52,7 @@ enum FailureText {
             case .transcriptionStopped: return String(localized: "Transcription stopped unexpectedly. Try again.", bundle: bundle)
             case .languageModelStopped: return String(localized: "The model stopped unexpectedly. Try again.", bundle: bundle)
             }
+        case let error as LocalModelError: return localModel(error, bundle: bundle)
         #endif
         case let error as ConversationTrackFailure:
             let cause = message(for: error.underlying, bundle: bundle)
@@ -429,6 +430,23 @@ enum FailureText {
             return String(localized: "\(providerName(id)) isn't answering at \(address).", bundle: bundle)
         }
     }
+
+    #if os(macOS)
+    private nonisolated static func localModel(_ error: LocalModelError, bundle: Bundle) -> String {
+        switch error {
+        case .notDownloaded(let model):
+            return String(localized: "\(model) isn't downloaded. Download it in Settings › AI Services.", bundle: bundle)
+        case .loadFailed(let model):
+            return String(localized: "Parola couldn't load \(model). Delete it in Settings › AI Services and download it again.", bundle: bundle)
+        case .promptTooLong(let tokens, let limit):
+            return String(localized: "The text is too long for the model: \(tokens) tokens, \(limit) at most.", bundle: bundle)
+        case .generationFailed(let code):
+            return String(localized: "The model stopped with error \(String(code)).", bundle: bundle)
+        case .notInThisBuild:
+            return error.localizedDescription
+        }
+    }
+    #endif
 
     private nonisolated static func ollama(_ error: OllamaError, bundle: Bundle) -> String {
         let name = "Ollama"
