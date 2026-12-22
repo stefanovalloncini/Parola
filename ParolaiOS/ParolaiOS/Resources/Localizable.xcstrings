@@ -22323,6 +22323,93 @@
           }
         }
       }
+    },
+    "Transcribe this recording again?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Aufnahme erneut transkribieren?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Transcribir otra vez esta grabación?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrire à nouveau cet enregistrement ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuoi trascrivere di nuovo questa registrazione?"
+          }
+        }
+      }
+    },
+    "The new text replaces this one, your edits and speaker names included. Line notes, stars, the summary and the chat stay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der neue Text ersetzt diesen, auch deine Änderungen und die Sprechernamen. Zeilennotizen, Sterne, Zusammenfassung und Chat bleiben erhalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El texto nuevo sustituye a este, incluidas tus correcciones y los nombres de los hablantes. Se conservan las notas de las líneas, las estrellas, el resumen y el chat."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le nouveau texte remplace celui-ci, y compris vos modifications et les noms des intervenants. Les notes des lignes, les étoiles, le résumé et le chat sont conservés."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il nuovo testo sostituisce questo, comprese le tue modifiche e i nomi degli speaker. Restano le note sulle righe, le stelle, il riassunto e la chat."
+          }
+        }
+      }
+    },
+    "Part of “%@” was recorded before the model was ready, so its words are missing. Transcribe Again adds them and replaces your edits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Teil von „%@“ wurde aufgenommen, bevor das Modell bereit war, deshalb fehlen dort die Wörter. „Erneut transkribieren“ ergänzt sie und ersetzt deine Änderungen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parte de “%@” se grabó antes de que el modelo estuviera listo, así que faltan sus palabras. Transcribir otra vez las añade y sustituye tus correcciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une partie de « %@ » a été enregistrée avant que le modèle soit prêt ; ses mots manquent. Transcrire à nouveau les ajoute et remplace vos modifications."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una parte di “%@” è stata registrata prima che il modello fosse pronto, quindi mancano le parole. Trascrivi di nuovo le aggiunge e sostituisce le tue modifiche."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

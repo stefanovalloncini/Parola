@@ -44,6 +44,8 @@ final class TranscriptionCoordinator {
     private(set) var transcribingEntryID: LibraryEntry.ID?
     private(set) var entryTranscriptionFailure: String?
     private var failedEntryID: LibraryEntry.ID?
+    /// The last entry run's result was dropped, since the entry was edited while it ran.
+    @ObservationIgnored private var entryChangedMeanwhile = false
     @ObservationIgnored private var captureNeedsRestart = false
     @ObservationIgnored private var pausedByInterruption = false
     @ObservationIgnored private var captureRestart: Task<Void, Never>?
@@ -101,6 +103,7 @@ final class TranscriptionCoordinator {
     }
     @ObservationIgnored var downloadGate: CellularDownloadGate?
     @ObservationIgnored var onSalvage: (@MainActor () -> Void)?
+    @ObservationIgnored var onTakeSaved: (@MainActor () -> Void)?
     /// A file's failure that another file run keeps off the banner.
     @ObservationIgnored var onFileFailure: (@MainActor (String) -> Void)?
     /// Notes written after their take was saved reached its entry, or could not.
@@ -500,8 +503,8 @@ final class TranscriptionCoordinator {
     /// Writes a transcript into an entry, keeping its title, date and audio. False when it was cancelled, refused or failed; a failure is left in `entryTranscriptionFailure`.
     func transcribeEntry(_ id: LibraryEntry.ID, audio: URL, replacing expected: EntryEdits) async -> Bool {
         guard transcribeTask == nil, !isOccupied else { return false }
-        if case .failed = phase { phase = .idle }
         entryTranscriptionFailure = nil
+        entryChangedMeanwhile = false
         transcribingEntryID = id
         filePhase = .loadingModel(name: settings.modelName)
         transcribeGeneration += 1
@@ -530,10 +533,10 @@ final class TranscriptionCoordinator {
                 try Task.checkCancellation()
                 let processed = await postProcessed(result)
                 try Task.checkCancellation()
-                let replaced = try await library.replaceTranscript(of: id, with: processed, ifStill: expected, movingNotes: true)
+                let replaced = try await library.replaceTranscript(of: id, with: processed, ifStill: expected, carryingWork: true)
+                entryChangedMeanwhile = !replaced
                 if replaced {
                     try await library.setTranscriptionDetails(modelName: processed.modelName, language: processed.language, for: id)
-                    try await library.replaceFavoritesWithTakeMarkers(in: processed.segments, for: id)
                     if let entry = try? await library.load(id).entry { onComplete?(entry) }
                 }
                 finishRun(token: generation, replaced ? .saved(entryID: id) : .cancelled)
@@ -1073,7 +1076,11 @@ final class TranscriptionCoordinator {
                     if generation == recordingGeneration { phase = ended }
                     endTake(take, outcome: fileFailure == nil ? .saved : .stopped, text: processed.text)
                     savedTakes += 1
-                    if missedWords, fileFailure == nil, !final.modelName.isEmpty, await transcribeWhole(entry) { return }
+                    onTakeSaved?()
+                    if missedWords, fileFailure == nil, !final.modelName.isEmpty {
+                        if await transcribeWhole(entry) { return }
+                        guard let kept = try? await library.load(entry.id).entry, kept.deletedAt == nil else { return }
+                    }
                     onComplete?(entry)
                 } catch {
                     endTake(take, outcome: .stopped)
@@ -1092,17 +1099,33 @@ final class TranscriptionCoordinator {
         }
     }
 
-    /// Runs the saved audio of a take whose decodes missed some of it, as soon as nothing else runs. False when the entry stays as it is.
+    /// Runs the saved audio of a take whose decodes missed some of it, as soon as nothing else runs; a star or a note added meanwhile only makes it run again. False when the entry stays as it is, which it says unless the person stopped the run or deleted the take.
     private func transcribeWhole(_ entry: LibraryEntry) async -> Bool {
+        let landed = try? await library.edits(of: entry.id)
         onSalvage?()
         while true {
             // The recording page closes when the phase is idle, so the run leaves it there for a moment.
             try? await Task.sleep(for: .seconds(1))
             await waitUntilIdle()
             guard let saved = try? await library.load(entry.id), saved.entry.deletedAt == nil, let audio = saved.document.audioURL else { return false }
+            let edits = EntryEdits(saved.document)
+            guard landed?.segments == edits.segments, landed?.speakerAssignments == edits.speakerAssignments else {
+                sayWordsAreMissing(in: saved.entry)
+                return false
+            }
             guard transcribeTask == nil, !isOccupied else { continue }
-            return await transcribeEntry(entry.id, audio: audio, replacing: EntryEdits(saved.document))
+            if await transcribeEntry(entry.id, audio: audio, replacing: edits) { return true }
+            if entryChangedMeanwhile { continue }
+            if transcriptionFailure(of: entry.id) != nil { sayWordsAreMissing(in: saved.entry) }
+            return false
         }
+    }
+
+    private func sayWordsAreMissing(in entry: LibraryEntry) {
+        let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: true)
+        let message = String(localized: "Part of “\(title)” was recorded before the model was ready, so its words are missing. Transcribe Again adds them and replaces your edits.")
+        onFileFailure?(message)
+        postTakeNotice?(message)
     }
 
     private func salvageFailedTake(from session: any StreamingTranscriber, reason: String, take: Int) {

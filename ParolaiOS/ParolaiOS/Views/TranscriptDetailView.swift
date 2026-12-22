@@ -32,6 +32,7 @@ struct TranscriptDetailView: View {
     @State private var renameText = ""
     @State private var confirmingDelete = false
     @State private var confirmingAudioDelete = false
+    @State private var confirmingTranscribeAgain = false
     @State private var ignoringPhrase: String?
     @State private var notes: NotesDraft?
     @State private var showsNotes = false
@@ -90,6 +91,12 @@ struct TranscriptDetailView: View {
                             dismiss()
                         }
                         Button("Cancel", role: .cancel) {}
+                    }
+                    .alert("Transcribe this recording again?", isPresented: $confirmingTranscribeAgain) {
+                        Button("Transcribe Again") { transcribe(loaded) }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("The new text replaces this one, your edits and speaker names included. Line notes, stars, the summary and the chat stay.")
                     }
                     .alert(AudioDeletionCopy.title(for: loaded.entry), isPresented: $confirmingAudioDelete) {
                         Button("Delete Audio", role: .destructive) { deleteAudio() }
@@ -302,7 +309,7 @@ struct TranscriptDetailView: View {
             Button { showingSpeakers = true } label: { Label("Speakers…", systemImage: "person.2") }
             Button { showingLabels = true } label: { Label("Labels…", systemImage: "tag") }
             if loaded.document.audioURL != nil, !Self.isUntranscribed(loaded.document) {
-                Button { transcribe(loaded) } label: { Label("Transcribe Again", systemImage: "waveform") }
+                Button { confirmingTranscribeAgain = true } label: { Label("Transcribe Again", systemImage: "waveform") }
                     .disabled(model.coordinator.isOccupied)
             }
             if playback.hasAudio {
