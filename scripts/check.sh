@@ -231,6 +231,12 @@ app_derived_data() {
     awk -F ' = ' '$1 ~ / BUILD_DIR$/ { sub(/\/Build\/Products$/, "", $2); print $2; exit }'
 }
 
+check_strings() {
+  local log="$LOGS/strings-$1.log"
+  python3 -I "$ROOT/scripts/check-strings.py" "$1" "$2" >"$log" 2>&1 || { say "texts without a translation:"; cat "$log"; return 1; }
+  say "$(tail -1 "$log")"
+}
+
 step_selftest() {
   local log="$LOGS/selftest.log"
   bash "$ROOT/scripts/check-test.sh" >"$log" 2>&1 || { show_problems "$log"; return 1; }
@@ -267,6 +273,7 @@ step_app() {
     show_problems "$log"
     return 1
   fi
+  check_strings mac "$(app_derived_data)" || return 1
   if [ -z "$SUITES" ]; then
     check_counts app "app" "$(swift_testing_counts "$log")"
     return
@@ -333,6 +340,7 @@ step_ios() {
     { show_problems "$log"; return 1; }
   fails_on_warnings "$log" && return 1
   say "the iPhone and iPad app and its tests build for the Simulator"
+  if [ -n "$DERIVED_DATA" ]; then check_strings ios "$DERIVED_DATA-iOSApp" || return 1; fi
   log="$LOGS/ios-tests.log"
   run_limited "$limit" "$log" xcodebuild -project "$ROOT/ParolaiOS/ParolaiOS.xcodeproj" -scheme ParolaiOS -configuration Debug \
     -destination "id=$SIMULATOR" ARCHS=arm64 \
