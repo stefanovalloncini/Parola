@@ -277,6 +277,8 @@ extension AppModel {
             ? makeOptions(task: .transcribe, model: settings.selectedModel, language: settings.selectedLanguage) : currentOptions
         let model = opts.model ?? settings.selectedModel
         batchTask = Task { @MainActor [weak self] in
+            self?.modelResidency.sessionRunBegan()
+            defer { self?.modelResidency.sessionRunEnded() }
             let events = await queue.process(
                 jobs: jobs, options: opts,
                 stillQueued: { [weak self] id in await self?.batchJobIsNextToRun(id) ?? false },
