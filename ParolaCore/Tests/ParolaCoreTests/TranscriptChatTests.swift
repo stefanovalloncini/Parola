@@ -12,6 +12,32 @@ struct TranscriptChatTests {
         )
     }
 
+    private struct CutModel: LanguageModel {
+        func respond(history: [ChatTurn]) async throws -> String { throw ReplyCutOff() }
+
+        func stream(history: [ChatTurn]) -> AsyncThrowingStream<String, Error> {
+            AsyncThrowingStream { continuation in
+                continuation.yield("Half a text")
+                continuation.finish(throwing: ReplyCutOff())
+            }
+        }
+    }
+
+    @Test("a streamed reply cut at the length limit keeps what arrived, marked as cut")
+    func cutReplyIsKept() async throws {
+        let chat = TranscriptChatSession(transcript: makeTranscript(), model: CutModel())
+        var completed: ChatMessage?
+        for try await event in chat.stream("Q") {
+            if case .completed(let reply) = event { completed = reply }
+        }
+        #expect(completed?.text == "Half a text")
+        #expect(completed?.cutOff == true)
+        let kept = await chat.history
+        #expect(kept.map(\.text) == ["Q", "Half a text"])
+        let stored = try JSONDecoder().decode([ChatMessage].self, from: JSONEncoder().encode(kept))
+        #expect(stored.map(\.cutOff) == [nil, true])
+    }
+
     @Test("a session built through a model maker asks the model it built")
     func sessionThroughMaker() async throws {
         let model = MockLanguageModel(scriptedResponses: ["From the chosen model"])

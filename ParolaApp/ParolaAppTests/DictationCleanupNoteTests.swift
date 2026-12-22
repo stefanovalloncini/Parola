@@ -84,7 +84,7 @@ struct DictationCleanupNoteTests {
         #expect(DictationCleanupFailure.serviceFailed(service: "Groq").note(bundle: italian) == "Senza pulizia: Groq ha rifiutato o non ha risposto")
         let reasons: [DictationCleanupFailure] = [
             .timedOut, .modelUnavailable, .fallbackUnavailable, .modelStopped, .serviceFailed(service: nil), .emptyReply, .snippetNotKept,
-            .unknown,
+            .replyCutOff, .unknown,
         ]
         let notes = Set(reasons.map { $0.note() })
         #expect(notes.count == reasons.count)

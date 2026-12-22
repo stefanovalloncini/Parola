@@ -63,6 +63,7 @@ enum HelperFailure: Codable, Sendable {
     case stopped
     case parola(ParolaErrorWire)
     case localModel(LocalModelError)
+    case replyCutOff
     case addedModel(AddedModelProblem)
     case other(String)
 
@@ -73,6 +74,8 @@ enum HelperFailure: Codable, Sendable {
             self = .parola(parola)
         } else if let local = error as? LocalModelError {
             self = .localModel(local)
+        } else if error is ReplyCutOff {
+            self = .replyCutOff
         } else if let added = error as? AddedModelProblem {
             self = .addedModel(added)
         } else {
@@ -86,6 +89,7 @@ enum HelperFailure: Codable, Sendable {
         case .stopped: HelperStopped()
         case .parola(let wire): wire.error
         case .localModel(let error): error
+        case .replyCutOff: ReplyCutOff()
         case .addedModel(let problem): problem
         case .other(let text): HelperErrorText(text: text)
         }

@@ -111,6 +111,7 @@ public actor TranscriptChatSession {
     }
 
     /// The question goes into history under `id` once the reply finishes, so a caller can tell it was recorded.
+    /// A reply that hit the model's length limit is kept with what arrived and marked ``ChatMessage/cutOff``.
     public nonisolated func stream(_ message: String, id: UUID = UUID()) -> AsyncThrowingStream<StreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task { [self] in
@@ -162,24 +163,30 @@ public actor TranscriptChatSession {
             let user = ChatMessage(id: id, role: .user, text: message)
             let turns = turns(for: user)
             var collected = ""
+            var cutOff: Bool?
             do {
-                for try await delta in model.stream(history: turns) {
-                    try Task.checkCancellation()
-                    collected += delta
-                    continuation.yield(.delta(delta))
+                do {
+                    for try await delta in model.stream(history: turns) {
+                        try Task.checkCancellation()
+                        collected += delta
+                        continuation.yield(.delta(delta))
+                    }
+                } catch where collected.isEmpty && turns.count > 1 && LanguageModelFactory.isContextOverflow(error) {
+                    for try await delta in model.stream(history: [ChatTurn(user)]) {
+                        try Task.checkCancellation()
+                        collected += delta
+                        continuation.yield(.delta(delta))
+                    }
                 }
-            } catch where collected.isEmpty && turns.count > 1 && LanguageModelFactory.isContextOverflow(error) {
-                for try await delta in model.stream(history: [ChatTurn(user)]) {
-                    try Task.checkCancellation()
-                    collected += delta
-                    continuation.yield(.delta(delta))
-                }
+            } catch is ReplyCutOff where !collected.allSatisfy(\.isWhitespace) {
+                cutOff = true
             }
             // A cancelled model stream can end without throwing; don't record the partial turn.
             try Task.checkCancellation()
             let assistant = ChatMessage(
                 role: .assistant,
-                text: collected.trimmingCharacters(in: .whitespacesAndNewlines)
+                text: collected.trimmingCharacters(in: .whitespacesAndNewlines),
+                cutOff: cutOff
             )
             history.append(user)
             history.append(assistant)

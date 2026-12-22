@@ -52,6 +52,8 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
     case emptyReply
     /// The reply lost, repeated or changed the mark a snippet goes in place of.
     case snippetNotKept
+    /// The reply stopped at the model's length limit.
+    case replyCutOff
     case unknown
 
     private struct Key: CodingKey {
@@ -71,6 +73,7 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
         case .serviceFailed: "serviceFailed"
         case .emptyReply: "emptyReply"
         case .snippetNotKept: "snippetNotKept"
+        case .replyCutOff: "replyCutOff"
         case .unknown: "unknown"
         }
     }
@@ -87,6 +90,7 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
         case "modelStopped": self = .modelStopped
         case "emptyReply": self = .emptyReply
         case "snippetNotKept": self = .snippetNotKept
+        case "replyCutOff": self = .replyCutOff
         case "serviceFailed":
             let payload = try? container.nestedContainer(keyedBy: Key.self, forKey: key)
             self = .serviceFailed(service: (try? payload?.decodeIfPresent(String.self, forKey: Key("service"))) ?? nil)

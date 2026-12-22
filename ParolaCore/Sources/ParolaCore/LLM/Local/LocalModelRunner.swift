@@ -8,7 +8,8 @@ public protocol LocalModelEngine: Sendable {
 
 /// One loaded model with its context, used by the runner alone.
 public protocol LocalModelSession: AnyObject {
-    /// Answers `prompt` until the model ends its turn, `maxTokens` run out or `shouldStop` says so, handing each piece of text to `emit`.
+    /// Answers `prompt` until the model ends its turn or `shouldStop` says so, handing each piece of text to `emit`.
+    /// Throws ``ReplyCutOff`` when `maxTokens` or the window run out before the model ends its turn.
     func generate(
         _ prompt: LocalPrompt,
         maxTokens: Int,
@@ -271,23 +272,11 @@ public struct LocalChatModel: LanguageModel {
     }
 
     public func respond(history: [ChatTurn]) async throws -> String {
-        let text = OSAllocatedUnfairLock(initialState: "")
-        try await run(history) { piece in text.withLock { $0 += piece } }
-        return text.withLock { $0 }
+        try await ReplyReader.whole { try await run(history, emit: $0) }
     }
 
     public func stream(history: [ChatTurn]) -> AsyncThrowingStream<String, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    try await run(history) { continuation.yield($0) }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
+        ReplyReader.stream { try await run(history, emit: $0) }
     }
 
     private func run(_ history: [ChatTurn], emit: @escaping @Sendable (String) -> Void) async throws {

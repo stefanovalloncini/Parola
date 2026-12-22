@@ -30,6 +30,7 @@ enum FailureText {
         case let error as CloudLLMError: return cloud(error, bundle: bundle)
         case let error as CloudTranscriptionError: return cloudTranscription(error, bundle: bundle)
         case let error as OllamaError: return ollama(error, bundle: bundle)
+        case is ReplyCutOff: return String(localized: "The reply was cut off because it got too long.", bundle: bundle)
         case let error as LanguageModelFactory.Failure:
             switch error {
             case .notAvailable(let text): return reason(text, bundle: bundle)

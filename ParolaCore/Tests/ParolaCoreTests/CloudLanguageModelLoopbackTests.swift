@@ -38,6 +38,30 @@ struct CloudLanguageModelLoopbackTests {
         #expect(body?["stream"] as? Bool == true)
     }
 
+    @Test("A reply is waited for longer before its first words than between them, and a server gone quiet ends it as unanswered")
+    func silenceEndsAReply() async throws {
+        let server = try await LoopbackHTTPServer { _, reply in
+            try await reply.start(status: 200, contentType: "text/event-stream")
+            try await Task.sleep(for: .milliseconds(300))
+            try await reply.chunk(#"data: {"choices":[{"delta":{"content":"Hello"}}]}"# + "\n\n")
+            await reply.waitForPeerClose()
+        }
+        let model = CloudLanguageModel(
+            openAICompatibleBaseURL: server.baseURL.appending(path: "v1"), model: "local-test", apiKey: nil,
+            silence: ReplyReader.Silence(beforeText: .seconds(50), afterText: .milliseconds(100))
+        )
+
+        var deltas: [String] = []
+        let error = await #expect(throws: CloudLLMError.self) {
+            for try await delta in model.stream(history: [ChatTurn(role: .user, text: "Hi")]) { deltas.append(delta) }
+        }
+        #expect(deltas == ["Hello"])
+        guard case .unreachable? = error else {
+            Issue.record("expected unreachable, got \(String(describing: error))")
+            return
+        }
+    }
+
     @Test("A refused key ends the stream with the server's HTTP status")
     func refusedKeySurfacesStatus() async throws {
         let server = try await LoopbackHTTPServer { _, reply in

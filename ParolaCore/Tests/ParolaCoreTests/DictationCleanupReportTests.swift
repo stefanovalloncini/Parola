@@ -53,6 +53,12 @@ struct DictationCleanupReportTests {
         #expect(result == ProcessedText(text: "Hello there", cleanupFailure: .modelUnavailable))
     }
 
+    @Test("a reply cut at the length limit is dropped whole: the text stays as spoken")
+    func cutReply() async {
+        let result = await processor { _, _ in throw ReplyCutOff() }.processReporting("hello there")
+        #expect(result == ProcessedText(text: "Hello there", cleanupFailure: .replyCutOff))
+    }
+
     @Test("a service failure keeps the name the runner gives it, and an unexplained error names no service")
     func serviceFailures() async {
         let named = await processor { _, _ in
@@ -109,7 +115,7 @@ struct DictationCleanupReportTests {
         #expect(odd == .unknown)
         let reasons: [DictationCleanupFailure] = [
             .timedOut, .modelUnavailable, .fallbackUnavailable, .modelStopped, .serviceFailed(service: "Groq"),
-            .serviceFailed(service: nil), .emptyReply, .snippetNotKept, .unknown,
+            .serviceFailed(service: nil), .emptyReply, .snippetNotKept, .replyCutOff, .unknown,
         ]
         let again = try decoder.decode([DictationCleanupFailure].self, from: JSONEncoder().encode(reasons))
         #expect(again == reasons)

@@ -10,14 +10,23 @@ struct ChatBubble: View {
             if message.role == .user {
                 userBubble
             } else {
-                ChatReplyText(text: shown.isEmpty ? nil : ChatMarkdown.attributed(shown))
+                VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                    ChatReplyText(text: shown.isEmpty ? nil : ChatMarkdown.attributed(shown))
+                    if let cutNote {
+                        Text(verbatim: cutNote)
+                            .font(DS.Font.secondary)
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .axLeaf("Chat.Label.ReplyCutOff")
+                    }
+                }
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(message.role == .user ? String(localized: "You") : String(localized: "Assistant")): \(shown.isEmpty ? String(localized: "No response") : message.text)")
+        .accessibilityLabel("\(message.role == .user ? String(localized: "You") : String(localized: "Assistant")): \(shown.isEmpty ? String(localized: "No response") : message.text)\(cutNote.map { "\n" + $0 } ?? "")")
     }
 
     private var shown: String { Self.displayText(message.text) }
+    private var cutNote: String? { message.cutOff == true ? FailureText.message(for: ReplyCutOff()) : nil }
 
     private var userBubble: some View {
         HStack(spacing: 0) {

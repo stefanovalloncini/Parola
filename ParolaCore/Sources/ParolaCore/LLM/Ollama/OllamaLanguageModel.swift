@@ -4,13 +4,6 @@ struct OllamaLanguageModel: LanguageModel {
     static let defaultEndpoint = URL(string: "http://localhost:11434")!
     static let defaultModel = "llama3"
 
-    private static let streamingSession: URLSession = {
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 60
-        config.timeoutIntervalForResource = 300
-        return URLSession(configuration: config)
-    }()
-
     static let defaultContextTokens = 8192
 
     private let model: String
@@ -30,77 +23,32 @@ struct OllamaLanguageModel: LanguageModel {
         self.endpoint = endpoint
         self.instructions = instructions
         self.contextTokens = contextTokens
-        self.session = session ?? Self.streamingSession
+        self.session = session ?? ReplyReader.defaultSession
     }
 
     func respond(history: [ChatTurn]) async throws -> String {
-        let (request, decode) = try buildRequest(history: history, streaming: false)
-        let data: Data, response: URLResponse
-        do {
-            (data, response) = try await session.data(for: request, delegate: SameHostRedirects())
-        } catch {
-            throw naming(error)
-        }
-        guard let http = response as? HTTPURLResponse else {
-            throw OllamaError.malformedResponse
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            let body = String(data: data, encoding: .utf8) ?? ""
-            throw OllamaError.requestFailed(status: http.statusCode, body: body)
-        }
-        return try decode(data)
+        try await ReplyReader.whole { try await read(history, emit: $0) }
     }
 
     func stream(history: [ChatTurn]) -> AsyncThrowingStream<String, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    let (request, _) = try buildRequest(history: history, streaming: true)
-                    let (bytes, response) = try await session.bytes(for: request, delegate: SameHostRedirects())
-                    guard let http = response as? HTTPURLResponse else {
-                        throw OllamaError.malformedResponse
-                    }
-                    guard (200..<300).contains(http.statusCode) else {
-                        var body = ""
-                        for try await line in bytes.lines {
-                            try Task.checkCancellation()
-                            body += line + "\n"
-                            if body.utf8.count > 8 * 1024 { break }
-                        }
-                        throw OllamaError.requestFailed(status: http.statusCode, body: body)
-                    }
-                    for try await line in bytes.lines {
-                        try Task.checkCancellation()
-                        switch Self.parseStreamLine(line) {
-                        case .text(let chunk):
-                            if !chunk.isEmpty { continuation.yield(chunk) }
-                        case .streamError(let message):
-                            throw OllamaError.streamError(message: message)
-                        case .ignore:
-                            break
-                        }
-                    }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: naming(error))
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
+        ReplyReader.stream { try await read(history, emit: $0) }
+    }
+
+    private func read(_ history: [ChatTurn], emit: @escaping @Sendable (String) -> Void) async throws {
+        do {
+            try await ReplyReader(session: session, parseLine: Self.parseStreamLine).read(buildRequest(history: history), emit: emit)
+        } catch ReplyReader.Failure.refused(let status, let body) {
+            throw OllamaError.requestFailed(status: status, body: body)
+        } catch ReplyReader.Failure.streamError(let message) {
+            throw OllamaError.streamError(message: message)
+        } catch ReplyReader.Failure.malformed {
+            throw OllamaError.malformedResponse
+        } catch where ServerAddress.isUnanswered(error) {
+            throw OllamaError.unreachable(address: ServerAddress.of(endpoint))
         }
     }
 
-    private func naming(_ error: any Error) -> any Error {
-        ServerAddress.isUnanswered(error) ? OllamaError.unreachable(address: ServerAddress.of(endpoint)) : error
-    }
-
-    func buildRequest(prompt: String, streaming: Bool) throws -> (URLRequest, (Data) throws -> String) {
-        try buildRequest(history: [ChatTurn(role: .user, text: prompt)], streaming: streaming)
-    }
-
-    func buildRequest(
-        history: [ChatTurn],
-        streaming: Bool
-    ) throws -> (URLRequest, (Data) throws -> String) {
+    func buildRequest(history: [ChatTurn]) throws -> URLRequest {
         var url = endpoint
         url.append(path: "api/chat")
         var request = URLRequest(url: url)
@@ -114,41 +62,26 @@ struct OllamaLanguageModel: LanguageModel {
         let body: [String: Any] = [
             "model": model,
             "messages": messages,
-            "stream": streaming,
+            "stream": true,
             "options": ["num_ctx": contextTokens],
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        return (request, { data in
-            struct Response: Decodable {
-                struct Message: Decodable { let content: String }
-                let message: Message
-            }
-            let decoded = try JSONDecoder().decode(Response.self, from: data)
-            return decoded.message.content
-        })
+        return request
     }
 
-    static func parseStreamLine(_ line: String) -> OllamaStreamLine {
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, let data = trimmed.data(using: .utf8) else { return .ignore }
+    static func parseStreamLine(_ line: String) -> ReplyPiece? {
         struct Chunk: Decodable {
             struct Message: Decodable { let content: String? }
             let message: Message?
             let done: Bool?
+            let done_reason: String?
             let error: String?
         }
-        guard let chunk = try? JSONDecoder().decode(Chunk.self, from: data) else { return .ignore }
+        guard let chunk = try? JSONDecoder().decode(Chunk.self, from: Data(line.utf8)) else { return nil }
         if let error = chunk.error { return .streamError(error) }
-        if chunk.done == true { return .ignore }
-        if let content = chunk.message?.content { return .text(content) }
-        return .ignore
+        let end: ReplyPiece.End? = chunk.done == true ? (chunk.done_reason == "length" ? .cutOff : .whole) : nil
+        return ReplyPiece(text: chunk.message?.content ?? "", end: end)
     }
-}
-
-enum OllamaStreamLine: Equatable, Sendable {
-    case text(String)
-    case streamError(String)
-    case ignore
 }
 
 public enum OllamaError: Error, LocalizedError, Sendable {

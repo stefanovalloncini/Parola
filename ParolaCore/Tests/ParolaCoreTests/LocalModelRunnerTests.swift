@@ -5,7 +5,7 @@ import Testing
 
 @Suite("Local model runner")
 struct LocalModelRunnerTests {
-    /// Answers "forever" until it is told to stop, saying when it starts, and anything else with "done".
+    /// Answers "forever" until it is told to stop, saying when it starts, "long" with a cut reply, and anything else with "done".
     private struct StandInEngine: LocalModelEngine {
         let loads: OSAllocatedUnfairLock<Int>
         let started: AsyncStream<Void>.Continuation
@@ -29,6 +29,10 @@ struct LocalModelRunnerTests {
                 shouldStop: () -> Bool,
                 emit: (String) -> Void
             ) throws {
+                if prompt.parts.contains(.text("long")) {
+                    emit("half")
+                    throw ReplyCutOff()
+                }
                 guard prompt.parts.contains(.text("forever")) else { return emit("done") }
                 started.yield()
                 while !shouldStop() {
@@ -60,5 +64,9 @@ struct LocalModelRunnerTests {
         #expect(try await model.respond(to: "hello") == "done")
         #expect(loads.withLock { $0 } == 1)
         #expect(runner.isLoaded(.qwen3_5_4B))
+
+        await #expect(throws: ReplyCutOff.self) { try await model.respond(to: "long") }
+        let crossed = try JSONDecoder().decode(HelperFailure.self, from: JSONEncoder().encode(HelperFailure(ReplyCutOff())))
+        #expect(crossed.error is ReplyCutOff)
     }
 }

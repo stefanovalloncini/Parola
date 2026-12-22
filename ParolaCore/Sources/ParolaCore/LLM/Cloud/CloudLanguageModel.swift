@@ -1,24 +1,16 @@
 import Foundation
 
-enum CloudStreamLine: Equatable, Sendable {
-    case text(String)
-    case streamError(String)
-    case ignore
-}
-
 struct CloudLanguageModel: LanguageModel {
-    private static let streamingSession: URLSession = {
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 60
-        config.timeoutIntervalForResource = 300
-        return URLSession(configuration: config)
-    }()
+    /// Reasoning counts toward it too, so it is well past the longest text a call is planned for
+    /// (``TokenBudget/cloudMaxAnswerTokens``), and within what every model Anthropic still serves accepts.
+    static let anthropicMaxTokens = 32_000
 
     private let provider: CloudLLMProviderID
     private let model: String
     private let apiKey: String
     private let instructions: String
     private let session: URLSession
+    private let silence: ReplyReader.Silence
     /// Set for a user-supplied OpenAI-compatible server; nil for the providers we ship URLs for.
     private let baseURL: URL?
 
@@ -27,13 +19,15 @@ struct CloudLanguageModel: LanguageModel {
         model: String? = nil,
         apiKey: String,
         instructions: String = LanguageModelFactory.defaultInstructions,
-        session: URLSession? = nil
+        session: URLSession? = nil,
+        silence: ReplyReader.Silence = .init()
     ) {
         self.provider = provider
         self.model = model ?? CloudLLMProviderInfo.info(for: provider)?.defaultModel ?? ""
         self.apiKey = apiKey
         self.instructions = instructions
-        self.session = session ?? Self.streamingSession
+        self.session = session ?? ReplyReader.defaultSession
+        self.silence = silence
         self.baseURL = nil
     }
 
@@ -42,13 +36,15 @@ struct CloudLanguageModel: LanguageModel {
         model: String,
         apiKey: String?,
         instructions: String = LanguageModelFactory.defaultInstructions,
-        session: URLSession? = nil
+        session: URLSession? = nil,
+        silence: ReplyReader.Silence = .init()
     ) {
         self.provider = .custom
         self.model = model
         self.apiKey = apiKey ?? ""
         self.instructions = instructions
-        self.session = session ?? Self.streamingSession
+        self.session = session ?? ReplyReader.defaultSession
+        self.silence = silence
         self.baseURL = baseURL
     }
 
@@ -60,132 +56,78 @@ struct CloudLanguageModel: LanguageModel {
     }
 
     func respond(history: [ChatTurn]) async throws -> String {
-        try TokenBudget.check(history: history, system: instructions, provider: provider)
-        let (request, decode) = try buildRequest(history: history, streaming: false)
-        let data: Data, response: URLResponse
-        do {
-            (data, response) = try await session.data(for: request, delegate: SameHostRedirects())
-        } catch {
-            throw naming(error, at: request.url)
-        }
-        guard let http = response as? HTTPURLResponse else {
-            throw CloudLLMError.malformedResponse(provider: provider)
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            ParolaLog.error(.ai, "\(provider) request failed with HTTP \(http.statusCode)")
-            let body = String(data: data, encoding: .utf8) ?? ""
-            throw CloudLLMError.requestFailed(provider: provider, status: http.statusCode, body: body)
-        }
-        return try decode(data)
+        let text = try await ReplyReader.whole { try await read(history, emit: $0) }
+        guard provider != .anthropic || !text.isEmpty else { throw CloudLLMError.malformedResponse(provider: provider) }
+        return text
     }
 
     func stream(history: [ChatTurn]) -> AsyncThrowingStream<String, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                var url: URL?
-                do {
-                    try TokenBudget.check(history: history, system: instructions, provider: provider)
-                    let (request, parseLine) = try buildStreamingRequest(history: history)
-                    url = request.url
-                    let (bytes, response) = try await session.bytes(for: request, delegate: SameHostRedirects())
-                    guard let http = response as? HTTPURLResponse else {
-                        throw CloudLLMError.malformedResponse(provider: provider)
-                    }
-                    guard (200..<300).contains(http.statusCode) else {
-                        var body = ""
-                        for try await line in bytes.lines {
-                            try Task.checkCancellation()
-                            body += line + "\n"
-                            if body.utf8.count > 8 * 1024 { break }
-                        }
-                        throw CloudLLMError.requestFailed(provider: provider, status: http.statusCode, body: body)
-                    }
-                    for try await line in bytes.lines {
-                        try Task.checkCancellation()
-                        switch parseLine(line) {
-                        case .text(let chunk):
-                            if !chunk.isEmpty { continuation.yield(chunk) }
-                        case .streamError(let message):
-                            throw CloudLLMError.streamError(provider: provider, message: message)
-                        case .ignore:
-                            break
-                        }
-                    }
-                    continuation.finish()
-                } catch {
-                    if !(error is CancellationError) {
-                        ParolaLog.error(
-                            .ai, "\(provider) stream failed", [.error: .error(error)]
-                        )
-                    }
-                    continuation.finish(throwing: naming(error, at: url))
+        ReplyReader.stream { emit in
+            do {
+                try await read(history, emit: emit)
+            } catch {
+                if !(error is CancellationError) {
+                    ParolaLog.error(.ai, "\(provider) stream failed", [.error: .error(error)])
                 }
+                throw error
             }
-            continuation.onTermination = { _ in task.cancel() }
         }
     }
 
-    private func naming(_ error: any Error, at url: URL?) -> any Error {
-        guard let url, ServerAddress.isUnanswered(error) else { return error }
-        return CloudLLMError.unreachable(provider: provider, address: ServerAddress.of(url))
-    }
-
-    func buildRequest(prompt: String) throws -> (URLRequest, (Data) throws -> String) {
-        try buildRequest(history: [ChatTurn(role: .user, text: prompt)], streaming: false)
-    }
-
-    func buildRequest(
-        history: [ChatTurn],
-        streaming: Bool
-    ) throws -> (URLRequest, (Data) throws -> String) {
-        if let baseURL {
-            return try buildOpenAICompatibleRequest(
-                url: baseURL.appending(path: "chat/completions"),
-                history: history,
-                streaming: streaming
-            )
+    private func read(_ history: [ChatTurn], emit: @escaping @Sendable (String) -> Void) async throws {
+        try TokenBudget.check(history: history, system: instructions, provider: provider)
+        let request = try buildRequest(history: history)
+        do {
+            do {
+                try await reader.read(request, emit: emit)
+            } catch ReplyReader.Failure.refused(let status, let body) where refusesStreaming(status: status, body: body) {
+                try await reader.read(buildRequest(history: history, streaming: false), emit: emit)
+            }
+        } catch {
+            throw named(error, at: request.url)
         }
-        switch provider {
-        case .openAI:
-            return try buildOpenAICompatibleRequest(
-                url: URL(string: "https://api.openai.com/v1/chat/completions")!,
-                history: history,
-                streaming: streaming
-            )
-        case .groq:
-            return try buildOpenAICompatibleRequest(
-                url: URL(string: "https://api.groq.com/openai/v1/chat/completions")!,
-                history: history,
-                streaming: streaming
-            )
-        case .cerebras:
-            return try buildOpenAICompatibleRequest(
-                url: URL(string: "https://api.cerebras.ai/v1/chat/completions")!,
-                history: history,
-                streaming: streaming
-            )
-        case .anthropic:
-            return try buildAnthropicRequest(history: history, streaming: streaming)
+    }
+
+    private var reader: ReplyReader {
+        provider == .anthropic
+            ? ReplyReader(session: session, silence: silence, parseLine: Self.parseAnthropicStreamLine)
+            : ReplyReader(session: session, silence: silence, parseLine: Self.parseOpenAIStreamLine, parseBody: Self.parseOpenAIBody)
+    }
+
+    /// OpenAI streams some models only to organizations it has verified and answers the others in one piece; a custom
+    /// server may not stream at all. https://community.openai.com/t/1338294
+    private func refusesStreaming(status: Int, body: String) -> Bool {
+        provider != .anthropic && [400, 422, 501].contains(status) && body.localizedCaseInsensitiveContains("stream")
+    }
+
+    private func named(_ error: any Error, at url: URL?) -> any Error {
+        switch error {
+        case ReplyReader.Failure.refused(let status, let body):
+            ParolaLog.error(.ai, "\(provider) request failed with HTTP \(status)")
+            return CloudLLMError.requestFailed(provider: provider, status: status, body: body)
+        case ReplyReader.Failure.streamError(let message):
+            return CloudLLMError.streamError(provider: provider, message: message)
+        case ReplyReader.Failure.malformed:
+            return CloudLLMError.malformedResponse(provider: provider)
         default:
-            throw CloudLLMError.unsupportedProvider(provider)
+            guard let url, ServerAddress.isUnanswered(error) else { return error }
+            return CloudLLMError.unreachable(provider: provider, address: ServerAddress.of(url))
         }
     }
 
-    func buildStreamingRequest(
-        history: [ChatTurn]
-    ) throws -> (URLRequest, @Sendable (String) -> CloudStreamLine) {
-        let parser: @Sendable (String) -> CloudStreamLine
-        if baseURL != nil {
-            parser = Self.parseOpenAIStreamLine
-        } else {
-            switch provider {
-            case .openAI, .groq, .cerebras: parser = Self.parseOpenAIStreamLine
-            case .anthropic: parser = Self.parseAnthropicStreamLine
-            default: throw CloudLLMError.unsupportedProvider(provider)
-            }
+    func buildRequest(history: [ChatTurn], streaming: Bool = true) throws -> URLRequest {
+        if let baseURL {
+            return try buildOpenAICompatibleRequest(url: baseURL.appending(path: "chat/completions"), history: history, streaming: streaming)
         }
-        let (request, _) = try buildRequest(history: history, streaming: true)
-        return (request, parser)
+        let address: String
+        switch provider {
+        case .openAI: address = "https://api.openai.com/v1/chat/completions"
+        case .groq: address = "https://api.groq.com/openai/v1/chat/completions"
+        case .cerebras: address = "https://api.cerebras.ai/v1/chat/completions"
+        case .anthropic: return try buildAnthropicRequest(history: history)
+        default: throw CloudLLMError.unsupportedProvider(provider)
+        }
+        return try buildOpenAICompatibleRequest(url: URL(string: address)!, history: history, streaming: streaming)
     }
 
     private func openAIMessages(history: [ChatTurn]) -> [[String: String]] {
@@ -200,11 +142,7 @@ struct CloudLanguageModel: LanguageModel {
         history.map { ["role": $0.role == .user ? "user" : "assistant", "content": $0.text] }
     }
 
-    private func buildOpenAICompatibleRequest(
-        url: URL,
-        history: [ChatTurn],
-        streaming: Bool
-    ) throws -> (URLRequest, (Data) throws -> String) {
+    private func buildOpenAICompatibleRequest(url: URL, history: [ChatTurn], streaming: Bool) throws -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -217,94 +155,102 @@ struct CloudLanguageModel: LanguageModel {
         ]
         if streaming { body["stream"] = true }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let provider = self.provider
-        return (request, { data in
-            struct Response: Decodable {
-                struct Choice: Decodable { let message: Message }
-                struct Message: Decodable { let content: String }
-                let choices: [Choice]
-            }
-            let decoded = try JSONDecoder().decode(Response.self, from: data)
-            guard let text = decoded.choices.first?.message.content else {
-                throw CloudLLMError.malformedResponse(provider: provider)
-            }
-            return text
-        })
+        return request
     }
 
-    private func buildAnthropicRequest(
-        history: [ChatTurn],
-        streaming: Bool
-    ) throws -> (URLRequest, (Data) throws -> String) {
+    private func buildAnthropicRequest(history: [ChatTurn]) throws -> URLRequest {
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
         request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-        var body: [String: Any] = [
+        let body: [String: Any] = [
             "model": model,
-            "max_tokens": 4096,
+            "max_tokens": Self.anthropicMaxTokens,
             "system": instructions,
-            "messages": anthropicMessages(history: history)
+            "messages": anthropicMessages(history: history),
+            "stream": true
         ]
-        if streaming { body["stream"] = true }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let provider = self.provider
-        return (request, { data in
-            struct Response: Decodable {
-                struct Block: Decodable { let type: String; let text: String? }
-                let content: [Block]
-            }
-            let decoded = try JSONDecoder().decode(Response.self, from: data)
-            let text = decoded.content.compactMap { $0.text }.joined()
-            guard !text.isEmpty else {
-                throw CloudLLMError.malformedResponse(provider: provider)
-            }
-            return text
-        })
+        return request
     }
 
-    static func parseOpenAIStreamLine(_ line: String) -> CloudStreamLine {
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
-        guard trimmed.hasPrefix("data:") else { return .ignore }
-        let payload = String(trimmed.dropFirst("data:".count)).trimmingCharacters(in: .whitespaces)
-        if payload == "[DONE]" || payload.isEmpty { return .ignore }
-        guard let data = payload.data(using: .utf8) else { return .ignore }
+    // MARK: - Reading replies
+
+    private struct ErrorInfo: Decodable { let message: String? }
+
+    /// What follows `data:`; nil for a line that carries none.
+    private static func payload(of line: String) -> Data? {
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("data:") else { return nil }
+        return Data(trimmed.dropFirst("data:".count).trimmingCharacters(in: .whitespaces).utf8)
+    }
+
+    private static func end(finishReason: String?) -> ReplyPiece.End? {
+        guard let finishReason, !finishReason.isEmpty else { return nil }
+        return finishReason == "length" ? .cutOff : .whole
+    }
+
+    static func parseOpenAIStreamLine(_ line: String) -> ReplyPiece? {
+        guard let payload = payload(of: line) else { return nil }
+        if payload == Data("[DONE]".utf8) { return ReplyPiece(end: .whole) }
         struct Chunk: Decodable {
             struct Choice: Decodable {
                 struct Delta: Decodable { let content: String? }
-                let delta: Delta
+                let delta: Delta?
+                let finish_reason: String?
             }
-            struct ErrorInfo: Decodable { let message: String? }
             let choices: [Choice]?
             let error: ErrorInfo?
         }
-        guard let chunk = try? JSONDecoder().decode(Chunk.self, from: data) else { return .ignore }
+        guard let chunk = try? JSONDecoder().decode(Chunk.self, from: payload) else { return .ignore }
         if let error = chunk.error { return .streamError(error.message ?? "stream error") }
-        guard let content = chunk.choices?.first?.delta.content else { return .ignore }
-        return .text(content)
+        guard let choice = chunk.choices?.first else { return .ignore }
+        return ReplyPiece(text: choice.delta?.content ?? "", end: end(finishReason: choice.finish_reason))
     }
 
-    static func parseAnthropicStreamLine(_ line: String) -> CloudStreamLine {
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
-        guard trimmed.hasPrefix("data:") else { return .ignore }
-        let payload = String(trimmed.dropFirst("data:".count)).trimmingCharacters(in: .whitespaces)
-        guard !payload.isEmpty, payload != "[DONE]" else { return .ignore }
-        guard let data = payload.data(using: .utf8) else { return .ignore }
+    /// The reply of a server that sent it in one piece; nil when it isn't one.
+    static func parseOpenAIBody(_ data: Data) -> ReplyPiece? {
+        struct Body: Decodable {
+            struct Choice: Decodable {
+                struct Message: Decodable { let content: String? }
+                let message: Message
+                let finish_reason: String?
+            }
+            let choices: [Choice]?
+            let error: ErrorInfo?
+        }
+        guard let body = try? JSONDecoder().decode(Body.self, from: data) else { return nil }
+        if let error = body.error { return .streamError(error.message ?? "stream error") }
+        guard let choice = body.choices?.first else { return nil }
+        let end = end(finishReason: choice.finish_reason) ?? .whole
+        guard choice.message.content != nil || end == .cutOff else { return nil }
+        return ReplyPiece(text: choice.message.content ?? "", end: end)
+    }
+
+    static func parseAnthropicStreamLine(_ line: String) -> ReplyPiece? {
+        guard let payload = payload(of: line) else { return nil }
         struct Event: Decodable {
-            struct Delta: Decodable { let type: String?; let text: String? }
-            struct ErrorInfo: Decodable { let message: String? }
+            struct Delta: Decodable {
+                let text: String?
+                let stop_reason: String?
+            }
             let type: String
             let delta: Delta?
             let error: ErrorInfo?
         }
-        guard let event = try? JSONDecoder().decode(Event.self, from: data) else { return .ignore }
-        if event.type == "error" {
+        guard let event = try? JSONDecoder().decode(Event.self, from: payload) else { return .ignore }
+        switch event.type {
+        case "error":
             return .streamError(event.error?.message ?? "stream error")
+        case "content_block_delta":
+            return .text(event.delta?.text ?? "")
+        case "message_delta":
+            return ["max_tokens", "model_context_window_exceeded"].contains(event.delta?.stop_reason) ? ReplyPiece(end: .cutOff) : .ignore
+        case "message_stop":
+            return ReplyPiece(end: .whole)
+        default:
+            return .ignore
         }
-        if event.type == "content_block_delta", let text = event.delta?.text {
-            return .text(text)
-        }
-        return .ignore
     }
 }
