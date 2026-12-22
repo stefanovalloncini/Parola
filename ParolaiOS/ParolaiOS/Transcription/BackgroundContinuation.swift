@@ -167,6 +167,7 @@ final class BackgroundRunController: FileRunObserving {
     @ObservationIgnored var notifier: (any RunNotifying)?
     @ObservationIgnored var conditions: @MainActor () -> DeviceConditions = BackgroundRunController.currentConditions
     @ObservationIgnored var isForeground: @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
+    @ObservationIgnored var modelIsInstalled: @MainActor () -> Bool = { true }
     @ObservationIgnored private var batch: Batch?
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
 
@@ -224,8 +225,8 @@ final class BackgroundRunController: FileRunObserving {
 
     func fileRunReady(runID: Int, duration: Double?) {
         guard let current = batch, current.currentRun == runID, !current.isSubmitted else { return }
+        if current.total == 1, let duration, duration < BackgroundRunPolicy.shortRunSeconds, modelIsInstalled() { return }
         batch?.isSubmitted = true
-        if current.total == 1, let duration, duration < BackgroundRunPolicy.shortRunSeconds { return }
         guard BackgroundRunPolicy.allowsContinuation(conditions()) else {
             foregroundOnlyNote = String(localized: "The battery is low, so this won't keep going in the background. Keep Parola open until it finishes.")
             return
