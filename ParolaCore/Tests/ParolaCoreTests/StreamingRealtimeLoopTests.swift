@@ -1364,6 +1364,93 @@ struct StreamingRealtimeLoopTests {
         }
         #expect(capture.stopped)
     }
+
+    private struct TakeRig {
+        let loop: StreamingRealtimeLoop
+        let capture = FakeCapture()
+        let recorder = EventRecorder()
+        let backlog = LiveBacklog()
+        let decoded = Awaitable<[Int]>([])
+
+        init(useVAD: Bool, decode: @escaping @Sendable (_ call: Int) throws -> [TranscriptionSegment]) {
+            var config = StreamingRealtimeLoop.Configuration()
+            config.useVAD = useVAD
+            config.outlivesFailedDecodes = true
+            loop = StreamingRealtimeLoop(
+                configuration: config,
+                dependencies: .init(
+                    requestPermission: { true },
+                    startCapture: { [capture] in capture.install($0) },
+                    stopCapture: { [capture] in capture.markStopped() },
+                    transcribe: { [decoded] samples, _, _ in
+                        decoded.update { $0.append(samples.count) }
+                        return TranscriptionResult(
+                            text: "", segments: try decode(decoded.value.count), language: "en", timings: TranscriptionTimings()
+                        )
+                    },
+                    tick: { try await Task.sleep(nanoseconds: 1_000_000) }
+                ),
+                backlog: backlog,
+                onPartial: { _ in },
+                onEnergy: { _ in },
+                onConfirmed: { [recorder] in recorder.recordBatch($0) }
+            )
+        }
+    }
+
+    @Test("a take that keeps its audio goes on past a failed decode and reads its audio again, even in the silence after it")
+    func failedDecodeIsReadAgain() async throws {
+        let rig = TakeRig(useVAD: true) { call in
+            if call == 1 { throw ScriptError() }
+            return [segment(1, 2, "kept")]
+        }
+        let runTask = LoopRun(rig.loop)
+        let installedWait = await eventually { [capture = rig.capture] in capture.installed }
+        #expect(installedWait)
+
+        rig.capture.push(seconds: 1, value: 0)
+        rig.capture.push(seconds: 1, value: 0.5)
+        await rig.decoded.wait(until: { $0.count == 1 }, "the decode that fails")
+        rig.capture.pushBuffers(count: 10, secondsEach: 0.1, value: 0)
+        await rig.decoded.wait(until: { $0.count == 2 }, "the decode after it")
+        #expect(!rig.capture.stopped)
+        #expect(rig.decoded.value.last == 3 * sampleRate)
+
+        await rig.loop.stop()
+        guard case .stopped = await runTask.outcome() else {
+            Issue.record("a failed decode ended the take")
+            return
+        }
+        #expect(rig.recorder.batches.flatMap { $0.segments.map(\.text) } == ["kept"])
+        #expect(!rig.backlog.droppedAudio)
+    }
+
+    @Test("a take whose last decode fails too says it dropped audio")
+    func failedTailIsDropped() async throws {
+        let rig = TakeRig(useVAD: false) { _ in throw ScriptError() }
+        let runTask = LoopRun(rig.loop)
+        let installedWait = await eventually { [capture = rig.capture] in capture.installed }
+        #expect(installedWait)
+        rig.capture.push(seconds: 2, value: 0.5)
+        await rig.decoded.wait(until: { !$0.isEmpty }, "the first failed decode")
+
+        await rig.loop.stop()
+        guard case .stopped = await runTask.outcome() else {
+            Issue.record("a failed decode ended the take")
+            return
+        }
+        #expect(rig.backlog.droppedAudio)
+    }
+
+    @Test("only a take that keeps its audio goes on past a failed decode", arguments: [
+        (StreamingPurpose.take, true, true), (.take, false, false), (.dictation, true, false), (.captions, false, false),
+    ])
+    func whoOutlivesFailedDecodes(purpose: StreamingPurpose, keepsAudio: Bool, outlives: Bool) {
+        let configuration = StreamingTranscriptionSession.loopConfiguration(
+            engine: .whisperKit, wantsConfirmedAudio: false, waitsForModelOnStop: false, purpose: purpose, keepsAudio: keepsAudio
+        )
+        #expect(configuration.outlivesFailedDecodes == outlives)
+    }
 }
 
 private final class EndSignal: Sendable {

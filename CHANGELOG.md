@@ -142,6 +142,7 @@
 - A watched folder's export to the Auto-Export folder, made without a library entry, no longer marks the file with the audio file's full path, which sync could carry to iCloud. A file exported before this gets one numbered copy the next time that audio file is exported.
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
 - A recording that fills the disk stops at once and says the disk is full. What was saved until then is kept.
+- One failed step in the live transcription no longer ends the recording. It goes on, and if words were missed, the recording is transcribed whole when you stop.
 - A model download whose connection drops goes on from where it stopped, also on a later try, instead of starting the file again.
 - Importing a snippet file again after editing one of its triggers no longer makes two snippets that are deleted together.
 - With "Name meetings after the calendar event" on, a recording no longer takes the title of a colleague's meeting that you only see on a shared calendar.

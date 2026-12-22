@@ -37,6 +37,8 @@ actor StreamingRealtimeLoop {
         var minNewAudioSeconds: Double = 1
         /// At the stop, this much voice heard past the printed lines is decoded again from where they end. Nil prints them as they are.
         var unwrittenVoiceSeconds: Double? = 1
+        /// The run goes on past a decode that fails and reads its audio again with the next, for a take whose file keeps what no decode wrote.
+        var outlivesFailedDecodes = false
     }
 
     typealias Transcribe = @Sendable ([Float], DecodingOptions, @escaping TranscriptionCallback) async throws -> TranscriptionResult
@@ -196,6 +198,7 @@ actor StreamingRealtimeLoop {
     /// Where the audio the decodes since then read without writing a line starts: a word cut by a decode's end, or a
     /// window too short for WhisperKit to decode, is still unwritten at the stop.
     private var unwrittenFrom: Int?
+    private var failedDecodesInARow = 0
     private var lastConfirmedEndSeconds: Float = 0
     private var unconfirmedSegments: [TranscriptionSegment] = []
     private var currentText = ""
@@ -318,10 +321,13 @@ actor StreamingRealtimeLoop {
                 stopCapture()
                 return .cancelled
             } catch {
-                ParolaLog.error(
-                    .streaming, "streaming iteration failed",
-                    [.elapsed: .duration(startedAt.duration(to: .now)), .error: .error(error)]
-                )
+                if failedDecodesInARow <= 1 {
+                    ParolaLog.error(
+                        .streaming, "streaming iteration failed",
+                        [.elapsed: .duration(startedAt.duration(to: .now)), .error: .error(error)]
+                    )
+                }
+                if config.outlivesFailedDecodes, failedDecodesInARow > 0 { continue }
                 isRunning = false
                 stopCapture()
                 guard stopRequested, flushesOnStop else { return .failed(error) }
@@ -416,7 +422,7 @@ actor StreamingRealtimeLoop {
             let newSeconds = Float(totalSamples - from) / Float(config.sampleRate)
             if newSeconds > 0.05, voiceDetectedInTail(newSeconds) {
                 lastTranscribedTotal = totalSamples
-                _ = try? await transcribeWindow(with: decoder, confirmAll: true)
+                await decodeTail(with: decoder)
             }
         }
         await printHeldLines(with: decoder)
@@ -514,7 +520,16 @@ actor StreamingRealtimeLoop {
         let tailHasVoice = tailSeconds > 0.05 && voiceDetectedInTail(tailSeconds)
         let decodedCount = tailHasVoice ? window.count : max(0, interruptedTotal - windowStartSample)
         lastTranscribedTotal = windowStartSample + decodedCount
-        _ = try? await transcribeWindow(with: decoder, samples: Array(window.prefix(decodedCount)), confirmAll: true)
+        await decodeTail(with: decoder, samples: Array(window.prefix(decodedCount)))
+    }
+
+    /// No decode follows this one, so audio it fails on is never written.
+    private func decodeTail(with decoder: Decoder, samples: [Float]? = nil) async {
+        do {
+            try await transcribeWindow(with: decoder, samples: samples, confirmAll: true)
+        } catch {
+            if config.outlivesFailedDecodes { backlog.markDropped() }
+        }
     }
 
     // Mirrors iterate()'s gate so a silent tail (VAD held it back all along) isn't
@@ -702,7 +717,8 @@ actor StreamingRealtimeLoop {
             markWaitingForSpeech()
             return try await deps.tick()
         }
-        if config.useVAD, !voiceDetected(inNext: newSeconds) {
+        // The audio a failed decode read still holds its voice, whatever came after it.
+        if config.useVAD, failedDecodesInARow == 0, !voiceDetected(inNext: newSeconds) {
             backlog.decoded(through: totalSamples)
             markWaitingForSpeech()
             return try await deps.tick()
@@ -724,8 +740,11 @@ actor StreamingRealtimeLoop {
                 let wroteNothing = unconfirmedSegments.isEmpty && confirmations == confirmationsBefore
                 unwrittenFrom = wroteNothing ? (unwrittenFrom ?? previousTotal) : nil
             }
+            failedDecodesInARow = 0
         } catch {
             if stopRequested { lastTranscribedTotal = previousTotal }
+            unwrittenFrom = unwrittenFrom ?? previousTotal
+            failedDecodesInARow += 1
             throw error
         }
     }
@@ -744,7 +763,7 @@ actor StreamingRealtimeLoop {
         let excess = window.count - Int(config.maxWindowSeconds * Double(config.sampleRate))
         guard excess > 0 else { return }
         let newStart = Double(windowStartSample + excess) / Double(config.sampleRate)
-        if unconfirmedSegments.contains(where: { Double($0.start) < newStart }) { backlog.markDropped() }
+        if failedDecodesInARow > 0 || unconfirmedSegments.contains(where: { Double($0.start) < newStart }) { backlog.markDropped() }
         window.removeFirst(excess)
         windowStartSample += excess
         lastTranscribedTotal = max(lastTranscribedTotal, windowStartSample)

@@ -234,7 +234,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             StreamingRealtimeLoop(
                 configuration: Self.loopConfiguration(
                     engine: engine, wantsConfirmedAudio: speakerLabeler != nil, waitsForModelOnStop: waitsForModelOnStop,
-                    purpose: purpose
+                    purpose: purpose, keepsAudio: persister != nil
                 ),
                 dependencies: .init(
                     requestPermission: capture.requestPermission,
@@ -280,11 +280,13 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     }
 
     static func loopConfiguration(
-        engine: EngineID, wantsConfirmedAudio: Bool, waitsForModelOnStop: Bool, purpose: StreamingPurpose = .captions
+        engine: EngineID, wantsConfirmedAudio: Bool, waitsForModelOnStop: Bool, purpose: StreamingPurpose = .captions,
+        keepsAudio: Bool = false
     ) -> StreamingRealtimeLoop.Configuration {
         var configuration = StreamingRealtimeLoop.Configuration(
             wantsConfirmedAudio: wantsConfirmedAudio, waitsForModelOnStop: waitsForModelOnStop
         )
+        configuration.outlivesFailedDecodes = purpose == .take && keepsAudio
         if engine == .parakeet {
             configuration.requiredSegmentsForConfirmation = 1
             configuration.forceConfirmAfterSeconds = 8
