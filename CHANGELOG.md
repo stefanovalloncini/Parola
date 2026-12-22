@@ -195,6 +195,7 @@
 - In the introduction, a model that didn't download is named with the reason and a Try Again button. The page used to say "You're ready." over a line of red text.
 - Scrolling a transcript in Segments no longer lights up every line that passes under the pointer: the line it stops on shows its buttons.
 - The Queue has one name. A watched folder's notice, its options, the search field and the notification at the end still called it "Batch".
+- A file dropped on the window while another is being transcribed says that it starts when that one ends. It used to wait without a word.
 
 ## 1.0.0 — 2026-12-05
 

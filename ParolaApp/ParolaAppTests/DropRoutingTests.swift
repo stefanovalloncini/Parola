@@ -40,6 +40,7 @@ struct DropRoutingTests {
 
         #expect(model.route == .transcript)
         #expect(model.deferredArrivals == [first, second])
+        #expect(model.exportNotice?.message == "Starts when the current transcription ends.")
         model.fileTranscribeTask?.cancel()
         model.fileTranscribeTask = nil
     }
