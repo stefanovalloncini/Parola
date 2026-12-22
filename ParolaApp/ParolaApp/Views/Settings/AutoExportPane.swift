@@ -52,20 +52,20 @@ struct AutoExportPane: View {
                         .axLeaf("AutoExport.Button.ChooseFolder")
                 }
                 SettingRow(
-                    "Also Export the Recording",
+                    "Also export the recording",
                     description: "Copies a recording or meeting's audio to the Auto-Export folder, as it was saved."
                 ) {
                     extraToggle($settings.autoExportRecording, leaf: "AutoExport.Toggle.Recording", hasFolder: hasFolder)
                 }
                 SettingRow(
-                    "Also Export a Parola Document",
+                    "Also export a Parola document",
                     description: "Saves each new transcript with its audio to the Auto-Export folder, as a document Parola can open."
                 ) {
                     extraToggle($settings.autoExportDocument, leaf: "AutoExport.Toggle.Document", hasFolder: hasFolder)
                 }
                 if model.features.isEnabled(.ai) {
                     SettingRow(
-                        "Also Export the AI Summary",
+                        "Also export the AI summary",
                         description: "Writes each summary to the Auto-Export folder as a Markdown file, when it is ready."
                     ) {
                         extraToggle($settings.autoExportSummary, leaf: "AutoExport.Toggle.Summary", hasFolder: hasFolder)

@@ -16791,6 +16791,35 @@
         }
       }
     },
+    "Also export the AI summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch KI-Zusammenfassung exportieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar también el resumen de IA"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter aussi le résumé IA"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esporta anche il riassunto AI"
+          }
+        }
+      }
+    },
     "Also Export the Recording": {
       "extractionState": "manual",
       "localizations": {
@@ -16820,7 +16849,36 @@
         }
       }
     },
-    "Also Export a Parola Document": {
+    "Also export the recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch Aufnahme exportieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar también la grabación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter aussi l'enregistrement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esporta anche la registrazione"
+          }
+        }
+      }
+    },
+    "Also export a Parola document": {
       "extractionState": "manual",
       "localizations": {
         "de": {
