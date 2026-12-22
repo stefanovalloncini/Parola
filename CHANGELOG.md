@@ -24,7 +24,7 @@ The changes you are most likely to notice:
 - Dictation reads the text around the cursor, so the cleanup continues your sentence and the speech model spells the names already in the field. Password fields are never read, and online cleanup services get the text only if you allow it in Settings ▸ Dictation.
 - Edit by voice: select text, hold Shift with the dictation shortcut and say what to change ("shorter", "in English"). The result replaces the selection, and History keeps the original. With nothing selected, what you ask for is written at the cursor. A separate shortcut can be set in Settings ▸ Shortcuts.
 - Apply Prompt to Selection, in the dictation menu, runs a saved prompt on the selected text in any app.
-- Snippets go in exactly as you wrote them, also when a clean-up style is on. The clean-up could rewrite a signature or an address before.
+- Snippets go in exactly as you wrote them, also when a clean-up style is on. The clean-up could rewrite a signature or an address before. A snippet's text no longer sets off another snippet.
 - A snippet can have several lines, and an Insert menu adds what is filled in as you dictate: the date, the clipboard, your name and more.
 
 ### Transcripts and dictation
