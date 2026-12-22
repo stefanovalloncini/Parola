@@ -91,6 +91,7 @@ struct LibraryListView: View {
     @State private var renameText = ""
     @State private var sharing: SharePayload?
     @State private var deletingAudio: LibraryEntry?
+    @State private var labeling: LibraryEntry?
 
     private var isSearching: Bool { model.searchScores != nil }
 
@@ -98,6 +99,7 @@ struct LibraryListView: View {
         VStack(spacing: 0) {
             if !model.libraryEntries.isEmpty {
                 filterChips
+                if let label = model.labels.filter { labelFilter(label) }
             }
             content
         }
@@ -106,6 +108,7 @@ struct LibraryListView: View {
         .onChange(of: model.searchResults) { _, _ in recompute() }
         .onChange(of: model.searchSnippets) { _, _ in recompute() }
         .onChange(of: category) { _, _ in recompute() }
+        .onChange(of: model.labels.filter) { _, _ in recompute() }
         .onChange(of: sort) { _, _ in recompute() }
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Title", text: $renameText)
@@ -128,6 +131,10 @@ struct LibraryListView: View {
         } message: { _ in
             Text(AudioDeletionCopy.message)
         }
+        .sheet(item: $labeling) { entry in
+            LabelsSheet(entry: entry)
+                .presentationDetents([.medium, .large])
+        }
         .sheet(item: $sharing) { payload in
             ActivityView(items: [payload.activityItem])
                 .presentationDetents([.medium, .large])
@@ -137,7 +144,10 @@ struct LibraryListView: View {
     private func recompute() {
         let searching = model.searchResults != nil
         let base = model.searchResults ?? model.libraryEntries
-        let filtered = category.map { c in base.filter { $0.category == c } } ?? base
+        let ofCategory = category.map { c in base.filter { $0.category == c } } ?? base
+        let filtered = model.labels.filter.map { label in
+            ofCategory.filter { LibraryLabel.contains(label, in: $0.labels) }
+        } ?? ofCategory
         let ordered = searching ? filtered : sort.sorted(filtered)
         cache.prune(keeping: ordered.map(\.id))
         let headers = LibraryDateGroups.Headers(sortOrder: sort.shared, groupsByDate: !searching)
@@ -158,6 +168,17 @@ struct LibraryListView: View {
         if groups.isEmpty {
             if isSearching {
                 ContentUnavailableView.search
+            } else if let label = model.labels.filter {
+                ContentUnavailableView {
+                    Label { Text(verbatim: label) } icon: { Image(systemName: "tag") }
+                } description: {
+                    Text("Nothing here has this label.")
+                } actions: {
+                    Button("Show All") {
+                        model.labels.filter = nil
+                        category = nil
+                    }
+                }
             } else if let category {
                 ContentUnavailableView(
                     Self.emptyTitle(for: category),
@@ -215,6 +236,27 @@ struct LibraryListView: View {
         .padding(.vertical, DS.Spacing.snug)
     }
 
+    private func labelFilter(_ name: String) -> some View {
+        Button { model.labels.filter = nil } label: {
+            HStack(spacing: DS.Spacing.snug) {
+                LabelDot(tint: model.labels.tint(of: name))
+                Text(verbatim: name)
+                    .multilineTextAlignment(.leading)
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .font(.subheadline.weight(.medium))
+            .frame(minHeight: DS.Layout.chipTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, DS.Layout.screenMargin)
+        .accessibilityLabel(Text("Labels: \(name)"))
+        .accessibilityHint(Text("Shows all transcripts"))
+    }
+
     private static func label(for category: EntryCategory) -> LocalizedStringResource {
         switch category {
         case .transcription: "Transcriptions"
@@ -260,6 +302,7 @@ struct LibraryListView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
+                if !display.labels.isEmpty { LabelNames(names: display.labels) }
                 if isSearching, let snippet = display.excerpt {
                     Text(FindHighlight.attributed(snippet, query: model.currentQuery, current: true))
                         .font(.subheadline)
@@ -338,6 +381,7 @@ struct LibraryListView: View {
             renameText = entry.title
             renaming = entry
         } label: { Label("Rename…", systemImage: "pencil") }
+        Button { labeling = entry } label: { Label("Labels…", systemImage: "tag") }
         Menu {
             ForEach(EntryCategory.allCases.filter { $0 != entry.category }, id: \.self) { target in
                 Button(String(localized: Self.label(for: target))) { model.setCategory(target, for: entry.id) }

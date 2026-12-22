@@ -15,6 +15,7 @@ struct TranscriptDetailView: View {
     @State private var loadError: String?
     @State private var showingChat: Bool = false
     @State private var showingSpeakers: Bool = false
+    @State private var showingLabels = false
     @State private var isFinding = false
     @State private var query: String = ""
     @State private var find = TranscriptFindState()
@@ -73,6 +74,11 @@ struct TranscriptDetailView: View {
                         }
                         .environment(model)
                         .presentationDetents([.medium, .large])
+                    }
+                    .sheet(isPresented: $showingLabels) {
+                        LabelsSheet(entry: loaded.entry)
+                            .environment(model)
+                            .presentationDetents([.medium, .large])
                     }
                     .alert("Rename", isPresented: $renaming) {
                         TextField("Title", text: $renameText)
@@ -153,6 +159,8 @@ struct TranscriptDetailView: View {
         let header = TranscriptHeader(
             entry: loaded.entry,
             title: title,
+            labels: (listedEntry ?? loaded.entry).labels,
+            onLabels: { showingLabels = true },
             transcript: loaded.document.transcript,
             speakerCount: speakers.count,
             speakers: speakers,
@@ -286,6 +294,7 @@ struct TranscriptDetailView: View {
                 writeRequest += 1
             } label: { Label("Add Note", systemImage: "note.text.badge.plus") }
             Button { showingSpeakers = true } label: { Label("Speakers…", systemImage: "person.2") }
+            Button { showingLabels = true } label: { Label("Labels…", systemImage: "tag") }
             if InflightRecovery.isRecoveredTitle(loaded.entry.title), loaded.document.audioURL != nil, !Self.isUntranscribed(loaded.document) {
                 Button { transcribe(loaded) } label: { Label("Transcribe Again", systemImage: "waveform") }
                     .disabled(model.coordinator.isOccupied)
@@ -459,6 +468,8 @@ struct TranscriptDetailView: View {
 private struct TranscriptHeader: View {
     let entry: LibraryEntry
     let title: String
+    let labels: [String]
+    let onLabels: () -> Void
     let transcript: Transcript
     let speakerCount: Int
     let speakers: [String]
@@ -478,6 +489,14 @@ private struct TranscriptHeader: View {
                 Text(meta)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+            }
+            if !labels.isEmpty {
+                Button(action: onLabels) {
+                    LabelNames(names: labels)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             if let deleted = entry.audioDeletedAt {
                 Label(AppModel.audioDeletedNote(on: deleted), systemImage: "speaker.slash")

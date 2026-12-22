@@ -10,6 +10,7 @@ final class AppModel {
     @ObservationIgnored let exportsURL: URL
     let settings: UserSettings
     @ObservationIgnored let coordinator: TranscriptionCoordinator
+    let labels: LibraryLabels
     let playback = PlaybackController()
     let dictation = DictationSession()
     @ObservationIgnored let recordingActivity = RecordingActivityOwner()
@@ -111,6 +112,7 @@ final class AppModel {
         crashReports = CrashReportStore(directory: crashReportsDirectory)
         let store = LibraryStore(libraryURL: libraryURL, mirrorsToSpotlight: !LibraryStore.isTestProcess)
         self.library = store
+        labels = LibraryLabels(library: store)
         let userSettings = UserSettings(defaults: defaults)
         self.settings = userSettings
         let coordinator = TranscriptionCoordinator(library: store, settings: userSettings)
@@ -127,6 +129,7 @@ final class AppModel {
         coordinator.runObserver = backgroundRuns
         coordinator.onSalvage = { [weak self] in self?.refreshLibrary() }
         coordinator.onNotesSaved = { [weak self] in self?.entryEditEnded($0) }
+        labels.saved = { [weak self] in self?.entryEditEnded($0) }
         coordinator.endLiveCaptions = { [weak self] in
             await self?.dictation.endAndWait()
             await self?.endLiveCaptions()

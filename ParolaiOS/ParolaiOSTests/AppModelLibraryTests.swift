@@ -50,6 +50,22 @@ struct AppModelLibraryTests {
         #expect(!AppModel.offersShare(blank))
     }
 
+    @Test("The label filter goes with the last transcript that has the label", .timeLimit(.minutes(1)))
+    func labelFilterClears() async throws {
+        let (model, _) = try makeModel()
+        let entry = try await model.library.add(transcript: transcript("hello"), audioSource: nil)
+        _ = try await model.library.add(transcript: transcript("other"), audioSource: nil)
+        try await model.library.setLabels(["Work"], for: entry.id)
+        model.refreshLibrary()
+        try await pollUntil { model.labels.known == ["Work"] }
+        model.labels.filter = "Work"
+
+        model.deleteEntry(entry.id)
+        try await pollUntil { model.libraryEntries.count == 1 }
+
+        #expect(model.labels.filter == nil)
+    }
+
     @Test("Open Last Transcript answers from the app's own store and leaves it pending for RootView")
     func openLatestUsesTheAppStore() async throws {
         defer {

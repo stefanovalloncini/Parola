@@ -191,6 +191,17 @@ struct RootView: View {
                 }
             }
             .pickerStyle(.inline)
+            if !model.labels.known.isEmpty {
+                Picker(selection: Bindable(model.labels).filter) {
+                    Text("All Labels").tag(String?.none)
+                    ForEach(model.labels.known, id: \.self) { name in
+                        TintMenuLabel(title: Text(verbatim: name), tint: model.labels.tint(of: name)).tag(String?.some(name))
+                    }
+                } label: {
+                    Label("Labels", systemImage: "tag")
+                }
+                .pickerStyle(.menu)
+            }
             Divider()
             Button { showingTrash = true } label: {
                 Label("Recently Deleted", systemImage: "trash")

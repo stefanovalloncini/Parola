@@ -25,6 +25,37 @@ public struct LibraryLabel: Codable, Sendable, Hashable {
             return trimmed
         }
     }
+
+    public static func contains(_ name: String, in labels: [String]) -> Bool {
+        guard !labels.isEmpty else { return false }
+        let key = normalizedName(name)
+        return labels.contains { normalizedName($0) == key }
+    }
+
+    /// The labels without this one in any spelling, or with it at the end when it wasn't among them.
+    public static func toggling(_ name: String, in labels: [String]) -> [String] {
+        guard contains(name, in: labels) else { return distinct(labels + [name]) }
+        let key = normalizedName(name)
+        return labels.filter { normalizedName($0) != key }
+    }
+
+    /// Every label these lists carry, once each in its most used spelling, in reading order.
+    public static func known(in lists: some Sequence<[String]>) -> [String] {
+        var spellings: [String: [String: Int]] = [:]
+        for name in lists.joined() { spellings[normalizedName(name), default: [:]][name, default: 0] += 1 }
+        return spellings.values
+            .compactMap { uses in uses.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key }
+            .sorted { lhs, rhs in
+                let order = lhs.localizedStandardCompare(rhs)
+                return order == .orderedSame ? lhs < rhs : order == .orderedAscending
+            }
+    }
+
+    /// The colour a label takes as it joins the library: the one it had before if no other has it now, else the first of `palette` still free.
+    public static func newColor(had: String?, used: Set<String>, palette: [String]) -> String? {
+        if let had, !used.contains(had) { return had }
+        return palette.first { !used.contains($0) }
+    }
 }
 
 /// Keeps the library's label colours in `<library>/.folders/labels.json`, beside the folder list. The app owns it and

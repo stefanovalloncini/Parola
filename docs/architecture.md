@@ -95,7 +95,7 @@ Inside `ParolaApp/ParolaApp/`:
 - `ParolaiOSWidgets`, the widgets, the Control Center controls and the recording Live Activity.
 - `ParolaiOSTests`, unit tests hosted inside the app, and `ParolaiOSUITests`, UI tests in a scheme of their own that run against a made-up library.
 
-`ParolaiOS/ParolaiOS/` follows the Mac app's layout on a smaller scale: `AppModel.swift` and its `AppModel+*.swift` extensions, `Views/`, `Settings/`, `Transcription/` (recording, file runs, background continuation, crash-safe takes), `Notes/` (`NotesDraft`, the notes of a running take and then of its entry), `Playback/` and `Onboarding/`.
+`ParolaiOS/ParolaiOS/` follows the Mac app's layout on a smaller scale: `AppModel.swift` and its `AppModel+*.swift` extensions, `Views/`, `Settings/`, `Transcription/` (recording, file runs, background continuation, crash-safe takes), `Notes/` (`NotesDraft`, the notes of a running take and then of its entry), `Library/` (`LibraryLabels`), `Playback/` and `Onboarding/`.
 
 `SharediOS/` holds the code the app shares with its extensions. They pass data through the App Group `group.app.parola.shared`:
 

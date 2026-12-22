@@ -75,6 +75,7 @@ extension AppModel {
             guard !Task.isCancelled else { return }
             self.libraryEntries = active
             self.deletedEntries = deleted
+            self.labels.libraryChanged(active: active, deleted: deleted)
             self.libraryRevision &+= 1
             self.widgets.libraryLoaded()
         }
@@ -89,7 +90,7 @@ extension AppModel {
         }
     }
 
-    /// An edit to an entry's notes is in the library, or could not be saved.
+    /// An edit to an entry's notes or labels is in the library, or could not be saved.
     func entryEditEnded(_ failure: (any Error)?) {
         if let failure { lastError = FailureText.message(for: failure) }
         refreshLibrary()
