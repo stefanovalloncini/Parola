@@ -14,6 +14,7 @@ public enum FixedFailureText {
     public static let audioPartlyUndecodable = "macOS can't decode part of its audio. Install ffmpeg with Homebrew (brew install ffmpeg) and try again."
     public static let audioUndecodable = "macOS can't decode part of its audio, and ffmpeg couldn't either."
     public static let audioCopyNotWritten = "Parola couldn't write a working copy of the audio to your disk. Free up some space and try again."
+    public static let modelFolderNotAllowed = "macOS didn't let Parola open the models folder"
     public static let noAudioToReplace = "This entry has no audio to replace."
     public static let historyMustEndWithUserTurn = "History must end with a user turn."
     public static let engineModelNotLoaded = "model not loaded"

@@ -135,7 +135,7 @@ actor EngineHelperService {
         do {
             outcome = .finished(job: job, try await perform(job, work))
         } catch {
-            outcome = .failed(job: job, HelperFailure(error))
+            outcome = .failed(job: job, HelperFailure(await loadFailure(error, of: work)))
         }
         if !send(outcome) {
             _ = send(.failed(job: job, .stopped))
@@ -168,6 +168,26 @@ actor EngineHelperService {
             ) { piece in _ = send(.progress(job: job, .text(piece))) }
             return nil
         }
+    }
+
+    /// A model macOS keeps this process from opening fails as damaged files do, but downloading it again wouldn't help.
+    private func loadFailure(_ error: any Error, of work: HelperWork) async -> any Error {
+        let model: String
+        let file: URL
+        switch (work, error) {
+        case (.loadSpeechModel(_, _, let name, let models), ParolaError.modelLoadFailed),
+             (.transcribe(_, _, let name, let models, _, _), ParolaError.modelLoadFailed):
+            guard let store = stores[models] else { return error }
+            (model, file) = (name, store.installedURL(for: name))
+        case (.loadLanguageModel(_, _, let path), LocalModelError.loadFailed(let name)),
+             (.generate(_, _, let path, _, _, _), LocalModelError.loadFailed(let name)):
+            (model, file) = (name, path)
+        default:
+            return error
+        }
+        let opened = await BoundedFileRead.run(deadline: FolderPermission.lookDeadline) { FolderPermission.system.openError(file) }
+        guard case .done(EPERM) = opened else { return error }
+        return ParolaError.modelLoadFailed(model, underlying: FixedFailureText.modelFolderNotAllowed)
     }
 
     private func transcriber(_ owner: Int, _ engine: EngineID, _ models: URL) async throws -> any Transcriber {

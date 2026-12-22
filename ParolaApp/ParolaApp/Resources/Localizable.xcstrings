@@ -64297,6 +64297,35 @@
         }
       }
     },
+    "macOS didn't let Parola open %@ in your models folder. Allow the folder in System Settings → Privacy & Security → Files & Folders, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS hat Parola %@ im Modellordner nicht öffnen lassen. Den Ordner unter Systemeinstellungen → Datenschutz & Sicherheit → Dateien & Ordner erlauben, dann erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS no ha dejado que Parola abra %@ en tu carpeta de modelos. Permite la carpeta en Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas, y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS n'a pas laissé Parola ouvrir %@ dans votre dossier des modèles. Autorisez le dossier dans Réglages Système → Confidentialité et sécurité → Fichiers et dossiers, puis réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS non ha permesso a Parola di aprire %@ nella cartella dei modelli. Consenti la cartella in Impostazioni di Sistema → Privacy e sicurezza → File e cartelle, poi riprova."
+          }
+        }
+      }
+    },
     "The file is copy-protected.": {
       "extractionState": "manual",
       "localizations": {

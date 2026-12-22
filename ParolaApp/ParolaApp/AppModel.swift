@@ -2978,9 +2978,10 @@ final class AppModel {
         }
     }
 
-    /// An added model is never fetched, so its failure offers no download.
+    /// An added model is never fetched, and one macOS kept Parola from opening is whole, so neither failure offers a download.
     nonisolated static func modelThatFailedToLoad(_ error: any Error) -> String? {
-        if case ParolaError.modelLoadFailed(let name, _) = error, !isAddedModel(name) { return name }
+        if case ParolaError.modelLoadFailed(let name, let underlying) = error, underlying != FixedFailureText.modelFolderNotAllowed,
+           !isAddedModel(name) { return name }
         return nil
     }
 

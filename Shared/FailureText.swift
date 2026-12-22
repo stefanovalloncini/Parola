@@ -204,6 +204,10 @@ enum FailureText {
             return String(localized: "Parola couldn't find \(url.lastPathComponent).", bundle: bundle)
         case .transcriptionFailed(let text), .engineLoadFailed(let text):
             return String(localized: "Transcription failed: \(reason(text, bundle: bundle))", bundle: bundle)
+        #if os(macOS)
+        case .modelLoadFailed(let name, FixedFailureText.modelFolderNotAllowed):
+            return String(localized: "macOS didn't let Parola open \(modelDisplayName(name)) in your models folder. Allow the folder in System Settings → Privacy & Security → Files & Folders, then try again.", bundle: bundle)
+        #endif
         case .modelLoadFailed(let name, _):
             return String(localized: "Parola couldn't load \(modelDisplayName(name)). Its files may be damaged, so download it again.", bundle: bundle)
         case .unreadableFile(_, FixedFailureText.fileHasNoAudioTrack):
