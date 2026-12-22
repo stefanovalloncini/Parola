@@ -306,7 +306,8 @@ Voices: Alba (voice-acted by Alba MacKenna, CC BY 4.0), Michael (VCTK
 corpus, CSTR, University of Edinburgh, CC BY 4.0), Giovanni and Lola
 (Mozilla Common Voice, CC0), Estelle (Kyutai, CC0), Jürgen and Rafael
 (voice prompts supplied with Pocket TTS by Kyutai).
-Parola's preview clips for these voices are computer-generated with them.
+Parola's preview clips for these voices are computer-generated with them;
+Jürgen and Rafael have no clip.
 The introduction's demo clips are read by two of these voices: Alba in
 English, voice-acted by Alba MacKenna (CC BY 4.0,
 https://huggingface.co/kyutai/tts-voices), and Giovanni in Italian.

@@ -23,6 +23,9 @@ public enum VoicePreviews {
         "pt": "É assim que vou ler a sua transcrição.",
     ]
 
+    /// Pocket TTS names no licence for the recordings behind these voices, so the app ships no clip of them.
+    public static let voicesWithoutClip: Set<String> = ["juergen", "rafael"]
+
     public static func fileName(engine: SpeechEngineKind, voice: String, language: String) -> String {
         "\(engine.rawValue)-\(voice)-\(language).m4a"
     }
@@ -31,7 +34,7 @@ public enum VoicePreviews {
     public static func clipNames(for pack: VoicePack) -> [String] {
         languages.flatMap { language in
             (pack.voicesByLanguage[language] ?? []).compactMap { option -> String? in
-                guard case .neural(_, let voice) = option.id.kind else { return nil }
+                guard case .neural(_, let voice) = option.id.kind, !voicesWithoutClip.contains(voice) else { return nil }
                 return fileName(engine: pack.engine, voice: voice, language: language)
             }
         }

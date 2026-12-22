@@ -196,18 +196,25 @@ struct VoiceReadinessTests {
         #expect(clip.url.lastPathComponent == "supertonic-M1-en.m4a")
     }
 
-    @Test("every Pocket voice has a clip in its own language, and none in English for another language's voice")
+    @Test("a Pocket voice has a clip only in its own language, and none when its recording has no stated licence")
     func pocketClips() throws {
         var total = 0
+        var unlicensed = 0
         for pack in VoiceCatalog.pocketPacks {
             for (language, options) in pack.voicesByLanguage {
                 for option in options {
+                    if case .neural(_, let voice) = option.id.kind, VoicePreviews.voicesWithoutClip.contains(voice) {
+                        #expect(VoicePreviews.clip(for: option.id, language: language) == nil)
+                        unlicensed += 1
+                        continue
+                    }
                     let clip = try #require(VoicePreviews.clip(for: option.id, language: language), Comment(rawValue: option.id.rawValue))
                     #expect(clip.language == language && !clip.isEnglishFallback)
                     total += (try FileManager.default.attributesOfItem(atPath: clip.url.path)[.size] as? Int) ?? 0
                 }
             }
         }
+        #expect(unlicensed == 2)
         #expect(total > 0 && total <= 1_000_000)
         let giovanni = try #require(VoiceID.neural(pack: "pocket-tts-italian", voice: "giovanni"))
         #expect(VoicePreviews.clip(for: giovanni, language: "ko") == nil)
