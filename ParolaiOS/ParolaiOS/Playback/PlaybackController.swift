@@ -14,6 +14,8 @@ final class PlaybackController {
     private(set) var currentWordID: WordTiming.ID?
     private(set) var rate: Float = 1
 
+    /// Whose page loaded the player last: a page that is gone can still have work landing.
+    @ObservationIgnored private(set) var entryID: LibraryEntry.ID?
     @ObservationIgnored private var player: AVPlayer?
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var durationTask: Task<Void, Never>?
@@ -39,8 +41,9 @@ final class PlaybackController {
         tearDown()
     }
 
-    func load(audioURL: URL?, transcript: Transcript) {
+    func load(audioURL: URL?, transcript: Transcript, of entryID: LibraryEntry.ID? = nil) {
         tearDown()
+        self.entryID = entryID
         unindexedSegments = transcript.segments
         indexTask = Task { [weak self] in
             let built = await Task.detached(priority: .userInitiated) { TranscriptIndex(transcript: transcript) }.value

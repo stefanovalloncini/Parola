@@ -143,6 +143,7 @@ struct RootView: View {
             libraryColumn
                 .navigationDestination(item: $selectedEntry) { id in
                     TranscriptDetailView(entryID: id)
+                        .id(id)
                         .zoomTransition(sourceID: id, in: zoomNamespace, enabled: !reduceMotion)
                 }
         }
@@ -154,6 +155,7 @@ struct RootView: View {
         } detail: {
             if let id = selectedEntry {
                 TranscriptDetailView(entryID: id)
+                    .id(id)
             } else {
                 ContentUnavailableView(
                     "root.picktranscript",

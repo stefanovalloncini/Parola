@@ -134,6 +134,7 @@ struct TranscriptDetailView: View {
         .task(id: entryID) {
             do {
                 let result = try await model.library.load(entryID)
+                guard !Task.isCancelled else { return }
                 model.markOpened(entryID)
                 favorites = Set(result.entry.manifest.favoriteSegments)
                 openNotes(of: result)
@@ -141,13 +142,19 @@ struct TranscriptDetailView: View {
                 recomputeFiltered()
                 playback.load(
                     audioURL: result.document.audioURL,
-                    transcript: result.document.transcript
+                    transcript: result.document.transcript,
+                    of: entryID
                 )
             } catch {
                 loadError = FailureText.message(for: error)
             }
         }
+        .onChange(of: model.coordinator.transcribingEntryID) { previous, current in
+            guard previous == entryID, current != entryID else { return }
+            Task { await reload() }
+        }
         .onDisappear {
+            guard playback.entryID == entryID else { return }
             playback.pause()
             playback.cancelIndexing()
         }
@@ -345,14 +352,9 @@ struct TranscriptDetailView: View {
     private func transcribe(_ loaded: LoadedEntry) {
         guard let audio = loaded.document.audioURL else { return }
         Task {
-            let replaced = await model.coordinator.transcribeEntry(
+            _ = await model.coordinator.transcribeEntry(
                 loaded.entry.id, audio: audio, replacing: EntryEdits(loaded.document)
             )
-            guard replaced, self.loaded?.entry.id == loaded.entry.id,
-                  let reloaded = try? await model.library.load(loaded.entry.id) else { return }
-            install(reloaded)
-            recomputeFiltered()
-            playback.load(audioURL: reloaded.document.audioURL, transcript: reloaded.document.transcript)
         }
     }
 
@@ -371,10 +373,13 @@ struct TranscriptDetailView: View {
     }
 
     private func reload() async {
-        guard let reloaded = try? await model.library.load(entryID), reloaded.entry.id == loaded?.entry.id else { return }
+        guard let reloaded = try? await model.library.load(entryID), let before = loaded?.document else { return }
         install(reloaded)
         recomputeFiltered()
-        playback.load(audioURL: reloaded.document.audioURL, transcript: reloaded.document.transcript)
+        let after = reloaded.document
+        guard playback.entryID == entryID,
+              after.audioURL != before.audioURL || after.transcript.segments != before.transcript.segments else { return }
+        playback.load(audioURL: after.audioURL, transcript: after.transcript, of: entryID)
     }
 
     private func rename(to name: String) {
