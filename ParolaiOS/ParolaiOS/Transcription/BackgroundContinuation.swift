@@ -105,6 +105,23 @@ final class ContinuedProcessingSubmitter: ContinuedProcessing {
     }
 }
 
+/// Keeps the app running for the half minute or so iOS allows after it leaves the screen, until `end`.
+@MainActor
+final class BackgroundTime {
+    private var task = UIBackgroundTaskIdentifier.invalid
+
+    init(named name: String) {
+        // iOS kills an app that lets the time run out without ending it, so the handler holds on to this.
+        task = UIApplication.shared.beginBackgroundTask(withName: name) { self.end() }
+    }
+
+    func end() {
+        guard task != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(task)
+        task = .invalid
+    }
+}
+
 struct RunNotification: Equatable {
     var title: String
     var body: String

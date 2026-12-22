@@ -60,6 +60,8 @@ final class TranscriptionCoordinator {
     @ObservationIgnored private var takeFileFailure: String?
     /// How long the take ran, from the moment its capture ended.
     @ObservationIgnored private var endedSeconds: Double?
+    /// The time iOS gives to save a stopped take once the microphone no longer keeps the app running.
+    @ObservationIgnored private var savingTime: [Int: BackgroundTime] = [:]
     @ObservationIgnored private var activityTake: Int?
     @ObservationIgnored private var activityStage = RecordingActivityPlan.Stage.starting
     @ObservationIgnored private var lastActivityElapsed = 0.0
@@ -744,6 +746,7 @@ final class TranscriptionCoordinator {
         let waiting = textWaiters.filter { $0.take == take }
         textWaiters.removeAll { $0.take == take }
         for waiter in waiting { waiter.continuation.resume(returning: text) }
+        savingTime.removeValue(forKey: take)?.end()
         guard activityTake == take else { return }
         activityTake = nil
         activityLevelTask?.cancel()
@@ -925,8 +928,10 @@ final class TranscriptionCoordinator {
 
     func stopRecording() {
         guard let session = streamingSession else { return }
+        savingTime[recordingGeneration] = BackgroundTime(named: "Save the recording")
         checkpointTask?.cancel()
         checkpointTask = nil
+        if !liveSegments.isEmpty || !takeMarkers.isEmpty { takeCheckpoint?.save(segments: liveSegments, markers: takeMarkers) }
         streamingSession = nil
         finishingSession = session
         let wasPaused = isPaused
