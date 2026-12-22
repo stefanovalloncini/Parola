@@ -38,7 +38,7 @@ enum KeepPreviousLoss: CaseIterable, Sendable {
         case .actionItems: String(localized: "action items")
         case .chat: String(localized: "chat")
         case .translation: String(localized: "translation")
-        case .notes: String(localized: "notes")
+        case .notes: String(localized: "segment notes")
         case .favorites: String(localized: "favorites")
         case .speakerNames: String(localized: "speaker names")
         }

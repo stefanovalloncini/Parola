@@ -146,31 +146,31 @@
         }
       }
     },
-    "notes": {
+    "segment notes": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notizen"
+            "value": "Segmentnotizen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "notas"
+            "value": "notas de segmentos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "notes"
+            "value": "notes de segments"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "note"
+            "value": "note dei segmenti"
           }
         }
       }
