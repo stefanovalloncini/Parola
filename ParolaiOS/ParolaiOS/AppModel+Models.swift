@@ -47,9 +47,11 @@ extension AppModel {
                 return
             }
             do {
-                _ = try await ModelStore.shared.download(variant: name, progress: { fraction in
-                    Task { @MainActor in self.modelDownloads[name] = fraction }
-                })
+                _ = try await ScreenAwake.during {
+                    try await ModelStore.shared.download(variant: name, progress: { fraction in
+                        Task { @MainActor in self.modelDownloads[name] = fraction }
+                    })
+                }
             } catch {
                 if !Task.isCancelled { self.lastError = FailureText.message(for: error) }
             }

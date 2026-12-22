@@ -23,7 +23,9 @@ final class FirstRunDownload {
     @ObservationIgnored private var transfer: Task<Void, any Error>?
 
     init(
-        fetch: @escaping Fetch = { id, progress in _ = try await ModelStore.shared.download(variant: id, progress: progress) },
+        fetch: @escaping Fetch = { id, progress in
+            _ = try await ScreenAwake.during { try await ModelStore.shared.download(variant: id, progress: progress) }
+        },
         isInstalled: @escaping (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     ) {
         self.fetch = fetch
