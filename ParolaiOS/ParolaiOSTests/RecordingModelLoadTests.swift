@@ -230,6 +230,31 @@ struct RecordingModelLoadTests {
         #expect(saved.audioURL != nil)
     }
 
+    @Test("a take that breaks off keeps the lines already heard with its audio", .timeLimit(.minutes(1)))
+    func brokenTakeKeepsItsLines() async throws {
+        let audio = try TestAudio.writeWav(
+            samples: 16_000, named: "parola-recording-\(UUID().uuidString).wav", in: FileManager.default.temporaryDirectory
+        )
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let session = MockStreamingTranscriber(
+            response: MockTranscriberResponse(
+                segments: [.init(start: 0, end: 1, text: "Heard before.")],
+                failure: MockTranscriberFailure(code: .transcriptionFailed, message: "it broke"), recordedAudio: audio
+            ),
+            clock: ContinuousClock()
+        )
+        let (coord, library) = try makeCoordinator(session: session)
+        var notices: [String] = []
+        coord.postTakeNotice = { notices.append($0) }
+
+        coord.startRecording()
+
+        try await pollUntil { !notices.isEmpty }
+        let entry = try #require(await library.list().first)
+        #expect(try await library.load(entry.id).document.transcript.segments.map(\.text) == ["Heard before."])
+        #expect(notices.first?.contains("saved to your library") == true)
+    }
+
     @Test("a model that fails to load after capture lands the audio as an entry and says so", .timeLimit(.minutes(1)))
     func loadFailureKeepsTheAudio() async throws {
         let audio = try makeAudio(bytes: 20_000)

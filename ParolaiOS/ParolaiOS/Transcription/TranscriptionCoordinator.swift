@@ -670,6 +670,7 @@ final class TranscriptionCoordinator {
                 let reason = takeFileFailure ?? FailureText.message(for: error)
                 let message = await landInterruptedTake(from: session, reason: reason, extras: takeExtras)
                 endTake(generation, outcome: message != reason ? .saved : .stopped)
+                if takeFileFailure == nil { postTakeNotice?(message) }
                 guard generation == recordingGeneration else { return }
                 deactivateAudioSessionIfIdle()
                 phase = .failed(message: message)
@@ -1077,6 +1078,7 @@ final class TranscriptionCoordinator {
         Task {
             let message = await landInterruptedTake(from: session, reason: reason, extras: extras)
             endTake(take, outcome: message != reason ? .saved : .stopped)
+            postTakeNotice?(message)
             guard message != reason, generation == recordingGeneration, takePhase == .failed(message: reason) else { return }
             phase = .failed(message: message)
         }
@@ -1087,9 +1089,14 @@ final class TranscriptionCoordinator {
         let markers: [TimeInterval]
         let notes: NotesDraft
         let checkpoint: TakeCheckpoint?
+        /// The lines on screen, all there is of a take that breaks off.
+        let lines: [TranscriptSegment]
+        let model: String
     }
 
-    private var takeExtras: TakeExtras { TakeExtras(markers: takeMarkers, notes: notes, checkpoint: takeCheckpoint) }
+    private var takeExtras: TakeExtras {
+        TakeExtras(markers: takeMarkers, notes: notes, checkpoint: takeCheckpoint, lines: liveSegments, model: takeModel)
+    }
 
     /// Saves a take, then what was written while it was being saved. Until both are done the audio and its checkpoint stay for a launch after a crash.
     private func land(_ transcript: Transcript, audio: URL?, extras: TakeExtras) async throws -> LibraryEntry {
@@ -1110,7 +1117,7 @@ final class TranscriptionCoordinator {
         if let audio = audio ?? extras.checkpoint?.file { InflightRecovery.discard(audio) }
     }
 
-    /// What a take that captured audio before its model failed to load keeps: an entry with the audio and no words, or with the notes alone.
+    /// What a take that broke off keeps: an entry with the audio and the lines it had, or with the notes alone.
     private func landInterruptedTake(from session: any StreamingTranscriber, reason: String, extras: TakeExtras) async -> String {
         let audio = await session.recordingAudioURL()
         let bytes = audio.flatMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize } ?? 0
@@ -1118,10 +1125,10 @@ final class TranscriptionCoordinator {
             return await landNotesAlone(beside: audio, reason: reason, extras: extras)
         }
         let transcript = await StreamingTranscriptionSession.finishedTake(
-            segments: [], options: currentOptions, modelName: "", audioURL: audio
+            segments: extras.lines, options: currentOptions, modelName: extras.lines.isEmpty ? "" : extras.model, audioURL: audio
         )
         do {
-            _ = try await land(transcript, audio: audio, extras: extras)
+            _ = try await land(await postProcessed(transcript), audio: audio, extras: extras)
         } catch {
             return reason
         }
