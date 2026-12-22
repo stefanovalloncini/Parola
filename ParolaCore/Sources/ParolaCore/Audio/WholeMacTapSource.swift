@@ -129,6 +129,10 @@ actor WholeMacTapSource: LiveAudioSource {
         // A consent prompt parks the call that makes the IO proc, which must not hold a cooperative thread.
         return try await ProcessTapAudioSource.offCooperativePool {
             let own = device.ownProcesses()
+            guard !own.isEmpty else {
+                ParolaLog.error(.audioCapture, "could not read Parola's own audio processes, so no system audio tap was built")
+                throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
+            }
             let built = try device.install(.allBut(own), setup)
             ParolaLog.notice(.audioCapture, "the system audio tap leaves out Parola's own audio processes", [.count: .int(own.count)])
             return built
@@ -429,7 +433,8 @@ struct WholeMacTapDevice: Sendable {
     /// Stops the device and removes everything `install` made.
     var release: @Sendable (_ parts: Parts) -> Void
     var signature: @Sendable (_ parts: Parts) -> TrackSignature?
-    /// The audio processes of Parola itself and of any process macOS holds it responsible for.
+    /// The audio processes of Parola itself and of any process macOS holds it responsible for. Parola always has one, as it
+    /// talks to Core Audio, so none means they couldn't be read.
     var ownProcesses: @Sendable () -> [AudioObjectID]
     /// Whether any process but Parola's own has an output stream running.
     var isAnythingPlaying: @Sendable () -> Bool

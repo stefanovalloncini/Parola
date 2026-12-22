@@ -198,6 +198,7 @@ struct CaptureLoggingTests {
     func wholeMacTapSites() throws {
         let source = try audioSource("WholeMacTapSource")
         expectCalls([
+            #"ParolaLog.error(.audioCapture, "could not read Parola's own audio processes, so no system audio tap was built")"#,
             #"ParolaLog.notice(.audioCapture, "the system audio tap leaves out Parola's own audio processes", [.count: .int(own.count)])"#,
             #"ParolaLog.notice(.audioCapture, "the system audio tap is running", [.elapsed: .duration(waited)])"#,
             #"ParolaLog.error(.audioCapture, "could not rebuild the system audio tap", [.stage: .safe(cause), .error: .error(error)])"#,
@@ -206,7 +207,7 @@ struct CaptureLoggingTests {
             #"ParolaLog.error(.audioCapture, "the system audio tap stopped and could not be brought back")"#,
             #"ParolaLog.error(.audioRecording, "system audio take cut short by a write failure")"#,
         ], in: source)
-        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 7)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 8)
     }
 
     // The pinned counts are also what rules out a per-buffer record appearing later.
