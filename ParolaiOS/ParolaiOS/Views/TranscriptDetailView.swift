@@ -301,7 +301,7 @@ struct TranscriptDetailView: View {
             } label: { Label("Add Note", systemImage: "note.text.badge.plus") }
             Button { showingSpeakers = true } label: { Label("Speakers…", systemImage: "person.2") }
             Button { showingLabels = true } label: { Label("Labels…", systemImage: "tag") }
-            if InflightRecovery.isRecoveredTitle(loaded.entry.title), loaded.document.audioURL != nil, !Self.isUntranscribed(loaded.document) {
+            if loaded.document.audioURL != nil, !Self.isUntranscribed(loaded.document) {
                 Button { transcribe(loaded) } label: { Label("Transcribe Again", systemImage: "waveform") }
                     .disabled(model.coordinator.isOccupied)
             }

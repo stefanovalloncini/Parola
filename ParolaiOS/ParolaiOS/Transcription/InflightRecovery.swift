@@ -52,10 +52,6 @@ enum InflightRecovery {
         try? FileManager.default.removeItem(at: checkpointURL(for: take))
     }
 
-    static func isRecoveredTitle(_ title: String) -> Bool {
-        title.hasSuffix(String(localized: "(recovered)"))
-    }
-
     static func takeName(startedAt: Date) -> String {
         String(localized: "Recording — \(AppFormat.dateAndTime(startedAt))")
     }
