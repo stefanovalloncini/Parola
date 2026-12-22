@@ -111,19 +111,23 @@ enum DictationHUDPlacement {
         return NSPoint(x: overlay.x, y: overlay.y + overlayTallestHeight + 12)
     }
 
+    /// The panel's width with words, a note or an outcome in it.
+    static func cardWidth(for style: DictationIndicatorStyle) -> CGFloat { style == .overlay ? 380 : 360 }
+
     private static func size(for context: Context) -> NSSize {
+        let cardWidth = cardWidth(for: context.style)
         switch context.style {
         case .nearField, .notch, .hidden:
             let expanded = context.hasPartial || context.failedMessageVisible
-            if expanded { return NSSize(width: 360, height: 96) }
+            if expanded { return NSSize(width: cardWidth, height: 96) }
             return NSSize(width: context.downloading ? 308 : 200, height: 44)
         case .overlay:
-            if context.failedMessageVisible { return NSSize(width: 380, height: 84) }
+            if context.failedMessageVisible { return NSSize(width: cardWidth, height: 84) }
             let compactWidth: CGFloat = context.listeningCompact ? 336 : 268
-            return NSSize(width: context.hasPartial ? 380 : compactWidth, height: context.hasPartial ? overlayTallestHeight : 64)
+            return NSSize(width: context.hasPartial ? cardWidth : compactWidth, height: context.hasPartial ? overlayTallestHeight : 64)
         case .minimal:
             // A failure borrows the near-field card: a lone dot can't say why.
-            if context.failedMessageVisible { return NSSize(width: 360, height: 96) }
+            if context.failedMessageVisible { return NSSize(width: cardWidth, height: 96) }
             return NSSize(width: 44, height: 44)
         }
     }

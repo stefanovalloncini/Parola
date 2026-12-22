@@ -50,7 +50,7 @@ struct DictationHUDPreview: View {
         case .overlay:
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                face(width: 328, height: 56)
+                face(width: 328, height: DS.Floating.overlayHeight)
                 Rectangle().fill(DS.Palette.divider).frame(height: 1).padding(.top, DS.Spacing.regular)
             }
         case .notch:

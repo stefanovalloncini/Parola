@@ -88,20 +88,22 @@ struct DictationHUDFace: View {
 
     private var shownNote: String? { words.isEmpty && phase == .listening ? note : nil }
     private var hasWords: Bool { (!words.isEmpty || shownNote != nil) && layout != .dot && !isOutcome }
-    private var isCard: Bool { hasWords || isOutcome }
     private var isOverlay: Bool { layout == .overlay }
     private var controlSide: CGFloat { isOverlay ? DS.Floating.controlLarge : DS.Floating.control }
+    private var rowHeight: CGFloat { isOverlay ? DS.Floating.overlayHeight : DS.Floating.capsuleHeight }
+    private var cardWidth: CGFloat { DictationHUDPlacement.cardWidth(for: style) - 2 * DS.Spacing.tight }
+    private var fade: Animation? { reduceMotion ? nil : .easeOut(duration: 0.15) }
 
+    /// A capsule at the row's height and a card once the panel is taller, with no second shape to fade into.
     private var shape: AnyShape {
-        switch layout {
-        case .dot: AnyShape(Circle())
-        default: isCard ? AnyShape(RoundedRectangle(cornerRadius: DS.Radius.floating, style: .continuous)) : AnyShape(Capsule())
-        }
+        layout == .dot
+            ? AnyShape(Circle())
+            : AnyShape(RoundedRectangle(cornerRadius: max(DS.Radius.floating, rowHeight / 2), style: .continuous))
     }
 
     var body: some View {
         content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipShape(shape)
             .background {
                 shape.fill(DS.Floating.pressFloor)
                     .glassEffect(.regular, in: shape)
@@ -110,47 +112,50 @@ struct DictationHUDFace: View {
             .overlay {
                 if contrast == .increased { shape.stroke(.primary.opacity(0.5), lineWidth: 1) }
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hasWords)
     }
 
     @ViewBuilder
     private var content: some View {
         switch layout {
-        case .dot: dot
+        case .dot: dot.frame(maxWidth: .infinity, maxHeight: .infinity)
         case .nearField, .overlay:
-            if isOutcome { outcome } else if hasWords { card } else { row }
+            Group {
+                if isOutcome { outcome.transition(.appearing) } else { take.transition(.appearing) }
+            }
+            .animation(fade, value: isOutcome)
         }
     }
 
     // MARK: - Rows
 
-    private var row: some View {
-        HStack(spacing: 0) {
-            header(labelFont: DS.Font.bodyStrong, labelInk: phase == .nothingHeard ? .secondary : .primary)
-        }
-        .padding(.leading, isOverlay ? 18 : 14)
-        .padding(.trailing, isOverlay ? 14 : DS.Spacing.snug)
-    }
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: isOverlay ? DS.Spacing.small : DS.Spacing.snug) {
-            HStack(spacing: 0) {
-                header(labelFont: isOverlay ? DS.Font.bodyStrong : DS.Font.caption, labelInk: .secondary)
+    /// The header keeps its place at the top while the panel grows and shrinks. The words come in under it at the card's width, so they don't wrap anew on the way.
+    private var take: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding(.leading, leadingInset)
+                .padding(.trailing, isOverlay ? 14 : DS.Spacing.snug)
+                .frame(height: rowHeight)
+            ZStack(alignment: .topLeading) {
+                if hasWords {
+                    Group { if isOverlay { overlayWords } else { nearFieldWords } }
+                        .padding(.horizontal, leadingInset)
+                        .frame(width: cardWidth)
+                        .transition(.opacity)
+                }
             }
-            .frame(height: controlSide)
-            if isOverlay { overlayWords } else { nearFieldWords }
+            .animation(fade, value: hasWords)
         }
-        .padding(.horizontal, isOverlay ? DS.Spacing.medium : DS.Spacing.regular)
-        .padding(.vertical, isOverlay ? 14 : 10)
-        .transition(.opacity)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func header(labelFont: Font, labelInk: HierarchicalShapeStyle) -> some View {
-        Group {
+    private var leadingInset: CGFloat { isOverlay ? 18 : 14 }
+
+    private var header: some View {
+        HStack(spacing: 0) {
             indicator
             Text(verbatim: label)
-                .font(labelFont)
-                .foregroundStyle(labelInk)
+                .font(DS.Font.bodyStrong)
+                .foregroundStyle(hasWords || phase == .nothingHeard ? .secondary : .primary)
                 .lineLimit(1)
                 .padding(.leading, DS.Spacing.small)
             if isOverlay, let modeName {
@@ -244,6 +249,15 @@ struct DictationHUDFace: View {
         )
     }
 
+    /// The side the panel keeps while it grows, so an outcome's text holds still.
+    private var outcomeEdge: Alignment {
+        switch style {
+        case .nearField, .hidden: .leading
+        case .overlay, .notch: .center
+        case .minimal: .trailing
+        }
+    }
+
     private var outcome: some View {
         HStack(spacing: DS.Spacing.regular) {
             switch phase {
@@ -312,6 +326,8 @@ struct DictationHUDFace: View {
             control
         }
         .padding(.horizontal, isOverlay ? DS.Spacing.medium : DS.Spacing.regular)
+        .frame(width: cardWidth)
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: outcomeEdge)
     }
 
     // MARK: - Indicator, label and clock
@@ -487,6 +503,11 @@ struct DictationHUDFace: View {
             .padding(1.5)
             .opacity(strength)
     }
+}
+
+private extension AnyTransition {
+    /// Fades in over nothing: what it replaces is gone at once, so no two headers show together.
+    static var appearing: AnyTransition { .asymmetric(insertion: .opacity, removal: .identity) }
 }
 
 private struct HUDCircleStyle: ButtonStyle {
