@@ -679,6 +679,7 @@ struct StreamingCaptureFirstTests {
         await session.stop()
         _ = await finishedTranscript(of: events)
         #expect(try AVAudioFile(forReading: audio).length == 1_059_200)
+        #expect(session.backlog.heardSeconds == 66.2, "the take's clock runs with its file, whatever the decodes dropped")
     }
 
     @Test("a finished live take lasts as long as its file, not until its last words")

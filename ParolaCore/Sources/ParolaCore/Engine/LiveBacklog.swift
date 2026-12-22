@@ -16,7 +16,7 @@ public final class LiveBacklog: Sendable {
         self.sampleRate = sampleRate
     }
 
-    func heard(_ samples: Int) {
+    public func heard(_ samples: Int) {
         reading.withLock { $0.heardSamples += samples }
     }
 
@@ -26,6 +26,11 @@ public final class LiveBacklog: Sendable {
 
     public func markDropped() {
         reading.withLock { $0.dropped = true }
+    }
+
+    /// Seconds of audio the session has taken in, which is how far its file has got: a pause or a dead microphone adds none.
+    public var heardSeconds: Double {
+        Double(reading.withLock { $0.heardSamples }) / sampleRate
     }
 
     /// Seconds of heard audio no decode has covered yet.
