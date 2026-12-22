@@ -42,7 +42,8 @@ struct ToolbarSearch: ViewModifier {
             .searchFocused($focused)
             .background(SearchFieldWidthCap())
             .background(SearchFieldKeys(isEnabled: chips != nil && !dictationHistory, onEscape: escape, onDown: { model.focusFirstResult() }))
-            .onChange(of: model.librarySearchFocusRequests) { _, _ in focused = true }
+            .onChange(of: model.librarySearchFocusRequests) { _, _ in takeFocusRequest() }
+            .task { takeFocusRequest() }
             .onChange(of: focused) { _, active in model.toolbarFit.setSearchActive(active) }
     }
 
@@ -55,6 +56,13 @@ struct ToolbarSearch: ViewModifier {
         } else {
             content.searchable(text: $text, placement: .toolbar, prompt: Text(verbatim: prompt))
         }
+    }
+
+    /// A search link can ask before the page with the field is up, as at launch: the count holds the request until a field takes it.
+    private func takeFocusRequest() {
+        guard model.librarySearchFocusRequests > 0 else { return }
+        model.librarySearchFocusRequests = 0
+        focused = true
     }
 
     private func submit() {

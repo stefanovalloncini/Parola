@@ -1685,7 +1685,7 @@ final class AppModel {
     @ObservationIgnored var appIsRunning: @MainActor (String) -> Bool = {
         !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty
     }
-    /// Bumped by Edit › Search Library; the toolbar field watches the count rather than a flag the menu would have to clear.
+    /// Bumped by Edit › Search Library and search links; the toolbar field that takes the caret sets it back to zero.
     var librarySearchFocusRequests: Int = 0
     @ObservationIgnored private(set) lazy var askLibrary = AskLibraryModel(app: self)
     /// What Catch Me Up last said about the take running now, or that it is still working on it.
