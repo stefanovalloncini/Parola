@@ -224,7 +224,7 @@ struct AppModelRulesTests {
             ),
         ]
         let audio = try makeAudioFile(ext: "m4a")
-        let entry = try await model.library.add(transcript: transcript("hello there"), audioSource: audio)
+        let entry = try await model.library.add(transcript: transcript("hello there"), audioSource: audio, title: "Call")
 
         model.runAutoExports(for: entry)
 

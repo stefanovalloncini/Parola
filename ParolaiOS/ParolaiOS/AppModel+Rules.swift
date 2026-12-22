@@ -120,7 +120,7 @@ extension AppModel {
         let source = SidecarSource(
             fileExtension: (entry.manifest.originalAudioName as NSString).pathExtension,
             folder: exportsURL,
-            baseName: entry.title,
+            baseName: LibraryEntryDisplay.title(for: entry),
             owner: entry.id
         )
         let jobs = SidecarExportPlanner.plan(

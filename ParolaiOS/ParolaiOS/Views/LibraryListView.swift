@@ -385,7 +385,7 @@ struct LibraryListView: View {
             Button { share(entry) } label: { Label("Share", systemImage: "square.and.arrow.up") }
         }
         Button {
-            renameText = entry.title
+            renameText = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: true)
             renaming = entry
         } label: { Label("Rename…", systemImage: "pencil") }
         Button { labeling = entry } label: { Label("Labels…", systemImage: "tag") }

@@ -6,6 +6,7 @@ extension AppModel {
     /// RootView owns the selection and may not exist yet, so an open waits in `pendingOpenEntryID` until it is up.
     func registerIntentPerformers() {
         IntentPerformers.library.withLock { $0 = library }
+        IntentPerformers.entryTitle.withLock { $0 = { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: true) } }
         IntentPerformers.openLatest = { [library, weak self] in
             let latest = try await IntentTranscriptLookup.latestTranscriptText(in: library, rescan: false, skipping: .dictation)
             self?.pendingOpenEntryID = latest.entryID

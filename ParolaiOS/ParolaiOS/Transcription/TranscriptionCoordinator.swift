@@ -515,7 +515,8 @@ final class TranscriptionCoordinator {
                 transcribingEntryID = nil
                 filePhase = .idle
             }
-            let title = (try? await library.load(id).entry.title) ?? Self.runName(for: audio)
+            let entry = try? await library.load(id).entry
+            let title = entry.map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: true) } ?? Self.runName(for: audio)
             await beginRun(token: generation, name: title, audio: audio)
             do {
                 if let downloadGate, !(await downloadGate.allowsDownload(of: settings.modelName)) { throw CancellationError() }
@@ -1052,9 +1053,9 @@ final class TranscriptionCoordinator {
         let written = extras.notes.handOver()
         extras.checkpoint?.saveNotes(written)
         if !written.isEmpty { await extras.checkpoint?.settle(beside: audio) }
-        let holdsOnlyNotes = audio == nil && transcript.segments.isEmpty
         let entry = try await library.add(
-            transcript: transcript, audioSource: audio, title: holdsOnlyNotes ? InflightRecovery.takeName(startedAt: Date()) : nil,
+            transcript: transcript, audioSource: audio,
+            title: audio.map { InflightRecovery.takeName(for: $0) } ?? InflightRecovery.takeName(startedAt: Date()),
             source: .microphone, takeMarkers: extras.markers.isEmpty ? nil : extras.markers, takeNotes: written
         )
         await extras.notes.landed(in: entry.id)
