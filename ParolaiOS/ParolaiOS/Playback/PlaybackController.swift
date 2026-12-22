@@ -18,6 +18,7 @@ final class PlaybackController {
     @ObservationIgnored private(set) var entryID: LibraryEntry.ID?
     @ObservationIgnored private var player: AVPlayer?
     @ObservationIgnored private var timeObserver: Any?
+    @ObservationIgnored private var statusObserver: NSKeyValueObservation?
     @ObservationIgnored private var durationTask: Task<Void, Never>?
     @ObservationIgnored private var indexTask: Task<Void, Never>?
     @ObservationIgnored private var hasTicked = false
@@ -73,6 +74,13 @@ final class PlaybackController {
         #if DEBUG
         Self.liveTimeObserverCount += 1
         #endif
+        statusObserver = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor in
+                // The end, a call or unplugged headphones stop the player on their own; the status is read when this runs, so a Play since then stands.
+                guard let self, self.player?.timeControlStatus == .paused, self.isPlaying else { return }
+                self.isPlaying = false
+            }
+        }
     }
 
     var isOutputActive: Bool { player.map { $0.timeControlStatus != .paused } ?? false }
@@ -216,6 +224,8 @@ final class PlaybackController {
             #endif
         }
         timeObserver = nil
+        statusObserver?.invalidate()
+        statusObserver = nil
         player?.pause()
         player = nil
         isPlaying = false
