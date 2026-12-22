@@ -154,6 +154,7 @@ The changes you are most likely to notice:
 - A short tip points out a recent feature the first time you come across it: muting or changing the microphone and labelling markers during a recording, Copy Time, the library's grid and the speaker band. One a day at most, and none on the first day. Settings ▸ General turns tips off or shows them again.
 - The Supertonic voices for Read Aloud need one new download (about 172 MB) after this update.
 - The German and Portuguese Pocket TTS voices for Read Aloud no longer have a sample to play before you download them, because the licence of their recordings isn't stated.
+- Parola can install updates by itself when you quit it: Install updates automatically, in Settings ▸ Updates. Off by default.
 
 ### Command line
 - `parola --version` and `parola-mcp --version` show the build number and the commit the tool was built from as well as the version. When the Parola app on the Mac is a newer build, `parola` says so in one line on stderr (never with `--mcp`).
@@ -186,6 +187,7 @@ The changes you are most likely to notice:
 - A summary that failed always offers AI Settings.
 - Settings: Record Meetings and Dictation have titles for their sections, the Storage rows line up, and several descriptions read more plainly.
 - Search results, folder labels, the sidebar and Statistics are better aligned.
+- Lists in Settings are quieter: a row's buttons and the boxes around its fields stand out when you point at them, and an empty list shows an example of what goes in it.
 
 ### Fixed
 - Cohere and Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
