@@ -176,6 +176,15 @@ The changes you are most likely to notice:
 
 ### Improved
 - File transcription and Qwen3.5 4B run in a separate process. Its memory goes back to the Mac when their models unload, and if it crashes, only the jobs it was running fail and can be retried.
+- Buttons, small menus and links across the app light up under the pointer, floating panels included.
+- The scroll bar of the library, Dictations, the queue and Recently Deleted stands at the window's edge, not beside the text.
+- Date titles in the library scroll away with their rows.
+- Outline rows are a short first sentence, or end in "…" when cut.
+- The text of a transcript starts at the same place in Segments, Paragraphs, Summary and Chat, with even space around each segment.
+- The recording page says when the microphone is muted, and "SAVING" while a recording finishes.
+- A summary that failed always offers AI Settings.
+- Settings: Record Meetings and Dictation have titles for their sections, the Storage rows line up, and several descriptions read more plainly.
+- Search results, folder labels, the sidebar and Statistics are better aligned.
 
 ### Fixed
 - Cohere and Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
