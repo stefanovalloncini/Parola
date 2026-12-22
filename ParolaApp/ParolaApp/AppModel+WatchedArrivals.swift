@@ -253,6 +253,12 @@ extension AppModel {
         }
         if let index = waiting {
             watchedArrivals[index].sourceDigest = arrival.sourceDigest
+        } else if watchedLanePausedAt != nil, !watchedLaneWaitsForRetry, let next = nextWatchedArrival, next.landingsSinceHelperStop == 0,
+                  let index = watchedArrivals.firstIndex(where: { $0.id == next.id }) {
+            // The line stands still on one file that ended the helper twice; this one goes first and tells whose fault it was.
+            watchedArrivals.insert(arrival, at: index)
+            resumeWatchedLane()
+            return
         } else {
             watchedArrivals.append(arrival)
         }
@@ -731,21 +737,27 @@ extension AppModel {
         pumpWatchedLane()
     }
 
-    /// The file or the model may have ended the helper, so the file runs again after the others. A second run in a row to end
-    /// it stops the lane with every file waiting. False when files landed between two such runs of this one: the fault is its own.
+    /// The file or the model may have ended the helper, so the file runs again after the others. Another file's run ending it too
+    /// stops the lane with every file waiting, and so does this one's second when no other can run; it then keeps its mark, for
+    /// the next arrival to go first. False when files landed between two such runs of this one: the fault is its own.
     private func keepsPlaceAfterHelperStop(_ arrival: WatchedArrival, error: any Error, announces: Bool) -> Bool {
         var line = watchedArrivals
         guard let index = line.firstIndex(where: { $0.id == arrival.id }) else { return false }
-        if line.contains(where: { $0.landingsSinceHelperStop == 0 }) {
+        if line.contains(where: { $0.id != arrival.id && $0.landingsSinceHelperStop == 0 }) {
             for waiting in line.indices where line[waiting].landingsSinceHelperStop == 0 { line[waiting].landingsSinceHelperStop = nil }
             watchedArrivals = line
             pauseWatchedLane(at: arrival, error: error, announces: announces)
             return true
         }
-        guard line[index].landingsSinceHelperStop == nil else { return false }
+        let landings = line[index].landingsSinceHelperStop
+        guard landings == nil || landings == 0 else { return false }
         line[index].landingsSinceHelperStop = 0
         line.append(line.remove(at: index))
         watchedArrivals = line
+        if landings == 0, nextWatchedArrival?.id == arrival.id {
+            pauseWatchedLane(at: arrival, error: error, announces: announces)
+            return true
+        }
         if backgroundArrivalID == arrival.id {
             watchedLaneTask = nil
             backgroundArrivalID = nil

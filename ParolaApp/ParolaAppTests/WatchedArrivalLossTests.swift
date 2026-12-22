@@ -512,6 +512,28 @@ extension TranscriberMockSuites {
             model.fileTranscribeTask = nil
         }
 
+        @Test("a file that ends the helper twice with no other in line stops it, and the next to arrive goes first")
+        func loneHelperStopLetsTheNextFileThrough() async throws {
+            let folder = try makeFolder("helper-stop-alone")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let model = makeModel(library: makeTempLibraryURL("loss-helper-stop-alone"), defaults: temporaryDefaults())
+            let bad = WatchedArrival(url: folder.appendingPathComponent("bad.wav"))
+            let good = WatchedArrival(url: folder.appendingPathComponent("good.wav"))
+            model.fileTranscribeTask = Task {}
+            model.watchedArrivals = [bad]
+
+            model.failArrival(bad, error: EngineHelperError.transcriptionStopped)
+            #expect(model.watchedLanePausedAt == nil)
+            model.failArrival(bad, error: EngineHelperError.transcriptionStopped)
+            #expect(model.watchedLanePausedAt != nil)
+
+            model.enqueueWatchedArrival(good)
+            #expect(model.watchedArrivals.map(\.id) == [good.id, bad.id])
+            #expect(model.watchedLanePausedAt == nil)
+            model.watchedArrivals = []
+            model.fileTranscribeTask = nil
+        }
+
         @Test("which failures wait for the folder: a stalled read and a missing file, not a file that won't decode")
         func whatWaitsForTheFolder() {
             let url = URL(fileURLWithPath: "/Volumes/Share/memo.wav")
