@@ -3,7 +3,8 @@ import NaturalLanguage
 import os
 import WhisperKit
 
-/// Sends one request and hands back the answer; the seam tests answer from a script.
+/// Sends one request and hands back the answer; the seam tests answer from a script. A request the service can't have
+/// had whole fails as ``CloudRequestNotReceived``.
 protocol CloudHTTPTransport: Sendable {
     func send(_ request: URLRequest, body: Data) async throws -> (Data, HTTPURLResponse)
 }
@@ -25,18 +26,37 @@ struct URLSessionCloudTransport: CloudHTTPTransport {
 
     func send(_ request: URLRequest, body: Data) async throws -> (Data, HTTPURLResponse) {
         let redirects = SameHostRedirects()
-        let (data, response) = try await session.upload(for: request, from: body, delegate: redirects)
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await session.upload(for: request, from: body, delegate: redirects)
+        } catch let error as URLError where error.code != .timedOut && error.code != .cancelled && !redirects.sentWholeBody {
+            throw CloudRequestNotReceived(cause: error)
+        }
         if let refused = redirects.refused { throw refused }
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (data, http)
     }
 }
 
+/// The connection failed before the whole request had gone out, so the service can't have worked on it.
+struct CloudRequestNotReceived: Error {
+    let cause: URLError
+}
+
 /// Follows a redirect only within the host the request went to, and never from https down to http, so a server can't pass what it was sent on to a place the person was never shown.
+/// It also notes when the whole body has gone out.
 final class SameHostRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     private let refusal = OSAllocatedUnfairLock<CloudRedirectRefused?>(initialState: nil)
+    private let bodySent = OSAllocatedUnfairLock(initialState: false)
 
     var refused: CloudRedirectRefused? { refusal.withLock { $0 } }
+    var sentWholeBody: Bool { bodySent.withLock { $0 } }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64
+    ) {
+        if totalBytesSent >= totalBytesExpectedToSend { bodySent.withLock { $0 = true } }
+    }
 
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
@@ -103,7 +123,8 @@ struct CloudTranscriptionClient: Sendable {
         return answer
     }
 
-    /// A dropped connection gets one more try after a short wait; an answer from the server, whatever it says, is final.
+    /// A request the service can't have had whole gets one more try after a short wait. After a timeout, or a connection
+    /// lost once everything was sent, the service may be at work on it, and sending it again could be paid twice.
     private func sendRetryingOnce(
         _ request: URLRequest, body: Data, part index: Int, of count: Int
     ) async throws -> (Data, HTTPURLResponse) {
@@ -116,11 +137,13 @@ struct CloudTranscriptionClient: Sendable {
                 throw CloudTranscriptionError.redirected(service: service.name, from: refused.from, to: refused.to)
             } catch {
                 if isCancellation(error) || Task.isCancelled { throw CancellationError() }
+                let notReceived = error as? CloudRequestNotReceived
                 ParolaLog.notice(
                     .models, "online transcription of part \(index) of \(count) didn't get through",
-                    [.attempt: .int(attempt), .error: .error(error)]
+                    [.attempt: .int(attempt), .error: .error(notReceived?.cause ?? error)]
                 )
-                guard attempt == 1, error is URLError else {
+                if (error as? URLError)?.code == .timedOut { throw CloudTranscriptionError.timedOut(service: service.name) }
+                guard attempt == 1, notReceived != nil else {
                     throw CloudTranscriptionError.unreachable(service: service.name, part: index, of: count)
                 }
                 attempt += 1

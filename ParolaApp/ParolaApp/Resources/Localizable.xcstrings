@@ -6069,6 +6069,35 @@
         }
       }
     },
+    "%@ took too long to answer, so the file has no transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat zu lange für die Antwort gebraucht, daher hat die Datei kein Transkript."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha tardado demasiado en responder, así que el archivo no tiene transcripción."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a mis trop de temps à répondre ; le fichier n'a donc pas de transcription."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha impiegato troppo tempo a rispondere, quindi il file non ha una trascrizione."
+          }
+        }
+      }
+    },
     "%@ couldn't be reached, so the file has no transcript.": {
       "extractionState": "manual",
       "localizations": {
@@ -107089,6 +107118,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ non ha risposto durante l'invio della parte %lld di %lld."
+          }
+        }
+      }
+    },
+    "%@ took too long to answer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat zu lange für die Antwort gebraucht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha tardado demasiado en responder."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a mis trop de temps à répondre."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha impiegato troppo tempo a rispondere."
           }
         }
       }

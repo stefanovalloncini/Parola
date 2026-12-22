@@ -494,6 +494,8 @@ extension AppModel {
             return String(localized: "\(service) couldn't be reached while sending part \(part) of \(count).", bundle: bundle)
         case .unreachable(let service, _, _):
             return String(localized: "\(service) couldn't be reached.", bundle: bundle)
+        case .timedOut(let service):
+            return String(localized: "\(service) took too long to answer.", bundle: bundle)
         case .unreadableAnswer(let service, let part, let count) where count > 1:
             return String(localized: "\(service) answered part \(part) of \(count) in a way Parola can't read.", bundle: bundle)
         case .unreadableAnswer(let service, _, _):
