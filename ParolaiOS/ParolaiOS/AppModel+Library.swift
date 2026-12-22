@@ -37,8 +37,11 @@ extension AppModel {
     }
 
     private func registerRecordingPerformers() {
-        let start: @MainActor () async -> Void = { [weak self] in
-            self?.coordinator.startRecording()
+        let start: @MainActor () async throws -> Void = { [weak self] in
+            guard let self else { return }
+            // iOS refuses the microphone to an intent that has returned, so the wait happens here.
+            guard await coordinator.finishingTakeEnded(within: .seconds(20)) else { throw RecordingIntentError.stillSaving }
+            coordinator.startRecording()
             NotificationCenter.default.post(name: .parolaStartRecording, object: nil)
         }
         let stop: @MainActor () async -> String = { [weak self] in

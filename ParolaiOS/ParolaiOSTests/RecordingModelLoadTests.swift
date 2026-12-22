@@ -222,7 +222,11 @@ struct RecordingModelLoadTests {
 
         #expect(made.count == 1)
         #expect(coord.phase == .finishing)
+        let endedAtOnce = await coord.finishingTakeEnded(within: .milliseconds(150))
+        #expect(!endedAtOnce)
         await session.release()
+        let ended = await coord.finishingTakeEnded(within: .seconds(10))
+        #expect(ended)
         try await pollUntil { coord.phase == .idle }
     }
 

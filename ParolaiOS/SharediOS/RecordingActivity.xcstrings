@@ -696,6 +696,35 @@
           }
         }
       }
+    },
+    "The last recording is still being saved. Try again in a moment.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die letzte Aufnahme wird noch gesichert. In einem Moment erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La última grabación aún se está guardando. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dernier enregistrement est encore en cours de sauvegarde. Réessayez dans un instant."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'ultima registrazione è ancora in fase di salvataggio. Riprova tra un attimo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

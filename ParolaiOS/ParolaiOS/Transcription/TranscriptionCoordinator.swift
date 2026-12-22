@@ -739,6 +739,16 @@ final class TranscriptionCoordinator {
 
     var hasTake: Bool { streamingSession != nil || finishingSession != nil }
 
+    /// Waits for the last take to let go of the recorder; false when it still holds it after `limit`.
+    func finishingTakeEnded(within limit: Duration) async -> Bool {
+        let deadline = ContinuousClock.now + limit
+        while finishingSession != nil {
+            guard !Task.isCancelled, ContinuousClock.now < deadline else { return false }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return true
+    }
+
     /// Stops the take the way the sheet's Stop does and waits for it to land; empty when nothing was heard.
     func stopAndWaitForText() async -> String {
         guard hasTake else { return "" }
