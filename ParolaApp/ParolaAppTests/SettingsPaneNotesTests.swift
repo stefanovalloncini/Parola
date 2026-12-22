@@ -130,7 +130,7 @@ struct SettingsPaneNotesTests {
         model.settings.translate = true
         let warning = model.translateMismatchWarning ?? "missing"
         let found = elements(TranslationPane(), model: model)
-        expectUnder(warning, row: "Applies to new file, mic, batch", in: found)
+        expectUnder(warning, row: "Applies to new files, recordings and links", in: found)
     }
 
     @Test("Live Captions' translate warning sits under its box with the intro")
