@@ -18,10 +18,10 @@ extension EnvironmentValues {
 /// The Library page's title and what it holds, with the menus that narrow and order the list.
 struct LibraryPageHeader: View {
     /// A person only takes the title over an unset category; narrowed within one, the category keeps it.
-    static func title(category: EntryCategory?, personName: String?, folderName: String? = nil) -> String {
+    static func title(category: EntryCategory?, personName: String?, folderName: String? = nil, labelName: String? = nil) -> String {
         if let folderName { return folderName }
         if let category { return String(localized: String.LocalizationValue(libraryCategoryName(category))) }
-        return personName ?? String(localized: "Library")
+        return personName ?? labelName ?? String(localized: "Library")
     }
 
     /// Folds only when the row laid out unfolded, subtitle whole, is wider than the header; 0 is a row not measured yet.

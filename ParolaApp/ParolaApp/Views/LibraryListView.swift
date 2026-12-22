@@ -816,7 +816,9 @@ private struct LibraryBrowseList: View, Equatable {
     }
 
     private var pageTitle: String {
-        LibraryPageHeader.title(category: category, personName: selectedPerson?.name, folderName: model.folderPage?.name)
+        LibraryPageHeader.title(
+            category: category, personName: selectedPerson?.name, folderName: model.folderPage?.name, labelName: model.labels.labelFilter
+        )
     }
 
     private func folderEmptyState(_ folder: LibraryFolder) -> some View {

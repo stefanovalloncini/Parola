@@ -10,6 +10,7 @@ protocol LabelsHost: AnyObject {
     func libraryEntry(id: LibraryEntry.ID) -> LibraryEntry?
     func patchLibraryEntries(_ ids: Set<LibraryEntry.ID>, _ edit: (LibraryEntry.ID, inout ParolaDocument.Manifest) -> Void)
     func refreshLibraryAndWait() async
+    func refreshSearchResults()
     func registerUndoStep(actionName: String, target: AnyObject?, _ revert: @escaping @MainActor @Sendable (AppModel) -> Void)
     func noteLibraryFailure(_ action: String, _ error: Error)
 }
@@ -292,6 +293,11 @@ extension LabelsController {
         return found
     }
 
+    /// The library's CSV file puts one label to a line, so a name never holds a line break.
+    private static func cleaned(_ name: String) -> String {
+        name.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     // MARK: - An entry's labels
 
     /// False when the label is blank or the entry already carries it in any casing.
@@ -303,7 +309,7 @@ extension LabelsController {
     /// False when the label is blank or every entry carries it already; one undo step takes it off all of them.
     @discardableResult
     func addLabel(_ label: String, to ids: [LibraryEntry.ID]) -> Bool {
-        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = Self.cleaned(label)
         guard !trimmed.isEmpty, !ids.isEmpty else { return false }
         colorNewLabels([trimmed])
         return apply(Step(
@@ -390,6 +396,8 @@ extension LabelsController {
             await write.value
             guard let self, lists.keys.contains(where: { writes[$0]?.serial == serial }) else { return }
             await host?.refreshLibraryAndWait()
+            // The rows were patched ahead of the write, so the refresh finds nothing new to search again for.
+            host?.refreshSearchResults()
             for id in lists.keys where writes[id]?.serial == serial {
                 writes[id] = nil
                 pendingLabels[id] = nil
@@ -403,7 +411,7 @@ extension LabelsController {
     /// Renames the label on every entry that carries it, Recently Deleted ones too. A name another label has merges the two
     /// under that label's own spelling and colour.
     func rename(_ name: String, to newName: String) {
-        let cleaned = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleaned = Self.cleaned(newName)
         guard !cleaned.isEmpty, cleaned != name else { return }
         let target = labelTaking(cleaned, from: name)
         let final = target ?? cleaned
