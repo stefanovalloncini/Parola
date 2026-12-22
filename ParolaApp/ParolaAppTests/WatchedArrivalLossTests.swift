@@ -879,6 +879,7 @@ extension TranscriberMockSuites {
             #expect(AppModel.stopsWatchedLane(ParolaError.engineLoadFailed("model load failed")))
             #expect(AppModel.stopsWatchedLane(ParolaError.modelDownloadFailed("m", underlying: "offline")))
             #expect(AppModel.stopsWatchedLane(URLError(.notConnectedToInternet)))
+            #expect(AppModel.stopsWatchedLane(ParolaError.ioError(FixedFailureText.audioCopyNotWritten)))
             #expect(!AppModel.stopsWatchedLane(ParolaError.transcriptionFailed("WhisperKit returned no results")))
             #expect(!AppModel.stopsWatchedLane(ParolaError.unreadableFile(name: "a.wav", reason: nil)))
         }

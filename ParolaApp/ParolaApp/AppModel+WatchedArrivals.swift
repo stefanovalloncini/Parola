@@ -698,7 +698,8 @@ extension AppModel {
         if offlineMessage(for: error) != nil { return true }
         switch error as? ParolaError {
         case .modelNotFound, .unknownModel, .policyRestricted, .featureDisabled, .modelDownloadFailed, .notEnoughDiskSpace,
-             .modelChecksumMismatch, .engineLoadFailed, .modelLoadFailed, .engineNotRegistered, .unsupportedForEngine, .invalidLanguage:
+             .modelChecksumMismatch, .engineLoadFailed, .modelLoadFailed, .engineNotRegistered, .unsupportedForEngine, .invalidLanguage,
+             .ioError(FixedFailureText.audioCopyNotWritten):
             return true
         default:
             return false
