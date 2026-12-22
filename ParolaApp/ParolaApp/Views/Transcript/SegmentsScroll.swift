@@ -142,6 +142,7 @@ struct SegmentsScroll: View {
             .headerBandSource()
             .reportsTitleScroll(isActive: host.showsTitleHeading)
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, _ in scrollHover.scrolled() }
+            .onAppear { [rowsWindow] in scrollHover.pointer = { rowsWindow.view?.window?.mouseLocationOutsideOfEventStream } }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
                 readingWidth.measured($0, inset: 2 * DS.Spacing.large + 2 * DS.Spacing.medium, step: textStep, sideBySide: sideBySide)
             }

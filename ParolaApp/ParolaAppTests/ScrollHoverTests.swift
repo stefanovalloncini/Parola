@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 @testable import Parola
 
@@ -65,5 +66,20 @@ struct ScrollHoverTests {
         #expect(hover.isOnSpeaker)
         report(false, .speaker, of: 1, name)
         #expect(!hover.isOnSpeaker)
+    }
+
+    @Test("a pointer moved right after a scroll lights the row it reaches at once")
+    func movedPointerDoesNotWait() {
+        let row = Row()
+        var place = CGPoint(x: 10, y: 10)
+        hover.pointer = { place }
+        hover.scrolled()
+        report(true, of: 1, row)
+        #expect(row.states.isEmpty)
+        report(false, of: 1, row)
+        place.y = 60
+        report(true, of: 2, row)
+        #expect(row.states == [true])
+        #expect(hover.isMoving)
     }
 }
