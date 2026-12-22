@@ -151,7 +151,7 @@ extension AppModel {
     /// Still in the library without words, and no other run has been asked for it.
     private func takeStillWaits(_ id: LibraryEntry.ID) -> Bool {
         guard let entry = libraryEntry(id: id), entry.modelName.isEmpty, Self.hasStoredAudio(entry) else { return false }
-        if retranscribeRequest?.entryID == id || deferredReruns.contains(id) { return false }
+        if retranscribeRequest?.entryID == id || deferredReruns.contains(where: { $0.entryID == id }) { return false }
         return !batchJobs.contains { batchReruns[$0.id]?.entryID == id }
     }
 

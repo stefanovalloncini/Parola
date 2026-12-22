@@ -344,8 +344,8 @@ extension TranscriberMockSuites {
             }
         }
 
-        @Test("a re-run started during a link's download replaces the download and lands")
-        func reRunStartedDuringTheFetchSurvives() async throws {
+        @Test("a re-run asked for during a link's download waits for the link, and both land")
+        func reRunAskedForDuringTheFetchWaits() async throws {
             let fixture = try makeLinkFixtureWAV()
             let audio = try makeLinkFixtureWAV(frames: 5000)
             defer {
@@ -353,11 +353,10 @@ extension TranscriberMockSuites {
                 try? FileManager.default.removeItem(at: audio)
             }
             try await withMocksCleared([.transcriber]) {
-                let held = MockTranscriberGate()
-                defer { Task { await held.open() } }
-                var response = MockTranscriberResponse(segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "the re-run's words")])
-                response.gate = held
-                await MockTranscriberRegistry.shared.install(engineID: nil, response: response)
+                let log = MockTranscriberLog()
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "the new words")], log: log
+                ))
                 let gate = FetchGate()
                 let fetcher = ScriptedLinkFetcher(fixture: fixture, gate: gate)
                 let model = makeModel(fetcher: fetcher)
@@ -375,16 +374,20 @@ extension TranscriberMockSuites {
                 model.loadEntry(entry.id)
                 await waitUntil { model.selectedEntryID == entry.id && model.transcript != nil }
 
-                model.retranscribeCurrentEntry(model: model.settings.selectedModel, language: "en")
+                model.retranscribeCurrentEntry(model: model.settings.selectedModel, language: "it")
+                #expect(model.retranscribeRequest == nil)
+                #expect(model.exportNotice?.message == "Starts when the current transcription ends.")
                 await gate.open()
-                await settle()
-                await held.open()
 
-                await waitUntil(timeoutMs: 10_000) { model.retranscribeRequest == nil && model.phase == .ready }
-                let stored = try await model.library.load(entry.id).document.transcript
-                #expect(stored.segments.first?.text == "the re-run's words")
-                #expect(model.sourceFileURL != fixture)
-                #expect(model.fileRunLanding == nil)
+                let reran = await waitUntil(timeoutMs: 10_000) {
+                    (try? await model.library.load(entry.id).document.transcript.segments.first?.text) == "the new words"
+                }
+                #expect(reran)
+                #expect(fetcher.fetches == 1)
+                let link = try #require(try await model.fileRunLanding?.entry.value)
+                #expect(link.title == "A talk")
+                let languages = await log.options.map(\.language)
+                #expect(languages.last == "it", "it runs with the language picked for it")
             }
         }
 

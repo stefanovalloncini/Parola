@@ -9,6 +9,22 @@ struct RetranscribeRequest: Equatable, Sendable {
     let language: String?
 }
 
+/// What Transcribe Again was asked to run with, kept while the re-run waits for its turn.
+struct RerunChoices: Equatable, Sendable {
+    let modelName: String
+    /// nil is Auto, the same thing it means in the language picker.
+    let language: String?
+    var audioTrack: Int32?
+    var service: UUID?
+    var landing: RunLanding.Kind = .rerun
+}
+
+/// An entry waiting to run again: with its own choices, as Transcribe Again asked; without, in the queue, as a bulk re-run does.
+struct DeferredRerun: Equatable, Sendable {
+    let entryID: LibraryEntry.ID
+    var choices: RerunChoices?
+}
+
 /// A re-run the user picked, waiting on the "Transcribe again?" alert.
 struct RetranscribeAsk: Equatable, Sendable {
     let modelName: String
@@ -293,37 +309,70 @@ extension AppModel {
     }
 
     /// Runs the loaded entry's own audio again and replaces what the entry holds; the one entry point. A take's Retry, and the first run on a take saved without words, land as the take would have.
-    /// With `service`, the audio goes to that online service; one that can no longer be used runs nothing rather than run elsewhere.
+    /// With `service`, the audio goes to that online service; one that can no longer be used runs nothing rather than run elsewhere. While a file or a link runs, it waits for that to end.
     func retranscribeCurrentEntry(
         model modelName: String, language: String?, audioTrack: Int32? = nil, landingAs requested: RunLanding.Kind? = nil,
         service: UUID? = nil
     ) {
         guard let entryID = selectedEntryID, canRetranscribeSelectedEntry, retranscribeRequest == nil,
               !entryTrims.isBusy(entryID) else { return }
-        let cloud = service.flatMap { id in transcribeAgainServices.contains { $0.id == id } ? cloudTarget(forService: id) : nil }
-        guard service == nil || cloud != nil else { return }
-        let kind = requested ?? (transcriptIsUntranscribed ? .retriedTake : .rerun)
+        if let service {
+            guard transcribeAgainServices.contains(where: { $0.id == service }), cloudTarget(forService: service) != nil else { return }
+        }
+        let choices = RerunChoices(
+            modelName: modelName, language: language, audioTrack: audioTrack, service: service,
+            landing: requested ?? (transcriptIsUntranscribed ? .retriedTake : .rerun)
+        )
         guard !takeIsRunning else {
             noteRunWaitsForTake()
             return
         }
+        // A take still transcribing gives way, since its save keeps it. A file or a link would be lost, so the re-run waits.
+        guard duplicateCheckTask == nil, !runOwnsPhase || batchTask != nil else {
+            audioRemoval.keepAudio(of: entryID)
+            deferRerun(DeferredRerun(entryID: entryID, choices: choices))
+            noteArrivalWaitsForRun()
+            return
+        }
+        startRerun(of: entryID, choices)
+    }
+
+    /// The last ask for an entry is the one that waits.
+    func deferRerun(_ rerun: DeferredRerun) {
+        deferredReruns.removeAll { $0.entryID == rerun.entryID }
+        deferredReruns.append(rerun)
+    }
+
+    /// A waiting re-run goes with the choices it had, whatever is open by now, or waits on while something else runs.
+    func runDeferredRerun(_ rerun: DeferredRerun) {
+        guard let choices = rerun.choices, let entry = libraryEntry(id: rerun.entryID), Self.hasStoredAudio(entry),
+              !entryTrims.isBusy(entry.id) else { return }
+        guard !foregroundIsHeld, retranscribeRequest == nil else {
+            deferRerun(rerun)
+            return
+        }
+        startRerun(of: entry.id, choices)
+    }
+
+    private func startRerun(of entryID: LibraryEntry.ID, _ choices: RerunChoices) {
+        let cloud = cloudTarget(forService: choices.service)
+        guard choices.service == nil || cloud != nil else { return }
         audioRemoval.keepAudio(of: entryID)
         // Always transcribe: translating to English would ignore the language the menu just picked.
         let source = libraryEntry(id: entryID)?.manifest.source ?? .file
-        var options = makeOptions(task: .transcribe, model: modelName, language: language, source: source, cloud: cloud)
-        options.audioTrack = audioTrack
+        var options = makeOptions(task: .transcribe, model: choices.modelName, language: choices.language, source: source, cloud: cloud)
+        options.audioTrack = choices.audioTrack
         retranscribeRequest = RetranscribeRequest(
-            entryID: entryID, modelName: cloud?.service.transcriptModelName ?? modelName, language: options.language
+            entryID: entryID, modelName: cloud?.service.transcriptModelName ?? choices.modelName, language: options.language
         )
         dropLivePass(for: entryID, runningSteps: false)
         dropTakeAfterRecording(entryID)
         let runToken = nextFileRunToken()
         stopTakeRunForNewWork()
         cancelAndTrack(&fileTranscribeTask)
-        cancelLinkFetch()
         fileTranscribeTask = Task { [weak self] in
             await self?.runRetranscription(
-                entryID: entryID, modelName: modelName, options: options, runToken: runToken, kind: kind
+                entryID: entryID, modelName: choices.modelName, options: options, runToken: runToken, kind: choices.landing
             )
         }
     }
@@ -337,6 +386,7 @@ extension AppModel {
     ) async {
         var landing: Task<LibraryEntry, any Error>?
         var engineFile: URL?
+        var showsRun = false
         defer { discardMeetingScratch([engineFile]) }
         do {
             let loaded = try await library.load(entryID)
@@ -349,9 +399,13 @@ extension AppModel {
             filePartialText = ""
             fileTranscribeFraction = nil
             fileTranscribeStage = nil
-            phase = options.cloud != nil ? .transcribing(file: audioURL)
-                : ModelStore.shared.isInstalled(modelName) ? .loadingModel(name: modelName)
-                : .downloadingModel(name: modelName, progress: 0)
+            // One that waited can start with another entry open, whose page it leaves alone.
+            showsRun = selectedEntryID == entryID
+            if showsRun {
+                phase = options.cloud != nil ? .transcribing(file: audioURL)
+                    : ModelStore.shared.isInstalled(modelName) ? .loadingModel(name: modelName)
+                    : .downloadingModel(name: modelName, progress: 0)
+            }
             let meeting = await isMeetingStereo(audioURL, source: loaded.entry.manifest.source)
             if meeting { engineFile = try await meetingEngineFile(for: audioURL, model: modelName) }
             modelResidency.sessionRunBegan()
@@ -382,10 +436,14 @@ extension AppModel {
         if let landing {
             let saved = (try? await landing.value) != nil
             // A save that failed leaves nothing else to move the phase off the run.
-            if fileRunGeneration == runToken { phase = saved ? .ready : .idle }
+            if showsRun, fileRunGeneration == runToken { phase = saved ? .ready : .idle }
         }
         retranscribeRequest = nil
-        guard fileRunGeneration == runToken else { return }
+        guard fileRunGeneration == runToken else {
+            // A re-run waiting its turn waits for this one to unwind too.
+            foregroundLetGo()
+            return
+        }
         filePartialText = ""
         fileTranscribeFraction = nil
         fileTranscribeStage = nil

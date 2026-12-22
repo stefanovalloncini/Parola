@@ -819,7 +819,7 @@ final class AppModel {
     /// The folder conversations' mixes are written in while they run, and the one the launch sweep looks in.
     @ObservationIgnored var conversationScratchRoot = FileManager.default.temporaryDirectory
     @ObservationIgnored var conversationFileReads = ConversationFileReads()
-    @ObservationIgnored var deferredReruns: [LibraryEntry.ID] = []
+    @ObservationIgnored var deferredReruns: [DeferredRerun] = []
     var selectedBatchJobID: BatchJob.ID?
     /// The file of the job whose run `phase` shows; nil once the batch lets go of the phase.
     @ObservationIgnored var batchPhaseFile: URL?
@@ -3833,10 +3833,11 @@ final class AppModel {
                     throw CancellationError()
                 }
                 self.youtubeTranscribeTask = nil
-                // A re-run started during the download is the newer start: the link gives way to it.
+                // A take's Retry started during the download holds the run: the link goes back in line behind it.
                 guard self.fileTranscribeTask == nil else {
                     media.discard()
                     self.endRecovery(recoveryToken)
+                    self.deferredLinks.append(.transcribe(url.absoluteString))
                     return
                 }
                 self.beginFileTranscription(
@@ -3866,12 +3867,6 @@ final class AppModel {
 
     /// The fetch pane says "Fetching captions…" while this holds: a captions fetch shows as a download, with nothing to report on its way.
     var isFetchingCaptions: Bool { youtubeSubsTask != nil }
-
-    /// A re-run replaces a link's download the way a newer file run replaces an older one.
-    func cancelLinkFetch() {
-        guard youtubeTranscribeTask != nil else { return }
-        cancelAndTrack(&youtubeTranscribeTask)
-    }
 
     /// Playback follows the download into its entry before the folder goes; a failed save keeps the folder playing.
     private func followLinkAudioIntoLibrary(_ fetched: FetchedLink, entry adding: Task<LibraryEntry, any Error>) {

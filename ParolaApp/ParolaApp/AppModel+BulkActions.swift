@@ -61,8 +61,8 @@ extension AppModel {
         }
         for entry in chosen { audioRemoval.keepAudio(of: entry.id) }
         if transcribeTaskRunning {
-            let waiting = Set(deferredReruns)
-            deferredReruns.append(contentsOf: chosen.map(\.id).filter { !waiting.contains($0) })
+            let waiting = Set(deferredReruns.map(\.entryID))
+            deferredReruns.append(contentsOf: chosen.map(\.id).filter { !waiting.contains($0) }.map { DeferredRerun(entryID: $0) })
             return
         }
         let queued = Set(batchJobs.filter { $0.status == .pending || $0.status == .transcribing }.compactMap { batchReruns[$0.id]?.entryID })
@@ -137,7 +137,9 @@ extension AppModel {
     func drainDeferredReruns() {
         let waiting = deferredReruns
         deferredReruns = []
-        if !waiting.isEmpty { transcribeEntriesAgain(waiting) }
+        let queued = waiting.filter { $0.choices == nil }.map(\.entryID)
+        if !queued.isEmpty { transcribeEntriesAgain(queued) }
+        for rerun in waiting where rerun.choices != nil { runDeferredRerun(rerun) }
     }
 
     func landBatchRerun(_ job: BatchJob, _ rerun: BatchRerun, transcript: Transcript) async {

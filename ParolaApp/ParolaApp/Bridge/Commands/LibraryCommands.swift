@@ -203,6 +203,12 @@ extension ParolaAutomationServer {
                         service = id
                     }
                     ctx.model.retranscribeCurrentEntry(model: modelName, language: language, service: service)
+                    if ctx.model.deferredReruns.contains(where: { $0.entryID == id }) {
+                        return .object([
+                            "entryID": .string(id), "model": .string(modelName), "language": language.map { .string($0) } ?? .null,
+                            "waiting": .bool(true),
+                        ])
+                    }
                     guard let request = ctx.model.retranscribeRequest else {
                         throw AutomationError.precondition(
                             ctx.model.retranscribeUnavailableReason ?? "a re-transcription is already running"
