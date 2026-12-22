@@ -88,6 +88,9 @@ struct SettingsSheet: View {
         } header: {
             Text("settings.section.activeModel")
         } footer: {
+            if let recordingModel {
+                Text("This model can't record. Recordings use \(AppModel.modelLabel(recordingModel)).")
+            }
             if isEnglishOnlyModel {
                 Text("This model is English-only. Pick a multilingual model to transcribe other languages.")
             } else {
@@ -277,6 +280,12 @@ struct SettingsSheet: View {
 
     private var isEnglishOnlyModel: Bool {
         capabilities.supportedLanguages.isEnglishOnly
+    }
+
+    /// The model recordings run on when the picked one can't.
+    private var recordingModel: String? {
+        let id = model.settings.takeModel { id in model.availableModels.contains { $0.name == id && $0.isInstalled } }
+        return id == model.settings.modelName ? nil : id
     }
 
     private var supportsTranslate: Bool { capabilities.supportsTranslate }

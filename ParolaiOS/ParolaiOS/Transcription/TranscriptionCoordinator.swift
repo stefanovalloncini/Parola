@@ -52,6 +52,7 @@ final class TranscriptionCoordinator {
     @ObservationIgnored private var pauseEpoch = 0
     @ObservationIgnored private var checkpointTask: Task<Void, Never>?
     @ObservationIgnored private var takeCheckpoint: TakeCheckpoint?
+    @ObservationIgnored private var takeModel = ""
     /// Why the take's file stopped taking writes, worded for the person.
     @ObservationIgnored private var takeFileFailure: String?
     /// How long the take ran, from the moment its capture ended.
@@ -581,7 +582,9 @@ final class TranscriptionCoordinator {
         wakeTextWaiters(otherThan: generation)
         let session = makeStreamingSession()
         streamingSession = session
-        let checkpoint = TakeCheckpoint(session: session, language: settings.language, modelName: settings.modelName)
+        let model = settings.takeModel()
+        takeModel = model
+        let checkpoint = TakeCheckpoint(session: session, language: settings.language, modelName: model)
         takeCheckpoint = checkpoint
         notes = NotesDraft(
             library: library, checkpoint: checkpoint,
@@ -613,7 +616,7 @@ final class TranscriptionCoordinator {
             guard takeIsStillStarting(generation) else { return }
             do {
                 if let downloadGate {
-                    let allowed = await downloadGate.allowsDownload(of: settings.modelName)
+                    let allowed = await downloadGate.allowsDownload(of: model)
                     guard takeIsStillStarting(generation) else { return }
                     if !allowed {
                         cancelRecording()
@@ -629,11 +632,13 @@ final class TranscriptionCoordinator {
                     guard session.levelMeter.firstReadingAt != nil, await session.recordingAudioURL() == nil, streamingSession != nil else { return }
                     takeFileFailed(FixedFailureText.recordingNotWritten, generation: generation)
                 }
+                var options = currentOptions
+                options.model = model
                 sessionStarted = true
                 let events = try await session.start(
-                    options: currentOptions,
+                    options: options,
                     speakerLabeler: nil,
-                    downloadProgress: makeDownloadProgressHandler(resumingTo: {
+                    downloadProgress: makeDownloadProgressHandler(of: model, resumingTo: {
                         self.finishingSession == nil ? .recording : .finishing
                     })
                 )
@@ -1164,8 +1169,10 @@ final class TranscriptionCoordinator {
     }
 
     /// `ModelStore.download` calls the handler once per whole percent, never going backwards.
-    func makeDownloadProgressHandler(resumingTo resume: @escaping @MainActor () -> Phase) -> @Sendable (Double) -> Void {
-        let modelName = settings.modelName
+    func makeDownloadProgressHandler(
+        of model: String? = nil, resumingTo resume: @escaping @MainActor () -> Phase
+    ) -> @Sendable (Double) -> Void {
+        let modelName = model ?? settings.modelName
         let generation = recordingGeneration
         return { [weak self] fraction in
             Task { @MainActor [weak self] in

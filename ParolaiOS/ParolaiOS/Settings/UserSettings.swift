@@ -65,6 +65,20 @@ final class UserSettings {
         return ModelCatalog.canStream(id: id, for: .take) ? id : ModelCatalog.fallbackModelID
     }
 
+    /// The model a recording runs on: the picked one, or, when that can't record, a Whisper model already on the phone, else the default.
+    func takeModel(
+        configuration: ManagedConfiguration = .shared,
+        isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
+    ) -> String {
+        guard !ModelCatalog.canStream(id: modelName, for: .take) else { return modelName }
+        let installed = configuration.filterAllowed(ModelCatalog.all).filter {
+            ModelCatalog.canStream(id: $0.id, for: .take) && isInstalled($0.id)
+                && ModelCatalog.staticCapabilities(for: $0)?.supportedLanguages.allows(language) == true
+        }
+        return (installed.first { $0.category == .recommended } ?? installed.first)?.id
+            ?? Self.defaultModelID(configuration: configuration, isInstalled: isInstalled)
+    }
+
     /// Midway between a 6 GB phone (about 5.7 GiB reported) and an 8 GB one (about 7.45 GiB).
     static let smallPhoneMemoryBytes: UInt64 = 13 << 29
     static let smallPhoneModelID = "openai_whisper-small"

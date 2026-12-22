@@ -22294,6 +22294,35 @@
           }
         }
       }
+    },
+    "This model can't record. Recordings use %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Modell kann nicht aufnehmen. Aufnahmen verwenden %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este modelo no puede grabar. Las grabaciones usan %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce modèle ne peut pas enregistrer. Les enregistrements utilisent %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo modello non può registrare. Le registrazioni usano %@."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

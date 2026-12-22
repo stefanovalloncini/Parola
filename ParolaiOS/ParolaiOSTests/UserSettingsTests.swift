@@ -69,6 +69,17 @@ struct UserSettingsTests {
         #expect(id == ModelCatalog.fallbackModelID)
     }
 
+    @Test("a recording runs on an installed Whisper when the picked model can't record")
+    func recordingModel() {
+        let config = ManagedConfiguration(plistOverride: [:])
+        let settings = UserSettings(defaults: freshDefaults())
+        settings.modelName = "apple-speech-analyzer"
+        #expect(settings.takeModel(configuration: config, isInstalled: { $0 == "openai_whisper-base" }) == "openai_whisper-base")
+        #expect(settings.takeModel(configuration: config, isInstalled: { _ in false }) == ModelCatalog.fallbackModelID)
+        settings.modelName = "openai_whisper-small"
+        #expect(settings.takeModel(configuration: config, isInstalled: { _ in false }) == "openai_whisper-small")
+    }
+
     @Test("language defaults to nil when nothing is stored")
     func defaultsToNil() {
         let settings = UserSettings(defaults: freshDefaults())
