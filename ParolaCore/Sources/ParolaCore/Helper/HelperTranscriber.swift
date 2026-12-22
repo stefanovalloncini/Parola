@@ -119,6 +119,7 @@ final class HelperTranscriber: Transcriber {
     private static func deliver(_ progress: HelperProgress, to handlers: TranscribeHandlers) {
         switch progress {
         case .partial(let text): handlers.onPartial?(text)
+        case .lines(let lines): handlers.onLines?(lines)
         case .progress(let seconds): handlers.onProgress?(seconds)
         case .stage(.preparingAudio): break
         case .stage(let stage): handlers.onStage?(stage)

@@ -47,6 +47,7 @@ enum HelperEvent: Codable, Sendable {
 /// A job's progress: a transcription's handler calls, or a piece of a model's answer.
 enum HelperProgress: Codable, Sendable {
     case partial(String)
+    case lines([LiveLine])
     case progress(Double)
     case stage(TranscribeStage)
     case preparing(Double)

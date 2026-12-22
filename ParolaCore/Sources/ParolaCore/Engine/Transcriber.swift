@@ -14,11 +14,24 @@ public enum TranscribeStage: String, Sendable, Codable {
     case mixingTracks
 }
 
+/// One line of a run's text as it comes in: where it starts in the recording, in seconds, and what was said.
+public struct LiveLine: Codable, Sendable, Equatable {
+    public var start: Double
+    public var text: String
+
+    public init(start: Double, text: String) {
+        self.start = start
+        self.text = text
+    }
+}
+
 /// Observation hooks for a transcribe run. Engines call whichever hooks they can honor;
 /// a default-initialized value observes nothing. `onProgress` reports the latest
 /// transcribed second of the source audio; in `checkingSignOffs` and `checkingLanguages` it
 /// starts again from zero and reports how far the check has got, on the same scale.
 /// `onPreparing` reports how far `preparingAudio` has got, from 0 to 1.
+/// `onLines` hands over the lines decoded since the last call. Windows are decoded side by side, so they come out of
+/// spoken order, and the finished transcript can still word or cut them differently.
 /// `onWorkProfile` hands over where the recording holds voice, so a front end can weigh its
 /// remaining time by the audio still to decode rather than by position.
 public struct TranscribeHandlers: Sendable {
@@ -27,6 +40,7 @@ public struct TranscribeHandlers: Sendable {
     public var onStage: (@Sendable (TranscribeStage) -> Void)?
     public var onPreparing: (@Sendable (Double) -> Void)?
     public var onWorkProfile: (@Sendable (VoicedProfile) -> Void)?
+    public var onLines: (@Sendable ([LiveLine]) -> Void)?
     /// Window loudness from an engine that already decoded the audio, so the energy pass skips its sweep.
     var onWindowEnergies: (@Sendable ([Double]) -> Void)?
 
@@ -35,17 +49,19 @@ public struct TranscribeHandlers: Sendable {
         onProgress: (@Sendable (Double) -> Void)? = nil,
         onStage: (@Sendable (TranscribeStage) -> Void)? = nil,
         onPreparing: (@Sendable (Double) -> Void)? = nil,
-        onWorkProfile: (@Sendable (VoicedProfile) -> Void)? = nil
+        onWorkProfile: (@Sendable (VoicedProfile) -> Void)? = nil,
+        onLines: (@Sendable ([LiveLine]) -> Void)? = nil
     ) {
         self.onPartial = onPartial
         self.onProgress = onProgress
         self.onStage = onStage
         self.onPreparing = onPreparing
         self.onWorkProfile = onWorkProfile
+        self.onLines = onLines
     }
 
     public var observesNothing: Bool {
-        onPartial == nil && onProgress == nil && onStage == nil
+        onPartial == nil && onProgress == nil && onStage == nil && onLines == nil
     }
 }
 

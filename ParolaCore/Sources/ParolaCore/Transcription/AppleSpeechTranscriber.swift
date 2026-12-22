@@ -169,6 +169,7 @@ actor AppleSpeechTranscriber: Transcriber {
                 nextID += 1
                 meter.add(result.text)
                 assembler.addFinal(text)
+                handlers.onLines?([LiveLine(start: start, text: text)])
                 if let tail = partials.offer(assembler.tail()) { handlers.onPartial?(tail) }
             }
             if !Task.isCancelled {

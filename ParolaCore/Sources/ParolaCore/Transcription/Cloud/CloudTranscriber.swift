@@ -57,9 +57,11 @@ struct CloudTranscriber: Transcriber {
             try Task.checkCancellation()
             let answer = try await client.transcribe(part.url, seconds: part.seconds, asked, part: index + 1, of: parts.count)
             try Task.checkCancellation()
+            let before = segments.count
             for segment in answer.segments {
                 segments.append(Self.shifted(segment, by: part.start, id: segments.count))
             }
+            handlers.onLines?(segments[before...].map { LiveLine(start: $0.start, text: $0.text) })
             if let language = answer.language { heard[language, default: 0] += part.seconds }
             handlers.onProgress?(part.start + part.seconds)
             if let onPartial = handlers.onPartial {

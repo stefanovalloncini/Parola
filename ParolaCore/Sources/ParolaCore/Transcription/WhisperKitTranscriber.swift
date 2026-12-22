@@ -181,6 +181,11 @@ actor WhisperKitTranscriber: Transcriber {
                 if let onPartial = handlers.onPartial, let text {
                     onPartial(text)
                 }
+                if let onLines = handlers.onLines, !discovery.withLock({ $0.checkingSignOffs }) {
+                    let chunkStart = segments.map(\.seek).min().flatMap { tracking?.chunkStart(ofSeek: $0) }
+                    let lines = Self.lines(of: segments, chunkStart: chunkStart)
+                    if !lines.isEmpty { onLines(lines) }
+                }
                 if let tracking, tracking.isPlanned {
                     if let seek = segments.map(\.seek).min() { tracking.windowDecoded(seek: seek) }
                 } else if let onProgress = handlers.onProgress, !discovery.withLock({ $0.checkingSignOffs }),
@@ -478,6 +483,17 @@ actor WhisperKitTranscriber: Transcriber {
     static func absolutePosition(for segments: [TranscriptionSegment]) -> Double? {
         guard let windowOffset = segments.map({ Double($0.start) }).min() else { return nil }
         return segments.map { Double($0.seek) / Double(WhisperKit.sampleRate) + Double($0.end) - windowOffset }.max()
+    }
+
+    /// A segment's `start` counts from its chunk; without the chunk's place, its window's stands in for it.
+    static func lines(of segments: [TranscriptionSegment], chunkStart: Double?) -> [LiveLine] {
+        let windowOffset = segments.map { Double($0.start) }.min() ?? 0
+        return segments.compactMap { segment in
+            let text = SpokenText.normalized(segment.text)
+            guard !text.isEmpty else { return nil }
+            let window = Double(segment.seek) / Double(WhisperKit.sampleRate) - windowOffset
+            return LiveLine(start: max(0, (chunkStart ?? window) + Double(segment.start)), text: text)
+        }
     }
 
     private static let languageProbeWindows = 5

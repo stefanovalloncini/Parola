@@ -219,7 +219,8 @@ actor EngineHelperService {
             onProgress: { report(.progress($0)) },
             onStage: { report(.stage($0)) },
             onPreparing: { report(.preparing($0)) },
-            onWorkProfile: { report(.workProfile($0)) }
+            onWorkProfile: { report(.workProfile($0)) },
+            onLines: { report(.lines($0)) }
         )
         handlers.onWindowEnergies = { report(.windowEnergies($0)) }
         return handlers

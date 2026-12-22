@@ -1,6 +1,8 @@
 import Foundation
+import os
 import Testing
 import Clocks
+import WhisperKit
 @testable import ParolaCore
 
 @Suite("Transcribe stage reporting")
@@ -105,6 +107,33 @@ struct TranscribeStageTests {
         await session.unloadModel()
 
         #expect(events.value == [.stage(.preparingAudio), .stage(.transcribing)])
+    }
+
+    @Test("the lines of a run come out with their times, each once")
+    func linesCarryTheirTimes() async throws {
+        let seeds = (0..<5).map { TranscriptSegmentSeed(start: Double($0) * 4, end: Double($0) * 4 + 3, text: "line \($0)") }
+        let mock = MockTranscriber.make(
+            response: MockTranscriberResponse(segments: seeds, partials: ["a", "b", "c"], durationSeconds: 20), clock: ImmediateClock()
+        )
+        let heard = OSAllocatedUnfairLock<[LiveLine]>(initialState: [])
+        _ = try await mock.transcribe(
+            url: URL(fileURLWithPath: "/tmp/stage-input.wav"), options: .default,
+            handlers: TranscribeHandlers(onLines: { lines in heard.withLock { $0 += lines } })
+        )
+        #expect(heard.withLock { $0 } == seeds.map { LiveLine(start: $0.start, text: $0.text) })
+    }
+
+    @Test("a Whisper line counts from its chunk's place in the recording")
+    func whisperLinesCountFromTheirChunk() {
+        // The second window of a chunk that starts at 60 s: the window opens at 88 s, and its first words come 2 s in.
+        let segments = [
+            TranscriptionSegment(seek: 88 * 16_000, start: 30, end: 33, text: " First."),
+            TranscriptionSegment(seek: 88 * 16_000, start: 33, end: 36, text: "  "),
+            TranscriptionSegment(seek: 88 * 16_000, start: 36, end: 39, text: " Second."),
+        ]
+        #expect(WhisperKitTranscriber.lines(of: segments, chunkStart: 60).map(\.start) == [90, 96])
+        #expect(WhisperKitTranscriber.lines(of: segments, chunkStart: nil).map(\.start) == [88, 94])
+        #expect(WhisperKitTranscriber.lines(of: segments, chunkStart: 60).map(\.text) == ["First.", "Second."])
     }
 
     private struct UnreadableSource: AudioSource {

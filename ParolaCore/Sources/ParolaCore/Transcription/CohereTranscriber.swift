@@ -160,6 +160,7 @@ actor CohereTranscriber: Transcriber {
             for chunk in try await decode(samples, at: range, models: models, language: language) {
                 decoded.append(chunk)
                 partial.add(seek: chunk.range.lowerBound, text: chunk.text)
+                if !chunk.text.isEmpty { handlers.onLines?([LiveLine(start: chunk.timeOffset, text: chunk.text)]) }
             }
             handlers.onPartial?(partial.tail())
             handlers.onProgress?(Double(range.upperBound) / Double(CohereWindows.sampleRate))

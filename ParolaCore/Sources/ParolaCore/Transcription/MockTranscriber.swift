@@ -220,6 +220,12 @@ public struct MockTranscriberResponse: Sendable {
             durationSeconds: durationSeconds
         )
     }
+
+    /// The segments shared out evenly over the run's steps, as an engine hands its lines over.
+    func lines(at step: Int, of steps: Int) -> [LiveLine] {
+        let from = segments.count * step / steps, to = segments.count * (step + 1) / steps
+        return segments[from..<to].map { LiveLine(start: $0.start, text: $0.text) }
+    }
 }
 
 public actor MockTranscriber: Transcriber {
@@ -285,6 +291,7 @@ public actor MockTranscriber: Transcriber {
             if step < response.partials.count {
                 handlers.onPartial?(response.partials[step])
             }
+            handlers.onLines?(response.lines(at: step, of: stepCount))
             if step < response.progressSeconds.count {
                 handlers.onProgress?(response.progressSeconds[step])
             }

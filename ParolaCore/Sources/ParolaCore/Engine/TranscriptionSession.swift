@@ -129,12 +129,13 @@ public actor TranscriptionSession {
         progressHandler: (@Sendable (Double) -> Void)? = nil,
         stageHandler: (@Sendable (TranscribeStage) -> Void)? = nil,
         preparingHandler: (@Sendable (Double) -> Void)? = nil,
-        workProfileHandler: (@Sendable (VoicedProfile) -> Void)? = nil
+        workProfileHandler: (@Sendable (VoicedProfile) -> Void)? = nil,
+        linesHandler: (@Sendable ([LiveLine]) -> Void)? = nil
     ) async throws -> Transcript {
         try await transcribe(
             source: source, options: options, downloadProgress: downloadProgress, partialHandler: partialHandler,
             progressHandler: progressHandler, stageHandler: stageHandler, preparingHandler: preparingHandler,
-            workProfileHandler: workProfileHandler, keepsReadCopy: nil
+            workProfileHandler: workProfileHandler, linesHandler: linesHandler, keepsReadCopy: nil
         )
     }
 
@@ -148,6 +149,7 @@ public actor TranscriptionSession {
         stageHandler: (@Sendable (TranscribeStage) -> Void)? = nil,
         preparingHandler: (@Sendable (Double) -> Void)? = nil,
         workProfileHandler: (@Sendable (VoicedProfile) -> Void)? = nil,
+        linesHandler: (@Sendable ([LiveLine]) -> Void)? = nil,
         keepsReadCopy: (@Sendable (URL) -> Void)?
     ) async throws -> Transcript {
         // Whole runs are serialized: interleaved calls would swap each other's transcriber out via
@@ -274,7 +276,7 @@ public actor TranscriptionSession {
         let reportStage: (@Sendable (TranscribeStage) -> Void)? = stageHandler.map { _ in { @Sendable stage in stageRelay.report(stage) } }
         var handlers = TranscribeHandlers(
             onPartial: partialHandler, onProgress: progressHandler, onStage: reportStage,
-            onPreparing: preparingHandler, onWorkProfile: workProfileHandler
+            onPreparing: preparingHandler, onWorkProfile: workProfileHandler, onLines: linesHandler
         )
         handlers.onWindowEnergies = { energies in windowEnergies.withLock { $0 = energies } }
         let engineHandlers = handlers

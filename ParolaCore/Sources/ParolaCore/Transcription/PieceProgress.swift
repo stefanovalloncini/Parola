@@ -30,6 +30,13 @@ final class PieceProgress: Sendable {
         }
     }
 
+    /// Where in the recording, in seconds, the chunk holding `seek` starts; nil before the run has planned its chunks.
+    func chunkStart(ofSeek seek: Int) -> Double? {
+        state.withLock { state in
+            state.pieces.last { $0.start <= seek }.map { Double($0.start) / sampleRate }
+        }
+    }
+
     /// A window starting at `seek` (samples on the recording's clock) was decoded.
     func windowDecoded(seek: Int) {
         advance { state in
