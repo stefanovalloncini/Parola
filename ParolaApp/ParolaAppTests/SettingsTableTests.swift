@@ -64,7 +64,7 @@ struct SettingsTableTests {
         "destinations",
         "aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode",
         "automationBridgeEnabled",
-        "sparkleAutomatic",
+        "sparkleAutomatic", "SUAutomaticallyUpdate",
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel", "modelKeepLoaded", "liveComputeUnits",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
@@ -149,7 +149,7 @@ struct SettingsTableTests {
         .aiServices: ["aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode"],
         .prompts: [],
         .automation: ["automationBridgeEnabled"],
-        .updates: ["sparkleAutomatic"],
+        .updates: ["sparkleAutomatic", "SUAutomaticallyUpdate"],
         .advanced: [],
     ]
 
@@ -227,8 +227,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 199)
-        #expect(expected.count == 187)
+        #expect(Self.tableKeys.count == 200)
+        #expect(expected.count == 188)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -412,7 +412,7 @@ struct SettingsTableTests {
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
         "introductionComplete", "modelOfferDeclined", "shortcutsSidebarCollapsed", "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "videoCaptionSize", "videoCaptionSpeakerNames", "showTips",
-        "showTitlesInWidgets",
+        "showTitlesInWidgets", "SUAutomaticallyUpdate",
     ]
 
     private static let fallbackWhereLaunchStoresNothing: [String: Scalar] = [
@@ -444,6 +444,7 @@ struct SettingsTableTests {
         "videoCaptionSpeakerNames": .bool(false),
         "showTips": .bool(true),
         "showTitlesInWidgets": .bool(true),
+        "SUAutomaticallyUpdate": .bool(false),
     ]
 
     private static func tableDefault(of key: SettingKey) -> Scalar? {
