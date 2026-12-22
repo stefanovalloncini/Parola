@@ -150,8 +150,7 @@ private struct AutoExportRuleRow: View {
                 Text("When source is").font(DS.Font.secondary).foregroundStyle(DS.Color.secondaryText)
                 TextField("Any file", text: $extensionsText, prompt: Text("Any file"))
                     .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
-                    .selectsRuleRowOnFocus()
+                    .ruleRowField(isEmpty: extensionsText.isEmpty)
                     .axLeaf("AutoExport.TextField.Extensions")
                     .onChange(of: extensionsText) { _, new in
                         rule.sourceExtensions = Set(

@@ -307,9 +307,9 @@ private struct WordColumnTitles: View {
     var body: some View {
         HStack(spacing: 8) {
             Toggle("", isOn: .constant(false)).labelsHidden().hidden().accessibilityHidden(true)
-            Text("Find").frame(maxWidth: .infinity, alignment: .leading)
+            Text("Find").padding(.leading, RuleRowField.textInset).frame(maxWidth: .infinity, alignment: .leading)
             Text("→").hidden()
-            Text("Replace").frame(maxWidth: .infinity, alignment: .leading)
+            Text("Replace").padding(.leading, RuleRowField.textInset).frame(maxWidth: .infinity, alignment: .leading)
             Text("Applies To").frame(width: WordColumn.appliesTo, alignment: .leading)
             Image(systemName: "star").frame(width: WordColumn.star)
                 .accessibilityLabel(Text("Starred"))
@@ -353,20 +353,14 @@ private struct WordRuleRow: View {
                     .axLeaf("Words.Toggle.RuleEnabled")
                 TextField("find", text: $rule.find, prompt: Text("heard"))
                     .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
+                    .ruleRowField(isEmpty: rule.find.isEmpty, isInvalid: regexError != nil)
                     .frame(maxWidth: .infinity)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                            .strokeBorder(regexError == nil ? Color.clear : DS.Color.danger.opacity(0.8), lineWidth: 1)
-                    )
-                    .selectsRuleRowOnFocus()
                     .axLeaf("Words.TextField.Find")
                 Text("→").foregroundStyle(DS.Color.secondaryText)
                 TextField("replace with", text: $rule.replace, prompt: Text("written"))
                     .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
+                    .ruleRowField(isEmpty: rule.replace.isEmpty)
                     .frame(maxWidth: .infinity)
-                    .selectsRuleRowOnFocus()
                     .axLeaf("Words.TextField.Replace")
                 Picker("Applies To", selection: $rule.appliesTo) {
                     ForEach(FindReplaceRule.AppliesTo.allCases, id: \.self) { Text($0.title).tag($0) }
