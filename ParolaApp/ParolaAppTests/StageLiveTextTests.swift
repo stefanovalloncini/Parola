@@ -50,17 +50,17 @@ struct StageLiveTextTests {
     }
 
     enum CaretCase: String, CaseIterable, CustomTestStringConvertible {
-        case stage, pane, paneRightToLeft, stageRightToLeft
+        case stage, stageRightToLeft
         var testDescription: String { rawValue }
 
-        var rightToLeft: Bool { self == .paneRightToLeft || self == .stageRightToLeft }
+        var rightToLeft: Bool { self == .stageRightToLeft }
         var settled: String {
             rightToLeft
                 ? "הפגישה נפתחה בסקירה קצרה של סדר היום לפני שהקבוצה עברה על המספרים ועל השאלות"
                 : "The meeting opened with a quick agenda review before the group walked through the numbers"
         }
         var partial: String { rightToLeft ? "שעלו בדרך" : "and the questions" }
-        var width: CGFloat { self == .stage || self == .stageRightToLeft ? 360 : 300 }
+        var width: CGFloat { 360 }
     }
 
     /// Pixels of `view` at twice the scale, white behind it; nil if it couldn't be drawn.
@@ -98,36 +98,15 @@ struct StageLiveTextTests {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Reference pane text with the caret inline.
-    private func inlinePane(_ text: AttributedString, caretVisible: Bool) -> some View {
-        Text("\(Text(text))\(StreamingReveal.caret(visible: caretVisible))")
-            .font(DS.Font.transcript)
-            .lineSpacing(DS.Spacing.transcriptLeading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
-            .contentTransition(.interpolate)
-    }
-
-    @Test("the caret drawn on its own view sits where the caret at the end of the text did, on the Stage and in the file pane", arguments: CaretCase.allCases)
+    @Test("the caret drawn on its own view sits where the caret at the end of the text did", arguments: CaretCase.allCases)
     func caretSitsAtTheEnd(_ place: CaretCase) throws {
-        let old, new, none: [UInt8]
-        switch place {
-        case .stage, .stageRightToLeft:
-            old = try #require(pixels(inlineStage(place.settled, place.partial, caretVisible: true), width: place.width))
-            none = try #require(pixels(inlineStage(place.settled, place.partial, caretVisible: false), width: place.width))
-            let tail = LiveTail(
-                settled: place.settled, partial: place.partial, font: DS.Font.liveTranscriptStage,
-                lineSpacing: StageLiveText.lineSpacing, blinks: false
-            )
-            new = try #require(pixels(tail, width: place.width))
-        case .pane, .paneRightToLeft:
-            let text = StreamingReveal.attributed(settled: place.settled, fresh: " " + place.partial)
-            old = try #require(pixels(inlinePane(text, caretVisible: true), width: place.width))
-            none = try #require(pixels(inlinePane(text, caretVisible: false), width: place.width))
-            let pane = TranscribingText(text: text, spoken: place.settled, blinks: false)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            new = try #require(pixels(pane, width: place.width))
-        }
+        let old = try #require(pixels(inlineStage(place.settled, place.partial, caretVisible: true), width: place.width))
+        let none = try #require(pixels(inlineStage(place.settled, place.partial, caretVisible: false), width: place.width))
+        let tail = LiveTail(
+            settled: place.settled, partial: place.partial, font: DS.Font.liveTranscriptStage,
+            lineSpacing: StageLiveText.lineSpacing, blinks: false
+        )
+        let new = try #require(pixels(tail, width: place.width))
         #expect(old.count == new.count && old.count == none.count, "the caret changed the text's size")
         #expect(differing(old, none) > 40, "the text with no caret should lack the caret's pixels")
         #expect(differing(old, new) <= 8, "\(differing(old, new)) channels differ from the caret in the text")

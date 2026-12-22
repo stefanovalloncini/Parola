@@ -30,45 +30,4 @@ struct StreamingRevealTests {
         let text = StreamingReveal.attributed(settled: "", fresh: "")
         #expect(String(text.characters).isEmpty)
     }
-
-    @Test("a partial's own settle lights up the words it added")
-    func settleLightsUpFreshWords() {
-        var reveal = LiveTextReveal()
-        reveal.show("one two")
-        reveal.settle()
-        reveal.show("one two three")
-        #expect(Array(reveal.text.runs).count == 2)
-        #expect(reveal.settles("one two three"))
-        reveal.settle()
-        #expect(String(reveal.text.characters) == "one two three")
-        #expect(Array(reveal.text.runs).count == 1)
-        #expect(!reveal.settles("one two three"))
-    }
-
-    @Test("a settle meant for an older partial leaves the newer one alone")
-    func staleSettleDoesNothing() {
-        var reveal = LiveTextReveal()
-        reveal.show("one")
-        reveal.show("one two")
-        #expect(!reveal.settles("one"))
-        #expect(String(reveal.text.characters) == "one two")
-    }
-
-    @Test("a partial that adds nothing new has nothing to settle")
-    func unchangedPartialHasNothingToSettle() {
-        var reveal = LiveTextReveal()
-        reveal.show("one two")
-        reveal.settle()
-        reveal.show("one two")
-        #expect(!reveal.settles("one two"))
-    }
-
-    @Test("the pane holds the last stretch of a long run's words")
-    func longRunKeepsItsTail() {
-        var reveal = LiveTextReveal()
-        let words = (0..<2000).map { "w\($0)" }.joined(separator: " ")
-        reveal.show(words)
-        #expect(reveal.text.characters.count <= LiveTextReveal.windowChars)
-        #expect(String(reveal.text.characters).hasSuffix("w1999"))
-    }
 }

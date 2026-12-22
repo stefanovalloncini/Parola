@@ -243,7 +243,7 @@ extension TranscriberMockSuites {
             #expect(sidebar(model) == .library)
         }
 
-        @Test("a running job keeps the pane under it, and a file's own run gets its own")
+        @Test("a running job keeps the pane under it, and a file's own run opens the page its text ends on")
         func phaseViewDuringARun() async throws {
             let model = makeModel()
             let entry = try await seedEntry(in: model, text: "open while the batch runs")
@@ -263,7 +263,7 @@ extension TranscriberMockSuites {
 
             model.phase = .transcribing(file: URL(fileURLWithPath: "/tmp/BatchRoutingTests/single.m4a"))
             #expect(ContentRoutes.routeID(for: model) == .phase)
-            #expect(ContentRoutes.phaseViewID(for: model) != readyPane)
+            #expect(ContentRoutes.phaseViewID(for: model) == readyPane)
         }
 
         @Test("the queue page shows the import check instead of its empty state")
