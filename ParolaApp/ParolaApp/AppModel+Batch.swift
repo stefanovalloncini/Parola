@@ -344,8 +344,8 @@ extension AppModel {
             guard !foregroundIsHeld else { return }
             offerCallHeldByTake()
             calendarMeetings.recheck()
-            // A link or a project opens on the page, which the notepad of a take that just landed may still have.
-            if recording?.waitsForNotepad != true { drainDeferredArrivals() }
+            // A link or a project opens on the page, which the notepad of a take that just landed may still have, and what a recovery offer starts would cut it off. A quit leaves them all in the queue file.
+            if !quitPending, pendingRecovery == nil, recording?.waitsForNotepad != true { drainDeferredArrivals() }
             if let pausedAt = watchedLanePausedAt, foregroundClaims != pausedAt, !watchedLaneWaitsForRetry { resumeWatchedLane() }
             pumpLivePasses()
             pumpWatchedLane()
@@ -419,7 +419,7 @@ extension AppModel {
         let queued = batchJobs.filter {
             batchReruns[$0.id] == nil && (restorable.contains($0.status) || ($0.status == .done && $0.transcript != nil))
         }
-        let saved = (queued + deferredJobs).map { job in
+        var saved = (queued + deferredJobs).map { job in
             let choices = batchJobChoices[job.id]
             return SavedQueueJob(
                 url: job.url, tracks: job.tracks, model: batchConversations[job.id]?.model ?? job.model,
@@ -428,6 +428,7 @@ extension AppModel {
                 exportFormats: choices?.exportFormats?.map(\.rawValue), exportFolder: choices?.exportFolder
             )
         }
+        saved += deferredArrivals.map { SavedQueueJob(url: $0) } + deferredLinks.compactMap(SavedQueueJob.init(link:))
         guard saved != lastSavedBatchQueue else { return }
         lastSavedBatchQueue = saved
         if saved.isEmpty {
@@ -443,7 +444,8 @@ extension AppModel {
         return (try? Self.batchQueueDecoder.decode([URL].self, from: data))?.map { SavedQueueJob(url: $0) }
     }
 
-    /// Rebuilds a queue that a quit interrupted: jobs come back pending under Activity and wait for Resume.
+    /// Rebuilds a queue that a quit interrupted: jobs, and files that waited behind a run or a take, come back pending under Activity and wait for Resume.
+    /// The queue can't hold a link, subtitles or a project, so those go back in line.
     func restoreBatchQueue() {
         guard features.isEnabled(.batch) else { return }
         guard batchJobs.isEmpty,
@@ -452,7 +454,7 @@ extension AppModel {
               !saved.isEmpty
         else { return }
         lastSavedBatchQueue = saved
-        let jobs = saved.map { saved -> BatchJob in
+        let jobs = saved.filter { !$0.waitsInLine }.map { saved -> BatchJob in
             guard let tracks = saved.tracks else {
                 let job = BatchJob(url: saved.url, model: saved.model)
                 if let service = saved.service { batchJobServices[job.id] = service }
@@ -470,6 +472,14 @@ extension AppModel {
         batchJobs = jobs
         heldBatchJobIDs = Set(batchJobs.map(\.id))
         selectedBatchJobID = batchJobs.first?.id
+        let inLine = saved.filter(\.waitsInLine)
+        deferredLinks += inLine.compactMap(\.link)
+        deferredArrivals += inLine.filter { $0.link == nil }.map(\.url)
+    }
+
+    /// What a quit left in line goes at launch, once the recovery offer, whose run would cut it off, is answered.
+    func startRestoredArrivals() {
+        if !deferredLinks.isEmpty || !deferredArrivals.isEmpty { foregroundLetGo() }
     }
 
     var canPauseBatchQueue: Bool {
@@ -772,6 +782,8 @@ struct SavedQueueJob: Codable, Equatable {
     var service: UUID?
     var exportFormats: [String]?
     var exportFolder: URL?
+    /// A link whose captions were asked for, not its audio.
+    var captions: Bool?
 
     /// The choices a file was queued with; the model goes back on the job itself.
     var choices: BatchJobChoices? {
@@ -779,6 +791,23 @@ struct SavedQueueJob: Codable, Equatable {
         return BatchJobChoices(
             language: language, exportFormats: exportFormats?.compactMap(ExportFormat.init(rawValue:)), exportFolder: exportFolder
         )
+    }
+}
+
+extension SavedQueueJob {
+    init?(link: AppModel.DeferredLink) {
+        guard let url = URL(string: link.address) else { return nil }
+        self.init(url: url)
+        if case .subtitles = link { captions = true }
+    }
+
+    var link: AppModel.DeferredLink? {
+        guard !url.isFileURL else { return nil }
+        return captions == true ? .subtitles(url.absoluteString) : .transcribe(url.absoluteString)
+    }
+
+    var waitsInLine: Bool {
+        link != nil || DroppedFiles.isProject(url) || AppModel.isSubtitleImport(url)
     }
 }
 

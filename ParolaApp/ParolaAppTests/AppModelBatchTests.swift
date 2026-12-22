@@ -860,6 +860,25 @@ struct AppModelBatchTests {
         #expect(restored.canResumeBatch)
     }
 
+    @Test("what waits behind a recording survives relaunch: a file in the queue, links in line")
+    func waitingArrivalsSurviveRelaunch() {
+        let libURL = makeTempLibraryURL("waiting-arrivals")
+        let model = AppModel(skipBootstrap: true, defaults: makeIsolatedDefaults(), libraryURL: libURL)
+        let file = Self.makeURL("waiting")
+        let link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        model.installTestTake(source: .microphone)
+        model.transcribe(fileURL: file)
+        model.transcribeYouTube(urlString: link)
+        model.fetchYouTubeSubs(urlString: link)
+
+        let restored = AppModel(skipBootstrap: true, defaults: makeIsolatedDefaults(), libraryURL: libURL)
+
+        #expect(restored.batchJobs.map(\.url) == [file])
+        #expect(restored.heldBatchJobIDs == Set(restored.batchJobs.map(\.id)))
+        #expect(restored.deferredLinks == [.transcribe(link), .subtitles(link)])
+        restored.cancelCurrentWork()
+    }
+
     @Test("a batch job that starts or finishes over a failure posts the failure as a notice before taking the phase")
     func batchPhaseWritesKeepTheFailure() async {
         let model = makeModel()

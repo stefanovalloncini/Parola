@@ -601,6 +601,7 @@ extension AppModel {
             }
             guard FileManager.default.fileExists(atPath: url.path) else {
                 removeRecoveryFile(of: checkpoint)
+                startRestoredArrivals()
                 return
             }
             if let title = checkpoint.title {
@@ -640,6 +641,7 @@ extension AppModel {
     func declinePendingRecovery() {
         guard let checkpoint = pendingRecovery else { return }
         answerRecoveryOffer(checkpoint)
+        startRestoredArrivals()
         keepRecoveredTake(checkpoint, releasingReferencesWhenSaved: false)
     }
 
@@ -647,6 +649,7 @@ extension AppModel {
     func discardPendingRecovery() {
         guard let checkpoint = pendingRecovery else { return }
         answerRecoveryOffer(checkpoint)
+        startRestoredArrivals()
         removeRecoveryFile(of: checkpoint)
         let files = [checkpoint.audioURL, checkpoint.sourceURL, checkpoint.companionAudioURL].compactMap { $0 }
         for file in files where isInflightFile(file) {
@@ -772,6 +775,7 @@ extension AppModel {
 
     /// A recovered take that already has its entry opens that entry, and one saved as audio alone gets transcribed there, unless it was set to wait.
     private func openRecoveredEntry(_ entry: LibraryEntry, transcribes: Bool = true) async {
+        defer { startRestoredArrivals() }
         guard (try? await openEntry(entry.id)) != nil else { return }
         if transcribes, transcriptIsUntranscribed { transcribeLoadedEntry() }
     }
@@ -797,6 +801,7 @@ extension AppModel {
     private func finishRecordingRestore(_ checkpoint: RecoveryCheckpoint, audioURL: URL?, generation: Int, pageAtStart: Route) {
         guard let restored = Self.restoredTranscript(checkpoint, audioURL: audioURL) else {
             endRecovery(generation)
+            startRestoredArrivals()
             return
         }
         clearDerivedArtifacts()

@@ -2049,6 +2049,7 @@ final class AppModel {
             var seen = Set<URL>()
             let once = deferredArrivals.filter { seen.insert($0.standardizedFileURL).inserted }
             if once.count != deferredArrivals.count { deferredArrivals = once }
+            saveBatchQueueSnapshot()
         }
     }
     /// A link pasted again while it waits still runs once, as a file handed over twice does.
@@ -2057,6 +2058,7 @@ final class AppModel {
             var seen = Set<DeferredLink>()
             let once = deferredLinks.filter { seen.insert($0).inserted }
             if once.count != deferredLinks.count { deferredLinks = once }
+            saveBatchQueueSnapshot()
         }
     }
     @ObservationIgnored var arrivalDrain: Task<Void, Never>?
@@ -2705,6 +2707,7 @@ final class AppModel {
         restoreBatchQueue()
         restoreWatchedArrivals()
         loadPendingRecovery()
+        if pendingRecovery == nil { startRestoredArrivals() }
         settleInterruptedTrims()
         audioRemoval.loadPendingAudioRemovals()
         sweepInflightRecordings()
