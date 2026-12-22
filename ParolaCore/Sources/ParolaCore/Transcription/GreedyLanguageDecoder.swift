@@ -137,15 +137,39 @@ final class GreedyLanguageDecoder: TextDecoding, @unchecked Sendable {
         options decoderOptions: DecodingOptions,
         callback: TranscriptionCallback?
     ) async throws -> DecodingResult {
-        let result = try await inner.decodeText(
+        var result = try await inner.decodeText(
             from: encoderOutput, using: decoderInputs, sampler: tokenSampler, options: decoderOptions, callback: callback
         )
+        if let weights = result.cache?.alignmentWeights, let start = inner.tokenizer?.specialTokens.startOfTranscriptToken,
+           let prompt = decoderInputs.initialPrompt.firstIndex(of: start), prompt > 0 {
+            result.cache?.alignmentWeights = Self.alignment(weights, from: prompt)
+        }
         if case .pinnedWindows(let windows) = hearing, decoderOptions.language != nil, inner.isModelMultilingual,
            !SpokenText.normalized(result.text).isEmpty {
             let heard = try await languages(of: encoderOutput)
             if !heard.isEmpty { windows.record(.init(text: result.text, probabilities: heard)) }
         }
         return result
+    }
+
+    /// WhisperKit hands back a prompted window's tokens from start-of-transcript on, but its alignment with a row for each
+    /// prompt token ahead of them, so each word was timed by the word that many tokens before it: with a list of words set,
+    /// twenty words came out at one moment, and a chunk heard past its cut kept the wrong side of it.
+    static func alignment(_ weights: MLMultiArray, from row: Int) -> MLMultiArray? {
+        guard weights.shape.count == 2, let rows = weights.shape.first?.intValue, row < rows,
+              let aligned = try? MLMultiArray(shape: weights.shape, dataType: weights.dataType, initialValue: FloatType(0)) else { return nil }
+        let width = weights.shape[1].intValue * MemoryLayout<FloatType>.stride
+        // A row can be padded, and not alike in both.
+        let source = weights.strides[0].intValue * MemoryLayout<FloatType>.stride
+        aligned.withUnsafeMutableBytes { to, strides in
+            weights.withUnsafeBytes { from in
+                for kept in 0..<(rows - row) {
+                    to.baseAddress?.advanced(by: kept * strides[0] * MemoryLayout<FloatType>.stride)
+                        .copyMemory(from: from.baseAddress! + (kept + row) * source, byteCount: width)
+                }
+            }
+        }
+        return aligned
     }
 
     func detectLanguage(

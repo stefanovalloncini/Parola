@@ -506,6 +506,7 @@ private final class LanguageStepDecoder: TextDecoding {
     var windowSize: Int? { 3 }
     var embedSize: Int? { 2 }
     var sampledDetections = 0
+    var decoded = DecodingResult.emptyResults
 
     func predictLogits(_ inputs: any TextDecoderInputType) async throws -> TextDecoderOutputType? {
         let logits = try MLMultiArray(shape: [1, 1, 220], dataType: .float16, initialValue: -10)
@@ -517,7 +518,7 @@ private final class LanguageStepDecoder: TextDecoding {
     func decodeText(
         from encoderOutput: any AudioEncoderOutputType, using decoderInputs: any DecodingInputsType, sampler tokenSampler: TokenSampling,
         options decoderOptions: DecodingOptions, callback: TranscriptionCallback?
-    ) async throws -> DecodingResult { .emptyResults }
+    ) async throws -> DecodingResult { decoded }
 
     func detectLanguage(
         from encoderOutput: any AudioEncoderOutputType, using decoderInputs: any DecodingInputsType, sampler tokenSampler: TokenSampling,
@@ -567,5 +568,28 @@ struct GreedyLanguageDecoderTests {
         #expect(try await heard(italianLogit: 1.5, keeping: "en") == "en")
         #expect(try await heard(italianLogit: 1.5, keeping: nil) == "it")
         #expect(try await heard(italianLogit: 2, keeping: "en") == "it")
+    }
+
+    @Test("a prompt's tokens don't push a window's words off their own times")
+    func promptLeavesTheAlignmentInPlace() async throws {
+        let encoded = try MLMultiArray(shape: [1, 2, 1, 3], dataType: .float16, initialValue: 0)
+        let options = DecodingOptions()
+        func rows(afterPrompt prompt: [Int]) async throws -> [Float] {
+            let step = LanguageStepDecoder()
+            // One row a token, each holding its own number, as the decoder writes them: the prompt's rows first.
+            let weights = try MLMultiArray(shape: [6, 2], dataType: .float16, initialValue: 0)
+            for row in 0..<6 { for column in 0..<2 { weights[[row, column] as [NSNumber]] = NSNumber(value: row) } }
+            step.decoded.cache = DecodingCache(alignmentWeights: weights)
+            let decoder = GreedyLanguageDecoder(wrapping: step)
+            let inputs = try decoder.prepareDecoderInputs(withPrompt: prompt + [SpecialTokens.stub.startOfTranscriptToken])
+            let sampler = GreedyTokenSampler(temperature: 0, eotToken: SpecialTokens.stub.endToken, decodingOptions: options)
+            let result = try await decoder.decodeText(from: encoded, using: inputs, sampler: sampler, options: options, callback: nil)
+            #expect(weights[[1, 0] as [NSNumber]].floatValue == 1)
+            let aligned = try #require(result.cache?.alignmentWeights)
+            #expect(aligned.shape == weights.shape)
+            return (0..<6).map { aligned[[$0, 1] as [NSNumber]].floatValue }
+        }
+        #expect(try await rows(afterPrompt: []) == [0, 1, 2, 3, 4, 5])
+        #expect(try await rows(afterPrompt: [7, 8]) == [2, 3, 4, 5, 0, 0])
     }
 }
