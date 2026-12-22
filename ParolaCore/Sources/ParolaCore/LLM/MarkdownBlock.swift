@@ -14,7 +14,8 @@ public enum MarkdownBlock<Words> {
 
 public enum MarkdownMarker: Hashable, Sendable {
     case bullet
-    case number(Int)
+    /// `close` is the mark typed after it: "." or ")".
+    case number(Int, close: Character = ".")
     case box(checked: Bool)
 }
 
@@ -95,13 +96,41 @@ public enum Markdown {
     /// One block's words with their bold, italic, code and links read, and their white space kept.
     public static func inline(_ words: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: keepingLabels(words), options: options)) ?? AttributedString(words)
+        return (try? AttributedString(markdown: shielded(words), options: options)) ?? AttributedString(words)
     }
 
-    /// Foundation reads a line like "[00:12]: Intro" as the address of a link and drops it.
-    private static func keepingLabels(_ words: String) -> String {
-        guard words.contains("]:") else { return words }
-        return words.replacing(/^([ \t]*)\[([^\]\n]+)\]:/.anchorsMatchLineEndings()) { "\($0.output.1)\\[\($0.output.2)]:" }
+    /// The marks Foundation would misread, escaped outside code: a line like "[00:12]: Intro", which it takes for the address of
+    /// a link and drops, and the "*" in "2*3*4".
+    private static func shielded(_ words: String) -> String {
+        guard words.contains("]:") || words.contains("*") else { return words }
+        var out = ""
+        var rest = words[...]
+        var startsLine = true
+        while let mark = rest.first {
+            if mark == "`" {
+                let ticks = rest.prefix { $0 == "`" }
+                let end = rest.dropFirst(ticks.count).firstRange(of: ticks)?.upperBound ?? ticks.endIndex
+                out += rest[..<end]
+                rest = rest[end...]
+                startsLine = false
+                continue
+            }
+            if mark == "\\" {
+                out += rest.prefix(2)
+                rest = rest.dropFirst(2)
+                startsLine = false
+                continue
+            }
+            if mark == "[", startsLine, let close = rest.firstIndex(where: { $0 == "]" || $0.isNewline }), rest[close...].hasPrefix("]:") {
+                out += "\\"
+            } else if mark == "*", out.last?.isWholeNumber == true, rest.dropFirst().first?.isWholeNumber == true {
+                out += "\\"
+            }
+            out.append(mark)
+            rest = rest.dropFirst()
+            startsLine = mark.isNewline || (startsLine && mark.isWhitespace)
+        }
+        return out
     }
 }
 
@@ -111,32 +140,49 @@ public struct MarkdownStream: Sendable {
     /// The block still growing; nil until there are words to show.
     public private(set) var live: MarkdownBlock<String>?
     private var unsettled = ""
+    private var wrapper: MarkdownReader.Fence?
 
     public init() {}
 
     public mutating func append(_ piece: String) {
         unsettled += piece
-        var reader = MarkdownReader(unsettled, isArriving: true)
+        var reader = MarkdownReader(unsettled, isArriving: true, wrapper: wrapper)
         let found = reader.read()
         live = found.last?.block
         guard found.count > 1, let last = found.last else { return }
         settled += found.dropLast().map(\.block)
         unsettled = String(unsettled[last.start...])
+        wrapper = last.wrapper
     }
 }
 
 /// Reads a text line by line. Foundation's own block parser joins lines, turns "Title" over "---" into a heading and has no
 /// notion of a text still arriving, so only the inline marks are left to it.
 private struct MarkdownReader {
+    struct Found {
+        let start: String.Index
+        /// The markdown fence it was read inside of.
+        let wrapper: Fence?
+        let block: MarkdownBlock<String>
+    }
+
+    /// Quotes inside quotes past this many are left as typed, so a line of ">" can't exhaust the stack here or in a view.
+    static let deepestQuote = 8
+
     private let source: String
     private let lines: [Substring]
     private let end: String.Index
     private let isArriving: Bool
+    private let depth: Int
+    /// A reply often comes whole inside a ```markdown fence: the fence is passed over and what it holds is read as blocks.
+    private var wrapper: Fence?
     private var index = 0
 
-    init(_ source: String, isArriving: Bool) {
+    init(_ source: String, isArriving: Bool, wrapper: Fence? = nil, depth: Int = 0) {
         self.source = source
         self.isArriving = isArriving
+        self.wrapper = wrapper
+        self.depth = depth
         var lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         var end = source.endIndex
         if isArriving, let last = lines.last, Self.isUndecided(last) {
@@ -147,15 +193,21 @@ private struct MarkdownReader {
         self.end = end
     }
 
-    mutating func read() -> [(start: String.Index, block: MarkdownBlock<String>)] {
-        var found: [(start: String.Index, block: MarkdownBlock<String>)] = []
+    mutating func read() -> [Found] {
+        var found: [Found] = []
         while index < lines.count {
-            guard !Self.isBlank(lines[index]) else {
+            let line = lines[index]
+            if Self.isBlank(line) {
                 index += 1
-                continue
+            } else if let wrapper, wrapper.isClosed(by: line) {
+                self.wrapper = nil
+                index += 1
+            } else if wrapper == nil, let fence = Self.fence(line), fence.holdsMarkdown {
+                wrapper = fence
+                index += 1
+            } else {
+                found.append(Found(start: line.startIndex, wrapper: wrapper, block: readBlock()))
             }
-            let start = lines[index].startIndex
-            found.append((start, readBlock()))
         }
         return found
     }
@@ -172,7 +224,7 @@ private struct MarkdownReader {
             return .rule
         }
         if Self.item(line) != nil { return readList() }
-        if Self.quoted(line) != nil { return readQuote() }
+        if quoted(line) != nil { return readQuote() }
         if startsTable(at: index) { return readTable() }
         return readText()
     }
@@ -180,7 +232,7 @@ private struct MarkdownReader {
     private func startsBlock(at index: Int) -> Bool {
         let line = lines[index]
         return Self.fence(line) != nil || Self.heading(line) != nil || Self.isRule(line)
-            || Self.item(line) != nil || Self.quoted(line) != nil || startsTable(at: index)
+            || Self.item(line) != nil || quoted(line) != nil || startsTable(at: index)
     }
 
     /// The last line of a text still arriving when it holds only marks and digits, which the next words may turn into
@@ -234,13 +286,14 @@ private struct MarkdownReader {
         if !"-*+".contains(first) {
             let digits = body.prefix { $0.isASCII && $0.isNumber }
             rest = body.dropFirst(digits.count)
-            guard 1...3 ~= digits.count, let number = Int(digits), rest.first == "." || rest.first == ")" else { return nil }
-            marker = .number(number)
+            guard 1...3 ~= digits.count, let number = Int(digits), let close = rest.first, close == "." || close == ")" else { return nil }
+            marker = .number(number, close: close)
             rest = rest.dropFirst()
         }
         guard rest.first?.isWhitespace == true else { return nil }
         var words = trimmed(rest)
-        for (box, checked) in [("[ ] ", false), ("[x] ", true), ("[X] ", true)] where words.hasPrefix(box) {
+        // A numbered task keeps its number, and its box as typed.
+        for (box, checked) in [("[ ] ", false), ("[x] ", true), ("[X] ", true)] where marker == .bullet && words.hasPrefix(box) {
             marker = .box(checked: checked)
             words = trimmed(words.dropFirst(box.count))
         }
@@ -250,7 +303,7 @@ private struct MarkdownReader {
     private mutating func readList() -> MarkdownBlock<String> {
         var items: [MarkdownListItem<String>] = []
         var indents: [Int] = []
-        var numbers: [Int: (typed: Int, shown: Int)] = [:]
+        var numbers: [Int: (typed: MarkdownMarker, shown: Int)] = [:]
         while index < lines.count {
             var next = index
             while next < lines.count, Self.isBlank(lines[next]) { next += 1 }
@@ -261,11 +314,11 @@ private struct MarkdownReader {
                 let level = indents.count - 1
                 numbers = numbers.filter { $0.key <= level }
                 var marker = item.marker
-                if case .number(let typed) = marker {
+                if case .number(let typed, let close) = marker {
                     // A list typed 1. 1. 1. counts up; any other keeps the numbers it was given.
-                    let shown = numbers[level].map { $0.typed == typed ? $0.shown + 1 : typed } ?? typed
-                    numbers[level] = (typed, shown)
-                    marker = .number(shown)
+                    let shown = numbers[level].map { $0.typed == item.marker ? $0.shown + 1 : typed } ?? typed
+                    numbers[level] = (item.marker, shown)
+                    marker = .number(shown, close: close)
                 } else {
                     numbers[level] = nil
                 }
@@ -282,29 +335,39 @@ private struct MarkdownReader {
 
     // MARK: - Quotes
 
-    private static func quoted(_ line: Substring) -> Substring? {
+    /// The line without its ">", which marks a quote before a space, another ">" or nothing: ">50% agreed" is a sentence.
+    private func quoted(_ line: Substring) -> Substring? {
         let body = line.drop(while: \.isWhitespace)
-        guard body.first == ">" else { return nil }
+        guard depth < Self.deepestQuote, body.first == ">" else { return nil }
         let rest = body.dropFirst()
-        return rest.first == " " ? rest.dropFirst() : rest
+        guard let next = rest.first, next != ">" else { return rest }
+        return next.isWhitespace ? rest.dropFirst() : nil
     }
 
     private mutating func readQuote() -> MarkdownBlock<String> {
         var inner: [Substring] = []
-        while index < lines.count, let words = Self.quoted(lines[index]) {
+        while index < lines.count, let words = quoted(lines[index]) {
             inner.append(words)
             index += 1
         }
-        var reader = MarkdownReader(inner.joined(separator: "\n"), isArriving: isArriving && index == lines.count)
+        var reader = MarkdownReader(inner.joined(separator: "\n"), isArriving: isArriving && index == lines.count, depth: depth + 1)
         return .quote(reader.read().map(\.block))
     }
 
     // MARK: - Code
 
-    private struct Fence {
+    struct Fence {
         let mark: Character
         let count: Int
         let indent: Int
+        let info: String
+
+        var holdsMarkdown: Bool { ["markdown", "md"].contains(info.lowercased()) }
+
+        func isClosed(by line: Substring) -> Bool {
+            let body = MarkdownReader.trimmed(line)
+            return body.count >= count && body.allSatisfy { $0 == mark }
+        }
     }
 
     private static func fence(_ line: Substring) -> Fence? {
@@ -312,17 +375,17 @@ private struct MarkdownReader {
         guard let mark = body.first, mark == "`" || mark == "~" else { return nil }
         let count = body.prefix { $0 == mark }.count
         guard count >= 3, !body.dropFirst(count).contains(mark) else { return nil }
-        return Fence(mark: mark, count: count, indent: indent(of: line))
+        return Fence(mark: mark, count: count, indent: indent(of: line), info: String(trimmed(body.dropFirst(count))))
     }
 
     private mutating func readCode(_ fence: Fence) -> MarkdownBlock<String> {
-        var code: [Substring] = []
+        // One word there names the language; more are code typed on the fence's own line.
+        var code = fence.info.contains(where: \.isWhitespace) ? [fence.info[...]] : []
         index += 1
         while index < lines.count {
             let line = lines[index]
             index += 1
-            let body = Self.trimmed(line)
-            if body.count >= fence.count, body.allSatisfy({ $0 == fence.mark }) { break }
+            if fence.isClosed(by: line) { break }
             let margin = line.prefix(fence.indent).prefix(while: \.isWhitespace).count
             code.append(line.dropFirst(margin))
         }
@@ -401,7 +464,7 @@ private struct MarkdownReader {
         line.prefix(while: \.isWhitespace).reduce(0) { $1 == "\t" ? ($0 / 4 + 1) * 4 : $0 + 1 }
     }
 
-    private static func trimmed(_ text: Substring) -> Substring {
+    static func trimmed(_ text: Substring) -> Substring {
         let start = text.drop(while: \.isWhitespace)
         guard let last = start.lastIndex(where: { !$0.isWhitespace }) else { return start }
         return start[...last]
