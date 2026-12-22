@@ -156,6 +156,8 @@ gh release create vX.Y.Z dist/Parola-X.Y.Z.dmg appcast.xml --title "X.Y.Z" --not
 
 Because `SUFeedURL` points at `releases/latest/download/appcast.xml`, existing installs pick up the new version on their next Sparkle check.
 
+After the first release only: set `released` to `true` in `site/src/data/links.ts` and deploy the site, so its button downloads the app instead of pointing to the source.
+
 ## Homebrew cask
 
 Once the signed DMG is published on the release, `scripts/cask.sh` turns it into a cask:

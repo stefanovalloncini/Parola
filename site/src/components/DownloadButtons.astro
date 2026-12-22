@@ -1,5 +1,5 @@
 ---
-import { links } from "../data/links";
+import { links, released } from "../data/links";
 import { translator } from "../i18n";
 import WaveGlyph from "./WaveGlyph.astro";
 
@@ -12,13 +12,23 @@ const t = translator(Astro.currentLocale);
 ---
 
 <div class:list={["buttons", { stacked }]}>
-  <a class="primary" href={links.download}>
-    {t({ en: "Download for Mac", it: "Scarica per Mac" })}
+  <a class="primary" href={released ? links.download : links.buildFromSource}>
+    {released
+      ? t({ en: "Download for Mac", it: "Scarica per Mac" })
+      : t({ en: "Build from source", it: "Compila dal sorgente" })}
     <WaveGlyph />
   </a>
   <a class="secondary" href={links.repository}>
     {t({ en: "View on GitHub", it: "Vedi su GitHub" })}
   </a>
+  {!released && (
+    <p class="note">
+      {t({
+        en: "The first release isn’t out yet.",
+        it: "La prima versione non è ancora uscita.",
+      })}
+    </p>
+  )}
 </div>
 
 <style>
@@ -62,6 +72,14 @@ const t = translator(Astro.currentLocale);
   .secondary {
     color: var(--cream);
     box-shadow: inset 0 0 0 1.5px rgb(252 242 230 / 0.5);
+  }
+
+  .note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--cream);
+    font-size: 15px;
+    text-align: center;
   }
 
   .secondary:hover {

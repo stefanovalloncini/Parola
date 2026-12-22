@@ -1,5 +1,5 @@
 ---
-import { links } from "../../data/links";
+import { links, released } from "../../data/links";
 import { localeOf, translator } from "../../i18n";
 import Base from "../../layouts/Base.astro";
 import Hero from "../home/Hero.astro";
@@ -28,7 +28,7 @@ const app = {
   inLanguage: localeOf(Astro.currentLocale),
   applicationCategory: "MultimediaApplication",
   operatingSystem: "macOS 26 or later, Apple Silicon",
-  downloadUrl: links.download,
+  downloadUrl: released ? links.download : undefined,
   license: "https://www.gnu.org/licenses/gpl-3.0.html",
   author: { "@type": "Person", name: "Stefano Valloncini" },
   offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
