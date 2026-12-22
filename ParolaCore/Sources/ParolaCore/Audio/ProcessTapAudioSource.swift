@@ -332,6 +332,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         onFormatRead: @escaping @Sendable () -> Void = {},
         writer makeWriter: () throws -> CaptureFileWriter
     ) throws -> TapParts {
+        try LiveAudioSourceFactory.requireRealSystemAudio()
         let description = scope.makeDescription()
         var tap = AudioObjectID(kAudioObjectUnknown)
         guard createProcessTap(description, into: &tap) == noErr else {

@@ -62,6 +62,7 @@ public enum SystemAudioRecordingPermission: Sendable, Equatable {
 
     @available(macOS 14.2, *)
     private static func runConsentProbe() {
+        guard (try? LiveAudioSourceFactory.requireRealSystemAudio()) != nil else { return }
         let description = CATapDescription(monoGlobalTapButExcludeProcesses: [])
         description.isPrivate = true
         var tapID = AudioObjectID(kAudioObjectUnknown)

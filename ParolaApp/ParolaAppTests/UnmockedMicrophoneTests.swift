@@ -26,6 +26,20 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("with no mock system audio, one app and the whole Mac each fail at once, by tap or by screen capture")
+        func systemAudioIsRefused() async throws {
+            try await withMocksCleared(.audioSource) {
+                await MockAudioSourceRegistry.shared.clear()
+                let sources: [any LiveAudioSource] = [await LiveAudioSourceFactory.makeSystem(), ProcessTapAudioSource(processObjects: [1])]
+                for source in sources {
+                    var failure = ""
+                    do { try await source.start() } catch { failure = "\(error)" }
+                    await source.cancel()
+                    #expect(failure.contains("no mock system audio"), "\(type(of: source)): \(failure)")
+                }
+            }
+        }
+
         @Test("with a fixture installed the microphone is the fixture, not the refusal")
         func fixtureWins() async throws {
             let fixture = try makeTakeWAV("unmocked-fixture", seconds: 1)

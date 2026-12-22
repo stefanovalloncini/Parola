@@ -120,6 +120,7 @@ public actor SystemAudioSource: LiveAudioSource {
 
     /// The stream on the main display: the one with the menu bar, which an unplugged external screen least often is.
     static func openDisplayStream(for handler: SampleHandler) async throws -> any SystemAudioStream {
+        try LiveAudioSourceFactory.requireRealSystemAudio()
         let content: SCShareableContent
         do {
             content = try await SCShareableContent.excludingDesktopWindows(

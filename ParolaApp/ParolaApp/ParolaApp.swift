@@ -100,7 +100,9 @@ struct ParolaApp: App {
         // Must precede AppModel: a managed launch resolves its engine choices against ModelStore.shared.
         ModelStore.sharedDirectoryOverride = bootstrap.models
         Trash.useFolder(bootstrap.trashFolder)
-        LiveAudioSourceFactory.refuseRealMicrophone(TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment))
+        let isTestHost = TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment)
+        LiveAudioSourceFactory.refuseRealMicrophone(isTestHost)
+        LiveAudioSourceFactory.refuseRealSystemAudio(isTestHost)
         ModelStore.sharedFreeSpaceOverride = bootstrap.freeSpace
         LibraryStore.sharedLibraryOverride = bootstrap.library
         let m = AppModel(bootstrap: bootstrap)

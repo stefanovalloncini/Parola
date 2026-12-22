@@ -65,6 +65,20 @@ public enum LiveAudioSourceFactory {
         refusesRealMicrophone.withLock { $0 = on }
     }
 
+    private static let refusesRealSystemAudio = OSAllocatedUnfairLock(initialState: false)
+    static let unmockedSystemAudio = "no mock system audio: MockAudioSourceRegistry has no .system fixture and the test set no capture override"
+
+    /// Test seam: no tap, screen capture or consent probe opens, so with no fixture installed a test never reaches the Mac's audio.
+    public static func refuseRealSystemAudio(_ on: Bool) {
+        refusesRealSystemAudio.withLock { $0 = on }
+    }
+
+    /// Asked by everything that opens the Mac's audio, right before it does.
+    static func requireRealSystemAudio() throws {
+        guard refusesRealSystemAudio.withLock({ $0 }) else { return }
+        throw ParolaError.captureUnavailable(unmockedSystemAudio)
+    }
+
     public static func makeMicrophone(
         deviceUID: String? = nil,
         clock: any Clock<Duration> = ContinuousClock(),
