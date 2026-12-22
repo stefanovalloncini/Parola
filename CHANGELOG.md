@@ -73,6 +73,7 @@
 - A dictation cut off by a call, or stopped while its model loads, is still written down, and no longer ends the one you start right after it.
 - What you dictate with the Parola keyboard is saved in Dictations as text, on this device, whether or not it reached the field. Text that is ready after the keyboard has gone waits two minutes for it to come back. When a dictation fails, Parola says why.
 - Live Captions work with Parakeet and Apple Speech, and when they can't start they say why and Try Again works. Translate to English is off for models that can't translate.
+- Live Captions go on after headphones connect or disconnect and after a call, instead of standing still.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.

@@ -11,6 +11,8 @@ struct LiveCaptionsSheet: View {
     @State private var tidier = LiveLineTidier(language: nil)
     @State private var session: (any StreamingTranscriber)?
     @State private var consumer: Task<Void, Never>?
+    @State private var inputObservers: [any NSObjectProtocol] = []
+    @State private var inputRestart: Task<Void, Never>?
     @State private var translate: Bool = false
 
     @ScaledMetric(relativeTo: .title2) private var captionSize: CGFloat = 24
@@ -71,10 +73,13 @@ struct LiveCaptionsSheet: View {
         .cellularDownloadPrompt(model.downloadGate)
         .task {
             model.liveCaptionsTeardown = { await endForTake() }
+            observeInput()
             await start()
         }
         .onDisappear {
             model.liveCaptionsTeardown = nil
+            inputObservers.forEach { NotificationCenter.default.removeObserver($0) }
+            inputObservers = []
             stop()
         }
         .onChange(of: scenePhase) { _, phase in
@@ -188,6 +193,42 @@ struct LiveCaptionsSheet: View {
         }
     }
 
+    /// A call or a change of microphone stops the capture, and nothing brings it back by itself.
+    private func observeInput() {
+        guard inputObservers.isEmpty else { return }
+        let center = NotificationCenter.default
+        let restart: @MainActor @Sendable () -> Void = { restartOnNewInput() }
+        inputObservers = [
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
+                let ended = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue
+                guard ended else { return }
+                MainActor.assumeIsolated { restart() }
+            },
+            center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { note in
+                let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
+                guard reason == .newDeviceAvailable || reason == .oldDeviceUnavailable else { return }
+                MainActor.assumeIsolated { restart() }
+            },
+            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { restart() }
+            },
+        ]
+    }
+
+    /// One change is told more than once, so it starts again once they settle, with the lines shown so far.
+    private func restartOnNewInput() {
+        guard session != nil else { return }
+        inputRestart?.cancel()
+        inputRestart = Task {
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil, let ending = detach() else { return }
+            var earlier = state
+            earlier.keepPartialAsLine()
+            await finish(ending, releasingAudio: false, discarding: true)
+            await start()
+            if session != nil { state.continuing(after: earlier) }
+        }
+    }
+
     /// Lets go of the session too, or Try Again would find it and start nothing.
     private func fail(_ message: String) {
         guard !Task.isCancelled, let ending = detach() else { return }
@@ -196,11 +237,13 @@ struct LiveCaptionsSheet: View {
     }
 
     private func stop() {
+        inputRestart?.cancel()
         guard let ending = detach() else { return }
         Task { await finish(ending, releasingAudio: !model.coordinator.hasTake, discarding: false) }
     }
 
     private func endForTake() async {
+        inputRestart?.cancel()
         guard let ending = detach() else { return }
         await finish(ending, releasingAudio: true, discarding: true)
     }
