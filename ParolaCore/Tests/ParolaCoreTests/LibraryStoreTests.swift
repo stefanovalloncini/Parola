@@ -682,6 +682,37 @@ struct LibraryStoreTests {
         #expect(FileManager.default.fileExists(atPath: old.bundleURL.path) == false)
     }
 
+    @Test("a clean-up held up by the index leaves an expired entry recovered meanwhile")
+    func purgeSparesWhatWasRecoveredMeanwhile() async throws {
+        let (setup, tmp) = try makeTempLibrary()
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let now = Date()
+        let expired = [
+            try await setup.add(transcript: makeTranscript(), audioSource: nil),
+            try await setup.add(transcript: makeTranscript(), audioSource: nil),
+        ]
+        for entry in expired { try await setup.delete(entry.id, at: now.addingTimeInterval(-31 * 86_400)) }
+        await setup.flush()
+        let gate = UninterruptibleGate()
+        let store = LibraryStore(
+            storeAt: tmp, extraIndexer: nil,
+            seams: LibraryStore.TestSeams(willCatchUpSearchIndex: { await gate.wait() })
+        )
+
+        let purge = Task { await store.purgeDeletedOlderThan(days: 30, now: now) }
+        let isOnDisk: @Sendable (LibraryEntry) -> Bool = { FileManager.default.fileExists(atPath: $0.bundleURL.path) }
+        await pollUntil("the first entry to go") { expired.filter(isOnDisk).count == 1 }
+        let rescued = try #require(expired.first(where: isOnDisk))
+        let restore = Task { try await store.restore(rescued.id) }
+        await pollUntil("the other to be recovered") { await store.list().map(\.id) == [rescued.id] }
+        gate.open()
+
+        #expect(await purge.value.purgedIDs == expired.map(\.id).filter { $0 != rescued.id })
+        try await restore.value
+        #expect(isOnDisk(rescued))
+        #expect(await store.listDeleted().isEmpty)
+    }
+
     @Test("a purge over warm caches neither rescans nor drops them, and takes out what it removed")
     func purgeKeepsWarmCaches() async throws {
         let (store, tmp) = try makeTempLibrary()

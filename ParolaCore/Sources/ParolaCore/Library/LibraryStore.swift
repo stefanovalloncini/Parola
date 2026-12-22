@@ -2129,6 +2129,8 @@ public actor LibraryStore {
         var firstFailure: (any Error)?
         for entry in toPurge {
             do {
+                // The wait for the index below lets a restore in, so what is stored decides, not the list made before it.
+                guard let deletedAt = try makeEntry(bundleURL: entry.bundleURL).deletedAt, deletedAt < cutoff else { continue }
                 try FileManager.default.removeItem(at: entry.bundleURL)
                 bundleNames?.remove(entry.bundleURL.lastPathComponent)
                 removeFromCaches(id: entry.id)
