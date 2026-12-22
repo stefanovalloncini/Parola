@@ -39,6 +39,9 @@ The changes you are most likely to notice:
 - Qwen3.5 4B, a language model that runs on this Mac, can be downloaded in Settings ▸ AI Services (2.7 GB, on Macs with 8 GB of memory or more) and picked for any AI task; nothing leaves the Mac. It loads when a task needs it and unloads after five idle minutes. On services other than Apple Intelligence, summaries and chapters now come in the language the transcript is written in, unless you pick another.
 - When Apple's model refuses a part of a long transcript, Parola asks again and, if it still refuses, summarizes the rest and says which minutes are missing. One refused part used to lose the whole summary.
 - Follow-up email, a new prompt, writes a short email from a meeting: what was decided, who does what, what is still open. Open in Mail, on every prompt's result, starts a message with it.
+- AI answers and summaries show headings, lists, tables and code instead of their Markdown marks.
+- A chat reply keeps coming when you leave the page or open another transcript.
+- When an AI service refuses its key or can't be reached, the message has a button to AI Settings.
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
