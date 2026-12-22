@@ -215,7 +215,6 @@ private struct PromptRow: View {
                 } label: {
                     Image(systemName: "eye")
                 }
-                .buttonStyle(.borderless)
                 .help("Show prompt")
                 .accessibilityLabel("Show prompt")
                 .axLeaf("Prompts.Button.View")
@@ -225,12 +224,13 @@ private struct PromptRow: View {
                 } label: {
                     Image(systemName: "pencil")
                 }
-                .buttonStyle(.borderless)
                 .help("Edit prompt")
                 .accessibilityLabel("Edit prompt")
                 .axLeaf("Prompts.Button.Edit")
             }
         }
+        .buttonStyle(.rowAction)
+        .lightsRowActions()
     }
 }
 

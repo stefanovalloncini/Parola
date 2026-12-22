@@ -146,7 +146,7 @@ private struct ExportPresetRow: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: DS.Spacing.regular) {
+            HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.regular) {
                 VStack(alignment: .leading, spacing: 2) {
                     if isRenaming {
                         TextField("", text: $draftName)
@@ -171,32 +171,34 @@ private struct ExportPresetRow: View {
                 controls
             }
         }
+        .lightsRowActions()
     }
 
     private var controls: some View {
         HStack(spacing: DS.Spacing.tight) {
             Button(action: onMoveUp) { Image(systemName: "chevron.up") }
-                .buttonStyle(.borderless)
                 .disabled(!canMoveUp)
                 .help("Move up")
+                .accessibilityLabel("Move up")
                 .axLeaf("ExportFormats.Button.MoveUp.\(ExportPresetChecks.slug(preset))")
             Button(action: onMoveDown) { Image(systemName: "chevron.down") }
-                .buttonStyle(.borderless)
                 .disabled(!canMoveDown)
                 .help("Move down")
+                .accessibilityLabel("Move down")
                 .axLeaf("ExportFormats.Button.MoveDown.\(ExportPresetChecks.slug(preset))")
             Button(action: isRenaming ? onCommitRename : onStartRename) {
                 Image(systemName: isRenaming ? "checkmark" : "pencil")
             }
-            .buttonStyle(.borderless)
             .help(isRenaming ? "Save the name" : "Rename")
+            .accessibilityLabel(isRenaming ? "Save the name" : "Rename")
             .axLeaf("ExportFormats.Button.Rename.\(ExportPresetChecks.slug(preset))")
             Button(role: .destructive, action: onDelete) { Image(systemName: "trash") }
-                .buttonStyle(.borderless)
                 .disabled(preset.isBuiltIn)
                 .help("Delete this preset")
+                .accessibilityLabel("Delete this preset")
                 .axLeaf("ExportFormats.Button.Delete.\(ExportPresetChecks.slug(preset))")
         }
+        .buttonStyle(.rowAction)
     }
 }
 

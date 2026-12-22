@@ -23,7 +23,7 @@ struct ExportPresetsTests {
 
     @Test("a preset card prints its extension once: in the name when the name has it, else in the chip")
     func extensionPrintedOnce() {
-        #expect(!ExportPresetChecks.needsExtensionChip(txtPreset))
+        #expect(!ExportPreset.builtIns.contains(where: ExportPresetChecks.needsExtensionChip))
         #expect(ExportPresetChecks.needsExtensionChip(ExportPreset(name: "Reels", spec: .standard(for: .srt))))
     }
 

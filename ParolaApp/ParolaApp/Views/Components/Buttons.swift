@@ -307,3 +307,69 @@ struct HoverWash: ViewModifier {
 extension ButtonStyle where Self == QuietButtonStyle {
     static var quiet: QuietButtonStyle { QuietButtonStyle() }
 }
+
+/// A row's own sign buttons, so a list reads as its text: light at rest, stronger with the pointer on the row, and in full ink
+/// with the hover light under the pointer, red when the button deletes. The row says where the pointer is with `lightsRowActions()`.
+struct RowActionButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Chrome(configuration: configuration)
+    }
+
+    private struct Chrome: View {
+        static let side: CGFloat = 20
+
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.pointerIsOnRow) private var pointerIsOnRow
+        @State private var hovering = false
+
+        var body: some View {
+            let appearance = GlyphButtonAppearance(hovered: hovering, pressed: configuration.isPressed, enabled: isEnabled)
+            configuration.label
+                .fontWeight(isLit || pointerIsOnRow ? .regular : .light)
+                .foregroundStyle(ink)
+                .frame(width: Self.side, height: Self.side)
+                .background(RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous).fill(appearance.fill))
+                .opacity(appearance.opacity)
+                .contentShape(Rectangle())
+                .rowStateAnimation([hovering, pointerIsOnRow])
+                .onHover { hovering = $0 }
+                // The light reaches past the space the sign takes, so a row stays as tall as its text.
+                .padding(.horizontal, -DS.Spacing.hair)
+                .padding(.vertical, -DS.Spacing.tight)
+        }
+
+        private var isLit: Bool { isEnabled && (hovering || configuration.isPressed) }
+
+        private var ink: Color {
+            if isLit { return configuration.role == .destructive ? DS.Color.dangerText : DS.Color.primaryText }
+            return pointerIsOnRow ? DS.Color.primaryText.opacity(0.8) : DS.Color.secondaryText
+        }
+    }
+}
+
+extension ButtonStyle where Self == RowActionButtonStyle {
+    static var rowAction: RowActionButtonStyle { RowActionButtonStyle() }
+}
+
+extension EnvironmentValues {
+    @Entry var pointerIsOnRow = false
+}
+
+extension View {
+    /// Tells the `.rowAction` buttons of a form's row that the pointer is on it; they redraw, the row and its list don't.
+    func lightsRowActions() -> some View {
+        modifier(LightsRowActions())
+    }
+}
+
+private struct LightsRowActions: ViewModifier {
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.pointerIsOnRow, hovering)
+            .contentShape(Rectangle().inset(by: -FormRowMetrics.margin))
+            .onHover { hovering = $0 }
+    }
+}
