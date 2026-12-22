@@ -28199,6 +28199,64 @@
         }
       }
     },
+    "Copy Notice for Participants": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinweis für Teilnehmende kopieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar aviso para los participantes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier l'avis pour les participants"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia avviso per i partecipanti"
+          }
+        }
+      }
+    },
+    "I'm recording this call to transcribe it. Tell me if you'd rather I didn't.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich nehme diesen Anruf auf, um ihn zu transkribieren. Falls jemand das nicht möchte, bitte kurz Bescheid geben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estoy grabando esta llamada para transcribirla. Si alguien prefiere que no lo haga, que me lo diga."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "J'enregistre cet appel pour le transcrire. Dites-moi si vous préférez que je ne le fasse pas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sto registrando questa chiamata per trascriverla. Se qualcuno preferisce di no, me lo dica."
+          }
+        }
+      }
+    },
     "Copy Path": {
       "extractionState": "manual",
       "localizations": {
