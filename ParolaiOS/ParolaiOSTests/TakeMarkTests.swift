@@ -137,6 +137,28 @@ struct TakeMarkTests {
         #expect(entry.manifest.favoriteSegments == [1])
     }
 
+    @Test("A line half typed at Stop reaches the entry, with what is typed while the take is saved", .timeLimit(.minutes(1)))
+    func halfTypedNoteSurvivesStop() async throws {
+        let rig = try await makeRig()
+        var saved: LibraryEntry?
+        rig.coordinator.onComplete = { saved = $0 }
+        let line = UUID()
+        rig.coordinator.notes.write(line, text: "Call Ma")
+
+        rig.coordinator.stopRecording()
+        rig.coordinator.handleStreamingEvent(.finished(Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 5, text: "First.")], language: "en", modelName: "base"
+        )), generation: 1)
+        rig.coordinator.notes.write(line, text: "Call Marta")
+        try await pollUntil { saved != nil }
+
+        let id = try #require(saved?.id)
+        let notes = try await rig.library.load(id).entry.takeNotes
+        #expect(notes.map(\.text) == ["Call Marta"])
+        let time = try #require(notes.first?.time)
+        #expect(abs(time - 10) < 1)
+    }
+
     @Test("A take ends the Live Captions before it opens the microphone", .timeLimit(.minutes(1)))
     func takeEndsCaptionsFirst() async throws {
         let ended = OSAllocatedUnfairLock(initialState: 0)

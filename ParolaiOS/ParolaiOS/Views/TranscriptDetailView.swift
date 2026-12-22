@@ -32,6 +32,12 @@ struct TranscriptDetailView: View {
     @State private var confirmingDelete = false
     @State private var confirmingAudioDelete = false
     @State private var ignoringPhrase: String?
+    @State private var notes: NotesDraft?
+    @State private var showsNotes = false
+    /// Goes up with each Add Note, which puts the keyboard in a new line.
+    @State private var writeRequest = 0
+    @FocusState private var focusedNote: TakeNote.ID?
+    @Environment(\.verticalSizeClass) private var vSize
 
     var body: some View {
         @Bindable var model = model
@@ -97,6 +103,13 @@ struct TranscriptDetailView: View {
                     } message: {
                         Text("New transcripts will leave out any line that says only this. This transcript stays as it is.")
                     }
+                    .onChange(of: model.libraryRevision) { _, _ in
+                        guard focusedNote == nil, let listedEntry else { return }
+                        notes?.adopt(listedEntry.takeNotes)
+                    }
+                    .onChange(of: showsNotes) { _, shown in
+                        if shown { endFinding() } else { writeRequest = 0 }
+                    }
                     .onChange(of: listedAudioDeletedAt) { _, deleted in
                         guard deleted != nil, loaded.entry.audioDeletedAt == nil else { return }
                         Task { await reload() }
@@ -117,6 +130,7 @@ struct TranscriptDetailView: View {
                 let result = try await model.library.load(entryID)
                 model.markOpened(entryID)
                 favorites = Set(result.entry.manifest.favoriteSegments)
+                openNotes(of: result)
                 install(result)
                 recomputeFiltered()
                 playback.load(
@@ -135,36 +149,27 @@ struct TranscriptDetailView: View {
 
     private func content(_ loaded: LoadedEntry) -> some View {
         let showSpeaker = Self.showsSpeakerLabels(speakerCount: speakers.count)
-        return TranscriptScrollView(
-            header: TranscriptHeader(
-                entry: loaded.entry,
-                title: title,
-                transcript: loaded.document.transcript,
-                speakerCount: speakers.count,
-                speakers: speakers,
-                showsSpeakerChips: showSpeaker,
-                selectedSpeaker: $selectedSpeaker
-            ),
-            segments: filtered,
-            isEmpty: transcriptIsEmpty,
-            offersTranscribe: Self.isUntranscribed(loaded.document),
-            isBusy: model.coordinator.isOccupied,
-            isTranscribing: model.coordinator.transcribingEntryID == loaded.entry.id,
-            failure: model.coordinator.entryTranscriptionFailure,
-            onTranscribe: { transcribe(loaded) },
-            onCancelTranscribe: { model.coordinator.cancelFileTranscription() },
-            showSpeaker: showSpeaker,
-            query: find.appliedQuery,
-            matchingSet: find.matchSet,
-            targetMatchID: find.targetMatchID,
-            favorites: favorites,
-            notes: loaded.entry.segmentNotes,
-            measure: hSize == .regular ? DS.Layout.readingMeasure(typeSize) : nil,
-            titleVisible: $titleVisible,
-            onToggleFavorite: toggleFavorite,
-            onRenameSpeaker: { showingSpeakers = true },
-            onIgnorePhrase: { ignoringPhrase = $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let measure = hSize == .regular ? DS.Layout.readingMeasure(typeSize) : nil
+        let header = TranscriptHeader(
+            entry: loaded.entry,
+            title: title,
+            transcript: loaded.document.transcript,
+            speakerCount: speakers.count,
+            speakers: speakers,
+            showsSpeakerChips: showSpeaker && !showsNotes,
+            selectedSpeaker: $selectedSpeaker,
+            showsNotes: showsNotes || notes?.isEmpty == false ? $showsNotes : nil
         )
+        return Group {
+            if showsNotes, let notes {
+                NotesPane(
+                    header: header, draft: notes, focused: $focusedNote, writeRequest: writeRequest,
+                    measure: measure, titleVisible: $titleVisible
+                )
+            } else {
+                transcript(loaded, header: header, showSpeaker: showSpeaker, measure: measure)
+            }
+        }
         .environment(\.speakerSlots, DS.speakerSlots(labels: speakers))
         .safeAreaInset(edge: .top) {
             if model.coordinator.transcribingEntryID == loaded.entry.id, !Self.isUntranscribed(loaded.document) {
@@ -183,7 +188,7 @@ struct TranscriptDetailView: View {
             if isFinding {
                 FindBar(query: $query, find: find, isPresented: $isFinding)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if playback.hasAudio {
+            } else if playback.hasAudio, !writingNeedsTheRoom {
                 PlayerBar(
                     audioURL: loaded.document.audioURL,
                     favoriteTimes: loaded.document.transcript.segments.filter { favorites.contains($0.id) }.map(\.start),
@@ -193,6 +198,38 @@ struct TranscriptDetailView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: isFinding)
+    }
+
+    /// The keyboard leaves too little height for the player and a line of notes both.
+    private var writingNeedsTheRoom: Bool {
+        focusedNote != nil && (vSize == .compact || typeSize.isAccessibilitySize)
+    }
+
+    private func transcript(
+        _ loaded: LoadedEntry, header: TranscriptHeader, showSpeaker: Bool, measure: CGFloat?
+    ) -> some View {
+        TranscriptScrollView(
+            header: header,
+            segments: filtered,
+            isEmpty: transcriptIsEmpty,
+            offersTranscribe: Self.isUntranscribed(loaded.document),
+            isBusy: model.coordinator.isOccupied,
+            isTranscribing: model.coordinator.transcribingEntryID == loaded.entry.id,
+            failure: model.coordinator.entryTranscriptionFailure,
+            onTranscribe: { transcribe(loaded) },
+            onCancelTranscribe: { model.coordinator.cancelFileTranscription() },
+            showSpeaker: showSpeaker,
+            query: find.appliedQuery,
+            matchingSet: find.matchSet,
+            targetMatchID: find.targetMatchID,
+            favorites: favorites,
+            notes: loaded.entry.segmentNotes,
+            measure: measure,
+            titleVisible: $titleVisible,
+            onToggleFavorite: toggleFavorite,
+            onRenameSpeaker: { showingSpeakers = true },
+            onIgnorePhrase: { ignoringPhrase = $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        )
     }
 
     @ToolbarContentBuilder
@@ -239,8 +276,15 @@ struct TranscriptDetailView: View {
 
     private func moreMenu(_ loaded: LoadedEntry) -> some View {
         Menu {
-            Button { isFinding = true } label: { Label("Find in Transcript", systemImage: "magnifyingglass") }
+            Button {
+                showsNotes = false
+                isFinding = true
+            } label: { Label("Find in Transcript", systemImage: "magnifyingglass") }
                 .disabled(transcriptIsEmpty)
+            Button {
+                showsNotes = true
+                writeRequest += 1
+            } label: { Label("Add Note", systemImage: "note.text.badge.plus") }
             Button { showingSpeakers = true } label: { Label("Speakers…", systemImage: "person.2") }
             if InflightRecovery.isRecoveredTitle(loaded.entry.title), loaded.document.audioURL != nil, !Self.isUntranscribed(loaded.document) {
                 Button { transcribe(loaded) } label: { Label("Transcribe Again", systemImage: "waveform") }
@@ -332,6 +376,22 @@ struct TranscriptDetailView: View {
         }
     }
 
+    /// An entry that holds nothing else opens on its notes.
+    private func openNotes(of opened: LoadedEntry) {
+        notes?.leave()
+        notes = NotesDraft(
+            library: model.library, entry: opened.entry, now: { [playback] in playback.currentTime },
+            saved: { [weak model] in model?.entryEditEnded($0) }
+        )
+        writeRequest = 0
+        showsNotes = !opened.entry.takeNotes.isEmpty && opened.document.audioURL == nil && AppModel.hasNoWords(opened.entry)
+    }
+
+    private func endFinding() {
+        query = ""
+        isFinding = false
+    }
+
     private func toggleFavorite(_ segmentID: Int) {
         let makeFavorite = !favorites.contains(segmentID)
         if makeFavorite { favorites.insert(segmentID) } else { favorites.remove(segmentID) }
@@ -404,6 +464,8 @@ private struct TranscriptHeader: View {
     let speakers: [String]
     let showsSpeakerChips: Bool
     @Binding var selectedSpeaker: String?
+    /// Nil for an entry without notes, whose page is the transcript alone.
+    let showsNotes: Binding<Bool>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
@@ -422,6 +484,14 @@ private struct TranscriptHeader: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.top, DS.Spacing.tight)
+            }
+            if let showsNotes {
+                Picker("Show", selection: showsNotes) {
+                    Text("Transcript").tag(false)
+                    Text("Notes").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .padding(.top, DS.Spacing.small)
             }
             if showsSpeakerChips {
                 SpeakerChipRow(speakers: speakers, selection: $selectedSpeaker)

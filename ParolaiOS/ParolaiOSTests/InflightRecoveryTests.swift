@@ -120,6 +120,26 @@ struct InflightRecoveryTests {
         #expect(entry.manifest.favoriteSegments == [1])
     }
 
+    @Test("Notes saved beside a take come back with it, and alone when the take has no audio", .timeLimit(.minutes(1)))
+    func notesKept() async throws {
+        let rig = try makeRig()
+        let heard = [TakeNote(time: 0.5, text: "Call Marta")]
+        let silent = [TakeNote(time: 2, text: "Ask about the budget")]
+        for (samples, notes) in [(20_000, heard), (100, silent)] {
+            let take = try writeTake(in: rig.folder, samples: samples)
+            InflightRecovery.writeCheckpoint(
+                .init(segments: [], language: "en", modelName: "base", takeNotes: notes), for: take
+            )
+        }
+
+        let outcome = await sweep(rig)
+
+        #expect(outcome == .init(recovered: 2, deleted: 0))
+        let entries = await rig.library.list()
+        #expect(Set(entries.map(\.takeNotes)) == [heard, silent])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: rig.folder.path).isEmpty)
+    }
+
     @Test("A take the app is still writing is left alone", .timeLimit(.minutes(1)))
     func takeInUseStays() async throws {
         let rig = try makeRig()

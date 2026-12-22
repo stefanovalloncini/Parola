@@ -12,7 +12,11 @@ enum InflightRecovery {
         var language: String?
         var modelName: String
         var takeMarkers: [TimeInterval]?
+        var takeNotes: [TakeNote]?
         var startedAt: Date?
+
+        /// No model name until there are words, so a take with only marks or notes still offers Transcribe.
+        var modelRun: String { segments.isEmpty ? "" : modelName }
     }
 
     static func checkpointURL(for take: URL) -> URL {
@@ -38,8 +42,13 @@ enum InflightRecovery {
         try? data.write(to: checkpointURL(for: take), options: .atomic)
     }
 
+    /// The checkpoint goes first: left alone, it would bring its notes back a second time.
     static func discard(_ take: URL) {
+        discardCheckpoint(of: take)
         try? FileManager.default.removeItem(at: take)
+    }
+
+    static func discardCheckpoint(of take: URL) {
         try? FileManager.default.removeItem(at: checkpointURL(for: take))
     }
 
@@ -97,13 +106,18 @@ enum InflightRecovery {
             }
             let bytes = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             guard bytes > RecordingScratch.emptyTakeBytes else {
+                switch await bringBackNotes(of: file, into: library) {
+                case .saved: outcome.recovered += 1
+                case .failed: continue
+                case .none: outcome.deleted += 1
+                }
                 discard(file)
-                outcome.deleted += 1
                 continue
             }
             WAVHeaderRepair.makeReadable(file)
             let digest = await SourceDigest.digest(of: file)
             if let digest, await library.hasEntry(digest: digest) {
+                await addMissingNotes(of: file, digest: digest, to: library)
                 discard(file)
                 outcome.deleted += 1
                 continue
@@ -111,20 +125,67 @@ enum InflightRecovery {
             let saved = await bringBack(file, digest: digest, into: library, finish: finish)
             if saved { outcome.recovered += 1 }
         }
-        removeOrphanCheckpoints(in: folder)
+        for file in files where isCheckpoint(file) {
+            let take = file.deletingPathExtension()
+            guard !fileManager.fileExists(atPath: take.path), fileManager.fileExists(atPath: file.path) else { continue }
+            if await isInUse(take) { continue }
+            switch await bringBackNotes(of: take, into: library) {
+            case .saved: outcome.recovered += 1
+            case .failed: continue
+            case .none: break
+            }
+            discardCheckpoint(of: take)
+        }
         return outcome
+    }
+
+    private static func readCheckpoint(of take: URL) -> Checkpoint? {
+        (try? Data(contentsOf: checkpointURL(for: take))).flatMap { try? JSONDecoder().decode(Checkpoint.self, from: $0) }
+    }
+
+    private enum LoneNotes {
+        case none, saved, failed
+    }
+
+    /// What was written about a take that left no audio, in an entry of its own.
+    private static func bringBackNotes(of take: URL, into library: LibraryStore) async -> LoneNotes {
+        guard let checkpoint = readCheckpoint(of: take), let notes = checkpoint.takeNotes, !notes.isEmpty else { return .none }
+        do {
+            _ = try await library.add(
+                transcript: Transcript(
+                    segments: checkpoint.segments, language: checkpoint.language ?? "auto", modelName: checkpoint.modelRun
+                ),
+                audioSource: nil,
+                title: recoveredTitle(startedAt: checkpoint.startedAt ?? creationDate(of: take) ?? Date()),
+                source: .microphone,
+                takeMarkers: checkpoint.takeMarkers,
+                takeNotes: notes
+            )
+            return .saved
+        } catch {
+            ParolaLog.error(.appRecovery, "an orphaned take's notes could not be brought back", [.error: .error(error)])
+            return .failed
+        }
+    }
+
+    /// The crash came after the save and before the lines typed during it followed; the lines the entry has may be newer than these.
+    private static func addMissingNotes(of take: URL, digest: String, to library: LibraryStore) async {
+        guard let notes = readCheckpoint(of: take)?.takeNotes, let entry = await library.findEntry(digest: digest) else { return }
+        let kept = Set(entry.takeNotes.map(\.id))
+        let missing = notes.filter { !kept.contains($0.id) }
+        guard !missing.isEmpty else { return }
+        _ = try? await library.mergeTakeNotes(missing, for: entry.id)
     }
 
     private static func bringBack(
         _ take: URL, digest: String?, into library: LibraryStore, finish: @Sendable (Transcript) async -> Transcript
     ) async -> Bool {
-        let checkpoint = (try? Data(contentsOf: checkpointURL(for: take)))
-            .flatMap { try? JSONDecoder().decode(Checkpoint.self, from: $0) }
+        let checkpoint = readCheckpoint(of: take)
         let startedAt = checkpoint?.startedAt ?? creationDate(of: take) ?? Date()
         let transcript = Transcript(
             segments: checkpoint?.segments ?? [],
             language: checkpoint?.language ?? "auto",
-            modelName: checkpoint?.modelName ?? "",
+            modelName: checkpoint?.modelRun ?? "",
             sourceURL: take
         )
         let finished = await finish(transcript)
@@ -135,7 +196,8 @@ enum InflightRecovery {
                 title: recoveredTitle(startedAt: startedAt),
                 sourceDigest: digest,
                 source: .microphone,
-                takeMarkers: checkpoint?.takeMarkers
+                takeMarkers: checkpoint?.takeMarkers,
+                takeNotes: checkpoint?.takeNotes ?? []
             )
         } catch {
             ParolaLog.error(.appRecovery, "an orphaned take could not be brought back", [.error: .error(error)])
@@ -147,13 +209,5 @@ enum InflightRecovery {
 
     private static func isCheckpoint(_ file: URL) -> Bool {
         file.lastPathComponent.hasSuffix(".wav.json")
-    }
-
-    private static func removeOrphanCheckpoints(in folder: URL) {
-        let fileManager = FileManager.default
-        for file in (try? fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where isCheckpoint(file) {
-            let take = file.deletingPathExtension()
-            if !fileManager.fileExists(atPath: take.path) { try? fileManager.removeItem(at: file) }
-        }
     }
 }

@@ -21,6 +21,7 @@ final class TranscriptionCoordinator {
     private(set) var livePartialText: String = ""
     private(set) var isPaused = false
     private(set) var takeMarkers: [TimeInterval] = []
+    private(set) var notes: NotesDraft
     private(set) var captureIsUp = false
     private(set) var savedTakes = 0
     @ObservationIgnored private var pausedTotal: Duration = .zero
@@ -35,6 +36,9 @@ final class TranscriptionCoordinator {
     @ObservationIgnored private var captureRestartAgain = false
     @ObservationIgnored private var pauseEpoch = 0
     @ObservationIgnored private var checkpointTask: Task<Void, Never>?
+    @ObservationIgnored private var takeCheckpoint: TakeCheckpoint?
+    /// How long the take ran, from the moment its capture ended.
+    @ObservationIgnored private var endedSeconds: Double?
     @ObservationIgnored private var activityTake: Int?
     @ObservationIgnored private var activityStage = RecordingActivityPlan.Stage.starting
     @ObservationIgnored private var lastActivityElapsed = 0.0
@@ -74,6 +78,8 @@ final class TranscriptionCoordinator {
     }
     @ObservationIgnored var downloadGate: CellularDownloadGate?
     @ObservationIgnored var onSalvage: (@MainActor () -> Void)?
+    /// Notes written after their take was saved reached its entry, or could not.
+    @ObservationIgnored var onNotesSaved: (@MainActor ((any Error)?) -> Void)?
     @ObservationIgnored var audioSession: any RecordingAudioSessioning = RecordingAudioSession()
     @ObservationIgnored var isPlaybackRunning: @MainActor () -> Bool = { false }
     @ObservationIgnored var notificationCenter: NotificationCenter = .default
@@ -93,6 +99,7 @@ final class TranscriptionCoordinator {
     init(library: LibraryStore, settings: UserSettings) {
         self.library = library
         self.settings = settings
+        notes = NotesDraft(library: library)
         modelResidency.attach(fileSession: session, dictationSession: { nil })
         transcribeFile = { [session, weak self] audio, options, progress in
             let token = TranscriptionCoordinator.runToken
@@ -186,6 +193,9 @@ final class TranscriptionCoordinator {
         let elapsed = now - first - paused
         return max(0, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
     }
+
+    /// The take's clock: it skips the pauses and stops where the capture did.
+    func takeSeconds() -> Double { endedSeconds ?? elapsedSeconds() ?? 0 }
 
     private static let markerDedupeWindow: TimeInterval = 1
 
@@ -531,8 +541,10 @@ final class TranscriptionCoordinator {
 
     func startRecording() {
         guard streamingSession == nil, finishingSession == nil else { return }
+        notes.leave()
         resetPause()
         takeMarkers = []
+        endedSeconds = nil
         captureIsUp = false
         liveSegments = []
         liveLineTidier = makeLiveLineTidier()
@@ -542,6 +554,12 @@ final class TranscriptionCoordinator {
         wakeTextWaiters(otherThan: generation)
         let session = makeStreamingSession()
         streamingSession = session
+        let checkpoint = TakeCheckpoint(session: session, language: settings.language, modelName: settings.modelName)
+        takeCheckpoint = checkpoint
+        notes = NotesDraft(
+            library: library, checkpoint: checkpoint,
+            now: { [weak self] in self?.takeSeconds() ?? 0 }, saved: { [weak self] in self?.onNotesSaved?($0) }
+        )
         phase = .recording
         observeAudioSession()
         activityTake = generation
@@ -598,6 +616,7 @@ final class TranscriptionCoordinator {
             } catch {
                 guard generation == recordingGeneration else { return }
                 let elapsed = elapsedSeconds()
+                endedSeconds = endedSeconds ?? elapsed
                 streamingSession = nil
                 finishingSession = nil
                 if generation == cancelledGeneration {
@@ -608,7 +627,7 @@ final class TranscriptionCoordinator {
                 activityStage = .saving
                 publishActivity(elapsed: elapsed)
                 let reason = FailureText.message(for: error)
-                let message = await landInterruptedTake(from: session, reason: reason, markers: takeMarkers)
+                let message = await landInterruptedTake(from: session, reason: reason, extras: takeExtras)
                 endTake(generation, outcome: message != reason ? .saved : .stopped)
                 guard generation == recordingGeneration else { return }
                 deactivateAudioSessionIfIdle()
@@ -690,19 +709,12 @@ final class TranscriptionCoordinator {
     }
 
     private func scheduleCheckpoint(generation: Int) {
-        guard checkpointTask == nil, let session = streamingSession else { return }
-        let language = settings.language
-        let modelName = settings.modelName
+        guard checkpointTask == nil, streamingSession != nil, let checkpoint = takeCheckpoint else { return }
         checkpointTask = Task {
             try? await Task.sleep(for: .seconds(3))
             checkpointTask = nil
             guard !Task.isCancelled, generation == recordingGeneration || generation == 0 else { return }
-            let checkpoint = InflightRecovery.Checkpoint(
-                segments: liveSegments, language: language, modelName: modelName,
-                takeMarkers: takeMarkers.isEmpty ? nil : takeMarkers
-            )
-            guard let take = await session.recordingAudioURL() else { return }
-            await Task.detached(priority: .utility) { InflightRecovery.writeCheckpoint(checkpoint, for: take) }.value
+            checkpoint.save(segments: liveSegments, markers: takeMarkers)
         }
     }
 
@@ -827,6 +839,8 @@ final class TranscriptionCoordinator {
         finishingSession = session
         let wasPaused = isPaused
         let elapsed = elapsedSeconds()
+        endedSeconds = elapsed
+        notes.save()
         resetPause()
         phase = .finishing
         activityStage = .saving
@@ -845,13 +859,18 @@ final class TranscriptionCoordinator {
         resetPause()
         takeMarkers = []
         guard let session = streamingSession ?? finishingSession else { return }
+        let checkpoint = takeCheckpoint
+        takeCheckpoint = nil
+        notes = NotesDraft(library: library)
         streamingSession = nil
         finishingSession = nil
         streamingTask?.cancel()
         streamingTask = nil
         let generation = recordingGeneration
         Task {
-            let take = await session.recordingAudioURL()
+            await checkpoint?.close()
+            let take = await session.recordingAudioURL() ?? checkpoint?.file
+            if let take { InflightRecovery.discardCheckpoint(of: take) }
             await session.cancel()
             if let take { InflightRecovery.discard(take) }
             if generation == recordingGeneration { deactivateAudioSessionIfIdle() }
@@ -895,6 +914,7 @@ final class TranscriptionCoordinator {
             if generation != 0, generation != recordingGeneration { return }
             let take = generation == 0 ? recordingGeneration : generation
             let elapsed = elapsedSeconds()
+            endedSeconds = endedSeconds ?? elapsed
             // The session tore itself down before .failed; keeping it would leave the Record button dead.
             let failed = streamingSession ?? finishingSession
             checkpointTask?.cancel()
@@ -913,7 +933,7 @@ final class TranscriptionCoordinator {
             }
         case .finished(let final):
             livePartialText = ""
-            let markers = takeMarkers
+            let extras = takeExtras
             let take = generation == 0 ? recordingGeneration : generation
             if generation == cancelledGeneration {
                 if let audio = final.sourceURL { InflightRecovery.discard(audio) }
@@ -924,17 +944,13 @@ final class TranscriptionCoordinator {
             Task { [generation] in
                 let processed = await postProcessed(final)
                 // A take stopped before capture came up (say, during the first model download) has nothing to keep.
-                guard !processed.segments.isEmpty || final.sourceURL != nil else {
+                guard !processed.segments.isEmpty || final.sourceURL != nil || !extras.notes.isEmpty else {
                     if generation == recordingGeneration { phase = .idle }
                     endTake(take, outcome: .discarded)
                     return
                 }
                 do {
-                    let entry = try await library.add(
-                        transcript: processed, audioSource: final.sourceURL, source: .microphone,
-                        takeMarkers: markers.isEmpty ? nil : markers
-                    )
-                    if let audio = final.sourceURL { InflightRecovery.discard(audio) }
+                    let entry = try await land(processed, audio: final.sourceURL, extras: extras)
                     guard generation != cancelledGeneration else {
                         if generation == recordingGeneration { phase = .idle }
                         endTake(take, outcome: .discarded)
@@ -954,36 +970,70 @@ final class TranscriptionCoordinator {
 
     private func salvageFailedTake(from session: any StreamingTranscriber, reason: String, take: Int) {
         let generation = recordingGeneration
-        let markers = takeMarkers
+        let extras = takeExtras
         Task {
-            let message = await landInterruptedTake(from: session, reason: reason, markers: markers)
+            let message = await landInterruptedTake(from: session, reason: reason, extras: extras)
             endTake(take, outcome: message != reason ? .saved : .stopped)
             guard message != reason, generation == recordingGeneration, phase == .failed(message: reason) else { return }
             phase = .failed(message: message)
         }
     }
 
-    /// What a take that captured audio before its model failed to load keeps: an entry with the audio and no words.
-    private func landInterruptedTake(from session: any StreamingTranscriber, reason: String, markers: [TimeInterval]) async -> String {
-        guard let audio = await session.recordingAudioURL() else { return reason }
-        let bytes = (try? audio.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        guard bytes > RecordingScratch.emptyTakeBytes else {
-            InflightRecovery.discard(audio)
-            return reason
+    /// What a take's entry gets besides its words, held by whoever saves the take: the next one may have started by then.
+    private struct TakeExtras {
+        let markers: [TimeInterval]
+        let notes: NotesDraft
+        let checkpoint: TakeCheckpoint?
+    }
+
+    private var takeExtras: TakeExtras { TakeExtras(markers: takeMarkers, notes: notes, checkpoint: takeCheckpoint) }
+
+    /// Saves a take, then what was written while it was being saved. Until both are done the audio and its checkpoint stay for a launch after a crash.
+    private func land(_ transcript: Transcript, audio: URL?, extras: TakeExtras) async throws -> LibraryEntry {
+        let written = extras.notes.handOver()
+        extras.checkpoint?.saveNotes(written)
+        if !written.isEmpty { await extras.checkpoint?.settle(beside: audio) }
+        let holdsOnlyNotes = audio == nil && transcript.segments.isEmpty
+        let entry = try await library.add(
+            transcript: transcript, audioSource: audio, title: holdsOnlyNotes ? InflightRecovery.takeName(startedAt: Date()) : nil,
+            source: .microphone, takeMarkers: extras.markers.isEmpty ? nil : extras.markers, takeNotes: written
+        )
+        await extras.notes.landed(in: entry.id)
+        await extras.checkpoint?.close()
+        if let audio = audio ?? extras.checkpoint?.file { InflightRecovery.discard(audio) }
+        return entry
+    }
+
+    /// What a take that captured audio before its model failed to load keeps: an entry with the audio and no words, or with the notes alone.
+    private func landInterruptedTake(from session: any StreamingTranscriber, reason: String, extras: TakeExtras) async -> String {
+        let audio = await session.recordingAudioURL()
+        let bytes = audio.flatMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize } ?? 0
+        guard let audio, bytes > RecordingScratch.emptyTakeBytes else {
+            return await landNotesAlone(beside: audio, reason: reason, extras: extras)
         }
         let transcript = await StreamingTranscriptionSession.finishedTake(
             segments: [], options: currentOptions, modelName: "", audioURL: audio
         )
         do {
-            _ = try await library.add(
-                transcript: transcript, audioSource: audio, source: .microphone, takeMarkers: markers.isEmpty ? nil : markers
-            )
+            _ = try await land(transcript, audio: audio, extras: extras)
         } catch {
             return reason
         }
-        InflightRecovery.discard(audio)
         onSalvage?()
         return reason + " The recording was saved to your library."
+    }
+
+    private func landNotesAlone(beside audio: URL?, reason: String, extras: TakeExtras) async -> String {
+        guard !extras.notes.isEmpty else {
+            await extras.checkpoint?.close()
+            if let audio { InflightRecovery.discard(audio) }
+            return reason
+        }
+        let nothingHeard = Transcript(segments: [], language: settings.language ?? "auto", modelName: "")
+        guard (try? await land(nothingHeard, audio: nil, extras: extras)) != nil else { return reason }
+        if let audio { InflightRecovery.discard(audio) }
+        onSalvage?()
+        return reason + " " + String(localized: "Your notes were saved to your library.")
     }
 
     /// A take started since owns the audio session; only an idle coordinator lets it go.

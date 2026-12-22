@@ -23,7 +23,14 @@ struct RecordingSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var gate = RecordingDiscardGate()
     @State private var showingPocketMode = false
+    @State private var showingNotes = false
+    /// The take ended under someone who was writing: the sheet stays until they tap Done.
+    @State private var waitsForWriter = false
+    @State private var height: CGFloat = 0
+    @FocusState private var focusedNote: TakeNote.ID?
     @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 56
+    /// The least height that holds the clock, the controls and a line or two of notes.
+    @ScaledMetric(relativeTo: .largeTitle) private var notepadHeight: CGFloat = 320
 
     private var coordinator: TranscriptionCoordinator { model.coordinator }
 
@@ -31,7 +38,7 @@ struct RecordingSheet: View {
         NavigationStack {
             Group {
                 switch coordinator.phase {
-                case .failed(let message):
+                case .failed(let message) where focusedNote == nil && !waitsForWriter:
                     failure(message)
                 default:
                     recording
@@ -41,7 +48,7 @@ struct RecordingSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { requestDiscard() } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel(Text("Discard recording"))
+                        .accessibilityLabel(waitsForWriter ? Text("Close") : Text("Discard recording"))
                 }
             }
             .confirmationDialog(
@@ -51,6 +58,8 @@ struct RecordingSheet: View {
             ) {
                 Button("Discard Recording", role: .destructive) { gate.confirm(discard: discard) }
                 Button("Keep Recording", role: .cancel) { gate.keep() }
+            } message: {
+                if !coordinator.notes.isEmpty { Text("The audio and any notes are deleted.") }
             }
             .alert(
                 "Can’t dictate now",
@@ -60,7 +69,11 @@ struct RecordingSheet: View {
                 Button("OK", role: .cancel) {}
             } message: { Text($0) }
             .onChange(of: coordinator.phase) { _, phase in
-                if phase == .idle { dismiss() }
+                switch phase {
+                case .idle, .failed: waitsForWriter = focusedNote != nil
+                default: waitsForWriter = false
+                }
+                if phase == .idle, !waitsForWriter { dismiss() }
                 if phase != .recording { showingPocketMode = false }
             }
             .fullScreenCover(isPresented: $showingPocketMode) {
@@ -75,7 +88,7 @@ struct RecordingSheet: View {
                 )
             }
         }
-        .interactiveDismissDisabled(isTakeInFlight)
+        .interactiveDismissDisabled(isTakeInFlight || focusedNote != nil)
         .cellularDownloadPrompt(model.downloadGate)
     }
 
@@ -87,7 +100,20 @@ struct RecordingSheet: View {
     }
 
     private func requestDiscard() {
-        if isTakeInFlight { gate.requestDiscard() } else { discard() }
+        if isTakeInFlight {
+            gate.requestDiscard()
+        } else if waitsForWriter {
+            finishWriting()
+        } else {
+            discard()
+        }
+    }
+
+    /// Back to what the end of the take would have shown: the library, or why it failed.
+    private func finishWriting() {
+        focusedNote = nil
+        waitsForWriter = false
+        if coordinator.phase == .idle { dismiss() }
     }
 
     private func discard() {
@@ -108,19 +134,37 @@ struct RecordingSheet: View {
 
     private var recording: some View {
         VStack(spacing: 0) {
-            timer
-                .padding(.top, DS.Spacing.large)
-            statusLine
-                .padding(.top, DS.Spacing.snug)
-            waveform
-                .padding(.top, DS.Spacing.large)
-            liveText
-                .padding(.top, DS.Spacing.large)
-            controls
-                .padding(.top, DS.Spacing.large)
-            pocketModeButton
-                .padding(.vertical, DS.Spacing.regular)
+            if !isCramped {
+                timer
+                    .padding(.top, DS.Spacing.large)
+                statusLine
+                    .padding(.top, DS.Spacing.snug)
+            }
+            if showingNotes {
+                notepad
+                    .padding(.top, DS.Spacing.regular)
+            } else {
+                if hasRoomForWaveform {
+                    waveform
+                        .padding(.top, DS.Spacing.large)
+                }
+                liveText
+                    .padding(.top, DS.Spacing.large)
+            }
+            if isCramped {
+                compactControls
+            } else if waitsForWriter {
+                doneButton
+                    .controlSize(.large)
+                    .padding(.vertical, DS.Spacing.large)
+            } else {
+                controls
+                    .padding(.top, DS.Spacing.large)
+                modeButtons
+            }
         }
+        .frame(minHeight: 0, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .sensoryFeedback(.impact(weight: .light), trigger: coordinator.captureIsUp) { _, up in up }
         .sensoryFeedback(.selection, trigger: coordinator.takeMarkers.count) { _, count in count > 0 }
     }
@@ -143,19 +187,35 @@ struct RecordingSheet: View {
             }
         } else {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
-                Text(ClockTime.string(coordinator.elapsedSeconds() ?? 0))
+                clock
                     .font(.system(size: timerSize, weight: .light, design: .rounded))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .foregroundStyle(coordinator.isPaused ? Color.secondary : Color.primary)
-                    .accessibilityLabel(Text("Recording time"))
             }
         }
     }
 
+    private var clock: some View {
+        Text(ClockTime.string(coordinator.takeSeconds()))
+            .monospacedDigit()
+            .contentTransition(.numericText())
+            .foregroundStyle(coordinator.isPaused ? Color.secondary : Color.primary)
+            .accessibilityLabel(Text("Recording time"))
+    }
+
     @ViewBuilder
     private var statusLine: some View {
-        if !isPreparing {
+        if waitsForWriter {
+            Group {
+                if case .failed(let message) = coordinator.phase {
+                    Text(message)
+                } else {
+                    Text("The recording is saved. Tap Done when you finish writing.")
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, DS.Spacing.large)
+        } else if !isPreparing {
             VStack(spacing: DS.Spacing.snug) {
                 HStack(spacing: DS.Spacing.small) {
                     StatusDot(isPulsing: !coordinator.isPaused && !isFinishing && !reduceMotion)
@@ -244,27 +304,102 @@ struct RecordingSheet: View {
         }
     }
 
+    // MARK: - Notes
+
+    private var notepad: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                NoteLines(draft: coordinator.notes, focused: $focusedNote, writeRequest: 1)
+                    .id(ObjectIdentifier(coordinator.notes))
+                    .padding(.horizontal, DS.Spacing.large)
+            }
+            .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: focusedNote) { _, line in
+                if let line { proxy.scrollTo(line) }
+            }
+        }
+    }
+
+    /// With the keyboard up on a small screen, or on its side at the largest text sizes, the clock joins the controls in one row.
+    private var isCramped: Bool { height > 0 && height < (showingNotes ? notepadHeight : notepadHeight * 0.9) }
+
+    private var hasRoomForWaveform: Bool { height == 0 || height >= notepadHeight + 64 + DS.Spacing.large }
+
+    private var compactControls: some View {
+        HStack(spacing: DS.Spacing.regular) {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                clock
+                    .font(.title3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+            }
+            Spacer(minLength: 0)
+            if waitsForWriter {
+                doneButton
+            } else {
+                takeButtons(side: 44, stopSide: 44)
+                notesButton
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 18))
+                    .frame(width: 44)
+            }
+        }
+        .padding(.horizontal, DS.Layout.screenMargin)
+        .padding(.vertical, DS.Spacing.snug)
+    }
+
+    private var notesButton: some View {
+        Button { showingNotes.toggle() } label: {
+            Label("Notes", systemImage: "note.text")
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(showingNotes ? DS.Color.accentInk : Color.secondary)
+        .disabled(isPreparing && !showingNotes)
+        .accessibilityAddTraits(showingNotes ? .isSelected : [])
+    }
+
+    private var doneButton: some View {
+        Button { finishWriting() } label: { Text("Done").font(.headline).padding(.horizontal, DS.Spacing.regular) }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+    }
+
+    // MARK: - Controls
+
     private var controls: some View {
         HStack(spacing: 32) {
+            takeButtons(side: 60, stopSide: 76)
+        }
+    }
+
+    private func takeButtons(side: CGFloat, stopSide: CGFloat) -> some View {
+        Group {
             Button { coordinator.setPaused(!coordinator.isPaused) } label: {
                 Image(systemName: coordinator.isPaused ? "play.fill" : "pause.fill")
-                    .font(.system(size: 22))
+                    .font(.system(size: side * 0.37))
                     .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 60, height: 60)
+                    .frame(width: side, height: side)
                     .glassEffect(.regular.interactive(), in: .circle)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(coordinator.isPaused ? Text("Resume recording") : Text("Pause recording"))
 
-            Button { coordinator.stopRecording() } label: {
+            Button {
+                focusedNote = nil
+                coordinator.stopRecording()
+            } label: {
                 ZStack {
                     if isFinishing {
                         ProgressView().tint(.white)
                     } else {
-                        Image(systemName: "stop.fill").font(.system(size: 26)).foregroundStyle(.white)
+                        Image(systemName: "stop.fill").font(.system(size: stopSide * 0.34)).foregroundStyle(.white)
                     }
                 }
-                .frame(width: 76, height: 76)
+                .frame(width: stopSide, height: stopSide)
                 .background(Circle().fill(DS.Color.recordingFill))
             }
             .buttonStyle(.plain)
@@ -272,8 +407,8 @@ struct RecordingSheet: View {
 
             Button { coordinator.markMoment() } label: {
                 Image(systemName: "flag.fill")
-                    .font(.system(size: 22))
-                    .frame(width: 60, height: 60)
+                    .font(.system(size: side * 0.37))
+                    .frame(width: side, height: side)
                     .glassEffect(.regular.interactive(), in: .circle)
             }
             .buttonStyle(.plain)
@@ -283,10 +418,25 @@ struct RecordingSheet: View {
         .opacity(isFinishing ? DS.Opacity.disabled : 1)
     }
 
+    private var modeButtons: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DS.Spacing.xlarge) {
+                pocketModeButton
+                notesButton
+            }
+            VStack(spacing: 0) {
+                pocketModeButton
+                notesButton
+            }
+        }
+        .font(.subheadline)
+    }
+
     private var pocketModeButton: some View {
         Button { showingPocketMode = true } label: {
             Label("Pocket mode", systemImage: "iphone.gen3")
-                .font(.subheadline)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)

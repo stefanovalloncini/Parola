@@ -89,6 +89,12 @@ extension AppModel {
         }
     }
 
+    /// An edit to an entry's notes is in the library, or could not be saved.
+    func entryEditEnded(_ failure: (any Error)?) {
+        if let failure { lastError = FailureText.message(for: failure) }
+        refreshLibrary()
+    }
+
     static let searchSnippetLimit = 25
 
     func setPinned(_ pinned: Bool, for id: LibraryEntry.ID) {

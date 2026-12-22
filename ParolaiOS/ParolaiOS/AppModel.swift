@@ -126,6 +126,7 @@ final class AppModel {
         coordinator.downloadGate = downloadGate
         coordinator.runObserver = backgroundRuns
         coordinator.onSalvage = { [weak self] in self?.refreshLibrary() }
+        coordinator.onNotesSaved = { [weak self] in self?.entryEditEnded($0) }
         coordinator.endLiveCaptions = { [weak self] in
             await self?.dictation.endAndWait()
             await self?.endLiveCaptions()
