@@ -15131,35 +15131,6 @@
         }
       }
     },
-    "Removed after %lld days": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nach %lld Tagen entfernt"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se borran tras %lld días"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimés après %lld jours"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rimossi dopo %lld giorni"
-          }
-        }
-      }
-    },
     "Search looks in titles and transcript text.": {
       "extractionState": "manual",
       "localizations": {
