@@ -63,6 +63,29 @@ struct ChatSheetComposerTests {
         #expect(stored.chapters?.map(\.title) == ["Generated"])
     }
 
+    @Test("a chat reopened while its first answer was coming saves both turns")
+    func turnsOfTwoSessionsAreKept() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-ios-turns-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let library = LibraryStore(libraryURL: dir, extraIndexer: nil)
+        let transcript = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "hello")],
+            language: "en",
+            modelName: "openai_whisper-tiny"
+        )
+        let entry = try await library.add(transcript: transcript, audioSource: nil)
+        let first = [ChatMessage(role: .user, text: "One?"), ChatMessage(role: .assistant, text: "One.")]
+        let second = [ChatMessage(role: .user, text: "Two?"), ChatMessage(role: .assistant, text: "Two.")]
+
+        _ = try await ChatSheet.keep(turns: first, for: entry.id, library: library)
+        let saved = try await ChatSheet.keep(turns: second, for: entry.id, library: library)
+
+        #expect(saved.chatHistory?.map(\.text) == ["One?", "One.", "Two?", "Two."])
+        let again = try await ChatSheet.keep(turns: first + second, for: entry.id, library: library)
+        #expect(again.chatHistory?.count == 4)
+    }
+
     @Test("with no chapters of its own the entry takes the digest's")
     func digestBringsChaptersWhenNoneExist() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-ios-digest-\(UUID().uuidString)", isDirectory: true)

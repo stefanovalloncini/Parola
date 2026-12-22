@@ -4,6 +4,7 @@ import ParolaCore
 struct ChatSheet: View {
     let entry: LibraryEntry
     let transcript: Transcript
+    /// Gets the transcript as the library holds it after a save.
     var onSave: ((Transcript) -> Void)? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -39,7 +40,7 @@ struct ChatSheet: View {
                 }
             }
         }
-        .task { await rebuildSession() }
+        .task(id: transcript.chatHistory?.last?.id) { await rebuildSession() }
     }
 
     private static let suggestions: [(title: LocalizedStringResource, prompt: String)] = [
@@ -143,22 +144,30 @@ struct ChatSheet: View {
         input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSending
     }
 
+    /// Runs again when a turn asked before the sheet was closed and reopened lands in the entry.
     private func rebuildSession() async {
+        var history = transcript.chatHistory ?? []
+        if let session {
+            let held = await session.history
+            history = Self.merged(history, adding: held)
+            guard history.count > held.count, !Task.isCancelled else { return }
+            displayedHistory = history
+            // The question being answered keeps its session; its save brings this back.
+            guard !isSending else { return }
+        }
         sessionError = nil
         do {
             let s = try await TranscriptChat.makeSession(
                 transcript: transcript,
-                history: transcript.chatHistory ?? [],
+                history: history,
                 provider: .onDevice,
                 digest: keptDigest()
             )
             guard !Task.isCancelled else { return }
-            let history = await s.history
-            guard !Task.isCancelled else { return }
             session = s
             displayedHistory = history
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, session == nil else { return }
             sessionError = FailureText.cardMessage(for: error)
         }
     }
@@ -177,16 +186,26 @@ struct ChatSheet: View {
         }
     }
 
+    /// Adds a session's turns to the ones the entry has by now, which can include some the session never saw.
+    static func keep(turns: [ChatMessage], for entryID: LibraryEntry.ID, library: LibraryStore) async throws -> Transcript {
+        try await library.mutateTranscript(for: entryID, reindex: false) { transcript in
+            transcript.chatHistory = merged(transcript.chatHistory ?? [], adding: turns)
+            transcript.clearStaleAfterTrim(.chat)
+        }
+    }
+
+    nonisolated static func merged(_ stored: [ChatMessage], adding turns: [ChatMessage]) -> [ChatMessage] {
+        let known = Set(stored.map(\.id))
+        return stored + turns.filter { !known.contains($0.id) }
+    }
+
     /// Saves a chat's digest as the entry's summary, leaving the chapters the entry already had.
     static func keep(digest written: Summary, for entryID: LibraryEntry.ID, in transcript: Transcript, library: LibraryStore) async -> Transcript {
         let chapters = transcript.chapters?.isEmpty == false ? transcript.chapters : written.chapters
         var kept = written
         kept.chapters = chapters ?? []
         try? await library.setSummary(kept, chapters: chapters, for: entryID)
-        var saved = transcript
-        saved.summary = kept
-        saved.chapters = chapters
-        return saved
+        return (try? await library.load(entryID))?.document.transcript ?? transcript
     }
 
     private func send(_ prompt: String? = nil) {
@@ -199,13 +218,10 @@ struct ChatSheet: View {
             do {
                 _ = try await session.ask(text)
                 let updated = await session.history
-                displayedHistory = updated
-                var saved = transcript
-                saved.chatHistory = updated
+                displayedHistory = Self.merged(displayedHistory, adding: updated)
                 do {
-                    try await model.library.setChatHistory(updated, for: entry.id)
-                    // Without this the detail view's pre-chat snapshot erases the history on its next save.
-                    onSave?(saved)
+                    let stored = try await Self.keep(turns: updated, for: entry.id, library: model.library)
+                    onSave?(stored)
                 } catch {
                     model.lastError = FailureText.message(for: error)
                 }

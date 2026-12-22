@@ -53,11 +53,9 @@ struct TranscriptDetailView: View {
                         recomputeFiltered(resetsPosition: true)
                     }
                     .sheet(isPresented: $showingChat) {
-                        ChatSheet(entry: loaded.entry, transcript: loaded.document.transcript) { updated in
-                            install(LoadedEntry(entry: loaded.entry, document: ParolaDocument(transcript: updated, audioURL: loaded.document.audioURL, manifest: loaded.document.manifest)))
-                        }
-                        .environment(model)
-                        .presentationDetents([.large])
+                        ChatSheet(entry: loaded.entry, transcript: loaded.document.transcript) { show($0) }
+                            .environment(model)
+                            .presentationDetents([.large])
                     }
                     .sheet(item: promptOutput) { output in
                         PromptOutputSheet(output: output)
@@ -67,10 +65,7 @@ struct TranscriptDetailView: View {
                         SpeakersSheet(
                             entryID: loaded.entry.id,
                             transcript: loaded.document.transcript
-                        ) { updated in
-                            install(LoadedEntry(entry: loaded.entry, document: ParolaDocument(transcript: updated, audioURL: loaded.document.audioURL, manifest: loaded.document.manifest)))
-                            recomputeFiltered()
-                        }
+                        ) { show($0) }
                         .environment(model)
                         .presentationDetents([.medium, .large])
                     }
@@ -437,10 +432,22 @@ struct TranscriptDetailView: View {
         }
     }
 
+    /// The transcript as the library holds it after a chat or a rename of its speakers.
+    private func show(_ transcript: Transcript) {
+        guard let entry = loaded else { return }
+        let document = ParolaDocument(transcript: transcript, audioURL: entry.document.audioURL, manifest: entry.document.manifest)
+        loaded = LoadedEntry(entry: entry.entry, document: document)
+        transcriptChanged(to: transcript)
+        recomputeFiltered()
+    }
+
     private func install(_ entry: LoadedEntry) {
         loaded = entry
         title = LibraryEntryDisplay.listTitle(for: entry.entry, showsAITitle: true)
-        let transcript = entry.document.transcript
+        transcriptChanged(to: entry.document.transcript)
+    }
+
+    private func transcriptChanged(to transcript: Transcript) {
         let spans = SpeakerTimeline.spans(of: transcript.segments)
         if spans != speakerSpans { speakerSpans = spans }
         shareTextTask?.cancel()

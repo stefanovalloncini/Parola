@@ -102,6 +102,22 @@ struct AppModelSpeakersTests {
         #expect(updated.segments[2].speaker == "SPEAKER_00")
     }
 
+    @Test("a rename from a page's older copy keeps the summary and the chat saved since")
+    func renameKeepsWhatWasSavedSince() async throws {
+        let (model, _) = try makeModel()
+        let entry = try await model.library.add(transcript: twoSpeakerTranscript(), audioSource: nil)
+        try await model.library.setSummary(Summary(text: "the digest", chapters: []), for: entry.id)
+        try await model.library.setChatHistory([ChatMessage(role: .user, text: "Who spoke?")], for: entry.id)
+
+        let updated = await model.applySpeakerRenames(["SPEAKER_00": "Alice"], on: twoSpeakerTranscript(), entryID: entry.id)
+
+        #expect(updated.summary?.text == "the digest")
+        let stored = try await model.library.load(entry.id).document.transcript
+        #expect(stored.summary?.text == "the digest")
+        #expect(stored.chatHistory?.map(\.text) == ["Who spoke?"])
+        #expect(stored.uniqueSpeakers.contains("Alice"))
+    }
+
     @Test("the rename is persisted to the library bundle")
     func persistsRename() async throws {
         let (model, _) = try makeModel()
