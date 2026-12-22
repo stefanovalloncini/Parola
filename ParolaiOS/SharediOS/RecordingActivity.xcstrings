@@ -725,6 +725,35 @@
           }
         }
       }
+    },
+    "Not recording. Open Parola to download the model first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Aufnahme. Zuerst Parola öffnen und das Modell herunterladen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se está grabando. Abre Parola para descargar antes el modelo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas d'enregistrement. Ouvrez Parola pour télécharger d'abord le modèle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non sta registrando. Apri Parola per scaricare prima il modello."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

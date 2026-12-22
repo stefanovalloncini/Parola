@@ -75,11 +75,15 @@ final class CellularDownloadGate {
         self.isInstalled = isInstalled
     }
 
-    func allowsDownload(of modelName: String) async -> Bool {
+    /// Whether a download of this model waits for the person's answer.
+    func asksFirst(for modelName: String) async -> Bool {
         guard !isInstalled(modelName), !agreed.contains(modelName),
-              let variant = ModelCatalog.variant(id: modelName), variant.sizeBytes > 0,
-              await path.isExpensiveOrConstrained, !Task.isCancelled
-        else { return true }
+              let variant = ModelCatalog.variant(id: modelName), variant.sizeBytes > 0 else { return false }
+        return await path.isExpensiveOrConstrained
+    }
+
+    func allowsDownload(of modelName: String) async -> Bool {
+        guard let variant = ModelCatalog.variant(id: modelName), await asksFirst(for: modelName), !Task.isCancelled else { return true }
         if let pending, pending.modelName != modelName { return false }
         if pending == nil {
             pending = Request(modelName: modelName, label: variant.displayName, bytes: variant.sizeBytes)

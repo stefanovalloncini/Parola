@@ -1,5 +1,6 @@
 import Foundation
 import ParolaCore
+import UIKit
 
 extension AppModel {
     func startBackgroundRuns() {
@@ -11,5 +12,14 @@ extension AppModel {
             guard !backgroundRuns.isForeground() else { return }
             runNotifier.post(RunNotification(title: "Parola", body: body, entryID: nil))
         }
+    }
+
+    /// A recording started from a control would wait, microphone off, for a download question nobody can see.
+    func refuseUnseenDownloadQuestion() async throws {
+        guard !coordinator.hasTake, UIApplication.shared.applicationState == .background,
+              await downloadGate.asksFirst(for: settings.takeModel()) else { return }
+        let refusal = RecordingIntentError.downloadNeedsApp
+        coordinator.postTakeNotice?(String(localized: refusal.localizedStringResource))
+        throw refusal
     }
 }
