@@ -235,6 +235,28 @@ struct SettingsCopyTests {
         }
     }
 
+    @Test("with the whole-Mac tap on, Record Meetings asks for System Audio Recording whatever it records, first and in its own words, and never needs Screen Recording")
+    func recordMeetingsWithTheTapOn() throws {
+        #expect(RecordMeetingsPane.neededPermissions(appOnly: false, wholeMacTap: true) == .init(screenRecording: false, systemAudio: true))
+        #expect(RecordMeetingsPane.neededPermissions(appOnly: true, wholeMacTap: true) == .init(screenRecording: false, systemAudio: true))
+
+        let previous = DefaultsStore.current
+        defer { DefaultsStore.current = previous }
+        let tapWords = "Captures your Mac's audio, or one app's. Every system audio recording uses it."
+        for on in [false, true] {
+            let defaults = temporaryDefaults()
+            if on { defaults.set(true, forKey: WholeMacTap.enabledKey) }
+            DefaultsStore.current = defaults
+            let words = elements(RecordMeetingsPane(), model: makeModel("settings-copy-meetings-tap")).flatMap(\.words)
+            #expect(words.contains { $0.contains(tapWords) } == on, "\(on): \(words)")
+            #expect(words.contains { $0.contains("A call in a browser records that browser") } == on, "\(on)")
+            #expect(words.contains { $0.contains("Calls in a browser always record all of your Mac's audio.") } == !on, "\(on)")
+            let audioRow = try #require(words.firstIndex(of: "System Audio Recording Only"), "\(words)")
+            let screenRow = try #require(words.firstIndex(of: "Screen & System Audio Recording"), "\(words)")
+            #expect((audioRow < screenRow) == on, "\(on)")
+        }
+    }
+
     @Test("Live Captions says it captions what you say, and starts from its own pane")
     func liveCaptionsStartsFromThePane() {
         #expect(SettingsRoute.liveCaptions.summary == "Captions of what you say or what your Mac plays, in a floating window.")

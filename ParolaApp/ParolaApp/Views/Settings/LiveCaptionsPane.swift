@@ -6,6 +6,7 @@ struct LiveCaptionsPane: View {
     @Environment(LiveCaptionsController.self) private var liveCaptions
     @AppStorage(SettingKey.liveCaptionsOpacity.rawValue, store: DefaultsStore.current) private var opacity: Double = SettingKey.liveCaptionsOpacity.defaultDouble
     @AppStorage(SettingKey.liveCaptionsFontSize.rawValue, store: DefaultsStore.current) private var fontSize: Double = SettingKey.liveCaptionsFontSize.defaultDouble
+    @AppStorage(WholeMacTap.enabledKey, store: DefaultsStore.current) private var tapsWholeMac = false
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -25,7 +26,7 @@ struct LiveCaptionsPane: View {
                     .frame(minWidth: 220, alignment: .trailing)
                     .axLeaf("LiveCaptions.Picker.Source")
                 }
-                if let permission = Self.neededPermission(for: model.liveCaptionsSource) {
+                if let permission = Self.neededPermission(for: model.liveCaptionsSource, wholeMacTap: tapsWholeMac) {
                     permissionRow(permission)
                 }
                 SettingRow("Live captions",
@@ -137,10 +138,10 @@ struct LiveCaptionsPane: View {
     }
 
     /// The one privacy permission a source needs; the microphone's lives in its own pane.
-    nonisolated static func neededPermission(for source: CaptionSource) -> RecordingSession.Permission? {
+    nonisolated static func neededPermission(for source: CaptionSource, wholeMacTap: Bool = false) -> RecordingSession.Permission? {
         switch source {
         case .microphone: nil
-        case .systemAudio: .screenRecording
+        case .systemAudio: wholeMacTap ? .systemAudioRecording : .screenRecording
         case .app: .systemAudioRecording
         }
     }
@@ -151,7 +152,9 @@ struct LiveCaptionsPane: View {
         case .systemAudioRecording:
             PermissionRow(
                 title: String(localized: "System Audio Recording Only"),
-                detail: String(localized: "Lets Live Captions hear one app's audio."),
+                detail: model.liveCaptionsSource == .systemAudio
+                    ? String(localized: "Lets Live Captions hear the whole Mac's audio.")
+                    : String(localized: "Lets Live Captions hear one app's audio."),
                 granted: model.capturePermissions.systemAudioGranted,
                 axID: "LiveCaptions.Button.GrantSystemAudio",
                 action: { model.capturePermissions.requestSystemAudio() },

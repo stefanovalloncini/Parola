@@ -11964,6 +11964,64 @@
         }
       }
     },
+    "Captures your Mac's audio, or one app's. Every system audio recording uses it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erfasst das Audio des Mac oder einer einzelnen App. Jede Systemaudioaufnahme verwendet sie."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capta el audio del Mac o el de una sola app. Lo usan todas las grabaciones del audio del sistema."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capte l'audio du Mac ou celui d'une seule app. Chaque enregistrement de l'audio du système l'utilise."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cattura l'audio del Mac o di una singola app. Lo usa ogni registrazione dell'audio di sistema."
+          }
+        }
+      }
+    },
+    "Recording audio doesn't need it. Parola asks for it only if your Mac can't record through System Audio Recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Audioaufnahmen nicht nötig. Parola fragt nur danach, wenn der Mac nicht über die Systemaudioaufnahme aufnehmen kann."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hace falta para grabar audio. Parola lo pide solo si el Mac no puede grabar mediante Grabación de audio del sistema."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inutile pour enregistrer l'audio. Parola ne le demande que si le Mac ne peut pas enregistrer via Enregistrement de l'audio du système."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non serve per registrare l'audio. Parola chiede questo permesso solo se il Mac non riesce a registrare tramite Registrazione audio di sistema."
+          }
+        }
+      }
+    },
     "Captures the system-wide audio mix. Every system audio recording uses it, except a call in a meeting app when “Record only the meeting app's audio” is on.": {
       "extractionState": "manual",
       "localizations": {
@@ -12424,6 +12482,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Interrotta"
+          }
+        }
+      }
+    },
+    "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. A call in a browser records that browser, or all of your Mac's audio if the browser hasn't played anything yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hält Mitteilungstöne und andere Apps aus der Aufnahme heraus. Nicht aktivieren, wenn die Meeting-App Ton über einen Hilfsprozess abspielt, den die Aufnahme verpassen könnte. Bei einem Anruf im Browser wird dieser Browser aufgenommen, oder das gesamte Audio des Mac, wenn der Browser noch nichts abgespielt hat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deja fuera de la grabación los sonidos de notificaciones y otras apps. No lo actives si la app de reuniones reproduce el audio mediante un proceso auxiliar que la grabación podría perder. Una llamada en un navegador graba ese navegador, o todo el audio del Mac si el navegador aún no ha reproducido nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exclut de l'enregistrement les sons des notifications et les autres apps. Laissez désactivé si l'app de réunion lit l'audio via un processus auxiliaire que l'enregistrement pourrait manquer. Un appel dans un navigateur enregistre ce navigateur, ou tout l'audio du Mac si le navigateur n'a encore rien lu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lascia fuori dalla registrazione i suoni delle notifiche e le altre app. Non attivarlo se l'app della riunione riproduce l'audio tramite un processo di supporto che la registrazione potrebbe perdere. Una chiamata nel browser registra quel browser, o tutto l'audio del Mac se il browser non ha ancora riprodotto nulla."
           }
         }
       }

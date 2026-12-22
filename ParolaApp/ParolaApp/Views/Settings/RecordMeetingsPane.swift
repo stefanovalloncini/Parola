@@ -4,6 +4,7 @@ import ParolaCore
 struct RecordMeetingsPane: View {
     @Environment(AppModel.self) private var model
     @State private var defaultInputIsBluetooth = false
+    @AppStorage(WholeMacTap.enabledKey, store: DefaultsStore.current) private var tapsWholeMac = false
 
     /// A build that records only meetings has no Microphone pane, so the take's switches come here.
     nonisolated static func showsRecordingControls(features: FeatureSet) -> Bool {
@@ -15,37 +16,37 @@ struct RecordMeetingsPane: View {
         var systemAudio: Bool
     }
 
-    /// Only a call in a meeting app with app-only capture taps one app; every other system audio take records the whole mix.
-    nonisolated static func neededPermissions(appOnly: Bool) -> NeededPermissions {
-        NeededPermissions(screenRecording: true, systemAudio: appOnly)
+    /// Only a call in a meeting app with app-only capture taps one app; every other system audio take records the whole mix, which `WholeMacTap` taps too, leaving Screen Recording for a tap that can't be built.
+    nonisolated static func neededPermissions(appOnly: Bool, wholeMacTap: Bool = false) -> NeededPermissions {
+        wholeMacTap
+            ? NeededPermissions(screenRecording: false, systemAudio: true)
+            : NeededPermissions(screenRecording: true, systemAudio: appOnly)
     }
 
     var body: some View {
         @Bindable var settings = model.settings
         @Bindable var detector = model.meetingDetector
-        let needed = Self.neededPermissions(appOnly: model.settings.meetingCaptureAppOnly)
+        let needed = Self.neededPermissions(appOnly: model.settings.meetingCaptureAppOnly, wholeMacTap: tapsWholeMac)
         return SettingsForm {
             SettingsSection("Permissions") {
-                PermissionRow(
-                    title: String(localized: "Screen & System Audio Recording"),
-                    detail: String(localized: "Captures the system-wide audio mix. Every system audio recording uses it, except a call in a meeting app when “Record only the meeting app's audio” is on."),
-                    granted: model.capturePermissions.screenRecordingGranted,
-                    axID: "RecordMeetings.Button.GrantScreenRecording",
-                    action: { model.capturePermissions.requestScreenRecording() },
-                    actionLabel: String(localized: "Allow…"),
-                    needed: needed.screenRecording,
-                    reset: { Task { await model.resetAndAskAgain(.screenCapture) } }
-                )
-                PermissionRow(
-                    title: String(localized: "System Audio Recording Only"),
-                    detail: String(localized: "Captures a single app's audio. Used for a call in a meeting app when “Record only the meeting app's audio” is on."),
-                    granted: model.capturePermissions.systemAudioGranted,
-                    axID: "RecordMeetings.Button.GrantSystemAudio",
-                    action: { model.capturePermissions.requestSystemAudio() },
-                    actionLabel: String(localized: "Allow…"),
-                    needed: needed.systemAudio,
-                    reset: { Task { await model.resetAndAskAgain(.audioCapture) } }
-                )
+                if tapsWholeMac {
+                    systemAudioRow(
+                        String(localized: "Captures your Mac's audio, or one app's. Every system audio recording uses it."), needed: needed.systemAudio
+                    )
+                    screenRecordingRow(
+                        String(localized: "Recording audio doesn't need it. Parola asks for it only if your Mac can't record through System Audio Recording."),
+                        needed: needed.screenRecording
+                    )
+                } else {
+                    screenRecordingRow(
+                        String(localized: "Captures the system-wide audio mix. Every system audio recording uses it, except a call in a meeting app when “Record only the meeting app's audio” is on."),
+                        needed: needed.screenRecording
+                    )
+                    systemAudioRow(
+                        String(localized: "Captures a single app's audio. Used for a call in a meeting app when “Record only the meeting app's audio” is on."),
+                        needed: needed.systemAudio
+                    )
+                }
             }
             SettingsSection {
                 SettingRow("Detect calls",
@@ -99,7 +100,9 @@ struct RecordMeetingsPane: View {
                     SettingsWarning(note)
                 }
                 SettingRow("Record only the meeting app's audio",
-                           description: "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. Calls in a browser always record all of your Mac's audio.") {
+                           description: tapsWholeMac
+                               ? "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. A call in a browser records that browser, or all of your Mac's audio if the browser hasn't played anything yet."
+                               : "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. Calls in a browser always record all of your Mac's audio.") {
                     Toggle("", isOn: $settings.meetingCaptureAppOnly).labelsHidden()
                         .axLeaf("RecordMeetings.Toggle.AppOnly")
                 }
@@ -143,6 +146,32 @@ struct RecordMeetingsPane: View {
             model.calendarMeetings.noteLostAccess()
         }
         .task { defaultInputIsBluetooth = await AppModel.askCoreAudio { AudioDevices.defaultInputIsBluetooth() } }
+    }
+
+    private func screenRecordingRow(_ detail: String, needed: Bool) -> some View {
+        PermissionRow(
+            title: String(localized: "Screen & System Audio Recording"),
+            detail: detail,
+            granted: model.capturePermissions.screenRecordingGranted,
+            axID: "RecordMeetings.Button.GrantScreenRecording",
+            action: { model.capturePermissions.requestScreenRecording() },
+            actionLabel: String(localized: "Allow…"),
+            needed: needed,
+            reset: { Task { await model.resetAndAskAgain(.screenCapture) } }
+        )
+    }
+
+    private func systemAudioRow(_ detail: String, needed: Bool) -> some View {
+        PermissionRow(
+            title: String(localized: "System Audio Recording Only"),
+            detail: detail,
+            granted: model.capturePermissions.systemAudioGranted,
+            axID: "RecordMeetings.Button.GrantSystemAudio",
+            action: { model.capturePermissions.requestSystemAudio() },
+            actionLabel: String(localized: "Allow…"),
+            needed: needed,
+            reset: { Task { await model.resetAndAskAgain(.audioCapture) } }
+        )
     }
 }
 
