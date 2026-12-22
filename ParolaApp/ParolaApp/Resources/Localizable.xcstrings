@@ -48279,6 +48279,35 @@
         }
       }
     },
+    "Allow Parola in System Audio Recording Only to caption system audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola unter „Nur Systemaudioaufnahme“ erlauben, um Systemaudio zu untertiteln."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa Parola en Solo grabación de audio del sistema para subtitular el audio del sistema."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autorisez Parola dans Enregistrement de l'audio du système uniquement pour sous-titrer l'audio du système."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consenti l'accesso a Parola in Solo registrazione audio di sistema per sottotitolare l'audio del Mac."
+          }
+        }
+      }
+    },
     "Allow Parola in System Audio Recording Only to caption one app.": {
       "extractionState": "manual",
       "localizations": {

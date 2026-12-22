@@ -158,6 +158,16 @@ struct CaptureLoggingTests {
         #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 7)
     }
 
+    @Test("the whole-Mac source logs a tap that hands over to screen capture, and a refusal")
+    func systemMixSites() throws {
+        let source = try audioSource("SystemMixAudioSource")
+        expectCalls([
+            #"ParolaLog.notice(.audioCapture, "the system audio tap did not start, recording through screen capture", [.error: .error(error)])"#,
+            #"ParolaLog.notice(.audioCapture, "system audio not recorded, system audio recording is refused")"#,
+        ], in: source)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 2)
+    }
+
     @Test("the process tap source logs the tap, the aggregate device, a cut-short take and each retarget or rebuild outcome")
     func processTapSites() throws {
         let source = try audioSource("ProcessTapAudioSource")
@@ -218,7 +228,7 @@ struct CaptureLoggingTests {
     @Test("no capture path hands the log an error's localized description")
     func neverLogsLocalizedDescriptions() throws {
         let files = [
-            "CaptureFileWriter", "MicAudioSource", "SystemAudioSource",
+            "CaptureFileWriter", "MicAudioSource", "SystemAudioSource", "SystemMixAudioSource",
             "ProcessTapAudioSource", "WholeMacTapSource", "RecordingScratch",
         ]
         for name in files {

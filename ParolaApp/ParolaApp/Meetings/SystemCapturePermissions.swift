@@ -101,11 +101,14 @@ final class SystemCapturePermissions {
         refresh()
     }
 
-    /// The answer an app-only take waits for before it taps: yes unless System Audio Recording is refused, asking first when macOS hasn't been asked.
-    func allowsAppAudio() async -> Bool {
-        let allowed = await CapturePermissionCheck(
-            screenRecordingGranted: screenCheck, tapStatus: audioCheck, probeTapConsent: consentProbe
-        ).tapAllowed()
+    /// The permissions as these checks read them, for a capture to ask before it taps; a test-mode launch never reaches TCC through it.
+    var tapCheck: CapturePermissionCheck {
+        CapturePermissionCheck(screenRecordingGranted: screenCheck, tapStatus: audioCheck, probeTapConsent: consentProbe)
+    }
+
+    /// The answer a take waits for before it taps: yes unless System Audio Recording is refused, asking first when macOS hasn't been asked.
+    func allowsTap() async -> Bool {
+        let allowed = await tapCheck.tapAllowed()
         refresh()
         return allowed
     }

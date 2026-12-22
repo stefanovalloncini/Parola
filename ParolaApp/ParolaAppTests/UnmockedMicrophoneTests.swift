@@ -40,6 +40,32 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a whole-Mac take asks System Audio Recording only with the tap switched on; off, it goes straight to screen capture")
+        func wholeMacTakeFollowsTheSwitch() async throws {
+            try await withMocksCleared(.audioSource) {
+                await MockAudioSourceRegistry.shared.clear()
+                for on in [false, true] {
+                    let model = makeRecordingModel("whole-mac-switch")
+                    model.settings.useStreaming = false
+                    if on { model.defaults.set(true, forKey: WholeMacTap.enabledKey) }
+                    var asked = 0
+                    model.takeTapConsentOverride = {
+                        asked += 1
+                        return false
+                    }
+
+                    model.startRecording(source: .systemAudio)
+
+                    await waitUntil {
+                        if case .failed = model.recording?.state { return true }
+                        return false
+                    }
+                    #expect(asked == (on ? 1 : 0), "\(on)")
+                    if on { #expect(model.recording?.missingPermission == .systemAudioRecording) }
+                }
+            }
+        }
+
         @Test("with a fixture installed the microphone is the fixture, not the refusal")
         func fixtureWins() async throws {
             let fixture = try makeTakeWAV("unmocked-fixture", seconds: 1)

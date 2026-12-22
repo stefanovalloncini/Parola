@@ -202,14 +202,17 @@ private final class FakeEnvironment: Sendable {
     let probeGate: UninterruptibleGate?
     let startGate: UninterruptibleGate?
     let startFailure: (any Error)?
+    let wholeMacTap: Bool
     let clock = TestClock()
 
     init(
         screenGranted: Bool = true, tap: SystemAudioRecordingPermission = .granted,
         tapAfterProbe: SystemAudioRecordingPermission = .granted,
         processObjects: [UInt32] = [7], fixture: URL? = nil,
-        probeGate: UninterruptibleGate? = nil, startGate: UninterruptibleGate? = nil, startFailure: (any Error)? = nil
+        probeGate: UninterruptibleGate? = nil, startGate: UninterruptibleGate? = nil, startFailure: (any Error)? = nil,
+        wholeMacTap: Bool = false
     ) {
+        self.wholeMacTap = wholeMacTap
         state.withLock {
             $0.screenGranted = screenGranted
             $0.tap = tap
@@ -241,7 +244,8 @@ private final class FakeEnvironment: Sendable {
             makeTapSource: { [self] objects, sink in make(sink, watched: objects) },
             startTimeout: .seconds(15),
             clock: clock,
-            isRunningOutput: { [self] object in state.withLock { $0.outputting.contains(object) } }
+            isRunningOutput: { [self] object in state.withLock { $0.outputting.contains(object) } },
+            wholeMacTap: wholeMacTap
         )
     }
 
@@ -263,6 +267,19 @@ struct ExternalCaptionCaptureTests {
         #expect(await capture.requestPermission() == false)
         #expect(capture.deniedText == FixedFailureText.systemAudioNotAllowed)
         #expect(fake.sources.isEmpty)
+    }
+
+    @Test("a tap of the whole Mac asks System Audio Recording and never Screen Recording, and a refusal has that permission's text")
+    func wholeMacTapPermission() async {
+        let refused = FakeEnvironment(tap: .denied, wholeMacTap: true)
+        let capture = CaptionCapture.external(.systemAudio, environment: refused.environment)
+        #expect(await capture.requestPermission() == false)
+        #expect(capture.deniedText == FixedFailureText.systemAudioRecordingNotAllowed)
+        #expect(refused.probes == 0)
+        #expect(refused.sources.isEmpty)
+
+        let allowed = FakeEnvironment(screenGranted: false, wholeMacTap: true)
+        #expect(await CaptionCapture.external(.systemAudio, environment: allowed.environment).requestPermission())
     }
 
     @Test("an app tap denied in System Settings is refused without raising the prompt")

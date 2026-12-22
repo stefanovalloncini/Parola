@@ -151,7 +151,10 @@ final class LiveCaptionsController {
         state.isLoading = true
         beginTranslating(options: options)
 
-        let s = StreamingTranscriberFactory.make(source: source, purpose: .captions, model: options.model)
+        let s = StreamingTranscriberFactory.make(
+            source: source, purpose: .captions, model: options.model,
+            wholeMacTap: model.map { WholeMacTap.isEnabled(in: $0.defaults) } ?? false
+        )
         session = s
         showWindow()
 

@@ -51,6 +51,19 @@ struct RecordingFailureMessageTests {
         ) == nil)
     }
 
+    @Test("a whole-Mac capture refused System Audio Recording asks for it, never for Screen Recording")
+    func wholeMacRefusalAsksForSystemAudioRecording() {
+        let refused = ParolaError.captureUnavailable(FixedFailureText.systemAudioRecordingNotAllowed)
+        for granted in [false, true] {
+            #expect(AppModel.recordingFailureMessage(
+                for: refused, source: .systemAudio, screenRecordingGranted: granted, hasCaptureTargets: true
+            ) == SystemAudioDidNotStart.message())
+            #expect(AppModel.missingPermission(
+                for: refused, source: .systemAudio, screenRecordingGranted: granted, hasCaptureTargets: true
+            ) == .systemAudioRecording)
+        }
+    }
+
     @Test("a declined ScreenCaptureKit start offers the pane even with Screen Recording reading as granted; a tap that failed with System Audio Recording granted asks for no pane")
     func staleGrantAndHardwareFailures() {
         let declined = ParolaError.captureUnavailable(FixedFailureText.systemAudioNotAllowed)
@@ -237,6 +250,36 @@ struct AppTapConsentTests {
         }
         #expect(model.recording?.missingPermission == .systemAudioRecording)
         #expect(tap.starts == 0)
+    }
+
+    @Test("a whole-Mac take on the tap asks System Audio Recording before its capture reads anything, as a tap on one app does; screen capture doesn't")
+    func wholeMacTakeAsksFirst() async {
+        let model = makeRecordingModel("whole-mac-consent-denied")
+        model.settings.useStreaming = false
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        let check = CapturePermissionCheck(
+            screenRecordingGranted: { true },
+            tapStatus: {
+                reads.withLock { $0 += 1 }
+                return .denied
+            },
+            probeTapConsent: {}
+        )
+        #expect(AppModel.asksTapConsent(before: SystemMixAudioSource(permissions: check)))
+        #expect(AppModel.asksTapConsent(before: CountingTap()))
+        #expect(!AppModel.asksTapConsent(before: SystemAudioSource()))
+        model.takeCaptureOverride = { _ in SystemMixAudioSource(permissions: check) }
+        model.takeTapConsentOverride = { false }
+
+        model.startRecording(source: .systemAudio)
+
+        await waitUntil {
+            guard case .failed = model.recording?.state else { return false }
+            return true
+        }
+        #expect(model.recording?.missingPermission == .systemAudioRecording)
+        let readsMade = reads.withLock { $0 }
+        #expect(readsMade == 0)
     }
 
     @Test("Stop while the consent dialog is up ends the take at once, and a yes afterwards cancels the tap without starting it")

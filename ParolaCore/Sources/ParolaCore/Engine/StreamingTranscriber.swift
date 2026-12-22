@@ -79,7 +79,8 @@ public enum StreamingTranscriberFactory {
         purpose: StreamingPurpose = .take,
         model: String? = nil,
         decodeSerializer: DecodeSerializer? = nil,
-        captureMute: CaptureMute? = nil
+        captureMute: CaptureMute? = nil,
+        wholeMacTap: Bool = false
     ) -> any StreamingTranscriber {
         let source = source ?? .microphone(deviceUID: deviceUID)
         if let response = MockStreamingTranscriberRegistry.shared.resolve() {
@@ -87,11 +88,13 @@ public enum StreamingTranscriberFactory {
             return MockStreamingTranscriber(response: response, clock: clock, source: source)
         }
         if purpose == .captions, ModelCatalog.variant(id: model ?? ModelCatalog.fallbackModelID)?.engineID == .appleSpeech {
-            return AppleSpeechCaptionSession(source: source, backend: offlineAppleSpeech.withLock { $0 } ? .offline : .live)
+            return AppleSpeechCaptionSession(
+                source: source, backend: offlineAppleSpeech.withLock { $0 } ? .offline : .live, wholeMacTap: wholeMacTap
+            )
         }
         return StreamingTranscriptionSession(
             modelStore: modelStore, persistAudio: persistAudio, source: source, waitsForModelOnStop: waitsForModelOnStop,
-            purpose: purpose, decodeSerializer: decodeSerializer, captureMute: captureMute
+            purpose: purpose, decodeSerializer: decodeSerializer, captureMute: captureMute, wholeMacTap: wholeMacTap
         )
     }
 

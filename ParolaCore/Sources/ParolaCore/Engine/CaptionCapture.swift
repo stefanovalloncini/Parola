@@ -102,13 +102,15 @@ struct CaptionCapture: Sendable {
         )
     }
 
-    static func live(_ source: CaptionSource, clock: any Clock<Duration>, mute: CaptureMute? = nil) -> CaptionCapture {
+    static func live(
+        _ source: CaptionSource, clock: any Clock<Duration>, mute: CaptureMute? = nil, wholeMacTap: Bool = false
+    ) -> CaptionCapture {
         #if os(macOS)
         switch source {
         case .microphone(let uid):
             return microphone(deviceUID: uid, mute: mute)
         case .systemAudio, .app:
-            return external(source, environment: .live(clock: clock))
+            return external(source, environment: .live(clock: clock, wholeMacTap: wholeMacTap))
         }
         #else
         return microphone(deviceUID: nil, mute: mute)
@@ -135,7 +137,8 @@ public struct CapturePermissionCheck: Sendable {
         self.probeTapConsent = probeTapConsent
     }
 
-    static let live = CapturePermissionCheck(
+    /// The permissions as macOS answers them, asking with its own dialog.
+    public static let live = CapturePermissionCheck(
         screenRecordingGranted: { CGPreflightScreenCaptureAccess() },
         tapStatus: { SystemAudioRecordingPermission.current() },
         probeTapConsent: {
@@ -166,8 +169,10 @@ struct CaptionCaptureEnvironment: Sendable {
     var isRunningOutput: @Sendable (_ processObject: UInt32) -> Bool = { _ in false }
     /// How long the process list gets to settle after a watched process leaves, before the app reads as quit or as still there.
     var endSettle: Duration = .seconds(1)
+    /// The whole Mac is tapped, so System Audio Recording decides for it rather than Screen Recording.
+    var wholeMacTap = false
 
-    static func live(clock: any Clock<Duration>) -> CaptionCaptureEnvironment {
+    static func live(clock: any Clock<Duration>, wholeMacTap: Bool = false) -> CaptionCaptureEnvironment {
         CaptionCaptureEnvironment(
             permissions: .live,
             fixtureURL: { await MockAudioSourceRegistry.shared.resolve(for: .system) },
@@ -175,7 +180,10 @@ struct CaptionCaptureEnvironment: Sendable {
                 guard #available(macOS 14.2, *) else { return [] }
                 return ProcessTapAudioSource.audioProcessObjects(matching: [bundleID])
             },
-            makeSystemSource: { SystemAudioSource(samples: $0) },
+            makeSystemSource: { sink in
+                if wholeMacTap { return SystemMixAudioSource(samples: sink) }
+                return SystemAudioSource(samples: sink)
+            },
             makeTapSource: { objects, sink in
                 guard #available(macOS 14.2, *) else { throw ParolaError.captureUnavailable("app audio needs macOS 14.2") }
                 return ProcessTapAudioSource(processObjects: objects, samples: sink)
@@ -185,25 +193,27 @@ struct CaptionCaptureEnvironment: Sendable {
             isRunningOutput: { object in
                 guard #available(macOS 14.2, *) else { return false }
                 return ProcessTapAudioSource.isRunningOutput(object)
-            }
+            },
+            wholeMacTap: wholeMacTap
         )
     }
 }
 
 extension CaptionCapture {
-    /// System audio (ScreenCaptureKit) or one app (a process tap), refused or failed with a sentence that names the source.
+    /// System audio (ScreenCaptureKit, or a tap of the whole Mac) or one app (a process tap), refused or failed with a sentence that names the source.
     static func external(_ source: CaptionSource, environment env: CaptionCaptureEnvironment) -> CaptionCapture {
         let run = ExternalRun()
         let bundleID: String? = if case .app(let id) = source { id } else { nil }
         let fixtureEndText = bundleID.map(FixedFailureText.appQuit) ?? FixedFailureText.systemAudioStopped
-        let deniedText = bundleID == nil ? FixedFailureText.systemAudioNotAllowed : FixedFailureText.appAudioNotAllowed
+        let deniedText = bundleID != nil ? FixedFailureText.appAudioNotAllowed
+            : env.wholeMacTap ? FixedFailureText.systemAudioRecordingNotAllowed : FixedFailureText.systemAudioNotAllowed
         return CaptionCapture(
             requestPermission: {
                 if let url = await env.fixtureURL() {
                     run.useFixture(url)
                     return true
                 }
-                return bundleID == nil ? env.permissions.screenRecordingGranted() : await env.permissions.tapAllowed()
+                return bundleID == nil && !env.wholeMacTap ? env.permissions.screenRecordingGranted() : await env.permissions.tapAllowed()
             },
             deniedText: deniedText,
             start: { onBuffer in

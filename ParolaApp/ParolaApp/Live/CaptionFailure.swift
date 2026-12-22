@@ -10,6 +10,11 @@ enum CaptionFailure {
                 localized: "Allow Parola in Screen & System Audio Recording to caption system audio.",
                 bundle: bundle
             )
+        case FixedFailureText.systemAudioRecordingNotAllowed:
+            return String(
+                localized: "Allow Parola in System Audio Recording Only to caption system audio.",
+                bundle: bundle
+            )
         case FixedFailureText.appAudioNotAllowed:
             return String(
                 localized: "Allow Parola in System Audio Recording Only to caption one app.",
@@ -52,7 +57,7 @@ enum CaptionFailure {
     nonisolated static func permission(for text: String) -> RecordingSession.Permission? {
         switch text {
         case FixedFailureText.systemAudioNotAllowed: .screenRecording
-        case FixedFailureText.appAudioNotAllowed: .systemAudioRecording
+        case FixedFailureText.appAudioNotAllowed, FixedFailureText.systemAudioRecordingNotAllowed: .systemAudioRecording
         case FixedFailureText.microphoneStoppedSending: nil
         default: MicInputProblem.isMicrophoneFailure(text) ? .microphone : nil
         }

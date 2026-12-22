@@ -82,6 +82,7 @@ actor AppleSpeechCaptionSession: StreamingTranscriber {
     init(
         source: CaptionSource,
         backend: AppleSpeechCaptionBackend = .live,
+        wholeMacTap: Bool = false,
         capture: CaptureFor? = nil,
         settleGate: SettleGate = .shared,
         clock: any Clock<Duration> = ContinuousClock(),
@@ -91,7 +92,7 @@ actor AppleSpeechCaptionSession: StreamingTranscriber {
         self.clock = clock
         self.source = source
         self.backend = backend
-        self.captureFor = capture ?? { CaptionCapture.live($0, clock: clock) }
+        self.captureFor = capture ?? { CaptionCapture.live($0, clock: clock, wholeMacTap: wholeMacTap) }
         self.settleGate = settleGate
     }
 

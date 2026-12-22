@@ -25,7 +25,7 @@ public actor SystemAudioSource: LiveAudioSource {
     private let outputURL: URL?
     private let outputFormat: AVAudioFormat
     private let callbackQueue = DispatchQueue(label: "com.parola.system-audio")
-    public nonisolated let levelMeter = LevelMeter()
+    public nonisolated let levelMeter: LevelMeter
     private var captureFailure: String?
     /// Set once the capture is asked to end; a stream that stops after that has nothing to report.
     private var stopping = false
@@ -50,8 +50,17 @@ public actor SystemAudioSource: LiveAudioSource {
         self.init(sink: sink, openStream: openStream)
     }
 
-    private init(sink: (@Sendable ([Float]) -> Void)?, openStream: @escaping OpenStream = { try await SystemAudioSource.openDisplayStream(for: $0) }) {
+    /// Writes its levels to `levelMeter`, so a source that chose this route hands out the meter it already gave.
+    init(levelMeter: LevelMeter, samples sink: (@Sendable ([Float]) -> Void)?) {
+        self.init(sink: sink, levelMeter: levelMeter)
+    }
+
+    private init(
+        sink: (@Sendable ([Float]) -> Void)?, levelMeter: LevelMeter = LevelMeter(),
+        openStream: @escaping OpenStream = { try await SystemAudioSource.openDisplayStream(for: $0) }
+    ) {
         self.sink = sink
+        self.levelMeter = levelMeter
         self.openStream = openStream
         self.outputURL = sink == nil ? RecordingScratch.fileURL(prefix: "parola-system") : nil
         guard let format = AVAudioFormat(

@@ -112,10 +112,17 @@ struct CaptionFailureTests {
     @Test("each permission failure names its pane, and nothing else does")
     func permissions() {
         #expect(CaptionFailure.permission(for: FixedFailureText.systemAudioNotAllowed) == .screenRecording)
+        #expect(CaptionFailure.permission(for: FixedFailureText.systemAudioRecordingNotAllowed) == .systemAudioRecording)
         #expect(CaptionFailure.permission(for: FixedFailureText.appAudioNotAllowed) == .systemAudioRecording)
         #expect(CaptionFailure.permission(for: FixedFailureText.microphoneNotStarted) == .microphone)
         #expect(CaptionFailure.permission(for: FixedFailureText.appNotPlayingAudio("us.zoom.xos")) == nil)
         #expect(CaptionFailure.permission(for: "engine died") == nil)
+    }
+
+    @Test("system audio refused for System Audio Recording names that pane, not Screen Recording")
+    func systemAudioRecordingRefusal() {
+        let text = CaptionFailure.message(for: FixedFailureText.systemAudioRecordingNotAllowed, appName: { $0 })
+        #expect(text == "Allow Parola in System Audio Recording Only to caption system audio.")
     }
 
     @Test("the not-playing sentence names the app")
@@ -161,7 +168,7 @@ struct CaptionFailureTests {
         #expect(CaptionFailure.message(for: FixedFailureText.systemAudioStopped, appName: { $0 }, bundle: it) == "L'audio di sistema si è fermato.")
         let stopped = CaptionFailure.message(for: FixedFailureText.appStoppedSending("x"), appName: { _ in "Zoom" }, bundle: it)
         #expect(stopped == "Zoom ha smesso di inviare audio.")
-        for fixed in [FixedFailureText.systemAudioNotAllowed, FixedFailureText.appAudioNotAllowed] {
+        for fixed in [FixedFailureText.systemAudioNotAllowed, FixedFailureText.systemAudioRecordingNotAllowed, FixedFailureText.appAudioNotAllowed] {
             let text = CaptionFailure.message(for: fixed, appName: { $0 }, bundle: it)
             #expect(text != fixed && text.hasPrefix("Consenti l'accesso a Parola"), "\(text)")
         }

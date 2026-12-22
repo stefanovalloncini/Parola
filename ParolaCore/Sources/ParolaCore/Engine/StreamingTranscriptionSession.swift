@@ -95,12 +95,12 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     public init(
         modelStore: ModelStore = .shared, persistAudio: Bool = false, deviceUID: String? = nil,
         source: CaptionSource? = nil, waitsForModelOnStop: Bool = false, purpose: StreamingPurpose = .take,
-        decodeSerializer: DecodeSerializer? = nil, captureMute: CaptureMute? = nil
+        decodeSerializer: DecodeSerializer? = nil, captureMute: CaptureMute? = nil, wholeMacTap: Bool = false
     ) {
         self.init(
             modelStore: modelStore, persistAudio: persistAudio, source: source ?? .microphone(deviceUID: deviceUID),
             waitsForModelOnStop: waitsForModelOnStop, purpose: purpose, modelCache: .shared,
-            decodeSlot: decodeSerializer?.slot, captureMute: captureMute
+            decodeSlot: decodeSerializer?.slot, captureMute: captureMute, wholeMacTap: wholeMacTap
         )
     }
 
@@ -113,6 +113,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         modelCache: StreamingModelCache,
         decodeSlot: StreamingDecodeSlot? = nil,
         captureMute: CaptureMute? = nil,
+        wholeMacTap: Bool = false,
         capture: (@Sendable (CaptionSource) -> CaptionCapture)? = nil,
         makeDecoder: MakeDecoder? = nil,
         fetchModel: FetchModel? = nil,
@@ -125,7 +126,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         self.waitsForModelOnStop = persistAudio || waitsForModelOnStop
         self.modelCache = modelCache
         self.decodeSlot = decodeSlot
-        self.captureFor = capture ?? { CaptionCapture.live($0, clock: clock, mute: captureMute) }
+        self.captureFor = capture ?? { CaptionCapture.live($0, clock: clock, mute: captureMute, wholeMacTap: wholeMacTap) }
         self.makeDecoder = makeDecoder ?? { lease, options in try Self.decoder(over: lease, options: options, purpose: purpose) }
         self.fetchModel = fetchModel ?? Self.download(into: modelStore)
         self.clock = clock

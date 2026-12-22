@@ -93,15 +93,18 @@ public enum LiveAudioSourceFactory {
     }
 
     #if os(macOS)
+    /// `wholeMacTap` records the whole Mac through a tap, as `WholeMacTap` says; `permissions` then answers for System Audio Recording.
     @available(macOS 13.0, *)
     public static func makeSystem(
         targetBundleIDs: Set<String> = [],
-        clock: any Clock<Duration> = ContinuousClock()
+        clock: any Clock<Duration> = ContinuousClock(),
+        wholeMacTap: Bool = false,
+        permissions: CapturePermissionCheck = .live
     ) async -> any LiveAudioSource {
         if let fixtureURL = await MockAudioSourceRegistry.shared.resolve(for: .system) {
             return FixtureAudioSource.make(fixtureURL: fixtureURL, clock: clock)
         }
-        return makeSystem(targetBundleIDs: targetBundleIDs) { targets in
+        return makeSystem(targetBundleIDs: targetBundleIDs, wholeMacTap: wholeMacTap, permissions: permissions) { targets in
             guard #available(macOS 14.2, *) else { return [] }
             return ProcessTapAudioSource.audioProcessObjects(matching: targets)
         }
@@ -110,11 +113,13 @@ public enum LiveAudioSourceFactory {
     /// Named apps always get a tap, one that waits for their first audio process when they have none yet; only no apps records the whole Mac.
     @available(macOS 13.0, *)
     static func makeSystem(
-        targetBundleIDs: Set<String>, processObjects: (Set<String>) -> [UInt32]
+        targetBundleIDs: Set<String>, wholeMacTap: Bool = false, permissions: CapturePermissionCheck = .live,
+        processObjects: (Set<String>) -> [UInt32]
     ) -> any LiveAudioSource {
         if #available(macOS 14.2, *), !targetBundleIDs.isEmpty {
             return ProcessTapAudioSource(processObjects: processObjects(targetBundleIDs))
         }
+        if wholeMacTap { return SystemMixAudioSource(permissions: permissions) }
         return SystemAudioSource()
     }
     #endif

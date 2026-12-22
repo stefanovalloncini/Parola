@@ -4084,9 +4084,14 @@ final class AppModel {
         if error is SystemAudioDidNotStart { return .systemAudioRecording }
         guard case ParolaError.captureUnavailable(let text) = error else { return nil }
         if text == FixedFailureText.systemAudioNotAllowed { return .screenRecording }
-        if text == FixedFailureText.appAudioNotAllowed { return .systemAudioRecording }
+        if text == FixedFailureText.appAudioNotAllowed || text == FixedFailureText.systemAudioRecordingNotAllowed { return .systemAudioRecording }
         if hasCaptureTargets { return systemAudioDenied ? .systemAudioRecording : nil }
         return screenRecordingGranted ? nil : .screenRecording
+    }
+
+    /// A tap of one app or of the whole Mac asks System Audio Recording before it starts; screen capture and a stand-in don't.
+    nonisolated static func asksTapConsent(before source: any LiveAudioSource) -> Bool {
+        source is any TargetsGoneReporting || source is SystemMixAudioSource
     }
 
     nonisolated static func microphoneAccessOffMessage(bundle: Bundle = .main) -> String {
@@ -4622,6 +4627,7 @@ final class AppModel {
             await mediaSession.enterRecording(config: config, holder: .take)
             guard takeIsCurrent(take) else { return }
             var tapsApps = false
+            var tapsWholeMac = false
             do {
                 beginTakeArming(.startingCapture, take: take, streaming: false)
                 activeTake?.captureRequested = true
@@ -4638,10 +4644,11 @@ final class AppModel {
                 case .systemAudio:
                     let sys = await makeTakeCapture(.systemAudio, take: take, mute: mute)
                     tapsApps = sys is ProcessTapAudioSource
+                    tapsWholeMac = sys is SystemMixAudioSource
                     await prepareLiveMeeting(on: sys, take: take)
                     await sys.whenCaptureEnds(macCaptureEndHandler(take: take.id))
                     await sys.whenWriteFails(takeWriteFailedHandler(take: take.id))
-                    if sys is any TargetsGoneReporting {
+                    if Self.asksTapConsent(before: sys) {
                         let allowed = await tapConsentAnswer()
                         guard takeIsCurrent(take) else {
                             await sys.cancel()
@@ -4688,9 +4695,9 @@ final class AppModel {
                 clearTakeReadouts(of: take.id)
                 activeTake = nil
                 let screenRecordingGranted = screenRecordingCheck()
-                let hasCaptureTargets = tapsApps
+                let hasCaptureTargets = tapsApps || tapsWholeMac
                 let systemAudioDenied = capturePermissions.systemAudioStatus == .denied
-                let quitApp = hasCaptureTargets ? appThatQuit(take) : nil
+                let quitApp = tapsApps ? appThatQuit(take) : nil
                 let message = quitApp.map { MacAudioEnd.appQuit($0).beforeSoundMessage() } ?? Self.recordingFailureMessage(
                     for: error, source: source, screenRecordingGranted: screenRecordingGranted, hasCaptureTargets: hasCaptureTargets,
                     systemAudioDenied: systemAudioDenied
@@ -4790,7 +4797,7 @@ final class AppModel {
 
     private func tapConsentAnswer() async -> Bool {
         if let takeTapConsentOverride { return await takeTapConsentOverride() }
-        return await capturePermissions.allowsAppAudio()
+        return await capturePermissions.allowsTap()
     }
 
     private func makeTakeCapture(_ source: RecordSource, take: TakeContext, mute: CaptureMute) async -> any LiveAudioSource {
@@ -4799,7 +4806,10 @@ final class AppModel {
         case .microphone:
             return await LiveAudioSourceFactory.makeMicrophone(deviceUID: takeInputDeviceUID(), clock: clock, captureMute: mute)
         case .systemAudio:
-            return await LiveAudioSourceFactory.makeSystem(targetBundleIDs: take.captureTargets, clock: clock)
+            return await LiveAudioSourceFactory.makeSystem(
+                targetBundleIDs: take.captureTargets, clock: clock, wholeMacTap: WholeMacTap.isEnabled(in: defaults),
+                permissions: capturePermissions.tapCheck
+            )
         }
     }
 

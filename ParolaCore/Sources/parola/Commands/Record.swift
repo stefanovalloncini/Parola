@@ -71,7 +71,7 @@ struct Record: AsyncParsableCommand {
             try await mic.start()
             audioSource = mic
         case .system:
-            let sys = SystemAudioSource()
+            let sys: any LiveAudioSource = if Self.tapsWholeMac() { SystemMixAudioSource() } else { SystemAudioSource() }
             try await sys.start()
             audioSource = sys
         }
@@ -102,6 +102,10 @@ struct Record: AsyncParsableCommand {
         }
         progress.finish()
         try emit(transcript)
+    }
+
+    private static func tapsWholeMac() -> Bool {
+        WholeMacTap.isEnabled(in: TranscriptRules.appDomain())
     }
 
     /// Both paths end here, so a batch take and a streamed one read the same.
@@ -141,7 +145,7 @@ struct Record: AsyncParsableCommand {
 
     private func runStreaming() async throws {
         let session = StreamingTranscriberFactory.make(
-            source: source == .system ? .systemAudio : nil, waitsForModelOnStop: true
+            source: source == .system ? .systemAudio : nil, waitsForModelOnStop: true, wholeMacTap: Self.tapsWholeMac()
         )
         let streamModel = model ?? ModelCatalog.fallbackModelID
         let opts = TranscriptionOptions(
