@@ -124,7 +124,11 @@ final class CaptureFileWriter: @unchecked Sendable {
 
     /// Fills a stretch the capture had no audio for, so what follows lands at its own time in the file.
     func writeSilence(_ duration: Duration, format: AVAudioFormat) {
-        var remaining = AVAudioFrameCount(max(0, duration.wallSeconds * format.sampleRate))
+        writeSilence(frames: AVAudioFrameCount(max(0, duration.wallSeconds * format.sampleRate)), format: format)
+    }
+
+    func writeSilence(frames: AVAudioFrameCount, format: AVAudioFormat) {
+        var remaining = frames
         guard remaining > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: min(remaining, 16_384)) else { return }
         let channels = UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList)
         for channel in channels { if let data = channel.mData { memset(data, 0, Int(channel.mDataByteSize)) } }

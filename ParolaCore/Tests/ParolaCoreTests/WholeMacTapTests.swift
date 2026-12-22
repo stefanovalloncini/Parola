@@ -76,6 +76,16 @@ struct HostTimelineTests {
         #expect(abs(written() - 63_200) < 800, "the last 50 ms of the stretch count too, got \(written()) frames")
     }
 
+    @Test("five quiet minutes written a tick at a time are five minutes in the file, whatever part of a frame each tick ends on")
+    @available(macOS 14.2, *)
+    func quietKeepsExactTime() throws {
+        let timeline = HostTimeline()
+        let (handler, written) = try Self.handler(timeline: timeline)
+        timeline.begin(at: start)
+        for tick in 1...3_000 { handler.writeQuiet(upTo: start + Self.hostTicks(Double(tick) * 0.10003)) }
+        #expect(abs(written() - 4_801_440) <= 2, "300.09 s at 16 kHz, got \(written()) frames")
+    }
+
     @Test("a paused stretch stays out of the file; the quiet time before the pause and after the resume goes in")
     @available(macOS 14.2, *)
     func pauseStaysOut() throws {

@@ -900,8 +900,8 @@ final class TapHandler: @unchecked Sendable {
 
     /// Writes a stretch with no buffers as silence while it lasts, up to `hostTime`; runs on the IO queue, as `process` does.
     func writeQuiet(upTo hostTime: UInt64) {
-        guard !writer.isPaused, let gap = hostTimeline?.quiet(upTo: hostTime) else { return }
-        writer.writeSilence(gap, format: outputFormat)
+        guard !writer.isPaused, let frames = hostTimeline?.quiet(upTo: hostTime, sampleRate: outputFormat.sampleRate) else { return }
+        writer.writeSilence(frames: frames, format: outputFormat)
         onLevel(0)
     }
 

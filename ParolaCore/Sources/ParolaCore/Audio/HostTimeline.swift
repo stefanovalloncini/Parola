@@ -1,4 +1,5 @@
 #if os(macOS)
+import AVFoundation
 import CoreAudio
 import Foundation
 import os
@@ -53,14 +54,17 @@ final class HostTimeline: Sendable {
         }
     }
 
-    /// The silence owed up to `hostTime` while no buffer comes; the file then reaches it.
-    func quiet(upTo hostTime: UInt64) -> Duration? {
+    /// The frames of silence owed up to `hostTime` while no buffer comes. The file reaches the end of the last whole one, and
+    /// the rest of a frame stays owed, so a long quiet stretch written bit by bit keeps its length.
+    func quiet(upTo hostTime: UInt64, sampleRate: Double) -> AVAudioFrameCount? {
         state.withLock { state in
             guard case .counting(let reached) = state.position,
                   let silence = Self.silence(from: reached, to: hostTime, counted: false) else { return nil }
-            state.position = .counting(from: hostTime)
+            let frames = AVAudioFrameCount(silence.wallSeconds * sampleRate)
+            let written = AudioConvertNanosToHostTime(UInt64((Double(frames) * 1e9 / sampleRate).rounded()))
+            state.position = .counting(from: reached + written)
             state.endsInQuiet = true
-            return silence
+            return frames
         }
     }
 
