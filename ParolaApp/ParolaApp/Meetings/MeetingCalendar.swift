@@ -36,6 +36,8 @@ struct MeetingCalendarEvent: Equatable, Sendable {
     var location: String?
     /// You are invited and haven't declined, or you organise it, or it has no guests and sits on a calendar you can change: not a colleague's calendar you only see.
     var isMine = true
+    /// It has guests, and you are neither one of them nor the organiser. Read even when the guests aren't.
+    var isSomeoneElses = false
 }
 
 /// The calendar a meeting reads its title and guests from: one lookup when a take starts, and today's and tomorrow's events only while upcoming meetings are on.
@@ -63,10 +65,10 @@ enum MeetingCalendarTitle {
         event(for: events, at: start).flatMap(trimmedTitle)
     }
 
-    /// The one event that started up to 10 minutes before `start` or starts within 5, else the one of them that started last; nil on a tie.
+    /// The one event that started up to 10 minutes before `start` or starts within 5, else the one of them that started last; nil on a tie. A colleague's meeting on a calendar you only see never counts.
     nonisolated static func event(for events: [MeetingCalendarEvent], at start: Date) -> MeetingCalendarEvent? {
         let candidates = events.filter { event in
-            !event.isAllDay && !event.declined && !event.isCancelled && event.end > start
+            !event.isAllDay && !event.declined && !event.isCancelled && !event.isSomeoneElses && event.end > start
                 && event.start >= start.addingTimeInterval(-startedWithin) && event.start <= start.addingTimeInterval(startsWithin)
                 && trimmedTitle(event) != nil
         }
@@ -147,13 +149,19 @@ struct EventKitMeetingCalendar: MeetingCalendar {
             attendees: withAttendees ? attendees(of: event) : [],
             link: withPlace ? UpcomingMeetingRules.callLink(in: [event.url?.absoluteString, event.location, event.notes]) : nil,
             location: withPlace ? event.location : nil,
-            isMine: isMine(event)
+            isMine: isMine(event),
+            isSomeoneElses: isSomeoneElses(event)
         )
     }
 
     private nonisolated static func isMine(_ event: EKEvent) -> Bool {
         guard let attendees = event.attendees, !attendees.isEmpty else { return event.calendar?.allowsContentModifications ?? false }
-        return attendees.contains(where: \.isCurrentUser) || event.organizer?.isCurrentUser == true
+        return !isSomeoneElses(event)
+    }
+
+    private nonisolated static func isSomeoneElses(_ event: EKEvent) -> Bool {
+        guard let attendees = event.attendees, !attendees.isEmpty else { return false }
+        return !attendees.contains(where: \.isCurrentUser) && event.organizer?.isCurrentUser != true
     }
 
     private nonisolated static func attendees(of event: EKEvent) -> [MeetingCalendarAttendee] {

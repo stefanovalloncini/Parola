@@ -92,6 +92,14 @@ struct CalendarMeetingTitleTests {
         #expect(MeetingCalendarTitle.title(for: upcoming, at: Self.start) == nil)
     }
 
+    @Test("a colleague's meeting on a shared calendar never names yours, nor ties with it")
+    func colleaguesMeetingNamesNothing() {
+        var review = Self.event("Salary review", startsIn: 0)
+        review.isSomeoneElses = true
+        #expect(MeetingCalendarTitle.event(for: [review], at: Self.start) == nil)
+        #expect(MeetingCalendarTitle.title(for: [review, Self.event("Sync", startsIn: 0)], at: Self.start) == "Sync")
+    }
+
     func meetingModel(_ label: String, calendar: FakeCalendar, on: Bool = true) throws -> AppModel {
         let model = makeRecordingModel("calendar-title-\(label)")
         model.settings.useStreaming = false

@@ -135,6 +135,7 @@
 - An AI service that answers a request with a redirect to another host no longer gets your transcript sent on there.
 - A watched folder's export to the Auto-Export folder, made without a library entry, no longer marks the file with the audio file's full path, which sync could carry to iCloud. A file exported before this gets one numbered copy the next time that audio file is exported.
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
+- With "Name meetings after the calendar event" on, a recording no longer takes the title of a colleague's meeting that you only see on a shared calendar.
 - With dictation turned off by your organization, the note in Settings ▸ Words no longer talks about dictated text and the speech model.
 - A Transcribe Again that fails, for example on an online service with no key, keeps the transcript open and says why in a notice, instead of going to the Library with "Something went wrong". A failed Transcribe Again says the earlier transcript was kept, where it said the file has no transcript, and names the transcript by the title the page shows.
 - Scrolling a transcript is smoother.
