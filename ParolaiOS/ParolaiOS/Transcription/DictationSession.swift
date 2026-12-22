@@ -33,6 +33,22 @@ final class AudioEngineKeepAlive: DictationKeepAlive {
     private nonisolated static func discard(_ buffer: AVAudioPCMBuffer, _ time: AVAudioTime) {}
 }
 
+/// Asks iOS to let the app finish once nothing else keeps it running; whoever starts it ends it.
+@MainActor
+private final class BackgroundTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(_ name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { self.end() }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
+
 @MainActor
 @Observable
 final class DictationSession {
@@ -166,9 +182,11 @@ final class DictationSession {
         cancelTimers()
         let wasStarting = phase == .starting
         let draining = isCapturing ? streaming : nil
+        let writing = utteranceTask
+        let backgroundTime = draining == nil ? nil : BackgroundTime("Dictation")
         if let draining, let id = utteranceID, let token = utteranceToken {
             drainingToken = token
-            drainTimer = Task { [weak self, writing = utteranceTask] in
+            drainTimer = Task { [weak self] in
                 guard let sleep = self?.sleep, let limit = self?.workingLimit else { return }
                 do { try await sleep(limit) } catch { return }
                 guard !Task.isCancelled else { return }
@@ -202,7 +220,12 @@ final class DictationSession {
         store.updateState { DictationHandshake.end(&$0) }
         announce(.changed)
         onEnded()
-        if let draining { Task { await draining.stop() } }
+        guard let draining else { return }
+        Task {
+            await draining.stop()
+            await writing?.value
+            backgroundTime?.end()
+        }
     }
 
     /// A fresh process never owns a session, so whatever the file says is left over from one that died.

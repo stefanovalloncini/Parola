@@ -70,7 +70,7 @@
 - The share sheet takes a recording with a dot in its name, such as a date, and leaves nothing behind when a share fails. A file shared before the introduction is transcribed when it ends.
 - Music from another app keeps playing while you dictate with the Parola keyboard. The first dictation used to stop it.
 - The Parola keyboard stops showing why a dictation failed after two minutes, instead of until you tapped Try again.
-- A dictation cut off by a call no longer ends the one you start right after it.
+- A dictation cut off by a call is still written down, and no longer ends the one you start right after it.
 - What you dictate with the Parola keyboard is saved in Dictations as text, on this device, whether or not it reached the field. Text that is ready after the keyboard has gone waits two minutes for it to come back. When a dictation fails, Parola says why.
 
 ### Recording and meetings
