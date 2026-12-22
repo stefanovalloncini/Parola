@@ -70199,6 +70199,35 @@
         }
       }
     },
+    "Your side of a meeting takes this person's name": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In einem Meeting bekommt deine Seite den Namen dieser Person"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En una reunión, tu lado lleva el nombre de esta persona"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans une réunion, votre côté prend le nom de cette personne"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In una riunione la tua parte prende il nome di questa persona"
+          }
+        }
+      }
+    },
     "This Mac can't translate into that language.": {
       "extractionState": "manual",
       "localizations": {
