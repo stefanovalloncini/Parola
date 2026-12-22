@@ -81,8 +81,7 @@ extension RunLanding {
             source: loaded.entry.manifest.source,
             category: loaded.entry.category,
             title: AppModel.transcribedTitle(from: loaded.entry.title) ?? loaded.entry.title,
-            rerunEntryID: loaded.entry.id,
-            clearingNotes: loaded.entry.segmentNotes
+            rerunEntryID: loaded.entry.id
         )
     }
 }

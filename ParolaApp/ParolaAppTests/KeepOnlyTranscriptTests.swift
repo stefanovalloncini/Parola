@@ -486,7 +486,7 @@ struct KeepOnlyTranscriptTests {
 
         let rerun = try await land(model, audio: audio)
         let scheduledFirst = model.audioRemoval.pendingAudioRemovals[rerun.id] != nil
-        _ = try await model.land(.rerun(of: rerun.id, transcript: words("again"), clearingNotes: [:])).value
+        _ = try await model.land(.rerun(of: rerun.id, transcript: words("again"))).value
         await model.awaitLandingSteps()
 
         let failedTake = try await land(
@@ -543,7 +543,7 @@ struct KeepOnlyTranscriptTests {
         var otherPass = RunLanding.livePass(of: other.id, transcript: words("pass"), expecting: try await model.library.edits(of: other.id))
         otherPass.mayRemoveAudio = true
         let passing = model.land(otherPass)
-        let rerunning = model.land(.rerun(of: other.id, transcript: words("again"), clearingNotes: [:]))
+        let rerunning = model.land(.rerun(of: other.id, transcript: words("again")))
         _ = try? await passing.value
         _ = try await rerunning.value
         await waitUntil { model.entriesFinishingLanding[other.id] == nil }
@@ -551,7 +551,7 @@ struct KeepOnlyTranscriptTests {
         let scheduledWithARerun = model.audioRemoval.pendingAudioRemovals[other.id] != nil
 
         let rerunFirst = try await land(model, audio: audio, kind: .liveTake, source: .systemAudio, mayRemoveAudio: false)
-        _ = try await model.land(.rerun(of: rerunFirst.id, transcript: words("again"), clearingNotes: [:])).value
+        _ = try await model.land(.rerun(of: rerunFirst.id, transcript: words("again"))).value
         await model.awaitLandingSteps()
         var passAfter = RunLanding.livePass(
             of: rerunFirst.id, transcript: words("pass"), expecting: try await model.library.edits(of: rerunFirst.id)

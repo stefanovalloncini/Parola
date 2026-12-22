@@ -528,7 +528,7 @@ struct SpeakerVoiceNamingTests {
         await model.rejectVoiceName(person: bruno.id)
         await model.awaitVoiceWork()
 
-        _ = try await model.land(.rerun(of: entry.id, transcript: VoiceTestSupport.transcript(), clearingNotes: [:])).value
+        _ = try await model.land(.rerun(of: entry.id, transcript: VoiceTestSupport.transcript())).value
         await model.awaitLandingSteps()
         await model.awaitVoiceWork()
 

@@ -188,6 +188,7 @@
 - Quitting just after a file was transcribed, while its audio was still being copied into the library, lost the transcript. Parola now waits for the copy, for up to 30 seconds as it does for a recording, and a file that needs longer comes back at the next launch.
 - When a meeting's full transcription replaced the live one, the chat, summary, chapters and action items you had made in the meantime were deleted. They stay with the new transcript now.
 - Files and links waiting behind a recording or another transcription were forgotten when you quit. At the next launch the files are in the Queue, and the links start on their own.
+- A note added to a line while Transcribe Again was running ended up on another line of the new transcript. It is cleared with the line it was on, like the notes that were there before.
 
 ## 1.0.0 — 2026-12-05
 

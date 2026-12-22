@@ -57,9 +57,8 @@ struct RunLanding {
     var consumesAudio = false
     /// The job a `.batchJob` landing finishes.
     var batchJobID: BatchJob.ID?
-    /// The entry a `.rerun` replaces, and the notes it held on the old segments.
+    /// The entry a `.rerun` replaces.
     var rerunEntryID: LibraryEntry.ID?
-    var clearingNotes: [String: String] = [:]
     /// The options of the watched folder a `.arrival` or `.backgroundArrival` file came from.
     var watchedOptions: WatchedFolderOptions?
     /// What a `.livePass` replaces only while the entry still holds it.
@@ -91,8 +90,8 @@ struct RunLanding {
         return landing
     }
 
-    static func rerun(of entryID: LibraryEntry.ID, transcript: Transcript, clearingNotes: [String: String]) -> RunLanding {
-        RunLanding(kind: .rerun, transcript: transcript, rerunEntryID: entryID, clearingNotes: clearingNotes)
+    static func rerun(of entryID: LibraryEntry.ID, transcript: Transcript) -> RunLanding {
+        RunLanding(kind: .rerun, transcript: transcript, rerunEntryID: entryID)
     }
 
     /// A re-run's exports go where the entry's first run put them: beside the file it came from while that is still there, else by the entry's own audio, which the rules send to the Auto-Export folder.
@@ -101,7 +100,7 @@ struct RunLanding {
         var transcript = transcript
         let imported = importedFile(of: loaded, library: library)
         if let imported { transcript.sourceURL = imported }
-        var landing = rerun(of: loaded.entry.id, transcript: transcript, clearingNotes: loaded.entry.segmentNotes)
+        var landing = rerun(of: loaded.entry.id, transcript: transcript)
         landing.source = loaded.entry.manifest.source
         landing.category = loaded.entry.category
         landing.title = loaded.entry.title
@@ -410,9 +409,11 @@ extension AppModel {
                 try await library.setTranscriptionDetails(
                     modelName: transcript.modelName, language: transcript.language, for: entryID
                 )
-                if landing.expecting == nil { try await library.replaceFavoritesWithTakeMarkers(in: transcript.segments, for: entryID) }
-                for segmentID in landing.clearingNotes.keys.compactMap(Int.init) {
-                    try await library.setSegmentNote(nil, segmentID: segmentID, for: entryID)
+                if landing.expecting == nil {
+                    let stored = try await library.replaceFavoritesWithTakeMarkers(in: transcript.segments, for: entryID)
+                    for segmentID in stored.segmentNotes.keys.compactMap(Int.init) {
+                        try await library.setSegmentNote(nil, segmentID: segmentID, for: entryID)
+                    }
                 }
                 let me = self?.peopleController.meAssignment(in: transcript)
                 let assigning = landing.assigning

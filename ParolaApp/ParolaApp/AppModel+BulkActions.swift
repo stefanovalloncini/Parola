@@ -147,7 +147,7 @@ extension AppModel {
         var landed = transcript
         if let page = loaded?.document.transcript.sourceURL, !page.isFileURL { landed.sourceURL = page }
         var landing = loaded.map { RunLanding.rerun(of: $0, transcript: landed, library: library.libraryURL) }
-            ?? RunLanding.rerun(of: rerun.entryID, transcript: landed, clearingNotes: [:])
+            ?? RunLanding.rerun(of: rerun.entryID, transcript: landed)
         landing.batchJobID = job.id
         land(landing)
     }

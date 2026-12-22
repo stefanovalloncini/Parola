@@ -90,7 +90,7 @@ struct LandingPolicyTests {
                 language: "en",
                 modelName: "stub"
             ), audioSource: nil)
-            var rerun = RunLanding.rerun(of: earlier.id, transcript: Self.transcript(), clearingNotes: [:])
+            var rerun = RunLanding.rerun(of: earlier.id, transcript: Self.transcript())
             rerun.audioSource = rig.source
             return rerun
         case .retriedTake:
@@ -305,9 +305,7 @@ extension LandingPolicyTests {
         try await rig.model.openEntry(earlier.id)
         let refreshes = rig.model.libraryRefreshes
 
-        let entry = try await rig.model.land(.rerun(
-            of: earlier.id, transcript: Self.transcript(), clearingNotes: ["0": "keep an eye"]
-        )).value
+        let entry = try await rig.model.land(.rerun(of: earlier.id, transcript: Self.transcript())).value
 
         #expect(entry.id == earlier.id)
         #expect(rig.model.selectedEntryID == earlier.id)
