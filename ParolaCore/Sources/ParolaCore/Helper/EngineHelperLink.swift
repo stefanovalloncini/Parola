@@ -17,8 +17,8 @@ typealias HelperChannelOpener = @Sendable (
 
 /// The app's end of the helper process that runs file transcription and the downloaded language model. It starts the
 /// helper with the first job, hands it jobs and routes back what they report. A helper that crashes or stops answering
-/// ends the jobs it held with an error, and the next job starts a new one. When no helper starts at all, the proxies run
-/// their engines in the app for the rest of the launch.
+/// ends the jobs it held with an error, and the next job starts a new one. When no helper starts at all, or two in a row
+/// end before they say anything, the proxies run their engines in the app for the rest of the launch.
 public final class EngineHelperLink: Sendable {
     /// The helper exits this long after it last held a job or a model, and its memory goes back to the system.
     public static let idleExit: Duration = .seconds(10)
@@ -53,6 +53,8 @@ public final class EngineHelperLink: Sendable {
         var channelID = 0
         var heard = false
         var everHeard = false
+        /// Helpers in a row that ended before their first message.
+        var unheardEnds = 0
         var unavailable = false
         var jobs: [Int: Job] = [:]
         var waiting: Set<Int> = []
@@ -254,6 +256,7 @@ public final class EngineHelperLink: Sendable {
             guard state.channel != nil, state.channelID == channel else { return (nil, nil, []) }
             state.heard = true
             state.everHeard = true
+            state.unheardEnds = 0
             state.lastHeard = .now
             var deliver: (@Sendable () -> Void)?
             switch event {
@@ -294,16 +297,19 @@ public final class EngineHelperLink: Sendable {
         let ending = state.withLock { state -> Ending? in
             guard state.channel != nil, state.channelID == channel else { return nil }
             state.channel = nil
-            if !state.heard, !state.everHeard { markUnavailable(&state) }
+            if !state.heard {
+                state.unheardEnds += 1
+                if !state.everHeard || state.unheardEnds > 1 { markUnavailable(&state) }
+            }
             var ending = Ending(runs: state.helperRuns, observers: state.endObservers)
             state.helperRuns = 0
             for (id, job) in state.jobs where job.channel == channel {
-                if state.unavailable {
-                    state.jobs[id] = nil
-                    ending.failed.append((job, HelperUnavailable()))
-                } else if job.cancelledAt != nil {
+                if job.cancelledAt != nil {
                     state.jobs[id] = nil
                     ending.failed.append((job, CancellationError()))
+                } else if state.unavailable {
+                    state.jobs[id] = nil
+                    ending.failed.append((job, HelperUnavailable()))
                 } else if !job.sent {
                     ending.resent.append((id, job.work))
                 } else if !job.started, !job.resent {
