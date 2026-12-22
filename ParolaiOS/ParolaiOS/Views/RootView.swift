@@ -85,6 +85,9 @@ struct RootView: View {
         .onChange(of: model.widgets.liveCaptionsOpen) { _, open in showingLiveCaptions = open }
         .onChange(of: showingLiveCaptions) { _, open in model.widgets.liveCaptionsOpen = open }
         .onChange(of: model.pendingOpenEntryID) { _, _ in openPendingEntry() }
+        .onChange(of: model.libraryRevision) { _, _ in
+            if let id = selectedEntry, model.deletedEntries.contains(where: { $0.id == id }) { selectedEntry = nil }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .parolaStartRecording)) { _ in
             startRecording()
         }
@@ -154,7 +157,7 @@ struct RootView: View {
             libraryColumn
         } detail: {
             if let id = selectedEntry {
-                TranscriptDetailView(entryID: id)
+                TranscriptDetailView(entryID: id, onClosed: { selectedEntry = nil })
                     .id(id)
             } else {
                 ContentUnavailableView(
