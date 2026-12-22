@@ -87,6 +87,10 @@ struct RootView: View {
         .onChange(of: model.pendingOpenEntryID) { _, _ in openPendingEntry() }
         .onChange(of: model.libraryRevision) { _, _ in
             if let id = selectedEntry, model.deletedEntries.contains(where: { $0.id == id }) { selectedEntry = nil }
+            if model.libraryEntries.isEmpty {
+                searchText = ""
+                category = nil
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .parolaStartRecording)) { _ in
             startRecording()
