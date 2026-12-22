@@ -109,8 +109,9 @@ struct TranscriptDetailView: View {
                         Text("New transcripts will leave out any line that says only this. This transcript stays as it is.")
                     }
                     .onChange(of: model.libraryRevision) { _, _ in
-                        guard focusedNote == nil, let listedEntry else { return }
-                        notes?.adopt(listedEntry.takeNotes)
+                        guard let listedEntry else { return }
+                        title = LibraryEntryDisplay.listTitle(for: listedEntry, showsAITitle: true)
+                        if focusedNote == nil { notes?.adopt(listedEntry.takeNotes) }
                     }
                     .onChange(of: showsNotes) { _, shown in
                         if shown { endFinding() } else { writeRequest = 0 }
@@ -321,7 +322,7 @@ struct TranscriptDetailView: View {
             }
             .disabled(shareText.isEmpty)
             Button {
-                renameText = loaded.entry.title
+                renameText = title
                 renaming = true
             } label: { Label("Rename…", systemImage: "pencil") }
             Divider()
