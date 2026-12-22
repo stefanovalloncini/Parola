@@ -256,9 +256,10 @@ extension TranscriberMockSuites {
 
                 let replaced = await waitUntil { (try? await storedTexts(model, entry.id)) == ["full one", "full two"] }
                 #expect(replaced)
+                let told = await waitUntil { model.exportNotice?.message == AppModel.unplacedLiveNamesMessage(["Anna"]) }
+                #expect(told)
                 #expect(try await storedSpeakers(model, entry.id) == ["Speaker 1", "Speaker 2"])
                 #expect(try await model.library.load(entry.id).entry.speakerAssignments.isEmpty)
-                #expect(model.exportNotice?.message == AppModel.unplacedLiveNamesMessage(["Anna"]))
             }
         }
 
