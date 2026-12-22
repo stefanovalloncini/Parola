@@ -17,6 +17,7 @@ struct ParolaiOSApp: App {
         model.registerIntentPerformers()
         if !LibraryStore.isTestProcess {
             model.recoverInflightTakes()
+            model.requeueInterruptedImports()
             model.startWidgetPublishing()
             model.startBackgroundRuns()
         }

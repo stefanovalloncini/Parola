@@ -305,7 +305,7 @@ final class BackgroundRunController: FileRunObserving {
         for outcome in outcomes {
             switch outcome.end {
             case .landed(let id, let reason): return stoppedNotification(name: outcome.name, reason: reason, entryID: id)
-            case .stopped(let reason): return stoppedNotification(name: outcome.name, reason: reason, entryID: nil)
+            case .stopped: return RunNotification(title: "Parola", body: String(localized: "Couldn't transcribe \(outcome.name)."), entryID: nil)
             default: continue
             }
         }

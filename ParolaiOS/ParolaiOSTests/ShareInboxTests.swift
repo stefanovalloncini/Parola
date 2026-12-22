@@ -115,6 +115,22 @@ struct ShareInboxTests {
         #expect(await rig.library.list().isEmpty)
     }
 
+    @Test("An import cut off with the app goes to the Inbox, but not one that was still being copied")
+    func interruptedImportIsQueuedAgain() throws {
+        let rig = try makeRig()
+        let temporary = rig.root.appendingPathComponent("tmp", isDirectory: true)
+        let whole = temporary.appendingPathComponent("parola-import-\(UUID().uuidString)", isDirectory: true)
+        let cutShort = temporary.appendingPathComponent("parola-import-\(UUID().uuidString)", isDirectory: true)
+        _ = try TestAudio.writeWav(samples: 100, named: "Interview.wav", in: whole)
+        _ = try TestAudio.writeWav(samples: 100, named: "Lecture.wav.partial", in: cutShort)
+
+        TranscriptionCoordinator.requeueImportCopies(from: temporary, into: rig.inbox)
+
+        #expect(ShareInbox.pending(root: rig.inbox).map(\.audio.lastPathComponent) == ["Interview.wav"])
+        #expect(!FileManager.default.fileExists(atPath: whole.path))
+        #expect(!FileManager.default.fileExists(atPath: cutShort.path))
+    }
+
     @Test("A half-copied item is never listed", .timeLimit(.minutes(1)))
     func stagingIsInvisible() throws {
         let rig = try makeRig()

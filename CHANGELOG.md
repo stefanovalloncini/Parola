@@ -37,7 +37,7 @@
 - Add to Note, a Shortcuts action, adds text to the note on a transcript line (on the Mac too), and the iPhone and iPad show line notes under their lines.
 - Notes, under the recording controls on iPhone and iPad, opens a notepad in place of the live text. Each line keeps the time you began it, and the notes are saved with the recording however it ends. A transcript with notes shows them beside its text, where a tap on a time plays from there; Add Note, in the transcript's menu, starts them on any transcript.
 - A file that fails or stops transcribing during a recording no longer closes the recording's page or shows it as failed, and the page always asks before it discards a recording that is still running.
-- A file opened while another is being transcribed waits its turn instead of replacing it.
+- A file opened while another is being transcribed waits its turn instead of replacing it, and one cut off when iOS closes the app is tried again the next time Parola opens.
 - Labels on iPhone and iPad, with their colors: the library and the transcript show them, Labels… in a transcript's menu ticks, adds and recolors them, and the library's More menu shows one label's transcripts at a time.
 - The app has its icon on the Home Screen, the same drawing as on the Mac.
 - Opening the app no longer flashes a green screen first: the launch screen is white, or black in Dark Mode, like the page that follows.

@@ -271,6 +271,21 @@ final class TranscriptionCoordinator {
         try? FileManager.default.removeItem(at: folder)
     }
 
+    /// The copies whose runs ended with the app go to the Inbox, which tries each again and counts the tries. Only before the first import of a launch.
+    static func requeueImportCopies(from temporary: URL = FileManager.default.temporaryDirectory, into inbox: URL) {
+        let manager = FileManager.default
+        let left = (try? manager.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil)) ?? []
+        for folder in left where folder.lastPathComponent.hasPrefix(importFolderPrefix) {
+            let files = (try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            do {
+                for file in files where file.pathExtension != FileCopier.partialExtension { _ = try ShareInbox.add(copying: file, root: inbox) }
+                try manager.removeItem(at: folder)
+            } catch {
+                ParolaLog.error(.appRecovery, "an interrupted import could not be queued again", [.error: .error(error)])
+            }
+        }
+    }
+
     func reportFileImportFailure(_ error: Error) {
         let message = FailureText.message(for: error)
         guard !filePhase.isBusy else {

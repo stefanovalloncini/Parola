@@ -102,6 +102,11 @@ final class ShareInboxImporter {
 }
 
 extension AppModel {
+    func requeueInterruptedImports() {
+        guard let root = ShareInbox.defaultRoot else { return }
+        TranscriptionCoordinator.requeueImportCopies(into: root)
+    }
+
     func importShareInbox() async {
         guard settings.onboardingComplete, let root = ShareInbox.defaultRoot else { return }
         await shareInboxImporter.importPending(from: root)
