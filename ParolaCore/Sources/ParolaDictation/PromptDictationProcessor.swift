@@ -143,12 +143,15 @@ public struct PromptDictationProcessor: TextPostProcessor {
            match.cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return ProcessedText(text: "")
         }
-        let words = MarkedSnippets.droppingStops(in: triggerMatch?.cleaned ?? marked.text)
+        // An assistant is asked about a snippet's text, so it reads it; a clean-up only gets the marks.
+        let answers = !prompt.useSystemInstructions
+        let spoken = triggerMatch?.cleaned ?? marked.text
+        let words = answers ? spoken : MarkedSnippets.droppingStops(in: spoken)
         let input = Self.rewritten(words, language: language, spokenPunctuation: spokenPunctuation ?? true)
-        if !marked.isEmpty, !MarkedSnippets.holdsWords(input) { return filled(input) }
-        let (sent, end) = MarkedSnippets.splittingEnd(of: input)
-        let context = await gatheredContext(leavingOut: marked)
-        let situated = contextualizing(MarkedSnippets.prompt(prompt, for: sent), with: frontmost?.appName, context: context, input: sent)
+        if !answers, !marked.isEmpty, !MarkedSnippets.holdsWords(input) { return filled(input) }
+        let (sent, end) = answers ? (marked.filled(input), "") : MarkedSnippets.splittingEnd(of: input)
+        let context = await gatheredContext(leavingOut: answers ? MarkedSnippets(text: "") : marked)
+        let situated = contextualizing(answers ? prompt : MarkedSnippets.prompt(prompt, for: sent), with: frontmost?.appName, context: context, input: sent)
         let runner = cleanupRunner
         let result = await AsyncTimeout.run(cleanupTimeout, clock: cleanupClock) { () async -> Result<String?, any Error> in
             do { return .success(try await runner(situated, sent)) } catch { return .failure(error) }
@@ -159,6 +162,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
         case .success(let cleaned)?:
             let trimmed = cleaned?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if trimmed.isEmpty { return filled(input, failure: .emptyReply) }
+            if answers { return ProcessedText(text: trimmed, cleanedUp: true) }
             if !marked.isEmpty, !MarkedSnippets.areKept(from: sent, in: trimmed) { return filled(input, failure: .snippetNotKept) }
             return filled(MarkedSnippets.joining(trimmed, end: end), cleanedUp: true)
         case .failure(let error)?:

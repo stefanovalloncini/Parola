@@ -14,7 +14,7 @@ struct SnippetsPane: View {
         return SettingsForm {
             Section {
                 if model.ruleLists.snippets.isEmpty {
-                    InlineEmptyText("No snippets yet")
+                    InlineEmptyText("No snippets yet", example: "For example, say “my address” and Parola writes the whole address.")
                 } else if visible.isEmpty {
                     InlineEmptyText("No snippets match.")
                 } else {
@@ -43,7 +43,7 @@ struct SnippetsPane: View {
                     RuleListToolbar(query: $query, placeholder: "Search snippets…", leafPrefix: "Snippets")
                 }
             } footer: {
-                Text("Triggers fire on dictated text only; matching is case-insensitive and word-bounded.")
+                Text("Say the trigger while you dictate and its text goes in, exactly as written here.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -115,18 +115,16 @@ private struct SnippetRow: View {
                 .axLeaf("Snippets.Toggle.SnippetEnabled")
             TextField("trigger phrase", text: $snippet.trigger, prompt: Text("trigger phrase"))
                 .labelsHidden()
-                .textFieldStyle(.roundedBorder)
+                .ruleRowField(isEmpty: snippet.trigger.isEmpty)
                 .frame(maxWidth: 200)
-                .selectsRuleRowOnFocus()
                 .axLeaf("Snippets.TextField.Trigger")
             Text("→").foregroundStyle(DS.Color.secondaryText)
             TextField("replacement", text: $snippet.replacement, prompt: Text("replacement"), axis: .vertical)
                 .labelsHidden()
-                .textFieldStyle(.roundedBorder)
                 .lineLimit(isEditing ? 1...8 : 1...1)
                 .focused($isEditing)
                 .onKeyPress(.return, action: breakLine)
-                .selectsRuleRowOnFocus()
+                .ruleRowField(isEmpty: snippet.replacement.isEmpty)
                 .help(Text(verbatim: snippet.replacement.contains("\n") ? snippet.replacement : ""))
                 .axLeaf("Snippets.TextField.Replacement")
             if isChosen { insertMenu }

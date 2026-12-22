@@ -407,6 +407,35 @@
         }
       }
     },
+    "Say the trigger while you dictate and its text goes in, exactly as written here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sag beim Diktieren den Auslöser, und sein Text wird genau so eingefügt, wie er hier steht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di el activador mientras dictas y su texto se inserta tal como está escrito aquí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dites le déclencheur en dictant et son texte est inséré exactement comme il est écrit ici."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di' il trigger mentre detti e il suo testo entra esattamente com'è scritto qui."
+          }
+        }
+      }
+    },
     "segment notes": {
       "extractionState": "manual",
       "localizations": {
@@ -72975,35 +73004,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parole trigger"
-          }
-        }
-      }
-    },
-    "Triggers fire on dictated text only; matching is case-insensitive and word-bounded.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auslöser greifen nur bei diktiertem Text; der Abgleich ignoriert Groß-/Kleinschreibung und gilt nur für ganze Wörter."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los activadores solo actúan sobre el texto dictado; la coincidencia no distingue mayúsculas y usa palabras completas."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les déclencheurs ne s'appliquent qu'au texte dicté ; la correspondance ignore la casse et porte sur des mots entiers."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I trigger scattano solo sul testo dettato; il match è case-insensitive e su parole intere."
           }
         }
       }
