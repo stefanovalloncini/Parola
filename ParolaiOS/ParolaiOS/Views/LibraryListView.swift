@@ -44,10 +44,8 @@ enum LibrarySort: String, CaseIterable, Identifiable {
         switch self {
         case .newestFirst: entries.sorted { $0.createdAt > $1.createdAt }
         case .oldestFirst: entries.sorted { $0.createdAt < $1.createdAt }
-        case .titleAscending:
-            entries.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        case .titleDescending:
-            entries.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedDescending }
+        case .titleAscending: Self.byTitle(entries, .orderedAscending)
+        case .titleDescending: Self.byTitle(entries, .orderedDescending)
         case .longestFirst: entries.sorted { ($0.durationSeconds ?? 0) > ($1.durationSeconds ?? 0) }
         case .shortestFirst: entries.sorted { ($0.durationSeconds ?? 0) < ($1.durationSeconds ?? 0) }
         case .lastOpened:
@@ -62,6 +60,14 @@ enum LibrarySort: String, CaseIterable, Identifiable {
         case .lastEdited:
             entries.sorted { Self.edited($0) > Self.edited($1) }
         }
+    }
+
+    /// By the title the rows show, worked out once for each entry.
+    static func byTitle(_ entries: [LibraryEntry], _ order: ComparisonResult) -> [LibraryEntry] {
+        entries
+            .map { (entry: $0, title: LibraryEntryDisplay.listTitle(for: $0, showsAITitle: true)) }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == order }
+            .map { $0.entry }
     }
 
     private static func edited(_ entry: LibraryEntry) -> Date {

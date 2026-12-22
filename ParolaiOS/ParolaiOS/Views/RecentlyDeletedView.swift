@@ -149,7 +149,9 @@ struct RecentlyDeletedView: View {
             filtered = model.deletedEntries
         } else {
             let needle = trimmed.lowercased()
-            filtered = model.deletedEntries.filter { $0.title.lowercased().contains(needle) }
+            filtered = model.deletedEntries.filter {
+                LibraryEntryDisplay.listTitle(for: $0, showsAITitle: true).lowercased().contains(needle)
+            }
         }
         switch sortOrder {
         case .recentlyDeleted:
@@ -157,9 +159,9 @@ struct RecentlyDeletedView: View {
         case .deletedEarliest:
             return filtered.sorted { ($0.deletedAt ?? .distantFuture) < ($1.deletedAt ?? .distantFuture) }
         case .titleAscending:
-            return filtered.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+            return LibrarySort.byTitle(filtered, .orderedAscending)
         case .titleDescending:
-            return filtered.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedDescending }
+            return LibrarySort.byTitle(filtered, .orderedDescending)
         }
     }
 
