@@ -145,8 +145,7 @@ private struct IgnoredRuleRow: View {
                 .axLeaf("IgnoredSegments.Toggle.RuleEnabled")
             TextField("e.g. uh", text: $rule.pattern, prompt: Text("e.g. uh"))
                 .labelsHidden()
-                .textFieldStyle(.roundedBorder)
-                .selectsRuleRowOnFocus()
+                .ruleRowField(isEmpty: rule.pattern.isEmpty)
                 .axLeaf("IgnoredSegments.TextField.Pattern")
         }
     }

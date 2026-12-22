@@ -18,6 +18,59 @@ extension View {
     func selectsRuleRowOnFocus() -> some View {
         modifier(SelectsRuleRowOnFocus())
     }
+
+    /// A text field of a rule-list row as plain text on the row: its box comes with the pointer or the keyboard, and stays while
+    /// the field is empty or wrong. It takes the place of a field style and of `selectsRuleRowOnFocus()`.
+    func ruleRowField(isEmpty: Bool, isInvalid: Bool = false) -> some View {
+        modifier(RuleRowField(isEmpty: isEmpty, isInvalid: isInvalid))
+    }
+}
+
+/// Drawn here in the measures of the system's bordered field, because changing a field's style would take the keyboard from it.
+struct RuleRowField: ViewModifier {
+    /// From the field's leading edge to its text, for a title that sits over it.
+    static let textInset: CGFloat = 6
+
+    let isEmpty: Bool
+    let isInvalid: Bool
+
+    @State private var hovering = false
+    @FocusState private var focused: Bool
+    @Environment(\.appearsActive) private var appearsActive
+
+    func body(content: Content) -> some View {
+        content
+            .textFieldStyle(.plain)
+            .selectsRuleRowOnFocus()
+            .focused($focused)
+            .padding(.horizontal, Self.textInset)
+            .padding(.vertical, 4)
+            .background {
+                box
+                    .padding(-1)
+                    .opacity(isBoxed ? 1 : 0)
+                    .contentShape(Rectangle())
+                    .onTapGesture { focused = true }
+                    .accessibilityHidden(true)
+            }
+            .rowStateAnimation(isBoxed)
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+    }
+
+    private var isBoxed: Bool { hovering || focused || isEmpty || isInvalid }
+
+    private var box: some View {
+        let shape = RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+        return shape
+            .fill(DS.Palette.fieldFill)
+            .strokeBorder(isInvalid ? DS.Color.danger.opacity(0.8) : DS.Palette.pillFillHover, lineWidth: 1)
+            .overlay {
+                if focused, appearsActive {
+                    shape.inset(by: -1.5).stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
+                }
+            }
+    }
 }
 
 /// An editable list's rows as one keyboard stop: Tab lands on the chosen row, ↑ and ↓ choose, ⌫ removes.
