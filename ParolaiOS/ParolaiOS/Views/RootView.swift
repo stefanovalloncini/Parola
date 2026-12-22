@@ -7,6 +7,8 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var zoomNamespace
+    /// Follows `hSize`, but not while a transcript is open in a narrow window: the layouts are different views, so a switch closes its sheets and loses what was typed.
+    @State private var layoutSize: UserInterfaceSizeClass?
     @State private var selectedEntry: LibraryEntry.ID?
     @State private var category: EntryCategory?
     @State private var sort: LibrarySort = .newestFirst
@@ -19,13 +21,15 @@ struct RootView: View {
     @State private var searchText = ""
 
     var body: some View {
-        Group {
-            if hSize == .regular {
+        ZStack {
+            if (layoutSize ?? hSize) == .regular {
                 splitView
             } else {
                 stackView
             }
         }
+        .onChange(of: hSize, initial: true) { _, _ in followWidth() }
+        .onChange(of: selectedEntry) { _, _ in followWidth() }
         .cellularDownloadPrompt(
             model.downloadGate,
             isEnabled: !(showingSettings || showingRecording || showingTrash || showingLiveCaptions)
@@ -91,6 +95,15 @@ struct RootView: View {
         .onAppear {
             if model.coordinator.isRecordingSessionActive { showingRecording = true }
         }
+    }
+
+    private func followWidth() {
+        guard layoutSize != hSize else { return }
+        if selectedEntry != nil {
+            if layoutSize == .compact { return }
+            model.playback.keepPlace()
+        }
+        layoutSize = hSize
     }
 
     private func openPendingEntry() {

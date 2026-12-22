@@ -25,6 +25,7 @@ final class PlaybackController {
     @ObservationIgnored private var unindexedSegments: [TranscriptSegment] = []
     @ObservationIgnored private var seekGeneration = 0
     @ObservationIgnored private var pendingSeek: Int?
+    @ObservationIgnored private var keptPlace: (url: URL, time: TimeInterval, isPlaying: Bool)?
     @ObservationIgnored var seekHoldLimit: Duration = .milliseconds(750)
 
     var hasAudio: Bool { player != nil }
@@ -42,7 +43,15 @@ final class PlaybackController {
         tearDown()
     }
 
+    /// For a page about to be made again by a change of layout: the next load of the same audio goes on from here.
+    func keepPlace() {
+        guard let url = (player?.currentItem?.asset as? AVURLAsset)?.url else { return }
+        keptPlace = (url, currentTime, isPlaying)
+    }
+
     func load(audioURL: URL?, transcript: Transcript, of entryID: LibraryEntry.ID? = nil) {
+        let place = keptPlace
+        keptPlace = nil
         tearDown()
         self.entryID = entryID
         unindexedSegments = transcript.segments
@@ -80,6 +89,10 @@ final class PlaybackController {
                 guard let self, self.player?.timeControlStatus == .paused, self.isPlaying else { return }
                 self.isPlaying = false
             }
+        }
+        if let place, place.url == audioURL {
+            seek(to: place.time)
+            if place.isPlaying { play() }
         }
     }
 
