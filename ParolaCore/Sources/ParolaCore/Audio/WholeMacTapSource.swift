@@ -57,7 +57,7 @@ actor WholeMacTapSource: LiveAudioSource {
     private var captureFailure: String?
     private var pendingStart: AudioObjectID?
     private var startWaiters: [CheckedContinuation<Void, Never>] = []
-    /// The last start or rebuild failed, so no buffers means more than a quiet Mac.
+    /// The tap can't be running, as its start failed or the audio system restarted under it, so no buffers means more than a quiet Mac.
     private var isBroken = false
     private var endHandler: (@Sendable () -> Void)?
     private var endedByItself = false
@@ -249,7 +249,7 @@ actor WholeMacTapSource: LiveAudioSource {
             built = try await install { writer }
         } catch {
             ParolaLog.error(.audioCapture, "could not rebuild the system audio tap", [.stage: .safe(cause), .error: .error(error)])
-            isBroken = true
+            if cause == .restarted { isBroken = true }
             return nil
         }
         let device = device

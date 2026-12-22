@@ -241,6 +241,7 @@ struct WholeMacTapReconnectTests {
         let ended = Awaitable(0)
         await tap.whenCaptureEnds { ended.increment() }
         try await tap.start()
+        fake.setPlaying(true)
         fake.moveFormat(to: 44_100)
         await clock.run(until: "the take to be told") { ended.value == 1 }
         let built = fake.scopes.count
