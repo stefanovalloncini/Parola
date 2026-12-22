@@ -25,6 +25,8 @@ public struct PromptDictationProcessor: TextPostProcessor {
     public let promptLookup: @Sendable (String) -> Prompt?
     /// Whether spoken commands like "new line" become punctuation. Nil keeps each style's default: on with a clean-up, off on Voice.
     public let spokenPunctuation: Bool?
+    /// Expanded around the clean-up, which gets a mark in place of each: what a snippet inserts is never rewritten.
+    public var snippets: SnippetExpander?
     public var target: DictationTarget?
     public private(set) var isBound = false
     public var scopedContext: (@Sendable (Int32) -> DictationContextProvider)?
@@ -117,16 +119,23 @@ public struct PromptDictationProcessor: TextPostProcessor {
         let resolved = resolvedWorkflow(for: frontmost)
         let basePrompt = stylePrompt(for: resolved)
         let language = resolved.language ?? language
+        let marked = await snippets?.marking(text) ?? MarkedSnippets(text: text)
 
         let detector = TriggerWordDetector()
-        let triggered = detector.detect(text, against: triggerPrompts)
+        let triggered = detector.detect(marked.text, against: triggerPrompts)
         let triggerMatch = triggered.flatMap { match in
             triggerPrompts.first(where: { $0.id == match.promptID }).map { (prompt: $0, cleaned: match.cleanedText) }
         }
 
+        func filled(_ text: String, cleanedUp: Bool = false, failure: DictationCleanupFailure? = nil) -> ProcessedText {
+            guard !marked.isEmpty else { return ProcessedText(text: text, cleanedUp: cleanedUp, cleanupFailure: failure) }
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return ProcessedText(text: marked.filled(trimmed), cleanedUp: cleanedUp, cleanupFailure: failure, holdsSnippets: true)
+        }
+
         let prompt: Prompt? = triggerMatch?.prompt ?? basePrompt
         guard let prompt else {
-            return ProcessedText(text: spokenPunctuation == true ? VoiceCommands.applyTo(text, language: language) : text)
+            return filled(spokenPunctuation == true ? VoiceCommands.applyTo(marked.text, language: language) : marked.text)
         }
         // Just the trigger word and nothing else: there is no content to clean up, and
         // an LLM handed empty input replies with chatter that would get inserted.
@@ -134,21 +143,26 @@ public struct PromptDictationProcessor: TextPostProcessor {
            match.cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return ProcessedText(text: "")
         }
-        let input = Self.rewritten(triggerMatch?.cleaned ?? text, language: language, spokenPunctuation: spokenPunctuation ?? true)
-        let context = await gatheredContext()
-        let situated = contextualizing(prompt, with: frontmost?.appName, context: context, input: input)
+        let words = MarkedSnippets.droppingStops(in: triggerMatch?.cleaned ?? marked.text)
+        let input = Self.rewritten(words, language: language, spokenPunctuation: spokenPunctuation ?? true)
+        if !marked.isEmpty, !MarkedSnippets.holdsWords(input) { return filled(input) }
+        let (sent, end) = MarkedSnippets.splittingEnd(of: input)
+        let context = await gatheredContext(leavingOut: marked)
+        let situated = contextualizing(MarkedSnippets.prompt(prompt, for: sent), with: frontmost?.appName, context: context, input: sent)
         let runner = cleanupRunner
         let result = await AsyncTimeout.run(cleanupTimeout, clock: cleanupClock) { () async -> Result<String?, any Error> in
-            do { return .success(try await runner(situated, input)) } catch { return .failure(error) }
+            do { return .success(try await runner(situated, sent)) } catch { return .failure(error) }
         }
         switch result {
         case nil:
-            return ProcessedText(text: input, cleanupFailure: Task.isCancelled ? nil : .timedOut)
+            return filled(input, failure: Task.isCancelled ? nil : .timedOut)
         case .success(let cleaned)?:
             let trimmed = cleaned?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return trimmed.isEmpty ? ProcessedText(text: input, cleanupFailure: .emptyReply) : ProcessedText(text: trimmed, cleanedUp: true)
+            if trimmed.isEmpty { return filled(input, failure: .emptyReply) }
+            if !marked.isEmpty, !MarkedSnippets.areKept(from: sent, in: trimmed) { return filled(input, failure: .snippetNotKept) }
+            return filled(MarkedSnippets.joining(trimmed, end: end), cleanedUp: true)
         case .failure(let error)?:
-            return ProcessedText(text: input, cleanupFailure: Task.isCancelled ? nil : Self.failure(for: error))
+            return filled(input, failure: Task.isCancelled ? nil : Self.failure(for: error))
         }
     }
 
@@ -160,9 +174,13 @@ public struct PromptDictationProcessor: TextPostProcessor {
         }
     }
 
-    private func gatheredContext() async -> DictationContext {
-        guard let contextProvider, !contextConfig.isAllDisabled else { return .empty }
-        return await contextProvider.gather(contextConfig, timeout: .milliseconds(1500))
+    /// The context the settings allow, less the clipboard or the selection a snippet of this take puts in: the model never sees a snippet's text.
+    private func gatheredContext(leavingOut marked: MarkedSnippets) async -> DictationContext {
+        var config = contextConfig
+        if marked.holdsClipboard { config.clipboardEnabled = false }
+        if marked.holdsSelection { config.selectionEnabled = false }
+        guard let contextProvider, !config.isAllDisabled else { return .empty }
+        return await contextProvider.gather(config, timeout: .milliseconds(1500))
     }
 
     /// Adds the app line and the context block to the instructions. The block is cut to what the budget leaves after the instructions and `input`, so a long selection can't push the cleanup past the model's window.

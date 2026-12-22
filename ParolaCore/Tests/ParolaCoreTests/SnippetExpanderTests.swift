@@ -158,6 +158,24 @@ struct SnippetExpanderTests {
         #expect(out == "\(date.string(from: fixed))|\(time.string(from: fixed))")
     }
 
+    @Test("{{NAME}} and {{FIRSTNAME}} are the user's, and empty without one")
+    func namePlaceholders() async {
+        let snippets = [Snippet(trigger: "sig", replacement: "{{FIRSTNAME}}|{{NAME}}")]
+        #expect(await SnippetExpander(snippets: snippets, userName: "Anna Bianchi").process("sig") == "Anna|Anna Bianchi")
+        #expect(await SnippetExpander(snippets: snippets, userName: "Anna").process("sig") == "Anna|Anna")
+        #expect(await SnippetExpander(snippets: snippets).process("sig") == "|")
+    }
+
+    @Test("a snippet's text sets off no other snippet, and neither does the mark that holds its place")
+    func snippetTextTriggersNothing() async {
+        let expander = SnippetExpander(snippets: [
+            Snippet(trigger: "sig", replacement: "Best, Anna"),
+            Snippet(trigger: "best", replacement: "BEST"),
+            Snippet(trigger: "1", replacement: "one"),
+        ])
+        #expect(await expander.process("the best 1 sig") == "the BEST one Best, Anna")
+    }
+
     @Test("{{CURSOR}} expands to nothing")
     func cursorPlaceholder() async {
         let expander = SnippetExpander(snippets: [

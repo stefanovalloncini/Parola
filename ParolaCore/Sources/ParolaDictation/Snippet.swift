@@ -31,6 +31,21 @@ public struct Snippet: Codable, Sendable, Identifiable, Hashable {
     }
 }
 
+/// What a snippet's text can hold in double braces, filled in each time the snippet is inserted.
+public enum SnippetVariable: String, CaseIterable, Sendable {
+    case date = "DATE"
+    case time = "TIME"
+    case isoDate = "ISODATE"
+    case clipboard = "CLIPBOARD"
+    case selection = "SELECTION"
+    case app = "APP"
+    case name = "NAME"
+    case firstName = "FIRSTNAME"
+
+    /// How the variable is written in a snippet's text, as in `{{DATE}}`.
+    public var token: String { "{{\(rawValue)}}" }
+}
+
 extension [Snippet] {
     /// The snippets of an imported file this list has no trigger for. One whose id is taken, by a snippet whose trigger was edited since, gets an id of its own.
     public func missing(from imported: [Snippet]) -> [Snippet] {

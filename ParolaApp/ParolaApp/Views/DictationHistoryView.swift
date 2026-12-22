@@ -91,6 +91,7 @@ extension DictationCleanupFailure {
         case .serviceFailed(let service?): String(localized: "Not cleaned up: \(service) refused or didn't answer", bundle: bundle)
         case .serviceFailed(nil): String(localized: "Not cleaned up: the AI service refused or didn't answer", bundle: bundle)
         case .emptyReply: String(localized: "Not cleaned up: the reply was empty", bundle: bundle)
+        case .snippetNotKept: String(localized: "Not cleaned up: the reply didn't keep a snippet", bundle: bundle)
         case .unknown: String(localized: "Not cleaned up", bundle: bundle)
         }
     }

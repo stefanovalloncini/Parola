@@ -329,7 +329,7 @@ extension AppModel {
             guard dictationHistory.record(id: id)?.hasSameText(as: record) == true else { return false }
             dictationHistory.change(id) {
                 $0.rawText = raw
-                $0.finalText = processed.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                $0.finalText = processed.textToInsert
                 $0.cleanupFailure = processed.cleanupFailure
                 $0.model = transcript.modelName.isEmpty ? choice.model : transcript.modelName
                 $0.interrupted = nil
@@ -403,7 +403,7 @@ extension AppModel {
             announce(failure.note(), priority: .medium)
             return false
         }
-        let cleaned = processed.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleaned = processed.textToInsert
         guard processed.cleanedUp, !cleaned.isEmpty else {
             let notice = String(localized: "No cleanup style for this app now")
             dictationHistory.setNotice(id, notice)
