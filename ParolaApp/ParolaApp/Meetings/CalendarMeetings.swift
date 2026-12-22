@@ -272,6 +272,8 @@ final class CalendarMeetings {
     private func restartWatch() {
         guard watchesForReal else { return }
         stopWatch()
+        // The read before access was granted found nothing, and would put the next one off.
+        lastRead = nil
         startWatch()
     }
 
