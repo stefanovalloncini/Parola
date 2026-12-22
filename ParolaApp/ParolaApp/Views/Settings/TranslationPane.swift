@@ -60,7 +60,7 @@ struct TranslationPane: View {
             }
             Section {
                 SettingRow("Translate to English by default",
-                           description: "Applies to new file, mic, batch, and YouTube transcriptions. Live captions has its own toggle; dictation always keeps the spoken language.") {
+                           description: "Applies to new files, recordings and links. Live captions have a setting of their own, and dictation keeps the spoken language.") {
                     Toggle("", isOn: $settings.translate).labelsHidden()
                         .axLeaf("Translation.Toggle.TranslateByDefault")
                 }

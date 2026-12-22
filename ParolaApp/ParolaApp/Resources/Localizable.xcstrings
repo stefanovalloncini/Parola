@@ -19854,31 +19854,31 @@
         }
       }
     },
-    "Applies to new file, mic, batch, and YouTube transcriptions. Live captions has its own toggle; dictation always keeps the spoken language.": {
+    "Applies to new files, recordings and links. Live captions have a setting of their own, and dictation keeps the spoken language.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gilt für neue Transkriptionen von Dateien, Mikrofon, Stapeln und YouTube. Live-Untertitel haben einen eigenen Schalter; das Diktat bleibt immer in der gesprochenen Sprache."
+            "value": "Gilt für neue Dateien, Aufnahmen und Links. Live-Untertitel haben eine eigene Einstellung, und das Diktat bleibt in der gesprochenen Sprache."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se aplica a las transcripciones nuevas de archivos, micro, lotes y YouTube. Los subtítulos en directo tienen su propio interruptor; el dictado siempre mantiene el idioma hablado."
+            "value": "Se aplica a los archivos, grabaciones y enlaces nuevos. Los subtítulos en directo tienen su propio ajuste y el dictado mantiene el idioma hablado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "S'applique aux nouvelles transcriptions de fichiers, du micro, par lot et de YouTube. Les sous-titres en direct ont leur propre option ; la dictée garde toujours la langue parlée."
+            "value": "S'applique aux nouveaux fichiers, enregistrements et liens. Les sous-titres en direct ont leur propre réglage, et la dictée garde la langue parlée."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vale per le nuove trascrizioni da file, microfono, batch e YouTube. I sottotitoli in tempo reale hanno un interruttore a parte; la dettatura resta sempre nella lingua parlata."
+            "value": "Vale per i nuovi file, registrazioni e link. I sottotitoli in tempo reale hanno un'impostazione a parte e la dettatura resta nella lingua parlata."
           }
         }
       }
