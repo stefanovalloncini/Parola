@@ -201,6 +201,27 @@ struct MeetingCSVTests {
         #expect(turn("[0:12] Speaker 2: Good morning") == Turn(start: 12, speaker: "Speaker 2", text: "Good morning"))
     }
 
+    @Test("notes on two turns of one second come back on their own turns, and other stamps stay whole")
+    func notesInOneSecond() throws {
+        let record = MeetingRecord(
+            id: "1", title: "Standup", createdAt: now,
+            transcript: Transcript(
+                segments: [
+                    TranscriptSegment(id: 0, start: 2.7, end: 5, text: "Morning.", speaker: "Ana"),
+                    TranscriptSegment(id: 1, start: 5.1, end: 5.7, text: "Ready?", speaker: "Ana"),
+                    TranscriptSegment(id: 2, start: 5.8, end: 9, text: "Ready.", speaker: "Ben"),
+                ],
+                language: "en", modelName: "stub"
+            ),
+            notes: ["1": "asked twice", "2": "sounds tired"], takeNotes: [TakeNote(time: 5.4, text: "Ask Ben later")]
+        )
+        let text = MeetingCSV.write([record])
+        let read = try #require(try MeetingCSV.read(Data(text.utf8), now: now).records.first)
+        #expect(read.transcript.segments.map(\.speaker) == ["Ana", "Ana", "Ben"])
+        #expect(read.notes == ["1": "asked twice\nAsk Ben later", "2": "sounds tired"])
+        #expect(text.contains("[0:02] Ana\n"))
+    }
+
     @Test("a bare date is the same row in another time zone")
     func bareDateKey() throws {
         let record = try #require(try MeetingCSV.read(Data("id,title,created\n2,Review,2026-12-02\n".utf8), now: now).records.first)

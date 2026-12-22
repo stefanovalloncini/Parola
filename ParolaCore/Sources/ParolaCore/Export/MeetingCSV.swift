@@ -89,7 +89,7 @@ public struct MeetingRecord: Sendable {
 /// A library as one CSV file, `id,title,created,duration,kind,labels,summary,notes,transcript`, and back.
 ///
 /// The transcript is one paragraph per turn: `[0:23] Name` on one line, the words on the next. Notes are `[0:23] note`
-/// lines, and labels are one to a line. Reading also takes other apps' exports: fields split by commas, semicolons or tabs, whichever the header uses;
+/// lines, and labels are one to a line. Turns that start in the same second carry milliseconds, `[0:23.400]`. Reading also takes other apps' exports: fields split by commas, semicolons or tabs, whichever the header uses;
 /// column names match ignoring case, spaces and underscores; `document_id`, `document_title` and `document_created`
 /// stand for `id`, `title` and `created`; other columns are ignored.
 public enum MeetingCSV {
@@ -199,34 +199,48 @@ public enum MeetingCSV {
     }
 
     static func turnsText(_ segments: [TranscriptSegment]) -> String {
-        segments.compactMap { segment -> String? in
+        let shared = sharedSeconds(segments)
+        return segments.compactMap { segment -> String? in
             let words = oneLine(segment.text)
             guard !words.isEmpty else { return nil }
             let name = Format.presentationSpeakerLabel(segment.speaker).map { " \($0)" } ?? ""
-            return "[\(clock(segment.start))]\(name)\n\(words)"
+            return "[\(clock(segment.start, shared: shared))]\(name)\n\(words)"
         }
         .joined(separator: "\n\n")
     }
 
     static func notesText(_ notes: [String: String], takeNotes: [TakeNote] = [], segments: [TranscriptSegment]) -> String {
+        let shared = sharedSeconds(segments)
         let starts = Dictionary(segments.map { (String($0.id), $0.start) }, uniquingKeysWith: { first, _ in first })
         let onLines = notes.compactMap { key, note -> (start: Double, id: Int, line: String)? in
             let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let start = starts[key], !text.isEmpty else { return nil }
-            return (start, Int(key) ?? 0, "[\(clock(start))] \(text)")
+            return (start, Int(key) ?? 0, "[\(clock(start, shared: shared))] \(text)")
         }
         let written = takeNotes.tidied().enumerated().map { index, note in
-            (start: note.time, id: index, line: "[\(clock(note.time))] \(note.text)")
+            (start: note.time, id: index, line: "[\(clock(note.time, shared: shared))] \(note.text)")
         }
         return (onLines + written).sorted { ($0.start, $0.id) < ($1.start, $1.id) }
         .map(\.line)
         .joined(separator: "\n")
     }
 
-    static func clock(_ seconds: Double) -> String {
-        let total = Int(exactly: max(0, seconds).rounded(.towardZero)) ?? 0
+    /// Whole seconds, with milliseconds in a second that two turns start in, so a note there finds its own turn again.
+    static func clock(_ seconds: Double, shared: Set<Int> = []) -> String {
+        let total = wholeSecond(seconds)
         let hours = total / 3600, minutes = (total % 3600) / 60, rest = total % 60
-        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
+        let clock = hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
+        guard shared.contains(total) else { return clock }
+        return clock + String(format: ".%03d", Int(min(999, ((max(0, seconds) - Double(total)) * 1000).rounded())))
+    }
+
+    private static func wholeSecond(_ seconds: Double) -> Int {
+        Int(exactly: max(0, seconds).rounded(.towardZero)) ?? 0
+    }
+
+    private static func sharedSeconds(_ segments: [TranscriptSegment]) -> Set<Int> {
+        let written = segments.filter { !oneLine($0.text).isEmpty }.map { (wholeSecond($0.start), 1) }
+        return Set(Dictionary(written, uniquingKeysWith: +).filter { $0.value > 1 }.keys)
     }
 
     // MARK: - Reading
