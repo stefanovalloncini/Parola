@@ -395,7 +395,7 @@ struct HotkeyMonitorTests {
     }
 
     @Test("a lone key reads as a clean down and an up, and anything beside it as other input")
-    func loneModifierReader() {
+    func loneModifierReader() throws {
         let command = NSEvent.ModifierFlags.command.rawValue
         let option = NSEvent.ModifierFlags.option.rawValue
         let shift = NSEvent.ModifierFlags.shift.rawValue
@@ -422,6 +422,17 @@ struct HotkeyMonitorTests {
         #expect(function.input(type: .flagsChanged, keyCode: 63, rawFlags: NSEvent.ModifierFlags.function.rawValue) == .cleanKeyDown)
         #expect(function.input(type: .flagsChanged, keyCode: 63, rawFlags: 0) == .keyUp)
         #expect(function.input(type: .flagsChanged, keyCode: 63, rawFlags: NSEvent.ModifierFlags([.function, .command]).rawValue) == .otherInput)
+
+        func system(subtype: Int16, state: Int) throws -> LoneModifierPress.Input? {
+            let event = try #require(NSEvent.otherEvent(
+                with: .systemDefined, location: .zero, modifierFlags: .function, timestamp: 0, windowNumber: 0, context: nil,
+                subtype: subtype, data1: 16 << 16 | state << 8, data2: -1
+            ))
+            return NSEventLoneModifierSource.read(event, for: .function, allowsShift: false)
+        }
+        #expect(try system(subtype: 8, state: 0x0A) == .otherInput, "a media key")
+        #expect(try system(subtype: 8, state: 0x0B) == nil, "its release")
+        #expect(try system(subtype: 7, state: 0x0A) == nil, "a click")
 
         #expect(LoneModifierKey(keyCode: 54, modifiers: []) == .rightCommand)
         #expect(LoneModifierKey(keyCode: 54, modifiers: .command) == nil)
