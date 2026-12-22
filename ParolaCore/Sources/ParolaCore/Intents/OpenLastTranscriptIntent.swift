@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 
-enum ParolaIntentError: LocalizedError, Equatable {
+enum ParolaIntentError: LocalizedError, CustomLocalizedStringResourceConvertible, Equatable {
     case noTranscripts
     case unavailable
     case transcriptNotFound
@@ -10,6 +10,10 @@ enum ParolaIntentError: LocalizedError, Equatable {
     case noLines(title: String)
 
     var errorDescription: String? {
+        String(localized: localizedStringResource)
+    }
+
+    var localizedStringResource: LocalizedStringResource {
         switch self {
         case .noTranscripts:
             return "There's nothing in your library yet."

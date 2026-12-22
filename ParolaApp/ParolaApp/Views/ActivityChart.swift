@@ -30,7 +30,7 @@ struct ActivityChart: View {
                 }
             }
             if let hovered {
-                RuleMark(x: .value("Hovered", hovered.start, unit: unit))
+                RuleMark(x: .value("Date", hovered.start, unit: unit))
                     .foregroundStyle(DS.Palette.divider)
                     .annotation(
                         position: .top,

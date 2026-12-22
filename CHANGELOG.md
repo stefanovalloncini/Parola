@@ -147,6 +147,7 @@
 - Search Everything (⌘K) shows the right keys for its Go to commands, ⌘1 to ⌘7 instead of ⌥⌘1 to ⌥⌘7.
 - The headings in the model lists (Fastest, Highest accuracy and the rest) follow the interface language.
 - About twenty texts that stayed in English follow the interface language too, among them "Video hidden", the tags on the models in Settings ▸ Local Models and the color names in Settings ▸ Customization.
+- Parola's actions in Shortcuts follow the interface language: their names, descriptions, questions and answers, on the Mac and on iPhone and iPad. So does the warning before two people are merged.
 - Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.
 - A line edited while its transcript is being translated no longer gets the translation of its old text.
 - On iPhone and iPad, the introduction asks whether to download a model over a limited connection while the model screen is still showing, and moves on once you answer.
