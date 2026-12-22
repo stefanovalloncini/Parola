@@ -178,7 +178,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         let formatChanged = formatChangeHook()
         let build: @Sendable () throws -> TapParts = {
             let parts = try Self.installTap(
-                processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: timeline,
+                .processes(objects), outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: timeline,
                 onFormatChange: formatChanged
             ) {
                 try Self.makeWriter(outputFormat: output, outputURL: url, sink: sink, tee: tee)
@@ -244,16 +244,24 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             reconnect: { [weak self] cause in await self?.bringBack(cause) }
         )
         self.track = track
-        let queue = DispatchQueue(label: "com.parola.process-tap-watch")
-        stopListening = [
-            ProcessListObserver.observe(kAudioHardwarePropertyDefaultOutputDevice, on: queue) { Task { await track.poke(.changed) } },
-            ProcessListObserver.observe(kAudioHardwarePropertyServiceRestarted, on: queue) { Task { await track.poke(.restarted) } },
-        ]
+        stopListening = Self.listenToOutput { poke in Task { await track.poke(poke) } }
         await track.start(builtOn: signature())
     }
 
+    static func listenToOutput(_ poke: @escaping @Sendable (TrackReconnect.Poke) -> Void) -> [@Sendable () -> Void] {
+        let queue = DispatchQueue(label: "com.parola.process-tap-watch")
+        return [
+            ProcessListObserver.observe(kAudioHardwarePropertyDefaultOutputDevice, on: queue) { poke(.changed) },
+            ProcessListObserver.observe(kAudioHardwarePropertyServiceRestarted, on: queue) { poke(.restarted) },
+        ]
+    }
+
     private func signature() -> TrackSignature? {
-        guard tapID != kAudioObjectUnknown, let format = try? Self.tapFormat(of: tapID) else { return nil }
+        Self.signature(of: tapID)
+    }
+
+    static func signature(of tapID: AudioObjectID) -> TrackSignature? {
+        guard tapID != kAudioObjectUnknown, let format = try? tapFormat(of: tapID) else { return nil }
         return TrackSignature(device: AudioDevices.defaultOutputDeviceID(), sampleRate: format.mSampleRate, channels: format.mChannelsPerFrame)
     }
 
@@ -280,7 +288,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     }
 
     // Unchecked Sendable: the parts move once from the setup thread to this actor, which alone touches the description; only the IO queue touches the handler.
-    private struct TapParts: @unchecked Sendable {
+    struct TapParts: @unchecked Sendable {
         var tapID: AudioObjectID
         var description: CATapDescription
         var aggregateID: AudioObjectID
@@ -289,7 +297,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         var handler: TapHandler
     }
 
-    private static func offCooperativePool<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+    static func offCooperativePool<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 continuation.resume(with: Result { try work() })
@@ -297,7 +305,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         }
     }
 
-    private static func makeWriter(
+    static func makeWriter(
         outputFormat: AVAudioFormat, outputURL: URL?, sink: (@Sendable ([Float]) -> Void)?, tee: CaptureTee
     ) throws -> CaptureFileWriter {
         if let sink { return .forwarding(to: sink) }
@@ -311,26 +319,28 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     }
 
     /// Builds the tap, its aggregate device and the IO proc, stopped; `writer` is asked once the tap's format is known.
-    private static func installTap(
-        processObjects: [AudioObjectID],
+    /// `onFormatChange` comes from the first buffer in a new format, `onFormatRead` from the listener, buffers or not.
+    static func installTap(
+        _ scope: TapScope,
         outputFormat: AVAudioFormat,
         queue: DispatchQueue,
         levelMeter: LevelMeter,
         pulse: TapPulse,
-        timeline: TapTimeline,
+        timeline: TapTimeline? = nil,
+        hostTimeline: HostTimeline? = nil,
         onFormatChange: @escaping @Sendable () -> Void,
+        onFormatRead: @escaping @Sendable () -> Void = {},
         writer makeWriter: () throws -> CaptureFileWriter
     ) throws -> TapParts {
-        let description = CATapDescription(stereoMixdownOfProcesses: processObjects)
-        description.isPrivate = true
+        let description = scope.makeDescription()
         var tap = AudioObjectID(kAudioObjectUnknown)
         guard createProcessTap(description, into: &tap) == noErr else {
             ParolaLog.error(
                 .audioCapture,
                 "could not create the audio process tap",
-                [.count: .int(processObjects.count)]
+                [.count: .int(description.processes.count)]
             )
-            throw ParolaError.captureUnavailable(FixedFailureText.appAudioDidNotStart)
+            throw ParolaError.captureUnavailable(scope.failureText)
         }
 
         let aggregate: [String: Any] = [
@@ -345,7 +355,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         var aggregateID = AudioObjectID(kAudioObjectUnknown)
         guard AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &aggregateID) == noErr else {
             AudioHardwareDestroyProcessTap(tap)
-            throw ParolaError.captureUnavailable(FixedFailureText.appAudioDidNotStart)
+            throw ParolaError.captureUnavailable(scope.failureText)
         }
 
         func cleanUp() {
@@ -354,14 +364,14 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         }
         func fail() -> ParolaError {
             cleanUp()
-            return ParolaError.captureUnavailable(FixedFailureText.appAudioDidNotStart)
+            return ParolaError.captureUnavailable(scope.failureText)
         }
 
         guard var asbd = try? tapFormat(of: tap), let srcFormat = AVAudioFormat(streamDescription: &asbd) else {
             throw fail()
         }
         ParolaLog.notice(
-            .audioCapture, "the app audio tap is open, system audio permission \(SystemAudioRecordingPermission.read())",
+            .audioCapture, "the \(scope) tap is open, system audio permission \(SystemAudioRecordingPermission.read())",
             [.count: .int(Int(srcFormat.channelCount)), .format: .int(Int(srcFormat.sampleRate))]
         )
         guard let converter = CaptureConverter.make(from: srcFormat, to: outputFormat) else {
@@ -385,17 +395,18 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             onFormatChange: onFormatChange,
             onLevel: { levelMeter.record($0) },
             pulse: pulse,
-            timeline: timeline
+            timeline: timeline,
+            hostTimeline: hostTimeline
         )
 
         var procID: AudioDeviceIOProcID?
-        let status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, queue) { _, inInputData, _, _, _ in
-            handler.process(bufferList: inInputData)
+        let status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, queue) { _, inInputData, inInputTime, _, _ in
+            handler.process(bufferList: inInputData, at: HostTimeline.hostTime(of: inInputTime))
         }
         guard status == noErr, let procID else {
             throw fail()
         }
-        let listener = listenForFormat(of: tap, into: reported)
+        let listener = listenForFormat(of: tap, into: reported, onRead: onFormatRead)
         return TapParts(
             tapID: tap, description: description, aggregateID: aggregateID, ioProcID: procID, formatListener: listener, handler: handler
         )
@@ -408,20 +419,22 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     static func formatListener(
         read: @escaping @Sendable () -> AudioStreamBasicDescription?,
         into reported: OSAllocatedUnfairLock<AudioStreamBasicDescription>,
+        onRead: @escaping @Sendable () -> Void = {},
         worker: DispatchQueue = DispatchQueue(label: "com.parola.process-tap-format-read", qos: .userInitiated)
     ) -> AudioObjectPropertyListenerBlock {
         { _, _ in
             worker.async {
                 guard let format = read() else { return }
                 reported.withLock { $0 = format }
+                onRead()
             }
         }
     }
 
     private static func listenForFormat(
-        of tap: AudioObjectID, into reported: OSAllocatedUnfairLock<AudioStreamBasicDescription>
+        of tap: AudioObjectID, into reported: OSAllocatedUnfairLock<AudioStreamBasicDescription>, onRead: @escaping @Sendable () -> Void
     ) -> AudioObjectPropertyListenerBlock? {
-        let listener = formatListener(read: { try? tapFormat(of: tap) }, into: reported)
+        let listener = formatListener(read: { try? tapFormat(of: tap) }, into: reported, onRead: onRead)
         var address = formatAddress
         let status = AudioObjectAddPropertyListenerBlock(tap, &address, formatQueue, listener)
         guard status == noErr else {
@@ -443,7 +456,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         )
     }
 
-    private static func startDevice(_ parts: TapParts) -> Bool {
+    static func startDevice(_ parts: TapParts) -> Bool {
         guard AudioDeviceStart(parts.aggregateID, parts.ioProcID) == noErr else {
             ParolaLog.error(.audioCapture, "tap aggregate device failed to start")
             return false
@@ -464,7 +477,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         return AudioHardwareCreateProcessTap(description, &tap)
     }
 
-    private static func tapFormat(of tap: AudioObjectID) throws -> AudioStreamBasicDescription {
+    static func tapFormat(of tap: AudioObjectID) throws -> AudioStreamBasicDescription {
         var address = formatAddress
         var asbd = AudioStreamBasicDescription()
         var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
@@ -486,7 +499,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         guard status == noErr else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
     }
 
-    private static func tearDown(_ parts: TapParts) {
+    static func tearDown(_ parts: TapParts) {
         stopListening(parts.formatListener, to: parts.tapID)
         AudioDeviceStop(parts.aggregateID, parts.ioProcID)
         AudioDeviceDestroyIOProcID(parts.aggregateID, parts.ioProcID)
@@ -588,7 +601,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         do {
             parts = try await Self.offCooperativePool {
                 try Self.installTap(
-                    processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: timeline,
+                    .processes(objects), outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: timeline,
                     onFormatChange: formatChanged
                 ) { writer }
             }
@@ -628,7 +641,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         do {
             parts = try await Self.offCooperativePool {
                 try Self.installTap(
-                    processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: timeline,
+                    .processes(objects), outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: timeline,
                     onFormatChange: formatChanged
                 ) { writer }
             }
@@ -817,6 +830,7 @@ final class TapHandler: @unchecked Sendable {
     private let pulse: TapPulse?
     private let timeline: TapTimeline?
     private let timelineID: Int
+    private let hostTimeline: HostTimeline?
 
     var failure: String? { writer.failure }
 
@@ -829,7 +843,8 @@ final class TapHandler: @unchecked Sendable {
         onFormatChange: @escaping @Sendable () -> Void,
         onLevel: @escaping @Sendable (Float) -> Void,
         pulse: TapPulse? = nil,
-        timeline: TapTimeline? = nil
+        timeline: TapTimeline? = nil,
+        hostTimeline: HostTimeline? = nil
     ) {
         self.converter = converter
         self.writer = writer
@@ -841,6 +856,7 @@ final class TapHandler: @unchecked Sendable {
         self.pulse = pulse
         self.timeline = timeline
         timelineID = timeline?.newWriter() ?? 0
+        self.hostTimeline = hostTimeline
         sourceFormats = SourceFormatCache(seeded: srcFormat, madeFrom: currentFormat())
     }
 
@@ -848,7 +864,8 @@ final class TapHandler: @unchecked Sendable {
         writer.setPaused(paused)
     }
 
-    func process(bufferList: UnsafePointer<AudioBufferList>) {
+    /// `hostTime` stamps the buffer's first frame, which only a host timeline reads.
+    func process(bufferList: UnsafePointer<AudioBufferList>, at hostTime: UInt64? = nil) {
         pulse?.beat()
         let arrival = timeline?.now()
         guard followFormat(), !writer.isPaused, let copy = ProcessTapSampleCopy.copy(
@@ -870,8 +887,21 @@ final class TapHandler: @unchecked Sendable {
                 writer.writeSilence(gap, format: outputFormat)
             }
         }
+        if let hostTimeline {
+            let now = AudioGetCurrentHostTime()
+            let length = AudioConvertNanosToHostTime(UInt64(Double(copy.frameLength) / copy.format.sampleRate * 1e9))
+            let start = min(hostTime ?? now - length, now)
+            if let gap = hostTimeline.gap(from: start, to: start + length) { writer.writeSilence(gap, format: outputFormat) }
+        }
         writer.write(outBuffer)
         onLevel(AudioLevel.loudestChannel(of: copy))
+    }
+
+    /// Writes a stretch with no buffers as silence while it lasts, up to `hostTime`; runs on the IO queue, as `process` does.
+    func writeQuiet(upTo hostTime: UInt64) {
+        guard !writer.isPaused, let gap = hostTimeline?.quiet(upTo: hostTime) else { return }
+        writer.writeSilence(gap, format: outputFormat)
+        onLevel(0)
     }
 
     /// A tap whose format moved, as it does when the output device changes, converts from the new one at once; false drops the buffer while that format can't be converted.

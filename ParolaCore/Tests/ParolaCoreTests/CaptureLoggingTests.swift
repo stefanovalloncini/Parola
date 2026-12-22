@@ -162,9 +162,9 @@ struct CaptureLoggingTests {
     func processTapSites() throws {
         let source = try audioSource("ProcessTapAudioSource")
         expectCalls([
-            #"ParolaLog.error( .audioCapture, "could not create the audio process tap", [.count: .int(processObjects.count)] )"#,
+            #"ParolaLog.error( .audioCapture, "could not create the audio process tap", [.count: .int(description.processes.count)] )"#,
             #"ParolaLog.notice(.audioCapture, "could not create the audio process tap with process restore on, trying without it")"#,
-            #"ParolaLog.notice( .audioCapture, "the app audio tap is open, system audio permission \(SystemAudioRecordingPermission.read())", [.count: .int(Int(srcFormat.channelCount)), .format: .int(Int(srcFormat.sampleRate))] )"#,
+            #"ParolaLog.notice( .audioCapture, "the \(scope) tap is open, system audio permission \(SystemAudioRecordingPermission.read())", [.count: .int(Int(srcFormat.channelCount)), .format: .int(Int(srcFormat.sampleRate))] )"#,
             #"ParolaLog.error(.audioCapture, "tap aggregate device failed to start")"#,
             #"ParolaLog.error(.audioRecording, "app audio take cut short by a write failure")"#,
             #"ParolaLog.notice(.audioCapture, "app audio tap not retargeted, it is not running")"#,
@@ -182,6 +182,21 @@ struct CaptureLoggingTests {
             #"ParolaLog.notice(.audioCapture, "app audio tap started on the app's first audio process", [.count: .int(objects.count)])"#,
         ], in: source)
         #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 18)
+    }
+
+    @Test("the whole-Mac tap logs its start, each rebuild, a stop that took too long, a cut-short take and its end")
+    func wholeMacTapSites() throws {
+        let source = try audioSource("WholeMacTapSource")
+        expectCalls([
+            #"ParolaLog.notice(.audioCapture, "the system audio tap leaves out Parola's own audio processes", [.count: .int(own.count)])"#,
+            #"ParolaLog.notice(.audioCapture, "the system audio tap is running", [.elapsed: .duration(waited)])"#,
+            #"ParolaLog.error(.audioCapture, "could not rebuild the system audio tap", [.stage: .safe(cause), .error: .error(error)])"#,
+            #"ParolaLog.notice(.audioCapture, "the system audio tap was built again", [.stage: .safe(cause)])"#,
+            #"ParolaLog.error(.audioCapture, "the system audio tap did not stop in time; going on without it")"#,
+            #"ParolaLog.error(.audioCapture, "the system audio tap stopped and could not be brought back")"#,
+            #"ParolaLog.error(.audioRecording, "system audio take cut short by a write failure")"#,
+        ], in: source)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 7)
     }
 
     // The pinned counts are also what rules out a per-buffer record appearing later.
@@ -204,7 +219,7 @@ struct CaptureLoggingTests {
     func neverLogsLocalizedDescriptions() throws {
         let files = [
             "CaptureFileWriter", "MicAudioSource", "SystemAudioSource",
-            "ProcessTapAudioSource", "RecordingScratch",
+            "ProcessTapAudioSource", "WholeMacTapSource", "RecordingScratch",
         ]
         for name in files {
             let source = try audioSource(name)

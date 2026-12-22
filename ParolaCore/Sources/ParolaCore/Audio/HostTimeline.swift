@@ -1,0 +1,90 @@
+#if os(macOS)
+import CoreAudio
+import Foundation
+import os
+
+/// The host time a whole-Mac tap's file has reached. A tap sends no buffers while nothing plays or while it is built again,
+/// and that stretch goes into the file as silence, so the file keeps the take's own time.
+final class HostTimeline: Sendable {
+    /// Buffers closer together than this are jitter, not a gap.
+    static let threshold: Duration = .milliseconds(100)
+
+    private enum Position {
+        case notStarted
+        case counting(from: UInt64)
+        /// A pause is a cut in the take; what was missed before it is still owed.
+        case paused(owed: UInt64)
+    }
+
+    private struct State {
+        var position = Position.notStarted
+        /// The file ends in silence rather than in a buffer, so what comes before the next buffer is a gap however short.
+        var endsInQuiet = true
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func begin(at hostTime: UInt64) {
+        state.withLock { $0 = State(position: .counting(from: hostTime)) }
+    }
+
+    func setPaused(_ paused: Bool, at hostTime: UInt64) {
+        state.withLock { state in
+            switch state.position {
+            case .counting(let reached) where paused:
+                state.position = .paused(owed: hostTime > reached ? hostTime - reached : 0)
+            case .paused(let owed) where !paused:
+                state.position = .counting(from: hostTime - min(owed, hostTime))
+            case .notStarted, .counting, .paused:
+                break
+            }
+        }
+    }
+
+    /// The silence owed before a buffer that runs from `start` to `end`; the file then reaches `end`.
+    func gap(from start: UInt64, to end: UInt64) -> Duration? {
+        state.withLock { state in
+            guard case .counting(let reached) = state.position else { return nil }
+            defer {
+                state.position = .counting(from: max(reached, end))
+                state.endsInQuiet = false
+            }
+            return Self.silence(from: reached, to: start, counted: state.endsInQuiet)
+        }
+    }
+
+    /// The silence owed up to `hostTime` while no buffer comes; the file then reaches it.
+    func quiet(upTo hostTime: UInt64) -> Duration? {
+        state.withLock { state in
+            guard case .counting(let reached) = state.position,
+                  let silence = Self.silence(from: reached, to: hostTime, counted: false) else { return nil }
+            state.position = .counting(from: hostTime)
+            state.endsInQuiet = true
+            return silence
+        }
+    }
+
+    /// The silence owed when the take ends at `hostTime`; counting stops.
+    func close(at hostTime: UInt64) -> Duration? {
+        state.withLock { state in
+            defer { state.position = .notStarted }
+            switch state.position {
+            case .notStarted: return nil
+            case .counting(let reached): return Self.silence(from: reached, to: hostTime, counted: state.endsInQuiet)
+            case .paused(let owed): return Self.silence(from: 0, to: owed, counted: state.endsInQuiet)
+            }
+        }
+    }
+
+    private static func silence(from: UInt64, to: UInt64, counted: Bool) -> Duration? {
+        guard to > from else { return nil }
+        let gap = Duration.nanoseconds(Int64(AudioConvertHostTimeToNanos(to - from)))
+        return counted || gap >= threshold ? gap : nil
+    }
+
+    static func hostTime(of stamp: UnsafePointer<AudioTimeStamp>) -> UInt64? {
+        let time = stamp.pointee
+        return time.mFlags.contains(.hostTimeValid) && time.mHostTime != 0 ? time.mHostTime : nil
+    }
+}
+#endif

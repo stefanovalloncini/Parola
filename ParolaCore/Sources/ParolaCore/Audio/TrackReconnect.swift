@@ -48,11 +48,25 @@ actor TrackReconnect {
         }
     }
 
+    /// Why a track sent no buffer for the whole stall wait, from a source that can tell.
+    enum Quiet: Sendable {
+        /// Nothing plays, so there is nothing to send.
+        case nothingPlays
+        /// Something plays and none of it arrives.
+        case stalled
+        /// The last start or rebuild failed.
+        case broken
+    }
+
     private let watch: Watch
     private let pulse: TapPulse
     private let current: @Sendable () async -> TrackSignature?
     /// The source's own restart; the signature the track is built on afterwards, nil when it did not come back.
     private let reconnect: @Sendable (Cause) async -> TrackSignature?
+    /// Asked once the stall wait has passed; without it, as for one app's tap, no buffer always means a stall.
+    private let whyQuiet: (@Sendable () async -> Quiet)?
+    /// Told when `attempts` reconnects failed outright, by a source that ends its capture then.
+    private let gaveUp: (@Sendable () async -> Void)?
     private var builtOn: TrackSignature?
     private var lastBeats = 0
     private var quietTicks = 0
@@ -68,12 +82,15 @@ actor TrackReconnect {
 
     init(
         watch: Watch, pulse: TapPulse, current: @escaping @Sendable () async -> TrackSignature?,
+        whyQuiet: (@Sendable () async -> Quiet)? = nil, gaveUp: (@Sendable () async -> Void)? = nil,
         reconnect: @escaping @Sendable (Cause) async -> TrackSignature?
     ) {
         self.watch = watch
         self.pulse = pulse
         self.current = current
         self.reconnect = reconnect
+        self.whyQuiet = whyQuiet
+        self.gaveUp = gaveUp
     }
 
     func start(builtOn signature: TrackSignature?) {
@@ -165,11 +182,28 @@ actor TrackReconnect {
         quietTicks += 1
         guard quietTicks >= watch.stallTicks(after: stalls) else { return true }
         quietTicks = 0
+        if let whyQuiet, await !needsReconnect(whyQuiet) { return !stopped }
         guard fruitless < watch.attempts else { return true }
         stalls += 1
         ParolaLog.notice(.audioCapture, "a track stopped sending buffers", [.attempt: .int(stalls)])
         await bringBack(.stalled)
         return true
+    }
+
+    private func needsReconnect(_ whyQuiet: @Sendable () async -> Quiet) async -> Bool {
+        let why = await whyQuiet()
+        guard !stopped, !reconnecting, settling == nil, pulse.beats == lastBeats else { return false }
+        switch why {
+        case .nothingPlays:
+            fruitless = 0
+            stalls = 0
+            return false
+        case .broken where fruitless >= watch.attempts:
+            if let gaveUp { await gaveUp() }
+            return false
+        case .broken, .stalled:
+            return true
+        }
     }
 
     private func bringBack(_ cause: Cause) async {
@@ -186,6 +220,8 @@ actor TrackReconnect {
             ParolaLog.error(.audioCapture, "a track did not reconnect", [.stage: .safe(cause), .attempt: .int(fruitless)])
             if fruitless >= watch.attempts {
                 ParolaLog.error(.audioCapture, "a track gave up reconnecting until it sends again or its device changes")
+                if let gaveUp { await gaveUp() }
+                guard !stopped else { return }
             }
         }
         quietTicks = 0
