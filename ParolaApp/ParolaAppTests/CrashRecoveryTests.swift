@@ -15,6 +15,17 @@ private struct ImmediateClock: Clock {
     }
 }
 
+/// A capture that meters sound and has no file to hand back at Stop.
+private actor VanishedFileCapture: LiveAudioSource {
+    nonisolated let levelMeter = LevelMeter()
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("parola-mic-gone-\(UUID().uuidString).caf")
+
+    func inFlightURL() async -> URL? { file }
+    func start() async throws { levelMeter.record(0.5) }
+    func prepare() async throws -> URL { throw ParolaError.transcriptionFailed("the file is gone") }
+    func cancel() async {}
+}
+
 private func makeSilentWAV(label: String) throws -> URL {
     let sampleRate = 16_000, channels = 1, bytesPerSample = 2
     let frames = Int(Double(sampleRate) * 0.3)
@@ -658,6 +669,40 @@ extension TranscriberMockSuites {
             let saved = try #require(await landedEntry(relaunched))
             #expect(saved.takeNotes == typed)
             await model.discardTake()
+        }
+
+        @Test("the notes of a take with no audio come back at the next launch when the library couldn't take them")
+        func unsavedNotesComeBack() async throws {
+            let library = makeTempLibraryURL("unsaved-notes")
+            let model = makeRecordingModel("unsaved-notes", library: library)
+            model.settings.useStreaming = false
+            model.takeCaptureOverride = { _ in VanishedFileCapture() }
+            model.beforeLandingSave = { throw CocoaError(.fileWriteOutOfSpace) }
+            model.startRecording(source: .microphone)
+            let recording = await waitUntil { model.recording?.state == .recording && model.activeRecoveryFileURL != nil }
+            #expect(recording)
+            let take = try #require(model.recording?.takeID)
+            model.writeTakeNote(UUID(), text: "Ask Anna about the contract", of: take)
+            let typed = try #require(model.recording?.notes)
+            let file = try #require(model.activeRecoveryFileURL)
+            let checkpointed = await waitUntil(timeoutMs: 30_000) {
+                (try? JSONDecoder().decode(RecoveryCheckpoint.self, from: Data(contentsOf: file)))?.notes == typed
+            }
+            #expect(checkpointed)
+
+            model.stopRecordingAndTranscribe()
+            let failed = await waitUntil {
+                guard case .failed = model.recording?.state else { return false }
+                return !model.hasPendingTakeWork
+            }
+            #expect(failed)
+            model.dismissTakeFailure()
+            await model.pendingRecoveryWrite?.value
+
+            model.recoveryOwner = nil
+            let relaunched = makeRecordingModel("unsaved-notes", library: library)
+            let saved = try #require(await landedEntry(relaunched))
+            #expect(saved.takeNotes == typed)
         }
 
         @Test("a crash mid-transcription brings the take back under the title typed for it, with its markers and their labels", arguments: [false, true])

@@ -5193,11 +5193,10 @@ final class AppModel {
                 if let heard {
                     await landLetGoInterruptedTake(letGo, audio: heard)
                 } else {
+                    let recovery = letGo.take.recovery
+                    if let recovery { recoveryHeldByTake.remove(recovery) }
                     keepNotesAlone(of: letGo)
-                    if let recovery = letGo.take.recovery {
-                        recoveryHeldByTake.remove(recovery)
-                        endRecovery(recovery)
-                    }
+                    if let recovery { endRecovery(recovery) }
                     if let captured { releaseTakeFile(captured) }
                 }
                 return
@@ -5340,6 +5339,7 @@ final class AppModel {
             session.fail(reason)
             session.recovery = recovery
         }
+        if let recovery, !given.notes.isEmpty { changeRecoveryCheckpoint(recovery) { $0.notes = given.notes } }
         teardownStreaming(take)
         let audioURL = await session?.recordingAudioURL()
         var message = reason
@@ -5368,8 +5368,9 @@ final class AppModel {
             message += " " + String(localized: "The recording up to this point was saved to your library.")
         } else if let recovery {
             recoveryHeldByTake.remove(recovery)
-            endRecovery(recovery)
         }
+        // Ended once the notes' own save, if there are any, holds it.
+        defer { if !savedPartial, let recovery { endRecovery(recovery) } }
         // A take started while this one was being kept has the Stage now; this one is in the library.
         guard activeTake == nil else {
             if !savedPartial, let take { keepNotesAlone(of: FinishingAlone(take: take, annotations: given)) }
@@ -5430,12 +5431,10 @@ final class AppModel {
                     annotations: given
                 )
             } else {
-                if let recovery {
-                    recoveryHeldByTake.remove(recovery)
-                    endRecovery(recovery)
-                }
+                if let recovery { recoveryHeldByTake.remove(recovery) }
                 if recording?.takeID == take.id { reportTakeFailure(Self.nothingRecordedMessage(), take: take.id) }
                 keepNotesAlone(of: letGo)
+                if let recovery { endRecovery(recovery) }
             }
             return
         }
@@ -5619,16 +5618,12 @@ final class AppModel {
                 mute.release()
                 liveCompanionAudioURL = nil
                 clearTakeReadouts(of: take?.id)
-                // Read before the checkpoint goes: once a newer take has the session, it alone has what was typed after Stop.
-                let given = withNewestNotes(given, of: take?.id, recovery: recovery)
-                if let recovery {
-                    recoveryHeldByTake.remove(recovery)
-                    endRecovery(recovery)
-                }
+                if let recovery { recoveryHeldByTake.remove(recovery) }
                 liveRecordingAudioURL = nil
                 let message = Self.transcriptionFailureMessage(for: error)
                 reportTakeFailure(message, take: take?.id)
                 if let take { keepNotesAlone(of: FinishingAlone(take: take, annotations: given)) }
+                if let recovery { endRecovery(recovery) }
                 resolveRecordingOutcome(.failure(IntentActionError.failed(message)), take: take?.id)
             }
         }
@@ -5800,14 +5795,12 @@ final class AppModel {
 
     /// A take that came up but never heard a buffer, and whose file holds nothing, ends as if stopped before capture.
     private func endUnheardTake(_ file: URL, recovery: Int?, take: Int?) {
-        if let recovery {
-            recoveryHeldByTake.remove(recovery)
-            endRecovery(recovery)
-        }
+        if let recovery { recoveryHeldByTake.remove(recovery) }
         liveRecordingAudioURL = nil
         releaseTakeFile(file)
         let message = Self.nothingRecordedMessage()
         reportTakeFailure(message, take: take)
+        if let recovery { endRecovery(recovery) }
         resolveRecordingOutcome(.failure(IntentActionError.failed(message)), take: take)
     }
 
@@ -6367,11 +6360,14 @@ final class AppModel {
         return given
     }
 
-    /// A take that ends with nothing to save still keeps what was written about it, in an entry of its own; false when there is nothing to keep, or a save has it.
+    /// A take that ends with nothing to save still keeps what was written about it, in an entry of its own; false when there is nothing to keep, or a save has it. That save holds the take's checkpoint until it lands, so end the checkpoint after this, never before.
     @discardableResult
     private func keepNotesAlone(of takeID: Int?) -> Bool {
         guard let takeID, let session = recording, session.takeID == takeID, session.save == nil else { return false }
-        return keepNotesAlone(annotations(of: takeID), source: session.source.entrySource, category: session.category, take: takeID)
+        let recovery = session.recovery ?? activeTake.flatMap { $0.id == takeID ? $0.recovery : nil }
+        return keepNotesAlone(
+            annotations(of: takeID), source: session.source.entrySource, category: session.category, recovery: recovery, take: takeID
+        )
     }
 
     /// For a take let go while it finished, whose session a newer take may hold by now.
@@ -6381,16 +6377,20 @@ final class AppModel {
             return
         }
         let given = withNewestNotes(letGo.annotations, of: letGo.take.id, recovery: letGo.take.recovery)
-        keepNotesAlone(given, source: letGo.take.source.entrySource, category: letGo.take.category, take: letGo.take.id)
+        keepNotesAlone(
+            given, source: letGo.take.source.entrySource, category: letGo.take.category, recovery: letGo.take.recovery, take: letGo.take.id
+        )
     }
 
     @discardableResult
-    private func keepNotesAlone(_ given: TakeAnnotations, source: EntrySource, category: EntryCategory, take: Int) -> Bool {
+    private func keepNotesAlone(
+        _ given: TakeAnnotations, source: EntrySource, category: EntryCategory, recovery: Int?, take: Int
+    ) -> Bool {
         guard !given.notes.isEmpty else { return false }
         saveTake(
             Transcript(segments: [], language: currentOptions.language ?? "auto", modelName: ""), audio: nil,
             title: given.title(for: category), source: source, category: category, landingAs: .salvagedTake,
-            recovery: nil, take: take, annotations: given
+            recovery: recovery, take: take, annotations: given
         )
         return true
     }
@@ -6682,6 +6682,7 @@ final class AppModel {
         var heardNothing = false
         if unheard, !cutShort, let url = prepared { heardNothing = await Self.holdsNoAudio(url) }
         if heardNothing {
+            if let recovery { recoveryHeldByTake.remove(recovery) }
             keepNotesAlone(of: take?.id)
             endSession(of: take?.id)
         } else {
@@ -6696,10 +6697,7 @@ final class AppModel {
         }
         guard !heardNothing else {
             releaseStoppedMicTrack(micFile)
-            if let recovery {
-                recoveryHeldByTake.remove(recovery)
-                endRecovery(recovery)
-            }
+            if let recovery { endRecovery(recovery) }
             releaseTakeFile(prepared)
             return
         }
