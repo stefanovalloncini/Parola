@@ -49,6 +49,9 @@ final class TranscriptionCoordinator {
     @ObservationIgnored private var captureRestart: Task<Void, Never>?
     @ObservationIgnored private var captureRestartToken = UUID()
     @ObservationIgnored private var captureRestartAgain = false
+    /// How long a refused microphone gets before the next try: headphones take a moment to come or go.
+    @ObservationIgnored var captureRestartWait = Duration.milliseconds(500)
+    private static let captureRestartAttempts = 5
     @ObservationIgnored private var pauseEpoch = 0
     @ObservationIgnored private var checkpointTask: Task<Void, Never>?
     @ObservationIgnored private var takeCheckpoint: TakeCheckpoint?
@@ -879,13 +882,14 @@ final class TranscriptionCoordinator {
         }
     }
 
-    /// One restart at a time; a change that lands mid-restart runs another when it ends. A failure ends the take, with its audio, unless an interruption or a newer restart has taken over.
+    /// One restart at a time; a change that lands mid-restart runs another when it ends. A microphone that refuses every try pauses the take, unless an interruption or a newer restart has taken over.
     private func runCaptureRestart(_ restart: @escaping (any StreamingTranscriber) async throws -> Void) {
         let token = UUID()
         captureRestartToken = token
         captureRestartAgain = false
         let generation = recordingGeneration
         captureRestart = Task {
+            var refusals = 0
             repeat {
                 captureRestartAgain = false
                 guard let session = streamingSession, generation == recordingGeneration else { break }
@@ -895,12 +899,26 @@ final class TranscriptionCoordinator {
                     guard !Task.isCancelled, !captureNeedsRestart, token == captureRestartToken,
                           generation == recordingGeneration else { break }
                     ParolaLog.error(.audioCapture, "capture did not come back", [.error: .error(error)])
-                    stopRecording()
-                    break
+                    refusals += 1
+                    guard refusals < Self.captureRestartAttempts else {
+                        pauseWithoutMicrophone()
+                        break
+                    }
+                    try? await Task.sleep(for: captureRestartWait)
+                    captureRestartAgain = true
                 }
             } while captureRestartAgain && !Task.isCancelled && token == captureRestartToken
             if token == captureRestartToken { captureRestart = nil }
         }
+    }
+
+    /// The take waits for a tap on play, which tries the microphone again; iOS suspends the app meanwhile, so it says so first.
+    private func pauseWithoutMicrophone() {
+        let note = String(localized: "Couldn’t turn the microphone back on. Tap play to try again.")
+        captureNeedsRestart = true
+        interruptionNote = note
+        if isPaused { publishActivity() } else { setPaused(true) }
+        postTakeNotice?(note)
     }
 
     var isRecordingSessionActive: Bool { streamingSession != nil }

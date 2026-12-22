@@ -16,6 +16,7 @@ private final class SpySession: StreamingTranscriber {
 
     let calls = OSAllocatedUnfairLock(initialState: Calls())
     private let holdsRestart = OSAllocatedUnfairLock(initialState: false)
+    let refusedRestarts = OSAllocatedUnfairLock(initialState: 0)
     private let held = OSAllocatedUnfairLock<[CheckedContinuation<Void, Never>]>(initialState: [])
 
     func start(
@@ -30,6 +31,11 @@ private final class SpySession: StreamingTranscriber {
     func setPaused(_ paused: Bool) async { calls.withLock { $0.pauses.append(paused) } }
     func restartCapture() async throws {
         calls.withLock { $0.restarts += 1 }
+        let refuses = refusedRestarts.withLock { left -> Bool in
+            defer { left = max(0, left - 1) }
+            return left > 0
+        }
+        if refuses { throw CocoaError(.featureUnsupported) }
         guard holdsRestart.withLock({ $0 }) else { return }
         await withCheckedContinuation { continuation in held.withLock { $0.append(continuation) } }
     }
@@ -198,6 +204,35 @@ struct RecordingInterruptionTests {
         #expect(rig.session.calls.withLock { $0.starts } == 1)
         #expect(!rig.coordinator.isPaused)
         #expect(rig.coordinator.isRecordingSessionActive)
+    }
+
+    @Test("A microphone that refuses twice after a route change is tried again, and one that keeps refusing pauses the take", .timeLimit(.minutes(1)))
+    func refusedRestarts() async throws {
+        let rig = try makeRig()
+        rig.coordinator.captureRestartWait = .zero
+        var notices: [String] = []
+        rig.coordinator.postTakeNotice = { notices.append($0) }
+        try await pollUntil { rig.session.calls.withLock { $0.starts } == 1 }
+
+        rig.session.refusedRestarts.withLock { $0 = 2 }
+        rig.routeChange(.oldDeviceUnavailable)
+        try await pollUntil { rig.session.calls.withLock { $0.restarts } == 3 }
+        await rig.delivered()
+        #expect(!rig.coordinator.isPaused)
+        #expect(notices.isEmpty)
+
+        rig.session.refusedRestarts.withLock { $0 = .max }
+        rig.routeChange(.newDeviceAvailable)
+        try await pollUntil { rig.coordinator.isPaused }
+        #expect(notices.count == 1)
+        #expect(rig.coordinator.interruptionNote == notices.first)
+        #expect(rig.coordinator.isRecordingSessionActive)
+        #expect(rig.session.calls.withLock { $0.stops } == 0)
+
+        rig.session.refusedRestarts.withLock { $0 = 0 }
+        rig.coordinator.setPaused(false)
+        try await pollUntil { rig.session.calls.withLock { $0.pauses } == [true, false] }
+        #expect(rig.coordinator.interruptionNote == nil)
     }
 
     @Test("The Lock Screen activity follows start, pause, resume and stop, and Stop twice saves once", .timeLimit(.minutes(1)))
