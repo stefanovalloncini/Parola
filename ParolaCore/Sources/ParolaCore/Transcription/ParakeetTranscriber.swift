@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreML
 import Foundation
 import os
@@ -175,8 +176,20 @@ actor ParakeetTranscriber: Transcriber {
     static let parallelDecodes = 4
     private static let levelBlockSamples = ParakeetWindows.frameSamples * 500
 
-    /// 16 kHz mono through the converter's default resampler, the samples Parakeet has always been given; FluidAudio 0.18 defaults to a sharper one.
+    /// A file with more than one channel is read from the mono copy a helper engine gets: FluidAudio keeps the first channel alone.
     static func decodedAudio(from url: URL) throws -> DiskBackedAudioSampleSource {
+        guard let channels = (try? AVAudioFile(forReading: url))?.fileFormat.channelCount, channels > 1 else {
+            return try diskBackedSource(from: url)
+        }
+        let folder = try ConvertScratch.make()
+        let mono = folder.appendingPathComponent("mono.caf")
+        defer { ConvertScratch.discard(holding: mono) }
+        _ = try HelperAudio.write(url, to: mono, folder: folder, isCancelled: { Task.isCancelled }, progress: nil)
+        return try diskBackedSource(from: mono)
+    }
+
+    /// 16 kHz mono through the converter's default resampler, the samples Parakeet has always been given; FluidAudio 0.18 defaults to a sharper one.
+    private static func diskBackedSource(from url: URL) throws -> DiskBackedAudioSampleSource {
         try AudioSourceFactory().makeDiskBackedSource(
             from: url, targetSampleRate: ParakeetWindows.sampleRate, resamplerQuality: .fast
         ).source

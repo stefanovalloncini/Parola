@@ -132,9 +132,7 @@ actor CohereTranscriber: Transcriber {
     }
 
     static func decodedAudio(from url: URL) throws -> DiskBackedAudioSampleSource {
-        try AudioSourceFactory().makeDiskBackedSource(
-            from: url, targetSampleRate: CohereWindows.sampleRate, resamplerQuality: .fast
-        ).source
+        try ParakeetTranscriber.decodedAudio(from: url)
     }
 
     private static func samples(of source: some AudioSampleSource, from start: Int, count: Int) throws -> [Float] {

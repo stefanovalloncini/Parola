@@ -49,7 +49,7 @@ enum HelperAudio {
     }
 
     /// Frames written.
-    private static func write(
+    static func write(
         _ url: URL, to output: URL, folder: URL, isCancelled: () -> Bool, progress: (@Sendable (Double) -> Void)?
     ) throws -> AVAudioFramePosition {
         try onDisk { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }

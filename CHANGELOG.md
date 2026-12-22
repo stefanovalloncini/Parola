@@ -129,6 +129,7 @@
 - File transcription and Qwen3.5 4B run in a separate process. Its memory goes back to the Mac when their models unload, and if it crashes, only the jobs it was running fail and can be retried.
 
 ### Fixed
+- Cohere and Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
 - Summary chapters made with Apple Intelligence land at the right times.
 - Naming a speaker as a new person no longer gives the name to a speaker of another transcript, or of a transcript run again, opened while the person was being added.
 - When an online transcription service answers with a redirect to another host or to plain http, Parola no longer sends the audio on there. The file fails with a message naming both addresses.
