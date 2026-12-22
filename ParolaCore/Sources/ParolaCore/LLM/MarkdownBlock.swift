@@ -1,0 +1,409 @@
+import Foundation
+
+/// One block of a Markdown text. `Words` is the source with its inline marks, or whatever a view draws them as.
+public enum MarkdownBlock<Words> {
+    /// One paragraph as typed, with the line breaks in it and the blank lines after it, so paragraphs in a row join back into their source.
+    case text(Words)
+    case heading(level: Int, words: Words)
+    case list([MarkdownListItem<Words>])
+    case quote([MarkdownBlock<Words>])
+    case code(String)
+    case table(MarkdownTable<Words>)
+    case rule
+}
+
+public enum MarkdownMarker: Hashable, Sendable {
+    case bullet
+    case number(Int)
+    case box(checked: Bool)
+}
+
+public struct MarkdownListItem<Words> {
+    public let marker: MarkdownMarker
+    /// 0 for the outermost list.
+    public let level: Int
+    public var words: Words
+
+    public init(marker: MarkdownMarker, level: Int, words: Words) {
+        self.marker = marker
+        self.level = level
+        self.words = words
+    }
+}
+
+public enum MarkdownAlignment: Hashable, Sendable {
+    case leading, center, trailing
+}
+
+/// Every row holds one cell per column; a cell the source left out is empty.
+public struct MarkdownTable<Words> {
+    public let alignments: [MarkdownAlignment]
+    public let header: [Words]
+    public let rows: [[Words]]
+
+    public init(alignments: [MarkdownAlignment], header: [Words], rows: [[Words]]) {
+        self.alignments = alignments
+        self.header = header
+        self.rows = rows
+    }
+}
+
+extension MarkdownBlock: Equatable where Words: Equatable {}
+extension MarkdownBlock: Sendable where Words: Sendable {}
+extension MarkdownListItem: Equatable where Words: Equatable {}
+extension MarkdownListItem: Sendable where Words: Sendable {}
+extension MarkdownTable: Equatable where Words: Equatable {}
+extension MarkdownTable: Sendable where Words: Sendable {}
+
+extension MarkdownBlock {
+    /// The same block with its words changed. `isLast` marks the running words the block ends on, the ones a text still arriving adds to.
+    public func map<Other>(_ change: (_ words: Words, _ isLast: Bool) -> Other) -> MarkdownBlock<Other> {
+        switch self {
+        case .text(let words):
+            return .text(change(words, true))
+        case .heading(let level, let words):
+            return .heading(level: level, words: change(words, true))
+        case .list(let items):
+            return .list(items.enumerated().map { index, item in
+                MarkdownListItem<Other>(marker: item.marker, level: item.level, words: change(item.words, index == items.count - 1))
+            })
+        case .quote(let blocks):
+            return .quote(blocks.enumerated().map { index, block in
+                block.map { change($0, $1 && index == blocks.count - 1) }
+            })
+        case .code(let text):
+            return .code(text)
+        case .table(let table):
+            return .table(MarkdownTable<Other>(
+                alignments: table.alignments,
+                header: table.header.map { change($0, false) },
+                rows: table.rows.map { row in row.map { change($0, false) } }
+            ))
+        case .rule:
+            return .rule
+        }
+    }
+}
+
+public enum Markdown {
+    /// The blocks of a finished text. A line break stays a line break, and words that aren't in a block come back as typed.
+    public static func blocks(in text: String) -> [MarkdownBlock<String>] {
+        var reader = MarkdownReader(text, isArriving: false)
+        return reader.read().map(\.block)
+    }
+
+    /// One block's words with their bold, italic, code and links read, and their white space kept.
+    public static func inline(_ words: String) -> AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: keepingLabels(words), options: options)) ?? AttributedString(words)
+    }
+
+    /// Foundation reads a line like "[00:12]: Intro" as the address of a link and drops it.
+    private static func keepingLabels(_ words: String) -> String {
+        guard words.contains("]:") else { return words }
+        return words.replacing(/^([ \t]*)\[([^\]\n]+)\]:/.anchorsMatchLineEndings()) { "\($0.output.1)\\[\($0.output.2)]:" }
+    }
+}
+
+/// A text still arriving. Blocks that have ended are read once and stay as they are; only the last one is read again with each piece.
+public struct MarkdownStream: Sendable {
+    public private(set) var settled: [MarkdownBlock<String>] = []
+    /// The block still growing; nil until there are words to show.
+    public private(set) var live: MarkdownBlock<String>?
+    private var unsettled = ""
+
+    public init() {}
+
+    public mutating func append(_ piece: String) {
+        unsettled += piece
+        var reader = MarkdownReader(unsettled, isArriving: true)
+        let found = reader.read()
+        live = found.last?.block
+        guard found.count > 1, let last = found.last else { return }
+        settled += found.dropLast().map(\.block)
+        unsettled = String(unsettled[last.start...])
+    }
+}
+
+/// Reads a text line by line. Foundation's own block parser joins lines, turns "Title" over "---" into a heading and has no
+/// notion of a text still arriving, so only the inline marks are left to it.
+private struct MarkdownReader {
+    private let source: String
+    private let lines: [Substring]
+    private let end: String.Index
+    private let isArriving: Bool
+    private var index = 0
+
+    init(_ source: String, isArriving: Bool) {
+        self.source = source
+        self.isArriving = isArriving
+        var lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        var end = source.endIndex
+        if isArriving, let last = lines.last, Self.isUndecided(last) {
+            end = last.startIndex
+            lines.removeLast()
+        }
+        self.lines = lines
+        self.end = end
+    }
+
+    mutating func read() -> [(start: String.Index, block: MarkdownBlock<String>)] {
+        var found: [(start: String.Index, block: MarkdownBlock<String>)] = []
+        while index < lines.count {
+            guard !Self.isBlank(lines[index]) else {
+                index += 1
+                continue
+            }
+            let start = lines[index].startIndex
+            found.append((start, readBlock()))
+        }
+        return found
+    }
+
+    private mutating func readBlock() -> MarkdownBlock<String> {
+        let line = lines[index]
+        if let fence = Self.fence(line) { return readCode(fence) }
+        if let heading = Self.heading(line) {
+            index += 1
+            return .heading(level: heading.level, words: heading.words)
+        }
+        if Self.isRule(line) {
+            index += 1
+            return .rule
+        }
+        if Self.item(line) != nil { return readList() }
+        if Self.quoted(line) != nil { return readQuote() }
+        if startsTable(at: index) { return readTable() }
+        return readText()
+    }
+
+    private func startsBlock(at index: Int) -> Bool {
+        let line = lines[index]
+        return Self.fence(line) != nil || Self.heading(line) != nil || Self.isRule(line)
+            || Self.item(line) != nil || Self.quoted(line) != nil || startsTable(at: index)
+    }
+
+    /// The last line of a text still arriving when it holds only marks and digits, which the next words may turn into
+    /// a list, a table, a rule or plain text. It waits, so no block shows in one shape and changes to another.
+    private static func isUndecided(_ line: Substring) -> Bool {
+        fence(line) != nil || line.allSatisfy { $0.isWhitespace || $0.isNumber || "#>*+-_`~|:=.()[]xX".contains($0) }
+    }
+
+    // MARK: - Text
+
+    private mutating func readText() -> MarkdownBlock<String> {
+        let start = lines[index].startIndex
+        index += 1
+        while index < lines.count, !Self.isBlank(lines[index]), !startsBlock(at: index) { index += 1 }
+        while index < lines.count, Self.isBlank(lines[index]) { index += 1 }
+        return .text(String(source[start..<(index < lines.count ? lines[index].startIndex : end)]))
+    }
+
+    private static func heading(_ line: Substring) -> (level: Int, words: String)? {
+        guard indent(of: line) < 4 else { return nil }
+        let body = line.drop(while: \.isWhitespace)
+        let level = body.prefix { $0 == "#" }.count
+        let rest = body.dropFirst(level)
+        guard 1...6 ~= level, rest.first?.isWhitespace == true else { return nil }
+        var words = trimmed(rest)
+        let closing = words.reversed().prefix { $0 == "#" }.count
+        if closing > 0, words.dropLast(closing).last?.isWhitespace == true { words = trimmed(words.dropLast(closing)) }
+        return words.isEmpty ? nil : (level, String(words))
+    }
+
+    private static func isRule(_ line: Substring) -> Bool {
+        let marks = line.filter { !$0.isWhitespace }
+        guard marks.count >= 3, let mark = marks.first, "-*_".contains(mark) else { return false }
+        return marks.allSatisfy { $0 == mark }
+    }
+
+    // MARK: - Lists
+
+    private struct Item {
+        let indent: Int
+        let marker: MarkdownMarker
+        let words: String
+    }
+
+    /// Up to three digits make a number: "2026. A year of…" is a sentence.
+    private static func item(_ line: Substring) -> Item? {
+        let body = line.drop(while: \.isWhitespace)
+        guard let first = body.first, !isRule(line) else { return nil }
+        var marker = MarkdownMarker.bullet
+        var rest = body.dropFirst()
+        if !"-*+".contains(first) {
+            let digits = body.prefix { $0.isASCII && $0.isNumber }
+            rest = body.dropFirst(digits.count)
+            guard 1...3 ~= digits.count, let number = Int(digits), rest.first == "." || rest.first == ")" else { return nil }
+            marker = .number(number)
+            rest = rest.dropFirst()
+        }
+        guard rest.first?.isWhitespace == true else { return nil }
+        var words = trimmed(rest)
+        for (box, checked) in [("[ ] ", false), ("[x] ", true), ("[X] ", true)] where words.hasPrefix(box) {
+            marker = .box(checked: checked)
+            words = trimmed(words.dropFirst(box.count))
+        }
+        return words.isEmpty ? nil : Item(indent: indent(of: line), marker: marker, words: String(words))
+    }
+
+    private mutating func readList() -> MarkdownBlock<String> {
+        var items: [MarkdownListItem<String>] = []
+        var indents: [Int] = []
+        var numbers: [Int: (typed: Int, shown: Int)] = [:]
+        while index < lines.count {
+            var next = index
+            while next < lines.count, Self.isBlank(lines[next]) { next += 1 }
+            guard next < lines.count else { break }
+            if let item = Self.item(lines[next]) {
+                while let last = indents.last, item.indent < last { indents.removeLast() }
+                if indents.last.map({ item.indent >= $0 + 2 }) ?? true { indents.append(item.indent) }
+                let level = indents.count - 1
+                numbers = numbers.filter { $0.key <= level }
+                var marker = item.marker
+                if case .number(let typed) = marker {
+                    // A list typed 1. 1. 1. counts up; any other keeps the numbers it was given.
+                    let shown = numbers[level].map { $0.typed == typed ? $0.shown + 1 : typed } ?? typed
+                    numbers[level] = (typed, shown)
+                    marker = .number(shown)
+                } else {
+                    numbers[level] = nil
+                }
+                items.append(MarkdownListItem(marker: marker, level: level, words: item.words))
+            } else if let last = indents.last, Self.indent(of: lines[next]) >= last + 2, !startsBlock(at: next) {
+                items[items.count - 1].words += (next > index ? "\n\n" : "\n") + Self.trimmed(lines[next])
+            } else {
+                break
+            }
+            index = next + 1
+        }
+        return .list(items)
+    }
+
+    // MARK: - Quotes
+
+    private static func quoted(_ line: Substring) -> Substring? {
+        let body = line.drop(while: \.isWhitespace)
+        guard body.first == ">" else { return nil }
+        let rest = body.dropFirst()
+        return rest.first == " " ? rest.dropFirst() : rest
+    }
+
+    private mutating func readQuote() -> MarkdownBlock<String> {
+        var inner: [Substring] = []
+        while index < lines.count, let words = Self.quoted(lines[index]) {
+            inner.append(words)
+            index += 1
+        }
+        var reader = MarkdownReader(inner.joined(separator: "\n"), isArriving: isArriving && index == lines.count)
+        return .quote(reader.read().map(\.block))
+    }
+
+    // MARK: - Code
+
+    private struct Fence {
+        let mark: Character
+        let count: Int
+        let indent: Int
+    }
+
+    private static func fence(_ line: Substring) -> Fence? {
+        let body = line.drop(while: \.isWhitespace)
+        guard let mark = body.first, mark == "`" || mark == "~" else { return nil }
+        let count = body.prefix { $0 == mark }.count
+        guard count >= 3, !body.dropFirst(count).contains(mark) else { return nil }
+        return Fence(mark: mark, count: count, indent: indent(of: line))
+    }
+
+    private mutating func readCode(_ fence: Fence) -> MarkdownBlock<String> {
+        var code: [Substring] = []
+        index += 1
+        while index < lines.count {
+            let line = lines[index]
+            index += 1
+            let body = Self.trimmed(line)
+            if body.count >= fence.count, body.allSatisfy({ $0 == fence.mark }) { break }
+            let margin = line.prefix(fence.indent).prefix(while: \.isWhitespace).count
+            code.append(line.dropFirst(margin))
+        }
+        return .code(code.joined(separator: "\n"))
+    }
+
+    // MARK: - Tables
+
+    /// While the text arrives, a line that opens with a pipe is a table's header before the row of dashes proves it.
+    private func startsTable(at index: Int) -> Bool {
+        guard Self.isRow(lines[index]) else { return false }
+        return index + 1 < lines.count ? Self.alignments(in: lines[index + 1]) != nil : isArriving
+    }
+
+    private static func isRow(_ line: Substring) -> Bool {
+        line.first { !$0.isWhitespace } == "|"
+    }
+
+    private mutating func readTable() -> MarkdownBlock<String> {
+        let header = Self.cells(in: lines[index])
+        index += 1
+        var alignments: [MarkdownAlignment] = []
+        var rows: [[String]] = []
+        if index < lines.count, let found = Self.alignments(in: lines[index]) {
+            alignments = found
+            index += 1
+            while index < lines.count, Self.isRow(lines[index]) {
+                rows.append(Self.cells(in: lines[index]))
+                index += 1
+            }
+        }
+        let columns = rows.map(\.count).reduce(header.count, max)
+        func filled(_ cells: [String]) -> [String] { cells + Array(repeating: "", count: columns - cells.count) }
+        return .table(MarkdownTable(
+            alignments: (0..<columns).map { $0 < alignments.count ? alignments[$0] : .leading },
+            header: filled(header),
+            rows: rows.map(filled)
+        ))
+    }
+
+    private static func alignments(in line: Substring) -> [MarkdownAlignment]? {
+        guard isRow(line) else { return nil }
+        var found: [MarkdownAlignment] = []
+        for cell in cells(in: line) {
+            guard cell.contains("-"), cell.wholeMatch(of: /:?-+:?/) != nil else { return nil }
+            found.append(cell.hasSuffix(":") ? (cell.hasPrefix(":") ? .center : .trailing) : .leading)
+        }
+        return found
+    }
+
+    private static func cells(in line: Substring) -> [String] {
+        var cells: [String] = []
+        var cell = ""
+        var isEscaped = false
+        for character in trimmed(line).dropFirst() {
+            if character == "|", !isEscaped {
+                cells.append(cell)
+                cell = ""
+            } else {
+                if character == "|" { cell.removeLast() }
+                cell.append(character)
+            }
+            isEscaped = character == "\\" && !isEscaped
+        }
+        if !isBlank(cell[...]) || cells.isEmpty { cells.append(cell) }
+        return cells.map { String(trimmed($0.replacing(/<br ?\/?>/, with: "\n")[...])) }
+    }
+
+    // MARK: - Lines
+
+    private static func isBlank(_ line: Substring) -> Bool {
+        line.allSatisfy(\.isWhitespace)
+    }
+
+    private static func indent(of line: Substring) -> Int {
+        line.prefix(while: \.isWhitespace).reduce(0) { $1 == "\t" ? ($0 / 4 + 1) * 4 : $0 + 1 }
+    }
+
+    private static func trimmed(_ text: Substring) -> Substring {
+        let start = text.drop(while: \.isWhitespace)
+        guard let last = start.lastIndex(where: { !$0.isWhitespace }) else { return start }
+        return start[...last]
+    }
+}

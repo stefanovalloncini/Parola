@@ -64,11 +64,8 @@ struct CatchMeUpCard: View {
             }
         case .ready(let text):
             ScrollView {
-                Text(ChatMarkdown.attributed(text))
-                    .font(DS.Font.body)
+                MarkdownText(text: text, style: .body)
                     .foregroundStyle(DS.Color.primaryText)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 220)
         case .failed(let reason):

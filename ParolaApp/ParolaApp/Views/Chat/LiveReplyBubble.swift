@@ -9,7 +9,7 @@ struct LiveReplyBubble: View {
     var body: some View {
         let message = ChatMessage(id: replyID, role: .assistant, text: live.shown)
         if ChatSearch.matches(message, query: searchQuery) {
-            ChatReplyText(text: live.display)
+            ChatReplyText(blocks: live.display)
         }
     }
 }

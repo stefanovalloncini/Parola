@@ -9,8 +9,10 @@ final class LiveReply {
 
     private(set) var replyID: UUID?
     private(set) var shown = ""
-    private(set) var display = AttributedString()
+    private(set) var display: [ChatMarkdown.Block] = []
     @ObservationIgnored private(set) var said = ""
+    @ObservationIgnored private var unread = ""
+    @ObservationIgnored private var markdown = ArrivingMarkdown()
     @ObservationIgnored private var lastFlush: ContinuousClock.Instant?
     @ObservationIgnored private var trailing: Task<Void, Never>?
 
@@ -22,6 +24,7 @@ final class LiveReply {
             replyID = id
         }
         said += delta
+        unread += delta
         guard let lastFlush, now - lastFlush < Self.flushInterval else {
             flush(at: now)
             return
@@ -49,8 +52,10 @@ final class LiveReply {
         trailing = nil
         lastFlush = nil
         said = ""
+        unread = ""
         shown = ""
-        display = AttributedString()
+        markdown = ArrivingMarkdown()
+        display = []
     }
 
     private func flush(at now: ContinuousClock.Instant) {
@@ -59,6 +64,7 @@ final class LiveReply {
         lastFlush = now
         guard shown != said else { return }
         shown = said
-        display = ChatMarkdown.streaming(said)
+        display = markdown.append(unread)
+        unread = ""
     }
 }

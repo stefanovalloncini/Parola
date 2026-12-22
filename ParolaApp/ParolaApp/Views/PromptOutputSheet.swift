@@ -40,11 +40,7 @@ struct PromptOutputSheet: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
-                Text(ChatMarkdown.attributed(shownText))
-                    .font(DS.Font.body)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                MarkdownText(text: shownText, style: .body)
                     .padding(DS.Spacing.regular)
             }
         }
