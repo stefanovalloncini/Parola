@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-/// The question a program on the bridge raises before it records or uses a file, as a sheet on a Parola window or, with none to hang it on, an app-modal alert.
+/// The question a program on the bridge raises before it records or uses a file, and a link before it records, as a sheet on a Parola window or, with none to hang it on, an app-modal alert.
 @MainActor
 final class AutomationConsentAlert {
     private static let pathLimit = 120
@@ -18,7 +18,7 @@ final class AutomationConsentAlert {
     init(reason: AutomationConsent.Reason, answer: @escaping @MainActor (AutomationConsent.Answer) -> Void) {
         self.answer = answer
         alert = NSAlert()
-        alert.messageText = String(localized: "Allow automation to record and use files?")
+        alert.messageText = Self.title(for: reason)
         alert.informativeText = Self.body(for: reason)
         alert.addButton(withTitle: String(localized: "Don't Allow"))
         alert.addButton(withTitle: String(localized: "Allow Until Quit"))
@@ -82,6 +82,11 @@ final class AutomationConsentAlert {
         }
     }
 
+    private static func title(for reason: AutomationConsent.Reason) -> String {
+        if case .link = reason { return String(localized: "Allow links to start recording?") }
+        return String(localized: "Allow automation to record and use files?")
+    }
+
     private static func body(for reason: AutomationConsent.Reason) -> String {
         let what: String
         switch reason {
@@ -95,9 +100,23 @@ final class AutomationConsentAlert {
             what = String(localized: "A program using Parola's automation bridge wants to send your audio or transcripts to “\(displayed(host))”.")
         case .ahead:
             what = String(localized: "A program using Parola's automation bridge wants to record audio and use files.")
+        case .link(.record):
+            what = String(localized: "A link from a web page or another app wants to record your microphone.")
+        case .link(.meeting):
+            what = String(localized: "A link from a web page or another app wants to record a meeting: your Mac's audio and your microphone.")
+        case .link(.dictate):
+            what = String(localized: "A link from a web page or another app wants to start dictation.")
         }
-        let consequence = String(localized: "If you allow it, programs using the bridge can record audio, open or save files and change your AI services until you quit Parola.")
-        return "\(what)\n\n\(consequence)"
+        return "\(what)\n\n\(consequence(for: reason))"
+    }
+
+    private static func consequence(for reason: AutomationConsent.Reason) -> String {
+        guard case .link(let action) = reason else {
+            return String(localized: "If you allow it, programs using the bridge can record audio, open or save files and change your AI services until you quit Parola.")
+        }
+        let links = String(localized: "If you allow it, links can start recordings and dictation until you quit Parola.")
+        guard action == .dictate else { return links }
+        return links + " " + String(localized: "Nothing starts this time. Click where the text should go, then open the link again.")
     }
 
     /// The caller writes the path, so it shows as one line: a line break or a format character can't add text of its own to the question.

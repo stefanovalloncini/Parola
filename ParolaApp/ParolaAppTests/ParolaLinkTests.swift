@@ -55,3 +55,119 @@ struct ParolaLinkTests {
         }
     }
 }
+
+@MainActor
+@Suite("Link consent")
+struct LinkConsentTests {
+    @Test("Allow on a dictate link starts nothing, the next one starts, and the bridge still has to ask")
+    func dictateOnlyAsks() throws {
+        let consent = AutomationConsent(isEnforced: true, clock: ContinuousClock())
+        var asked: [AutomationConsent.Reason] = []
+        consent.asker = { reason, _ in
+            asked.append(reason)
+            return {}
+        }
+        let link = try #require(URL(string: "parola://dictate"))
+        var starts = 0
+
+        consent.links.authorise(.dictate, at: link) { starts += 1 }
+        #expect(asked == [.link(.dictate)])
+        #expect(consent.links.answerOpenQuestion(.allow))
+        #expect(starts == 0)
+
+        consent.links.authorise(.dictate, at: link) { starts += 1 }
+        #expect(starts == 1)
+        #expect(asked.count == 1)
+        #expect(consent.state == .askFirst)
+    }
+}
+
+extension TranscriberMockSuites {
+    @MainActor
+    @Suite("Links that record ask first", .serialized)
+    struct RecordLinkConsentTests {
+        private func link(_ rest: String) throws -> URL {
+            try #require(URL(string: "\(AppVariant.current.urlScheme)://\(rest)"))
+        }
+
+        private func makeAskingModel(_ label: String) async throws -> AppModel {
+            let model = makeRecordingModel(label, asksConsent: true)
+            let folder = model.library.libraryURL.appendingPathComponent("fixtures", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let fixture = try makeTakeWAV("link", in: folder, prefix: "parola-test")
+            await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: fixture)
+            model.settings.useStreaming = false
+            return model
+        }
+
+        @Test("a record link starts nothing until the answer is Allow, then the take it asked for, with its title")
+        func waitsForAllow() async throws {
+            try await withMocksCleared(.audioSource) {
+                let model = try await makeAskingModel("link-allow")
+                var asked: [AutomationConsent.Reason] = []
+                model.automationConsent.asker = { reason, _ in
+                    asked.append(reason)
+                    return {}
+                }
+
+                handleParolaOpen(try link("record?title=Standup%20notes"), model: model)
+                await settle()
+                #expect(asked == [.link(.record)])
+                #expect(!model.recordingActive)
+
+                #expect(model.automationConsent.links.answerOpenQuestion(.allow))
+                let capturing = await waitUntil { model.recording?.state == .recording }
+                #expect(capturing)
+                #expect(model.recording?.source == .microphone)
+                #expect(model.recording?.title == "Standup notes")
+                await model.discardTake()
+            }
+        }
+
+        @Test("Don't Allow starts nothing, and neither does the next link")
+        func denyStartsNothing() async throws {
+            try await withMocksCleared(.audioSource) {
+                let model = try await makeAskingModel("link-deny")
+                var asked: [AutomationConsent.Reason] = []
+                model.automationConsent.asker = { reason, _ in
+                    asked.append(reason)
+                    return {}
+                }
+
+                handleParolaOpen(try link("record"), model: model)
+                #expect(model.automationConsent.links.answerOpenQuestion(.deny))
+                handleParolaOpen(try link("record"), model: model)
+                handleParolaOpen(try link("meeting"), model: model)
+                await settle()
+
+                #expect(asked == [.link(.record)])
+                #expect(!model.recordingActive)
+            }
+        }
+
+        @Test("the Record widget's link starts without a question, and one with a made-up key asks")
+        func widgetNeverAsks() async throws {
+            try await withMocksCleared(.audioSource) {
+                let model = try await makeAskingModel("link-widget")
+                var asked: [AutomationConsent.Reason] = []
+                model.automationConsent.asker = { reason, _ in
+                    asked.append(reason)
+                    return {}
+                }
+                model.automationConsent.links.widgetLinkKey = { "widget" }
+                let scheme = AppVariant.current.urlScheme
+
+                handleParolaOpen(DesktopWidgetLink.record(scheme: scheme, key: "guess"), model: model)
+                #expect(asked == [.link(.record)])
+                #expect(model.automationConsent.links.answerOpenQuestion(.deny))
+                #expect(!model.recordingActive)
+
+                handleParolaOpen(DesktopWidgetLink.record(scheme: scheme, key: "widget"), model: model)
+                let capturing = await waitUntil { model.recording?.state == .recording }
+                #expect(capturing)
+                #expect(asked.count == 1)
+                await model.discardTake()
+            }
+        }
+    }
+}

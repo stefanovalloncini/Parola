@@ -109486,6 +109486,209 @@
     "Set the SUFeedURL and SUPublicEDKey keys in project.yml before shipping. Generate the keypair once with Sparkle's generate_keys tool.": {
       "extractionState": "manual",
       "shouldTranslate": false
+    },
+    "Allow links to start recording?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links das Starten von Aufnahmen erlauben?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Permitir que los enlaces inicien grabaciones?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser les liens à lancer des enregistrements ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consentire ai link di avviare registrazioni?"
+          }
+        }
+      }
+    },
+    "A link from a web page or another app wants to record your microphone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Link von einer Webseite oder aus einer anderen App möchte dein Mikrofon aufnehmen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un enlace de una página web o de otra app quiere grabar tu micrófono."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un lien provenant d'une page web ou d'une autre app veut enregistrer votre microphone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un link da una pagina web o da un'altra app vuole registrare il tuo microfono."
+          }
+        }
+      }
+    },
+    "A link from a web page or another app wants to record a meeting: your Mac's audio and your microphone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Link von einer Webseite oder aus einer anderen App möchte ein Meeting aufnehmen: den Ton deines Mac und dein Mikrofon."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un enlace de una página web o de otra app quiere grabar una reunión: el audio de tu Mac y tu micrófono."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un lien provenant d'une page web ou d'une autre app veut enregistrer une réunion : l'audio de votre Mac et votre microphone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un link da una pagina web o da un'altra app vuole registrare una riunione: l'audio del Mac e il tuo microfono."
+          }
+        }
+      }
+    },
+    "A link from a web page or another app wants to start dictation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Link von einer Webseite oder aus einer anderen App möchte ein Diktat starten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un enlace de una página web o de otra app quiere iniciar el dictado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un lien provenant d'une page web ou d'une autre app veut démarrer la dictée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un link da una pagina web o da un'altra app vuole avviare la dettatura."
+          }
+        }
+      }
+    },
+    "If you allow it, links can start recordings and dictation until you quit Parola.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Erlaubnis können Links bis zum Beenden von Parola Aufnahmen und Diktate starten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si lo permites, los enlaces podrán iniciar grabaciones y el dictado hasta que salgas de Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous l'autorisez, les liens pourront lancer des enregistrements et la dictée jusqu'à ce que vous quittiez Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se lo consenti, i link potranno avviare registrazioni e dettatura finché non esci da Parola."
+          }
+        }
+      }
+    },
+    "Nothing starts this time. Click where the text should go, then open the link again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Mal startet nichts. Klicke dorthin, wo der Text stehen soll, und öffne den Link noch einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta vez no se inicia nada. Haz clic donde quieras el texto y vuelve a abrir el enlace."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette fois, rien ne démarre. Cliquez là où le texte doit aller, puis rouvrez le lien."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa volta non parte nulla. Fai clic dove vuoi il testo, poi apri di nuovo il link."
+          }
+        }
+      }
+    },
+    "Links that start recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links, die Aufnahmen starten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlaces que inician grabaciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liens qui lancent un enregistrement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link che avviano una registrazione"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

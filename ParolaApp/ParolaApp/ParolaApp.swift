@@ -30,14 +30,14 @@ func handleParolaOpen(_ url: URL, model: AppModel) {
         model.transcribe(fileURL: URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
     case .dictate:
         guard model.features.isEnabled(.dictation) else { return }
-        model.startDictationFromIntent()
+        model.automationConsent.links.authorise(.dictate, at: url) { [weak model] in model?.startDictationFromIntent() }
     case .stop:
         guard model.features.isEnabled(.dictation) else { return }
         model.stopDictationFromIntent()
     case .record(let title):
-        startTake(titled: title, in: model) { model.startRecording(source: .microphone, wantsTranscript: true) }
+        startTake(.microphone, titled: title, for: url, in: model)
     case .meeting(let title):
-        startTake(titled: title, in: model) { model.startMeetingRecording() }
+        startTake(.systemAudio, titled: title, for: url, in: model)
     case .search(let query):
         if let query {
             if model.libraryFilter == .dictation { model.libraryFilter = nil }
@@ -70,13 +70,21 @@ func handleParolaOpen(_ url: URL, model: AppModel) {
 }
 
 @MainActor
-private func startTake(titled title: String?, in model: AppModel, start: () -> Void) {
-    guard !model.recordingActive else {
-        model.showStage()
-        return
+private func startTake(_ source: AppModel.RecordSource, titled title: String?, for url: URL, in model: AppModel) {
+    let start: @MainActor () -> Void = { [weak model] in
+        guard let model else { return }
+        guard !model.recordingActive else {
+            model.showStage()
+            return
+        }
+        switch source {
+        case .microphone: model.startRecording(source: .microphone, wantsTranscript: true)
+        case .systemAudio: model.startMeetingRecording()
+        }
+        if let title { model.renameTake(title) }
     }
-    start()
-    if let title { model.renameTake(title) }
+    guard model.canStartTake(source) else { return start() }
+    model.automationConsent.links.authorise(source == .microphone ? .record : .meeting, at: url, start: start)
 }
 
 @main

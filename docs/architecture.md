@@ -68,7 +68,7 @@ Inside `ParolaApp/ParolaApp/`:
 | `OffMain.swift` | `OffMain.io`, which runs blocking Foundation work on a GCD queue and not on the Swift pool |
 | `Settings/` | `SettingKey`, every persisted setting with its default and the pane that shows it, and `UserSettings`, which holds the values and which `AppModel` reaches as `settings` |
 | `DesignSystem*.swift`, `Theme.swift` | Spacing, type and colour tokens (`DS`) |
-| `Bridge/` | The automation bridge: `ParolaAutomationServer.swift` listens, `Commands/` holds the commands in one file per area, and `AutomationConsent.swift` asks the person at the Mac before a command records audio or uses a file the caller names |
+| `Bridge/` | The automation bridge: `ParolaAutomationServer.swift` listens, `Commands/` holds the commands in one file per area, and `AutomationConsent.swift` asks the person at the Mac before a command records audio or uses a file the caller names, and before a link starts a recording |
 | `Views/` | SwiftUI views, in subfolders by area (`Transcript/`, `Library/`, `Settings/`, `Sidebar/`, `Recording/`, `Export/` and others) plus files at the top level |
 | `Dictation/` | Global hotkeys, text insertion into other apps, the dictation HUD |
 | `Recording/`, `Meetings/`, `Live/` | Recording sessions, call detection, live captions |

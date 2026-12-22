@@ -31,6 +31,8 @@ public enum DesktopWidgetStore {
     /// The app holds this file's lock from its first write until the process ends, however it ends.
     static let presenceFileName = "desktop-widgets.running"
 
+    static let linkKeyFileName = "desktop-widgets.key"
+
     private static let held = OSAllocatedUnfairLock<[String: Int32]>(initialState: [:])
 
     @discardableResult
@@ -39,6 +41,7 @@ public enum DesktopWidgetStore {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             holdPresence(in: directory)
+            keepLinkKey(in: directory)
             try JSONEncoder().encode(snapshot).write(to: directory.appendingPathComponent(DesktopWidgetSnapshot.fileName), options: .atomic)
             return true
         } catch {
@@ -54,6 +57,19 @@ public enum DesktopWidgetStore {
         else { return nil }
         if snapshot.take != nil, !isAppRunning(in: directory) { snapshot.take = nil }
         return snapshot
+    }
+
+    /// The random word a widget's Record link carries, which a web page has no way to read; nil until the app has written once.
+    public static func linkKey(in directory: URL?) -> String? {
+        guard let directory,
+              let key = try? String(contentsOf: directory.appendingPathComponent(linkKeyFileName), encoding: .utf8), !key.isEmpty
+        else { return nil }
+        return key
+    }
+
+    private static func keepLinkKey(in directory: URL) {
+        guard linkKey(in: directory) == nil else { return }
+        try? Data(UUID().uuidString.utf8).write(to: directory.appendingPathComponent(linkKeyFileName), options: .atomic)
     }
 
     private static func holdPresence(in directory: URL) {

@@ -77,12 +77,18 @@ struct AutomationPane: View {
                     statusRow
                 }
                 LabeledContent("Recording and files") {
-                    consentRow
+                    consentRow(model.automationConsent, named: "Consent")
                 }
             } footer: {
                 Text(bridgeBlurb)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section {
+                LabeledContent("Links that start recording") {
+                    consentRow(model.automationConsent.links, named: "LinkConsent")
+                }
             }
 
             Section {
@@ -238,9 +244,7 @@ struct AutomationPane: View {
         }
     }
 
-    @ViewBuilder
-    private var consentRow: some View {
-        let consent = model.automationConsent
+    private func consentRow(_ consent: AutomationConsent, named name: String) -> some View {
         HStack(spacing: 10) {
             if !consent.isEnforced {
                 consentText("Not asked in test mode")
@@ -252,11 +256,11 @@ struct AutomationPane: View {
                 case .allowed:
                     consentText("Allowed until Parola quits")
                     Button("Revoke") { consent.reset() }
-                        .axLeaf("Automation.Button.RevokeConsent")
+                        .axLeaf("Automation.Button.Revoke\(name)")
                 case .denied:
                     consentText("Not allowed until Parola quits")
                     Button("Ask Again") { consent.reset() }
-                        .axLeaf("Automation.Button.AskConsentAgain")
+                        .axLeaf("Automation.Button.Ask\(name)Again")
                 }
             }
         }

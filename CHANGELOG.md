@@ -117,6 +117,7 @@
 - On a Mac with a managed configuration, `parola` and `parola-mcp` no longer accept an environment variable in its place, so the features your organization switched off stay off.
 
 ### Automation
+- The first `parola://` link after a launch that would start a recording, a meeting or dictation asks you first, so a web page can't make Parola listen on its own. The answer holds until you quit Parola or take it back in Settings ▸ MCP & Automation, and the Record widget never asks.
 - More `parola://` links: `search?q=`, `settings?pane=`, `meeting`, a `title` on `record` and `meeting`, and `open?entry=…&tab=summary`. [docs/links.md](docs/links.md) lists them.
 - The automation bridge's `startBatch` and `addBatchFiles` take a language, a model, export formats and an export folder for the files of that call, and leave your settings alone. Those files run on this Mac, and their Queue rows show the choices.
 - A program on the automation bridge can wait up to ten minutes for your answer to the question about recording and files with `waitForAutomationConsent`, instead of sending its request again until you answer.

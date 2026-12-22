@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import ParolaCore
 
-/// Whether programs on the bridge may record audio or use files. The answer lives in memory and goes when Parola quits.
+/// Whether programs on the bridge may record audio or use files and, in `links`, whether a link may start a recording. The answers live in memory and go when Parola quits.
 @MainActor
 @Observable
 final class AutomationConsent {
@@ -20,6 +20,7 @@ final class AutomationConsent {
         case service(String)
         /// Asked before any request, by a program that waits for the answer first.
         case ahead
+        case link(LinkAction)
 
         var logToken: String {
             switch self {
@@ -28,8 +29,16 @@ final class AutomationConsent {
             case .file: "file"
             case .service: "service"
             case .ahead: "ahead"
+            case .link(let action): "\(action.rawValue)Link"
             }
         }
+    }
+
+    /// What a `parola://` link that listens asks for.
+    enum LinkAction: String, Sendable {
+        case record
+        case meeting
+        case dictate
     }
 
     /// How a wait for the answer ended.
@@ -79,8 +88,23 @@ final class AutomationConsent {
         answer(.deny)
         return {}
     }
+    /// The word only the desktop widgets' links carry.
+    @ObservationIgnored var widgetLinkKey: @MainActor () -> String? = { DesktopWidgetStore.linkKey(in: DesktopWidgetStore.containerURL) }
+    /// The same question for links, with an answer of its own: allowing a link opens nothing to programs on the bridge.
+    @ObservationIgnored private(set) lazy var links: AutomationConsent = {
+        let links = AutomationConsent(isEnforced: isEnforced, clock: clock)
+        links.asker = { [weak self] reason, answer in
+            guard let self else {
+                answer(.deny)
+                return {}
+            }
+            return self.asker(reason, answer)
+        }
+        return links
+    }()
     @ObservationIgnored private let clock: any Clock<Duration>
     @ObservationIgnored private var dismissQuestion: Dismiss?
+    @ObservationIgnored private var startOnAllow: (@MainActor () -> Void)?
     @ObservationIgnored private var waiters: [UUID: Waiter] = [:]
 
     init(isEnforced: Bool, clock: any Clock<Duration>) {
@@ -110,6 +134,25 @@ final class AutomationConsent {
                 throw Self.unanswered
             }
         }
+    }
+
+    /// Runs `start` at once when links are allowed or the link is a widget's own, else once the question this link raises is answered with Allow. A link that comes while the question is up, or after Don't Allow, starts nothing.
+    func authorise(_ action: LinkAction, at url: URL, start: @escaping @MainActor () -> Void) {
+        guard isEnforced, state != .allowed, !isFromWidget(url) else { return start() }
+        let reason = Reason.link(action)
+        guard state == .askFirst, !asking else {
+            ParolaLog.notice(.appBridge, "nothing started for \(reason): the user hasn't allowed links")
+            return
+        }
+        ParolaLog.notice(.appBridge, "Parola asks the user to allow \(reason)")
+        // The question takes the focus from the field dictation would type into, so a dictate link only asks.
+        if action != .dictate { startOnAllow = start }
+        ask(reason)
+    }
+
+    private func isFromWidget(_ url: URL) -> Bool {
+        guard let key = DesktopWidgetLink.key(in: url) else { return false }
+        return key == widgetLinkKey()
     }
 
     /// Puts up the question a request to record or use a file would, unless one is up or it was answered, and waits up to `limit` for the answer. The question stays up after the limit.
@@ -147,6 +190,7 @@ final class AutomationConsent {
         let dismiss = dismissQuestion
         asking = false
         dismissQuestion = nil
+        startOnAllow = nil
         state = .askFirst
         dismiss?()
         if wasAsking { release(.denied) }
@@ -162,18 +206,21 @@ final class AutomationConsent {
         guard asking else { return }
         asking = false
         let dismiss = dismissQuestion
+        let start = startOnAllow
         dismissQuestion = nil
+        startOnAllow = nil
         switch answer {
         case .allow:
             state = .allowed
-            ParolaLog.notice(.appBridge, "bridge consent allowed until quit")
+            ParolaLog.notice(.appBridge, "consent allowed until quit")
             release(.allowed)
         case .deny:
             state = .denied
-            ParolaLog.notice(.appBridge, "bridge consent not allowed")
+            ParolaLog.notice(.appBridge, "consent not allowed")
             release(.denied)
         }
         dismiss?()
+        if answer == .allow { start?() }
     }
 
     /// A wait whose client went away stops at once, as if its time had run out.

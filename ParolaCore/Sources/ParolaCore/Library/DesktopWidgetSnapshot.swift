@@ -184,9 +184,16 @@ public enum DesktopWidgetTimeline {
 
 /// The links a widget opens; the app reads them in its URL handler.
 public enum DesktopWidgetLink {
-    /// Starts a microphone recording, or shows the one under way.
-    public static func record(scheme: String) -> URL {
-        link(scheme: scheme, host: "record")
+    private static let keyName = "key"
+
+    /// Starts a microphone recording, or shows the one under way. With the container's key the app knows it for a widget's and asks nothing.
+    public static func record(scheme: String, key: String? = nil) -> URL {
+        link(scheme: scheme, host: "record", query: key.map { [URLQueryItem(name: keyName, value: $0)] } ?? [])
+    }
+
+    /// The key a link carries, or nil for one without.
+    public static func key(in url: URL) -> String? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == keyName }?.value
     }
 
     public static func open(entry id: String, scheme: String) -> URL {

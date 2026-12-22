@@ -29,3 +29,16 @@ open "parola://settings?pane=dictation"
 open "parola://meeting?title=Weekly%20sync"
 open "parola://open?entry=2026-07-04-1201-a1b2&tab=summary"
 ```
+
+## Asking first
+
+Any web page can open a link, so the first `record`, `meeting` or `dictate` link after a launch puts up a question: "Allow links to start recording?"
+
+- **Allow Until Quit** starts the take the link asked for, with its title. Later links start theirs without a question until Parola quits.
+- **Don't Allow** starts nothing, and later links that would start something do nothing, until Parola quits.
+- A `dictate` link that raised the question starts nothing even after Allow Until Quit, because the question took the focus from the field the text would go to. Click in the field and open the link again.
+- A link opened while the question is up starts nothing.
+
+Settings ▸ MCP & Automation shows the answer beside "Links that start recording", with Revoke or Ask Again to go back to asking. It is kept apart from the answer programs on the automation bridge get.
+
+`stop`, a link that only shows the take already running, and `open`, `search`, `settings` and `transcribe` links ask nothing. Neither do Parola's menus, shortcuts and Shortcuts actions, or the Record widget, whose link carries a key a web page can't read. In a build signed to run locally the widget has no key, so its link asks too.

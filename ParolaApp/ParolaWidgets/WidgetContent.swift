@@ -82,7 +82,7 @@ struct RecordContent: View {
     static func link(for snapshot: DesktopWidgetSnapshot?) -> URL {
         let scheme = AppVariant.current.urlScheme
         guard snapshot?.canRecord != false || snapshot?.take != nil else { return DesktopWidgetLink.app(scheme: scheme) }
-        return DesktopWidgetLink.record(scheme: scheme)
+        return DesktopWidgetLink.record(scheme: scheme, key: DesktopWidgetStore.linkKey(in: DesktopWidgetStore.containerURL))
     }
 
     var body: some View {

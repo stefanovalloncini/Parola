@@ -139,6 +139,22 @@ struct DesktopWidgetSnapshotTests {
         #expect(DesktopWidgetStore.read(from: nil) == nil)
     }
 
+    @Test("the app's first write leaves a key that later writes keep, and a widget's Record link carries it")
+    func linkKey() throws {
+        let directory = try makeDirectory()
+        let snapshot = DesktopWidgetSnapshot(
+            latest: nil, today: .init(wordsDictated: 1, minutesTranscribed: 1, end: .distantFuture), take: nil, canRecord: true
+        )
+        #expect(DesktopWidgetStore.linkKey(in: directory) == nil)
+        #expect(DesktopWidgetStore.write(snapshot, to: directory))
+        let key = try #require(DesktopWidgetStore.linkKey(in: directory))
+        #expect(DesktopWidgetStore.write(snapshot, to: directory))
+
+        #expect(DesktopWidgetStore.linkKey(in: directory) == key)
+        #expect(DesktopWidgetLink.key(in: DesktopWidgetLink.record(scheme: "parola", key: key)) == key)
+        #expect(DesktopWidgetLink.key(in: DesktopWidgetLink.record(scheme: "parola")) == nil)
+    }
+
     @Test("a take left in the file by an app that is gone is not read")
     func takeOfAGoneApp() throws {
         let directory = try makeDirectory()
