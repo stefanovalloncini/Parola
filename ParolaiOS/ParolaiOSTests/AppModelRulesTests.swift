@@ -410,6 +410,18 @@ struct DictationSnippetTests {
         #expect(model.snippets.map(\.trigger) == ["Sig", "addr"])
     }
 
+    @Test("a snippet imported again after its trigger was edited gets an id of its own")
+    func importKeepsIDsApart() throws {
+        let model = makeModel(defaults: temporaryDefaults())
+        let original = Snippet(trigger: "sig", replacement: "Best, Anna")
+        let data = try JSONEncoder().encode([original])
+        #expect(try model.importSnippets(from: data) == 1)
+        model.snippets[0].trigger = "sign off"
+        #expect(try model.importSnippets(from: data) == 1)
+        #expect(model.snippets.map(\.trigger) == ["sign off", "sig"])
+        #expect(Set(model.snippets.map(\.id)).count == 2)
+    }
+
     @Test("dictated text expands an enabled trigger and leaves a disabled one")
     func dictationExpands() async {
         let snippets = [

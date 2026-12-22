@@ -106,7 +106,11 @@ extension AppModel {
     func importSnippets(from data: Data) throws -> Int {
         let imported = try JSONDecoder().decode([Snippet].self, from: data)
         let existing = Set(snippets.map { $0.trigger.lowercased() })
-        let fresh = imported.filter { !existing.contains($0.trigger.lowercased()) }
+        var ids = Set(snippets.map(\.id))
+        let fresh = imported.filter { !existing.contains($0.trigger.lowercased()) }.map { snippet in
+            guard !ids.insert(snippet.id).inserted else { return snippet }
+            return Snippet(trigger: snippet.trigger, replacement: snippet.replacement, enabled: snippet.enabled)
+        }
         snippets += fresh
         return fresh.count
     }
