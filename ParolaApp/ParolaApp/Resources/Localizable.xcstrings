@@ -93923,6 +93923,35 @@
         }
       }
     },
+    "Parola couldn't download %@. The recording goes on without live text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte %@ nicht herunterladen. Die Aufnahme läuft ohne Live-Text weiter."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido descargar %@. La grabación sigue sin texto en directo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu télécharger %@. L'enregistrement continue sans texte en direct."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scaricare %@. La registrazione continua senza testo in tempo reale."
+          }
+        }
+      }
+    },
     "Parola couldn't download %@.": {
       "extractionState": "manual",
       "localizations": {

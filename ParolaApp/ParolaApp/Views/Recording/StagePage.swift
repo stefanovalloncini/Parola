@@ -168,7 +168,13 @@ struct StagePage: View {
                 .padding(.horizontal, DS.Spacing.large)
                 .frame(maxHeight: .infinity, alignment: .top)
         default:
-            if take.wordsShowLive || take.hasLiveText || take.liveTextNote == .stopped {
+            if take.isStreaming, case .unavailable(let reason) = take.liveTextNote {
+                Text(verbatim: reason)
+                    .font(DS.Font.body)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else if take.wordsShowLive || take.hasLiveText || take.liveTextNote == .stopped {
                 StageLiveText(isOnScreen: isOnScreen)
                     .overlay(alignment: .bottom) { StageLiveNote(note: take.liveTextNote, download: take.modelDownload) }
                     .overlay(alignment: .top) { CatchMeUpCard() }

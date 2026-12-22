@@ -5185,6 +5185,7 @@ final class AppModel {
         let labeler = streamingSpeakerLabeler(for: take.source.entrySource)
         await s.whenInputChanges(micInputHandler(take: take.id))
         await s.whenWriteFails(takeWriteFailedHandler(take: take.id))
+        await s.whenDownloadFails(takeDownloadFailedHandler(for: options.model ?? settings.selectedModel, take: take.id))
         do {
             let events = try await s.start(options: options, speakerLabeler: labeler, downloadProgress: downloadProgress)
             guard takeIsCurrent(take) else {
@@ -5281,6 +5282,21 @@ final class AppModel {
                     } else if session.isArming || session.state == .recording || session.isPaused {
                         session.modelDownload = fraction < 1 ? .init(name: modelName, fraction: fraction) : nil
                     }
+                }
+            }
+        }
+    }
+
+    /// The take records on without its model, so its Stage drops the download and says there will be no words.
+    private func takeDownloadFailedHandler(for modelName: String, take takeID: Int) -> @Sendable () -> Void {
+        let model = ModelPickerView.shortLabel(for: Self.modelLabel(modelName))
+        let reason = String(localized: "Parola couldn't download \(model). The recording goes on without live text.")
+        return { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.updateSession(of: takeID) { session in
+                    if case .arming(.preparingModel(let name, _)) = session.state { session.arm(.preparingModel(name: name, download: nil)) }
+                    session.modelDownload = nil
+                    session.liveTextNote = .unavailable(reason)
                 }
             }
         }

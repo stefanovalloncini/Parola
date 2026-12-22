@@ -157,6 +157,7 @@
 - A recording that starts during a Transcribe Again no longer drops it: the transcript is run again after the recording, with the model and language you picked.
 - A Transcribe Again that fails after you opened another transcript no longer replaces that one with an error in the Library. A notice names the transcript that failed, with Retry.
 - The recording shortcut and the Start Recording action in Shortcuts, used while the last recording is still being saved, start the new one as soon as that is done. They used to do nothing, and Shortcuts said it had worked. The action now fails with the reason when no recording can start.
+- When the model's download fails while you record, the Stage says so and that the recording goes on. It used to stay at "Downloading" and the last percentage.
 - Scrolling a transcript is smoother.
 - Search Everything (⌘K) shows the right keys for its Go to commands, ⌘1 to ⌘7 instead of ⌥⌘1 to ⌥⌘7.
 - The headings in the model lists (Fastest, Highest accuracy and the rest) follow the interface language.
