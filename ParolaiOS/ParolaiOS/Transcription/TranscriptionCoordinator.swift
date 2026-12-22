@@ -634,7 +634,9 @@ final class TranscriptionCoordinator {
                     await session.levelMeter.waitForAudio(seconds: 0, noAudioLimit: .seconds(5))
                     guard generation == recordingGeneration, streamingSession != nil else { return }
                     captureIsUp = true
-                    guard session.levelMeter.firstReadingAt != nil, await session.recordingAudioURL() == nil, streamingSession != nil else { return }
+                    guard session.levelMeter.firstReadingAt != nil else { return }
+                    showRecordingCard(generation: generation, meter: session.levelMeter)
+                    guard await session.recordingAudioURL() == nil, streamingSession != nil else { return }
                     takeFileFailed(FixedFailureText.recordingNotWritten, generation: generation)
                 }
                 var options = currentOptions
@@ -648,9 +650,7 @@ final class TranscriptionCoordinator {
                     })
                 )
                 if generation == recordingGeneration, streamingSession != nil {
-                    activityStage = .recording
-                    publishActivity()
-                    sampleActivityLevels(generation: generation, meter: session.levelMeter)
+                    showRecordingCard(generation: generation, meter: session.levelMeter)
                 }
                 for await event in events {
                     handleStreamingEvent(event, generation: generation)
@@ -720,6 +720,14 @@ final class TranscriptionCoordinator {
         state.line = RecordingActivityPayload.line(liveSegments.last?.text)
         if activityStage == .recording { state.levels = RecordingActivityPayload.levels(activityLevels) }
         activityChanged?(.state(take: take, state))
+    }
+
+    /// The microphone can be up long before the model is in, so whichever comes first starts the card's clock.
+    private func showRecordingCard(generation: Int, meter: LevelMeter) {
+        guard activityTake == generation, activityStage == .starting else { return }
+        activityStage = .recording
+        publishActivity()
+        sampleActivityLevels(generation: generation, meter: meter)
     }
 
     /// ActivityKit throttles frequent updates, so the levels go out every two seconds, carried by whatever update comes first.
