@@ -447,6 +447,12 @@ final class CalendarMeetings {
         return false
     }
 
+    /// Not Now was just given for the meeting of this very service; a meeting that names none says nothing about a call.
+    func turnedAway(_ appName: String) -> Bool {
+        guard let dismissed, UpcomingMeetingRules.isStarting(dismissed, at: standIns.now()) else { return false }
+        return dismissed.service == appName
+    }
+
     /// The call beside the offered meeting ended; Record then records the meeting as Record Meeting does.
     func callEnded(_ appName: String) {
         if starting?.callApp == appName { starting?.callApp = nil }

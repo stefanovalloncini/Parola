@@ -52,7 +52,7 @@ extension AppModel {
             return
         }
         if settings.meetingAutoRecord {
-            if canRecordCallAutomatically { startMeetingRecording(appName: appName, automatically: true) }
+            if canRecordCallAutomatically, !calendarMeetings.turnedAway(appName) { startMeetingRecording(appName: appName, automatically: true) }
             return
         }
         if calendarMeetings.takesCall(appName) { return }
