@@ -90,19 +90,21 @@ enum StatisticsCopy {
     }
 
     /// The inspector's "Transcribed in" value: how long the run took, and how much faster than the audio that was.
+    /// The row shows it without "real time", which its tooltip and VoiceOver add.
     static func transcribedIn(
         seconds: Double,
         audioSeconds: Double?,
+        brief: Bool = false,
         bundle: Bundle = .main,
         locale: Locale = AppFormat.locale
     ) -> String {
         let took = AppFormat.duration(seconds: seconds, bundle: bundle)
         guard let factor = TranscriptionSpeed.factor(audioSeconds: audioSeconds, transcriptionSeconds: seconds),
-              let speed = speed(factor, bundle: bundle, locale: locale)
+              let full = speed(factor, bundle: bundle, locale: locale)
         else {
             return took
         }
-        return "\(took) · \(speed)"
+        return "\(took) · \(brief ? TranscriptionSpeed.label(factor, locale: locale) : full)"
     }
 }
 

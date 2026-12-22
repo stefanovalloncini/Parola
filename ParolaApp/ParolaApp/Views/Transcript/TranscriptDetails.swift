@@ -135,7 +135,10 @@ struct TranscriptDetails: View {
             InfoRow(icon: "text.word.spacing", label: "Words", value: AppFormat.integer(facts.text.wordCount), numeric: true)
             InfoRow(icon: "text.alignleft", label: "Sentences", value: AppFormat.integer(facts.text.sentenceCount), numeric: true)
             InfoRow(icon: "book", label: "Reading time", value: readingTimeLabel, numeric: true)
-            InfoRow(icon: "stopwatch", label: "Transcribed in", value: transcribedInLabel, numeric: true, wraps: true)
+            InfoRow(
+                icon: "stopwatch", label: "Transcribed in", value: transcribedIn(brief: true), spokenValue: transcribedIn(brief: false),
+                numeric: true, wraps: true
+            )
             if speakerCount > 0 {
                 InfoRow(icon: DS.Symbol.people, label: "Speakers", value: AppFormat.integer(speakerCount), numeric: true)
             }
@@ -282,11 +285,12 @@ struct TranscriptDetails: View {
     }
 
     /// Nil for everything that never ran through a file transcription, and for entries made before it was measured.
-    private var transcribedInLabel: String? {
+    private func transcribedIn(brief: Bool) -> String? {
         guard let seconds = model.transcript?.transcriptionSeconds ?? entry?.transcriptionSeconds else { return nil }
         return StatisticsCopy.transcribedIn(
             seconds: seconds,
-            audioSeconds: model.transcript?.durationSeconds ?? entry?.durationSeconds
+            audioSeconds: model.transcript?.durationSeconds ?? entry?.durationSeconds,
+            brief: brief
         )
     }
 
@@ -357,6 +361,8 @@ struct InfoRow: View {
     let icon: String
     let label: LocalizedStringKey
     let value: String?
+    /// The value in full words, for the tooltip and VoiceOver, when the row shows it shortened.
+    var spokenValue: String? = nil
     /// Counts, timecodes and sizes take tabular digits so the column of values lines up; names do not.
     var numeric: Bool = false
     /// For the one value that carries two facts: the inspector column is too narrow to truncate it honestly.
@@ -382,6 +388,25 @@ struct InfoRow: View {
                     .truncationMode(wraps ? .tail : .middle)
                     .fixedSize(horizontal: false, vertical: wraps)
             }
+            .modifier(SpokenInFull(label: label, value: spokenValue))
+        }
+    }
+}
+
+private struct SpokenInFull: ViewModifier {
+    let label: LocalizedStringKey
+    let value: String?
+
+    func body(content: Content) -> some View {
+        if let value {
+            content
+                .contentShape(Rectangle())
+                .help(value)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(label))
+                .accessibilityValue(value)
+        } else {
+            content
         }
     }
 }

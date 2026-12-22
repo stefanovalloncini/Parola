@@ -24,6 +24,7 @@ struct StatisticsCopyTests {
             StatisticsCopy.transcribedIn(seconds: 125, audioSeconds: 600, locale: english)
                 == "2 min · 4.8×\u{00A0}real time"
         )
+        #expect(StatisticsCopy.transcribedIn(seconds: 125, audioSeconds: 600, brief: true, locale: english) == "2 min · 4.8×")
     }
 
     @Test("the Dictation band's quiet line names the span, and an app row reads as one sentence")
