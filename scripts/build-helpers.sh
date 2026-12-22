@@ -11,10 +11,16 @@ HELPERS="$APP/Contents/Helpers"
 SCRATCH="$OBJROOT/ParolaHelpers"
 
 # Xcode's build settings are in the environment, and swift build would read some of them as its own.
-swift_build() {
+swift_clean_env() {
   env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR="${TMPDIR:-/tmp}" DEVELOPER_DIR="${DEVELOPER_DIR:-}" \
-    xcrun swift build --package-path "$ROOT/ParolaCore" --scratch-path "$SCRATCH" -c release "$@"
+    xcrun swift "$@"
 }
+swift_build() {
+  swift_clean_env build --package-path "$ROOT/ParolaCore" --scratch-path "$SCRATCH" -c release "$@"
+}
+
+# SwiftPM can't move on from a checkout older than the traits the manifest asks for, so a failed resolve starts over.
+swift_clean_env package --package-path "$ROOT/ParolaCore" --scratch-path "$SCRATCH" resolve || rm -rf "$SCRATCH"
 
 swift_build --product parola
 swift_build --product parola-mcp
