@@ -154,6 +154,23 @@ struct RecordingModelLoadTests {
         #expect(await library.list().count == 1)
     }
 
+    @Test("a take discarded while it is being saved leaves no entry", .timeLimit(.minutes(1)))
+    func discardWhileSavingLeavesNoEntry() async throws {
+        let audio = try makeAudio(bytes: 20_000)
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let (coord, library) = try makeCoordinator(session: LoadingSession(load: .fails("unused")))
+        var refreshed = 0
+        coord.onSalvage = { refreshed += 1 }
+        let segment = TranscriptSegment(id: 0, start: 0, end: 1, text: "Hello there")
+
+        coord.handleStreamingEvent(.finished(Transcript(segments: [segment], language: "en", modelName: "", sourceURL: audio)), generation: 0)
+        coord.cancelRecording()
+
+        try await pollUntil { refreshed == 1 }
+        #expect(await library.list().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: audio.path))
+    }
+
     @Test("a model that fails to load after capture lands the audio as an entry and says so", .timeLimit(.minutes(1)))
     func loadFailureKeepsTheAudio() async throws {
         let audio = try makeAudio(bytes: 20_000)

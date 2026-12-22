@@ -1012,6 +1012,9 @@ final class TranscriptionCoordinator {
                 do {
                     let entry = try await land(processed, audio: final.sourceURL, extras: extras)
                     guard generation != cancelledGeneration else {
+                        try? await library.purge(entry.id)
+                        await removeFiles(audio: final.sourceURL, extras: extras)
+                        onSalvage?()
                         if generation == recordingGeneration { phase = .idle }
                         endTake(take, outcome: .discarded)
                         return
@@ -1022,7 +1025,10 @@ final class TranscriptionCoordinator {
                     onComplete?(entry)
                 } catch {
                     endTake(take, outcome: .stopped)
-                    if generation == recordingGeneration { phase = .failed(message: FailureText.message(for: error)) }
+                    if generation == cancelledGeneration { await removeFiles(audio: final.sourceURL, extras: extras) }
+                    if generation == recordingGeneration {
+                        phase = generation == cancelledGeneration ? .idle : .failed(message: FailureText.message(for: error))
+                    }
                 }
             }
         }
@@ -1059,9 +1065,13 @@ final class TranscriptionCoordinator {
             source: .microphone, takeMarkers: extras.markers.isEmpty ? nil : extras.markers, takeNotes: written
         )
         await extras.notes.landed(in: entry.id)
+        await removeFiles(audio: audio, extras: extras)
+        return entry
+    }
+
+    private func removeFiles(audio: URL?, extras: TakeExtras) async {
         await extras.checkpoint?.close()
         if let audio = audio ?? extras.checkpoint?.file { InflightRecovery.discard(audio) }
-        return entry
     }
 
     /// What a take that captured audio before its model failed to load keeps: an entry with the audio and no words, or with the notes alone.
