@@ -12267,35 +12267,6 @@
         }
       }
     },
-    "Something went wrong starting live captions. Try again in a moment.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beim Start der Live-Untertitel ist etwas schiefgegangen. In einem Moment erneut versuchen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algo ha fallado al iniciar los subtítulos en directo. Inténtalo de nuevo en un momento."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un problème est survenu au démarrage des sous-titres en direct. Réessayez dans un instant."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qualcosa è andato storto all'avvio dei sottotitoli live. Riprova tra un attimo."
-          }
-        }
-      }
-    },
     "Speaker": {
       "extractionState": "manual",
       "localizations": {

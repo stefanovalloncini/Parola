@@ -9,11 +9,15 @@ struct LiveCaptionsSheet: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var state = LiveCaptionsState()
     @State private var tidier = LiveLineTidier(language: nil)
-    @State private var session: StreamingTranscriptionSession?
+    @State private var session: (any StreamingTranscriber)?
     @State private var consumer: Task<Void, Never>?
     @State private var translate: Bool = false
 
     @ScaledMetric(relativeTo: .title2) private var captionSize: CGFloat = 24
+
+    private var canTranslate: Bool {
+        (ModelCatalog.staticCapabilities(forID: model.settings.modelName) ?? .whisperKitDefaults).supportsTranslate
+    }
 
     private var captionLines: [String] {
         var lines = state.confirmedLines
@@ -55,6 +59,7 @@ struct LiveCaptionsSheet: View {
                         Label("Translate to English", systemImage: "translate")
                     }
                     .toggleStyle(.button)
+                    .disabled(!canTranslate)
                     .onChange(of: translate) { _, _ in restartIfNeeded() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -145,17 +150,16 @@ struct LiveCaptionsSheet: View {
         state.isActive = true
         state.isLoading = true
 
-        let s = StreamingTranscriptionSession()
-        session = s
         let options = TranscriptionOptions(
             model: model.settings.modelName,
             language: model.settings.runLanguage,
             task: translate ? .translate : .transcribe
         )
+        let started = StreamingTranscriberFactory.make(purpose: .captions, model: options.model)
+        session = started
         tidier = LiveLineTidier(language: options.language, postProcessor: model.coordinator.postProcessor?() ?? .orthographyOnly)
-        consumer = Task { [weak session = s] in
+        consumer = Task {
             do {
-                guard let session else { return }
                 guard await model.downloadGate.allowsDownload(of: options.model ?? "") else {
                     await MainActor.run {
                         state.isActive = false
@@ -165,7 +169,7 @@ struct LiveCaptionsSheet: View {
                 }
                 guard !Task.isCancelled else { return }
                 try RecordingAudioSession().activate()
-                let events = try await session.start(options: options, downloadProgress: { _ in })
+                let events = try await started.start(options: options, speakerLabeler: nil, downloadProgress: nil)
                 await MainActor.run { state.isLoading = false }
                 for await event in events {
                     await MainActor.run {
@@ -199,7 +203,7 @@ struct LiveCaptionsSheet: View {
         await finish(ending, releasingAudio: true, discarding: true)
     }
 
-    private func detach() -> StreamingTranscriptionSession? {
+    private func detach() -> (any StreamingTranscriber)? {
         consumer?.cancel()
         consumer = nil
         let ending = session
@@ -209,7 +213,7 @@ struct LiveCaptionsSheet: View {
         return ending
     }
 
-    private func finish(_ ending: StreamingTranscriptionSession, releasingAudio: Bool, discarding: Bool) async {
+    private func finish(_ ending: any StreamingTranscriber, releasingAudio: Bool, discarding: Bool) async {
         if discarding { await ending.cancel() } else { await ending.stop() }
         if session == nil, releasingAudio {
             RecordingAudioSession().deactivate(keepingPlayback: model.playback.isOutputActive)
@@ -228,7 +232,7 @@ private struct LiveCaptionsErrorCard: View {
                 .foregroundStyle(.orange)
             Text(humanError.title)
         } description: {
-            Text(humanError.subtitle)
+            if let subtitle = humanError.subtitle { Text(subtitle) } else { Text(FailureText.reason(rawMessage)) }
         } actions: {
             if humanError.symbol == "mic.slash" {
                 Button("Open Settings") {
@@ -243,7 +247,7 @@ private struct LiveCaptionsErrorCard: View {
         }
     }
 
-    private var humanError: (title: LocalizedStringResource, subtitle: LocalizedStringResource, symbol: String) {
+    private var humanError: (title: LocalizedStringResource, subtitle: LocalizedStringResource?, symbol: String) {
         let lower = rawMessage.lowercased()
         if lower.contains("compile") || lower.contains("mlmodelc") || lower.contains("unable to load model") {
             return ("Speech model not ready",
@@ -265,8 +269,6 @@ private struct LiveCaptionsErrorCard: View {
                     "Some translation paths need a network connection. Try again once you’re back online.",
                     "wifi.slash")
         }
-        return ("Captions unavailable",
-                "Something went wrong starting live captions. Try again in a moment.",
-                "exclamationmark.triangle")
+        return ("Captions unavailable", nil, "exclamationmark.triangle")
     }
 }
