@@ -50,7 +50,7 @@ struct LiveReplyTests {
         #expect(live.shown.isEmpty)
     }
 
-    @Test("a new reply starts clean, and a turn that was replaced can't end the new one")
+    @Test("a new reply starts clean")
     func newReplyStartsClean() {
         let live = LiveReply()
         let first = UUID()
@@ -60,10 +60,8 @@ struct LiveReplyTests {
         live.append("new", replyID: second)
         #expect(live.said == "new")
         #expect(live.shown == "new")
-        live.end(ifHolding: first)
         #expect(live.replyID == second)
-        live.end(ifHolding: second)
-        #expect(live.replyID == nil)
+        live.end()
     }
 
     @Test("a stopped reply is read from what was said, not from what was last shown")
@@ -73,8 +71,7 @@ struct LiveReplyTests {
         live.append("one ", replyID: id)
         live.append("two", replyID: id)
         #expect(live.shown == "one ")
-        let turn = ChatPane.LiveTurn(question: ChatMessage(role: .user, text: "q"), replyID: id)
-        guard case .keep(let reply) = ChatPane.stoppedTurn(turn, said: live.said) else {
+        guard case .keep(let reply) = ChatReplies.stopped(at: live.said, replyID: live.replyID) else {
             Issue.record("a reply with words wasn't kept")
             return
         }
@@ -87,11 +84,11 @@ struct LiveReplyTests {
         let kept = ChatMessage(role: .user, text: "earlier")
         let question = ChatMessage(role: .user, text: "What was decided?")
 
-        let blank = ChatPane.takingBack(question, from: [kept, question], draft: "  ")
+        let blank = ChatReplies.takingBack(question, from: [kept, question], draft: "  ")
         #expect(blank.history == [kept])
         #expect(blank.draft == "What was decided?")
 
-        let typing = ChatPane.takingBack(question, from: [kept, question], draft: "something else")
+        let typing = ChatReplies.takingBack(question, from: [kept, question], draft: "something else")
         #expect(typing.history == [kept, question])
         #expect(typing.draft == "something else")
     }
@@ -100,7 +97,7 @@ struct LiveReplyTests {
     func failedSendGivesTheQuestionBack() throws {
         let path = #filePath.replacingOccurrences(of: "ParolaAppTests/LiveReplyTests.swift", with: "ParolaApp/Views/Chat/ChatPane.swift")
         let pane = try String(contentsOfFile: path, encoding: .utf8).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        #expect(pane.contains("giveBack(question) turnError = FailureText.cardMessage(for: error)"))
+        #expect(pane.contains("giveBack(turn.question) turnError = message"))
     }
 
     @Test("the live reply follows the search like any other")

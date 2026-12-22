@@ -18,7 +18,8 @@ private enum ChatAnchor {
 /// The conversation as a page: the title block, the tool row pinned under the toolbar, then the turns.
 struct ChatMessageList<Tools: View>: View {
     let history: [ChatMessage]
-    let live: LiveReply
+    /// The reply on its way; nil while none is.
+    let live: LiveReply?
     let searchQuery: String
     let isSearching: Bool
     let isSending: Bool
@@ -51,7 +52,10 @@ struct ChatMessageList<Tools: View>: View {
             .onChange(of: history.count) { _, _ in
                 scrollToEnd(proxy: proxy)
             }
-            .onChange(of: live.replyID) { _, replyID in
+            .onAppear {
+                if live != nil { scrollToEnd(proxy: proxy) }
+            }
+            .onChange(of: live?.replyID) { _, replyID in
                 if replyID != nil { scrollToEnd(proxy: proxy) }
             }
             .onChange(of: isSending) { _, sending in
@@ -71,7 +75,7 @@ struct ChatMessageList<Tools: View>: View {
     private var turns: some View {
         let visible = history.filter { ChatSearch.matches($0, query: searchQuery) }
         let trimmedQuery = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        if visible.isEmpty && live.replyID == nil && !trimmedQuery.isEmpty {
+        if visible.isEmpty && live?.replyID == nil && !trimmedQuery.isEmpty {
             ContentUnavailableView.search(text: trimmedQuery)
                 .padding(.top, DS.Spacing.xlarge)
         }
@@ -80,7 +84,7 @@ struct ChatMessageList<Tools: View>: View {
                 .id(message.id)
                 .padding(.top, DS.Layout.turnGap)
         }
-        if let replyID = live.replyID {
+        if let live, let replyID = live.replyID {
             LiveReplyBubble(live: live, replyID: replyID, searchQuery: searchQuery)
                 .id(replyID)
                 .padding(.top, DS.Layout.turnGap)
@@ -112,7 +116,7 @@ struct ChatMessageList<Tools: View>: View {
         withAnimation(.easeOut(duration: 0.2)) {
             if isSending {
                 proxy.scrollTo(ChatAnchor.thinking, anchor: .bottom)
-            } else if let replyID = live.replyID {
+            } else if let replyID = live?.replyID {
                 proxy.scrollTo(replyID, anchor: .bottom)
             } else if let last = history.last {
                 proxy.scrollTo(last.id, anchor: .bottom)
