@@ -4,9 +4,9 @@ import Testing
 
 @Suite("Prompt built-ins")
 struct PromptBuiltInsTests {
-    @Test("there are 19 built-in prompts")
+    @Test("there are 20 built-in prompts")
     func count() {
-        #expect(Prompt.builtIns.count == 19)
+        #expect(Prompt.builtIns.count == 20)
     }
 
     @Test("every built-in has a unique id")

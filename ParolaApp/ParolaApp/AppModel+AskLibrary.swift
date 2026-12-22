@@ -186,8 +186,8 @@ extension AppModel {
         }
     }
 
-    /// The prompts a set of recordings can be run through: the built-ins that read a transcript, then the user's own.
+    /// The prompts a set of recordings can be run through: the built-ins that read a transcript but Follow-up email, which is about one meeting, then the user's own.
     var promptsOverEntries: [Prompt] {
-        (AskAIItems.find + AskAIItems.reshape).map(\.prompt) + cachedDictationUserPrompts
+        (AskAIItems.find + AskAIItems.reshape).map(\.prompt).filter { $0.id != Prompt.followUpEmailID } + cachedDictationUserPrompts
     }
 }

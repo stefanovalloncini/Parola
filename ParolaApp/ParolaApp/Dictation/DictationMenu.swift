@@ -158,7 +158,7 @@ extension AppModel {
             spokenPunctuation: canPunctuate && dictationSpokenPunctuationIsOn(for: app),
             spokenPunctuationAvailable: canPunctuate,
             screenText: settings.dictationContextScreen,
-            selectionPrompts: (Prompt.builtIns + cachedDictationUserPrompts).map {
+            selectionPrompts: (Prompt.dictationBuiltIns + cachedDictationUserPrompts).map {
                 DictationMenuContent.Style(id: $0.id.uuidString, title: $0.displayName(bundle: bundle), checked: false)
             }
         )

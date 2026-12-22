@@ -98,7 +98,7 @@ struct WorkflowRow: View {
         Picker("Cleanup prompt", selection: promptBinding) {
             Text("Default prompt").tag("")
             Text("Voice").tag(DictationModePreset.voiceID)
-            ForEach(Prompt.builtIns + model.cachedDictationUserPrompts) { prompt in
+            ForEach(Prompt.dictationBuiltIns + model.cachedDictationUserPrompts) { prompt in
                 Text(verbatim: prompt.displayName()).tag(prompt.id.uuidString)
             }
         }
