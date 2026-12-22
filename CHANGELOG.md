@@ -152,6 +152,7 @@
 - Switching Read Aloud between two kinds of downloaded voice no longer waits for the old voice to finish a sentence that won't be played.
 - A list of yours that Parola can't read, such as snippets or Words after going back to an older version, is left as it is instead of being replaced by an empty one.
 - Fixed a way that recording an app could hang when the output device changes its sample rate mid-recording.
+- An app recording no longer plays at the wrong speed when the output device changes its sample rate just as the recording starts or reconnects.
 - Sound that plays only in the right channel is recorded. Before, a Mac audio or app recording kept the left channel alone, and such sound came out as silence.
 
 ## 1.0.0 — 2026-12-05

@@ -421,7 +421,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         read: @escaping @Sendable () -> AudioStreamBasicDescription?,
         into reported: OSAllocatedUnfairLock<AudioStreamBasicDescription>,
         onRead: @escaping @Sendable () -> Void = {},
-        worker: DispatchQueue = DispatchQueue(label: "com.parola.process-tap-format-read", qos: .userInitiated)
+        worker: DispatchQueue = formatReader()
     ) -> AudioObjectPropertyListenerBlock {
         { _, _ in
             worker.async {
@@ -432,15 +432,25 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         }
     }
 
+    static func formatReader() -> DispatchQueue {
+        DispatchQueue(label: "com.parola.process-tap-format-read", qos: .userInitiated)
+    }
+
     private static func listenForFormat(
         of tap: AudioObjectID, into reported: OSAllocatedUnfairLock<AudioStreamBasicDescription>, onRead: @escaping @Sendable () -> Void
     ) -> AudioObjectPropertyListenerBlock? {
-        let listener = formatListener(read: { try? tapFormat(of: tap) }, into: reported, onRead: onRead)
+        let worker = formatReader()
+        let listener = formatListener(read: { try? tapFormat(of: tap) }, into: reported, onRead: onRead, worker: worker)
         var address = formatAddress
         let status = AudioObjectAddPropertyListenerBlock(tap, &address, formatQueue, listener)
         guard status == noErr else {
             ParolaLog.error(.audioCapture, "could not listen for the app audio tap's format", [.count: .int(Int(status))])
             return nil
+        }
+        // A change made while the tap was being built came before the listener did, and nobody else will tell of it.
+        worker.async {
+            guard let format = try? tapFormat(of: tap) else { return }
+            reported.withLock { $0 = format }
         }
         return listener
     }
