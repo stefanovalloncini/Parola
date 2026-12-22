@@ -494,31 +494,31 @@
         }
       }
     },
-    "The Library lists today's meetings that have a call link or guests, each with a Record button, and Parola asks to record one when it starts. While this is on, Parola reads today's and tomorrow's events, and nothing leaves your Mac.": {
+    "The Library lists today's next three meetings that have a call link or guests, or tomorrow's first once today has none left. Each gets a Record button ten minutes before it starts, and Parola asks to record it when it starts. While this is on, Parola reads today's and tomorrow's events, and nothing leaves your Mac.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Mediathek zeigt die heutigen Meetings mit Anruflink oder Gästen, jeweils mit der Taste „Aufnehmen“, und Parola fragt beim Beginn eines Meetings, ob es aufgenommen werden soll. Solange dies aktiv ist, liest Parola die Kalenderereignisse von heute und morgen, und nichts verlässt den Mac."
+            "value": "Die Mediathek zeigt die nächsten drei Meetings von heute mit Anruflink oder Gästen, oder das erste von morgen, wenn heute keines mehr ansteht. Die Taste „Aufnehmen“ erscheint zehn Minuten vor jedem Meeting, und Parola fragt bei dessen Beginn, ob es aufgenommen werden soll. Solange dies aktiv ist, liest Parola die Kalenderereignisse von heute und morgen, und nichts verlässt den Mac."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La Biblioteca muestra las reuniones de hoy que tienen un enlace de llamada o invitados, cada una con un botón Grabar, y Parola pregunta si grabar una cuando empieza. Mientras esté activado, Parola lee los eventos de hoy y de mañana, y nada sale de tu Mac."
+            "value": "La Biblioteca muestra las tres próximas reuniones de hoy que tienen un enlace de llamada o invitados, o la primera de mañana cuando hoy no queda ninguna. El botón Grabar aparece diez minutos antes de cada una, y Parola pregunta si grabarla cuando empieza. Mientras esté activado, Parola lee los eventos de hoy y de mañana, y nada sale de tu Mac."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La Bibliothèque affiche les réunions du jour qui ont un lien d'appel ou des invités, chacune avec un bouton Enregistrer, et Parola propose d'en enregistrer une quand elle commence. Tant que cette option est activée, Parola lit les événements d'aujourd'hui et de demain, et rien ne quitte votre Mac."
+            "value": "La Bibliothèque affiche les trois prochaines réunions du jour qui ont un lien d'appel ou des invités, ou la première de demain quand il n'en reste plus aujourd'hui. Le bouton Enregistrer apparaît dix minutes avant chacune, et Parola propose de l'enregistrer quand elle commence. Tant que cette option est activée, Parola lit les événements d'aujourd'hui et de demain, et rien ne quitte votre Mac."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La Libreria elenca le riunioni di oggi con un link di chiamata o degli invitati, ognuna con un pulsante Registra, e Parola chiede di registrarne una quando inizia. Finché è attivo, Parola legge gli eventi di oggi e di domani, e nulla esce dal Mac."
+            "value": "La Libreria elenca le prossime tre riunioni di oggi con un link di chiamata o degli invitati, o la prima di domani quando oggi non ne restano. Il pulsante Registra compare dieci minuti prima di ognuna, e Parola chiede di registrarla quando inizia. Finché è attivo, Parola legge gli eventi di oggi e di domani, e nulla esce dal Mac."
           }
         }
       }

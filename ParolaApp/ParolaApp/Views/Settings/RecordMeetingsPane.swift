@@ -87,7 +87,7 @@ struct RecordMeetingsPane: View {
                     .axLeaf("RecordMeetings.Toggle.CalendarSpeakers")
                 }
                 SettingRow("Show upcoming meetings from Calendar",
-                           description: "The Library lists today's meetings that have a call link or guests, each with a Record button, and Parola asks to record one when it starts. While this is on, Parola reads today's and tomorrow's events, and nothing leaves your Mac.") {
+                           description: "The Library lists today's next three meetings that have a call link or guests, or tomorrow's first once today has none left. Each gets a Record button ten minutes before it starts, and Parola asks to record it when it starts. While this is on, Parola reads today's and tomorrow's events, and nothing leaves your Mac.") {
                     Toggle("", isOn: Binding(
                         get: { model.settings.upcomingMeetingsFromCalendar },
                         set: { model.calendarMeetings.setShowsUpcoming($0) }
