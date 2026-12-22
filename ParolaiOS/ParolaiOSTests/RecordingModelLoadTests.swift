@@ -80,7 +80,7 @@ private func makeAudio(bytes: Int) throws -> URL {
 @Suite("Recording while the model loads")
 @MainActor
 struct RecordingModelLoadTests {
-    private func makeCoordinator(session: LoadingSession) throws -> (TranscriptionCoordinator, LibraryStore) {
+    private func makeCoordinator(session: any StreamingTranscriber) throws -> (TranscriptionCoordinator, LibraryStore) {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-load-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
@@ -200,6 +200,34 @@ struct RecordingModelLoadTests {
         #expect(try await library.load(id).document.transcript.segments.map(\.text) == ["Early words.", "Late words."])
         #expect(completed.count == 1)
         #expect(await library.list().count == 1)
+    }
+
+    @Test("a full disk stops the take, saves what there is and says why", .timeLimit(.minutes(1)))
+    func fullDiskStopsTheTake() async throws {
+        let audio = try TestAudio.writeWav(
+            samples: 16_000, named: "parola-recording-\(UUID().uuidString).wav", in: FileManager.default.temporaryDirectory
+        )
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let session = MockStreamingTranscriber(
+            response: MockTranscriberResponse(
+                segments: [.init(start: 0, end: 1, text: "Kept.")], recordedAudio: audio, writeFailure: FixedFailureText.recordingDiskFull
+            ),
+            clock: ContinuousClock()
+        )
+        let (coord, library) = try makeCoordinator(session: session)
+        var notices: [String] = []
+        coord.postTakeNotice = { notices.append($0) }
+        let full = FailureText.message(for: CaptureInterrupted(url: audio, reason: FixedFailureText.recordingDiskFull))
+
+        coord.startRecording()
+
+        try await pollUntil { coord.phase == .failed(message: full) }
+        #expect(notices == [full])
+        #expect(!coord.hasTake)
+        let entry = try #require(await library.list().first)
+        let saved = try await library.load(entry.id).document
+        #expect(saved.transcript.segments.map(\.text) == ["Kept."])
+        #expect(saved.audioURL != nil)
     }
 
     @Test("a model that fails to load after capture lands the audio as an entry and says so", .timeLimit(.minutes(1)))

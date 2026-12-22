@@ -52,6 +52,8 @@ final class TranscriptionCoordinator {
     @ObservationIgnored private var pauseEpoch = 0
     @ObservationIgnored private var checkpointTask: Task<Void, Never>?
     @ObservationIgnored private var takeCheckpoint: TakeCheckpoint?
+    /// Why the take's file stopped taking writes, worded for the person.
+    @ObservationIgnored private var takeFileFailure: String?
     /// How long the take ran, from the moment its capture ended.
     @ObservationIgnored private var endedSeconds: Double?
     @ObservationIgnored private var activityTake: Int?
@@ -97,6 +99,8 @@ final class TranscriptionCoordinator {
     @ObservationIgnored var onFileFailure: (@MainActor (String) -> Void)?
     /// Notes written after their take was saved reached its entry, or could not.
     @ObservationIgnored var onNotesSaved: (@MainActor ((any Error)?) -> Void)?
+    /// Told what became of a take, for a notification when Parola isn't on screen to show it.
+    @ObservationIgnored var postTakeNotice: (@MainActor (String) -> Void)?
     @ObservationIgnored var audioSession: any RecordingAudioSessioning = RecordingAudioSession()
     @ObservationIgnored var isPlaybackRunning: @MainActor () -> Bool = { false }
     @ObservationIgnored var notificationCenter: NotificationCenter = .default
@@ -565,6 +569,7 @@ final class TranscriptionCoordinator {
         resetPause()
         takeMarkers = []
         endedSeconds = nil
+        takeFileFailure = nil
         captureIsUp = false
         modelIsMissing = false
         sessionStarted = false
@@ -595,6 +600,9 @@ final class TranscriptionCoordinator {
             }
             await endLiveCaptions?()
             guard takeIsStillStarting(generation) else { return }
+            await session.whenWriteFails { [weak self] reason in
+                Task { @MainActor in self?.takeFileFailed(reason, generation: generation) }
+            }
             guard await requestMicrophonePermission() else {
                 streamingSession = nil
                 stopObservingAudioSession()
@@ -618,6 +626,8 @@ final class TranscriptionCoordinator {
                     await session.levelMeter.waitForAudio(seconds: 0, noAudioLimit: .seconds(5))
                     guard generation == recordingGeneration, streamingSession != nil else { return }
                     captureIsUp = true
+                    guard session.levelMeter.firstReadingAt != nil, await session.recordingAudioURL() == nil, streamingSession != nil else { return }
+                    takeFileFailed(FixedFailureText.recordingNotWritten, generation: generation)
                 }
                 sessionStarted = true
                 let events = try await session.start(
@@ -652,7 +662,7 @@ final class TranscriptionCoordinator {
                 }
                 activityStage = .saving
                 publishActivity(elapsed: elapsed)
-                let reason = FailureText.message(for: error)
+                let reason = takeFileFailure ?? FailureText.message(for: error)
                 let message = await landInterruptedTake(from: session, reason: reason, extras: takeExtras)
                 endTake(generation, outcome: message != reason ? .saved : .stopped)
                 guard generation == recordingGeneration else { return }
@@ -660,6 +670,16 @@ final class TranscriptionCoordinator {
                 phase = .failed(message: message)
             }
         }
+    }
+
+    /// The take ends at once and keeps what its file holds. A file that could not even be made ends it the same way.
+    private func takeFileFailed(_ reason: String, generation: Int) {
+        guard generation == recordingGeneration, hasTake, takeFileFailure == nil else { return }
+        ParolaLog.error(.audioRecording, "a take's file stopped taking writes; stopping the take")
+        let message = FailureText.message(for: CaptureInterrupted(url: RecordingScratch.directory, reason: reason))
+        takeFileFailure = message
+        postTakeNotice?(message)
+        stopRecording()
     }
 
     /// False once the take was cancelled, replaced, or stopped before its capture came up; a stop in that window ends it here, since nothing will.
@@ -981,6 +1001,7 @@ final class TranscriptionCoordinator {
             livePartialText = ""
             let extras = takeExtras
             let missedWords = (streamingSession ?? finishingSession)?.backlog.droppedAudio == true
+            let fileFailure = takeFileFailure
             let take = generation == 0 ? recordingGeneration : generation
             if generation == cancelledGeneration {
                 if let audio = final.sourceURL { InflightRecovery.discard(audio) }
@@ -989,12 +1010,16 @@ final class TranscriptionCoordinator {
                 return
             }
             Task { [generation] in
+                let ended = fileFailure.map { Phase.failed(message: $0) } ?? .idle
                 let processed = await postProcessed(final)
                 // A take stopped before capture came up (say, during the first model download) has nothing to keep.
                 guard !processed.segments.isEmpty || final.sourceURL != nil || !extras.notes.isEmpty else {
-                    if generation == recordingGeneration { phase = .idle }
+                    if generation == recordingGeneration { phase = ended }
                     endTake(take, outcome: .discarded)
                     return
+                }
+                if fileFailure != nil, let audio = final.sourceURL {
+                    _ = await Task.detached { WAVHeaderRepair.makeReadable(audio) }.value
                 }
                 do {
                     let entry = try await land(processed, audio: final.sourceURL, extras: extras)
@@ -1006,18 +1031,23 @@ final class TranscriptionCoordinator {
                         endTake(take, outcome: .discarded)
                         return
                     }
-                    if generation == recordingGeneration { phase = .idle }
-                    endTake(take, outcome: .saved, text: processed.text)
+                    if generation == recordingGeneration { phase = ended }
+                    endTake(take, outcome: fileFailure == nil ? .saved : .stopped, text: processed.text)
                     savedTakes += 1
-                    if missedWords, !final.modelName.isEmpty, await transcribeWhole(entry) { return }
+                    if missedWords, fileFailure == nil, !final.modelName.isEmpty, await transcribeWhole(entry) { return }
                     onComplete?(entry)
                 } catch {
                     endTake(take, outcome: .stopped)
-                    if generation == cancelledGeneration { await removeFiles(audio: final.sourceURL, extras: extras) }
-                    if generation == recordingGeneration {
-                        let kept = final.sourceURL == nil ? "" : " " + String(localized: "The audio is kept, and Parola brings the recording back the next time it starts.")
-                        phase = generation == cancelledGeneration ? .idle : .failed(message: FailureText.message(for: error) + kept)
+                    guard generation != cancelledGeneration else {
+                        await removeFiles(audio: final.sourceURL, extras: extras)
+                        if generation == recordingGeneration { phase = .idle }
+                        return
                     }
+                    let kept = final.sourceURL == nil
+                        ? nil : String(localized: "The audio is kept, and Parola brings the recording back the next time it starts.")
+                    let message = [fileFailure, FailureText.message(for: error), kept].compactMap(\.self).joined(separator: " ")
+                    if generation == recordingGeneration { phase = .failed(message: message) }
+                    postTakeNotice?(message)
                 }
             }
         }

@@ -43,6 +43,7 @@ private final class Gate: Sendable {
 private final class MeteredSession: StreamingTranscriber {
     let meter = LevelMeter()
     let backlog = LiveBacklog()
+    private let audio = FileManager.default.temporaryDirectory.appendingPathComponent("parola-take-marks-\(UUID().uuidString).wav")
     let starts = OSAllocatedUnfairLock(initialState: 0)
     let log: CallLog
 
@@ -63,6 +64,7 @@ private final class MeteredSession: StreamingTranscriber {
     func stop() async {}
     func cancel() async {}
     func currentModel() async -> String? { nil }
+    func recordingAudioURL() async -> URL? { audio }
 }
 
 private struct QuietAudioSession: RecordingAudioSessioning {
