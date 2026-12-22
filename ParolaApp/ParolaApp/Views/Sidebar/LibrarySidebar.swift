@@ -25,6 +25,12 @@ struct LibrarySidebar: View {
                         .axLeaf("Row.Recording")
                 }
             }
+            if model.runRowName != nil {
+                Section {
+                    SidebarRunRow()
+                        .axLeaf("Row.Run")
+                }
+            }
             Section {
                 Label { Text("Library") } icon: { SidebarIcon("books.vertical") }
                     .badge(model.libraryCounts.total)

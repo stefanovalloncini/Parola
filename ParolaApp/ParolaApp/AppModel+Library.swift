@@ -783,7 +783,10 @@ extension AppModel {
     func leaveList(keepingTranscript: Bool) {
         clearSearch()
         forgetLibraryOrigin()
-        if !keepingTranscript { closeTranscript() }
+        if !keepingTranscript {
+            setRunAside()
+            closeTranscript()
+        }
     }
 
     func showList() {

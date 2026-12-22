@@ -228,12 +228,17 @@ struct TranscriptPane: View {
         model.settings.transcriptDisplayMode
     }
 
+    private var isRunning: Bool { model.transcriptRoutePhase.isRun }
+    private var host: TranscriptHost { isRunning ? .run(model) : .main(model) }
+
     var body: some View {
         let _ = BodyProbe.hit("TranscriptPane", model)
         transcriptColumn
             .frame(minWidth: MainWindowLayout.transcriptMinWidth, maxWidth: .infinity)
             .inspector(isPresented: inspectorPresented) {
-                TranscriptInspector()
+                Group {
+                    if isRunning { RunInspector() } else { TranscriptInspector() }
+                }
                     .headerBand()
                     .toolbar {
                         if showsInspector {
@@ -270,7 +275,7 @@ struct TranscriptPane: View {
             transcriptBody
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if comparing == nil { bands }
+                    if comparing == nil, !isRunning { bands }
                 }
                 .arrivesAfterTheStage(model.routeLandsTake && arrivesFromStage)
 
@@ -380,7 +385,7 @@ struct TranscriptPane: View {
 
     /// Compare with Previous, while it shows this entry.
     private var comparing: TranscriptComparison? {
-        comparison.flatMap { $0.isShowing(model.selectedEntryID) ? $0 : nil }
+        isRunning ? nil : comparison.flatMap { $0.isShowing(model.selectedEntryID) ? $0 : nil }
     }
 
     @ViewBuilder
@@ -394,7 +399,7 @@ struct TranscriptPane: View {
 
     @ViewBuilder
     private var paneBody: some View {
-        switch model.transcriptPaneMode {
+        switch isRunning ? .transcript : model.transcriptPaneMode {
         case .summary:
             SummaryPane()
         case .chat:
@@ -404,18 +409,18 @@ struct TranscriptPane: View {
                 NotesPane(entryID: entryID, model: model).id(entryID)
             }
         case .transcript:
-            if model.transcriptIsEmpty, !model.isEditingTranscriptText {
+            if model.transcriptIsEmpty, !model.isEditingTranscriptText, !isRunning {
                 EmptyTranscriptPane()
             } else {
                 Group {
                     switch displayMode {
                     case .segments:
-                        SegmentsScroll(host: .main(model))
+                        SegmentsScroll(host: host)
                     case .transcript:
-                        if model.isEditingTranscriptText {
+                        if model.isEditingTranscriptText, !isRunning {
                             TranscriptEditorPane(host: .main(model))
                         } else {
-                            ContinuousTranscriptView(host: .main(model))
+                            ContinuousTranscriptView(host: host)
                         }
                     }
                 }

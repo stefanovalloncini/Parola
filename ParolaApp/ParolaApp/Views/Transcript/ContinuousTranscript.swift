@@ -32,6 +32,7 @@ struct ContinuousTranscriptView: View {
                 readingWidth.measured($0, inset: 2 * DS.Spacing.large, step: textStep, sideBySide: sideBySide)
             }
             .scrollPosition($scrollPosition)
+            .modifier(RunFollow(host: host, position: $scrollPosition))
             .onChange(of: host.entryID) { _, _ in
                 if host.startsAtTop { scrollPosition.scrollTo(edge: .top) }
             }
@@ -154,7 +155,7 @@ struct ContinuousChunks: View {
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             if host.showsTitleHeading {
-                TranscriptTitleHeading()
+                if host.isRunning { RunHeading() } else { TranscriptTitleHeading() }
                 TranslationColumnLabels(pairColumn: pairColumn)
             }
             ForEach(chunks) { chunk in

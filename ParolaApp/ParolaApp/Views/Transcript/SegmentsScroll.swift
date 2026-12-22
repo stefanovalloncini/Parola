@@ -76,8 +76,14 @@ struct SegmentsScroll: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if host.transcript != nil {
                         if host.showsTitleHeading {
-                            TranscriptTitleHeading(gapBelow: speakers.count >= 2 ? DS.Layout.transcriptChipsGap : DS.Layout.transcriptTitleGap)
-                                .padding(.horizontal, DS.Spacing.medium)
+                            Group {
+                                if host.isRunning {
+                                    RunHeading()
+                                } else {
+                                    TranscriptTitleHeading(gapBelow: speakers.count >= 2 ? DS.Layout.transcriptChipsGap : DS.Layout.transcriptTitleGap)
+                                }
+                            }
+                            .padding(.horizontal, DS.Spacing.medium)
                             TranslationColumnLabels(pairColumn: layout.pairColumn, inset: DS.Spacing.medium)
                         }
                         let translations = host.transcript?.translation?.segments ?? [:]
@@ -155,6 +161,7 @@ struct SegmentsScroll: View {
             }
             .onMoveCommand { moveFocus($0, proxy: proxy) }
             .scrollPosition($scrollPosition)
+            .modifier(RunFollow(host: host, position: $scrollPosition))
             .background {
                 WindowAnchorView(anchor: rowsWindow).frame(width: 0, height: 0)
                 PlaybackFollower(host: host, proxy: proxy, playhead: playhead, speakerFilter: speakerFilterBinding, pick: { ids in

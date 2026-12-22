@@ -126,7 +126,7 @@ struct ContentRoutes: View {
         ZStack {
             phaseView
                 .id(phaseViewID)
-                .transition(Self.phaseTransition(for: phaseViewID))
+                .transition(.opacity)
         }
         .animation(.easeInOut(duration: 0.3), value: phaseViewID)
     }
@@ -136,17 +136,8 @@ struct ContentRoutes: View {
         switch model.transcriptRoutePhase {
         case .idle:
             libraryPage(browses: true)
-        case .downloadingModel(let name, let progress):
-            ProgressPane(title: "Downloading \(AppModel.modelLabel(name))", progress: progress)
-        case .loadingModel(let name):
-            ProgressPane(title: "Loading \(AppModel.modelLabel(name))…", progress: nil)
-        case .fetchingLink(let title, let progress, let converting):
-            ProgressPane(
-                title: model.isFetchingCaptions ? LocalizedStringKey("Fetching captions…") : Self.fetchingTitle(title, converting: converting),
-                progress: progress
-            )
-        case .transcribing(let file):
-            LiveTranscribingPane(file: file)
+        case .downloadingModel, .loadingModel, .fetchingLink, .transcribing:
+            TranscriptPane()
         case .ready:
             if model.transcript != nil {
                 TranscriptPane()
@@ -158,29 +149,14 @@ struct ContentRoutes: View {
         }
     }
 
-    private static func fetchingTitle(_ videoTitle: String?, converting: Bool) -> LocalizedStringKey {
-        guard let videoTitle else { return "Downloading audio…" }
-        return converting ? "Preparing \(videoTitle)…" : "Downloading \(videoTitle)"
-    }
-
     private var phaseViewID: Int { Self.phaseViewID(for: model) }
 
-    /// The live words go at once: fading out under the finished page, their box collapses with the text spilling from it.
-    private static func phaseTransition(for id: Int) -> AnyTransition {
-        id == livePaneID ? .asymmetric(insertion: .opacity, removal: .identity) : .opacity
-    }
-
-    private static let livePaneID = 3
-
+    /// A run and the transcript it ends in are one page, so nothing is replaced when the text is whole.
     static func phaseViewID(for model: AppModel) -> Int {
         switch model.transcriptRoutePhase {
         case .idle: 0
-        case .downloadingModel: 1
-        case .loadingModel: 2
-        case .transcribing: livePaneID
-        case .ready: 5
+        case .downloadingModel, .loadingModel, .fetchingLink, .transcribing, .ready: 5
         case .failed: 6
-        case .fetchingLink: 8
         }
     }
 
@@ -259,26 +235,6 @@ private struct ToastLayer: View {
                 .frame(width: column.width, height: above ? column.minY : proxy.size.height, alignment: .bottom)
                 .offset(x: column.minX)
         }
-    }
-}
-
-/// Owns the route's only reads of the per-partial properties, which arrive several times a second.
-/// Reading them from `ContentRoutes` instead would invalidate the whole detail column each time.
-private struct LiveTranscribingPane: View {
-    @Environment(AppModel.self) private var model
-    let file: URL
-
-    var body: some View {
-        TranscribingPane(
-            file: file,
-            name: model.linkRunTitle.flatMap { $0.file == file ? $0.title : nil } ?? model.rerunEntryTitle,
-            partial: model.filePartialText,
-            progress: model.fileTranscribeFraction,
-            etaProgress: model.fileEtaFraction,
-            preparing: model.filePreparingFraction,
-            expectsPartials: model.activeEngineStreamsPartials,
-            stage: model.fileTranscribeStage
-        )
     }
 }
 

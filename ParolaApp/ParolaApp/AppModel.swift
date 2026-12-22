@@ -523,6 +523,7 @@ final class AppModel {
     var livePartialText: String = ""
     var liveVoiceActive: Bool = false
     var filePartialText: String = ""
+    let liveRun = LiveRun()
     /// The take run the Stage shows while it transcribes; nil once the run ends or is stopped, so its late callbacks land nowhere.
     private(set) var takeTranscription: TakeTranscription? {
         didSet { refreshStageHoldsTake() }
@@ -1722,6 +1723,7 @@ final class AppModel {
             if recording.map({ !$0.isOver }) ?? false { return .ready }
             if modelDownload.task != nil { return transcript == nil ? .idle : .ready }
         }
+        if liveRun.isAside, phase.isRun { return transcript == nil ? .idle : .ready }
         return phase
     }
 
@@ -2123,12 +2125,14 @@ final class AppModel {
     func retireFileRun(_ runToken: Int) {
         guard fileRunGeneration == runToken else { return }
         fileRunGeneration &+= 1
+        liveRun.end()
     }
 
     /// Whatever run holds the token loses it, and what it last painted goes with it.
     private func retireCurrentFileRun() {
         fileRunGeneration &+= 1
-        if !filePartialText.isEmpty { filePartialText = "" }
+        clearLiveText()
+        liveRun.end()
         fileTranscribeFraction = nil
         fileTranscribeStage = nil
     }
@@ -3296,8 +3300,9 @@ final class AppModel {
         cancelTranscriptionRuns(keepingDuplicateCheck: fetchedLink != nil)
         // An entry opened since the user started the run, during a download or a duplicate check, keeps the run out of it; another page doesn't, so the run's pane is there when they go back.
         let windowGeneration = windowGeneration ?? loadEntryGeneration
-        let startsOutOfSight = loadEntryGeneration != windowGeneration
+        let startsOutOfSight = loadEntryGeneration != windowGeneration && liveRun.returnedAt != loadEntryGeneration
         let runToken = nextFileRunToken()
+        liveRun.begin(fileURL)
         let landingKind: RunLanding.Kind = arrival != nil ? .arrival : fetchedLink == nil ? .file : .link
         let keepsResult = choices?.savesToLibrary ?? true
         if landingKind.policy.recents, keepsResult { noteRecentFile(fileURL) }
@@ -3328,7 +3333,7 @@ final class AppModel {
             }
             if !startsOutOfSight, let duration, self.mediaDurationSeconds == nil { self.mediaDurationSeconds = duration }
         }
-        filePartialText = ""
+        clearLiveText()
         fileTranscribeFraction = nil
         fileTranscribeStage = nil
 
@@ -3366,7 +3371,8 @@ final class AppModel {
                     progressHandler: makeFileProgressHandler(runToken: runToken),
                     stageHandler: makeFileStageHandler(fileURL: fileURL, runToken: runToken),
                     preparingHandler: makeFilePreparingHandler(runToken: runToken),
-                    workProfileHandler: makeFileWorkProfileHandler(runToken: runToken)
+                    workProfileHandler: makeFileWorkProfileHandler(runToken: runToken),
+                    linesHandler: makeFileLinesHandler(runToken: runToken)
                 )
                 try Task.checkCancellation()
                 var processed = await postProcessDetached(result)
@@ -3374,7 +3380,7 @@ final class AppModel {
                 try Task.checkCancellation()
                 if let fetchedLink { processed.sourceURL = fetchedLink.media.metadata.webpageURL ?? fetchedLink.link }
                 if !keepsResult {
-                    filePartialText = ""
+                    clearLiveText()
                     fileTranscribeFraction = nil
                     fileTranscribeStage = nil
                     leaveRunPhase()
@@ -3387,7 +3393,7 @@ final class AppModel {
                 // What the user opened meanwhile, or the page they went to, keeps the window: the run lands out of sight.
                 let outOfSight = userMovedOn(from: fileURL, since: windowGeneration)
                 if outOfSight, let arrival {
-                    filePartialText = ""
+                    clearLiveText()
                     fileTranscribeFraction = nil
                     fileTranscribeStage = nil
                     leaveRunPhase()
@@ -3406,7 +3412,7 @@ final class AppModel {
                     transcript = processed
                     adoptLoadedMediaDuration()
                 }
-                filePartialText = ""
+                clearLiveText()
                 fileTranscribeFraction = nil
                 fileTranscribeStage = nil
                 if outOfSight {
@@ -3442,7 +3448,7 @@ final class AppModel {
                 fetchedLink?.media.discard()
                 // A run a newer one replaced leaves the newer one's pane alone.
                 if fileRunGeneration == runToken {
-                    filePartialText = ""
+                    clearLiveText()
                     fileTranscribeFraction = nil
                     fileTranscribeStage = nil
                     if arrival == nil, !Task.isCancelled {
@@ -3485,7 +3491,8 @@ final class AppModel {
 
     /// The user opened an entry while a run was going, or went to another page than the run's.
     private func userMovedOn(since windowGeneration: Int) -> Bool {
-        loadEntryGeneration != windowGeneration || route != .transcript
+        if liveRun.isAside || route != .transcript { return true }
+        return loadEntryGeneration != windowGeneration && liveRun.returnedAt != loadEntryGeneration
     }
 
     /// The same for a run over a file, which a document or subtitles opened meanwhile take from it too.
@@ -3590,6 +3597,20 @@ final class AppModel {
             guard let self, self.fileRunGeneration == runToken, self.filePartialText != text else { return }
             self.filePartialText = text
         }
+    }
+
+    func makeFileLinesHandler(runToken: Int) -> @Sendable ([LiveLine]) -> Void {
+        { [weak self] lines in
+            Task { @MainActor [weak self] in
+                guard let self, self.fileRunGeneration == runToken else { return }
+                self.liveRun.add(lines)
+            }
+        }
+    }
+
+    func clearLiveText() {
+        if !filePartialText.isEmpty { filePartialText = "" }
+        liveRun.clear()
     }
 
     func makeFileStageHandler(fileURL: URL, runToken: Int) -> @Sendable (TranscribeStage) -> Void {

@@ -12,11 +12,14 @@ struct TranscriptLeadingItems: ToolbarContent {
         }
         if model.features.isEnabled(.ai) || model.offeredPaneModes.count > 1 {
             ToolbarItem {
-                if model.toolbarFit.tier.menuPicker {
-                    TranscriptPaneMenu()
-                } else {
-                    TranscriptPanePicker(iconOnly: model.toolbarFit.tier.iconPicker)
+                Group {
+                    if model.toolbarFit.tier.menuPicker {
+                        TranscriptPaneMenu()
+                    } else {
+                        TranscriptPanePicker(iconOnly: model.toolbarFit.tier.iconPicker)
+                    }
                 }
+                .disabled(model.runIsOnScreen)
             }
         }
     }
@@ -30,25 +33,28 @@ struct TranscriptActionItems: ToolbarContent {
         let _ = BodyProbe.hit("TranscriptActionItems", model)
         let fit = model.toolbarFit.tier
         ToolbarItemGroup(placement: .primaryAction) {
-            if model.readingIsOfShownEntry {
-                NowReadingControl(layout: model.nowReadingLayout)
-            } else if !fit.foldsReadAloud {
-                ReadAloudButton(source: model.transcriptPaneMode)
-            }
-            if model.transcriptEditorEnabled {
-                TranscriptEditToggle()
-            }
-            if !fit.foldsFormat {
-                TranscriptFormatMenu()
-            }
-            if fit.foldsAskAndShare {
-                TranscriptMoreMenu(includesFormat: fit.foldsFormat, includesReadAloud: fit.foldsReadAloud && !model.readingIsOfShownEntry)
-            } else {
-                if model.features.isEnabled(.ai) {
-                    AskAIMenu()
+            Group {
+                if model.readingIsOfShownEntry {
+                    NowReadingControl(layout: model.nowReadingLayout)
+                } else if !fit.foldsReadAloud {
+                    ReadAloudButton(source: model.transcriptPaneMode)
                 }
-                TranscriptShareMenu()
+                if model.transcriptEditorEnabled {
+                    TranscriptEditToggle()
+                }
+                if !fit.foldsFormat {
+                    TranscriptFormatMenu()
+                }
+                if fit.foldsAskAndShare {
+                    TranscriptMoreMenu(includesFormat: fit.foldsFormat, includesReadAloud: fit.foldsReadAloud && !model.readingIsOfShownEntry)
+                } else {
+                    if model.features.isEnabled(.ai) {
+                        AskAIMenu()
+                    }
+                    TranscriptShareMenu()
+                }
             }
+            .disabled(model.runIsOnScreen)
         }
     }
 }

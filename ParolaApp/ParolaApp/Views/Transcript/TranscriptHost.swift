@@ -1,22 +1,23 @@
 import SwiftUI
 import ParolaCore
 
-/// Which window a transcript view draws: the main window's open entry, or a viewer's own.
+/// Which transcript a view draws: the main window's open entry, the run it is waiting for, or a viewer's own.
 @MainActor
 enum TranscriptHost {
     case main(AppModel)
+    case run(AppModel)
     case viewer(EntryWindowSession)
 
     var playback: TranscriptPlayback {
         switch self {
-        case .main(let model): model.playback
+        case .main(let model), .run(let model): model.playback
         case .viewer(let session): session.playback
         }
     }
 
     var find: TranscriptFinder {
         switch self {
-        case .main(let model): model.find
+        case .main(let model), .run(let model): model.find
         case .viewer(let session): session.find
         }
     }
@@ -24,6 +25,7 @@ enum TranscriptHost {
     var entryID: LibraryEntry.ID? {
         switch self {
         case .main(let model): model.selectedEntryID
+        case .run: nil
         case .viewer(let session): session.entryID
         }
     }
@@ -31,6 +33,7 @@ enum TranscriptHost {
     var transcript: Transcript? {
         switch self {
         case .main(let model): model.transcript
+        case .run(let model): model.liveRun.transcript
         case .viewer(let session): session.transcript
         }
     }
@@ -39,6 +42,7 @@ enum TranscriptHost {
     var version: Int {
         switch self {
         case .main(let model): model.transcriptVersion
+        case .run(let model): model.liveRun.version
         case .viewer(let session): session.transcriptVersion
         }
     }
@@ -46,6 +50,7 @@ enum TranscriptHost {
     var speakers: [String] {
         switch self {
         case .main(let model): model.peopleController.transcriptSpeakers
+        case .run: []
         case .viewer(let session): session.speakers
         }
     }
@@ -53,6 +58,7 @@ enum TranscriptHost {
     var favorites: Set<Int> {
         switch self {
         case .main(let model): model.selectedEntryFavorites
+        case .run: []
         case .viewer(let session): session.favorites
         }
     }
@@ -61,6 +67,7 @@ enum TranscriptHost {
     var chapters: [Chapter] {
         switch self {
         case .main(let model): model.smartChapters
+        case .run: []
         case .viewer(let session): session.transcript?.chapterList ?? []
         }
     }
@@ -68,6 +75,7 @@ enum TranscriptHost {
     var flags: [EntryFlag] {
         switch self {
         case .main(let model): model.selectedEntryFlags
+        case .run: []
         case .viewer(let session): session.flags
         }
     }
@@ -75,6 +83,7 @@ enum TranscriptHost {
     func note(for segmentID: TranscriptSegment.ID) -> String? {
         switch self {
         case .main(let model): model.currentSegmentNote(for: segmentID)
+        case .run: nil
         case .viewer(let session): session.notes[String(segmentID)]
         }
     }
@@ -83,6 +92,7 @@ enum TranscriptHost {
     var speakerColorIndices: [String: Int] {
         switch self {
         case .main(let model): model.peopleController.speakerColorIndices
+        case .run: [:]
         case .viewer(let session): session.speakerColorIndices
         }
     }
@@ -90,6 +100,7 @@ enum TranscriptHost {
     func speakerColor(for label: String) -> Color {
         switch self {
         case .main(let model): model.peopleController.speakerColor(for: label)
+        case .run: DS.speakerColor(for: label, colorIndex: nil)
         case .viewer(let session): DS.speakerColor(for: label, colorIndex: session.speakerColorIndices[label])
         }
     }
@@ -102,6 +113,7 @@ enum TranscriptHost {
     func hasPerson(forSpeaker label: String) -> Bool {
         switch self {
         case .main(let model): model.peopleController.person(forSpeaker: label) != nil
+        case .run: false
         case .viewer(let session): session.colorIndex(forSpeaker: label) != nil
         }
     }
@@ -110,7 +122,7 @@ enum TranscriptHost {
     var favoritesOnly: Bool {
         switch self {
         case .main(let model): model.favoritesOnly
-        case .viewer: false
+        case .run, .viewer: false
         }
     }
 
@@ -119,6 +131,7 @@ enum TranscriptHost {
         get {
             let picked: SpeakerFilter? = switch self {
             case .main(let model): model.selectedEntryID.flatMap { model.entrySpeakerFilters[$0] }
+            case .run: nil
             case .viewer(let session): session.speakerFilter
             }
             return picked.flatMap { SpeakerFilter.kept($0, speakers: speakers, unnamed: unnamedSpeakers) }
@@ -132,6 +145,8 @@ enum TranscriptHost {
                 } else {
                     model.entrySpeakerFilters.removeValue(forKey: entryID)
                 }
+            case .run:
+                break
             case .viewer(let session):
                 session.speakerFilter = newValue
             }
@@ -155,7 +170,7 @@ enum TranscriptHost {
     var readingKey: String? {
         switch self {
         case .main(let model): model.readingViewKey
-        case .viewer: nil
+        case .run, .viewer: nil
         }
     }
 
@@ -164,16 +179,26 @@ enum TranscriptHost {
         guard playback.pendingRevealSegmentID == nil else { return false }
         switch self {
         case .main(let model): return !model.readAloud.revealPending
+        case .run: return false
         case .viewer: return true
         }
     }
 
-    var showsTitleHeading: Bool { isEditable }
+    var showsTitleHeading: Bool {
+        if case .viewer = self { return false }
+        return true
+    }
+
+    /// The text is still coming in.
+    var isRunning: Bool {
+        if case .run = self { return true }
+        return false
+    }
 
     var pendingEditSegmentID: TranscriptSegment.ID? {
         switch self {
         case .main(let model): model.pendingSegmentEditID
-        case .viewer: nil
+        case .run, .viewer: nil
         }
     }
 
@@ -251,7 +276,7 @@ enum PendingReveal {
 extension TranscriptHost: Equatable {
     nonisolated static func == (lhs: TranscriptHost, rhs: TranscriptHost) -> Bool {
         switch (lhs, rhs) {
-        case let (.main(a), .main(b)): a === b
+        case let (.main(a), .main(b)), let (.run(a), .run(b)): a === b
         case let (.viewer(a), .viewer(b)): a === b
         default: false
         }

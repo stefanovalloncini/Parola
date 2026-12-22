@@ -201,11 +201,14 @@ extension AppModel {
         route == .transcript && hasTranscript && !isBrowsingLibrary
     }
 
-    /// The transcript page itself is up, not a run over it, so the toolbar carries its controls.
+    /// The transcript page is up, or the run that ends on it, so the toolbar carries its controls; a run's wait for their text.
     var transcriptToolbarShows: Bool {
+        if runIsOnScreen { return true }
         guard case .ready = transcriptRoutePhase else { return false }
         return transcriptIsOnScreen
     }
+
+    var runIsOnScreen: Bool { route == .transcript && transcriptRoutePhase.isRun }
 
     /// With no transcript in front, ⌘F goes to the page's search field, as in Finder and Mail.
     var findCommandEnabled: Bool {

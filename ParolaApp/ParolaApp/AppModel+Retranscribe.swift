@@ -397,7 +397,7 @@ extension AppModel {
                         ?? String(localized: "This transcript came in without its audio.")
                 )
             }
-            filePartialText = ""
+            clearLiveText()
             fileTranscribeFraction = nil
             fileTranscribeStage = nil
             // One that waited can start with another entry open, whose page it leaves alone.
@@ -419,7 +419,8 @@ extension AppModel {
                 progressHandler: makeFileProgressHandler(runToken: runToken),
                 stageHandler: makeFileStageHandler(fileURL: audioURL, runToken: runToken),
                 preparingHandler: makeFilePreparingHandler(runToken: runToken),
-                workProfileHandler: makeFileWorkProfileHandler(runToken: runToken)
+                workProfileHandler: makeFileWorkProfileHandler(runToken: runToken),
+                linesHandler: makeFileLinesHandler(runToken: runToken)
             )
             var processed = await postProcessDetached(result)
             if meeting { processed.sourceURL = audioURL }
@@ -448,7 +449,7 @@ extension AppModel {
         }
         // Its stage events can have taken the phase of a model download that ran beside it.
         if !showsRun { leaveRunPhase() }
-        filePartialText = ""
+        clearLiveText()
         fileTranscribeFraction = nil
         fileTranscribeStage = nil
         fileTranscribeTask = nil
