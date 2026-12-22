@@ -20,7 +20,16 @@ struct EmptyTranscriptPane: View {
 
     @ViewBuilder
     private var state: some View {
-        if model.transcriptIsUntranscribed {
+        if model.transcriptIsUntranscribed, let entry = model.selectedEntryID.flatMap({ model.libraryEntry(id: $0) }),
+           !AppModel.hasStoredAudio(entry) {
+            EmptyStateView(
+                systemImage: "waveform.slash",
+                title: "No Audio",
+                message: entry.takeNotes.isEmpty
+                    ? "This recording has no audio, so there is nothing to transcribe."
+                    : "This recording has no audio, so there is nothing to transcribe. What you wrote is in the Notes tab."
+            )
+        } else if model.transcriptIsUntranscribed {
             EmptyStateView(
                 systemImage: "waveform",
                 title: "Not Transcribed",

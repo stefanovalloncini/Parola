@@ -23,6 +23,11 @@ extension AppModel {
         entry.wordCount.map { $0 == 0 } ?? entry.modelName.isEmpty
     }
 
+    /// A take that left no audio and no words, kept for what was written about it.
+    nonisolated static func holdsOnlyNotes(_ entry: LibraryEntry) -> Bool {
+        !hasStoredAudio(entry) && hasNoWords(entry) && !entry.takeNotes.isEmpty
+    }
+
     /// Something is still reading or writing this entry's audio: a run, a take's full pass or mic track, or the steps after a landing.
     func entryAudioIsBusy(_ id: LibraryEntry.ID, holdingSwap: Bool = false) -> Bool {
         if retranscribeRequest?.entryID == id || deferredReruns.contains(id) { return true }

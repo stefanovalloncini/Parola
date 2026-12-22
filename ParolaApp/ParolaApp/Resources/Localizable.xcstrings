@@ -46277,6 +46277,93 @@
         }
       }
     },
+    "No Audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Audio"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin audio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas d'audio"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun audio"
+          }
+        }
+      }
+    },
+    "This recording has no audio, so there is nothing to transcribe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Aufnahme hat kein Audio, also gibt es nichts zu transkribieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta grabación no tiene audio, así que no hay nada que transcribir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet enregistrement n'a pas d'audio, il n'y a donc rien à transcrire."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa registrazione non ha audio, quindi non c'è niente da trascrivere."
+          }
+        }
+      }
+    },
+    "This recording has no audio, so there is nothing to transcribe. What you wrote is in the Notes tab.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Aufnahme hat kein Audio, also gibt es nichts zu transkribieren. Was du geschrieben hast, steht im Tab „Notizen“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta grabación no tiene audio, así que no hay nada que transcribir. Lo que escribiste está en la pestaña Notas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet enregistrement n'a pas d'audio, il n'y a donc rien à transcrire. Ce que vous avez écrit est dans l'onglet Notes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa registrazione non ha audio, quindi non c'è niente da trascrivere. Quello che hai scritto è nella scheda Note."
+          }
+        }
+      }
+    },
     "Not a valid settings file.": {
       "extractionState": "manual",
       "localizations": {

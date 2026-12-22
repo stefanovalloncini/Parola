@@ -1765,7 +1765,7 @@ final class AppModel {
             guard oldValue != selectedEntryID else { return }
             isEditingTranscriptText = false
             keptTranscriptRows.clear()
-            transcriptPaneMode = .transcript
+            transcriptPaneMode = selectedEntryID.flatMap { libraryEntry(id: $0) }.map(Self.holdsOnlyNotes) == true ? .notes : .transcript
             updateSelectedEntryMirrors()
             dropTakeSavedOnceLeft()
             dropExportNotice(ofOtherThan: selectedEntryID)
