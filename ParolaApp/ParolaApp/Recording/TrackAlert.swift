@@ -8,6 +8,8 @@ enum TrackAlert: Equatable {
     case micAllZeros
     /// The Mac side: a meeting's call, or the app a take records, named.
     case macSendsNothing(app: String?)
+    /// A take of the whole Mac: something plays and none of it arrives.
+    case wholeMacSendsNothing
 
     /// How long after an unmute the microphone's meter is not read.
     static let unmuteGrace: Duration = .seconds(1)
@@ -18,13 +20,14 @@ enum TrackAlert: Equatable {
         case .micAllZeros: String(localized: "The microphone is silent.", bundle: bundle)
         case .macSendsNothing(nil): String(localized: "No sound from the call.", bundle: bundle)
         case .macSendsNothing(let app?): String(localized: "No sound from \(app).", bundle: bundle)
+        case .wholeMacSendsNothing: String(localized: "No sound from your Mac.", bundle: bundle)
         }
     }
 
     var symbol: String {
         switch self {
         case .micSendsNothing, .micAllZeros: "mic.slash"
-        case .macSendsNothing: "speaker.slash"
+        case .macSendsNothing, .wholeMacSendsNothing: "speaker.slash"
         }
     }
 

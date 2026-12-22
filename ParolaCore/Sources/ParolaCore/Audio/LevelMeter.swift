@@ -14,6 +14,7 @@ public final class LevelMeter: Sendable {
         var firstReadingAt: ContinuousClock.Instant?
         var lastReadingAt: ContinuousClock.Instant?
         var lastSignalAt: ContinuousClock.Instant?
+        var missesSound = false
     }
 
     private let reading = OSAllocatedUnfairLock(initialState: Reading())
@@ -73,6 +74,15 @@ public final class LevelMeter: Sendable {
     /// When a buffer last carried any sample but zero; nil while every one has been zeros, as an input cut off sends.
     public var lastSignalAt: ContinuousClock.Instant? {
         reading.withLock(\.lastSignalAt)
+    }
+
+    /// Something plays and none of it has reached the capture for a while. Only a capture that can tell it from a quiet Mac says so.
+    public var missesSound: Bool {
+        reading.withLock(\.missesSound)
+    }
+
+    func setMissesSound(_ misses: Bool) {
+        reading.withLock { $0.missesSound = misses }
     }
 
     public func reset() {

@@ -927,6 +927,15 @@ final class TapPulse: Sendable {
     }
 
     var beats: Int { count.withLock { $0 } }
+
+    private let sound = OSAllocatedUnfairLock(initialState: 0)
+
+    /// Counts a buffer that carried any sample but zero, from a tap that looks.
+    func heard() {
+        sound.withLock { $0 &+= 1 }
+    }
+
+    var sounds: Int { sound.withLock { $0 } }
 }
 
 /// Lets a tap's buffers through only while the capture owns its engine: from the moment the actor takes it until it lets it go, so

@@ -45929,6 +45929,35 @@
         }
       }
     },
+    "No sound from your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Ton vom Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No llega sonido del Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun son du Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun suono dal Mac."
+          }
+        }
+      }
+    },
     "No sound from your Mac or your microphone.": {
       "extractionState": "manual",
       "localizations": {

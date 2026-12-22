@@ -20,6 +20,19 @@ actor WholeMacTapSource: LiveAudioSource {
     static let quietTick: Duration = .milliseconds(100)
     static let quietMargin: Duration = .milliseconds(200)
 
+    /// How long something plays with none of it arriving before the meter says so. Zeros get longer once the take has had
+    /// sound, as a call in which nobody speaks sends them too.
+    static let missedLimit: Duration = .seconds(10)
+    static let zerosLimit: Duration = .seconds(60)
+    static let missedTick: Duration = .seconds(2)
+
+    private struct Missed {
+        var beats = 0
+        var sounds = 0
+        var sendsZeros = false
+        var lasted = Duration.zero
+    }
+
     nonisolated let levelMeter: LevelMeter
     private let device: WholeMacTapDevice
     private let watch: TrackReconnect.Watch
@@ -35,6 +48,8 @@ actor WholeMacTapSource: LiveAudioSource {
     private var track: TrackReconnect?
     private var stopListening: [@Sendable () -> Void] = []
     private var writingQuiet: Task<Void, Never>?
+    private var missed = Missed()
+    private var watchingMissed: Task<Void, Never>?
     private var starting = false
     private var cancelled = false
     private var discarded = false
@@ -100,6 +115,7 @@ actor WholeMacTapSource: LiveAudioSource {
             throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
         }
         writeQuietStretches()
+        watchForMissedSound()
         await watchTrack()
     }
 
@@ -192,9 +208,35 @@ actor WholeMacTapSource: LiveAudioSource {
 
     private func whyQuiet() async -> TrackReconnect.Quiet {
         if isBroken { return .broken }
+        return await isAnythingPlaying() ? .stalled : .nothingPlays
+    }
+
+    private func isAnythingPlaying() async -> Bool {
         let device = device
-        let playing = try? await ProcessTapAudioSource.offCooperativePool { device.isAnythingPlaying() }
-        return playing == true ? .stalled : .nothingPlays
+        return (try? await ProcessTapAudioSource.offCooperativePool { device.isAnythingPlaying() }) ?? false
+    }
+
+    private func watchForMissedSound() {
+        let clock = watch.clock
+        watchingMissed = Task { [weak self] in
+            while (try? await clock.sleep(for: Self.missedTick)) != nil {
+                guard let self else { return }
+                await self.lookForMissedSound()
+            }
+        }
+    }
+
+    /// Once told, a stretch stays told until sound arrives, nothing plays or the take pauses.
+    private func lookForMissedSound() async {
+        let last = missed
+        missed = Missed(beats: pulse.beats, sounds: pulse.sounds)
+        missed.sendsZeros = missed.beats != last.beats
+        if !isPaused, missed.sounds == last.sounds, await isAnythingPlaying() {
+            missed.lasted = (missed.sendsZeros == last.sendsZeros ? last.lasted : .zero) + Self.missedTick
+        }
+        guard !cancelled, !endedByItself else { return }
+        let limit = missed.sendsZeros && missed.sounds > 0 ? Self.zerosLimit : Self.missedLimit
+        levelMeter.setMissesSound(missed.lasted >= limit || levelMeter.missesSound && missed.lasted > .zero)
     }
 
     /// A new tap takes over the running one's writer, so the take goes on in the same file. The old one stops once the new one
@@ -271,6 +313,7 @@ actor WholeMacTapSource: LiveAudioSource {
         ParolaLog.error(.audioCapture, "the system audio tap stopped and could not be brought back")
         endedByItself = true
         writingQuiet?.cancel()
+        watchingMissed?.cancel()
         await stopWatching()
         endHandler?()
         endHandler = nil
@@ -337,6 +380,8 @@ actor WholeMacTapSource: LiveAudioSource {
         releaseStartWaiters()
         writingQuiet?.cancel()
         writingQuiet = nil
+        watchingMissed?.cancel()
+        watchingMissed = nil
         // Taken before the first await, so a second stop that interleaves finds nothing left to close.
         let running = parts
         let stopping = handler
@@ -402,9 +447,8 @@ struct WholeMacTapDevice: Sendable {
         signature: { ProcessTapAudioSource.signature(of: $0.tapID) },
         ownProcesses: { currentOwnProcesses(among: AudioProcessObjectList.current()) },
         isAnythingPlaying: {
-            let objects = AudioProcessObjectList.current()
-            let own = currentOwnProcesses(among: objects)
-            return objects.contains { !own.contains($0) && AudioProcessObjectList.isRunningOutput($0) == true }
+            let playing = AudioProcessObjectList.current().filter { AudioProcessObjectList.isRunningOutput($0) == true }
+            return currentOwnProcesses(among: playing).count < playing.count
         },
         listen: { ProcessTapAudioSource.listenToOutput($0) }
     )

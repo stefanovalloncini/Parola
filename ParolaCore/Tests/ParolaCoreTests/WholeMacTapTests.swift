@@ -207,6 +207,31 @@ struct WholeMacTapReconnectTests {
         await tap.cancel()
     }
 
+    @Test("a tap that brings nothing of what plays, no buffers or only zeros, says so until sound comes; a quiet Mac never does", .timeLimit(.minutes(1)))
+    @available(macOS 14.2, *)
+    func missedSoundIsTold() async throws {
+        let fake = FakeTapDevice()
+        let clock = TestClock()
+        let tap = fake.source(clock: clock)
+        try await tap.start()
+        for _ in 0..<60 {
+            await clock.run(for: .seconds(1))
+            #expect(!tap.levelMeter.missesSound)
+        }
+
+        fake.setPlaying(true)
+        await clock.run(until: "the stall to be told") { tap.levelMeter.missesSound }
+        fake.feed(tap: fake.scopes.count, amplitude: 0.3)
+        await clock.run(until: "the sound to end that") { !tap.levelMeter.missesSound }
+        for second in 1...70 {
+            fake.feed(tap: fake.scopes.count, amplitude: 0)
+            await clock.run(for: .seconds(1))
+            if second == 30 { #expect(!tap.levelMeter.missesSound, "a pause in a call") }
+        }
+        #expect(tap.levelMeter.missesSound)
+        await tap.cancel()
+    }
+
     @Test("a tap that can't be built or started again ends the capture and tells the take once", .timeLimit(.minutes(1)), arguments: [true, false])
     @available(macOS 14.2, *)
     func failedReconnectsEndTheCapture(installFails: Bool) async throws {

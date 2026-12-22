@@ -5086,11 +5086,14 @@ final class AppModel {
         guard take.source == .systemAudio else {
             return TrackAlert.of(mac: nil, mic: micHealth(recordingLevelMeter, since: start.at), app: nil)
         }
+        let meeting = take.category == .meeting || take.askedForMeeting
+        if recordingLevelMeter?.missesSound == true, !takeMacAudioStopped {
+            return meeting ? .macSendsNothing(app: nil) : .wholeMacSendsNothing
+        }
         // A tap's IO runs through silence and a whole-Mac stream's may not, so only a running tap is watched.
         let watchesMac = liveSource is any TargetsGoneReporting && takeWaitingForApp == nil && !takeMacAudioStopped
         let mac = watchesMac ? recordingLevelMeter.map { health($0, since: start.at) } : nil
         let mic = micTrackReading(of: take.id).flatMap { micHealth($0.meter, since: $0.since) }
-        let meeting = take.category == .meeting || take.askedForMeeting
         return TrackAlert.of(mac: mac, mic: mic, app: meeting ? nil : appName(of: take))
     }
 

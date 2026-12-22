@@ -900,6 +900,7 @@ final class TapHandler: @unchecked Sendable {
             let length = AudioConvertNanosToHostTime(UInt64(Double(copy.frameLength) / copy.format.sampleRate * 1e9))
             let start = min(hostTime ?? now - length, now)
             if let gap = hostTimeline.gap(from: start, to: start + length) { writer.writeSilence(gap, format: outputFormat) }
+            if !AudioLevel.isAllZeros(outBuffer) { pulse?.heard() }
         }
         writer.write(outBuffer)
         onLevel(AudioLevel.loudestChannel(of: copy))
