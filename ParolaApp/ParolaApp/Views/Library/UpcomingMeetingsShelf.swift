@@ -51,10 +51,12 @@ private struct UpcomingMeetingCard: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: UpcomingMeetingCopy.when(meeting))
-                .font(DS.Font.secondaryDigits)
-                .foregroundStyle(DS.Color.secondaryText)
-                .lineLimit(1)
+            TimelineView(.everyMinute) { context in
+                Text(verbatim: UpcomingMeetingCopy.when(meeting, now: context.date))
+                    .font(DS.Font.secondaryDigits)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .lineLimit(1)
+            }
             Button { showsDetails = true } label: {
                 Text(verbatim: meeting.title)
                     .font(DS.Font.heading)
