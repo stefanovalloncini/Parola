@@ -58,6 +58,7 @@ final class ShareInboxImporter {
                 background?.skipItem()
                 continue
             }
+            await coordinator.waitUntilIdle()
             if background?.batchHasStopped == true { return }
             guard let started = ShareInbox.beginAttempt(item) else {
                 logger.error("Could not record an attempt for a shared file; leaving it in the Inbox")

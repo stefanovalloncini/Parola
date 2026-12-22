@@ -92,6 +92,8 @@ final class TranscriptionCoordinator {
     }
     @ObservationIgnored var downloadGate: CellularDownloadGate?
     @ObservationIgnored var onSalvage: (@MainActor () -> Void)?
+    /// A file's failure that another file run keeps off the banner.
+    @ObservationIgnored var onFileFailure: (@MainActor (String) -> Void)?
     /// Notes written after their take was saved reached its entry, or could not.
     @ObservationIgnored var onNotesSaved: (@MainActor ((any Error)?) -> Void)?
     @ObservationIgnored var audioSession: any RecordingAudioSessioning = RecordingAudioSession()
@@ -270,19 +272,23 @@ final class TranscriptionCoordinator {
     }
 
     func reportFileImportFailure(_ error: Error) {
-        filePhase = .failed(message: FailureText.message(for: error))
+        let message = FailureText.message(for: error)
+        guard !filePhase.isBusy else {
+            onFileFailure?(message)
+            return
+        }
+        filePhase = .failed(message: message)
     }
 
     private func runTranscription(audio: URL) {
-        transcribeTask?.cancel()
-        transcribeGeneration += 1
-        let generation = transcribeGeneration
-        transcribeTask = Task { _ = await performFileRun(audio: audio, digest: nil, generation: generation) }
+        Task { _ = await transcribeImportedFile(at: audio) }
     }
 
-    /// Runs one file to the end. The caller waits for a free model first (`waitUntilIdle`); `audio` is left in place unless it is an import copy.
+    /// Runs one file to the end, after the takes and runs already under way; `audio` is left in place unless it is an import copy.
     func transcribeImportedFile(at audio: URL, digest: String? = nil) async -> FileRunResult {
-        transcribeTask?.cancel()
+        await waitUntilIdle()
+        // Claimed before the next await, so of two files that waited only one goes on.
+        filePhase = .loadingModel(name: settings.modelName)
         transcribeGeneration += 1
         let generation = transcribeGeneration
         let task = Task { await performFileRun(audio: audio, digest: digest, generation: generation) }
@@ -291,11 +297,13 @@ final class TranscriptionCoordinator {
     }
 
     func waitUntilIdle() async {
+        guard isOccupied else { return }
         while isOccupied {
             await withCheckedContinuation { continuation in
                 withObservationTracking { _ = isOccupied } onChange: { continuation.resume() }
             }
         }
+        if case .failed(let message) = filePhase { onFileFailure?(message) }
     }
 
     /// An entry with the audio and no words, which the Transcribe action can fill later.
@@ -312,15 +320,15 @@ final class TranscriptionCoordinator {
 
     private func performFileRun(audio: URL, digest: String?, generation: Int) async -> FileRunResult {
         var keepCopy = false
+        var ended = Phase.idle
         defer {
             if !keepCopy { Self.removeImportCopy(audio) }
-            if generation == transcribeGeneration { transcribeTask = nil }
+            transcribeTask = nil
+            filePhase = ended
         }
-        filePhase = .loadingModel(name: settings.modelName)
         await beginRun(token: generation, name: Self.runName(for: audio), audio: audio)
         do {
             if let downloadGate, !(await downloadGate.allowsDownload(of: settings.modelName)) {
-                if generation == transcribeGeneration { filePhase = .idle }
                 finishRun(token: generation, .cancelled)
                 return .blocked
             }
@@ -337,12 +345,10 @@ final class TranscriptionCoordinator {
             }
             try Task.checkCancellation()
             let entry = try await saveFileResult(result, audio: audio, digest: digest)
-            filePhase = .idle
             finishRun(token: generation, .saved(entryID: entry.id))
             onComplete?(entry)
             return .saved(entry)
         } catch is CancellationError {
-            if generation == transcribeGeneration { filePhase = .idle }
             guard let stop = stopReason(token: generation) else {
                 finishRun(token: generation, .cancelled)
                 return .cancelled
@@ -355,7 +361,7 @@ final class TranscriptionCoordinator {
             finishRun(token: generation, .stopped(stop))
             return .stopped
         } catch {
-            if generation == transcribeGeneration { filePhase = .failed(message: FailureText.message(for: error)) }
+            ended = .failed(message: FailureText.message(for: error))
             finishRun(token: generation, .failed)
             return .failed(transient: Self.isTransient(error))
         }
@@ -482,11 +488,14 @@ final class TranscriptionCoordinator {
         if case .failed = phase { phase = .idle }
         entryTranscriptionFailure = nil
         transcribingEntryID = id
+        filePhase = .loadingModel(name: settings.modelName)
         transcribeGeneration += 1
         let generation = transcribeGeneration
         let task = Task { () -> Bool in
-            defer { if generation == transcribeGeneration { transcribingEntryID = nil } }
-            filePhase = .loadingModel(name: settings.modelName)
+            defer {
+                transcribingEntryID = nil
+                filePhase = .idle
+            }
             let title = (try? await library.load(id).entry.title) ?? Self.runName(for: audio)
             await beginRun(token: generation, name: title, audio: audio)
             do {
@@ -509,22 +518,16 @@ final class TranscriptionCoordinator {
                     try await library.replaceFavoritesWithTakeMarkers(in: processed.segments, for: id)
                     if let entry = try? await library.load(id).entry { onComplete?(entry) }
                 }
-                filePhase = .idle
                 finishRun(token: generation, replaced ? .saved(entryID: id) : .cancelled)
                 return replaced
             } catch is CancellationError {
-                if generation == transcribeGeneration { filePhase = .idle }
                 finishRun(token: generation, stopReason(token: generation).map { .landed(entryID: id, $0) } ?? .cancelled)
                 return false
             } catch LibraryStore.LibraryError.notFound(_) {
-                if generation == transcribeGeneration { filePhase = .idle }
                 finishRun(token: generation, .cancelled)
                 return false
             } catch {
-                if generation == transcribeGeneration {
-                    entryTranscriptionFailure = FailureText.message(for: error)
-                    filePhase = .idle
-                }
+                entryTranscriptionFailure = FailureText.message(for: error)
                 finishRun(token: generation, .failed)
                 return false
             }

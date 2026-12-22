@@ -230,6 +230,30 @@ struct TranscriptionCoordinatorTests {
         #expect(duringRun == 1)
     }
 
+    @Test("a file opened during another's run waits for it, and both are saved", .timeLimit(.minutes(1)))
+    func secondFileWaitsItsTurn() async throws {
+        let (coord, library) = try makeCoordinator()
+        let (held, release) = AsyncStream.makeStream(of: Void.self)
+        coord.transcribeFile = { _, _, _ in
+            for await _ in held {}
+            return Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "Words.")], language: "en", modelName: "base")
+        }
+        let interview = try TestAudio.writeWav(samples: 20_000, named: "\(UUID().uuidString)-Interview.wav")
+        let memo = try TestAudio.writeWav(samples: 24_000, named: "\(UUID().uuidString)-Memo.wav")
+
+        let first = Task { await coord.transcribeImportedFile(at: interview) }
+        try await pollUntil { if case .transcribing = coord.phase { return true } else { return false } }
+        let second = Task { await coord.transcribeImportedFile(at: memo) }
+        try await Task.sleep(for: .milliseconds(50))
+        release.finish()
+
+        for result in [await first.value, await second.value] {
+            if case .saved = result {} else { Issue.record("a file was dropped: \(result)") }
+        }
+        #expect(await library.list().count == 2)
+        #expect(coord.phase == .idle)
+    }
+
     @Test("removing an import copy leaves a file outside an import folder alone")
     func removeImportCopyIsScoped() throws {
         let stray = FileManager.default.temporaryDirectory
