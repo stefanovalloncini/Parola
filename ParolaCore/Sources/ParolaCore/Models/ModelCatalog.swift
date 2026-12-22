@@ -303,13 +303,23 @@ public enum ModelCatalog {
     /// The model a dictation take runs on: the picked one, or the recommended installed Whisper when the picked
     /// Parakeet can't speak `language`. With no Whisper installed the pick stays, and the session rejects the language.
     /// Auto (nil) is accepted: v3 transcribes whichever of its 25 languages it hears, v2 only English. A model that
-    /// reads files only hands dictation to an installed Parakeet, then to the default model.
+    /// reads files only hands dictation to an installed Parakeet, then to the default model. A folder of the person's
+    /// own that has gone gives way to the default model.
     public static func dictationModel(
         picked: String,
         language: String?,
         configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     ) -> DictationModelChoice {
+        // A managed default can be an added model whose folder has gone too.
+        if hasGone(picked, isInstalled: isInstalled),
+           case let standIn = liveDefault(configuration: configuration, isInstalled: isInstalled), standIn != picked {
+            var choice = dictationModel(
+                picked: standIn, language: language, configuration: configuration, isInstalled: isInstalled
+            )
+            choice.pickedWasGone = true
+            return choice
+        }
         if readsFilesOnly(id: picked) {
             let allowed = configuration.filterAllowed(all)
             let parakeet = automaticParakeet(language: language) { id in allowed.contains { $0.id == id } && isInstalled(id) }
@@ -346,6 +356,8 @@ public enum ModelCatalog {
         func usable(_ id: String) -> Bool {
             allowed.contains { $0.id == id } && isInstalled(id) && canStream(id: id, for: .captions)
         }
+        let transcriptionModel = hasGone(transcriptionModel, isInstalled: isInstalled)
+            ? liveDefault(configuration: configuration, isInstalled: isInstalled) : transcriptionModel
         var pickedWasGone = false
         if !picked.isEmpty {
             if usable(picked) { return LiveTextModelChoice(model: picked, pickedWasGone: false) }
@@ -358,6 +370,11 @@ public enum ModelCatalog {
             return automatic(parakeet)
         }
         return automatic(filesOnly ? liveDefault(configuration: configuration, isInstalled: isInstalled) : transcriptionModel)
+    }
+
+    /// A download of an id that isn't shipped would ask Hugging Face for a folder's name.
+    private static func hasGone(_ id: String, isInstalled: (String) -> Bool) -> Bool {
+        shippedVariant(id: id) == nil && !isInstalled(id)
     }
 
     /// The installed Parakeet an automatic choice prefers for `language`: Ultra, then v3, then v2 for a language named as English.
@@ -507,4 +524,6 @@ public struct LiveTextModelChoice: Equatable, Sendable {
 public struct DictationModelChoice: Equatable, Sendable {
     public let model: String
     public let replacedParakeet: Bool
+    /// The picked model's folder was no longer there, so the default model stands in.
+    public var pickedWasGone = false
 }

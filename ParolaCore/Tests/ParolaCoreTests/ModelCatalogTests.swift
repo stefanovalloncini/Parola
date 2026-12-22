@@ -295,6 +295,21 @@ struct ModelCatalogLookupTests {
         }
     }
 
+    @Test("a model folder that has gone is never asked of the dictation or live text engine")
+    func goneFolder() {
+        let installed: Set<String> = [ModelCatalog.fallbackModelID]
+        let dictation = ModelCatalog.dictationModel(
+            picked: "My Folder", language: "en", configuration: makeConfig([:]), isInstalled: { installed.contains($0) }
+        )
+        #expect(dictation.model != "My Folder")
+        #expect(dictation.pickedWasGone)
+        let live = ModelCatalog.liveTextModel(
+            picked: "", transcriptionModel: "My Folder", language: "en", translatesToEnglish: false,
+            configuration: makeConfig([:]), isInstalled: { installed.contains($0) }
+        )
+        #expect(live.model != "My Folder")
+    }
+
     @Test("a Parakeet pick keeps its language, falls back to the recommended installed Whisper otherwise")
     func dictationModelFallback() {
         let v2 = "nvidia_parakeet-tdt-0.6b-v2"

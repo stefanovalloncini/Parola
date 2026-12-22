@@ -70,6 +70,7 @@
 
 ### Transcription
 - Add a WhisperKit model folder of your own with Add Model… in Settings ▸ Local Models, by dropping the folder on that pane, or with `parola models add`. Parola copies it into Added Models in the models folder, lists it under Added by you in every model list, and never goes online for it. Remove moves the folder to the Trash.
+- If a model folder you added is gone, dictation and live text use the default model, and Settings ▸ Dictation says so.
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.
 - Transcribe Again can send the audio of a file or a link to an online service picked in its Model menu. A transcript made online offers Transcribe Again with the same service, and says so before it runs.
 - A watched folder can send every file that arrives in it to an online service, chosen in the folder's options. Folders stay on this Mac unless you choose one.

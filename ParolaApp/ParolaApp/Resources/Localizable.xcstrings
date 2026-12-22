@@ -1,6 +1,35 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ isn't on this Mac, so dictation uses %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist nicht auf diesem Mac, deshalb verwendet das Diktat %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no está en este Mac, así que el dictado usa %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n’est pas sur ce Mac, la dictée utilise donc %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è su questo Mac, quindi la dettatura usa %@."
+          }
+        }
+      }
+    },
     "chapters": {
       "extractionState": "manual",
       "localizations": {

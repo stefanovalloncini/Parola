@@ -463,16 +463,20 @@ extension AppModel {
             picked: dictationPickedModel, language: settings.selectedLanguage, isInstalled: { [modelResidency] in modelResidency.isInstalled($0) }
         )
         let filesOnly = ModelCatalog.readsFilesOnly(id: dictationPickedModel)
-        let model = filesOnly ? choice.model : dictationPickedModel
+        let standsIn = filesOnly || choice.pickedWasGone
+        let model = standsIn ? choice.model : dictationPickedModel
         let warnings = AppModel.dictationModelWarnings(
             model: model,
             useStreaming: settings.useStreaming,
             language: settings.selectedLanguage,
-            isInstalled: filesOnly ? modelResidency.isInstalled(model) : availableModels.first(where: { $0.name == model })?.isInstalled ?? false,
+            isInstalled: standsIn ? modelResidency.isInstalled(model) : availableModels.first(where: { $0.name == model })?.isInstalled ?? false,
             whisperFallbackInstalled: choice.replacedParakeet
         )
-        guard filesOnly else { return warnings }
+        guard standsIn else { return warnings }
         let label = AppModel.modelLabel(dictationPickedModel)
+        if choice.pickedWasGone {
+            return [String(localized: "\(label) isn't on this Mac, so dictation uses \(AppModel.modelLabel(model)).")] + warnings
+        }
         return [String(localized: "\(label) transcribes files only, so dictation uses \(AppModel.modelLabel(model)).")] + warnings
     }
 
