@@ -34,9 +34,9 @@ enum ParolaIntentError: LocalizedError, CustomLocalizedStringResourceConvertible
 /// The newest entry's id and text. `rescan` is for a store other than the one the app writes through,
 /// whose caches can't see the app's writes; the app's own store passes false and keeps its caches.
 public enum IntentTranscriptLookup {
-    public static func latestTranscriptText(in store: LibraryStore, rescan: Bool) async throws -> (entryID: String, text: String) {
+    public static func latestTranscriptText(in store: LibraryStore, rescan: Bool, skipping category: EntryCategory? = nil) async throws -> (entryID: String, text: String) {
         if rescan { await store.dropCaches() }
-        guard let latest = await store.list().first else {
+        guard let latest = await store.list().first(where: { category == nil || $0.category != category }) else {
             throw ParolaIntentError.noTranscripts
         }
         let loaded = try await store.load(latest.id)

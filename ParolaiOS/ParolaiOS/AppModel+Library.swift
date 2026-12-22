@@ -7,7 +7,7 @@ extension AppModel {
     func registerIntentPerformers() {
         IntentPerformers.library.withLock { $0 = library }
         IntentPerformers.openLatest = { [library, weak self] in
-            let latest = try await IntentTranscriptLookup.latestTranscriptText(in: library, rescan: false)
+            let latest = try await IntentTranscriptLookup.latestTranscriptText(in: library, rescan: false, skipping: .dictation)
             self?.pendingOpenEntryID = latest.entryID
             return latest.text
         }

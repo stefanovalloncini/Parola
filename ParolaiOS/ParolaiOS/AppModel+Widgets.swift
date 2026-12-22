@@ -6,7 +6,8 @@ extension AppModel {
     func startWidgetPublishing() {
         widgets.start { [weak self] in
             guard let self else { return { .empty } }
-            let entries = libraryEntries
+            // Dictated text is often private, and the widgets show on the Home and Lock Screens.
+            let entries = libraryEntries.filter { $0.category != .dictation }
             let liveCaptionsOn = widgets.liveCaptionsOpen
             return {
                 WidgetSnapshot.make(
