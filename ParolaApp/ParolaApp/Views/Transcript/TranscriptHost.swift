@@ -114,12 +114,14 @@ enum TranscriptHost {
         }
     }
 
+    /// Nil once the speakers it picks are gone, whichever page renamed them.
     var speakerFilter: SpeakerFilter? {
         get {
-            switch self {
+            let picked: SpeakerFilter? = switch self {
             case .main(let model): model.selectedEntryID.flatMap { model.entrySpeakerFilters[$0] }
             case .viewer(let session): session.speakerFilter
             }
+            return picked.flatMap { SpeakerFilter.kept($0, speakers: speakers, unnamed: unnamedSpeakers) }
         }
         nonmutating set {
             switch self {

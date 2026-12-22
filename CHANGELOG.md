@@ -150,6 +150,7 @@
 - With "Name meetings after the calendar event" on, a recording no longer takes the title of a colleague's meeting that you only see on a shared calendar.
 - With dictation turned off by your organization, the note in Settings ▸ Words no longer talks about dictated text and the speech model.
 - A Transcribe Again that fails, for example on an online service with no key, keeps the transcript open and says why in a notice, instead of going to the Library with "Something went wrong". A failed Transcribe Again says the earlier transcript was kept, where it said the file has no transcript, and names the transcript by the title the page shows.
+- With Segments filtered to one speaker, renaming that speaker from another tab no longer leaves the page blank.
 - Scrolling a transcript is smoother.
 - Search Everything (⌘K) shows the right keys for its Go to commands, ⌘1 to ⌘7 instead of ⌥⌘1 to ⌥⌘7.
 - The headings in the model lists (Fastest, Highest accuracy and the rest) follow the interface language.

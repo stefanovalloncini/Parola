@@ -164,6 +164,7 @@ struct SpeakerBandTests {
     func filterInEffect() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("speaker-band-filter"))
         model.selectedEntryID = "entry"
+        model.transcript = Transcript(segments: Self.twoSpeakers, language: "en", modelName: "tiny")
         let host = TranscriptHost.main(model)
         #expect(host.filteredSpeakers(displayMode: .segments) == nil)
         host.speakerFilter = .speaker("Anna")

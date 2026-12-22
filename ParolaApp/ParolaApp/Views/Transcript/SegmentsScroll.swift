@@ -410,10 +410,9 @@ struct SegmentsScroll: View {
         }
     }
 
+    /// The host already reads a filter whose speakers are gone as none; forgetting it keeps an undo from bringing it back.
     private func dropGoneSpeakerFilter() {
-        guard let current = speakerFilter,
-              SpeakerFilter.kept(current, speakers: host.speakers, unnamed: host.unnamedSpeakers) == nil else { return }
-        speakerFilterBinding.wrappedValue = nil
+        if speakerFilter == nil { speakerFilterBinding.wrappedValue = nil }
     }
 
     private func opacity(for segment: TranscriptSegment) -> Double {
