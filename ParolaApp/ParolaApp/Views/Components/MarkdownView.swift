@@ -158,8 +158,8 @@ private struct MarkdownList: View {
         case .bullet:
             Text(verbatim: "•")
                 .accessibilityHidden(true)
-        case .number(let number):
-            Text(verbatim: "\(number).")
+        case .number(let number, let close):
+            Text(verbatim: "\(number)\(close)")
                 .monospacedDigit()
         case .box(let checked):
             Image(systemName: checked ? "checkmark.square" : "square")
@@ -173,7 +173,7 @@ private struct MarkdownList: View {
         let widths = items.map { item -> CGFloat in
             switch item.marker {
             case .bullet: 0.95
-            case .number(let number): 0.75 + 0.62 * CGFloat(String(number).count)
+            case .number(let number, _): 0.75 + 0.62 * CGFloat(String(number).count)
             case .box: 1.4
             }
         }

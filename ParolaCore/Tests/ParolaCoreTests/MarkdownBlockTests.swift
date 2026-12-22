@@ -79,4 +79,16 @@ struct MarkdownBlockTests {
         #expect(shapes.values.allSatisfy { $0.count == 1 }, "\(shapes)")
         #expect(stream.settled + [stream.live].compactMap(\.self) == Markdown.blocks(in: Self.reply))
     }
+
+    @Test("a line of two thousand quote marks nests eight deep and keeps the rest as typed")
+    func quotesStopNesting() {
+        var blocks = Markdown.blocks(in: String(repeating: ">", count: 2000) + " end")
+        var depth = 0
+        while case .quote(let inner)? = blocks.first {
+            depth += 1
+            blocks = inner
+        }
+        #expect(depth == 8)
+        #expect(blocks == [.text(String(repeating: ">", count: 1992) + " end")])
+    }
 }
