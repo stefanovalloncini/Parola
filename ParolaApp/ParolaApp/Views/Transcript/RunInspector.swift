@@ -101,9 +101,10 @@ enum RunOutline {
         let stretch = max(20, seconds / Double(limit))
         var entries: [Entry] = []
         for segment in segments where entries.count < limit {
-            guard entries.isEmpty || segment.start >= Double(entries.count) * stretch else { continue }
-            let words = segment.text.split(whereSeparator: \.isWhitespace).prefix(6).joined(separator: " ")
-            entries.append(Entry(id: segment.id, title: words.trimmingCharacters(in: .punctuationCharacters), start: segment.start))
+            guard entries.isEmpty || segment.start >= Double(entries.count) * stretch,
+                  let title = TranscriptOutline.title(from: segment.text)
+            else { continue }
+            entries.append(Entry(id: segment.id, title: title, start: segment.start))
         }
         return entries
     }

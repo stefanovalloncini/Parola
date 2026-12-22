@@ -112,4 +112,26 @@ struct TranscriptOutlineTests {
         #expect(entries[1].start == 132)
         #expect(entries.allSatisfy { !$0.title.contains("Section") })
     }
+
+    @Test("a title is the first short sentence, or six words and an ellipsis", arguments: [
+        ("The lamp does. Everything around the tower does not.", "The lamp does"),
+        ("Is it on? We will see.", "Is it on?"),
+        ("Stop! Nobody touches the lamp.", "Stop!"),
+        ("The tower is 3.5 metres tall today", "The tower is 3.5 metres tall…"),
+        ("one two three four five six", "one two three four five six"),
+        ("one two three four five six, seven", "one two three four five six…"),
+        ("... and then it rained.", "and then it rained"),
+        ("Pneumonoultramicroscopicsilicovolcanoconiosis", "Pneumonoultramicroscopicsilicovolcanoconiosis"),
+    ])
+    func titles(text: String, expected: String) {
+        #expect(TranscriptOutline.title(from: text) == expected)
+    }
+
+    @Test("a line of punctuation alone names no entry")
+    func punctuationOnly() {
+        #expect(TranscriptOutline.title(from: " … — ?! ") == nil)
+        let segments = [makeSegment(0, start: 0, text: "..."), makeSegment(1, start: 2, text: "the opening line")]
+        let entries = TranscriptOutline.entries(for: makeTranscript(segments: segments), chapters: [])
+        #expect(entries.map(\.title) == ["the opening line"])
+    }
 }

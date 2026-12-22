@@ -31,7 +31,7 @@ public enum TranscriptOutline {
         var lastSpeaker: String?
         var lastStart: Double = -.infinity
         for segment in segments {
-            guard !segment.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            guard let title = title(from: segment.text) else { continue }
             let speaker = segment.speaker.flatMap { $0.isEmpty ? nil : $0 }
             let speakerChanged = speaker != nil && speaker != lastSpeaker
             let gapElapsed = segment.start - lastStart >= gapSeconds
@@ -39,7 +39,7 @@ public enum TranscriptOutline {
                 entries.append(Entry(
                     id: "seg-\(segment.id)",
                     start: segment.start,
-                    title: headingTitle(from: segment.text),
+                    title: title,
                     speaker: speaker
                 ))
                 lastSpeaker = speaker
@@ -49,10 +49,25 @@ public enum TranscriptOutline {
         return entries
     }
 
-    private static func headingTitle(from text: String) -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "Section" }
-        let words = trimmed.split(whereSeparator: { $0.isWhitespace }).prefix(6)
-        return words.joined(separator: " ")
+    /// An outline row's name for a line: its first sentence when that is six words or fewer, else six words and "…". Nil when the line holds no word.
+    public static func title(from text: String) -> String? {
+        let words = text.split(whereSeparator: \.isWhitespace).drop { !$0.contains { $0.isLetter || $0.isNumber } }
+        guard !words.isEmpty else { return nil }
+        var head = words.prefix(6)
+        var isCut = words.count > head.count
+        if let end = head.firstIndex(where: endsSentence) {
+            head = words[words.startIndex...end]
+            isCut = false
+        }
+        var title = head.joined(separator: " ")
+        while let last = title.last, last.isWhitespace || ".,;:-–—".contains(last) {
+            title.removeLast()
+        }
+        return isCut ? title + "…" : title
+    }
+
+    private static func endsSentence(_ word: Substring) -> Bool {
+        guard let last = word.last(where: { !"\"'”’»)]".contains($0) }) else { return false }
+        return ".?!…。？！".contains(last)
     }
 }

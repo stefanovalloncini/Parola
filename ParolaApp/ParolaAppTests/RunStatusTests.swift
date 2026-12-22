@@ -115,7 +115,7 @@ struct RunStatusTests {
         let segments = (0..<200).map { TranscriptSegment(id: $0, start: Double($0) * 4, end: Double($0) * 4 + 4, text: "Line number \($0), which goes on for longer than six words.") }
         let entries = RunOutline.entries(of: segments, seconds: 800)
         #expect(entries.map(\.start) == [0, 100, 200, 300, 400, 500, 600, 700])
-        #expect(entries.first?.title == "Line number 0, which goes on")
+        #expect(entries.first?.title == "Line number 0, which goes on…")
         #expect(RunOutline.entries(of: Array(segments.prefix(10)), seconds: 800).count == 1)
     }
 }
