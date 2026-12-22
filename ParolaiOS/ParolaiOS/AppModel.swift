@@ -98,6 +98,7 @@ final class AppModel {
 
     struct PromptOutput: Identifiable {
         let id = UUID()
+        let entryID: LibraryEntry.ID
         let promptName: String
         let text: String
     }

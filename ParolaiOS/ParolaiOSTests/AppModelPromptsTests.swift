@@ -25,9 +25,9 @@ struct AppModelPromptsTests {
     func runPromptGuards() throws {
         let model = try makeModel()
         model.isRunningPrompt = true
-        model.promptOutput = AppModel.PromptOutput(promptName: "Existing", text: "kept")
+        model.promptOutput = AppModel.PromptOutput(entryID: "entry", promptName: "Existing", text: "kept")
 
-        model.runPrompt(Prompt.builtIns[0], on: transcript())
+        model.runPrompt(Prompt.builtIns[0], on: transcript(), of: "entry")
 
         #expect(model.isRunningPrompt)
         #expect(model.promptOutput?.promptName == "Existing")
@@ -38,9 +38,9 @@ struct AppModelPromptsTests {
     func chaptersGuards() throws {
         let model = try makeModel()
         model.isRunningPrompt = true
-        model.promptOutput = AppModel.PromptOutput(promptName: "Existing", text: "kept")
+        model.promptOutput = AppModel.PromptOutput(entryID: "entry", promptName: "Existing", text: "kept")
 
-        model.generateYouTubeChapters(for: transcript())
+        model.generateYouTubeChapters(for: transcript(), of: "entry")
 
         #expect(model.isRunningPrompt)
         #expect(model.promptOutput?.promptName == "Existing")
@@ -62,7 +62,7 @@ struct AppModelPromptsTests {
         let (sent, instructions) = try await MockLanguageModelStore.shared.withLease { @MainActor in
             await MockLanguageModelStore.shared.clear()
             await MockLanguageModelStore.shared.install(provider: .foundation, response: MockLanguageModelResponse(text: "cleaned"))
-            model.runPrompt(prompt, on: diarized)
+            model.runPrompt(prompt, on: diarized, of: "entry")
             let deadline = ContinuousClock.now + .seconds(5)
             while model.promptOutput == nil, ContinuousClock.now < deadline {
                 try await Task.sleep(for: .milliseconds(10))
@@ -74,6 +74,7 @@ struct AppModelPromptsTests {
         }
 
         #expect(model.promptOutput?.text == "cleaned")
+        #expect(model.promptOutput?.entryID == "entry")
         #expect(sent == "Input:\nAda: Hi there.\nBo: Hello.")
         #expect(instructions == prompt.instructions)
     }

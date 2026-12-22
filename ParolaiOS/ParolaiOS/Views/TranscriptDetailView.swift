@@ -41,8 +41,7 @@ struct TranscriptDetailView: View {
     @Environment(\.verticalSizeClass) private var vSize
 
     var body: some View {
-        @Bindable var model = model
-        return Group {
+        Group {
             if let loaded {
                 content(loaded)
                     .navigationBarTitleDisplayMode(.inline)
@@ -60,7 +59,7 @@ struct TranscriptDetailView: View {
                         .environment(model)
                         .presentationDetents([.large])
                     }
-                    .sheet(item: $model.promptOutput) { output in
+                    .sheet(item: promptOutput) { output in
                         PromptOutputSheet(output: output)
                             .presentationDetents([.medium, .large])
                     }
@@ -260,12 +259,12 @@ struct TranscriptDetailView: View {
             Menu {
                 ForEach(Prompt.builtIns) { prompt in
                     Button(prompt.name) {
-                        model.runPrompt(prompt, on: loaded.document.transcript)
+                        model.runPrompt(prompt, on: loaded.document.transcript, of: entryID)
                     }
                 }
                 Divider()
                 Button("YouTube Chapters") {
-                    model.generateYouTubeChapters(for: loaded.document.transcript)
+                    model.generateYouTubeChapters(for: loaded.document.transcript, of: entryID)
                 }
             } label: {
                 if model.isRunningPrompt {
@@ -369,6 +368,14 @@ struct TranscriptDetailView: View {
 
     private var listedEntry: LibraryEntry? {
         model.libraryEntries.first { $0.id == entryID }
+    }
+
+    /// Another transcript's result waits for that transcript's own page.
+    private var promptOutput: Binding<AppModel.PromptOutput?> {
+        Binding(
+            get: { model.promptOutput.flatMap { $0.entryID == entryID ? $0 : nil } },
+            set: { if $0 == nil, model.promptOutput?.entryID == entryID { model.promptOutput = nil } }
+        )
     }
 
     private var listedAudioDeletedAt: Date? { model.audioDeletions[entryID] ?? listedEntry?.audioDeletedAt }
