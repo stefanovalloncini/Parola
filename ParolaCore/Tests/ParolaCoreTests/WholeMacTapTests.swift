@@ -248,6 +248,7 @@ struct WholeMacTapReconnectTests {
         await clock.run(for: .seconds(60))
         #expect(ended.value == 1)
         #expect(fake.scopes.count == built, "nothing reconnects after the end")
+        #expect(fake.released.count == fake.starts, "every tap that was started is let go at the end, before Stop")
         await tap.cancel()
     }
 

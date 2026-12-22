@@ -317,6 +317,9 @@ actor WholeMacTapSource: LiveAudioSource {
         await stopWatching()
         endHandler?()
         endHandler = nil
+        guard let parts else { return }
+        self.parts = nil
+        await release(parts)
     }
 
     private func stopWatching() async {
