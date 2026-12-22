@@ -382,11 +382,13 @@ struct DictationHistoryPage: View {
             isPlayingAudio: model.dictationAudio.playingID == record.id,
             canInsert: model.canInsertAgain(record),
             now: now,
+            transcribeModels: history.hasAudio(record) ? transcribeModels(for: record) : [],
             actions: DictationHistoryRowActions(
                 copy: { model.copyDictations([record.id]) },
                 copyOriginal: { model.copyDictations([record.id], original: true) },
                 insertAgain: { Task { await model.insertDictationAgain(record.id) } },
                 transcribeAgain: { Task { await model.transcribeDictationAgain(record.id) } },
+                transcribeWith: { id in Task { await model.transcribeDictationAgain(record.id, model: id) } },
                 cleanUpAgain: { Task { await model.cleanUpDictationAgain(record.id) } },
                 saveToLibrary: { Task { await model.saveDictationToLibrary(record.id) } },
                 showInLibrary: { model.showDictationInLibrary(record) },
@@ -397,6 +399,17 @@ struct DictationHistoryPage: View {
         )
         .listRowInsets(EdgeInsets(top: 0, leading: DS.Spacing.small, bottom: 0, trailing: DS.Spacing.small))
         .listRowSeparator(.hidden)
+    }
+
+    private func transcribeModels(for record: DictationRecord) -> [ModelVariant] {
+        let installed = Set(model.availableModels.filter(\.isInstalled).map(\.name))
+        let language = record.language ?? model.dictationBaseLanguage()
+        let current = ModelCatalog.dictationModel(
+            picked: model.dictationPickedModel, language: language, isInstalled: { installed.contains($0) }
+        ).model
+        let variants = ModelCatalog.dictationVariants(language: language, isInstalled: { installed.contains($0) })
+            .filter { installed.contains($0.id) }
+        return variants.filter { $0.id == current } + variants.filter { $0.id != current }
     }
 
     private func refresh() async {

@@ -8,6 +8,7 @@ struct DictationHistoryRowActions {
     var copyOriginal: () -> Void
     var insertAgain: () -> Void
     var transcribeAgain: () -> Void
+    var transcribeWith: (ModelVariant.ID) -> Void = { _ in }
     var cleanUpAgain: () -> Void
     var saveToLibrary: () -> Void
     var showInLibrary: () -> Void
@@ -27,6 +28,8 @@ struct DictationHistoryRow: View {
     var isPlayingAudio = false
     let canInsert: Bool
     let now: Date
+    /// The installed models Transcribe With offers, the one dictation uses now first.
+    var transcribeModels: [ModelVariant] = []
     let actions: DictationHistoryRowActions
 
     @State private var hovered = false
@@ -281,6 +284,11 @@ struct DictationHistoryRow: View {
             let idle = !isTranscribing
             let title = record.isInterrupted ? Text("Transcribe") : failedTake ? Text("Try Again") : Text("Transcribe Again")
             items.append(MenuActionItem(id: "transcribeAgain", title: title, isEnabled: { idle }, perform: actions.transcribeAgain))
+            if transcribeModels.count > 1 {
+                items.append(MenuActionItem(
+                    id: "transcribeWith", title: Text("Transcribe With"), isEnabled: { idle }, submenu: AnyView(transcribeWithMenu)
+                ))
+            }
             items.append(MenuActionItem(id: "exportAudio", title: Text("Export Audio…"), perform: actions.exportAudio))
         }
         if record.libraryEntryID != nil {
@@ -289,6 +297,14 @@ struct DictationHistoryRow: View {
             items.append(MenuActionItem(id: "saveToLibrary", title: Text("Save to Library"), perform: actions.saveToLibrary))
         }
         return [items, [MenuActionItem(id: "delete", title: Text("Delete"), isDestructive: true, perform: actions.delete)]]
+    }
+
+    @ViewBuilder
+    private var transcribeWithMenu: some View {
+        ForEach(transcribeModels) { variant in
+            Button { actions.transcribeWith(variant.id) } label: { Text(verbatim: variant.displayName) }
+            if variant.id == transcribeModels.first?.id { Divider() }
+        }
     }
 
     private var accessibilityLabel: String {
