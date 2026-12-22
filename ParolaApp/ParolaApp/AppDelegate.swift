@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let desktopWidgets = DesktopWidgetPublisher()
 
     private var awaitingOwnReopen = false
+    private var opensSettingsOnceLaunched = false
 
     /// Our own reopen comes back through `applicationShouldHandleReopen`; answering it would ask again, forever, with any other window visible.
     func installReopenFallback(on model: AppModel, request: @escaping @MainActor () -> Void = {
@@ -149,6 +150,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let model = model ?? Self.launchModel else { return }
         Self.receive(urls, in: model)
+        // Before the model binds a settings link picks the pane but has nothing to open the window with.
+        if self.model == nil, urls.contains(where: Self.opensSettings) { opensSettingsOnceLaunched = true }
     }
 
     static func receive(_ urls: [URL], in model: AppModel) {
@@ -161,9 +164,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         url.scheme?.lowercased() == AppVariant.current.urlScheme && ["dictate", "stop", "settings"].contains(parolaLinkHost(url))
     }
 
+    private static func opensSettings(_ url: URL) -> Bool {
+        if case .settings = ParolaLink(url: url, scheme: AppVariant.current.urlScheme) { true } else { false }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let model = AppDelegate.launchModel {
             bind(model: model)
+            if opensSettingsOnceLaunched { MainRunLoopTurn.perform { model.showSettingsWindow() } }
             Task { await model.openMainWindowIfMissingAfterLaunch() }
         }
         ParolaLog.info(.appLifecycle, "app launched, version \(AppVersionToken())")
