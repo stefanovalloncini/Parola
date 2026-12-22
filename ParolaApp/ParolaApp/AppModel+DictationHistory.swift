@@ -15,9 +15,10 @@ extension AppModel {
 
     var dictationHistoryIsOn: Bool { dictationHistoryAllowed && settings.dictationHistoryEnabled }
 
-    /// The Dictations page is showing its History part.
+    /// The Dictations page is showing its History part. Over an open transcript only search results show, never the page.
     var showsDictationHistory: Bool {
-        isBrowsingLibrary && libraryFilter == .dictation && dictationHistoryAllowed && dictationsPage == .history
+        isBrowsingLibrary && LibraryListContent.showsBrowseList(hasTranscript: hasTranscript, failed: transcriptRouteFailed)
+            && libraryFilter == .dictation && dictationHistoryAllowed && dictationsPage == .history
     }
 
     var searchMenuTitle: String? {

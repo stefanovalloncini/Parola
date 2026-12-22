@@ -158,6 +158,7 @@
 - An MCP client or a program on the automation bridge could read, change or permanently delete a `.parola` document outside the library by putting a path in an entry id. Such an id is refused.
 - The bridge's `purgeEntry` permanently deleted a transcript that was still in the library, with no way back. It takes only one that is in Recently Deleted.
 - A `parola://open` link with a time no longer starts the recording that is already open when the transcript it names is in Recently Deleted or slow to open.
+- With Dictations picked in the sidebar and a transcript open, the search field keeps what you typed when the results come up.
 
 ## 1.0.0 — 2026-12-05
 
