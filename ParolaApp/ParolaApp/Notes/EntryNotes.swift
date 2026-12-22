@@ -31,6 +31,7 @@ final class EntryNotes {
             guard isNew, text.contains(where: { !$0.isWhitespace }) else { return }
             before = before ?? lines
             lines.append(TakeNote(id: id, time: model.playback.playerTime, text: text))
+            if lines.count == 1 { patchEntry(lines) }
         }
         save(reindex: false)
     }
@@ -59,14 +60,18 @@ final class EntryNotes {
         guard let model else { return }
         lines = notes
         save(reindex: true)
+        patchEntry(notes)
         guard notes != old else { return }
-        model.patchLibraryEntry(id: entryID) { $0.takeNotes = notes.isEmpty ? nil : notes }
         guard model.selectedEntryID == entryID else { return }
         model.registerUndoStep(actionName: Self.actionName(from: old, to: notes)) { [self] model in
             guard model.selectedEntryID == entryID else { return }
             before = nil
             put(old, over: notes)
         }
+    }
+
+    private func patchEntry(_ notes: [TakeNote]) {
+        model?.patchLibraryEntry(id: entryID) { $0.takeNotes = notes.isEmpty ? nil : notes }
     }
 
     private static func actionName(from old: [TakeNote], to new: [TakeNote]) -> String {

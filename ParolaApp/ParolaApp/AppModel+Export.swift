@@ -59,11 +59,13 @@ extension AppModel {
         // docx and pdf have no text to paste; the clipboard gets what the preview shows.
         var titled = exportSheetSpec.textRendering
         titled.options.documentTitle = currentTranscriptTitle
-        titled.options.takeNotes = selectedEntryTakeNotes
-        let spec = titled
+        let rendering = titled
+        let entryID = selectedEntryID
         return Task { [weak self] in
+            var spec = rendering
+            spec.options.takeNotes = await self?.storedTakeNotes(of: entryID) ?? []
             do {
-                let text = try await OffMain.io { try Exporters.exporter(for: spec).renderText(transcript) }
+                let text = try await OffMain.io { [spec] in try Exporters.exporter(for: spec).renderText(transcript) }
                 pasteboard.clearContents()
                 pasteboard.setString(text, forType: .string)
                 return true
@@ -85,7 +87,7 @@ extension AppModel {
         guard let transcript = exportSource(for: spec) else { throw ParolaError.ioError("No transcript to export.") }
         var spec = spec
         spec.options.documentTitle = currentTranscriptTitle
-        spec.options.takeNotes = selectedEntryTakeNotes
+        spec.options.takeNotes = await storedTakeNotes(of: selectedEntryID)
         let titled = spec
         try await OffMain.io {
             let data = try Exporters.exporter(for: titled).render(transcript)
@@ -99,6 +101,13 @@ extension AppModel {
         selectedEntryID.flatMap { libraryEntry(id: $0) }?.takeNotes ?? []
     }
 
+    /// An entry's notes as the library keeps them: it has a line at every keystroke, the list in memory only once the keyboard leaves it.
+    func storedTakeNotes(of entryID: LibraryEntry.ID?) async -> [TakeNote] {
+        guard let entryID else { return [] }
+        if let loaded = try? await library.load(entryID) { return loaded.entry.takeNotes }
+        return libraryEntry(id: entryID)?.takeNotes ?? []
+    }
+
     /// The notes on lines and the ones written about the recording, in one list by time.
     func exportSegmentNotesAsMarkdown() {
         guard let transcript,
@@ -107,12 +116,12 @@ extension AppModel {
             return
         }
         let notes = entry.segmentNotes
-        let takeNotes = entry.takeNotes
         // The heading is read, the file name is written: only the latter has characters to lose.
         let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
         let fileName = TranscriptShareFile.safeName(for: title)
         Task { [weak self] in
             guard let self else { return }
+            let takeNotes = await self.storedTakeNotes(of: entryID)
             guard let url = await self.filePicker.chooseSaveDestination(
                 suggestedName: "\(fileName)-notes.md",
                 allowedTypes: [.plainText]
@@ -393,8 +402,10 @@ extension AppModel {
 
     func copyTranscriptAsFormat(_ format: ExportFormat) {
         guard let transcript else { return }
-        let exporter = makeExporter(for: format, documentTitle: currentTranscriptTitle, takeNotes: selectedEntryTakeNotes)
+        let title = currentTranscriptTitle
+        let entryID = selectedEntryID
         Task {
+            let exporter = makeExporter(for: format, documentTitle: title, takeNotes: await storedTakeNotes(of: entryID))
             do {
                 let data = try await OffMain.io({ try exporter.render(transcript) })
                 guard let text = String(data: data, encoding: .utf8) else { return }

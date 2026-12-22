@@ -7,6 +7,7 @@ struct ExportSheet: View {
     @State private var presetName = ""
     @State private var copied = false
     @State private var copiedReset: Task<Void, Never>?
+    @State private var takeNotes: [TakeNote]?
 
     var body: some View {
         SheetFrame(
@@ -17,6 +18,7 @@ struct ExportSheet: View {
         )
         .sheetSize(width: 760, minHeight: 460, maxHeight: 620)
         .footerHasCancel()
+        .task { takeNotes = await model.storedTakeNotes(of: model.selectedEntryID) }
         .onDisappear { copiedReset?.cancel() }
         .alert("Save as Preset", isPresented: $namingPreset) {
             TextField("Preset name", text: $presetName)
@@ -42,7 +44,7 @@ struct ExportSheet: View {
     private var previewSpec: ExportSpec {
         var titled = spec
         titled.options.documentTitle = model.currentTranscriptTitle
-        titled.options.takeNotes = model.selectedEntryTakeNotes
+        titled.options.takeNotes = takeNotes ?? model.selectedEntryTakeNotes
         return titled
     }
 
