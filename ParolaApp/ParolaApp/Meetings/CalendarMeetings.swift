@@ -119,9 +119,9 @@ enum UpcomingMeetingRules {
         meeting.start <= now && now < windowEnd(of: meeting)
     }
 
-    /// From ten minutes before the meeting, for a call joined early, until its prompt goes.
+    /// From ten minutes before the meeting, for a call joined early; one joined late is still its own.
     nonisolated static func startsWithCall(_ meeting: UpcomingMeeting, startedAt: Date) -> Bool {
-        meeting.start.addingTimeInterval(-recordsAhead) <= startedAt && startedAt < meeting.start.addingTimeInterval(offerWindow)
+        meeting.start.addingTimeInterval(-recordsAhead) <= startedAt
     }
 
     nonisolated static func canRecord(_ meeting: UpcomingMeeting, at now: Date) -> Bool {
