@@ -711,8 +711,7 @@ public actor DictationCoordinator {
             rawText = try raw.get().trimmingCharacters(in: .whitespacesAndNewlines)
             if !rawText.isEmpty, jobs[id] != nil {
                 let processed = await bound.postProcessor.processReporting(rawText)
-                // An edit's text keeps the whitespace around the selection it replaces.
-                finalText = processed.edit == nil ? processed.text.trimmingCharacters(in: .whitespacesAndNewlines) : processed.text
+                finalText = processed.textToInsert
                 cleanupFailure = processed.cleanupFailure
                 edit = processed.edit
                 if !finalText.isEmpty, holdsText {

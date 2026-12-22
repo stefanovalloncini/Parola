@@ -497,15 +497,11 @@ extension AppModel {
     }
 
     nonisolated static func dictationProcessor(for target: DictationTarget?, pieces: DictationProcessorPieces) -> any TextPostProcessor {
-        let prompt = pieces.prompt.targeting(target)
-        var chain = pieces.before
-        if let snippets = pieces.snippets {
-            chain.append(target.map {
-                snippets.targeting(appName: $0.appName, selectionSource: MacContextSource(targetProcessID: $0.processID))
-            } ?? snippets)
-        }
-        chain.append(prompt)
-        return chain.count == 1 ? prompt : CompositePostProcessor(chain)
+        var prompt = pieces.prompt.targeting(target)
+        prompt.snippets = target.flatMap {
+            pieces.snippets?.targeting(appName: $0.appName, selectionSource: MacContextSource(targetProcessID: $0.processID))
+        } ?? pieces.snippets
+        return pieces.before.isEmpty ? prompt : CompositePostProcessor(pieces.before + [prompt])
     }
 
     func dictationProcessorPieces(withContext: Bool = true) -> DictationProcessorPieces {

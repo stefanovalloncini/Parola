@@ -7606,6 +7606,35 @@
         }
       }
     },
+    "Not cleaned up: the reply didn't keep a snippet": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht bereinigt: Die Antwort hat einen Textbaustein nicht übernommen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin limpiar: la respuesta no conservó un fragmento"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non nettoyé : la réponse n'a pas gardé un extrait"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza pulizia: la risposta non ha mantenuto uno snippet"
+          }
+        }
+      }
+    },
     "Not cleaned up: the reply was empty": {
       "extractionState": "manual",
       "localizations": {

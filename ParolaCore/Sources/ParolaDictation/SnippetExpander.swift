@@ -10,14 +10,15 @@ struct EmptyClipboardReader: ClipboardReader {
     func currentText() async -> String? { nil }
 }
 
-/// Expands trigger phrases into their replacement text. `{{DATE}}`, `{{TIME}}`, `{{ISODATE}}`,
-/// `{{CLIPBOARD}}`, `{{APP}}` and `{{SELECTION}}` are filled in per use; `{{CURSOR}}` expands to nothing.
+/// Expands trigger phrases into their replacement text. Each ``SnippetVariable`` is filled in per use; `{{CURSOR}}` expands to nothing.
 public struct SnippetExpander: TextPostProcessor {
     public let snippets: [Snippet]
     public let clipboard: any ClipboardReader
     /// Only `currentSelection()` is read; a source scoped to the take's app yields nothing from another app. Nil reads nothing.
     public let selectionSource: (any DictationContextSource)?
     public let appName: String?
+    /// The full name of the person dictating. Nil leaves `{{NAME}}` and `{{FIRSTNAME}}` empty.
+    public let userName: String?
     public let now: @Sendable () -> Date
     public let selectionTimeout: Duration
     private let clock: any Clock<Duration>
@@ -29,6 +30,7 @@ public struct SnippetExpander: TextPostProcessor {
         clipboard: (any ClipboardReader)? = nil,
         selectionSource: (any DictationContextSource)? = nil,
         appName: String? = nil,
+        userName: String? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
         selectionTimeout: Duration = .milliseconds(1500),
         clock: any Clock<Duration> = ContinuousClock()
@@ -37,6 +39,7 @@ public struct SnippetExpander: TextPostProcessor {
         self.clipboard = clipboard ?? EmptyClipboardReader()
         self.selectionSource = selectionSource
         self.appName = appName
+        self.userName = userName
         self.now = now
         self.selectionTimeout = selectionTimeout
         self.clock = clock
@@ -51,61 +54,71 @@ public struct SnippetExpander: TextPostProcessor {
             clipboard: clipboard,
             selectionSource: selectionSource ?? self.selectionSource,
             appName: appName,
+            userName: userName,
             now: now,
             selectionTimeout: selectionTimeout,
             clock: clock
         )
     }
 
-    /// Clipboard and selection text go in last, in one pass, so what they hold is neither expanded nor matched by a later trigger.
+    /// Triggers match the words said, never the text another snippet puts in.
     public func process(_ text: String) async -> String {
-        let timestamp = now()
-        var result = text
+        let marked = await marking(text)
+        return marked.filled(marked.text)
+    }
+
+    /// The words with a mark in place of each trigger, for a step that may rewrite them before the snippets go in.
+    func marking(_ text: String) async -> MarkedSnippets {
+        var words = text
+        var fired: [String] = []
         for (snippet, trigger) in zip(snippets, triggers) {
-            guard let trigger, trigger.hasMatch(in: result) else { continue }
-            result = trigger.apply(to: result, replacement: expanded(snippet.replacement, now: timestamp))
+            // A private-use character holds the place, since a later trigger such as "1" could match inside a mark.
+            guard let trigger, trigger.hasMatch(in: words), let place = Self.place(fired.count) else { continue }
+            words = trigger.apply(to: words, replacement: String(place))
+            fired.append(snippet.replacement)
         }
-        return await fillingReadPlaceholders(in: result)
+        guard !fired.isEmpty else { return MarkedSnippets(text: text) }
+        let marks = Array((1...).lazy.map { "{{\($0)}}" }.filter { !text.contains($0) }.prefix(fired.count))
+        for (index, mark) in marks.enumerated() {
+            guard let place = Self.place(index) else { continue }
+            words = words.replacingOccurrences(of: String(place), with: mark)
+        }
+        let values = await values(of: fired)
+        let texts = fired.map { $0.replacing(Self.token) { values[String($0.output)] ?? String($0.output) } }
+        return MarkedSnippets(
+            text: words,
+            texts: Dictionary(uniqueKeysWithValues: zip(marks, texts)),
+            holdsClipboard: values[SnippetVariable.clipboard.token] != nil,
+            holdsSelection: values[SnippetVariable.selection.token] != nil
+        )
     }
 
-    private static let clipboardToken = "\u{E000}\u{E002}\u{E001}"
-    private static let selectionToken = "\u{E000}\u{E003}\u{E001}"
+    private static func place(_ index: Int) -> Unicode.Scalar? { Unicode.Scalar(0xF0000 + index) }
 
-    private func expanded(_ replacement: String, now: Date) -> String {
-        guard replacement.contains("{{") else { return replacement }
-        return replacement
-            .replacingOccurrences(of: "{{DATE}}", with: Self.longDateFormatter.string(from: now))
-            .replacingOccurrences(of: "{{TIME}}", with: Self.shortTimeFormatter.string(from: now))
-            .replacingOccurrences(of: "{{ISODATE}}", with: Self.isoDateFormatter.string(from: now))
-            .replacingOccurrences(of: "{{APP}}", with: appName ?? "")
-            .replacingOccurrences(of: "{{CURSOR}}", with: "")
-            .replacingOccurrences(of: "{{CLIPBOARD}}", with: Self.clipboardToken)
-            .replacingOccurrences(of: "{{SELECTION}}", with: Self.selectionToken)
-    }
+    private static var token: Regex<Substring> { /\{\{[A-Z]+\}\}/ }
 
-    private func fillingReadPlaceholders(in text: String) async -> String {
-        let wantsClipboard = text.contains(Self.clipboardToken)
-        let wantsSelection = text.contains(Self.selectionToken)
-        guard wantsClipboard || wantsSelection else { return text }
-        let clipboardText = wantsClipboard ? await clipboard.currentText() ?? "" : ""
-        let selectionText = wantsSelection ? await readSelection() : ""
-        var out = ""
-        var rest = Substring(text)
-        while let marker = rest.firstIndex(of: "\u{E000}") {
-            out += rest[..<marker]
-            let tail = rest[marker...]
-            if tail.hasPrefix(Self.clipboardToken) {
-                out += clipboardText
-                rest = tail.dropFirst(Self.clipboardToken.count)
-            } else if tail.hasPrefix(Self.selectionToken) {
-                out += selectionText
-                rest = tail.dropFirst(Self.selectionToken.count)
-            } else {
-                out.append(tail.first!)
-                rest = tail.dropFirst()
+    /// Reads only what the fired snippets use: a clipboard or a selection is not looked at otherwise.
+    private func values(of replacements: [String]) async -> [String: String] {
+        let timestamp = now()
+        var values = ["{{CURSOR}}": ""]
+        for variable in SnippetVariable.allCases where replacements.contains(where: { $0.contains(variable.token) }) {
+            values[variable.token] = switch variable {
+            case .date: Self.longDateFormatter.string(from: timestamp)
+            case .time: Self.shortTimeFormatter.string(from: timestamp)
+            case .isoDate: Self.isoDateFormatter.string(from: timestamp)
+            case .clipboard: await clipboard.currentText() ?? ""
+            case .selection: await readSelection()
+            case .app: appName ?? ""
+            case .name: userName ?? ""
+            case .firstName: Self.firstName(of: userName ?? "")
             }
         }
-        return out + rest
+        return values
+    }
+
+    private static func firstName(of name: String) -> String {
+        PersonNameComponentsFormatter().personNameComponents(from: name)?.givenName
+            ?? name.split(separator: " ").first.map(String.init) ?? ""
     }
 
     private func readSelection() async -> String {
@@ -134,6 +147,59 @@ public struct SnippetExpander: TextPostProcessor {
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()
+}
+
+/// A take's words with a mark such as `{{1}}` where each snippet goes, and the text each mark stands for.
+struct MarkedSnippets: Sendable {
+    let text: String
+    var texts: [String: String] = [:]
+    var holdsClipboard = false
+    var holdsSelection = false
+
+    var isEmpty: Bool { texts.isEmpty }
+
+    private static var mark: Regex<Substring> { /\{\{[0-9]+\}\}/ }
+
+    /// `text` with the snippets in place of their marks, exactly as written.
+    func filled(_ text: String) -> String {
+        isEmpty ? text : text.replacing(Self.mark) { texts[String($0.output)] ?? String($0.output) }
+    }
+
+    static func holdsWords(_ text: String) -> Bool {
+        text.replacing(mark, with: "").contains { $0.isLetter || $0.isNumber }
+    }
+
+    /// Whether `reply` holds the marks of `sent`: none lost, repeated, made up or bent out of shape, as in `{1}`.
+    static func areKept(from sent: String, in reply: String) -> Bool {
+        let anyShape = /\{+\s*[0-9]+\s*\}+/
+        return sent.matches(of: anyShape).map(\.output).sorted() == reply.matches(of: anyShape).map(\.output).sorted()
+    }
+
+    /// Drops the full stop a speech model writes after a snippet said as a sentence of its own, such as a signature or a link.
+    static func droppingStops(in text: String) -> String {
+        text.replacing(/(\A|[.!?…]\s+|\n\s*)(\{\{[0-9]+\}\})[.!?…]+(?=\s|\z)/) { "\($0.output.1)\($0.output.2)" }
+    }
+
+    /// Splits off the snippets said after the last sentence, a signature for one: a clean-up model tends to drop a mark that stands alone there.
+    static func splittingEnd(of text: String) -> (body: String, end: String) {
+        guard let match = text.firstMatch(of: /(?:([.!?…])\s+|\s*\n\s*)(?:\{\{[0-9]+\}\}[.!?…]*\s*)+\z/) else { return (text, "") }
+        let cut = match.output.1?.endIndex ?? match.range.lowerBound
+        return (String(text[..<cut]), String(text[cut...]))
+    }
+
+    /// Puts the end back after the reply, as a paragraph of its own when the reply has several lines.
+    static func joining(_ reply: String, end: String) -> String {
+        let ownParagraph = !end.isEmpty && reply.contains("\n") && !end.contains("\n")
+        return ownParagraph ? reply + "\n\n" + end.trimmingCharacters(in: .whitespaces) : reply + end
+    }
+
+    /// The prompt with a line about marks when `sent` holds one; a model told of marks it wasn't given makes them up.
+    static func prompt(_ prompt: Prompt, for sent: String) -> Prompt {
+        guard let example = sent.firstMatch(of: mark)?.output else { return prompt }
+        var copy = prompt
+        copy.instructions += "\n\nCopy every mark like \(example) to your reply exactly as it is, once each: it stands for text that is added later."
+        return copy
+    }
 }
 
 extension Snippet {

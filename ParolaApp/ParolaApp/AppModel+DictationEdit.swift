@@ -36,7 +36,7 @@ enum DictationEditText {
         case .serviceFailed(let service?): String(localized: "Not edited: \(service) refused or didn't answer", bundle: bundle)
         case .serviceFailed(nil): String(localized: "Not edited: the AI service refused or didn't answer", bundle: bundle)
         case .emptyReply: String(localized: "Not edited: the reply was empty", bundle: bundle)
-        case .timedOut, .modelStopped, .unknown: String(localized: "Not edited: the model couldn't finish", bundle: bundle)
+        case .timedOut, .modelStopped, .snippetNotKept, .unknown: String(localized: "Not edited: the model couldn't finish", bundle: bundle)
         }
     }
 }

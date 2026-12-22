@@ -40,6 +40,17 @@ struct AppModelDictationChainTests {
         #expect(out == "THE cat the end")
     }
 
+    @Test("a clean-up rewrites the words said and leaves the snippet as written")
+    func cleanupLeavesSnippetsAlone() async {
+        let pieces = DictationProcessorPieces(
+            prompt: PromptDictationProcessor(defaultPrompt: Prompt(name: "Cleanup", instructions: "c"), cleanupRunner: { $1.uppercased() }),
+            before: [],
+            snippets: SnippetExpander(snippets: [Snippet(trigger: "my email", replacement: "anna@example.com")])
+        )
+        let out = await AppModel.dictationProcessor(for: nil, pieces: pieces).process("write to my email today")
+        #expect(out == "WRITE TO anna@example.com TODAY")
+    }
+
     @Test("a disabled or empty rule list leaves the text alone")
     func noRulesNoChange() async {
         let model = makeModel()
@@ -69,8 +80,8 @@ struct AppModelDictationChainTests {
         model.ruleLists.snippets = [Snippet(trigger: "quote", replacement: "{{SELECTION}}")]
         let bind = try #require(model.dictationPipelineConfiguration().bind)
 
-        let processor = try #require(bind(DictationTarget(processID: 5, bundleID: "com.mail", appName: "Mail")).postProcessor as? CompositePostProcessor)
-        let expander = try #require(processor.processors.compactMap { $0 as? SnippetExpander }.first)
+        let processor = try #require(bind(DictationTarget(processID: 5, bundleID: "com.mail", appName: "Mail")).postProcessor as? PromptDictationProcessor)
+        let expander = try #require(processor.snippets)
 
         #expect((expander.selectionSource as? MacContextSource)?.targetProcessID == 5)
         #expect(MacContextSource.accepts(owner: 5, target: 5))

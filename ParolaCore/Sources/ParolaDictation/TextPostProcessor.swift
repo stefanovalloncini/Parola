@@ -19,12 +19,23 @@ public struct ProcessedText: Sendable, Equatable {
     public var cleanupFailure: DictationCleanupFailure?
     /// Set when the take was an edit by voice and the text is its result.
     public var edit: DictationEdit?
+    /// Set when snippets went into the text.
+    public var holdsSnippets: Bool
 
-    public init(text: String, cleanedUp: Bool = false, cleanupFailure: DictationCleanupFailure? = nil, edit: DictationEdit? = nil) {
+    public init(
+        text: String, cleanedUp: Bool = false, cleanupFailure: DictationCleanupFailure? = nil, edit: DictationEdit? = nil,
+        holdsSnippets: Bool = false
+    ) {
         self.text = text
         self.cleanedUp = cleanedUp
         self.cleanupFailure = cleanupFailure
         self.edit = edit
+        self.holdsSnippets = holdsSnippets
+    }
+
+    /// The text without the whitespace at its ends, unless that belongs to the selection an edit replaces or to a snippet.
+    public var textToInsert: String {
+        edit == nil && !holdsSnippets ? text.trimmingCharacters(in: .whitespacesAndNewlines) : text
     }
 }
 
@@ -39,6 +50,8 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
     case modelStopped
     case serviceFailed(service: String?)
     case emptyReply
+    /// The reply lost, repeated or changed the mark a snippet goes in place of.
+    case snippetNotKept
     case unknown
 
     private struct Key: CodingKey {
@@ -57,6 +70,7 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
         case .modelStopped: "modelStopped"
         case .serviceFailed: "serviceFailed"
         case .emptyReply: "emptyReply"
+        case .snippetNotKept: "snippetNotKept"
         case .unknown: "unknown"
         }
     }
@@ -72,6 +86,7 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
         case "fallbackUnavailable": self = .fallbackUnavailable
         case "modelStopped": self = .modelStopped
         case "emptyReply": self = .emptyReply
+        case "snippetNotKept": self = .snippetNotKept
         case "serviceFailed":
             let payload = try? container.nestedContainer(keyedBy: Key.self, forKey: key)
             self = .serviceFailed(service: (try? payload?.decodeIfPresent(String.self, forKey: Key("service"))) ?? nil)
