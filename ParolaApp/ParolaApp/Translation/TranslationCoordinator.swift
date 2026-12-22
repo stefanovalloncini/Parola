@@ -399,6 +399,6 @@ final class TranslationCoordinator {
         if case TranslationError.unsupportedLanguagePairing = error {
             return String(localized: "This Mac can't translate into that language.")
         }
-        return (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        return FailureText.message(for: error)
     }
 }
