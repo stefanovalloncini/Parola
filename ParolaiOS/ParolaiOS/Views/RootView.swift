@@ -33,6 +33,7 @@ struct RootView: View {
         .sheet(isPresented: $showingSettings) {
             SettingsSheet()
                 .presentationDetents([.large])
+                .failureAlert()
         }
         .sheet(isPresented: $showingRecording, onDismiss: {
             if chooseModelAfterRecording {
@@ -45,13 +46,16 @@ struct RootView: View {
                 showingRecording = false
             })
             .presentationDetents([.large])
+            .failureAlert(.quietSheet)
         }
         .sheet(isPresented: $showingTrash) {
             RecentlyDeletedView()
                 .presentationDetents([.large])
+                .failureAlert()
         }
         .sheet(isPresented: $showingLiveCaptions) {
             LiveCaptionsSheet().environment(model)
+                .failureAlert(.quietSheet)
         }
         .fileImporter(
             isPresented: $showingImporter,
@@ -65,18 +69,7 @@ struct RootView: View {
                 model.coordinator.reportFileImportFailure(error)
             }
         }
-        .alert(
-            "Something went wrong",
-            isPresented: Binding(
-                get: { model.lastError != nil },
-                set: { if !$0 { model.lastError = nil } }
-            ),
-            presenting: model.lastError
-        ) { _ in
-            Button("OK", role: .cancel) { model.lastError = nil }
-        } message: { error in
-            Text(error)
-        }
+        .failureAlert(.root)
         .onAppear {
             showingLiveCaptions = model.widgets.liveCaptionsOpen
             openPendingEntry()

@@ -66,6 +66,8 @@ final class AppModel {
         didSet { saveSnippets() }
     }
     var lastError: String?
+    /// The open pages that can show `lastError`, the front one last.
+    var failureAlertPages: [UUID] = []
     var pendingOpenEntryID: LibraryEntry.ID?
     let widgets = WidgetPublisher()
     let backgroundRuns = BackgroundRunController()

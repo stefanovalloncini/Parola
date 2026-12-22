@@ -140,6 +140,7 @@ struct LibraryListView: View {
         .sheet(item: $labeling) { entry in
             LabelsSheet(entry: entry)
                 .presentationDetents([.medium, .large])
+                .failureAlert()
         }
         .sheet(item: $sharing) { payload in
             ActivityView(items: [payload.activityItem])

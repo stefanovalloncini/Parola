@@ -56,10 +56,12 @@ struct TranscriptDetailView: View {
                         ChatSheet(entry: loaded.entry, transcript: loaded.document.transcript) { show($0) }
                             .environment(model)
                             .presentationDetents([.large])
+                            .failureAlert()
                     }
                     .sheet(item: promptOutput) { output in
                         PromptOutputSheet(output: output)
                             .presentationDetents([.medium, .large])
+                            .failureAlert()
                     }
                     .sheet(isPresented: $showingSpeakers) {
                         SpeakersSheet(
@@ -68,11 +70,13 @@ struct TranscriptDetailView: View {
                         ) { show($0) }
                         .environment(model)
                         .presentationDetents([.medium, .large])
+                        .failureAlert(.quietSheet)
                     }
                     .sheet(isPresented: $showingLabels) {
                         LabelsSheet(entry: loaded.entry)
                             .environment(model)
                             .presentationDetents([.medium, .large])
+                            .failureAlert()
                     }
                     .alert("Rename", isPresented: $renaming) {
                         TextField("Title", text: $renameText)
