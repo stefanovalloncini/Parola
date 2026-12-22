@@ -41,7 +41,7 @@ struct SummaryEmpty: View {
 
     private var idle: some View {
         VStack(spacing: DS.Spacing.regular) {
-            Text("No summary yet")
+            Text("No Summary Yet")
                 .font(DS.Font.heading)
                 .foregroundStyle(DS.Color.primaryText)
             Text("Choose Summarize to get a short overview with chapter markers you can jump to.")

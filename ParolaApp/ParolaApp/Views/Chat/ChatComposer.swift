@@ -22,7 +22,7 @@ struct ChatComposer: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: DS.Spacing.small) {
             promptsMenu
-            TextField("Ask about this transcript…", text: $input, axis: .vertical)
+            TextField("Ask a question", text: $input, axis: .vertical)
                 .lineLimit(1...5)
                 .textFieldStyle(.plain)
                 .focused(focused)

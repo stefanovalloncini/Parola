@@ -56,7 +56,7 @@ struct SummaryPane: View {
     @ViewBuilder
     private var state: some View {
         if let error = model.summaryError {
-            SummaryError(message: error, offersSettings: model.resolvedLanguageModelChoice(for: .summary).isRemote) {
+            SummaryError(message: error) {
                 model.summariseTranscript()
             }
         } else if model.transcript?.summary != nil {

@@ -1579,7 +1579,7 @@ extension TranscriberMockSuites {
     @Suite("⌘⏎ and ⌘B through the app's own menu and main window", .serialized)
     struct CommandReturnOwnershipTests {
         private func composer(in window: NSWindow) -> NSTextField? {
-            let placeholder = String(localized: "Ask about this transcript…")
+            let placeholder = String(localized: "Ask a question")
             let fields = allViews(in: window.contentView ?? NSView()).compactMap { $0 as? NSTextField }
             return fields.first { $0.placeholderString == placeholder }
         }

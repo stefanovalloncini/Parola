@@ -19970,35 +19970,6 @@
         }
       }
     },
-    "Ask about this transcript…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frage zu diesem Transkript …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pregunta sobre esta transcripción…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une question sur cette transcription…"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chiedi a questa trascrizione…"
-          }
-        }
-      }
-    },
     "Type a note…": {
       "extractionState": "manual",
       "localizations": {
@@ -46160,7 +46131,7 @@
         }
       }
     },
-    "No summary yet": {
+    "No Summary Yet": {
       "extractionState": "manual",
       "localizations": {
         "de": {
