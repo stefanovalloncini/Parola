@@ -122,7 +122,7 @@ struct FolderCard: View {
                 .foregroundStyle(DS.Color.secondaryText)
                 .lineLimit(1)
         }
-        .padding(DS.Spacing.regular)
+        .padding(DS.Spacing.medium)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -257,25 +257,22 @@ struct FolderChip: View {
     @Environment(AppModel.self) private var model: AppModel?
     @State private var ownOpen = false
 
-    private static let maxLabelWidth: CGFloat = 140
-
     private var open: Binding<Bool> { isOpen ?? $ownOpen }
 
     var body: some View {
         Button { open.wrappedValue = true } label: {
             HStack(spacing: 3) {
                 FolderGlyph(symbol: badge.symbolName, tint: badge.tint, size: large ? 11 : 9.5, onAccent: onAccent)
-                Text(verbatim: badge.name)
+                Text(verbatim: LibraryFilterBar.capped(badge.name))
                     .lineLimit(1)
-                    .truncationMode(.middle)
             }
-            .frame(maxWidth: Self.maxLabelWidth, alignment: .leading)
             .font(large ? DS.Font.secondary : DS.Font.caption)
             .foregroundStyle(onAccent ? DS.Color.onAccent : DS.Color.secondaryText)
             .padding(.horizontal, DS.Spacing.snug)
             .padding(.vertical, large ? 2 : 1)
             .background(Capsule(style: .continuous).fill(fill))
             .contentShape(Capsule(style: .continuous))
+            .fixedSize()
         }
         .buttonStyle(WashOverButtonStyle(tinted: onAccent))
         .popover(isPresented: open, arrowEdge: .bottom) {
