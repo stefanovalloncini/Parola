@@ -13,7 +13,8 @@ struct CohereLoopsTests {
     @Test("a loop comes down to one copy and the words around it stay")
     func loopIsCut() {
         #expect(cut("ecco " + Array(repeating: "le", count: 60).joined(separator: " ") + " cose") == "ecco le cose")
-        #expect(cut("Il conto è, il conto è, il conto è, il conto è, il conto torna.") == "Il conto è, torna.")
+        #expect(cut("Il conto è, il conto è, il conto è, il conto è, il conto torna.") == "Il conto è, il conto torna.")
+        #expect(cut("Il conto è il conto è il conto è il conto è il conto") == "Il conto è")
         #expect(cut("la la la la la la la la , la , fine") == "la fine")
         #expect(cut(Array(repeating: "le", count: 20).joined(separator: " ")) == "le")
     }

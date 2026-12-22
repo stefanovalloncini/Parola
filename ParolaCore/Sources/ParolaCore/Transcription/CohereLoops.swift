@@ -1,7 +1,8 @@
 import Foundation
 
 /// Over voices it can't follow, Cohere writes the same few words until its window is full: "le" sixty times over a memo's
-/// far voices. Such a run comes down to one copy; a repetition short enough to be someone talking stays.
+/// far voices. Such a run comes down to one copy; a repetition short enough to be someone talking stays. Takes one window's
+/// words, since no loop outlives its window and a "yeah" now and then over ten minutes is speech.
 enum CohereLoops {
     static func cut(_ words: [CohereWindows.Word]) -> [CohereWindows.Word] {
         let spoken = words.indices.compactMap { index -> (index: Int, key: String)? in
@@ -24,12 +25,15 @@ enum CohereLoops {
         return kept + words[from...]
     }
 
-    /// The loop that starts at `start`: the words in its phrase, and in all its copies with one it broke off part way.
+    /// The loop that starts at `start`: the words in its phrase, and in all its copies. One broken off part way counts only
+    /// where the window ends, as words after a loop that open like it may be speech again.
     private static func loop(in keys: [String], at start: Int) -> (phrase: Int, length: Int)? {
         for phrase in 1...RepetitionLoop.longestRunawayPhrase where start + 2 * phrase <= keys.count {
             var end = start + phrase
             while end < keys.count, keys[end] == keys[end - phrase] { end += 1 }
-            if (end - start) / phrase >= RepetitionLoop.runawayCopies(phraseLength: phrase) { return (phrase, end - start) }
+            let copies = (end - start) / phrase
+            guard copies >= RepetitionLoop.runawayCopies(phraseLength: phrase) else { continue }
+            return (phrase, end == keys.count ? end - start : copies * phrase)
         }
         return nil
     }

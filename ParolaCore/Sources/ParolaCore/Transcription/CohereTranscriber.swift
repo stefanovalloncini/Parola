@@ -112,9 +112,9 @@ actor CohereTranscriber: Transcriber {
         }
 
         let words = CohereWindows.inOrder(
-            CohereLoops.cut(chunks.flatMap {
-                CohereWindows.words(in: $0, spaceless: CohereWindows.isSpaceless($0.text, language: language))
-            }),
+            chunks.flatMap {
+                CohereLoops.cut(CohereWindows.words(in: $0, spaceless: CohereWindows.isSpaceless($0.text, language: language)))
+            },
             duration: duration
         )
         let segments = CohereWindows.segments(from: words, includeWords: options.wordTimestamps)
