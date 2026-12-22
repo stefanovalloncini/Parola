@@ -1027,7 +1027,8 @@ final class TranscriptionCoordinator {
                     endTake(take, outcome: .stopped)
                     if generation == cancelledGeneration { await removeFiles(audio: final.sourceURL, extras: extras) }
                     if generation == recordingGeneration {
-                        phase = generation == cancelledGeneration ? .idle : .failed(message: FailureText.message(for: error))
+                        let kept = final.sourceURL == nil ? "" : " " + String(localized: "The audio is kept, and Parola brings the recording back the next time it starts.")
+                        phase = generation == cancelledGeneration ? .idle : .failed(message: FailureText.message(for: error) + kept)
                     }
                 }
             }

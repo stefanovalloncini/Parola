@@ -454,6 +454,10 @@ struct RecordingSheet: View {
         .opacity(isFinishing ? DS.Opacity.disabled : 1)
     }
 
+    private var failureTitle: Text {
+        coordinator.takeSeconds() > 0 ? Text("The recording stopped") : Text("Recording couldn’t start")
+    }
+
     private func failure(_ message: String) -> some View {
         VStack(spacing: 0) {
             Spacer()
@@ -461,7 +465,7 @@ struct RecordingSheet: View {
                 .font(.system(size: 40))
                 .foregroundStyle(.orange)
                 .accessibilityHidden(true)
-            Text("Recording couldn’t start")
+            failureTitle
                 .font(.title3.weight(.semibold))
                 .padding(.top, DS.Spacing.regular)
             Text(message)
