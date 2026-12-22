@@ -159,13 +159,21 @@ package enum HuggingFaceDownloader {
             let fileURL = try resolveURL(repo: repo, path: entry.path, revision: revision)
             let (tmp, response): (URL, URLResponse)
             do {
-                (tmp, response) = try await CountedDownload.run(URLRequest(url: fileURL), session: urlSession) { written in
+                (tmp, response) = try await fetchFile(
+                    at: fileURL, resuming: sidecar.files[entry.relativeName]?.resumeData, urlSession: urlSession
+                ) { written in
                     guard totalBytes > 0 else { return }
                     progress?(min(1.0, Double(baseDone + written) / Double(totalBytes)))
                 }
             } catch let error where isCancellation(error) {
                 try? sidecar.write(to: sidecarURL)
                 throw CancellationError()
+            } catch {
+                sidecar.files[entry.relativeName] = (error as? URLError)?.downloadTaskResumeData.map {
+                    .init(size: entry.size ?? 0, sha256: entry.expectedSHA256, complete: false, resumeData: $0)
+                }
+                try? sidecar.write(to: sidecarURL)
+                throw error
             }
             let httpStatus = (response as? HTTPURLResponse)?.statusCode
             guard let httpStatus, (200..<300).contains(httpStatus) else {
@@ -231,6 +239,37 @@ package enum HuggingFaceDownloader {
                 progress?(min(1.0, Double(downloadedBytes) / Double(totalBytes)))
             }
         }
+    }
+
+    /// A lost connection goes on from the bytes already here; a place the server turns down starts the file again.
+    static func fetchFile(
+        at url: URL,
+        resuming saved: Data?,
+        urlSession: URLSession,
+        onWritten: @escaping @Sendable (Int64) -> Void
+    ) async throws -> (URL, URLResponse) {
+        var place = saved.flatMap { isResumeData($0) ? $0 : nil }
+        var triesLeft = 3
+        while true {
+            do {
+                let (file, response) = try await CountedDownload.run(
+                    URLRequest(url: url), resuming: place, session: urlSession, onWritten: onWritten
+                )
+                let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+                if place == nil || (200..<300).contains(status) { return (file, response) }
+                try? FileManager.default.removeItem(at: file)
+                place = nil
+            } catch let error as URLError where error.code == .networkConnectionLost && triesLeft > 0 {
+                guard let next = error.downloadTaskResumeData else { throw error }
+                place = next
+                triesLeft -= 1
+            }
+        }
+    }
+
+    /// URLSession raises an exception, not an error, on resume data that isn't a property list.
+    private static func isResumeData(_ data: Data) -> Bool {
+        (try? PropertyListSerialization.propertyList(from: data, format: nil)) is [String: Any]
     }
 
     private static func included(
@@ -411,11 +450,14 @@ package struct DownloadSidecar: Codable, Equatable, Sendable {
         package var size: Int64
         package var sha256: String?
         package var complete: Bool
+        /// Where a file that broke off can go on from.
+        package var resumeData: Data?
 
-        package init(size: Int64, sha256: String?, complete: Bool) {
+        package init(size: Int64, sha256: String?, complete: Bool, resumeData: Data? = nil) {
             self.size = size
             self.sha256 = sha256
             self.complete = complete
+            self.resumeData = resumeData
         }
     }
 

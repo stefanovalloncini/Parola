@@ -22,7 +22,7 @@ struct DownloadSidecarTests {
             revision: "main",
             files: [
                 "weights.bin": .init(size: 12345, sha256: "abc", complete: true),
-                "config.json": .init(size: 80, sha256: nil, complete: false),
+                "config.json": .init(size: 80, sha256: nil, complete: false, resumeData: Data("place".utf8)),
             ]
         )
         try sidecar.write(to: url)

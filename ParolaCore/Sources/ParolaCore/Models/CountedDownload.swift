@@ -4,25 +4,27 @@ import Foundation
 /// never deliver `didWriteData`, to the task's delegate or the session's, so a progress bar fed by
 /// them stood still for the whole of a file and then jumped.
 enum CountedDownload {
-    /// The file is the caller's to move or remove.
+    /// The file is the caller's to move or remove. `place`, the resume data of an earlier try, goes on from there and `request` isn't sent.
     static func run(
         _ request: URLRequest,
+        resuming place: Data? = nil,
         session: URLSession,
         onWritten: @escaping @Sendable (Int64) -> Void
     ) async throws -> (URL, URLResponse) {
-        try await run(request, session: session, allowsRedirect: { _ in true }) { written, _ in onWritten(written) }
+        try await run(request, resuming: place, session: session, allowsRedirect: { _ in true }) { written, _ in onWritten(written) }
     }
 
     /// A redirect `allowsRedirect` refuses is not followed: the task ends with the redirect's own response.
     /// `expected` is zero or negative when the server doesn't say how big the file is.
     static func run(
         _ request: URLRequest,
+        resuming place: Data? = nil,
         session: URLSession,
         allowsRedirect: @escaping @Sendable (URL) -> Bool,
         onProgress: @escaping @Sendable (_ written: Int64, _ expected: Int64) -> Void
     ) async throws -> (URL, URLResponse) {
         let tracker = Tracker(allowsRedirect: allowsRedirect, onProgress: onProgress)
-        let task = session.downloadTask(with: request)
+        let task = place.map { session.downloadTask(withResumeData: $0) } ?? session.downloadTask(with: request)
         task.delegate = tracker
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
