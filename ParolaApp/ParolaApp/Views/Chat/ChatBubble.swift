@@ -14,7 +14,7 @@ struct ChatBubble: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(message.role == .user ? "You" : "Assistant"): \(shown.isEmpty ? "No response" : message.text)")
+        .accessibilityLabel("\(message.role == .user ? String(localized: "You") : String(localized: "Assistant")): \(shown.isEmpty ? String(localized: "No response") : message.text)")
     }
 
     private var shown: String { Self.displayText(message.text) }

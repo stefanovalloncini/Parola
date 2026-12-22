@@ -162,13 +162,13 @@ struct ModelCardRow: View {
     private var chips: [ModelTagChip.Chip] {
         var result: [ModelTagChip.Chip] = []
         if variant.qualityTier == .best {
-            result.append(.init(label: "High accuracy", tokens: DS.Color.warningChip))
+            result.append(.init(label: String(localized: "High accuracy"), tokens: DS.Color.warningChip))
         }
         if variant.speedTier == .fastest {
-            result.append(.init(label: "Fast", tokens: DS.Color.successChip))
+            result.append(.init(label: String(localized: "Fast"), tokens: DS.Color.successChip))
         }
         if case .some(.only(let codes)) = variant.languageScope, codes == ["en"] {
-            result.append(.init(label: "English-only", tokens: DS.Color.neutralChip))
+            result.append(.init(label: String(localized: "English-only"), tokens: DS.Color.neutralChip))
         }
         if isAdded {
             result.append(.init(label: String(localized: "Added"), tokens: DS.Color.neutralChip))
