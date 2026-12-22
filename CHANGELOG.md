@@ -80,6 +80,12 @@
 - What you dictate with the Parola keyboard is saved in Dictations as text, on this device, whether or not it reached the field. Text that is ready after the keyboard has gone waits two minutes for it to come back. When a dictation fails, Parola says why.
 - Live Captions work with Parakeet and Apple Speech, and when they can't start they say why and Try Again works. Translate to English is off for models that can't translate.
 - Live Captions go on after headphones connect or disconnect and after a call, instead of standing still.
+- Words said while the model was still downloading or loading could be missing from a recording's transcript, with nothing to say so. Parola now transcribes such a recording again from its audio once it is saved, and Transcribe Again is in the menu of every transcript that has audio.
+- A recording on an iPhone with no space left went on without saving its audio. It now stops at once, keeps what was saved and says why.
+- A recording no longer ends because the microphone is slow to come back when headphones connect or run out, or because one stretch of audio couldn't be read. If the microphone stays away, the recording waits, paused, and a notification says so. A recording that does break off keeps the lines already heard.
+- The Lock Screen card counts from the first sound, and it and the widgets no longer show a running recording after iOS has closed the app. Marks and notes stay on their words when the microphone was away for a moment.
+- Locking the phone right after Stop, or iOS ending a long transcription in the background, no longer leaves the recording or its automatic exports unsaved, and an automatic export that fails says so.
+- With a model selected that can't record, recordings run on a Whisper model, and Settings says which one. Record from Control Center or the Action Button says to open Parola when the model still has to be downloaded over a limited connection, instead of waiting without recording.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
