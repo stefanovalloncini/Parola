@@ -101,6 +101,28 @@ struct SystemMixAudioSourceTests {
         #expect(url == screen.url)
     }
 
+    @Test("a tap that is built but won't start hands over to screen capture before the take begins, with no reconnect waited for", .timeLimit(.minutes(1)))
+    @available(macOS 14.2, *)
+    func tapThatWontStartFallsBack() async throws {
+        let fake = FakeTapDevice(startFailsFrom: 1)
+        let screens = OSAllocatedUnfairLock<[FakeRoute]>(initialState: [])
+        let source = SystemMixAudioSource(
+            permissions: CapturePermissionCheck(screenRecordingGranted: { true }, tapStatus: { .granted }, probeTapConsent: {}),
+            makeTap: { _ in fake.source(clock: TestClock()) },
+            makeScreenCapture: { meter in
+                let screen = FakeRoute(levelMeter: meter, start: .up)
+                screens.withLock { $0.append(screen) }
+                return screen
+            }
+        )
+        try await source.start()
+        #expect(fake.starts == 1)
+        #expect(fake.released == [201])
+        let screen = try #require(screens.withLock { $0 }.first)
+        let url = try await source.prepare()
+        #expect(url == screen.url)
+    }
+
     @Test("with System Audio Recording refused nothing is built or asked, and the refusal names that permission")
     func refusedBuildsNothing() async {
         let routes = Routes(tap: .up, permission: .denied)

@@ -21,7 +21,7 @@ enum SystemAudioRoute: Equatable, Sendable {
 }
 
 /// Records everything the Mac plays except Parola's own audio, into a 16 kHz mono Float32 WAV or to a sink. It comes up on a
-/// Core Audio tap, which needs only System Audio Recording, and on ScreenCaptureKit only when a tap can't be built;
+/// Core Audio tap, which needs only System Audio Recording, and on ScreenCaptureKit only when a tap can't be built or started;
 /// with System Audio Recording refused it fails with ``FixedFailureText/systemAudioRecordingNotAllowed`` and starts nothing.
 @available(macOS 13.0, *)
 public actor SystemMixAudioSource: LiveAudioSource {
@@ -84,7 +84,7 @@ public actor SystemMixAudioSource: LiveAudioSource {
         try await run(makeScreenCapture(levelMeter))
     }
 
-    /// True once the tap runs, however long its start takes; false when it couldn't be built and the screen route is to take over.
+    /// True once the tap runs or waits for something to play; false when it couldn't be built or started and the screen route is to take over.
     private func startTap() async throws -> Bool {
         guard let makeTap else { return false }
         let tap = makeTap(levelMeter)

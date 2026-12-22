@@ -165,7 +165,7 @@ struct WholeMacTapReconnectTests {
         let fake = FakeTapDevice(parkedStarts: [1])
         let clock = TestClock()
         let tap = fake.source(clock: clock)
-        try await tap.start()
+        try await clock.startParked(tap)
         fake.moveFormat(to: 44_100, tellings: 2)
         await clock.run(for: .seconds(1))
         #expect(fake.scopes.count == 1, "no rebuild while the device is still starting")
@@ -185,7 +185,7 @@ struct WholeMacTapReconnectTests {
         let fake = FakeTapDevice(parkedStarts: [1])
         let clock = TestClock()
         let tap = fake.source(clock: clock)
-        try await tap.start()
+        try await clock.startParked(tap)
         fake.moveFormat(to: 44_100)
         await clock.run(until: "a new tap to be started") { fake.starts == 2 }
         await tap.cancel()
@@ -207,16 +207,16 @@ struct WholeMacTapReconnectTests {
         await tap.cancel()
     }
 
-    @Test("a tap that can't be built again, or never starts, ends the capture and tells the take once", .timeLimit(.minutes(1)), arguments: [true, false])
+    @Test("a tap that can't be built or started again ends the capture and tells the take once", .timeLimit(.minutes(1)), arguments: [true, false])
     @available(macOS 14.2, *)
     func failedReconnectsEndTheCapture(installFails: Bool) async throws {
-        let fake = FakeTapDevice(installFailsFrom: installFails ? 2 : nil, startFails: !installFails)
+        let fake = FakeTapDevice(installFailsFrom: installFails ? 2 : nil, startFailsFrom: installFails ? nil : 2)
         let clock = TestClock()
         let tap = fake.source(clock: clock)
         let ended = Awaitable(0)
         await tap.whenCaptureEnds { ended.increment() }
         try await tap.start()
-        if installFails { fake.moveFormat(to: 44_100) }
+        fake.moveFormat(to: 44_100)
         await clock.run(until: "the take to be told") { ended.value == 1 }
         let built = fake.scopes.count
         await clock.run(for: .seconds(60))
@@ -282,6 +282,18 @@ struct WholeMacTapReconnectTests {
 }
 
 private extension TestClock {
+    /// Starts a tap whose device start is parked, moving on past the wait for it.
+    @available(macOS 14.2, *)
+    func startParked(_ tap: WholeMacTapSource) async throws {
+        let returned = TestSignal()
+        let starting = Task {
+            defer { returned.fire() }
+            try await tap.start()
+        }
+        await run(until: "the tap's start to return") { returned.value }
+        try await starting.value
+    }
+
     /// Moves on in small steps, giving what wakes a moment to go back to sleep.
     func run(for duration: Swift.Duration) async {
         var left = duration
@@ -320,10 +332,10 @@ final class FakeTapDevice: Sendable {
     private let stopGate: BlockingGate?
     private let releaseGate: BlockingGate?
     private let installFailsFrom: Int?
-    private let startFails: Bool
+    private let startFailsFrom: Int?
 
     init(
-        parkedStarts: [Int] = [], parkedInstalls: [Int] = [], installFailsFrom: Int? = nil, startFails: Bool = false,
+        parkedStarts: [Int] = [], parkedInstalls: [Int] = [], installFailsFrom: Int? = nil, startFailsFrom: Int? = nil,
         stopBlocks: Bool = false, releaseBlocks: Bool = false
     ) {
         startGates = Dictionary(uniqueKeysWithValues: parkedStarts.map { ($0, BlockingGate()) })
@@ -331,7 +343,7 @@ final class FakeTapDevice: Sendable {
         stopGate = stopBlocks ? BlockingGate() : nil
         releaseGate = releaseBlocks ? BlockingGate() : nil
         self.installFailsFrom = installFailsFrom
-        self.startFails = startFails
+        self.startFailsFrom = startFailsFrom
     }
 
     /// What each tap built so far was to take in.
@@ -419,7 +431,7 @@ final class FakeTapDevice: Sendable {
             return state.starts
         }
         startGates[number]?.wait()
-        return !startFails
+        return startFailsFrom.map { number < $0 } ?? true
     }
 }
 #endif

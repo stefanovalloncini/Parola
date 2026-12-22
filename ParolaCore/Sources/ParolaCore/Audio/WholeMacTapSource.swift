@@ -10,6 +10,9 @@ import Foundation
 actor WholeMacTapSource: LiveAudioSource {
     /// Stop waits this long for Core Audio to let the tap go; past it the take finishes without it.
     static let releaseLimit: Duration = .seconds(3)
+    /// A first start that fails hands the take to screen capture, so `start()` waits this long for the answer; a device that
+    /// takes longer waits for something to play, and goes on in the background.
+    static let firstStartLimit: Duration = .seconds(1)
     /// A rebuild waits this long for a device that is still starting, which it is for as long as nothing plays.
     static let startLimit: Duration = .seconds(2)
     /// How often a stretch with no buffers is written out as silence, and how far behind the present that stays, so a buffer
@@ -90,6 +93,12 @@ actor WholeMacTapSource: LiveAudioSource {
         // The file counts from here, so the take's clock does too, before any app plays.
         levelMeter.record(0)
         startDevice(built)
+        await waitForStart(atMost: Self.firstStartLimit)
+        guard !cancelled else { throw CancellationError() }
+        guard !isBroken else {
+            await cancel()
+            throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
+        }
         writeQuietStretches()
         await watchTrack()
     }
@@ -156,9 +165,9 @@ actor WholeMacTapSource: LiveAudioSource {
         for waiter in waiters { waiter.resume() }
     }
 
-    private func waitForStart() async {
+    private func waitForStart(atMost limit: Duration = startLimit) async {
         guard pendingStart != nil else { return }
-        _ = await AsyncTimeout.run(Self.startLimit, clock: watch.clock) { await self.untilStarted() }
+        _ = await AsyncTimeout.run(limit, clock: watch.clock) { await self.untilStarted() }
     }
 
     private func watchTrack() async {
