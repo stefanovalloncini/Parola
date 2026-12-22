@@ -15,6 +15,7 @@ struct PeopleControllerTests {
         var libraryEntries: [LibraryEntry] = []
         var personFilter: UUID?
         var transcript: Transcript?
+        var smartChapters: [Chapter] = []
         var exportNotice: ExportNotice?
         private(set) var undoSteps: [String] = []
         private(set) var mapsChanged: [LibraryEntry.ID] = []
@@ -41,7 +42,7 @@ struct PeopleControllerTests {
 
         private(set) var segmentSpeakers: [String?] = []
 
-        func applySegmentSpeaker(_ name: String?, toSegmentID id: TranscriptSegment.ID, recording person: Person?) -> String? {
+        func applySegmentSpeaker(_ name: String?, toSegmentIDs ids: Set<TranscriptSegment.ID>, recording person: Person?) -> String? {
             segmentSpeakers.append(name)
             return nil
         }

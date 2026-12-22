@@ -126,7 +126,7 @@ struct TranscriptTextVersionTests {
         let fullVersion = model.transcriptVersion
 
         model.nudgeSegmentEnd(id: 0, frames: -3)
-        model.applySegmentSpeaker("Ada", toSegmentID: 1)
+        model.applySegmentSpeaker("Ada", toSegmentIDs: [1])
         model.transcript?.chatHistory = [ChatMessage(role: .user, text: "hi")]
 
         #expect(model.transcript?.segments[0].end != 1)

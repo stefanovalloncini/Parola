@@ -73,7 +73,7 @@ struct TurnHeader: View {
                 ? String(localized: "Click to reassign this speaker")
                 : String(localized: "Unknown speaker, click to assign"))
             .popover(isPresented: $isAssigning, arrowEdge: .bottom) {
-                AssignSpeakerPopover(label: speaker) { onRenameLabel(speaker) }
+                AssignSpeakerPopover(label: speaker, turnAt: firstSegmentID) { onRenameLabel(speaker) }
                     .environment(model)
             }
             .axLeaf("Chunk.Button.Speaker")

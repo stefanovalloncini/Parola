@@ -59,6 +59,7 @@ protocol PeopleHost: AnyObject {
     func patchLibraryEntry(id: LibraryEntry.ID, _ edit: (inout ParolaDocument.Manifest) -> Void)
     // MARK: - Open entry
     var transcript: Transcript? { get }
+    var smartChapters: [Chapter] { get }
     func applyTranscriptEdit(
         _ new: Transcript,
         actionName: String,
@@ -69,7 +70,7 @@ protocol PeopleHost: AnyObject {
         undoable: Bool
     )
     @discardableResult
-    func applySegmentSpeaker(_ name: String?, toSegmentID id: TranscriptSegment.ID, recording person: Person?) -> String?
+    func applySegmentSpeaker(_ name: String?, toSegmentIDs ids: Set<TranscriptSegment.ID>, recording person: Person?) -> String?
     func registerUndoStep(actionName: String, target: AnyObject?, _ revert: @escaping @MainActor @Sendable (AppModel) -> Void)
     // MARK: - Export
     var exportNotice: ExportNotice? { get set }
@@ -354,29 +355,41 @@ extension PeopleController {
 
     // MARK: - Assigning a speaker
 
+    /// The open transcript's turns under one label.
+    func speakerTurns(of label: String) -> SpeakerTurns {
+        SpeakerTurns(of: label, in: host?.transcript?.segments ?? [], chapters: host?.smartChapters ?? [])
+    }
+
     /// The one way a speaker label becomes a person: every segment (and word) carrying the label
     /// takes the person's name, and the open entry records whose name it now is.
-    func assignSpeaker(label: String, to person: Person, email: String? = nil) async {
+    /// With `turnAt`, only the turn that shows that line does, and the label keeps its other turns.
+    func assignSpeaker(label: String, to person: Person, email: String? = nil, turnAt line: TranscriptSegment.ID? = nil) async {
         guard let host else { return }
-        guard applyAssignment(label: label, to: person, host: host) else { return }
+        let turn = line.map { speakerTurns(of: label).lines(at: $0) }
+        guard applyAssignment(label: label, turn: turn, to: person, host: host) else { return }
         _ = await peopleStore.recordUsage(name: person.name, email: email)
         await refreshPeople()
         await awaitSpeakerAssignmentWrites()
     }
 
-    /// Creates the person (or reuses one already under that name) and assigns the label to them.
+    /// Creates the person (or reuses one already under that name) and assigns the label, or its one turn, to them.
     /// Creating them is the use that gets counted, so the assignment adds none of its own.
-    func assignSpeaker(label: String, toNewPersonNamed name: String, email: String? = nil) async {
+    func assignSpeaker(
+        label: String, toNewPersonNamed name: String, email: String? = nil, turnAt line: TranscriptSegment.ID? = nil
+    ) async {
         guard let host else { return }
         let personName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !personName.isEmpty else { return }
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        let target = NamingTarget(host) { $0.speaker == trimmed }
+        let turn = line.map { speakerTurns(of: label).lines(at: $0) }
+        guard turn?.isEmpty != true else { return }
+        let isNamed: (TranscriptSegment) -> Bool = { turn?.contains($0.id) ?? ($0.speaker == trimmed) }
+        let target = NamingTarget(host, isNamed)
         let person = await peopleStore.recordUsage(name: personName, email: email)
         await refreshPeople()
         await newPersonRecordedHook?()
-        guard NamingTarget(host, { $0.speaker == trimmed }) == target else { return }
-        applyAssignment(label: label, to: person, host: host)
+        guard NamingTarget(host, isNamed) == target else { return }
+        applyAssignment(label: label, turn: turn, to: person, host: host)
         await awaitSpeakerAssignmentWrites()
     }
 
@@ -391,12 +404,15 @@ extension PeopleController {
         await refreshPeople()
         await newPersonRecordedHook?()
         guard NamingTarget(host, { $0.id == id }) == target else { return }
-        host.applySegmentSpeaker(person.name, toSegmentID: id, recording: person)
+        host.applySegmentSpeaker(person.name, toSegmentIDs: [id], recording: person)
         await awaitSpeakerAssignmentWrites()
     }
 
     @discardableResult
-    private func applyAssignment(label: String, to person: Person, host: any PeopleHost) -> Bool {
+    private func applyAssignment(
+        label: String, turn: Set<TranscriptSegment.ID>?, to person: Person, host: any PeopleHost
+    ) -> Bool {
+        if let turn { return host.applySegmentSpeaker(person.name, toSegmentIDs: turn, recording: person) != nil }
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let current = host.transcript else { return false }
         guard trimmed != person.name || speakerAssignments[person.name] != person.id else { return false }
@@ -496,8 +512,13 @@ extension PeopleController {
     }
 
     /// Drops the speaker from every segment carrying the label, and the label from the map.
-    func clearSpeaker(label: String) async {
+    /// With `turnAt`, only the turn that shows that line loses its speaker.
+    func clearSpeaker(label: String, turnAt line: TranscriptSegment.ID? = nil) async {
         guard let host else { return }
+        if let line {
+            host.applySegmentSpeaker(nil, toSegmentIDs: speakerTurns(of: label).lines(at: line), recording: nil)
+            return
+        }
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, var updated = host.transcript else { return }
         var changed = false
