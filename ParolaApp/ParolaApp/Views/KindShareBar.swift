@@ -72,7 +72,7 @@ private struct KindCount: View {
             Image(systemName: DS.categorySymbol(for: category))
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.categoryTint(for: category))
-                .frame(width: 16)
+                .frame(width: 22)
                 .accessibilityHidden(true)
             Text(AppFormat.integer(count))
                 .font(DS.Font.bodyStrong)

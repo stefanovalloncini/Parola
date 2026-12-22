@@ -137,7 +137,7 @@ struct StatisticsView: View {
             entries: buckets.reduce(0) { $0 + $1.entries },
             audioSeconds: buckets.reduce(0) { $0 + $1.audioSeconds }
         )
-        return VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.medium) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: DS.Spacing.hair) {
                     SectionCaption("Activity")
