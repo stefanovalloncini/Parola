@@ -107,6 +107,14 @@ struct ToolRegistryTests {
         #expect(AppLauncher.defaultBundleID == "app.parola.ParolaApp")
     }
 
+    @Test("parola_open_app opens no app but Parola")
+    func openAppRefusesOtherApps() async throws {
+        let refusal = try await #require(throws: MCPToolError.self) {
+            try await AppLauncher.launch(bundleID: "com.example.no-such-app", timeoutMs: 0)
+        }
+        #expect(refusal.message.contains("is not Parola"))
+    }
+
     private func callTool(_ name: String, _ arguments: [String: Any], bridge: RecordingBridge) async throws -> [String: Any] {
         let server = MCPServer(libraryStore: scratchLibraryStore(), bridge: bridge)
         let request = JSONRPCRequest(

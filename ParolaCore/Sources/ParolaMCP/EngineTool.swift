@@ -187,7 +187,7 @@ public enum EngineTool: String, CaseIterable, Sendable {
                     "type": "object",
                     "properties": [
                         "timeoutMs": ["type": "integer", "description": "Max ms to wait for the bridge after launch. Defaults to 10000."],
-                        "bundleID": ["type": "string", "description": "Override the bundle id. Defaults to app.parola.ParolaApp."],
+                        "bundleID": ["type": "string", "enum": AppLauncher.bundleIDs, "description": "Which Parola to open. Defaults to app.parola.ParolaApp."],
                     ],
                 ] as [String: Any])
             )

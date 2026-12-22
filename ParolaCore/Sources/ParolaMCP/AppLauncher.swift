@@ -7,8 +7,12 @@ import AppKit
 /// Launches Parola.app and polls for the bridge port file. Backs the `parola_open_app` tool.
 public enum AppLauncher {
     public static let defaultBundleID = "app.parola.ParolaApp"
+    static let bundleIDs = [defaultBundleID, defaultBundleID + ".dev"]
 
     public static func launch(bundleID: String, timeoutMs: Int) async throws -> String {
+        guard bundleIDs.contains(bundleID) else {
+            throw MCPToolError("\"\(bundleID)\" is not Parola. bundleID can be \(bundleIDs.joined(separator: " or ")).")
+        }
         let portFile = portFileURL()
 
         if FileManager.default.fileExists(atPath: portFile.path) {
@@ -27,7 +31,7 @@ public enum AppLauncher {
         #if canImport(AppKit)
         let appURL = await MainActor.run { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) }
         guard let appURL else {
-            throw MCPToolError("App not found: \(bundleID). Install Parola.app or pass a different bundleID.")
+            throw MCPToolError("App not found: \(bundleID). Install Parola.app first.")
         }
         try await openApplication(at: appURL)
         #else

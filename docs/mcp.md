@@ -128,7 +128,7 @@ installed. App tools talk to a running Parola.app over a local bridge.
 | `parola_ask_library` | Ask a question across stored transcripts and get an answer from the on-device model, each claim cited as `[n]`, with the sources listed after it. See [Asking the library](#parola_ask_library) below. Args: `question`, and at most one scope: `ids`, `folder`, `person`, or `after` and `before`. |
 | `parola_library_stats` | What the library adds up to: transcripts, audio, words, time spent transcribing, coverage, and a per-model table with each model's speed. Entries in Recently Deleted are left out. The word total is partial on bundles written before word counts existed, so `wordsCountedFor` says how many entries it covers. No arguments. |
 | `parola_summarize` | Transcribe a file, then summarise it with the on-device LLM: a short summary followed by its chapters. Args: `path`, optional `model`, `language`. |
-| `parola_open_app` | Launch Parola.app and wait for its bridge. Args: `timeoutMs`, `bundleID`. |
+| `parola_open_app` | Launch Parola.app and wait for its bridge. Args: `timeoutMs`, `bundleID` (`app.parola.ParolaApp`, the default, or `app.parola.ParolaApp.dev`; no other app opens). |
 
 ### App tools
 
