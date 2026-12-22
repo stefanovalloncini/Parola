@@ -29,7 +29,25 @@ extension AppModel {
             let snippets = self?.snippets ?? []
             return { await DictationText.process($0, language: language, words: rules, hits: hits, snippets: snippets) }
         }
+        dictation.saveText = { [weak self] in await self?.saveDictation($0, heard: $1) }
         dictation.resetStaleState()
+    }
+
+    /// Stays on this device: unlike a recording it goes through no auto-export rule and gets no generated title.
+    func saveDictation(_ text: String, heard: Transcript) async {
+        let transcript = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: heard.durationSeconds ?? 0, text: text)],
+            language: heard.language, modelName: heard.modelName, durationSeconds: heard.durationSeconds
+        )
+        do {
+            _ = try await library.add(
+                transcript: transcript, audioSource: nil, category: .dictation, title: DictationRecord.headline(of: text), source: .microphone
+            )
+        } catch {
+            ParolaLog.error(.library, "a dictation could not be saved to the library", [.error: .error(error)])
+            lastError = FailureText.message(for: error)
+        }
+        refreshLibrary()
     }
 
     /// The custom vocabulary, then the word list's starred and used replacements, when the dictation model takes a prompt.

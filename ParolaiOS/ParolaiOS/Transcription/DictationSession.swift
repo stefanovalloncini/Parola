@@ -66,6 +66,8 @@ final class DictationSession {
     @ObservationIgnored var onEnded: @MainActor () -> Void = {}
     @ObservationIgnored var options: @MainActor () -> TranscriptionOptions = { TranscriptionOptions() }
     @ObservationIgnored var processText: @MainActor () -> (@Sendable (String) async -> String) = { { $0 } }
+    /// Keeps the text in the library, delivered or not; the transcript is the one it was written from.
+    @ObservationIgnored var saveText: @MainActor (String, Transcript) async -> Void = { _, _ in }
     @ObservationIgnored var announce: (DictationSignal) -> Void = { signal in
         signal.post()
         ControlCenter.shared.reloadControls(ofKind: DictationShared.controlKind)
@@ -272,14 +274,14 @@ final class DictationSession {
         streaming = session
         armLimit(utteranceLimit) { $0.stopUtterance() }
         utteranceTask = Task { [weak self] in
-            var final = ""
+            var heard: Transcript?
             var failed = false
             var needsApp = false
             do {
                 let events = try await session.start(options: options, speakerLabeler: nil, downloadProgress: nil)
                 for await event in events {
                     switch event {
-                    case .finished(let transcript): final = transcript.text
+                    case .finished(let transcript): heard = transcript
                     case .failed: failed = true
                     default: break
                     }
@@ -293,7 +295,7 @@ final class DictationSession {
             if needsApp {
                 self?.reopen(id: id, token: token)
             } else {
-                await self?.complete(id: id, token: token, text: final, failed: failed)
+                await self?.complete(id: id, token: token, heard: heard, failed: failed)
             }
         }
     }
@@ -323,16 +325,24 @@ final class DictationSession {
         return token == utteranceToken || token == drainingToken
     }
 
-    private func complete(id: String, token: UUID, text: String, failed: Bool) async {
+    private func complete(id: String, token: UUID, heard: Transcript?, failed: Bool) async {
+        guard let heard, !heard.text.isEmpty else {
+            deliver("", id: id, token: token, failed: failed)
+            return
+        }
+        let processed = await processText()(heard.text)
+        deliver(processed, id: id, token: token, failed: false)
+        if !processed.isEmpty { await saveText(processed, heard) }
+    }
+
+    private func deliver(_ text: String, id: String, token: UUID, failed: Bool) {
         guard isCurrent(token) else { return }
-        guard !(failed && text.isEmpty) else {
+        guard !failed else {
             finishWithFailure(id: id, token: token)
             return
         }
-        let processed = text.isEmpty ? "" : await processText()(text)
-        guard isCurrent(token) else { return }
         let current = store.readRequest().id
-        store.updateState { DictationHandshake.finish(&$0, id: id, text: processed, current: current, now: Date()) }
+        store.updateState { DictationHandshake.finish(&$0, id: id, text: text, current: current, now: Date()) }
         settle(token: token)
     }
 

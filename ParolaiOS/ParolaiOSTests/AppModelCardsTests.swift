@@ -80,12 +80,16 @@ struct AppModelCardsTests {
         let typed = try await addEntry(to: model, title: "Monday notes", titleSource: .user)
         var plain: [LibraryEntry] = []
         for _ in 0..<5 { plain.append(try await addEntry(to: model)) }
+        await model.saveDictation("Remember to call the plumber about the kitchen sink on Tuesday.", heard: Fixtures.makeTranscript())
+        let dictated = try #require(await model.library.list().first { $0.category == .dictation })
 
         let retried = await model.retryMissingCardMetadata()
         await model.cardMetadataTail?.value
 
         #expect(retried.count == AppModel.cardRetriesPerActivation)
         #expect(!retried.contains(typed.id))
+        #expect(!retried.contains(dictated.id))
+        #expect(try await model.library.load(dictated.id).document.transcript.text == "Remember to call the plumber about the kitchen sink on Tuesday.")
         #expect(try await model.library.load(typed.id).entry.aiTitle == nil)
         for id in retried { #expect(try await model.library.load(id).entry.aiTitle == "Launch plan") }
 

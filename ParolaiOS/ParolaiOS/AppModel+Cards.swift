@@ -23,7 +23,7 @@ extension AppModel {
         guard settings.generatesCardMetadata, !coordinator.hasTake, await cardModelIsAvailable() else { return [] }
         let candidates = await library.list()
             .filter { entry in
-                !cardsSettled.contains(entry.id)
+                !cardsSettled.contains(entry.id) && entry.category != .dictation
                     && entry.aiTitle == nil && entry.shortSummary == nil
                     && entry.manifest.titleSource != .user
                     && (entry.wordCount ?? Int.max) >= Self.minimumCardWords

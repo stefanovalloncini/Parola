@@ -283,6 +283,7 @@ struct DictationSessionTests {
         session.announce = { _ in }
         session.isTakeInProgress = { takeInProgress }
         session.isInBackground = { false }
+        session.saveText = { [calls = rig.calls] text, _ in calls.add("saved \(text)") }
         if idle {
             session.sleep = { _ in }
         } else {
@@ -333,6 +334,7 @@ struct DictationSessionTests {
         #expect(DictationHandshake.delivery(request: request, state: state, document: "field", now: Date()) == .insert("HELLO THERE"))
         DictationHandshake.markDelivered(&request)
         #expect(DictationHandshake.delivery(request: request, state: state, document: "field", now: Date()) == .nothing)
+        try await pollUntil { rig.calls.count("saved HELLO THERE") == 1 }
         await rig.session.endAndWait()
         #expect(rig.store.readState().phase == .off)
     }
@@ -427,6 +429,7 @@ struct DictationSessionTests {
         for _ in 0..<20 { await Task.yield() }
         #expect(rig.session.phase == .listening)
         #expect(rig.store.readState().phase == .listening)
+        try await pollUntil { rig.calls.count("saved late words") == 1 }
         rig.session.handle(.stop)
         try await pollUntil { rig.store.readState().textFor == "u2" }
         #expect(rig.store.readState().text == "hello there")
