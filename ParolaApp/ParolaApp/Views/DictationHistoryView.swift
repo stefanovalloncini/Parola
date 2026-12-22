@@ -352,7 +352,7 @@ struct DictationHistoryPage: View {
                 titleInToolbar = scrolledAway
             }
             .tint(DS.Color.accentFill)
-            .onDeleteCommand { model.deleteDictations(model.dictationHistorySelection) }
+            .onDeleteCommand { model.deleteDictations(Set(visibleOrder(of: model.dictationHistorySelection))) }
             .onCommand(#selector(NSText.copy(_:))) { model.copyDictations(visibleOrder(of: model.dictationHistorySelection)) }
             .animation(reduceMotion ? nil : DS.Motion.listRows, value: groups.flatMap(\.records).map(\.id))
             .onAppear { reveal(selection.first, with: proxy) }
@@ -390,7 +390,7 @@ struct DictationHistoryPage: View {
                 showInLibrary: { model.showDictationInLibrary(record) },
                 playAudio: { Task { await model.toggleDictationAudio(record.id) } },
                 exportAudio: { Task { await model.exportDictationAudio(record.id) } },
-                delete: { model.deleteDictations(selection.contains(record.id) ? selection : [record.id]) }
+                delete: { model.deleteDictations(selection.contains(record.id) ? Set(visibleOrder(of: selection)) : [record.id]) }
             )
         )
         .listRowInsets(EdgeInsets(top: 0, leading: DS.Spacing.small, bottom: 0, trailing: DS.Spacing.small))

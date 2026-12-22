@@ -230,7 +230,9 @@ struct MacRecentlyDeletedView: View {
     }
 
     private func recomputeGroups() {
-        let shown = sortedRows().map { display in
+        let sorted = sortedRows()
+        model.recentlyDeletedSelection = LibrarySelectionRules.kept(selection, shown: sorted.lazy.map(\.id))
+        let shown = sorted.map { display in
             ShownRow(
                 display: display,
                 daysLeft: daysLeft(for: display.entry),
