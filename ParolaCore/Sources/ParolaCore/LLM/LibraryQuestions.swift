@@ -73,10 +73,21 @@ public struct LibraryCitation: Sendable, Hashable, Identifiable {
     public let number: Int
     public let entryID: String
     public let title: String
+    public let createdAt: Date
     public let segmentID: Int
     public let start: Double
 
     public var id: Int { number }
+
+    /// The citation of `passage` under its number.
+    public init(_ passage: LibraryPassage) {
+        number = passage.number
+        entryID = passage.entryID
+        title = passage.title
+        createdAt = passage.createdAt
+        segmentID = passage.segmentID
+        start = passage.start
+    }
 }
 
 public struct LibraryAnswer: Sendable, Hashable {
@@ -85,16 +96,43 @@ public struct LibraryAnswer: Sendable, Hashable {
     /// Every [n] the answer uses, in the order it first uses them.
     public let citations: [LibraryCitation]
     public let passages: [LibraryPassage]
+    /// The model reached its length limit, so the text stops short.
+    public let cutOff: Bool
+
+    /// An answer written from `passages`, its citations read from the text.
+    public init(question: String, text: String, passages: [LibraryPassage], cutOff: Bool = false) {
+        self.question = question
+        self.text = text
+        self.passages = passages
+        self.cutOff = cutOff
+        citations = LibraryPassages.citations(in: text, passages: passages)
+    }
 
     /// Nothing in scope held the question's words, so no model ran.
     public var foundNothing: Bool { passages.isEmpty }
+}
+
+/// An answer on its way.
+public enum LibraryAnswerEvent: Sendable {
+    /// The model starts writing from these passages. When it comes again, the answer starts over from fewer and the words so far are void.
+    case began([LibraryPassage])
+    case delta(String)
+    case completed(LibraryAnswer)
+}
+
+/// Which lines of the recordings in scope a question is answered from.
+public enum LibraryQuestionReading: Sendable, Hashable {
+    /// The lines that hold the question's words.
+    case matches
+    /// Each recording's share, newest first, whatever words the question holds.
+    case everyRecording
 }
 
 /// Answers questions about many recordings at once: each question searches the library for passages,
 /// packs as many as the model's window allows, and asks for an answer that cites them as [n].
 /// Follow-ups keep the conversation and search again.
 public actor LibraryQuestionSession {
-    public let scope: LibraryQuestionScope
+    public private(set) var scope: LibraryQuestionScope
     private let source: any LibraryQuestionSource
     private let budget: TokenBudget
     private let makeModel: @Sendable (String) async throws -> any LanguageModel
@@ -117,18 +155,42 @@ public actor LibraryQuestionSession {
     }
 
     public func ask(_ question: String) async throws -> LibraryAnswer {
-        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        var terms = LibraryPassages.terms(of: trimmed)
-        if terms.isEmpty { terms = lastTerms }
-        let documents = await retrieve(terms: terms)
-        lastTerms = terms
-        return try await answer(trimmed, documents: documents, terms: terms)
+        try await answer(question, reading: .matches, heard: nil)
     }
 
     /// Runs a saved prompt over the scope: each recording gives its share of passages, whatever words the prompt holds.
     public func run(_ prompt: Prompt) async throws -> LibraryAnswer {
-        let documents = await scopedDocuments()
-        return try await answer(prompt.instructions, documents: documents, terms: [])
+        try await answer(prompt.instructions, reading: .everyRecording, heard: nil)
+    }
+
+    /// The answer as it is written. A `scope` holds for this question and the ones after it, which keep the conversation.
+    /// An answer that hit the model's length limit is kept with what arrived and marked ``LibraryAnswer/cutOff``.
+    public nonisolated func stream(
+        _ question: String, reading: LibraryQuestionReading = .matches, in scope: LibraryQuestionScope? = nil
+    ) -> AsyncThrowingStream<LibraryAnswerEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    if let scope { await self.move(to: scope) }
+                    let answer = try await self.answer(question, reading: reading) { continuation.yield($0) }
+                    continuation.yield(.completed(answer))
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    /// Keeps the words of an answer the user stopped, unless it was finished and recorded first.
+    public func keepStopped(_ answer: LibraryAnswer) {
+        if let last = answers.last, last.question == answer.question, last.passages == answer.passages { return }
+        answers.append(answer)
+    }
+
+    private func move(to scope: LibraryQuestionScope) {
+        self.scope = scope
     }
 
     public func clear() {
@@ -136,7 +198,14 @@ public actor LibraryQuestionSession {
         lastTerms = []
     }
 
-    private func answer(_ question: String, documents: [LibraryQuestionDocument], terms: [String]) async throws -> LibraryAnswer {
+    private func answer(
+        _ question: String, reading: LibraryQuestionReading, heard: (@Sendable (LibraryAnswerEvent) -> Void)?
+    ) async throws -> LibraryAnswer {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        var terms = reading == .matches ? LibraryPassages.terms(of: question) : []
+        if terms.isEmpty, reading == .matches { terms = lastTerms }
+        let documents = terms.isEmpty ? await scopedDocuments() : await retrieve(terms: terms)
+        lastTerms = terms
         let turns = LibraryPassages.replayedTurns(answers, room: budget.tokens / 6, budget: budget)
         let used = budget.estimate(LibraryPassages.header) + budget.estimate(question)
             + turns.reduce(0) { $0 + budget.estimate($1.text) + 4 } + 16
@@ -144,23 +213,41 @@ public actor LibraryQuestionSession {
             documents: documents, terms: terms, room: budget.tokens - used, budget: budget, limit: Self.maxPassages
         )
         guard !passages.isEmpty else {
-            return LibraryAnswer(question: question, text: "", citations: [], passages: [])
+            return LibraryAnswer(question: question, text: "", passages: [])
         }
-        let history = turns + [ChatTurn(role: .user, text: question)]
-        var raw: String
+        let user = ChatTurn(role: .user, text: question)
+        let reply: (text: String, cutOff: Bool)
         do {
-            raw = try await makeModel(LibraryPassages.instructions(for: passages)).respond(history: history)
+            reply = try await write(from: passages, history: turns + [user], heard: heard)
         } catch where passages.count > 1 && LanguageModelFactory.isContextOverflow(error) {
             passages = Array(passages.prefix(passages.count / 2))
-            raw = try await makeModel(LibraryPassages.instructions(for: passages)).respond(history: [ChatTurn(role: .user, text: question)])
+            reply = try await write(from: passages, history: [user], heard: heard)
         }
         try Task.checkCancellation()
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let answer = LibraryAnswer(
-            question: question, text: text, citations: LibraryPassages.citations(in: text, passages: passages), passages: passages
+            question: question, text: reply.text.trimmingCharacters(in: .whitespacesAndNewlines), passages: passages, cutOff: reply.cutOff
         )
-        answers.append(answer)
+        if !answer.text.isEmpty { answers.append(answer) }
         return answer
+    }
+
+    private func write(
+        from passages: [LibraryPassage], history: [ChatTurn], heard: (@Sendable (LibraryAnswerEvent) -> Void)?
+    ) async throws -> (text: String, cutOff: Bool) {
+        let model = try await makeModel(LibraryPassages.instructions(for: passages))
+        guard let heard else { return (try await model.respond(history: history), false) }
+        heard(.began(passages))
+        var text = ""
+        do {
+            for try await delta in model.stream(history: history) {
+                try Task.checkCancellation()
+                text += delta
+                heard(.delta(delta))
+            }
+        } catch is ReplyCutOff where !text.allSatisfy(\.isWhitespace) {
+            return (text, true)
+        }
+        return (text, false)
     }
 
     /// The scope's recordings holding the terms, best first: the whole query's matches, then each word's on its own.
@@ -168,15 +255,11 @@ public actor LibraryQuestionSession {
         let scoped = await source.entryIDs(in: scope)
         if let scoped, scoped.isEmpty { return [] }
         let allowed = scoped.map(Set.init)
-        var ranked: [String] = []
-        var seen = Set<String>()
-        if !terms.isEmpty {
-            var lists = [await source.search(terms.joined(separator: " "), among: allowed)]
-            if terms.count > 1 {
-                for term in terms.prefix(6) { lists.append(await source.search(term, among: allowed)) }
-            }
-            for id in LibraryPassages.merged(lists) where seen.insert(id).inserted { ranked.append(id) }
+        var lists = [await source.search(terms.joined(separator: " "), among: allowed)]
+        if terms.count > 1 {
+            for term in terms.prefix(6) { lists.append(await source.search(term, among: allowed)) }
         }
+        var ranked = LibraryPassages.merged(lists)
         if ranked.isEmpty, let scoped, scope != .all {
             ranked = scoped
         }
@@ -188,7 +271,8 @@ public actor LibraryQuestionSession {
     }
 
     private func scopedDocuments() async -> [LibraryQuestionDocument] {
-        guard let scoped = await source.entryIDs(in: scope) else { return [] }
+        let everything = LibraryQuestionScope.dates(DateInterval(start: .distantPast, end: .distantFuture))
+        guard let scoped = await source.entryIDs(in: scope == .all ? everything : scope) else { return [] }
         var documents: [LibraryQuestionDocument] = []
         for id in scoped.prefix(Self.maxEntries) {
             if let document = await source.document(id) { documents.append(document) }
@@ -356,9 +440,7 @@ enum LibraryPassages {
         var out: [LibraryCitation] = []
         for number in citedNumbers(in: text) where seen.insert(number).inserted {
             guard let passage = byNumber[number] else { continue }
-            out.append(LibraryCitation(
-                number: number, entryID: passage.entryID, title: passage.title, segmentID: passage.segmentID, start: passage.start
-            ))
+            out.append(LibraryCitation(passage))
         }
         return out
     }

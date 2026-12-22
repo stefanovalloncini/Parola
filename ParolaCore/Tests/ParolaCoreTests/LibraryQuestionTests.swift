@@ -156,6 +156,72 @@ struct LibraryQuestionTests {
         #expect(await log.all.last?.contains("beta one") == true)
     }
 
+    /// Writes some words, then fails, once per scripted failure; after that it answers.
+    private actor BreakingModel: LanguageModel {
+        private var failures: [any Error]
+        private let answer: String
+
+        init(failures: [any Error], answer: String) {
+            self.failures = failures
+            self.answer = answer
+        }
+
+        func respond(history: [ChatTurn]) async throws -> String { answer }
+
+        private func next() -> (any Error)? { failures.isEmpty ? nil : failures.removeFirst() }
+
+        nonisolated func stream(history: [ChatTurn]) -> AsyncThrowingStream<String, Error> {
+            AsyncThrowingStream { continuation in
+                Task {
+                    if let failure = await self.next() {
+                        continuation.yield("Half an answer [2]")
+                        continuation.finish(throwing: failure)
+                    } else {
+                        continuation.yield(self.answer)
+                        continuation.finish()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test("an answer that starts over says so, and one that fails partway leaves nothing in the conversation")
+    func startsOverAndFails() async throws {
+        let documents = [Self.document("a", ["the budget is ten"]), Self.document("b", ["the budget is twenty"])]
+        let overflow = CloudLLMError.tokenBudgetExceeded(provider: .openAI, used: 2, limit: 1)
+        let model = BreakingModel(failures: [overflow, CloudLLMError.declined(provider: .openAI)], answer: "Ten [1].")
+        let session = LibraryQuestionSession(
+            scope: .all, source: FakeSource(documents: documents), budget: budget, makeModel: { _ in model }
+        )
+
+        await #expect(throws: CloudLLMError.self) {
+            for try await _ in session.stream("What is the budget?") {}
+        }
+        #expect(await session.answers.isEmpty)
+
+        let again = LibraryQuestionSession(
+            scope: .all, source: FakeSource(documents: documents), budget: budget,
+            makeModel: { [again = BreakingModel(failures: [overflow], answer: "Ten [1].")] _ in again }
+        )
+        var passages: [[LibraryPassage]] = []
+        var words = ""
+        var completed: LibraryAnswer?
+        for try await event in again.stream("What is the budget?") {
+            switch event {
+            case .began(let from):
+                passages.append(from)
+                words = ""
+            case .delta(let delta): words += delta
+            case .completed(let answer): completed = answer
+            }
+        }
+        #expect(passages.map(\.count) == [2, 1])
+        #expect(words == "Ten [1].")
+        #expect(completed?.text == "Ten [1].")
+        #expect(completed?.passages == passages.last)
+        #expect(await again.answers.map(\.text) == ["Ten [1]."])
+    }
+
     @Test("Catch Me Up keeps the newest lines that fit and says the start was left out")
     func catchMeUpKeepsTheNewest() {
         let segments = (0..<50).map { TranscriptSegment(id: $0, start: Double($0), end: Double($0) + 1, text: "line number \($0) of the call") }
