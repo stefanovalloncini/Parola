@@ -27,6 +27,9 @@ public enum TranscriptExportFormat: String, AppEnum {
 public struct SearchTranscriptsIntent: AppIntent {
     public static let title: LocalizedStringResource = "Search Transcripts"
     public static let description = IntentDescription("Finds transcripts by title, spoken words or summary.")
+    #if os(iOS)
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    #endif
 
     @Parameter(title: "Search For", requestValueDialog: "What do you want to search for?")
     public var text: String
@@ -77,6 +80,9 @@ public struct OpenTranscriptIntent: OpenIntent {
 public struct GetTranscriptTextIntent: AppIntent {
     public static let title: LocalizedStringResource = "Get Transcript Text"
     public static let description = IntentDescription("Returns the full text of a transcript.")
+    #if os(iOS)
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    #endif
 
     @Parameter(title: "Transcript")
     public var transcript: TranscriptEntity
@@ -96,6 +102,9 @@ public struct GetTranscriptTextIntent: AppIntent {
 public struct GetTranscriptSummaryIntent: AppIntent {
     public static let title: LocalizedStringResource = "Get Summary"
     public static let description = IntentDescription("Returns the summary Parola saved for a transcript.")
+    #if os(iOS)
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    #endif
 
     @Parameter(title: "Transcript")
     public var transcript: TranscriptEntity
@@ -118,6 +127,9 @@ public struct AddToNoteIntent: AppIntent {
     public static let description = IntentDescription(
         "Adds text to the note on a transcript line: the line spoken at the time you give, or the last line."
     )
+    #if os(iOS)
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    #endif
 
     @Parameter(title: "Text", requestValueDialog: "What do you want to add?")
     public var text: String
@@ -146,6 +158,9 @@ public struct AddToNoteIntent: AppIntent {
 public struct ExportTranscriptIntent: AppIntent {
     public static let title: LocalizedStringResource = "Export Transcript"
     public static let description = IntentDescription("Exports a transcript as a file you can pass to another action.")
+    #if os(iOS)
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    #endif
 
     @Parameter(title: "Transcript")
     public var transcript: TranscriptEntity

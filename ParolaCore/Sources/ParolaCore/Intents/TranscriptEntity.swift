@@ -6,6 +6,10 @@ import Foundation
 public struct TranscriptEntity: AppEntity, IndexedEntity {
     public static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Transcript")
     public static let defaultQuery = TranscriptEntityQuery()
+    #if os(iOS)
+    @available(iOS 27.3, *)
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    #endif
 
     public let id: String
 
