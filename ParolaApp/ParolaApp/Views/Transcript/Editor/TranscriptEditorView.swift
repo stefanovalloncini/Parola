@@ -1045,8 +1045,8 @@ struct TranscriptEditorView: NSViewRepresentable {
         controller.textView.handlers = TranscriptEditorHandlers(
             heading: { [weak controller] hit in
                 guard let controller else { return }
-                if case .speaker(let label, let rect) = hit {
-                    handlers.heading(.speaker(label: label, rect: controller.hostRect(rect)))
+                if case .speaker(let label, let segmentID, let rect) = hit {
+                    handlers.heading(.speaker(label: label, segmentID: segmentID, rect: controller.hostRect(rect)))
                 } else {
                     handlers.heading(hit)
                 }
@@ -1085,6 +1085,7 @@ struct TranscriptEditorPane: View {
 
     private struct Assigning: Equatable {
         let label: String
+        let segmentID: TranscriptSegment.ID?
         let rect: CGRect
     }
 
@@ -1164,9 +1165,9 @@ struct TranscriptEditorPane: View {
         return TranscriptEditorActions(
             heading: { hit in
                 switch hit {
-                case .speaker(let label, let rect):
+                case .speaker(let label, let segmentID, let rect):
                     guard host.isEditable else { return }
-                    assigning = Assigning(label: label, rect: rect)
+                    assigning = Assigning(label: label, segmentID: segmentID, rect: rect)
                 case .turnTime(let id):
                     host.playback.chooseSegment(id: id)
                 case .chapterTime(let id):
@@ -1232,7 +1233,7 @@ struct TranscriptEditorPane: View {
                 .frame(width: max(assigning.rect.width, 1), height: max(assigning.rect.height, 1))
                 .offset(x: assigning.rect.minX, y: assigning.rect.minY)
                 .popover(isPresented: isAssigning, arrowEdge: .bottom) {
-                    AssignSpeakerPopover(label: assigning.label) {
+                    AssignSpeakerPopover(label: assigning.label, turnAt: assigning.segmentID) {
                         draftSpeakerName = assigning.label
                         renamingSpeaker = assigning.label
                     }

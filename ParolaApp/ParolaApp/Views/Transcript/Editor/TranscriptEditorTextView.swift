@@ -175,7 +175,7 @@ extension TranscriptEditorStyle {
 }
 
 enum TranscriptEditorHeadingHit: Equatable {
-    case speaker(label: String, rect: CGRect)
+    case speaker(label: String, segmentID: TranscriptSegment.ID?, rect: CGRect)
     case turnTime(segmentID: TranscriptSegment.ID)
     case chapterTime(Chapter.ID)
 }
@@ -514,7 +514,7 @@ final class TranscriptEditorTextView: NSTextView {
         if let name = geometry.name, name.contains(local),
            let label = storage.attribute(.parolaSpeaker, at: start, effectiveRange: nil) as? String {
             let rect = name.offsetBy(dx: frame.minX + origin.x, dy: frame.minY + origin.y)
-            return .speaker(label: label, rect: rect)
+            return .speaker(label: label, segmentID: segmentID(atCharacter: start), rect: rect)
         }
         if let time = geometry.time, time.contains(local), let id = segmentID(atCharacter: start) {
             return .turnTime(segmentID: id)

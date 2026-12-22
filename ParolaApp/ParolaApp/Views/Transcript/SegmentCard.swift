@@ -408,7 +408,7 @@ struct SegmentCard: View {
                 : String(localized: "Click to reassign this speaker"))
             .onHover { speakerHovered($0, raw: raw) }
             .popover(isPresented: $assigningPerson, arrowEdge: .bottom) {
-                AssignSpeakerPopover(label: raw) {
+                AssignSpeakerPopover(label: raw, turnAt: segment.id) {
                     draftSpeakerName = label
                     renamingSpeaker = true
                 }

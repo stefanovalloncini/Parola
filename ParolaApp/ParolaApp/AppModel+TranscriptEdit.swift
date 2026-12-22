@@ -205,18 +205,8 @@ extension AppModel {
         }
     }
 
-    /// Writes one segment's speaker, and its words'. Returns the new name when it changed, so the
-    /// caller decides what the people directory should make of it.
-    @discardableResult
-    func applySegmentSpeaker(
-        _ name: String?,
-        toSegmentID id: TranscriptSegment.ID,
-        recording person: Person? = nil
-    ) -> String? {
-        applySegmentSpeaker(name, toSegmentIDs: [id], recording: person)
-    }
-
-    /// One edit for every segment in `ids`, so a selection assigns and undoes as one step.
+    /// Writes the speaker of every segment in `ids`, and of their words, as one edit and one undo step. Returns the
+    /// new name when it changed any, so the caller decides what the people directory should make of it.
     @discardableResult
     func applySegmentSpeaker(
         _ name: String?,

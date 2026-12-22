@@ -5,6 +5,8 @@ import ParolaCore
 /// the directory, most used first; the list narrows as a name is typed, and a name that isn't there yet can be added.
 struct AssignSpeakerPopover: View {
     let label: String
+    /// A line of the turn the picker was opened on.
+    private let turnLine: TranscriptSegment.ID?
     let onRenameLabel: () -> Void
     private var namesLiveTake = false
     private var liveTakeID: Int?
@@ -12,16 +14,19 @@ struct AssignSpeakerPopover: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var newName: String = ""
+    @State private var onlyThisTurn = false
     @FocusState private var nameFocused: Bool
 
-    init(label: String, onRenameLabel: @escaping () -> Void) {
+    init(label: String, turnAt line: TranscriptSegment.ID? = nil, onRenameLabel: @escaping () -> Void) {
         self.label = label
+        turnLine = line
         self.onRenameLabel = onRenameLabel
     }
 
     /// Names a speaker of the take recording now.
     init(liveLabel: String, takeID: Int) {
         label = liveLabel
+        turnLine = nil
         onRenameLabel = {}
         namesLiveTake = true
         liveTakeID = takeID
@@ -39,6 +44,13 @@ struct AssignSpeakerPopover: View {
 
     /// A typed name nobody offered matches: only the field is left, to make them.
     private var typedPastEveryone: Bool { choices.isEmpty && !(model.peopleController.people.isEmpty && guests.isEmpty) }
+
+    /// The turn a choice is for, or nil for every turn of the label.
+    private var chosenTurn: TranscriptSegment.ID? { onlyThisTurn ? turnLine : nil }
+
+    private var hasOtherTurns: Bool {
+        turnLine != nil && model.peopleController.speakerTurns(of: label).count > 1
+    }
 
     private var labelColor: Color {
         namesLiveTake ? LiveTurns.colors(for: model.liveSegments, in: model)(label) : model.peopleController.speakerColor(for: label)
@@ -101,9 +113,22 @@ struct AssignSpeakerPopover: View {
                 VoiceNameMark(person: voiceNamed, leafPrefix: "Assign.Button") { dismiss() }
                     .padding(.leading, 8 + DS.Spacing.small)
             }
+            if hasOtherTurns { turnPicker }
         }
         .padding(.horizontal, DS.Spacing.regular)
         .padding(.vertical, DS.Spacing.small)
+    }
+
+    private var turnPicker: some View {
+        Picker("Turns to change", selection: $onlyThisTurn) {
+            Text("All turns").tag(false)
+            Text("This turn only").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .help("Change every turn of this speaker, or only this one")
+        .axLeaf("Assign.Picker.Turns")
     }
 
     private func choiceRow(_ choice: SpeakerChoice) -> some View {
@@ -138,12 +163,13 @@ struct AssignSpeakerPopover: View {
     }
 
     private func pick(_ choice: SpeakerChoice) {
+        let turn = chosenTurn
         if namesLiveTake {
             model.nameLiveSpeaker(label, to: choice, inTake: liveTakeID)
         } else if let person = choice.person {
-            Task { await model.peopleController.assignSpeaker(label: label, to: person, email: choice.guest?.email) }
+            Task { await model.peopleController.assignSpeaker(label: label, to: person, email: choice.guest?.email, turnAt: turn) }
         } else {
-            Task { await model.peopleController.assignSpeaker(label: label, toNewPersonNamed: choice.name, email: choice.guest?.email) }
+            Task { await model.peopleController.assignSpeaker(label: label, toNewPersonNamed: choice.name, email: choice.guest?.email, turnAt: turn) }
         }
     }
 
@@ -164,9 +190,12 @@ struct AssignSpeakerPopover: View {
                 dismiss()
                 onRenameLabel()
             }
+            .disabled(onlyThisTurn)
+            .help(onlyThisTurn ? "Renaming a label changes all its turns" : "")
             .axLeaf("Assign.Button.RenameLabel")
             footerButton("No Speaker") {
-                Task { await model.peopleController.clearSpeaker(label: label) }
+                let turn = chosenTurn
+                Task { await model.peopleController.clearSpeaker(label: label, turnAt: turn) }
                 dismiss()
             }
             .axLeaf("Assign.Button.ClearSpeaker")
@@ -188,7 +217,8 @@ struct AssignSpeakerPopover: View {
         if namesLiveTake {
             model.nameLiveSpeaker(label, to: trimmed, inTake: liveTakeID)
         } else {
-            Task { await model.peopleController.assignSpeaker(label: label, toNewPersonNamed: trimmed) }
+            let turn = chosenTurn
+            Task { await model.peopleController.assignSpeaker(label: label, toNewPersonNamed: trimmed, turnAt: turn) }
         }
         newName = ""
         dismiss()
@@ -201,6 +231,7 @@ private struct AssignRow<Content: View>: View {
     let action: () -> Void
     @ViewBuilder let content: () -> Content
 
+    @Environment(\.isEnabled) private var isEnabled
     @State private var hovering = false
 
     var body: some View {
@@ -212,7 +243,7 @@ private struct AssignRow<Content: View>: View {
         .buttonStyle(.plain)
         .rowChrome(
             selected: isSelected,
-            hovered: hovering,
+            hovered: hovering && isEnabled,
             radius: DS.Radius.small,
             selection: .prominent(fill: DS.Color.accentFill, foreground: DS.Color.onAccent)
         )
