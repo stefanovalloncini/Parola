@@ -21,6 +21,9 @@ final class AIJobRegistry {
     @ObservationIgnored private var runs: [UUID: any Sendable] = [:]
     @ObservationIgnored private var cancels: [UUID: @MainActor () -> Void] = [:]
 
+    /// The chat replies on their way, ended and moved with the entry's other runs.
+    @ObservationIgnored private(set) lazy var chatReplies = ChatReplies(jobs: self)
+
     /// Entries a trim or a restore is swapping: a result started now would land on the other content.
     var held: Set<LibraryEntry.ID> = []
 
@@ -40,12 +43,6 @@ final class AIJobRegistry {
 
     func end() {
         unkeyed = max(0, unkeyed - 1)
-    }
-
-    func counting<T>(_ work: () async throws -> T) async rethrows -> T {
-        begin()
-        defer { end() }
-        return try await work()
     }
 
     /// The same model, with each of its calls counted here while it runs.
@@ -101,16 +98,19 @@ final class AIJobRegistry {
     /// The entry was trashed or its transcript replaced, so nothing still running for it may land.
     func cancelAll(for entryID: LibraryEntry.ID) {
         for (id, owner) in keys where owner.entryID == entryID { drop(id) }
+        chatReplies.cancelAll(for: entryID)
     }
 
     /// Runs asked for before their transcript was saved now belong to the entry it was saved as.
     func adoptUnsaved(as entryID: LibraryEntry.ID) {
         for (id, owner) in keys where owner.entryID == nil { keys[id]?.entryID = entryID }
+        chatReplies.adoptUnsaved(as: entryID)
     }
 
     /// An unsaved transcript left the screen for good, so its runs have nowhere to land.
     func cancelUnsaved() {
         for (id, owner) in keys where owner.entryID == nil { drop(id) }
+        chatReplies.cancelUnsaved()
     }
 
     private func drop(_ id: UUID) {

@@ -43,10 +43,6 @@ final class LiveReply {
         replyID = nil
     }
 
-    func end(ifHolding id: UUID) {
-        if replyID == id { end() }
-    }
-
     private func reset() {
         trailing?.cancel()
         trailing = nil

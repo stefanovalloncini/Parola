@@ -2,8 +2,8 @@ import SwiftUI
 import ParolaCore
 
 struct ChatSessionKey: Hashable {
-    let entryID: String?
-    let hasTranscript: Bool
+    var entryID: String?
+    var hasTranscript: Bool
     var model: LanguageModelProviderChoice = .onDevice
     var remoteAllowed = true
     var servicesRevision = 0
@@ -34,19 +34,14 @@ struct ChatPane: View {
     @Environment(AppModel.self) private var model
     @Environment(\.transcriptTextStep) private var textStep
     @AppStorage("chat.searchExpanded", store: DefaultsStore.current) private var isSearchingPersisted: Bool = false
-    @State private var session: TranscriptChatSession?
+    @State private var loaded: LoadedSession?
     @State private var sessionError: String?
     @State private var turnError: String?
     @State private var input: String = ""
-    @State private var isSending: Bool = false
-    @State private var isReplying: Bool = false
     @State private var displayedHistory: [ChatMessage] = []
-    @State private var liveReply = LiveReply()
     @State private var focusAction = FocusChatComposerAction()
     @State private var isSearching: Bool = false
     @State private var searchQuery: String = ""
-    @State private var sendTask: Task<Void, Never>?
-    @State private var liveTurn: LiveTurn?
     @State private var keepingStopped: Task<Void, Never>?
     @State private var presetRows = ChatPreset.builtIns
     @State private var confirmingClear = false
@@ -63,12 +58,29 @@ struct ChatPane: View {
             .onChange(of: isSearching) { _, value in isSearchingPersisted = value }
             .onChange(of: model.chatSearchRequests) { _, _ in beginSearch() }
             .onChange(of: model.transcript?.chatHistory) { _, _ in takeInKeptTurns() }
+            .onChange(of: turn?.ending) { _, _ in settleTurn() }
             .focusedSceneValue(\.focusChatComposer, focusAction)
             .onChange(of: focusAction.requests) { _, _ in composerFocused = true }
             .onChange(of: composerFocused) { _, focused in noteComposerFocus(focused) }
             .onDisappear { noteComposerFocus(false) }
             .axBranch("Chat")
     }
+
+    private struct LoadedSession {
+        let key: ChatSessionKey
+        let session: TranscriptChatSession
+    }
+
+    /// Nil from the moment another entry, model or service is picked until the session for it is built.
+    private var session: TranscriptChatSession? {
+        loaded.flatMap { $0.key == sessionKey ? $0.session : nil }
+    }
+
+    private var replies: ChatReplies { model.aiJobs.chatReplies }
+    /// The question of this entry still on its way to an answer, or whose end this page hasn't taken in yet.
+    private var turn: ChatReplies.Turn? { replies.turn(for: model.selectedEntryID) }
+    private var isReplying: Bool { turn?.isReplying == true }
+    private var isSending: Bool { isReplying && turn?.isWaiting == true }
 
     private var waitingNote: String? {
         let choice = model.resolvedLanguageModelChoice(for: .chat)
@@ -198,8 +210,17 @@ struct ChatPane: View {
         sessionReady ? loaded : saved ?? []
     }
 
-    private var shownHistory: [ChatMessage] {
+    private var history: [ChatMessage] {
         Self.shownHistory(sessionReady: session != nil, loaded: displayedHistory, saved: model.transcript?.chatHistory)
+    }
+
+    /// The turn while the history doesn't hold it yet.
+    private var openTurn: ChatReplies.Turn? {
+        turn.flatMap { turn in history.contains { $0.id == turn.question.id } ? nil : turn }
+    }
+
+    private var shownHistory: [ChatMessage] {
+        history + (openTurn.map { [$0.question] } ?? [])
     }
 
     @ViewBuilder
@@ -216,7 +237,7 @@ struct ChatPane: View {
                 } else {
                     ChatMessageList(
                         history: shownHistory,
-                        live: liveReply,
+                        live: openTurn?.live,
                         searchQuery: searchQuery,
                         isSearching: isSearching,
                         isSending: isSending,
@@ -240,7 +261,7 @@ struct ChatPane: View {
     }
 
     private var startsConversation: Bool {
-        shownHistory.isEmpty && liveReply.replyID == nil && !isSending
+        shownHistory.isEmpty
     }
 
     private var emptyConversation: some View {
@@ -308,25 +329,22 @@ struct ChatPane: View {
     }
 
     private func rebuildSession() async {
-        sendTask?.cancel()
-        sendTask = nil
-        liveTurn = nil
-        liveReply.end()
+        let key = sessionKey
+        replies.endOutdated(by: key)
         keepingStopped = nil
-        isSending = false
-        isReplying = false
         sessionError = nil
         turnError = nil
-        session = nil
+        loaded = nil
         displayedHistory = []
         guard let transcript = model.transcript else { return }
-        let loaded = await Self.loadSession(key: sessionKey, currentKey: { sessionKey }) {
+        let load = await Self.loadSession(key: key, currentKey: { sessionKey }) {
             try await model.makeChatSession(transcript: transcript, history: transcript.chatHistory ?? [], entryID: model.selectedEntryID)
         }
-        switch loaded {
+        switch load {
         case .ready(let built, let history)?:
-            session = built
+            loaded = LoadedSession(key: key, session: built)
             displayedHistory = history
+            settleTurn()
             takeInKeptTurns()
         case .failed(let message)?:
             sessionError = message
@@ -366,10 +384,31 @@ struct ChatPane: View {
         guard !missed.isEmpty else { return }
         let kept = Set(stored.map(\.id))
         displayedHistory = stored + displayedHistory.filter { !kept.contains($0.id) }
-        let earlier = keepingStopped
+        record(missed, in: session, after: keepingStopped)
+    }
+
+    /// Takes in how this entry's question ended: the answer joins the conversation, a question without one goes back to the composer.
+    private func settleTurn() {
+        guard let session, let turn, let ending = turn.ending else { return }
+        replies.forget(turn)
+        switch ending {
+        case .answered(let reply):
+            takeInKeptTurns()
+            guard !displayedHistory.contains(where: { $0.id == turn.question.id }) else { return }
+            displayedHistory += [turn.question, reply]
+            record([(turn.question, reply)], in: session, after: keepingStopped)
+        case .unanswered(let message):
+            giveBack(turn.question)
+            turnError = message
+            takeInKeptTurns()
+        }
+    }
+
+    /// The next question is asked after these turns; one the session already holds is left as it is.
+    private func record(_ turns: [(question: ChatMessage, reply: ChatMessage)], in session: TranscriptChatSession, after earlier: Task<Void, Never>?) {
         keepingStopped = Task {
             await earlier?.value
-            for turn in missed { _ = await session.keepStopped(question: turn.question, reply: turn.reply) }
+            for turn in turns { _ = await session.keepStopped(question: turn.question, reply: turn.reply) }
         }
     }
 
@@ -381,12 +420,7 @@ struct ChatPane: View {
 
     private func resetConversation() {
         guard let session else { return }
-        sendTask?.cancel()
-        sendTask = nil
-        liveTurn = nil
-        liveReply.end()
-        isSending = false
-        isReplying = false
+        if let turn { replies.forget(turn) }
         turnError = nil
         let entryID = model.selectedEntryID
         let keeping = keepingStopped
@@ -430,110 +464,32 @@ struct ChatPane: View {
     }
 
     private func stopReply() {
-        sendTask?.cancel()
-        sendTask = nil
-        isSending = false
-        isReplying = false
-        guard let live = liveTurn, let session else { return }
-        liveTurn = nil
-        let said = liveReply.said
-        liveReply.end()
-        switch Self.stoppedTurn(live, said: said) {
+        guard let turn, turn.isReplying else { return }
+        let stopped = replies.stop(turn)
+        switch stopped.outcome {
         case .keep(let reply):
-            displayedHistory.append(reply)
-            let entryID = model.selectedEntryID
-            keepingStopped = Task {
-                let kept = await session.keepStopped(question: live.question, reply: reply)
-                guard let turn = Self.turns(in: kept).first(where: { $0.question.id == live.question.id }) else { return }
-                model.keepChat([turn.question, turn.reply], for: entryID)
-            }
+            displayedHistory += [turn.question, reply]
+            if let session { record([(turn.question, reply)], in: session, after: stopped.saved) }
         case .unanswered:
-            giveBack(live.question)
+            giveBack(turn.question)
             takeInKeptTurns()
         }
     }
 
-    struct LiveTurn {
-        let question: ChatMessage
-        let replyID: UUID
-    }
-
-    enum StoppedTurn: Equatable {
-        case keep(ChatMessage)
-        case unanswered
-    }
-
-    static func takingBack(_ question: ChatMessage, from history: [ChatMessage], draft: String) -> (history: [ChatMessage], draft: String) {
-        let blank = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return blank ? (history.filter { $0.id != question.id }, question.text) : (history, draft)
-    }
-
     private func giveBack(_ question: ChatMessage) {
-        let taken = Self.takingBack(question, from: displayedHistory, draft: input)
+        let taken = ChatReplies.takingBack(question, from: displayedHistory, draft: input)
         displayedHistory = taken.history
         input = taken.draft
-    }
-
-    /// A stopped reply stays with the words it had said; one stopped before its first word hands the question back.
-    static func stoppedTurn(_ live: LiveTurn, said raw: String) -> StoppedTurn {
-        let said = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        return said.isEmpty ? .unanswered : .keep(ChatMessage(id: live.replyID, role: .assistant, text: said))
     }
 
     /// Leaves the composer draft untouched — a preset send must not clobber what the user was typing.
     private func send(text raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let session, !isReplying else { return }
-        isSending = true
-        isReplying = true
         turnError = nil
-        let entryID = model.selectedEntryID
-        let opened = model.openTranscriptID
         let question = ChatMessage(role: .user, text: text)
-        let liveID = UUID()
-        displayedHistory.append(question)
-        liveTurn = LiveTurn(question: question, replyID: liveID)
-        let keeping = keepingStopped
-        sendTask = Task {
-            defer {
-                if !Task.isCancelled, entryID == model.selectedEntryID {
-                    isSending = false
-                    isReplying = false
-                    liveTurn = nil
-                    liveReply.end()
-                    takeInKeptTurns()
-                }
-            }
-            // A reply stopped just before must be in the history this question is asked after.
-            await keeping?.value
-            var started = false
-            do {
-                try await model.aiJobs.counting {
-                    for try await event in session.stream(text, id: question.id) {
-                        guard !Task.isCancelled else { return }
-                        switch event {
-                        case .delta(let delta):
-                            guard entryID == model.selectedEntryID else { continue }
-                            if !started {
-                                started = true
-                                isSending = false
-                            }
-                            liveReply.append(delta, replyID: liveID)
-                        case .completed(let reply):
-                            liveTurn = nil
-                            model.keepChat([question, reply], for: model.entryID(of: opened))
-                            guard entryID == model.selectedEntryID else { return }
-                            displayedHistory = await session.history
-                            liveReply.end(ifHolding: liveID)
-                        }
-                    }
-                }
-            } catch {
-                guard !Task.isCancelled, entryID == model.selectedEntryID else { return }
-                liveReply.end()
-                giveBack(question)
-                turnError = FailureText.cardMessage(for: error)
-            }
+        replies.ask(question, for: sessionKey, in: session, after: keepingStopped) { [weak model] turn, entryID in
+            model?.keepChat(turn, for: entryID)
         }
     }
 }
