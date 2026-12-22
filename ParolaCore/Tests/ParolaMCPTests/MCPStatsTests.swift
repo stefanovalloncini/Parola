@@ -136,5 +136,9 @@ struct MCPChaptersAndFlagsTests {
 
         let missing = try await call(server, ["id": "nope"])
         #expect(missing.isError)
+
+        try await store.delete(entry.id)
+        let deleted = try await call(server, ["id": entry.id])
+        #expect(deleted.isError, "a transcript in Recently Deleted answers as one that isn't there")
     }
 }

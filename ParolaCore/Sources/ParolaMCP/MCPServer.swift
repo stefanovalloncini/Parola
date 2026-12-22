@@ -396,10 +396,7 @@ public actor MCPServer {
         guard let id = TranscribeRequest.text(args["id"]) else {
             throw MCPToolError("Missing required argument: id")
         }
-        let loaded: LoadedEntry
-        do {
-            loaded = try await libraryStore.load(id)
-        } catch {
+        guard let loaded = try? await libraryStore.load(id), loaded.entry.deletedAt == nil else {
             return MCPToolCallResult(text: "No transcript in the library has the id \(id).", isError: true)
         }
         return MCPToolCallResult(text: EntryMarks(document: loaded.document).json)
