@@ -164,31 +164,35 @@ final class DictationSession {
         cancelTimers()
         let wasStarting = phase == .starting
         let draining = isCapturing ? streaming : nil
-        if let draining {
-            drainingToken = utteranceToken
-            drainTimer = Task { [weak self] in
+        if let draining, let id = utteranceID, let token = utteranceToken {
+            drainingToken = token
+            drainTimer = Task { [weak self, writing = utteranceTask] in
                 guard let sleep = self?.sleep, let limit = self?.workingLimit else { return }
                 do { try await sleep(limit) } catch { return }
-                guard !Task.isCancelled, let self, let id = utteranceID else { return }
-                utteranceTask?.cancel()
+                guard !Task.isCancelled else { return }
+                writing?.cancel()
                 await draining.cancel()
-                finishWithFailure(id: id, token: drainingToken)
+                self?.finishWithFailure(id: id, token: token)
             }
         } else {
             utteranceTask?.cancel()
             if let streaming { Task { await streaming.cancel() } }
         }
-        let id = utteranceID
-        utteranceTask = draining == nil ? nil : utteranceTask
+        utteranceTask = nil
         streaming = nil
-        utteranceID = draining == nil ? nil : id
+        utteranceID = nil
         utteranceToken = nil
         phase = .off
         endsAt = nil
         sessionID = nil
         showsScreen = false
         if wasStarting, let request = store.readRequest().id {
-            store.updateState { DictationHandshake.fail(&$0, id: request, message: String(localized: "Parola stopped dictating. Tap the mic to try again."), now: Date()) }
+            store.updateState {
+                DictationHandshake.fail(
+                    &$0, id: request, message: String(localized: "Parola stopped dictating. Tap the mic to try again."),
+                    current: request, now: Date()
+                )
+            }
         }
         if let draining { await draining.stopCapturing() }
         keepAlive.stop()
@@ -238,7 +242,7 @@ final class DictationSession {
         notice = message
         if duringTake { takeRefusal = message }
         if let id = store.readRequest().id {
-            store.updateState { DictationHandshake.fail(&$0, id: id, message: message, now: Date()) }
+            store.updateState { DictationHandshake.fail(&$0, id: id, message: message, current: id, now: Date()) }
         }
         reportRefusal(message)
         announce(.changed)
@@ -252,7 +256,7 @@ final class DictationSession {
         guard options.model.map(modelIsInstalled) ?? true else {
             let message = String(localized: "Download a model in Parola before you dictate.")
             notice = message
-            store.updateState { DictationHandshake.fail(&$0, id: id, message: message, now: Date()) }
+            store.updateState { DictationHandshake.fail(&$0, id: id, message: message, current: id, now: Date()) }
             reportRefusal(message)
             announce(.changed)
             return
@@ -342,7 +346,8 @@ final class DictationSession {
     private func finishWithFailure(id: String, token: UUID?) {
         guard isCurrent(token) else { return }
         let message = String(localized: "Couldn’t write that down. Open Parola to see why.")
-        store.updateState { DictationHandshake.fail(&$0, id: id, message: message, now: Date()) }
+        let current = store.readRequest().id
+        store.updateState { DictationHandshake.fail(&$0, id: id, message: message, current: current, now: Date()) }
         settle(token: token)
     }
 
@@ -350,8 +355,6 @@ final class DictationSession {
         if token == drainingToken, token != utteranceToken {
             drainTimer?.cancel()
             drainingToken = nil
-            utteranceTask = nil
-            utteranceID = nil
             announce(.changed)
             return
         }

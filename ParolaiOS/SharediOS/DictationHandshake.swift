@@ -122,8 +122,7 @@ enum DictationHandshake {
 
     /// Drops the text when the keyboard has asked for another utterance since.
     static func finish(_ state: inout DictationState, id: String, text: String, current: String?, now: Date) {
-        if state.phase != .off { state.phase = .ready }
-        state.utterance = nil
+        close(&state, utterance: id)
         guard current == id else { return }
         state.text = text
         state.textFor = id
@@ -133,9 +132,9 @@ enum DictationHandshake {
         state.failureAt = nil
     }
 
-    static func fail(_ state: inout DictationState, id: String, message: String, now: Date) {
-        if state.phase != .off { state.phase = .ready }
-        state.utterance = nil
+    static func fail(_ state: inout DictationState, id: String, message: String, current: String?, now: Date) {
+        close(&state, utterance: id)
+        guard current == id else { return }
         state.failure = message
         state.failureFor = id
         state.failureAt = now
@@ -145,9 +144,15 @@ enum DictationHandshake {
     }
 
     static func needsApp(_ state: inout DictationState, id: String) {
+        close(&state, utterance: id)
+        state.reopenFor = id
+    }
+
+    /// An ended session's utterance can answer while a newer one runs, and leaves that one alone.
+    private static func close(_ state: inout DictationState, utterance id: String) {
+        guard state.utterance == id else { return }
         if state.phase != .off { state.phase = .ready }
         state.utterance = nil
-        state.reopenFor = id
     }
 
     static func end(_ state: inout DictationState) {

@@ -50,7 +50,7 @@ struct DictationHandshakeTests {
 
     @Test("a text for a request the keyboard replaced is dropped")
     func supersededRequest() {
-        var state = DictationState(phase: .listening)
+        var state = DictationState(phase: .listening, utterance: "first")
         DictationHandshake.finish(&state, id: "first", text: "hello", current: "second", now: now)
         #expect(state.text == nil)
         #expect(state.phase == .ready)
@@ -70,7 +70,7 @@ struct DictationHandshakeTests {
         var request = DictationRequest()
         DictationHandshake.request(&request, id: "a", document: "field-a", now: now)
         var state = DictationState(phase: .ready)
-        DictationHandshake.fail(&state, id: "a", message: "No model", now: now)
+        DictationHandshake.fail(&state, id: "a", message: "No model", current: "a", now: now)
         #expect(DictationHandshake.delivery(request: request, state: state, document: "field-a", now: now) == .failure("No model"))
         let later = now.addingTimeInterval(DictationShared.textLifetime + 1)
         #expect(DictationHandshake.delivery(request: request, state: state, document: "field-a", now: later) == .nothing)
@@ -233,6 +233,8 @@ private actor SpokenUtterance: StreamingTranscriber {
     }
 
     func currentModel() async -> String? { nil }
+
+    var isListening: Bool { continuation != nil }
 
     func say(_ text: String) {
         let segment = TranscriptSegment(id: 0, start: 0, end: 1, text: text)
@@ -406,6 +408,28 @@ struct DictationSessionTests {
         await utterance.say("late words")
         for _ in 0..<20 { await Task.yield() }
         #expect(rig.store.readState().text == nil)
+    }
+
+    @Test("an ended session's late text leaves the next session's utterance running")
+    func lateTextSparesNextUtterance() async throws {
+        let rig = makeRig()
+        let first = SpokenUtterance(answersStop: false)
+        rig.session.makeStreamingSession = { first }
+        ask(rig, id: "u1")
+        await rig.session.open()
+        while await !first.isListening { await Task.yield() }
+        await rig.session.endAndWait()
+        rig.session.makeStreamingSession = { SpokenUtterance() }
+        ask(rig, id: "u2")
+        await rig.session.open()
+        #expect(rig.session.phase == .listening)
+        await first.say("late words")
+        for _ in 0..<20 { await Task.yield() }
+        #expect(rig.session.phase == .listening)
+        #expect(rig.store.readState().phase == .listening)
+        rig.session.handle(.stop)
+        try await pollUntil { rig.store.readState().textFor == "u2" }
+        #expect(rig.store.readState().text == "hello there")
     }
 
     @Test("a stop written to the file ends the utterance")
