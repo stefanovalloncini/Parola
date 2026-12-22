@@ -30,7 +30,7 @@ struct ToolbarSearchTests {
         let italian = try #require(Bundle(path: path))
         #expect(AppModel.Route.transcript.searchTitle(bundle: italian) == "Cerca nella libreria")
         #expect(AppModel.Route.queue.searchTitle(bundle: italian) == "Cerca nella coda")
-        #expect(AppModel.Route.batch.searchTitle(bundle: italian) == "Cerca nel batch")
+        #expect(AppModel.Route.batch.searchTitle(bundle: italian) == "Cerca nella coda")
         #expect(AppModel.Route.recentlyDeleted.searchTitle(bundle: italian) == "Cerca in Eliminati di recente")
     }
 

@@ -176,8 +176,8 @@ struct WatchedFolderOptionsTests {
                 == "Resta nella coda · Solo questa cartella · Esporta TXT · Non salvato nella libreria"
         )
         let file = URL(fileURLWithPath: "/tmp/Standup.wav")
-        #expect(ArrivalNotice(queued: file).title(bundle: bundle) == "Standup aggiunto a Batch")
-        #expect(ArrivalNotice(queued: file, count: 3).title(bundle: bundle) == "3 file aggiunti a Batch")
+        #expect(ArrivalNotice(queued: file).title(bundle: bundle) == "Standup aggiunto alla coda")
+        #expect(ArrivalNotice(queued: file, count: 3).title(bundle: bundle) == "3 file aggiunti alla coda")
         #expect(ArrivalNotice(exported: file, writing: nil).title(bundle: bundle) == "Standup trascritto ed esportato")
     }
 

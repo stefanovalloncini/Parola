@@ -31,15 +31,18 @@ struct HostedWindow {
     let window: NSWindow
 
     /// With `toolbar`, a titled window that hands the view's `.toolbar` to AppKit, so its items are read from `window`.
-    init(_ view: some View, width: CGFloat = 1180, height: CGFloat = 760, toolbar: Bool = false, fullSizeContent: Bool = false) {
+    /// `pointer` rests in the window from the start, as SwiftUI looks for it when the view comes in.
+    init(_ view: some View, width: CGFloat = 1180, height: CGFloat = 760, toolbar: Bool = false, fullSizeContent: Bool = false, pointer: NSPoint? = nil) {
         let hosting = NSHostingView(rootView: view)
         if toolbar { hosting.sceneBridgingOptions = [.toolbars] }
         host = hosting
-        window = OffscreenWindow(
+        let window = OffscreenWindow(
             width: width,
             height: height,
             styleMask: toolbar ? (fullSizeContent ? [.titled, .closable, .resizable, .fullSizeContentView] : [.titled, .closable, .resizable]) : [.borderless]
         )
+        window.restingPointer = pointer
+        self.window = window
         // A view's dismiss closes the window it sits in; ARC still holds it then.
         window.isReleasedWhenClosed = false
         window.contentView = host

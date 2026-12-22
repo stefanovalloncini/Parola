@@ -284,15 +284,15 @@ struct TranscriptRenderBreadthTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             _ = try await open(Self.talk(segments: 300), in: model)
-            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            let hosted = HostedWindow(
+                SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900, toolbar: true, pointer: NSPoint(x: 350, y: 450)
+            )
             defer { hosted.close() }
             let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
             #expect(drawn)
             await settle()
             let scroll = try #require(Self.scrollView(in: hosted.host))
             let clip = scroll.contentView
-            let window = try #require(hosted.window as? OffscreenWindow)
-            window.restingPointer = NSPoint(x: 350, y: 450)
 
             BodyProbe.reset(for: model)
             var entered = 0
@@ -302,6 +302,8 @@ struct TranscriptRenderBreadthTests {
                 scroll.reflectScrolledClipView(clip)
                 hosted.host.layoutSubtreeIfNeeded()
                 hosted.window.displayIfNeeded()
+                // SwiftUI asks where the pointer is between two turns of the run loop.
+                try await Task.sleep(for: .milliseconds(10))
                 entered += Self.cardTexts(in: hosted.host).subtracting(before).count
             }
             #expect(entered >= 20, "the scroll brought in \(entered) cards")
