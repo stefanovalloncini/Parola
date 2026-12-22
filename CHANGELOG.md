@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+The changes you are most likely to notice:
+
+- Ask Library answers questions across your recordings, and Catch Me Up sums up a meeting while it is still being recorded.
+- Edit by voice: select text in any app and say what to change.
+- During a recording you can take notes that keep their time, and mute or change the microphone.
+- Cohere Transcribe 2.0 Nano and Parakeet TDT Ultra are new models. Apple Speech transcripts get word timings and speakers.
+- Trim Audio… cuts parts out of a recording, and Compare with Previous shows what a new transcription changed.
+- The iPhone and iPad app comes in the Mac's five languages, with labels, notes and the Words list.
+
 ### Dictation
 - Dictation types into terminal apps instead of pasting, and line breaks become spaces so a long dictation doesn't run as several commands.
 - A mouse button other than left and right can start dictation, as push-to-talk or toggle.
@@ -61,7 +70,6 @@
 - Once you agree to download a model over a limited connection, Parola doesn't ask again for that model until the app is closed, so a first recording during the download starts without the question.
 - The clean-up that empties Recently Deleted after 30 days no longer takes a transcript you have just recovered, on the Mac too.
 - Music from another app keeps playing while you dictate with the Parola keyboard. The first dictation used to stop it.
-- Deleting for good from Recently Deleted takes only transcripts that are on screen and still there, not ones just recovered or hidden by a search, and the question says how many.
 - Deleting for good from Recently Deleted takes only transcripts that are on screen and still there, not ones just recovered or hidden by a search, and the question says how many. The clean-up after 30 days leaves a transcript you have just recovered too, on the Mac as well.
 - On iPad, a transcript's page acts only on the transcript it shows. A chat answer that came late, or a transcript that couldn't be opened, left one transcript's title over another, and Delete Audio then erased the wrong recording. The page closes when its transcript is deleted, and a prompt's result opens only on the transcript it was asked for.
 - Transcribe Again keeps its result when a line was starred before it, says so when a change made meanwhile stopped it, and moves line notes to the lines at the same moment. The page shows the new text even if you left it and came back during the run.
