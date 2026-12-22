@@ -65,9 +65,19 @@ enum RecordingShared {
     private static let timerStartKey = "recording.timerStart"
     private static let pausedKey = "recording.paused"
     private static let elapsedKey = "recording.elapsed"
+    private static let writtenAtKey = "recording.writtenAt"
+    static let refreshInterval: TimeInterval = 10 * 60
+
+    /// When a running take whose app wrote nothing more counts as over; nil while none is running.
+    static var runningUntil: Date? {
+        guard let defaults = UserDefaults(suiteName: appGroup), defaults.object(forKey: timerStartKey) != nil,
+              let written = defaults.object(forKey: writtenAtKey) as? Double else { return nil }
+        return Date(timeIntervalSince1970: written + 2 * refreshInterval)
+    }
 
     static var snapshot: Snapshot {
         guard let defaults = UserDefaults(suiteName: appGroup) else { return .idle }
+        if let end = runningUntil, end <= Date.now { return .idle }
         let start = defaults.object(forKey: timerStartKey) as? Double
         return Snapshot(
             isRecording: defaults.bool(forKey: activeKey),
@@ -84,6 +94,7 @@ enum RecordingShared {
         defaults.set(snapshot.isRecording, forKey: activeKey)
         defaults.set(snapshot.isPaused, forKey: pausedKey)
         defaults.set(snapshot.elapsed, forKey: elapsedKey)
+        defaults.set(Date.now.timeIntervalSince1970, forKey: writtenAtKey)
         if let start = snapshot.timerStart {
             defaults.set(start.timeIntervalSince1970, forKey: timerStartKey)
         } else {

@@ -67,8 +67,11 @@ struct ParolaTimelineProvider: TimelineProvider {
         }
         var entries = [entry(stored, at: now, recording: recording)]
         var policy = TimelineReloadPolicy.never
+        let runningUntil = RecordingShared.runningUntil ?? .distantFuture
+        if recording != .idle, runningUntil != .distantFuture { entries.append(entry(stored, at: runningUntil, recording: .idle)) }
         if let boundary = Calendar.current.dateInterval(of: .weekOfYear, for: now)?.end {
-            entries.append(entry(stored, at: boundary, recording: recording))
+            entries.append(entry(stored, at: boundary, recording: boundary < runningUntil ? recording : .idle))
+            entries.sort { $0.date < $1.date }
             policy = .after(boundary)
         }
         completion(Timeline(entries: entries, policy: policy))

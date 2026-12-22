@@ -30,6 +30,11 @@ enum RecordingActivityPlan {
         }
     }
 
+    /// A running take updates its card every two seconds, so one this quiet lost its app. Nothing updates a paused take or one still starting.
+    static func staleDate(for state: State, now: Date) -> Date? {
+        state.phase == .recording ? now.addingTimeInterval(60) : nil
+    }
+
     static func final(outcome: Outcome, elapsed: Double, now: Date) -> (state: State, immediately: Bool) {
         let phase: State.Phase = outcome == .saved ? .saved : .stopped
         let state = State(phase: phase, timerStart: now.addingTimeInterval(-elapsed), elapsed: elapsed, note: nil)
@@ -101,6 +106,7 @@ final class RecordingActivityOwner {
     private let backend: any RecordingActivityBackend
     private var live: Live?
     private var published: RecordingShared.Snapshot?
+    private var nextRefresh = Date.distantFuture
     private var tail: Task<Void, Never>?
 
     init(backend: any RecordingActivityBackend = ActivityKitBackend()) {
@@ -134,10 +140,11 @@ final class RecordingActivityOwner {
         for handle in stale { enqueue { await handle.end(state, immediately: true) } }
     }
 
-    /// Publishing reloads every widget, and a running clock counts by itself, so only a change they show goes out.
+    /// Publishing reloads every widget, and a running clock counts by itself, so only a change they show goes out, and now and then a sign that the take still runs.
     private func publish(_ snapshot: RecordingShared.Snapshot) {
-        if let published, published.looksLike(snapshot) { return }
+        if let published, published.looksLike(snapshot), Date.now < nextRefresh { return }
         published = snapshot
+        nextRefresh = snapshot.timerStart == nil ? .distantFuture : Date.now.addingTimeInterval(RecordingShared.refreshInterval)
         backend.publish(snapshot)
     }
 
@@ -180,7 +187,7 @@ private final class ActivityKitHandle: RecordingActivityHandle {
     }
 
     func update(_ state: RecordingActivityPlan.State) async {
-        await activity.update(ActivityContent(state: state, staleDate: nil))
+        await activity.update(ActivityContent(state: state, staleDate: RecordingActivityPlan.staleDate(for: state, now: .now)))
     }
 
     func end(_ state: RecordingActivityPlan.State, immediately: Bool) async {
@@ -197,7 +204,7 @@ struct ActivityKitBackend: RecordingActivityBackend {
     func request(_ state: RecordingActivityPlan.State) throws -> any RecordingActivityHandle {
         ActivityKitHandle(try Activity.request(
             attributes: RecordingActivityAttributes(),
-            content: ActivityContent(state: state, staleDate: nil)
+            content: ActivityContent(state: state, staleDate: RecordingActivityPlan.staleDate(for: state, now: .now))
         ))
     }
 

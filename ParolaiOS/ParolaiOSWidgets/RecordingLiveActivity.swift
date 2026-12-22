@@ -6,42 +6,54 @@ import WidgetKit
 struct RecordingLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RecordingActivityAttributes.self) { context in
-            RecordingLockScreenView(state: context.state)
+            RecordingLockScreenView(state: context.shownState)
                 .padding(16)
                 .activityBackgroundTint(nil)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    RecordingDot(state: context.state)
+                    RecordingDot(state: context.shownState)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    RecordingClock(state: context.state).font(.title3.weight(.medium))
+                    RecordingClock(state: context.shownState).font(.title3.weight(.medium))
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    RecordingLevelStrip(levels: context.state.levels, height: 16)
+                    RecordingLevelStrip(levels: context.shownState.levels, height: 16)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
-                        if let line = context.state.line {
+                        if let line = context.shownState.line {
                             RecordingLastLine(line: line)
                         } else {
-                            RecordingStatusLine(state: context.state)
+                            RecordingStatusLine(state: context.shownState)
                         }
-                        RecordingButtons(state: context.state)
+                        RecordingButtons(state: context.shownState)
                     }
                 }
             } compactLeading: {
-                RecordingDot(state: context.state)
+                RecordingDot(state: context.shownState)
             } compactTrailing: {
-                RecordingClock(state: context.state).frame(maxWidth: 56)
+                RecordingClock(state: context.shownState).frame(maxWidth: 56)
             } minimal: {
-                RecordingDot(state: context.state)
+                RecordingDot(state: context.shownState)
             }
         }
     }
 }
 
 private typealias ActivityState = RecordingActivityAttributes.ContentState
+
+private extension ActivityViewContext where Attributes == RecordingActivityAttributes {
+    /// A card gone stale lost its app and the recording with it, so its clock must not run on.
+    var shownState: ActivityState {
+        guard isStale else { return state }
+        var ended = state
+        ended.phase = .stopped
+        ended.line = nil
+        ended.levels = nil
+        return ended
+    }
+}
 
 private struct RecordingLockScreenView: View {
     let state: ActivityState
