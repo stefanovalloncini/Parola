@@ -65,13 +65,15 @@ struct DictationHandshakeTests {
         #expect(DictationHandshake.begin(&state, request: request, now: later) == nil)
     }
 
-    @Test("a failure reaches the keyboard that asked")
+    @Test("a failure reaches the keyboard that asked, and goes after a while")
     func failureDelivered() {
         var request = DictationRequest()
         DictationHandshake.request(&request, id: "a", document: "field-a", now: now)
         var state = DictationState(phase: .ready)
-        DictationHandshake.fail(&state, id: "a", message: "No model")
+        DictationHandshake.fail(&state, id: "a", message: "No model", now: now)
         #expect(DictationHandshake.delivery(request: request, state: state, document: "field-a", now: now) == .failure("No model"))
+        let later = now.addingTimeInterval(DictationShared.textLifetime + 1)
+        #expect(DictationHandshake.delivery(request: request, state: state, document: "field-a", now: later) == .nothing)
     }
 
     @Test("ending the session clears the running state")

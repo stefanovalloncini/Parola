@@ -188,7 +188,7 @@ final class DictationSession {
         sessionID = nil
         showsScreen = false
         if wasStarting, let request = store.readRequest().id {
-            store.updateState { DictationHandshake.fail(&$0, id: request, message: String(localized: "Parola stopped dictating. Tap the mic to try again.")) }
+            store.updateState { DictationHandshake.fail(&$0, id: request, message: String(localized: "Parola stopped dictating. Tap the mic to try again."), now: Date()) }
         }
         if let draining { await draining.stopCapturing() }
         keepAlive.stop()
@@ -238,7 +238,7 @@ final class DictationSession {
         notice = message
         if duringTake { takeRefusal = message }
         if let id = store.readRequest().id {
-            store.updateState { DictationHandshake.fail(&$0, id: id, message: message) }
+            store.updateState { DictationHandshake.fail(&$0, id: id, message: message, now: Date()) }
         }
         reportRefusal(message)
         announce(.changed)
@@ -252,7 +252,7 @@ final class DictationSession {
         guard options.model.map(modelIsInstalled) ?? true else {
             let message = String(localized: "Download a model in Parola before you dictate.")
             notice = message
-            store.updateState { DictationHandshake.fail(&$0, id: id, message: message) }
+            store.updateState { DictationHandshake.fail(&$0, id: id, message: message, now: Date()) }
             reportRefusal(message)
             announce(.changed)
             return
@@ -342,7 +342,7 @@ final class DictationSession {
     private func finishWithFailure(id: String, token: UUID?) {
         guard isCurrent(token) else { return }
         let message = String(localized: "Couldn’t write that down. Open Parola to see why.")
-        store.updateState { DictationHandshake.fail(&$0, id: id, message: message) }
+        store.updateState { DictationHandshake.fail(&$0, id: id, message: message, now: Date()) }
         settle(token: token)
     }
 

@@ -35,6 +35,7 @@ struct DictationState: Codable, Equatable, DictationSequenced {
     var textAt: Date?
     var failure: String?
     var failureFor: String?
+    var failureAt: Date?
     var session: String?
     var endsAt: Date?
     /// The utterance the app couldn't record from the background; the keyboard opens the app for it instead.
@@ -129,13 +130,15 @@ enum DictationHandshake {
         state.textAt = now
         state.failure = nil
         state.failureFor = nil
+        state.failureAt = nil
     }
 
-    static func fail(_ state: inout DictationState, id: String, message: String) {
+    static func fail(_ state: inout DictationState, id: String, message: String, now: Date) {
         if state.phase != .off { state.phase = .ready }
         state.utterance = nil
         state.failure = message
         state.failureFor = id
+        state.failureAt = now
         state.text = nil
         state.textFor = nil
         state.textAt = nil
@@ -159,7 +162,8 @@ enum DictationHandshake {
     static func delivery(request: DictationRequest, state: DictationState, document: String?, now: Date) -> DictationDelivery {
         guard let id = request.id, request.delivered != id else { return .nothing }
         if state.reopenFor == id { return .reopen }
-        if state.failureFor == id, let failure = state.failure { return .failure(failure) }
+        if state.failureFor == id, let failure = state.failure, let at = state.failureAt,
+           now.timeIntervalSince(at) <= DictationShared.textLifetime { return .failure(failure) }
         guard state.textFor == id, let text = state.text, let at = state.textAt,
               now.timeIntervalSince(at) <= DictationShared.textLifetime else { return .nothing }
         return request.document == document ? .insert(text) : .pending(text)
