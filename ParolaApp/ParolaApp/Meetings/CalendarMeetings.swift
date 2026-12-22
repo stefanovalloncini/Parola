@@ -45,12 +45,20 @@ struct StartingMeeting: Equatable, Sendable {
     var callAsked = false
 }
 
+/// The meeting Join & Record was pressed for, while its call hasn't started.
+struct JoiningMeeting: Equatable, Sendable {
+    let meeting: UpcomingMeeting
+    let until: Date
+}
+
 enum UpcomingMeetingRules {
     nonisolated static let shownToday = 3
     /// A meeting is offered from its start until five minutes in, or its end if sooner; a Mac that wakes later says nothing.
     nonisolated static let offerWindow: TimeInterval = 5 * 60
     /// A card's Record shows from ten minutes before its meeting until the meeting ends.
     nonisolated static let recordsAhead: TimeInterval = 10 * 60
+    /// How long Join & Record waits for the call.
+    nonisolated static let joinWindow: TimeInterval = 10 * 60
     nonisolated static let meetingAppNames = ["Zoom", "Teams", "Webex", "Google Meet", "FaceTime", "Slack", "Skype", "Jitsi"]
     nonisolated static let otherCallHosts = [
         "facetime.apple.com", "whereby.com", "meet.jit.si", "chime.aws", "goto.com", "gotomeeting.com", "bluejeans.com", "skype.com",
@@ -129,6 +137,11 @@ enum UpcomingMeetingRules {
     nonisolated static func canRecord(_ meeting: UpcomingMeeting, at now: Date) -> Bool {
         meeting.start.addingTimeInterval(-recordsAhead) <= now && now < meeting.end
     }
+
+    /// Counted from the meeting's start for one joined early, whose host may let people in only then.
+    nonisolated static func joinEnd(of meeting: UpcomingMeeting, pressedAt now: Date) -> Date {
+        min(max(now, meeting.start).addingTimeInterval(joinWindow), meeting.end)
+    }
 }
 
 /// What the calendar's meetings read and call on the rest of the app, each an existing member of `AppModel`.
@@ -156,6 +169,7 @@ extension AppModel: CalendarMeetingsHost {}
 final class CalendarMeetings {
     struct StandIns {
         var now: @MainActor () -> Date = { Date() }
+        var openLink: @MainActor (URL) -> Bool = { NSWorkspace.shared.open($0) }
     }
 
     /// The calendar is read again this often, besides when it changes and at wake.
@@ -171,6 +185,7 @@ final class CalendarMeetings {
     private(set) var starting: StartingMeeting? {
         didSet { startingChanged(from: oldValue) }
     }
+    private(set) var joining: JoiningMeeting?
 
     @ObservationIgnored private var meetings: [UpcomingMeeting] = []
     /// Meetings asked about, recorded or answered through their call, until their window closes; none is asked twice.
@@ -184,6 +199,7 @@ final class CalendarMeetings {
     @ObservationIgnored private var watchesForReal = false
     @ObservationIgnored private var watch: Task<Void, Never>?
     @ObservationIgnored private var pendingRead: Task<Void, Never>?
+    @ObservationIgnored private var joinTimeout: Task<Void, Never>?
     @ObservationIgnored private var observers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
     @ObservationIgnored private weak var host: (any CalendarMeetingsHost)?
 
@@ -202,13 +218,15 @@ final class CalendarMeetings {
         CalendarMeetings(
             calendar: bootstrap.mode == .test ? NoMeetingCalendar() : EventKitMeetingCalendar(),
             settings: settings,
-            clock: bootstrap.clock
+            clock: bootstrap.clock,
+            standIns: bootstrap.mode == .test ? StandIns(openLink: { _ in true }) : StandIns()
         )
     }
 
     isolated deinit {
         watch?.cancel()
         pendingRead?.cancel()
+        joinTimeout?.cancel()
         for observer in observers { observer.center.removeObserver(observer.token) }
     }
 
@@ -283,6 +301,7 @@ final class CalendarMeetings {
         lastRead = nil
         if !upcoming.isEmpty { upcoming = [] }
         starting = nil
+        stopJoining()
     }
 
     private func restartWatch() {
@@ -385,6 +404,8 @@ final class CalendarMeetings {
         if let dismissed, !UpcomingMeetingRules.isStarting(dismissed, at: now) { self.dismissed = nil }
         let shown = UpcomingMeetingRules.upcoming(meetings, at: now)
         if shown != upcoming { upcoming = shown }
+        // The card is where the wait shows and can be cancelled, so it never outlives its card.
+        if let joining, !shown.contains(where: { $0.id == joining.meeting.id }) { stopJoining() }
         if let current = starting,
            !UpcomingMeetingRules.isStarting(current.meeting, at: now) || !meetings.contains(where: { $0.id == current.meeting.id }) {
             lowerUnanswered()
@@ -462,10 +483,11 @@ final class CalendarMeetings {
         if waitingCall == appName { waitingCall = nil }
     }
 
-    /// Any take that starts answers the prompt.
+    /// Any take that starts answers the prompt and ends the wait for a call.
     func takeStarted() {
         waitingCall = nil
         starting = nil
+        stopJoining()
     }
 
     /// Record on a prompt whose window has closed only takes it down.
@@ -502,19 +524,63 @@ final class CalendarMeetings {
     /// A card's Record, from ten minutes before the meeting until it ends; a call detected for it is the app the take records.
     func record(_ meeting: UpcomingMeeting) {
         guard let host, UpcomingMeetingRules.canRecord(meeting, at: standIns.now()) else { return }
-        let call = starting?.meeting.id == meeting.id
-            ? starting?.callApp
-            : host.meetingDetector.calls.last { meeting.accepts($0) }?.name
+        let call = starting?.meeting.id == meeting.id ? starting?.callApp : runningCall(for: meeting)
         startTake(meeting, call: call, host: host)
     }
 
+    private func runningCall(for meeting: UpcomingMeeting) -> String? {
+        host?.meetingDetector.calls.last { meeting.accepts($0) }?.name
+    }
+
+    // MARK: - Join & Record
+
+    /// Only where the call can be seen to start: with detection on, and no call the meeting would take already running.
+    func canJoin(_ meeting: UpcomingMeeting) -> Bool {
+        guard let host, meeting.link != nil else { return false }
+        return host.meetingDetector.isEnabled && runningCall(for: meeting) == nil
+    }
+
+    /// Opens the call's link and waits for that call to start; the wait is for this meeting only, and one at a time.
+    func join(_ meeting: UpcomingMeeting) {
+        let now = standIns.now()
+        guard let host, !host.recordingActive, UpcomingMeetingRules.canRecord(meeting, at: now) else { return }
+        guard canJoin(meeting), let link = meeting.link else { return record(meeting) }
+        guard standIns.openLink(link) else { return }
+        settle(meeting)
+        if starting?.meeting.id == meeting.id { lowerUnanswered() }
+        let until = UpcomingMeetingRules.joinEnd(of: meeting, pressedAt: now)
+        joining = JoiningMeeting(meeting: meeting, until: until)
+        joinTimeout?.cancel()
+        let clock = clock
+        joinTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(until.timeIntervalSince(now)), clock: clock)
+            guard !Task.isCancelled else { return }
+            self?.stopJoining()
+        }
+    }
+
+    func stopJoining() {
+        joinTimeout?.cancel()
+        joinTimeout = nil
+        if joining != nil { joining = nil }
+    }
+
+    /// The call Join & Record waits for has started; it says so as a take a call started does, since the person is looking at the call.
+    func recordsJoined(_ appName: String) -> Bool {
+        guard let joining, let host, !host.recordingActive, standIns.now() < joining.until,
+              accepts(appName, for: joining.meeting) else { return false }
+        stopJoining()
+        startTake(joining.meeting, call: appName, automatically: true, host: host)
+        return true
+    }
+
     /// A meeting take titled after the event, with its guests as speaker names when Calendar may suggest them.
-    private func startTake(_ meeting: UpcomingMeeting, call: String?, host: any CalendarMeetingsHost) {
+    private func startTake(_ meeting: UpcomingMeeting, call: String?, automatically: Bool = false, host: any CalendarMeetingsHost) {
         guard !host.recordingActive else { return }
         settle(meeting)
         let before = host.recording?.takeID
         if let call, host.meetingDetector.call(named: call) != nil {
-            host.startMeetingRecording(appName: call, automatically: false)
+            host.startMeetingRecording(appName: call, automatically: automatically)
         } else {
             // startMeetingRecording() records the app of whatever call prompt is still up.
             host.meetingDetectedApp = nil

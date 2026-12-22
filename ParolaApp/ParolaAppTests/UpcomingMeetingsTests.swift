@@ -127,4 +127,56 @@ struct UpcomingMeetingsTests {
         #expect(!meetings.takesCall("Zoom"), "a call after the window raises its own prompt")
         withExtendedLifetime(host) {}
     }
+
+    @Test("Join & Record starts one take, for its own call, and none after Cancel or once its time is up")
+    func joinRecordsItsOwnCallOnce() async throws {
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let link = try #require(URL(string: "https://us02web.zoom.us/j/123"))
+        let review = MeetingCalendarEvent(
+            id: "review", title: "Design review", start: start, end: start.addingTimeInterval(3_600), attendees: [Self.anna], link: link
+        )
+        let settings = UserSettings(defaults: temporaryDefaults())
+        settings.upcomingMeetingsFromCalendar = true
+        let clock = StandInClock(start.addingTimeInterval(-300))
+        var opened: [URL] = []
+        let meetings = CalendarMeetings(
+            calendar: FakeCalendar(events: [review]), settings: settings, clock: ContinuousClock(),
+            standIns: .init(now: { clock.now }, openLink: { opened.append($0); return true })
+        )
+        let host = PromptHost()
+        host.meetingDetector.isEnabled = true
+        meetings.connect(to: host)
+        await meetings.refresh()
+        let meeting = try #require(meetings.upcoming.first)
+
+        func callStarts(_ bundleID: String, _ name: String) -> Bool {
+            host.meetingDetector.simulateStart(bundleID: bundleID, host: nil)
+            defer { host.meetingDetector.simulateEnd(bundleID: bundleID, playing: false) }
+            return meetings.recordsJoined(name)
+        }
+
+        #expect(!callStarts("us.zoom.xos", "Zoom"), "nothing records before the press")
+        meetings.join(meeting)
+        #expect(opened == [link])
+        #expect(host.starts == 0)
+        #expect(!callStarts("com.hnc.Discord", "Discord"))
+        #expect(meetings.joining?.meeting.id == "review")
+        #expect(callStarts("us.zoom.xos", "Zoom"))
+        #expect(!callStarts("us.zoom.xos", "Zoom"), "a second call is not the one that was asked for")
+        #expect(host.starts == 1)
+
+        meetings.join(meeting)
+        meetings.stopJoining()
+        #expect(!callStarts("us.zoom.xos", "Zoom"))
+
+        meetings.join(meeting)
+        clock.now = start.addingTimeInterval(UpcomingMeetingRules.joinWindow)
+        #expect(!callStarts("us.zoom.xos", "Zoom"))
+
+        meetings.join(meeting)
+        meetings.takeStarted()
+        #expect(!callStarts("us.zoom.xos", "Zoom"), "another take ends the wait")
+        #expect(host.starts == 1)
+        withExtendedLifetime(host) {}
+    }
 }

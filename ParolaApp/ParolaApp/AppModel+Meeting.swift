@@ -51,6 +51,7 @@ extension AppModel {
             if !takeRecords(meetingDetector.call(named: appName)) { callHeldByTake = appName }
             return
         }
+        if calendarMeetings.recordsJoined(appName) { return }
         if settings.meetingAutoRecord {
             if canRecordCallAutomatically, !calendarMeetings.turnedAway(appName) { startMeetingRecording(appName: appName, automatically: true) }
             return
