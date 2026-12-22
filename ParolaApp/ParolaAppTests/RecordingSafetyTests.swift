@@ -135,17 +135,18 @@ extension TranscriberMockSuites {
                 model.installTestTake(source: .microphone, liveSource: StubSource(url: wav))
                 let hosted = HostedWindow(StageNotepad().environment(model), width: 400, height: 220)
                 defer { hosted.close() }
-                func textField(in view: NSView) -> NSTextField? {
+                @MainActor func textField(in view: NSView) -> NSTextField? {
                     if let field = view as? NSTextField, field.isEditable { return field }
                     return view.subviews.lazy.compactMap(textField(in:)).first
                 }
-                func type(_ text: String) throws {
+                @MainActor func type(_ text: String) throws {
                     let editor = try #require(hosted.window.firstResponder as? NSTextView)
                     for character in text {
                         editor.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0))
                     }
                 }
-                hosted.window.makeFirstResponder(try #require(textField(in: hosted.host)))
+                let field = try #require(textField(in: hosted.host))
+                hosted.window.makeFirstResponder(field)
                 let focused = await waitUntil { model.recording?.notepadHasKeyboard == true }
                 #expect(focused)
 

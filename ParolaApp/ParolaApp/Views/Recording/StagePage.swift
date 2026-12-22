@@ -462,7 +462,8 @@ struct StageFacts: View {
                 // Above "Couldn't start the recording" a take that never ran has nothing to add; the blank keeps the line's height.
                 Text(verbatim: " ")
                     .accessibilityHidden(true)
-            case .landed, .failed where take.failedWhile == .transcribing:
+            case .landed,
+                 .failed where take.failedWhile == .transcribing:
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 10))
                     .accessibilityHidden(true)
