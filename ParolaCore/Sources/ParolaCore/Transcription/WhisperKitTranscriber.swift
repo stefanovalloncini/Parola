@@ -446,11 +446,18 @@ actor WhisperKitTranscriber: Transcriber {
         guard length > 0 else { return }
         while file.framePosition < length {
             if isCancelled() { throw CancellationError() }
-            let wanted = AVAudioFrameCount(min(Int64(max(sliceFrames, 1)), length - file.framePosition))
+            let start = file.framePosition
+            let wanted = AVAudioFrameCount(min(Int64(max(sliceFrames, 1)), length - start))
             guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: wanted) else {
                 throw WhisperError.loadAudioFailed("Unable to create audio buffer")
             }
-            try file.read(into: buffer, frameCount: wanted)
+            do {
+                try file.read(into: buffer, frameCount: wanted)
+            } catch {
+                // An MP3 or AAC file's length can be an estimate, and a read past the last packet throws where it should come back empty.
+                guard start > 0, Double(length - start) < file.fileFormat.sampleRate else { throw error }
+                break
+            }
             guard buffer.frameLength > 0, let channel = buffer.floatChannelData?[0] else { break }
             samples.append(contentsOf: UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
             progress?(min(1, Double(file.framePosition) / Double(length)))
