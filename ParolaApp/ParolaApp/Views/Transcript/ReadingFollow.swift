@@ -165,19 +165,12 @@ private struct ReadingFollowModifier: ViewModifier {
 
     @Environment(AppModel.self) private var model
 
-    @ViewBuilder
+    /// Never a branch around `content`: a run's page turns this on as its text lands, and must stay the same page.
     func body(content: Content) -> some View {
-        if isEnabled {
-            followed(content)
-        } else {
-            content
-        }
-    }
-
-    private func followed(_ content: Content) -> some View {
         content
-            .environment(metrics)
+            .environment(isEnabled ? metrics : nil)
             .onScrollPhaseChange { _, phase in
+                guard isEnabled else { return }
                 switch phase {
                 case .tracking, .interacting, .decelerating: model.readingScrolledByUser()
                 case .idle, .animating: break
@@ -193,8 +186,8 @@ private struct ReadingFollowModifier: ViewModifier {
                 metrics.scrolled(to: sample.visibleTop)
                 metrics.topInset = sample.topInset
             }
-            .background { ReadingFollower(metrics: metrics, position: $position, scrollNear: scrollNear) }
-            .overlay(alignment: .bottom) { ReadingPill(metrics: metrics) }
+            .background { if isEnabled { ReadingFollower(metrics: metrics, position: $position, scrollNear: scrollNear) } }
+            .overlay(alignment: .bottom) { if isEnabled { ReadingPill(metrics: metrics) } }
     }
 }
 

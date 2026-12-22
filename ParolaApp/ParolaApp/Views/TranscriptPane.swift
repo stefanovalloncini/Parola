@@ -314,7 +314,7 @@ struct TranscriptPane: View {
             if model.toolbarFit.titleFits, titleInToolbar {
                 ToolbarItem(placement: .principal) {
                     CompactPageTitle(
-                        title: isRunning ? RunHeading.name(of: model) : TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name,
+                        title: TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name,
                         count: nil,
                         isShown: $titleInToolbar,
                         hidden: false

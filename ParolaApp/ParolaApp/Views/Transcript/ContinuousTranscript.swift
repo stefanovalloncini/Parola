@@ -26,13 +26,13 @@ struct ContinuousTranscriptView: View {
                     .frame(maxWidth: .infinity)
             }
             .headerBandPage()
-            .headerBandSource()
-            .reportsTitleScroll(isActive: host.showsTitleHeading)
+            .headerBandSource(isActive: !host.isRunning)
+            .reportsTitleScroll(isActive: host.showsTitleHeading && !host.isRunning)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
                 readingWidth.measured($0, inset: 2 * DS.Spacing.large, step: textStep, sideBySide: sideBySide)
             }
             .scrollPosition($scrollPosition)
-            .modifier(RunFollow(host: host, position: $scrollPosition))
+            .modifier(RunFollow(host: host, position: $scrollPosition, width: layout.width, inset: DS.Spacing.large))
             .onChange(of: host.entryID) { _, _ in
                 if host.startsAtTop { scrollPosition.scrollTo(edge: .top) }
             }
@@ -155,7 +155,7 @@ struct ContinuousChunks: View {
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             if host.showsTitleHeading {
-                if host.isRunning { RunHeading() } else { TranscriptTitleHeading() }
+                if host.isRunning { RunHeadingSpace() } else { TranscriptTitleHeading() }
                 TranslationColumnLabels(pairColumn: pairColumn)
             }
             ForEach(chunks) { chunk in

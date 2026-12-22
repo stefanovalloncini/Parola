@@ -83,7 +83,7 @@
 - Parakeet TDT Ultra is faster than Parakeet v3 and more accurate, and is the Parakeet offered for new downloads. Parakeet v3 stays for anyone who has it.
 - With words in Custom vocabulary, or with `--prompt`, Whisper no longer gets the time of every word wrong. In quiet or noisy recordings that also lost lines or put them in the wrong place.
 - Over voices too far away to follow, a Cohere transcript no longer fills with the same word written dozens of times.
-- A transcription opens on the page its text ends on. The lines come in with their times as they are heard, with the player, the time left and the start of an outline beside them, and nothing moves when it is done. You can go to the Library meanwhile: the file has a row at the top of the sidebar that leads back.
+- A transcription opens on the page its text ends on. The lines come in with their times as they are heard, with the player and the start of an outline beside them. The name, the time left and Cancel stay at the top while the text runs, and the page is the same one when it is done. You can go to the Library meanwhile: the file has a row at the top of the sidebar that leads back.
 - With Whisper the first lines of a long file show after about five seconds instead of twenty. The whole transcription takes as long as before.
 
 ### Working with transcripts

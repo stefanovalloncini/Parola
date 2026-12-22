@@ -101,8 +101,7 @@ struct ToolbarFitKey: Hashable, Sendable {
             recordTitle: String(localized: "Record"),
             searchActive: model.toolbarFit.searchActive,
             reading: reading,
-            compactTitle: model.runIsOnScreen ? RunHeading.name(of: model)
-                : model.transcriptToolbarShows ? TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name : nil,
+            compactTitle: model.transcriptToolbarShows && !model.runIsOnScreen ? TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name : nil,
             columnShown: model.infoColumnShown
         )
     }

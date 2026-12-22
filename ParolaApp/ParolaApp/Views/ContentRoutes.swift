@@ -131,20 +131,12 @@ struct ContentRoutes: View {
         .animation(.easeInOut(duration: 0.3), value: phaseViewID)
     }
 
+    /// One branch for a run and the transcript it ends in: with one each, the page would be built again as the text lands.
     @ViewBuilder
     private var phaseView: some View {
-        switch model.transcriptRoutePhase {
-        case .idle:
-            libraryPage(browses: true)
-        case .downloadingModel, .loadingModel, .fetchingLink, .transcribing:
+        if model.transcriptRoutePhase.isRun || (model.transcriptRoutePhase == .ready && model.transcript != nil) {
             TranscriptPane()
-        case .ready:
-            if model.transcript != nil {
-                TranscriptPane()
-            } else {
-                libraryPage(browses: true)
-            }
-        case .failed:
+        } else {
             libraryPage(browses: true)
         }
     }

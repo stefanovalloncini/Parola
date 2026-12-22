@@ -2,24 +2,35 @@ import SwiftUI
 import ParolaCore
 
 /// Stands where the transcript's name and its line will, while the text comes in: the same type and the same places, so the end of the run moves nothing.
+/// It stays put while the text runs under it, and `RunHeadingSpace` keeps its place among the lines.
 struct RunHeading: View {
     @Environment(AppModel.self) private var model
+    /// The run is over before this heading has faded into the finished page's.
+    @State private var lastName = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-            Text(verbatim: Self.name(of: model))
-                .font(DS.Font.display)
-                .tracking(DS.Tracking.display)
-                .foregroundStyle(DS.Color.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
-            RunStatusLine()
+        let name = Self.name(of: model)
+        RunHeadingShape(name: name.isEmpty ? lastName : name) {
+            if model.runIsOnScreen { RunStatusLine() } else { Text(verbatim: " ") }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, DS.Layout.transcriptTop)
-        .padding(.bottom, DS.Layout.transcriptTitleGap)
-        .overlay(alignment: .bottomLeading) { RunCaret() }
+        .background(alignment: .top) { ground }
+        .overlay(alignment: .bottomLeading) { if model.runIsOnScreen { RunCaret() } }
+        .onChange(of: name, initial: true) { _, name in
+            if !name.isEmpty { lastName = name }
+        }
         .accessibilityElement(children: .contain)
         .axLeaf("Run.Heading.Title")
+    }
+
+    /// The page's own colour behind the heading and up under the toolbar, thinning out in the gap over the first line.
+    private var ground: some View {
+        VStack(spacing: 0) {
+            DS.Palette.page
+            LinearGradient(colors: [DS.Palette.page, DS.Palette.page.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: DS.Layout.transcriptTitleGap)
+        }
+        .padding(.horizontal, -DS.Spacing.large)
+        .ignoresSafeArea(edges: .top)
     }
 
     /// The name the finished page will open under: the entry's, the take's, the link's own title, or the file's without its extension.
@@ -34,6 +45,35 @@ struct RunHeading: View {
     private static func name(of file: URL) -> String {
         guard file.isFileURL else { return LinkDownloadFailure.site(for: file) ?? file.absoluteString }
         return file.deletingPathExtension().lastPathComponent
+    }
+}
+
+/// The heading's room at the top of the lines.
+struct RunHeadingSpace: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        RunHeadingShape(name: RunHeading.name(of: model)) { Text(verbatim: " ") }
+            .hidden()
+    }
+}
+
+private struct RunHeadingShape<Line: View>: View {
+    let name: String
+    @ViewBuilder let line: Line
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            Text(verbatim: name)
+                .font(DS.Font.display)
+                .tracking(DS.Tracking.display)
+                .foregroundStyle(DS.Color.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            line.font(DS.Font.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, DS.Layout.transcriptTop)
+        .padding(.bottom, DS.Layout.transcriptTitleGap)
     }
 }
 
@@ -90,9 +130,12 @@ private struct RunStatusLine: View {
 
     private func timeLeft(until date: Date) -> some View {
         TimelineView(.periodic(from: startedAt, by: 1)) { context in
-            HStack(spacing: 0) {
-                Text(verbatim: " · ")
-                Text("\(ETACalculator.format(max(0, date.timeIntervalSince(context.date)))) left")
+            let seconds = date.timeIntervalSince(context.date)
+            if seconds >= 1 {
+                HStack(spacing: 0) {
+                    Text(verbatim: " · ")
+                    Text("\(ETACalculator.format(seconds)) left")
+                }
             }
         }
     }

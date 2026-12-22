@@ -78,7 +78,7 @@ struct SegmentsScroll: View {
                         if host.showsTitleHeading {
                             Group {
                                 if host.isRunning {
-                                    RunHeading()
+                                    RunHeadingSpace()
                                 } else {
                                     TranscriptTitleHeading(gapBelow: speakers.count >= 2 ? DS.Layout.transcriptChipsGap : DS.Layout.transcriptTitleGap)
                                 }
@@ -146,8 +146,8 @@ struct SegmentsScroll: View {
                 .frame(maxWidth: .infinity)
             }
             .headerBandPage()
-            .headerBandSource()
-            .reportsTitleScroll(isActive: host.showsTitleHeading)
+            .headerBandSource(isActive: !host.isRunning)
+            .reportsTitleScroll(isActive: host.showsTitleHeading && !host.isRunning)
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, _ in scrollHover.scrolled() }
             .onAppear { [rowsWindow] in scrollHover.pointer = { rowsWindow.view?.window?.mouseLocationOutsideOfEventStream } }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
@@ -162,7 +162,7 @@ struct SegmentsScroll: View {
             }
             .onMoveCommand { moveFocus($0, proxy: proxy) }
             .scrollPosition($scrollPosition)
-            .modifier(RunFollow(host: host, position: $scrollPosition))
+            .modifier(RunFollow(host: host, position: $scrollPosition, width: layout.width, inset: DS.Spacing.large + DS.Spacing.medium))
             .background {
                 WindowAnchorView(anchor: rowsWindow).frame(width: 0, height: 0)
                 PlaybackFollower(host: host, proxy: proxy, playhead: playhead, speakerFilter: speakerFilterBinding, pick: { ids in
