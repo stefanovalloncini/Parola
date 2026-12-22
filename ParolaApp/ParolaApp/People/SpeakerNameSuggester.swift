@@ -61,6 +61,8 @@ final class SpeakerNameSuggester {
     /// The entries a run is reading now.
     private(set) var reading: Set<LibraryEntry.ID> = []
     private(set) var note: Note?
+    /// The entries whose last run, asked to stay on this Mac, stopped before reading because Summary's model no longer did.
+    @ObservationIgnored private(set) var stoppedOffThisMac: Set<LibraryEntry.ID> = []
     /// The open entry's suggestions that hold, by label, as the last settle found them.
     private(set) var shown: (entryID: LibraryEntry.ID, byLabel: [String: SpeakerNameSuggestion])?
 
@@ -250,17 +252,19 @@ final class SpeakerNameSuggester {
         return suggestNames(in: entryID)
     }
 
-    /// Suggest Names on any entry. It goes ahead of the runs on their own, which give way while it reads.
+    /// Suggest Names on any entry. It goes ahead of the runs on their own, which give way while it reads. With `localOnly` it
+    /// stops, and `stoppedOffThisMac` holds the entry, when Summary has moved to a model off this Mac by the time it reads.
     @discardableResult
-    func suggestNames(in entryID: LibraryEntry.ID) -> Task<Void, Never>? {
+    func suggestNames(in entryID: LibraryEntry.ID, localOnly: Bool = false) -> Task<Void, Never>? {
         guard host != nil, askedRuns[entryID] == nil else { return nil }
+        stoppedOffThisMac.remove(entryID)
         onItsOwn.removeValue(forKey: entryID)?.task.cancel()
         serial &+= 1
         let mine = serial
         let earlier = askedTail
         let task = Task { [weak self] in
             await earlier?.value
-            await self?.run(in: entryID, asked: true)
+            await self?.run(in: entryID, asked: true, localOnly: localOnly)
             if self?.askedRuns[entryID]?.serial == mine { self?.askedRuns[entryID] = nil }
         }
         askedRuns[entryID] = (mine, task)
@@ -295,7 +299,7 @@ final class SpeakerNameSuggester {
     private func runOnItsOwn(in entryID: LibraryEntry.ID) async {
         await untilOthersIdle()
         guard !Task.isCancelled else { return }
-        await run(in: entryID, asked: false)
+        await run(in: entryID, asked: false, localOnly: true)
     }
 
     private struct Source {
@@ -305,7 +309,7 @@ final class SpeakerNameSuggester {
         let kept: SpeakerNameSuggestions
     }
 
-    private func run(in entryID: LibraryEntry.ID, asked: Bool) async {
+    private func run(in entryID: LibraryEntry.ID, asked: Bool, localOnly: Bool) async {
         guard let host, let source = await source(of: entryID, host: host), !Task.isCancelled else { return }
         if !asked {
             guard mayRunOnItsOwn(host: host), source.transcript.uniqueSpeakers.count >= 2,
@@ -318,7 +322,12 @@ final class SpeakerNameSuggester {
         let request = SpeakerNameRequest(
             transcript: source.transcript, unnamed: source.unnamed, guests: source.guests, dismissed: source.kept.dismissed
         )
-        await read(request, with: reader(host: host), turn: asked ? limitedTurn() : givingWayTurn(), in: entryID, asked: asked)
+        let reader = self.reader(host: host)
+        guard !localOnly || !reader.choice.isRemote else {
+            stoppedOffThisMac.insert(entryID)
+            return
+        }
+        await read(request, with: reader, turn: asked ? limitedTurn() : givingWayTurn(), in: entryID, asked: asked)
     }
 
     /// Summary's model as it is now, built without counting its calls as the app's other AI work.

@@ -51,18 +51,18 @@ extension ParolaAutomationServer {
                 handler: { args, ctx in
                     try ctx.require(.ai)
                     let suggester = ctx.model.peopleController.nameSuggester
-                    guard suggester.summaryModelStaysOnThisMac() else {
-                        throw AutomationError.precondition("the Summary model sends text off this Mac; only Suggest Names in the app reads with it")
-                    }
+                    let offThisMac = AutomationError.precondition("the Summary model sends text off this Mac; only Suggest Names in the app reads with it")
+                    guard suggester.summaryModelStaysOnThisMac() else { throw offThisMac }
                     let entryID: LibraryEntry.ID? = args.contains("entryID") ? try args.string("entryID") : ctx.model.selectedEntryID
                     guard let entryID else { throw AutomationError.precondition("no entry is open") }
                     guard ctx.model.libraryEntry(id: entryID) != nil else {
                         throw AutomationError.notFound(kind: "entry", id: entryID)
                     }
-                    guard let run = suggester.suggestNames(in: entryID) else {
+                    guard let run = suggester.suggestNames(in: entryID, localOnly: true) else {
                         throw AutomationError.precondition("names are already being suggested for this entry")
                     }
                     await run.value
+                    guard !suggester.stoppedOffThisMac.contains(entryID) else { throw offThisMac }
                     return .object([
                         "entryID": .string(entryID),
                         "suggestedFor": Self.suggestedForState(ctx.model.libraryEntry(id: entryID)),

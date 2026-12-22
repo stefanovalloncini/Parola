@@ -195,6 +195,20 @@ struct SpeakerNameSuggesterTests {
         withExtendedLifetime(setup.host) {}
     }
 
+    @Test("a run asked to stay on this Mac reads nothing once Summary has moved off it while the run waited")
+    func localOnlyRunStops() async throws {
+        let log = FinderLog()
+        let setup = try await alone("local-only", find: Self.finding(log))
+
+        let run = try #require(setup.suggester.suggestNames(in: setup.entry.id, localOnly: true))
+        setup.host.summaryChoice = .cloud(provider: .openAI, model: "gpt-test")
+        await run.value
+
+        #expect(await log.requests.isEmpty)
+        #expect(setup.suggester.stoppedOffThisMac == [setup.entry.id])
+        withExtendedLifetime(setup.host) {}
+    }
+
     @Test("a call with no answer in time ends the run as failed, and the next run goes on")
     func callTimeLimit() async throws {
         let log = FinderLog()
