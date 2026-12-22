@@ -75,14 +75,9 @@ private struct UpcomingMeetingCard: View {
             .axLeaf("Button.Details")
             TimelineView(.everyMinute) { context in
                 if UpcomingMeetingRules.canRecord(meeting, at: context.date) {
-                    Button { model.calendarMeetings.record(meeting) } label: {
-                        Label("Record", systemImage: "record.circle")
-                    }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                    .disabled(model.recordingActive)
-                    .padding(.top, DS.Spacing.small)
-                    .accessibilityLabel(Text("Record \(meeting.title)"))
-                    .axLeaf("Button.Record")
+                    recordControls
+                        .disabled(model.recordingActive)
+                        .padding(.top, DS.Spacing.small)
                 }
             }
         }
@@ -95,6 +90,59 @@ private struct UpcomingMeetingCard: View {
         }
         .overlay { shape.strokeBorder(DS.Palette.divider, lineWidth: 1) }
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var recordControls: some View {
+        let meetings = model.calendarMeetings
+        if meetings.joining?.meeting.id == meeting.id {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                HStack(spacing: DS.Spacing.tight) {
+                    Text("Waiting for the call…")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Button { meetings.stopJoining() } label: {
+                        Image(systemName: "xmark")
+                            .font(DS.Font.caption)
+                    }
+                    .buttonStyle(GlyphButtonStyle(side: 20))
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .help("Stop waiting for the call")
+                    .accessibilityLabel("Cancel")
+                    .axLeaf("Button.CancelJoin")
+                }
+                recordButton
+            }
+        } else if meetings.canJoin(meeting) {
+            Button {
+                meetings.join(meeting)
+                if meetings.joining != nil { announce(String(localized: "Waiting for the call…")) }
+            } label: {
+                ViewThatFits(in: .horizontal) {
+                    Label("Join & Record", systemImage: "record.circle")
+                    Text("Join & Record")
+                        .minimumScaleFactor(0.85)
+                }
+                .lineLimit(1)
+            }
+            .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+            .help("Open the call's link and start recording when the call starts")
+            .accessibilityLabel(Text("Join and record \(meeting.title)"))
+            .axLeaf("Button.JoinAndRecord")
+        } else {
+            recordButton
+        }
+    }
+
+    private var recordButton: some View {
+        Button { model.calendarMeetings.record(meeting) } label: {
+            Label("Record", systemImage: "record.circle")
+        }
+        .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+        .help("Start recording now")
+        .accessibilityLabel(Text("Record \(meeting.title)"))
+        .axLeaf("Button.Record")
     }
 }
 

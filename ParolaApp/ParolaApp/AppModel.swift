@@ -1635,6 +1635,7 @@ final class AppModel {
             self?.meetingDetectedApp = nil
             self?.callHeldByTake = nil
             self?.callEndPrompt = nil
+            self?.calendarMeetings.stopJoining()
         }
     }
 
