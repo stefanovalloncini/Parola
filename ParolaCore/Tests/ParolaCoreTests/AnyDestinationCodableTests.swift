@@ -44,6 +44,48 @@ struct AnyDestinationCodableTests {
         #expect(back == original)
     }
 
+    @Test("a destination saved before it had a Notes switch sends no notes, and sends them once it is on", arguments: [false, true])
+    func notesWaitForTheirSwitch(on: Bool) async throws {
+        var payload = DeliveryPayloadTests.payload()
+        payload.takeNotes = [TakeNote(time: 12, text: "Budget")]
+        let stored = """
+        [{"kind":"obsidianFolder","config":{"id":"11111111-2222-3333-4444-555555555551","name":"Vault","body":{"summary":true}}},
+         {"kind":"webhook","config":{"id":"11111111-2222-3333-4444-555555555552","name":"Hook","urlText":"https://example.com/hook"}},
+         {"kind":"notion","config":{"id":"11111111-2222-3333-4444-555555555553","name":"Notion","secretRef":"ref",
+          "parentPageID":"0123456789abcdef0123456789abcdef"}},
+         {"kind":"bear","config":{"id":"11111111-2222-3333-4444-555555555554","name":"Bear"}},
+         {"kind":"appleNotes","config":{"id":"11111111-2222-3333-4444-555555555555","name":"Notes"}}]
+        """
+        let page = NetworkTestRig.json(["id": "page-1", "url": "https://www.notion.so/page-1"])
+        let transport = StubTransport(fallback: page)
+        let environment = NetworkTestRig.environment(transport: transport, secrets: InMemorySecretStore(values: ["ref": "secret"]))
+        var sent: [String] = []
+        for destination in try decoded(Data(stored.utf8)) {
+            switch destination.bound(to: environment) {
+            case .obsidianFolder(var folder):
+                if on { folder.body.notes = true }
+                sent.append(ObsidianNoteRenderer.render(payload, options: ObsidianNoteOptions(body: folder.body), title: "Interview"))
+            case .webhook(var webhook):
+                if on { webhook.includeNotes = true }
+                _ = try await webhook.deliver(payload)
+                sent.append(await transport.bodyText(at: 0))
+            case .notion(var notion):
+                if on { notion.includeNotes = true }
+                _ = try await notion.deliver(payload)
+                sent.append(await transport.bodyText(at: 1))
+            case .bear(var bear):
+                if on { bear.body.notes = true }
+                sent.append(bear.createURL(for: payload).absoluteString)
+            case .appleNotes(var notes):
+                if on { notes.body.notes = true }
+                sent.append(notes.note(for: payload).html)
+            default:
+                Issue.record("unexpected \(destination)")
+            }
+        }
+        #expect(sent.map { $0.contains("Budget") } == Array(repeating: on, count: 5))
+    }
+
     @Test("the envelope carries the kind next to the config")
     func envelopeShape() throws {
         let data = try encoded([.obsidianFolder(obsidian())])

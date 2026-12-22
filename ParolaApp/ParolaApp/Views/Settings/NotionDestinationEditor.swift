@@ -57,6 +57,9 @@ struct NotionDestinationEditor: View {
                             .axLeaf("SendTo.Label.PageProblem")
                     }
                 }
+                SettingsSection("Content") {
+                    SendNotesRow(isOn: $draft.includeNotes)
+                }
                 SettingsSection {
                     EditorCheckSection(
                         buttons: [("Check Connection", "SendTo.Button.CheckConnection", check)],

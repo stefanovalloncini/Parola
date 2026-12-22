@@ -139,6 +139,7 @@ struct WebhookDestinationEditor: View {
                     .labelsHidden()
                     .axLeaf("SendTo.Toggle.IncludeSegments")
             }
+            SendNotesRow(isOn: $draft.includeNotes)
         }
     }
 

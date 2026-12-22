@@ -19,7 +19,7 @@ public struct DeliveryPayload: Codable, Sendable, Equatable {
     public var transcript: Transcript
     public var summary: Summary?
     public var favorites: [Int]
-    /// The lines written about the recording, earliest first; nil when there are none.
+    /// The lines written about the recording, earliest first; nil when there are none. A destination sends them only with its Notes switch on, and `markdown` leaves them out.
     public var takeNotes: [TakeNote]?
     public var markdown: String
 
@@ -69,7 +69,6 @@ public struct DeliveryPayload: Codable, Sendable, Equatable {
         var spec = ExportSpec.standard(for: .md)
         spec.options.speakers = true
         spec.options.documentTitle = entry.title
-        spec.options.takeNotes = entry.takeNotes
         let markdown = try Exporters.exporter(for: spec).renderText(document.transcript)
         self.init(
             entryID: entry.id,

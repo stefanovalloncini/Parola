@@ -51,6 +51,8 @@ public struct ObsidianFrontmatterOptions: Codable, Sendable, Equatable {
 /// Which sections a note's body carries.
 public struct ObsidianBodyOptions: Codable, Sendable, Equatable {
     public var summary: Bool
+    /// The lines written about the recording. Off unless switched on: they may be private.
+    public var notes: Bool
     public var transcript: Bool
     public var timestamps: Bool
     public var speakers: Bool
@@ -58,12 +60,14 @@ public struct ObsidianBodyOptions: Codable, Sendable, Equatable {
 
     public init(
         summary: Bool = true,
+        notes: Bool = false,
         transcript: Bool = true,
         timestamps: Bool = false,
         speakers: Bool = true,
         favorites: Bool = true
     ) {
         self.summary = summary
+        self.notes = notes
         self.transcript = transcript
         self.timestamps = timestamps
         self.speakers = speakers
@@ -73,6 +77,7 @@ public struct ObsidianBodyOptions: Codable, Sendable, Equatable {
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         summary = try c.decodeIfPresent(Bool.self, forKey: .summary) ?? true
+        notes = try c.decodeIfPresent(Bool.self, forKey: .notes) ?? false
         transcript = try c.decodeIfPresent(Bool.self, forKey: .transcript) ?? true
         timestamps = try c.decodeIfPresent(Bool.self, forKey: .timestamps) ?? false
         speakers = try c.decodeIfPresent(Bool.self, forKey: .speakers) ?? true
@@ -114,7 +119,7 @@ public enum ObsidianNoteRenderer {
         if options.body.summary, let summary = summarySection(payload) {
             blocks.append(summary)
         }
-        if let notes = notesSection(payload) {
+        if options.body.notes, let notes = notesSection(payload) {
             blocks.append(notes)
         }
         if options.body.transcript, let transcript = transcriptSection(payload, options: options) {

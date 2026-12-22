@@ -15,6 +15,7 @@ public struct NotionDestination: DeliveryDestinationSettings, Codable, Sendable,
     public var titleFormat: TitleFormat
     public var parentPageID: String
     public var secretRef: String
+    public var includeNotes: Bool
     public var environment: DeliveryEnvironment = .live
 
     public init(
@@ -26,6 +27,7 @@ public struct NotionDestination: DeliveryDestinationSettings, Codable, Sendable,
         titleFormat: TitleFormat = .title,
         parentPageID: String = "",
         secretRef: String = KeychainSecretStore.newReference(),
+        includeNotes: Bool = false,
         environment: DeliveryEnvironment = .live
     ) {
         self.id = id
@@ -36,6 +38,7 @@ public struct NotionDestination: DeliveryDestinationSettings, Codable, Sendable,
         self.titleFormat = titleFormat
         self.parentPageID = parentPageID
         self.secretRef = secretRef
+        self.includeNotes = includeNotes
         self.environment = environment
     }
 
@@ -44,7 +47,7 @@ public struct NotionDestination: DeliveryDestinationSettings, Codable, Sendable,
     // MARK: - Coding
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, isEnabled, autoSend, categories, titleFormat, parentPageID, secretRef
+        case id, name, isEnabled, autoSend, categories, titleFormat, parentPageID, secretRef, includeNotes
     }
 
     public init(from decoder: any Decoder) throws {
@@ -59,6 +62,7 @@ public struct NotionDestination: DeliveryDestinationSettings, Codable, Sendable,
         titleFormat = try c.decodeIfPresent(TitleFormat.self, forKey: .titleFormat) ?? .title
         parentPageID = try c.decodeIfPresent(String.self, forKey: .parentPageID) ?? ""
         secretRef = try c.decode(String.self, forKey: .secretRef)
+        includeNotes = try c.decodeIfPresent(Bool.self, forKey: .includeNotes) ?? false
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -71,6 +75,7 @@ public struct NotionDestination: DeliveryDestinationSettings, Codable, Sendable,
         try c.encode(titleFormat, forKey: .titleFormat)
         try c.encode(parentPageID, forKey: .parentPageID)
         try c.encode(secretRef, forKey: .secretRef)
+        try c.encode(includeNotes, forKey: .includeNotes)
     }
 
     // MARK: - Delivery
@@ -83,7 +88,7 @@ public struct NotionDestination: DeliveryDestinationSettings, Codable, Sendable,
         guard let parent = NotionPageID.parse(parentPageID) else {
             throw DeliveryError.invalidSetup(name, .notionPage)
         }
-        let blocks = NotionBlocks.blocks(for: payload, headings: environment.notionHeadings)
+        let blocks = NotionBlocks.blocks(for: payload, headings: environment.notionHeadings, includeNotes: includeNotes)
         let title = titleFormat.title(for: payload)
         let fingerprint = Self.fingerprint(parent: parent, title: title, blocks: blocks)
         var progress: PageProgress

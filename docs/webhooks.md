@@ -59,7 +59,7 @@ A 2xx answer counts as delivered. These answers will not change on a second try,
 | `summary` | string | Left out when there is no summary. |
 | `chapters` | array | `title` and `start` (seconds), as the transcript shows them, the user's edits included. Empty when there are none. |
 | `actionItems` | array of strings | Empty when there are none. |
-| `notes` | array | `time` (seconds) and `text` of each line written about the recording. Left out when there are none. |
+| `notes` | array | `time` (seconds) and `text` of each line written about the recording. Present only when "Notes" is on, which it isn't until you turn it on, and there are some. |
 | `segments` | array | `start`, `end`, `speaker` (left out when unlabelled) and `text`. Present only when "Include segments" is on. |
 
 "Send Test" posts a sample transcript with this same shape and shows the HTTP status the server answered.

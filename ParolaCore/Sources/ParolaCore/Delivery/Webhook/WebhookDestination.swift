@@ -67,6 +67,7 @@ public struct WebhookDestination: DeliveryDestinationSettings, Codable, Sendable
     public var urlText: String
     public var headers: [WebhookHeader]
     public var includeSegments: Bool
+    public var includeNotes: Bool
     public var environment: DeliveryEnvironment = .live
 
     public init(
@@ -79,6 +80,7 @@ public struct WebhookDestination: DeliveryDestinationSettings, Codable, Sendable
         urlText: String = "",
         headers: [WebhookHeader] = [],
         includeSegments: Bool = true,
+        includeNotes: Bool = false,
         environment: DeliveryEnvironment = .live
     ) {
         self.id = id
@@ -90,6 +92,7 @@ public struct WebhookDestination: DeliveryDestinationSettings, Codable, Sendable
         self.urlText = urlText
         self.headers = headers
         self.includeSegments = includeSegments
+        self.includeNotes = includeNotes
         self.environment = environment
     }
 
@@ -98,7 +101,7 @@ public struct WebhookDestination: DeliveryDestinationSettings, Codable, Sendable
     // MARK: - Coding
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, isEnabled, autoSend, categories, titleFormat, urlText, headers, includeSegments
+        case id, name, isEnabled, autoSend, categories, titleFormat, urlText, headers, includeSegments, includeNotes
     }
 
     public init(from decoder: any Decoder) throws {
@@ -114,6 +117,7 @@ public struct WebhookDestination: DeliveryDestinationSettings, Codable, Sendable
         urlText = try c.decodeIfPresent(String.self, forKey: .urlText) ?? ""
         headers = try c.decodeIfPresent([WebhookHeader].self, forKey: .headers) ?? []
         includeSegments = try c.decodeIfPresent(Bool.self, forKey: .includeSegments) ?? true
+        includeNotes = try c.decodeIfPresent(Bool.self, forKey: .includeNotes) ?? false
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -127,6 +131,7 @@ public struct WebhookDestination: DeliveryDestinationSettings, Codable, Sendable
         try c.encode(urlText, forKey: .urlText)
         try c.encode(headers, forKey: .headers)
         try c.encode(includeSegments, forKey: .includeSegments)
+        try c.encode(includeNotes, forKey: .includeNotes)
     }
 
     // MARK: - Delivery
@@ -160,7 +165,7 @@ public struct WebhookDestination: DeliveryDestinationSettings, Codable, Sendable
             let value = try await environment.secret(header.secretRef, destination: name)
             request.setValue(value, forHTTPHeaderField: headerName)
         }
-        request.httpBody = try WebhookBody(payload, includeSegments: includeSegments).encoded()
+        request.httpBody = try WebhookBody(payload, includeSegments: includeSegments, includeNotes: includeNotes).encoded()
         return try await environment.perform(request, destination: name)
     }
 }
@@ -204,7 +209,7 @@ public struct WebhookBody: Encodable, Sendable, Equatable {
     var notes: [Note]?
     var segments: [Segment]?
 
-    init(_ payload: DeliveryPayload, includeSegments: Bool) {
+    init(_ payload: DeliveryPayload, includeSegments: Bool, includeNotes: Bool = false) {
         id = payload.entryID
         title = payload.title
         aiTitle = payload.aiTitle
@@ -218,7 +223,7 @@ public struct WebhookBody: Encodable, Sendable, Equatable {
         summary = payload.summary?.text
         chapters = payload.chapters.map { Chapter(title: $0.title, start: $0.start) }
         actionItems = payload.summary?.actionItems ?? []
-        notes = payload.takeNotes?.map { Note(time: $0.time, text: $0.text) }
+        notes = includeNotes ? payload.takeNotes?.map { Note(time: $0.time, text: $0.text) } : nil
         segments = includeSegments
             ? payload.transcript.segments.map { Segment(start: $0.start, end: $0.end, speaker: $0.speaker, text: $0.text) }
             : nil

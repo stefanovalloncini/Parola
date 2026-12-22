@@ -8,7 +8,9 @@ public enum NotionBlocks {
     static let paragraphTarget = 1000
     static let maxRunsPerBlock = 50
 
-    public static func blocks(for payload: DeliveryPayload, headings: NotionHeadings = NotionHeadings()) -> [DestinationConfig] {
+    public static func blocks(
+        for payload: DeliveryPayload, headings: NotionHeadings = NotionHeadings(), includeNotes: Bool = false
+    ) -> [DestinationConfig] {
         var blocks: [DestinationConfig] = []
         func heading(_ text: String) {
             blocks.append(block("heading_2", ["rich_text": .array(richText(text))]))
@@ -39,7 +41,7 @@ public enum NotionBlocks {
                 blocks.append(contentsOf: textBlocks(type: "bulleted_list_item", runs: richText(line)))
             }
         }
-        if let notes = payload.takeNotes, !notes.isEmpty {
+        if includeNotes, let notes = payload.takeNotes, !notes.isEmpty {
             heading(headings.notes)
             for note in notes {
                 let line = "\(Timecode.format(note.time)) \(note.text)"

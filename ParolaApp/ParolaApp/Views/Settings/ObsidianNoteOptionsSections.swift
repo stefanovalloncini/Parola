@@ -51,10 +51,24 @@ struct NoteBodyToggles: View {
     var body: some View {
         Group {
             SendToToggleRow("Summary", isOn: $noteBody.summary, leaf: "BodySummary")
+            SendNotesRow(isOn: $noteBody.notes)
             SendToToggleRow("Transcript", isOn: $noteBody.transcript, leaf: "BodyTranscript")
             SendToToggleRow("Timestamps", isOn: $noteBody.timestamps, leaf: "BodyTimestamps")
             SendToToggleRow("Speaker names", isOn: $noteBody.speakers, leaf: "BodySpeakers")
             SendToToggleRow("Favorites", isOn: $noteBody.favorites, leaf: "BodyFavorites")
+        }
+    }
+}
+
+/// The switch every destination has for the lines written about the recording.
+struct SendNotesRow: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        SettingRow("Notes", description: "What you wrote in the notepad. Off leaves it out of what is sent.") {
+            Toggle("", isOn: $isOn)
+                .labelsHidden()
+                .axLeaf("SendTo.Toggle.Notes")
         }
     }
 }
