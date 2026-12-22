@@ -31,9 +31,10 @@ struct ExportPresetChecks: View {
         preset.isBuiltIn ? Text(LocalizedStringKey(preset.name)) : Text(verbatim: preset.name)
     }
 
-    /// The built-ins name their extension, "Transcript (.txt)"; a chip beside them would print it twice.
+    /// The built-ins name their extension, "Transcript (.txt)" or "PDF"; a chip beside them would print it twice.
     static func needsExtensionChip(_ preset: ExportPreset) -> Bool {
-        !preset.name.localizedCaseInsensitiveContains(".\(preset.spec.format.fileExtension)")
+        let words = preset.name.lowercased().split { !$0.isLetter && !$0.isNumber }
+        return !words.contains(Substring(preset.spec.format.fileExtension))
     }
 
     /// Nothing stops two presets sharing a name, so the id's stem keeps their ax ids apart.
