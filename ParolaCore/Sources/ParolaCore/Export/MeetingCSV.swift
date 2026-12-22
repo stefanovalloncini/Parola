@@ -30,7 +30,7 @@ public struct MeetingRecord: Sendable {
     /// Notes by segment id, as a manifest keeps them.
     public var notes: [String: String]
     public var labels: [String]
-    /// The lines written about the recording. Written to the notes column by their own times; a row read back has them as notes on the lines.
+    /// The lines written about the recording. Written to the notes column by their own times; a row read back has them as notes on its lines, or here when it has none.
     public var takeNotes: [TakeNote]
     /// The date as the file has it when it is only a day, so the row keeps its key in another time zone.
     var day: String?
@@ -274,7 +274,10 @@ public enum MeetingCSV {
             let notesColumn = value("notes")
             var turns = segments(fromTurns: value("transcript"), duration: duration)
             var notes: [String: String] = [:]
-            if turns.isEmpty, !notesColumn.isEmpty {
+            var takeNotes: [TakeNote] = []
+            if turns.isEmpty, header == columns {
+                takeNotes = stampedNotes(notesColumn).map { TakeNote(time: $0.start, text: $0.text) }
+            } else if turns.isEmpty, !notesColumn.isEmpty {
                 turns = segments(fromTurns: lines(of: notesColumn).joined(separator: " "), duration: duration, stamped: false)
             } else {
                 notes = self.notes(fromLines: notesColumn, on: turns)
@@ -288,7 +291,8 @@ public enum MeetingCSV {
             var record = MeetingRecord(
                 id: id, title: title, createdAt: createdAt, durationSeconds: duration,
                 kind: EntryCategory(rawValue: value("kind").lowercased()).flatMap { $0 == .dictation ? nil : $0 },
-                summary: summary.isEmpty ? nil : summary, transcript: transcript, notes: notes, labels: LibraryLabel.distinct(lines(of: value("labels")))
+                summary: summary.isEmpty ? nil : summary, transcript: transcript, notes: notes, labels: LibraryLabel.distinct(lines(of: value("labels"))),
+                takeNotes: takeNotes
             )
             if created.count == 10, created.contains("-") { record.day = created }
             guard !taken.contains(record) else {
@@ -352,9 +356,19 @@ public enum MeetingCSV {
         return (nil, head)
     }
 
-    /// Each `[m:ss] note` goes on the last turn that starts by then; lines without a stamp carry on the note above them.
+    /// Each `[m:ss] note` goes on the last turn that starts by then.
     static func notes(fromLines text: String, on segments: [TranscriptSegment]) -> [String: String] {
         guard let first = segments.first else { return [:] }
+        var byID: [String: String] = [:]
+        for note in stampedNotes(text) {
+            let key = String((segments.last { $0.start <= note.start } ?? first).id)
+            byID[key] = byID[key].map { $0 + "\n" + note.text } ?? note.text
+        }
+        return byID
+    }
+
+    /// The notes column's `[m:ss] note` lines; one without a stamp carries on the note above it.
+    private static func stampedNotes(_ text: String) -> [(start: Double, text: String)] {
         var notes: [(start: Double, lines: [String])] = []
         for line in lines(of: text) {
             if let stamp = stamp(line) {
@@ -365,14 +379,10 @@ public enum MeetingCSV {
                 notes[notes.count - 1].lines.append(line)
             }
         }
-        var byID: [String: String] = [:]
-        for note in notes {
+        return notes.compactMap { note in
             let text = note.lines.filter { !$0.isEmpty }.joined(separator: "\n")
-            guard !text.isEmpty else { continue }
-            let key = String((segments.last { $0.start <= note.start } ?? first).id)
-            byID[key] = byID[key].map { $0 + "\n" + text } ?? text
+            return text.isEmpty ? nil : (note.start, text)
         }
-        return byID
     }
 
     private static func lines(of text: String) -> [String] {

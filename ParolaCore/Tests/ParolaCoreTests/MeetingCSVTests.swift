@@ -177,6 +177,19 @@ struct MeetingCSVTests {
         #expect(!again.records.map(\.id).contains(own.id))
     }
 
+    @Test("notes written about a recording with no words come back as its notes, not as its transcript")
+    func notesWithoutWords() throws {
+        let written = [TakeNote(time: 5, text: "Call back Ana"), TakeNote(time: 80, text: "Ask for the slides\nand the budget")]
+        let record = MeetingRecord(
+            id: "1", title: "Site visit", createdAt: now,
+            transcript: Transcript(segments: [], language: "en", modelName: "stub"), takeNotes: written
+        )
+        let read = try #require(try MeetingCSV.read(Data(MeetingCSV.write([record]).utf8), now: now).records.first)
+        #expect(read.transcript.segments.isEmpty)
+        #expect(read.takeNotes.map(\.time) == written.map(\.time))
+        #expect(read.takeNotes.map(\.text) == written.map(\.text))
+    }
+
     @Test("a bare date is the same row in another time zone")
     func bareDateKey() throws {
         let record = try #require(try MeetingCSV.read(Data("id,title,created\n2,Review,2026-12-02\n".utf8), now: now).records.first)

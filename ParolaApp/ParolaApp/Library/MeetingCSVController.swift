@@ -116,7 +116,8 @@ final class MeetingCSVController {
                         _ = try await library.add(
                             transcript: record.transcript, audioSource: nil,
                             category: Self.category(of: record, meetingsShown: meetingsShown),
-                            title: record.title, titleSource: .source, folderID: folderID, imported: record.imported
+                            title: record.title, titleSource: .source, takeNotes: record.takeNotes, folderID: folderID,
+                            imported: record.imported
                         )
                     } catch {
                         ParolaLog.error(.library, "a CSV meeting could not be saved", [.error: .error(error)])
