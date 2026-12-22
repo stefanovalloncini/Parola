@@ -13,7 +13,6 @@ final class LibraryGridLive {
     /// The row the keyboard last moved to, scrolled into view once its frame is known.
     var pendingReveal: String?
     weak var scrollView: NSScrollView?
-    var pinnedTitleHeight: CGFloat = 0
 
     /// Rows behind `.equatable()` keep handlers from an older pass; they read the newest rows through this.
     func update(sections: [LibraryListSection], columns: Int) {
@@ -194,7 +193,7 @@ struct LibraryGrid<Top: View>: View {
     @ViewBuilder
     private func cards(columns: Int, cardWidth: CGFloat) -> some View {
         let leadsWithPinned = sections.first?.id == LibraryListSection.pinnedID
-        LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+        LazyVStack(alignment: .leading, spacing: 0) {
             // A click on the page's own top leaves the selection, as it does over the list.
             top
                 .background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
@@ -203,15 +202,9 @@ struct LibraryGrid<Top: View>: View {
             if contentWidth > 0 {
                 ForEach(sections) { section in
                     if let title = section.title {
-                        Section {
-                            rows(of: section, columns: columns, cardWidth: cardWidth)
-                        } header: {
-                            LibraryGroupHeader(title: title, leading: 0, bottom: DS.Spacing.small)
-                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { live.pinnedTitleHeight = $0 }
-                        }
-                    } else {
-                        rows(of: section, columns: columns, cardWidth: cardWidth)
+                        LibraryGroupHeader(title: title, bottom: DS.Spacing.small)
                     }
+                    rows(of: section, columns: columns, cardWidth: cardWidth)
                     if leadsWithPinned, section.id == LibraryListSection.pinnedID { afterPinnedRow }
                 }
             }
@@ -319,7 +312,7 @@ struct LibraryGrid<Top: View>: View {
             guard let page = live.visiblePage else { return .ignored }
             live.scroll(toVisibleTop: LibraryGridRules.scrollTop(
                 target, current: page.top, visibleHeight: page.height, contentHeight: page.contentHeight,
-                overlap: max(live.pinnedTitleHeight, LibraryGridRules.spacing)
+                overlap: LibraryGridRules.spacing
             ))
         }
         return .handled
@@ -339,12 +332,12 @@ struct LibraryGrid<Top: View>: View {
         announce(next.selected)
     }
 
-    /// The row the keyboard moved to has its frame; the page scrolls just enough to show it whole below the pinned date title.
+    /// The row the keyboard moved to has its frame; the page scrolls just enough to show it whole.
     private func rowFramed(_ row: String, _ frame: CGRect) {
         guard live.pendingReveal == row, let page = live.visiblePage else { return }
         live.pendingReveal = nil
         let shift = LibraryGridRules.revealShift(
-            row: frame, visibleTop: page.top + live.pinnedTitleHeight, visibleBottom: page.top + page.height
+            row: frame, visibleTop: page.top, visibleBottom: page.top + page.height
         )
         if shift != 0 { live.scroll(toVisibleTop: page.top + shift) }
     }
@@ -449,7 +442,7 @@ private struct LibraryGridCards: View, Equatable {
     }
 }
 
-/// Finds the scroll view the grid sits in, for the keys that scroll by a page and the reveal that corrects for a pinned title.
+/// Finds the scroll view the grid sits in, for the keys that scroll by a page and the reveal that brings a card into view.
 private struct EnclosingScrollView: NSViewRepresentable {
     let live: LibraryGridLive
 

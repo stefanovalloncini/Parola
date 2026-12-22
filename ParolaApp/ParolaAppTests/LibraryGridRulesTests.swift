@@ -199,7 +199,7 @@ struct LibraryGridRulesTests {
         #expect(Rules.announcement(count: 3, only: nil, locale: Locale(identifier: "en")) == "3 selected")
     }
 
-    @Test("a row the keyboard moves to scrolls out from under the pinned title, or up from the bottom edge, and no further")
+    @Test("a row the keyboard moves to scrolls down from above the top edge, or up from the bottom edge, and no further")
     func revealShift() {
         let row = CGRect(x: 0, y: 500, width: 772, height: 150)
         #expect(Rules.revealShift(row: row, visibleTop: 400, visibleBottom: 900) == 0)

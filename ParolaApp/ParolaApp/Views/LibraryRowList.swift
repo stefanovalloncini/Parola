@@ -98,7 +98,7 @@ final class RowHover {
     }
 }
 
-/// A date group as the list's section: its title, which stays under the toolbar while the group scrolls, and its rows.
+/// A date group: its title and its rows.
 struct LibraryListSection: Identifiable, Equatable {
     static let pinnedID = "pinned"
 
@@ -233,6 +233,16 @@ struct LibraryRowList<Top: View>: View {
         }
     }
 
+    /// A plain row, not a pinned header: a pinned one would draw AppKit's own hairline under the header band's.
+    private func titleRow(_ title: String, of section: LibraryListSection) -> some View {
+        let index = sections.firstIndex { $0.id == section.id } ?? 0
+        let followsRows = index > 0 && (afterPinned == nil || sections[index - 1].id != LibraryListSection.pinnedID)
+        return LibraryGroupHeader(title: title, top: followsRows ? DS.Spacing.large * 2 : DS.Spacing.large, bottom: DS.Spacing.tight)
+            .listRowInsets(Self.titleInsets)
+            .listRowSeparator(.hidden)
+            .selectionDisabled()
+    }
+
     /// The "…" menu acts on the selection when its row is part of it, as the right-click menu does.
     private func menuEntries(for entry: LibraryEntry) -> [LibraryEntry] {
         LibraryRowsTarget.menuEntries(for: entry, selection: selection, in: model.libraryEntries)
@@ -272,15 +282,8 @@ struct LibraryRowList<Top: View>: View {
             let leadsWithPinned = sections.first?.id == LibraryListSection.pinnedID
             if !leadsWithPinned { afterPinnedRow }
             ForEach(sections) { section in
-                if let title = section.title {
-                    Section {
-                        rows(of: section)
-                    } header: {
-                        LibraryGroupHeader(title: title)
-                    }
-                } else {
-                    rows(of: section)
-                }
+                if let title = section.title { titleRow(title, of: section) }
+                rows(of: section)
                 if leadsWithPinned, section.id == LibraryListSection.pinnedID { afterPinnedRow }
             }
         }
@@ -405,21 +408,17 @@ struct LibraryRowList<Top: View>: View {
     }
 }
 
-/// A date group's title, on the gutter the rows' badges start on; the list pins it under the toolbar while its group scrolls.
+/// A date group's title, with its air above so it belongs to the rows under it.
 struct LibraryGroupHeader: View {
     let title: String
-    var leading = DS.Spacing.small - EntryRowMetrics.selectionBleed
-    /// The grid's cards carry no gap of their own above them, so its titles keep one.
-    var bottom: CGFloat = 0
+    var top = DS.Spacing.large
+    let bottom: CGFloat
 
-    /// 24 above, so a title belongs to the rows under it; the page colour behind it, its 8 pt lead included, lets the next title push it away.
     var body: some View {
         SectionCaption(Text(verbatim: title))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, DS.Spacing.large)
+            .padding(.top, top)
             .padding(.bottom, bottom)
-            .padding(.leading, leading)
-            .background(DS.Palette.page)
     }
 }
 

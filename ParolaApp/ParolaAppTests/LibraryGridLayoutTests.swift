@@ -212,7 +212,7 @@ struct LibraryGridLayoutTests {
         #expect(await settled(hosted) { selectedCards(hosted) == [shown[0].id] }, "type-select \"t\": \(selectedCards(hosted))")
     }
 
-    @Test("the keyboard keeps its card in view: below the title bar and the pinned date title going up, above the bottom edge going down")
+    @Test("the keyboard keeps its card in view: below the title bar going up, above the bottom edge going down")
     func keyboardKeepsTheCardInView() async throws {
         let shown = entries(60)
         let hosted = await host(shown, height: 700, groupsByDate: true, titled: true)
@@ -246,8 +246,7 @@ struct LibraryGridLayoutTests {
             #expect(await settled(hosted) { selectedCards(hosted) == [id] }, "Up \(step): \(selectedCards(hosted))")
             _ = await settled(hosted)
             let card = try #require(selectedFrame())
-            let pinned: CGFloat = step == 8 ? 0 : 40
-            #expect(card.maxY <= visible().top - pinned + 0.5, "Up \(step): \(card) under the title bar or the pinned title \(visible())")
+            #expect(card.maxY <= visible().top + 0.5, "Up \(step): \(card) under the title bar \(visible())")
         }
     }
 
