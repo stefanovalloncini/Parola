@@ -80,7 +80,10 @@ test("the header sits on the sage hero, turns paper on scroll and takes a band's
   expect(channels(await background())).toEqual(channels(paper));
 
   await page.locator("#privacy").evaluate((band) => {
-    window.scrollTo(0, band.getBoundingClientRect().top + window.scrollY + 200);
+    window.scrollTo({
+      top: band.getBoundingClientRect().top + window.scrollY + 200,
+      behavior: "instant",
+    });
   });
   await expect(header).toHaveAttribute("data-over-dark", "");
   const forest = await page

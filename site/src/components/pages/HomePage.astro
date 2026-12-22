@@ -5,12 +5,10 @@ import Base from "../../layouts/Base.astro";
 import Hero from "../home/Hero.astro";
 import ShotRows from "../home/ShotRows.astro";
 import WordByWord from "../home/WordByWord.astro";
-import AutomationSection from "../sections/AutomationSection.astro";
 import EnginesSection from "../sections/EnginesSection.astro";
 import FaqSection from "../sections/FaqSection.astro";
 import FeaturesSection from "../sections/FeaturesSection.astro";
 import FreeSection from "../sections/FreeSection.astro";
-import OpenWorkSection from "../sections/OpenWorkSection.astro";
 import PrivacySection from "../sections/PrivacySection.astro";
 
 const t = translator(Astro.currentLocale);
@@ -43,10 +41,8 @@ const app = {
   <WordByWord />
   <ShotRows />
   <FeaturesSection />
-  <PrivacySection />
   <EnginesSection />
-  <AutomationSection />
-  <OpenWorkSection />
+  <PrivacySection />
   <FaqSection />
   <FreeSection />
 </Base>

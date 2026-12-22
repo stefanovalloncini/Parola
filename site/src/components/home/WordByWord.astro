@@ -3,7 +3,7 @@ import demoEn from "../../../../ParolaApp/ParolaApp/Resources/Introduction/demo-
 import clipEn from "../../../../ParolaApp/ParolaApp/Resources/Introduction/demo-en.m4a?url";
 import demoIt from "../../../../ParolaApp/ParolaApp/Resources/Introduction/demo-it.json";
 import clipIt from "../../../../ParolaApp/ParolaApp/Resources/Introduction/demo-it.m4a?url";
-import { demoVoiceNote } from "../../data/credits";
+import { demoVoiceNote } from "../../data/voice-note";
 import { translator } from "../../i18n";
 
 const t = translator(Astro.currentLocale);
@@ -11,18 +11,14 @@ const demo = t({ en: demoEn, it: demoIt });
 const clip = t({ en: clipEn, it: clipIt });
 const copy = t({
   en: {
-    eyebrow: "Word by word",
     title: "Click a line and hear it again.",
     speaker: "Speaker 1",
-    note: "Every word keeps its time, so the one being spoken lights up as the recording plays.",
     play: "Play with sound",
     pause: "Pause",
   },
   it: {
-    eyebrow: "Parola per parola",
     title: "Fai clic su una riga e riascoltala.",
     speaker: "Persona 1",
-    note: "Ogni parola conserva il suo minutaggio, così quella pronunciata si illumina mentre la registrazione va avanti.",
     play: "Riproduci con l’audio",
     pause: "Pausa",
   },
@@ -33,7 +29,6 @@ const clock = (seconds: number) =>
 
 <section class="words-section section" id="features" aria-labelledby="word-title">
   <div class="narrow">
-    <p class="eyebrow">{copy.eyebrow}</p>
     <h2 id="word-title" class="t-section minor">
       {copy.title}
     </h2>
@@ -70,9 +65,7 @@ const clock = (seconds: number) =>
           </svg>
           <span data-label>{copy.play}</span>
         </button>
-        <p class="note">
-          {copy.note} {t(demoVoiceNote)}
-        </p>
+        <p class="note">{t(demoVoiceNote)}</p>
       </div>
       <audio preload="none" src={clip}></audio>
     </div>
@@ -87,14 +80,6 @@ const clock = (seconds: number) =>
 <style>
   .words-section {
     padding-top: clamp(64px, 8vw, 120px);
-  }
-
-  .eyebrow {
-    margin-bottom: 14px;
-    font-size: 14px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: var(--muted);
   }
 
   .who {

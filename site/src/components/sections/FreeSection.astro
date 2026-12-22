@@ -1,27 +1,21 @@
 ---
-import { included as groups } from "../../data/included";
-import { requirements } from "../../data/links";
+import { links, requirements } from "../../data/links";
 import { localeOf, translator } from "../../i18n";
 import DownloadButtons from "../DownloadButtons.astro";
 import Horizon from "../home/Horizon.astro";
-import Icon from "../Icon.astro";
-import IconTile from "../IconTile.astro";
 
 const locale = localeOf(Astro.currentLocale);
 const t = translator(locale);
-const included = t(groups);
 const copy = t({
   en: {
     title: "Free and open source.",
-    lead: "Every feature is in the download. There’s no paid tier and no account.",
-    license: `GPL-3.0 license. ${requirements.en}.`,
-    list: "What’s in the download",
+    lead: "Every feature is in the download, with nothing to pay and no account.",
+    changes: "What’s new",
   },
   it: {
     title: "Gratis e open source.",
-    lead: "Ogni funzione è inclusa nel download. Non c’è una versione a pagamento né un account.",
-    license: `Licenza GPL-3.0. ${requirements.it}.`,
-    list: "Cosa c’è nel download",
+    lead: "Ogni funzione è nel download, senza niente da pagare e senza account.",
+    changes: "Novità",
   },
 });
 ---
@@ -39,31 +33,9 @@ const copy = t({
     </h2>
     <p class="lead">{copy.lead}</p>
     <DownloadButtons />
-    <p class="license">{copy.license}</p>
-  </div>
-
-  <div class="container">
-    <h3 class="visually-hidden">{copy.list}</h3>
-    <div class="groups">
-      {included.map((group) => (
-        <div class="group">
-          <h4>
-            <IconTile glyph={group.glyph} size="32px" />
-            {group.title}
-          </h4>
-          <ul>
-            {group.items.map((item) => (
-              <li>
-                <span class="tick">
-                  <Icon name="check" size={11} />
-                </span>
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
+    <p class="license">
+      {requirements[locale]} · <a href={links.changelog}>{copy.changes}</a>
+    </p>
   </div>
   <Horizon class="line" flow />
 </section>
@@ -91,74 +63,13 @@ const copy = t({
     font-size: 14px;
   }
 
-  .groups {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 44px 32px;
-    margin-top: clamp(64px, 8vw, 96px);
-    padding-top: 48px;
-    border-top: 1px solid var(--hairline);
-  }
-
-  .group {
-    display: grid;
-    align-content: start;
-    gap: 16px;
-  }
-
-  h4 {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-family: var(--font-display);
-    font-size: 19px;
-    font-weight: 650;
-    letter-spacing: -0.015em;
-    color: var(--ink);
-  }
-
-  h4 :global(.tile) {
-    background: rgb(252 242 230 / 0.16);
-  }
-
-  ul {
-    display: grid;
-    gap: 10px;
-  }
-
-  li {
-    display: flex;
-    gap: 10px;
-    font-size: 15px;
-    color: var(--ink-body);
-  }
-
-  .tick {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    margin-top: 1px;
-    border-radius: 50%;
-    background: var(--cream);
-    color: var(--field);
+  .license a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .close :global(.line) {
     margin-top: clamp(72px, 9vw, 110px);
     height: clamp(90px, 11vw, 130px);
-  }
-
-  @media (max-width: 1000px) {
-    .groups {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 560px) {
-    .groups {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

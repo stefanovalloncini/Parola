@@ -128,7 +128,7 @@ test.describe("light scheme", () => {
       await page.goto(path);
       return (await sourcesOf(page.locator(`${selector} picture`).first())).light;
     };
-    for (const selector of ["[data-hero]", "#library", "#summary", "#export"]) {
+    for (const selector of ["[data-hero]", "#library", "#summary"]) {
       const english = await lightOf("/", selector);
       const italian = await lightOf("/it/", selector);
       expect(
@@ -144,7 +144,7 @@ test.describe("light scheme", () => {
       const alts = await page
         .locator("[data-hero] picture img, article.row picture img")
         .evaluateAll((images) => images.map((img) => img.getAttribute("alt") ?? ""));
-      expect(alts.length, path).toBe(4);
+      expect(alts.length, path).toBe(3);
       expect(
         alts.filter((alt) => alt.length < 20),
         path,

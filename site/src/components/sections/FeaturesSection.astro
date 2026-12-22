@@ -2,7 +2,7 @@
 import CaptionsScene from "../cards/CaptionsScene.astro";
 import DictationScene from "../cards/DictationScene.astro";
 import FeatureCard from "../cards/FeatureCard.astro";
-import LinkScene from "../cards/LinkScene.astro";
+import McpScene from "../cards/McpScene.astro";
 import MeetingScene from "../cards/MeetingScene.astro";
 import { translator } from "../../i18n";
 
@@ -10,41 +10,41 @@ const t = translator(Astro.currentLocale);
 
 const cards = t({
   en: {
-    label: "Recording, dictation and captions",
+    label: "Recording, dictation, captions and automation",
     meetings: {
       title: "Meetings",
-      text: "When a call starts in Zoom, Teams, Slack or your browser, Parola offers to record it. The recording stays on your Mac.",
+      text: "When a call starts in Zoom, Teams, FaceTime or your browser, Parola offers to record it. Notes you type meanwhile keep their time.",
     },
     dictation: {
       title: "Dictation",
-      text: "Turn it on once, then hold the right ⌘ key and talk. When you let go, the text appears in whatever app you were typing in.",
+      text: "Turn it on once, then hold the right ⌘ key and talk. The text appears where you were typing. To edit by voice, select text, hold Shift as well and say what to change.",
     },
     captions: {
       title: "Live captions",
-      text: "Subtitles for your mic, system audio or any app, in a panel that stays on top. It can translate them live into other languages.",
+      text: "Subtitles for your mic, system audio or any app, in a panel that stays on top. Parola can translate them live.",
     },
-    links: {
-      title: "Links",
-      text: "Paste a link from YouTube, Vimeo or SoundCloud. Parola fetches the audio and writes it down.",
+    automation: {
+      title: "Claude, Terminal, Shortcuts",
+      text: "Over MCP, Claude can transcribe files and answer questions from your library. There’s a parola command and a set of Shortcuts actions too.",
     },
   },
   it: {
-    label: "Registrazione, dettatura e sottotitoli",
+    label: "Registrazione, dettatura, sottotitoli e automazioni",
     meetings: {
       title: "Riunioni",
-      text: "Quando inizia una chiamata su Zoom, Teams, Slack o nel browser, Parola propone di registrarla. La registrazione resta sul tuo Mac.",
+      text: "Quando inizia una chiamata su Zoom, Teams, FaceTime o nel browser, Parola propone di registrarla. Le note che scrivi intanto conservano il minutaggio.",
     },
     dictation: {
       title: "Dettatura",
-      text: "Attivala una volta, poi tieni premuto il tasto ⌘ destro e parla. Quando lo rilasci, il testo compare nell’app in cui stavi scrivendo.",
+      text: "Attivala una volta, poi tieni premuto il tasto ⌘ destro e parla. Il testo compare dove stavi scrivendo. Per modificare a voce, seleziona il testo, tieni premuto anche Maiuscole e di’ cosa cambiare.",
     },
     captions: {
       title: "Sottotitoli in tempo reale",
-      text: "Sottotitoli per il microfono, l’audio di sistema o una singola app, in un pannello sempre in primo piano. Può anche tradurli dal vivo in altre lingue.",
+      text: "Sottotitoli per il microfono, l’audio di sistema o una singola app, in un pannello sempre in primo piano. Parola può tradurli dal vivo.",
     },
-    links: {
-      title: "Link",
-      text: "Incolla un link da YouTube, Vimeo o SoundCloud. Parola scarica l’audio e lo trascrive.",
+    automation: {
+      title: "Claude, Terminale, Comandi Rapidi",
+      text: "Tramite MCP, Claude può trascrivere file e rispondere a domande sulla tua libreria. Ci sono anche il comando parola e le azioni per Comandi Rapidi.",
     },
   },
 });
@@ -65,8 +65,8 @@ const cards = t({
       <FeatureCard title={cards.captions.title} text={cards.captions.text}>
         <CaptionsScene />
       </FeatureCard>
-      <FeatureCard title={cards.links.title} text={cards.links.text}>
-        <LinkScene />
+      <FeatureCard title={cards.automation.title} text={cards.automation.text}>
+        <McpScene />
       </FeatureCard>
     </div>
   </div>

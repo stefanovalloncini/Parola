@@ -209,7 +209,7 @@ for (const path of ["/", "/it/"]) {
         }
       }
     }
-    expect(measured.size).toBeGreaterThan(200);
+    expect(measured.size).toBeGreaterThan(100);
     expect(failures).toEqual([]);
   });
 }

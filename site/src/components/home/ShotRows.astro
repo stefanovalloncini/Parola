@@ -19,13 +19,6 @@ const label = t({ en: "Works with", it: "Funziona con" });
         <div class="text">
           <h2 class="t-title">{row.title}</h2>
           <p class="lead">{row.text}</p>
-          {row.formats && (
-            <ul class="formats">
-              {row.formats.map((format) => (
-                <li>{format}</li>
-              ))}
-            </ul>
-          )}
           {row.marks && (
             <div class="marks">
               <p class="visually-hidden">{label}</p>
@@ -39,11 +32,13 @@ const label = t({ en: "Works with", it: "Funziona con" });
               </ul>
             </div>
           )}
-          <ul class="facts">
-            {row.facts.map((fact) => (
-              <li>{fact}</li>
-            ))}
-          </ul>
+          {row.facts && (
+            <ul class="facts">
+              {row.facts.map((fact) => (
+                <li>{fact}</li>
+              ))}
+            </ul>
+          )}
         </div>
         <figure>
           <ThemedPicture
@@ -111,8 +106,7 @@ const label = t({ en: "Works with", it: "Funziona con" });
     transform: translateY(2px);
   }
 
-  .marks ul,
-  .formats {
+  .marks ul {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -129,16 +123,6 @@ const label = t({ en: "Works with", it: "Funziona con" });
     color: var(--ink);
     font-size: 14px;
     font-weight: 550;
-  }
-
-  .formats li {
-    padding: 5px 11px;
-    border-radius: 8px;
-    background: var(--panel);
-    color: var(--ink);
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 500;
   }
 
   figure {

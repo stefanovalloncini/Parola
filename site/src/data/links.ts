@@ -6,6 +6,7 @@ export const links = {
   repository,
   releases: `${repository}/releases`,
   download: `${repository}/releases/latest`,
+  changelog: `${repository}/blob/main/CHANGELOG.md`,
   license: `${repository}/blob/main/LICENSE`,
   mcpDocs: `${repository}/blob/main/docs/mcp.md`,
   deploymentDocs: `${repository}/blob/main/docs/deployment.md`,
