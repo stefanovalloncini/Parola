@@ -139,7 +139,7 @@ struct LiveCaptionsSheet: View {
         }
         await model.dictation.endAndWait()
         let allowed = await AVAudioApplication.requestRecordPermission()
-        guard !Task.isCancelled, !model.coordinator.hasTake else { return }
+        guard !Task.isCancelled, session == nil, !model.coordinator.hasTake else { return }
         guard allowed else {
             state.error = "Microphone access is off. Turn it on in Settings to use live captions."
             state.isActive = false
