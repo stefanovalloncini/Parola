@@ -87,7 +87,7 @@ public actor SummaryService {
         _ transcript: Transcript,
         options: SummaryOptions,
         instructions: String,
-        respond: (String) async throws -> Summary
+        respond: @Sendable (String) async throws -> Summary
     ) async throws -> Summary {
         var summary = try await summariseInWindows(transcript, options: options, instructions: instructions, respond: respond)
         // A model can write action items it was told to leave out, so the option decides on every path.
@@ -102,33 +102,89 @@ public actor SummaryService {
         _ transcript: Transcript,
         options: SummaryOptions,
         instructions: String,
-        respond: (String) async throws -> Summary
+        respond: @Sendable (String) async throws -> Summary
     ) async throws -> Summary {
         let windows = await SummaryService.windows(for: transcript, budget: budget, instructions: instructions, options: options)
-        guard windows.count > 1 else {
-            return try await respond(SummaryService.buildPrompt(for: transcript, options: options))
-        }
+        let pieces = windows.count > 1 ? windows.map(\.transcript) : [transcript]
         let parts = TranscriptWindows.parts(of: windows, in: transcript)
         var summaries: [Summary] = []
-        for (window, part) in zip(windows, parts) {
-            summaries.append(try await respond(SummaryService.buildPrompt(for: window.transcript, options: options, part: part)))
+        var leftOut: [Range<Double>] = []
+        var refusal: (any Error)?
+        for (index, piece) in pieces.enumerated() {
+            let part = pieces.count > 1 ? parts[index] : nil
+            do {
+                summaries.append(try await SummaryService.asking(respond, SummaryService.buildPrompt(for: piece, options: options, part: part)))
+            } catch where SummaryService.isRefusal(error) {
+                refusal = error
+                // Half of a refused part usually holds nothing the model minds.
+                for half in SummaryService.halves(of: piece) {
+                    do {
+                        summaries.append(try await SummaryService.asking(respond, SummaryService.buildPrompt(for: half, options: options, part: part)))
+                    } catch where SummaryService.isRefusal(error) {
+                        if let start = half.segments.first?.start, let end = half.segments.map(\.end).max(), end > start {
+                            leftOut.append(start..<end)
+                        }
+                    }
+                }
+            }
         }
-        let reduced = try await reduce(summaries.map(\.text), instructions: instructions, respond: respond)
+        if let refusal, summaries.isEmpty { throw refusal }
+        if summaries.count == 1 {
+            summaries[0].leftOut = leftOut
+            return summaries[0]
+        }
+        let reduced: Summary
+        do {
+            reduced = try await reduce(summaries.map(\.text), instructions: instructions) { try await SummaryService.asking(respond, $0) }
+        } catch where SummaryService.isRefusal(error) {
+            reduced = Summary(text: summaries.map(\.text).joined(separator: "\n\n"))
+        }
         return Summary(
             text: reduced.text,
             chapters: SummaryService.thinChapters(
                 SummaryService.mergeChapters(summaries.flatMap(\.chapters)),
                 end: transcript.segments.map(\.end).max() ?? 0
             ),
-            actionItems: SummaryService.mergeActionItems(summaries.flatMap(\.actionItems) + reduced.actionItems)
+            actionItems: SummaryService.mergeActionItems(summaries.flatMap(\.actionItems) + reduced.actionItems),
+            leftOut: leftOut
         )
+    }
+
+    /// Apple's model can refuse a part and answer the same one a moment later, so a refusal counts once it is given this often.
+    static let refusalsTaken = 2
+
+    private static func asking(_ respond: @Sendable (String) async throws -> Summary, _ prompt: String) async throws -> Summary {
+        for attempt in 1..<refusalsTaken {
+            do {
+                return try await respond(prompt)
+            } catch where isRefusal(error) {
+                try Task.checkCancellation()
+                ParolaLog.notice(.ai, "a part of the summary was refused, asking again", [.count: .int(attempt)])
+            }
+        }
+        return try await respond(prompt)
+    }
+
+    static func isRefusal(_ error: any Error) -> Bool {
+        if case FailureReason.modelError(let underlying) = error { return LanguageModelFactory.isDeclined(underlying) }
+        return LanguageModelFactory.isDeclined(error)
+    }
+
+    private static func halves(of transcript: Transcript) -> [Transcript] {
+        guard transcript.segments.count > 1 else { return [transcript] }
+        let middle = transcript.segments.count / 2
+        return [Array(transcript.segments[..<middle]), Array(transcript.segments[middle...])].map { segments in
+            var half = transcript
+            half.segments = segments
+            return half
+        }
     }
 
     /// One reduce call when the parts fit together, otherwise each half is reduced first.
     private func reduce(
         _ texts: [String],
         instructions: String,
-        respond: (String) async throws -> Summary
+        respond: @Sendable (String) async throws -> Summary
     ) async throws -> Summary {
         let prompt = SummaryService.buildReducePrompt(texts)
         let limit = await TranscriptWindows.inputLimit(budget: budget, instructions: instructions, answer: .brief)
@@ -166,6 +222,13 @@ public actor SummaryService {
             do {
                 let response = try await session.respond(to: prompt, generating: GenerableSummary.self)
                 return response.content.toSummary()
+            } catch where LanguageModelFactory.isDeclined(error) {
+                ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
+                // It minds filling in a form more than writing: the same part asked for as plain text is often answered.
+                let plain = try? await LanguageModelSession(instructions: SummaryService.textInstructions(for: options)).respond(to: prompt).content
+                try Task.checkCancellation()
+                guard let plain, !CardMetadata.looksLikeRefusal(plain) else { throw FailureReason.modelError(error) }
+                return SummaryService.parse(plain)
             } catch {
                 ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
                 throw FailureReason.modelError(error)

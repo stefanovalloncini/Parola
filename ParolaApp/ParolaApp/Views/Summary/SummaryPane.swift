@@ -25,6 +25,14 @@ struct SummaryPane: View {
                             .padding(.bottom, DS.Spacing.regular)
                     }
                     SummaryBody(summary: summary)
+                    if !summary.leftOut.isEmpty {
+                        Label(SummaryLeftOut.text(summary.leftOut), systemImage: "text.badge.minus")
+                            .font(DS.Font.secondary)
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, DS.Spacing.large)
+                            .axLeaf("Summary.Label.LeftOut")
+                    }
                 }
                 .readingColumnFrame(textStep)
                 .padding(.bottom, DS.Spacing.large)
@@ -73,5 +81,12 @@ struct SummaryPane: View {
                 onStop: { model.stopAIRun(.summary) }
             )
         }
+    }
+}
+
+enum SummaryLeftOut {
+    static func text(_ stretches: [Range<Double>], bundle: Bundle = .main) -> String {
+        let spans = stretches.map { "\(Timecode.format($0.lowerBound))–\(Timecode.format($0.upperBound))" }.formatted(.list(type: .and))
+        return String(localized: "Left out, because the model declined to read it: \(spans).", bundle: bundle)
     }
 }

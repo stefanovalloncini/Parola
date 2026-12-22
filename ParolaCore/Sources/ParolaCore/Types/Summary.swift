@@ -41,6 +41,8 @@ public struct Summary: Codable, Hashable, Sendable {
     /// What wrote this summary, for the line under the heading. Summaries saved before Parola could
     /// pick a model read as the on-device one.
     public var provider: String
+    /// The stretches of the recording, in seconds, the model would not read, so the text says nothing about them.
+    public var leftOut: [Range<Double>]
 
     public static let onDeviceProvider = "Apple Intelligence"
 
@@ -48,16 +50,18 @@ public struct Summary: Codable, Hashable, Sendable {
         text: String,
         chapters: [Chapter] = [],
         actionItems: [String] = [],
-        provider: String = Summary.onDeviceProvider
+        provider: String = Summary.onDeviceProvider,
+        leftOut: [Range<Double>] = []
     ) {
         self.text = text
         self.chapters = chapters
         self.actionItems = actionItems
         self.provider = provider
+        self.leftOut = leftOut
     }
 
     private enum CodingKeys: String, CodingKey {
-        case text, chapters, actionItems, provider
+        case text, chapters, actionItems, provider, leftOut
     }
 
     public init(from decoder: Decoder) throws {
@@ -66,6 +70,7 @@ public struct Summary: Codable, Hashable, Sendable {
         chapters = try c.decode([Chapter].self, forKey: .chapters)
         actionItems = try c.decodeIfPresent([String].self, forKey: .actionItems) ?? []
         provider = try c.decodeIfPresent(String.self, forKey: .provider) ?? Summary.onDeviceProvider
+        leftOut = try c.decodeIfPresent([Range<Double>].self, forKey: .leftOut) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -74,5 +79,6 @@ public struct Summary: Codable, Hashable, Sendable {
         try c.encode(chapters, forKey: .chapters)
         try c.encode(actionItems, forKey: .actionItems)
         try c.encode(provider, forKey: .provider)
+        if !leftOut.isEmpty { try c.encode(leftOut, forKey: .leftOut) }
     }
 }

@@ -86791,6 +86791,35 @@
         }
       }
     },
+    "Left out, because the model declined to read it: %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausgelassen, weil das Modell diesen Teil nicht lesen wollte: %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitido porque el modelo se negó a leer esta parte: %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laissé de côté, car le modèle a refusé de lire cette partie : %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escluso perché il modello ha rifiutato di leggere questa parte: %@."
+          }
+        }
+      }
+    },
     "The model didn't return a summary.": {
       "extractionState": "manual",
       "localizations": {

@@ -1,4 +1,5 @@
 import Foundation
+import enum FoundationModels.LanguageModelError
 import Testing
 @testable import ParolaCore
 
@@ -138,6 +139,58 @@ struct SummaryWindowingTests {
         #expect(prompted.count == 4)
         #expect(prompted.flatMap(\.transcript.segments) == transcript.segments)
         #expect(prompted.map(\.text) == prompted.map { SummaryService.buildPrompt(for: $0.transcript, part: .widest) })
+    }
+
+    /// Refuses the prompts `refuses` picks, as many times as it says, and answers the rest.
+    private actor FussyModel: LanguageModel {
+        private(set) var prompts: [String] = []
+        let refuses: @Sendable (_ prompt: String, _ asked: Int) -> Bool
+
+        init(refuses: @escaping @Sendable (String, Int) -> Bool) {
+            self.refuses = refuses
+        }
+
+        func respond(history: [ChatTurn]) async throws -> String {
+            let prompt = history.last?.text ?? ""
+            prompts.append(prompt)
+            if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *), refuses(prompt, prompts.count { $0 == prompt }) {
+                throw LanguageModelError.refusal(.init(explanation: "", debugDescription: ""))
+            }
+            return "SUMMARY:\nPart \(prompts.count).\n\nCHAPTERS:\n00:00 Start"
+        }
+    }
+
+    @Test("a part refused once is asked for again, and the summary leaves nothing out")
+    func refusalIsAskedAgain() async throws {
+        guard #available(macOS 27.0, iOS 27.0, visionOS 27.0, *) else { return }
+        let model = FussyModel { prompt, asked in prompt.contains("marker1 ") && asked == 1 }
+        let summary = try await SummaryService(budget: budget(promptTokens: 200)).summarise(longTranscript(), model: model)
+        #expect(summary.leftOut.isEmpty)
+        #expect(await model.prompts.count == 6, "four parts, one of them twice, and the joining")
+    }
+
+    @Test("a part refused every time is left out, and the summary says which stretch")
+    func refusedPartIsLeftOut() async throws {
+        guard #available(macOS 27.0, iOS 27.0, visionOS 27.0, *) else { return }
+        let model = FussyModel { prompt, _ in prompt.contains("marker1 ") }
+        let transcript = longTranscript()
+        let summary = try await SummaryService(budget: budget(promptTokens: 200)).summarise(transcript, model: model)
+        let refused = transcript.segments[1]
+        #expect(summary.leftOut == [refused.start..<refused.end])
+        #expect(!summary.text.isEmpty)
+        let reread = try JSONDecoder().decode(Summary.self, from: JSONEncoder().encode(summary))
+        #expect(reread.leftOut == summary.leftOut)
+    }
+
+    @Test("parts that can't be joined stand one after the other, and a transcript refused whole still fails")
+    func refusedJoiningAndRefusedWhole() async throws {
+        guard #available(macOS 27.0, iOS 27.0, visionOS 27.0, *) else { return }
+        let joining = FussyModel { prompt, _ in prompt.hasPrefix("These are summaries") }
+        let summary = try await SummaryService(budget: budget(promptTokens: 200)).summarise(longTranscript(), model: joining)
+        #expect(summary.text.components(separatedBy: "\n\n").count == 4)
+        await #expect(throws: SummaryService.FailureReason.self) {
+            _ = try await SummaryService(budget: budget(promptTokens: 200)).summarise(longTranscript(), model: FussyModel { _, _ in true })
+        }
     }
 
     @Test("a failed window propagates and no reduce call happens")
