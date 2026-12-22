@@ -20592,19 +20592,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todos los turnos"
+            "value": "Todas las intervenciones"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tous les tours"
+            "value": "Toutes les interventions"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tutti i turni"
+            "value": "Tutti gli interventi"
           }
         }
       }
@@ -20621,19 +20621,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia todos los turnos de este hablante o solo este"
+            "value": "Cambia todas las intervenciones de este hablante o solo esta"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modifie tous les tours de cet intervenant, ou seulement celui-ci"
+            "value": "Modifie toutes les interventions de cette personne, ou seulement celle-ci"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia tutti i turni di questo speaker o solo questo"
+            "value": "Cambia tutti gli interventi di questo speaker o solo questo"
           }
         }
       }
@@ -56389,19 +56389,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una etiqueta se renombra en todos sus turnos"
+            "value": "Una etiqueta se renombra en todas sus intervenciones"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une étiquette est renommée dans tous ses tours"
+            "value": "Une étiquette est renommée dans toutes ses interventions"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un'etichetta si rinomina in tutti i suoi turni"
+            "value": "Un'etichetta si rinomina in tutti i suoi interventi"
           }
         }
       }
@@ -70321,25 +70321,25 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nur dieser Beitrag"
+            "value": "Nur dieser"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo este turno"
+            "value": "Solo esta"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce tour seulement"
+            "value": "Seulement celle-ci"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo questo turno"
+            "value": "Solo questo"
           }
         }
       }
@@ -70356,19 +70356,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turnos que cambian"
+            "value": "Intervenciones que cambian"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tours à modifier"
+            "value": "Interventions à modifier"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turni da cambiare"
+            "value": "Interventi da cambiare"
           }
         }
       }
