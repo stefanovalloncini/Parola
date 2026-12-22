@@ -459,8 +459,10 @@ struct TranscriptDetailView: View {
             return
         }
         speakers = transcript.uniqueSpeakers
+        let speaker = Self.speakerFilter(selectedSpeaker, among: speakers)
+        if speaker != selectedSpeaker { selectedSpeaker = speaker }
         transcriptIsEmpty = !transcript.segments.contains { !Self.displayText($0.text).isEmpty }
-        filtered = Self.visibleSegments(transcript.segments, speaker: selectedSpeaker)
+        filtered = Self.visibleSegments(transcript.segments, speaker: speaker)
         find.segmentsChanged(filtered, resetsPosition: resetsPosition)
     }
 
@@ -473,6 +475,11 @@ struct TranscriptDetailView: View {
     }
 
     static func showsSpeakerLabels(speakerCount: Int) -> Bool { speakerCount >= 2 }
+
+    /// The filter goes with its speaker, and with the chips that would clear it.
+    static func speakerFilter(_ speaker: String?, among speakers: [String]) -> String? {
+        showsSpeakerLabels(speakerCount: speakers.count) ? speaker.flatMap { speakers.contains($0) ? $0 : nil } : nil
+    }
 
     static func displayText(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
