@@ -68,6 +68,7 @@
 - Trying an English-only model no longer changes the language to English for good.
 - Turning a large iPhone to landscape or widening the iPad window keeps the open transcript, its sheets and its playback. Going back to a narrow window keeps the playback.
 - The share sheet takes a recording with a dot in its name, such as a date, and leaves nothing behind when a share fails. A file shared before the introduction is transcribed when it ends.
+- Music from another app keeps playing while you dictate with the Parola keyboard. The first dictation used to stop it.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
