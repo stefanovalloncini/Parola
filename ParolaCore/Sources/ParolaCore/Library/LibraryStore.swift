@@ -46,6 +46,7 @@ public actor LibraryStore {
         mutating func patch(_ entry: LibraryEntry) {
             guard let index = slots.firstIndex(where: { $0.id == entry.id }) else { return }
             var document = slots[index].value.document
+            document.manifest = entry.manifest
             if let measured = entry.manifest.durationSeconds, measured > 0 {
                 document.transcript.durationSeconds = measured
             }

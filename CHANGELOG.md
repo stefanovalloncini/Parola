@@ -164,6 +164,7 @@
 - `parola_select_model` refuses a name that isn't a model, instead of passing it on to Parola.
 - `parola_open_app` opens only Parola. It opened any app whose bundle id it was given.
 - The last fraction of a second of a long 16 kHz mono file is transcribed too. The app could leave it out.
+- A transcript opened in its own window shows the favorites, line notes and speaker names you just changed. It could show them as they were before.
 
 ## 1.0.0 — 2026-12-05
 

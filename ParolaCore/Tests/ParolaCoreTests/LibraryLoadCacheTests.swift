@@ -138,6 +138,7 @@ struct LibraryLoadCacheTests {
         let loaded = try await store.load(entry.id)
         #expect(loaded.entry.title == "Standup")
         #expect(firstText(loaded) == "original")
+        #expect(loaded.document.manifest == loaded.entry.manifest)
     }
 
     /// Parks decodes that have read the bundle but not yet answered, so a mutation can be made to
