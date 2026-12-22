@@ -46,9 +46,11 @@ struct TranscribeRequest: Sendable {
     let translateTo: String?
     /// A library folder path the saved entry is filed in; only read when `save` is set.
     let folder: String?
+    private let allowed: AllowedFolders?
 
-    init(args: [String: Any]) throws {
-        tracks = try Self.tracks(args["tracks"])
+    init(args: [String: Any], allowed: AllowedFolders? = nil) throws {
+        self.allowed = allowed
+        tracks = try Self.tracks(args["tracks"], in: allowed)
         if tracks != nil, Self.text(args["path"]) != nil {
             throw MCPToolError("Pass either path or tracks, not both.")
         }
@@ -60,16 +62,16 @@ struct TranscribeRequest: Sendable {
             let known = TranscribeFormat.allCases.map(\.rawValue).joined(separator: ", ")
             throw MCPToolError("Unknown format \"\(name)\". Use one of: \(known).")
         }
-        sourceURL = URL(fileURLWithPath: path)
+        sourceURL = try Self.sourceURL(path, in: allowed)
         self.format = format
         options = TranscriptionOptions(
-            model: Self.text(args["model"]),
+            model: try Self.model(args["model"], in: allowed),
             language: Self.text(args["language"]),
             task: args["translate"] as? Bool == true ? .translate : .transcribe,
             initialPrompt: Self.text(args["initial_prompt"])
         )
         overwrite = args["overwrite"] as? Bool ?? false
-        outputURL = try Self.outputURL(args["output_path"], overwrite: overwrite)
+        outputURL = try Self.outputURL(args["output_path"], overwrite: overwrite, in: allowed)
         save = args["save"] as? Bool ?? false
         skipDuplicates = args["skip_duplicates"] as? Bool ?? false
         translateTo = InstalledPairTranslator.target(Self.text(args["translate_to"]))
@@ -83,14 +85,14 @@ struct TranscribeRequest: Sendable {
     }
 
     /// Each `{path, speaker}` object of the `tracks` argument; a missing speaker is the file's name without its extension.
-    private static func tracks(_ value: Any?) throws -> [ConversationTrack]? {
+    private static func tracks(_ value: Any?, in allowed: AllowedFolders?) throws -> [ConversationTrack]? {
         guard let value else { return nil }
         guard let items = value as? [[String: Any]] else {
             throw MCPToolError("tracks must be a list of objects, each with a path and an optional speaker.")
         }
         let tracks = try items.map { item in
             guard let path = text(item["path"]) else { throw MCPToolError("Every track needs a path.") }
-            let url = URL(fileURLWithPath: path)
+            let url = try sourceURL(path, in: allowed)
             guard let speaker = item["speaker"], !(speaker is NSNull) else { return ConversationTrack(url: url) }
             guard let name = text(speaker) else {
                 throw MCPToolError("A track's speaker can't be empty: leave it out to use the file's name.")
@@ -105,17 +107,19 @@ struct TranscribeRequest: Sendable {
     /// returns that file. Nil when the call carried no `output_path`.
     func writeOutput(_ rendered: String) throws -> URL? {
         guard let outputURL else { return nil }
+        // Checked again: a folder on the way can have become a link during the run.
+        let target = try allowed.map { URL(fileURLWithPath: try $0.resolve(outputURL.path)) } ?? outputURL
         try FileManager.default.createDirectory(
-            at: outputURL.deletingLastPathComponent(),
+            at: target.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
         let data = Data(rendered.utf8)
         if overwrite {
-            try data.write(to: outputURL, options: .atomic)
+            try data.write(to: target, options: .atomic)
         } else {
-            try Self.create(outputURL, holding: data)
+            try Self.create(target, holding: data)
         }
-        return outputURL
+        return target
     }
 
     /// Fails when anything is at `url` by now, a link included, and leaves it alone.
@@ -137,14 +141,25 @@ struct TranscribeRequest: Sendable {
         }
     }
 
-    private static func outputURL(_ value: Any?, overwrite: Bool) throws -> URL? {
+    static func sourceURL(_ path: String, in allowed: AllowedFolders?) throws -> URL {
+        URL(fileURLWithPath: try allowed?.resolveFile(path) ?? path)
+    }
+
+    /// A model id names a folder in the model store, so one with a slash could name a folder anywhere.
+    static func model(_ value: Any?, in allowed: AllowedFolders?) throws -> String? {
+        let model = text(value)
+        guard let model, allowed != nil, model.utf8.contains(UInt8(ascii: "/")) else { return model }
+        throw MCPToolError("\"\(model)\" is not a model id. See parola_list_models.")
+    }
+
+    private static func outputURL(_ value: Any?, overwrite: Bool, in allowed: AllowedFolders?) throws -> URL? {
         guard let path = text(value) else { return nil }
         // Resolving a relative path against the server's working directory would drop the file
         // somewhere neither the client nor the user can predict.
         guard path.hasPrefix("/") else {
             throw MCPToolError("output_path must be an absolute path, got \"\(path)\".")
         }
-        let url = URL(fileURLWithPath: path)
+        let url = URL(fileURLWithPath: try allowed?.resolve(path) ?? path)
         try requireWritable(url, overwrite: overwrite)
         return url
     }

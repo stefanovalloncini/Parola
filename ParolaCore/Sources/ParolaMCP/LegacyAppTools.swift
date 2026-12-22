@@ -53,10 +53,10 @@ enum LegacyAppTools {
         "parola_app_close_settings": "closeSettings",
     ]
 
-    static func invoke(_ name: String, args: [String: Any], bridge: any BridgeProtocol) async throws -> MCPToolCallResult? {
+    static func invoke(_ name: String, args: [String: Any], bridge: any BridgeProtocol, allowed: AllowedFolders?) async throws -> MCPToolCallResult? {
         guard let command = commands[name] else { return nil }
         if let typed = TypedToolRegistry.byCommand[command] {
-            return try await typed.invoke(args: args, bridge: bridge)
+            return try await typed.invoke(args: args, bridge: bridge, allowed: allowed)
         }
         let argsData = (try? JSONSerialization.data(withJSONObject: args)) ?? Data("{}".utf8)
         return MCPToolCallResult(text: try await bridge.call(command, argsJSON: argsData))

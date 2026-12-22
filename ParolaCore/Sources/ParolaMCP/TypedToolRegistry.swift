@@ -11,10 +11,25 @@ public struct TypedTool: Sendable {
             case stringArray
             case any
         }
+        /// What a path argument names, which decides how `--allow` checks it.
+        public enum PathRole: Sendable {
+            case file
+            case folder
+        }
         public let name: String
         public let kind: Kind
         public let description: String?
+        public var path: PathRole?
 
+        public static func file(_ name: String, description: String? = nil) -> Self {
+            .init(name: name, kind: .string(), description: description, path: .file)
+        }
+        public static func files(_ name: String, description: String? = nil) -> Self {
+            .init(name: name, kind: .stringArray, description: description, path: .file)
+        }
+        public static func folder(_ name: String, description: String? = nil) -> Self {
+            .init(name: name, kind: .string(), description: description, path: .folder)
+        }
         public static func string(_ name: String, enum vals: [String]? = nil, description: String? = nil) -> Self {
             .init(name: name, kind: .string(enum: vals), description: description)
         }
@@ -91,15 +106,33 @@ public struct TypedTool: Sendable {
 
     public var argKeys: [String] { properties.map(\.name) }
 
-    public func invoke(args: [String: Any], bridge: any BridgeProtocol) async throws -> MCPToolCallResult {
+    public func invoke(
+        args: [String: Any], bridge: any BridgeProtocol, allowed: AllowedFolders? = nil
+    ) async throws -> MCPToolCallResult {
         let keys = Set(argKeys)
         var filtered = args.filter { keys.contains($0.key) }
+        if let allowed { try confine(&filtered, to: allowed) }
         if let defaultTimeoutMs, filtered["timeoutMs"] == nil {
             filtered["timeoutMs"] = defaultTimeoutMs
         }
         let argsData = (try? JSONSerialization.data(withJSONObject: filtered)) ?? Data("{}".utf8)
         let text = try await bridge.call(bridgeCmd, argsJSON: argsData)
         return MCPToolCallResult(text: text)
+    }
+
+    /// Puts the checked path in place of the one given, so the app opens what was checked.
+    private func confine(_ args: inout [String: Any], to allowed: AllowedFolders) throws {
+        for property in properties {
+            guard let role = property.path, let value = args[property.name], !(value is NSNull) else { continue }
+            let check = role == .file ? allowed.resolveFile : allowed.resolve
+            if let path = value as? String {
+                args[property.name] = try check(path)
+            } else if let paths = value as? [String] {
+                args[property.name] = try paths.map(check)
+            } else {
+                throw MCPToolError("\(property.name) must be text.")
+            }
+        }
     }
 }
 
@@ -108,7 +141,7 @@ public enum TypedToolRegistry {
         .string("language", description: "Language code for these files (e.g. 'en'), or 'auto'."),
         .string("model", description: "Id of a model installed on this Mac, for these files."),
         .stringArray("exportFormats", description: "Export format ids (txt, srt, vtt, json, md, ...) written for these files in place of the queue's selection; empty writes none."),
-        .string("exportDir", description: "Absolute folder path these files' exports go to, in place of beside each file."),
+        .folder("exportDir", description: "Absolute folder path these files' exports go to, in place of beside each file."),
     ]
 
     /// The full top-20 list, in the order they appear in the v7-C spec.
@@ -125,7 +158,7 @@ public enum TypedToolRegistry {
             bridgeCmd: "transcribeFile",
             description: "Transcribe a local audio or video file with the currently selected model. Mirrors dropping the file onto the app.",
             properties: [
-                .string("path", description: "Absolute path to the audio or video file."),
+                .file("path", description: "Absolute path to the audio or video file."),
                 .bool("translate", description: "Translate to English when supported by the model."),
             ],
             required: ["path"]
@@ -150,14 +183,14 @@ public enum TypedToolRegistry {
             name: "parola_start_batch",
             bridgeCmd: "startBatch",
             description: "Submit multiple files for batch transcription. Opens the app's Queue, unless a take is recording or its Stage is showing. language, model, exportFormats and exportDir apply to these files only and leave the app's settings alone; files queued with any of them run on this Mac.",
-            properties: [.stringArray("paths", description: "Absolute file paths to enqueue.")] + batchChoices,
+            properties: [.files("paths", description: "Absolute file paths to enqueue.")] + batchChoices,
             required: ["paths"]
         ),
         TypedTool(
             name: "parola_add_batch_files",
             bridgeCmd: "addBatchFiles",
             description: "Append files to the current batch queue without resetting it. Takes the same per-file choices as parola_start_batch.",
-            properties: [.stringArray("paths", description: "Absolute file paths to enqueue.")] + batchChoices,
+            properties: [.files("paths", description: "Absolute file paths to enqueue.")] + batchChoices,
             required: ["paths"]
         ),
         TypedTool(

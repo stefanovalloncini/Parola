@@ -14,12 +14,14 @@ public actor MCPServer {
     private let peopleURL: URL?
     private let bridge: any BridgeProtocol
     private let features: FeatureSet
+    private let allowed: AllowedFolders?
     private let questionModel: @Sendable (String) async throws -> any LanguageModel
     private(set) var shouldExit: Bool = false
 
     /// `libraryStore` carries no default on purpose: the only store a missing argument could pick
     /// is the user's real library, and a test that inherited it would rewrite their manifests.
     /// `peopleURL` is the people directory a `person:` search token reads; with none, that token matches nobody.
+    /// `allowed` keeps every file argument inside its folders; with none, any path goes.
     /// `questionModel` answers library questions, built for the instructions it is handed; the on-device model by default.
     public init(
         session: TranscriptionSession = TranscriptionSession(),
@@ -28,6 +30,7 @@ public actor MCPServer {
         peopleURL: URL? = nil,
         bridge: any BridgeProtocol = BridgeClient(),
         features: FeatureSet = .resolveFromAppDomain(),
+        allowed: AllowedFolders? = nil,
         questionModel: @escaping @Sendable (String) async throws -> any LanguageModel = { try await LanguageModelFactory.makeOnDevice(instructions: $0) }
     ) {
         self.session = session
@@ -37,6 +40,7 @@ public actor MCPServer {
         self.peopleURL = peopleURL
         self.bridge = bridge
         self.features = features
+        self.allowed = allowed
         self.questionModel = questionModel
     }
 
@@ -78,6 +82,7 @@ public actor MCPServer {
             capabilities: .init(tools: .init(listChanged: false)),
             serverInfo: .init(name: "parola", version: Parola.version),
             instructions: "Engine tools (transcribe, list_models, summarize) run standalone. The other tools drive a running Parola.app over a local bridge: if they report the bridge is unreachable, call parola_open_app first. The full bridge command catalog is available via parola_app_dispatch with command '_handshake'. App tools that record audio or open or save a file ask the user in Parola first, once per launch; a PERMISSION error means the user hasn't allowed it."
+                + (allowed.map { " Files must be inside: \($0.list). parola_app_dispatch is off." } ?? "")
         )
     }
 
@@ -101,10 +106,10 @@ public actor MCPServer {
             if let engineTool = EngineTool(rawValue: name) {
                 result = try await invoke(engineTool, args: args, progress: progress)
             } else if let typedTool = TypedToolRegistry.byName[name] {
-                result = try await typedTool.invoke(args: args, bridge: bridge)
+                result = try await typedTool.invoke(args: args, bridge: bridge, allowed: allowed)
             } else if name == TypedToolRegistry.appDispatch.name {
                 result = try await dispatchAppCommand(args: args)
-            } else if let legacy = try await LegacyAppTools.invoke(name, args: args, bridge: bridge) {
+            } else if let legacy = try await LegacyAppTools.invoke(name, args: args, bridge: bridge, allowed: allowed) {
                 result = legacy
             } else {
                 return JSONRPCResponse.success(
@@ -164,7 +169,7 @@ public actor MCPServer {
     }
 
     private func transcribe(args: [String: Any], progress: ProgressSink?) async throws -> MCPToolCallResult {
-        let request = try TranscribeRequest(args: args)
+        let request = try TranscribeRequest(args: args, allowed: allowed)
         let folderID = try await existingFolder(request.folder)?.id
         if let tracks = request.tracks {
             return try await transcribeConversation(tracks, request: request, folderID: folderID, progress: progress)
@@ -537,12 +542,11 @@ public actor MCPServer {
         guard let path = TranscribeRequest.text(args["path"]) else {
             throw MCPToolError("Missing required argument: path")
         }
-        let url = URL(fileURLWithPath: path)
-        let source = FileAudioSource(url: url)
+        let source = FileAudioSource(url: try TranscribeRequest.sourceURL(path, in: allowed))
         let transcript = try await session.transcribe(
             source: source,
             options: TranscriptionOptions(
-                model: TranscribeRequest.text(args["model"]),
+                model: try TranscribeRequest.model(args["model"], in: allowed),
                 language: TranscribeRequest.text(args["language"])
             )
         )
@@ -565,6 +569,9 @@ public actor MCPServer {
     }
 
     private func dispatchAppCommand(args: [String: Any]) async throws -> MCPToolCallResult {
+        guard allowed == nil else {
+            throw MCPToolError("parola_app_dispatch is off while the server runs with --allow: it takes any command, so the paths in it can't be checked. Use the other parola_ tools.")
+        }
         guard let command = args["command"] as? String, !command.isEmpty else {
             throw MCPToolError("parola_app_dispatch requires 'command'")
         }

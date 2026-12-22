@@ -65,6 +65,43 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
 The path must be absolute. A GUI app doesn't inherit the `PATH` from your
 shell, so a bare `parola` won't resolve. Restart Claude Desktop after saving.
 
+### Keeping the server inside chosen folders
+
+An MCP client acts on text it reads, and some of that text comes from strangers.
+`--allow <folder>` limits which files a misled client can reach through Parola.
+Repeat it for more folders:
+
+```json
+{
+  "mcpServers": {
+    "parola": {
+      "command": "/Applications/Parola.app/Contents/Helpers/parola",
+      "args": ["mcp", "--allow", "/Users/you/Recordings", "--allow", "/Users/you/Transcripts"]
+    }
+  }
+}
+```
+
+Every file or folder a tool is given must then be inside one of them: `path`,
+each of `tracks`, `output_path`, and the `path`, `paths` and `exportDir` of the
+app tools. Paths must be absolute. Links are followed before the check, so a
+link inside a folder that leads out of it is refused, and the app gets the path
+the links lead to. A refused call fails with an error that lists the allowed
+folders.
+
+- `parola_app_dispatch` is off, because it takes any command and the paths in it
+  can't be checked.
+- `parola_transcribe_file`, `parola_start_batch` and `parola_add_batch_files`
+  take files only, not a folder of them.
+- A folder that doesn't exist stops the server at launch, with a message on
+  stderr.
+- Links to web pages, the library and Parola's own folders are not affected:
+  `save` still copies a recording into the library, and `parola_screenshot`
+  still writes to Parola's cache.
+
+Without `--allow` the tools take any path. `parola-mcp` doesn't have the option
+and refuses to start with it; use `parola mcp`.
+
 ### Other clients
 
 Any MCP-capable client works the same way: run `parola mcp` as a stdio server.
@@ -103,7 +140,8 @@ installed. App tools talk to a running Parola.app over a local bridge.
 `parola_start_dictation`, `parola_stop_dictation`, `parola_export_transcript`,
 `parola_open_settings`, `parola_reset_test_state`.
 
-`parola_app_dispatch` forwards any bridge command that has no typed tool. Call
+`parola_app_dispatch` forwards any bridge command that has no typed tool, unless
+the server runs with [`--allow`](#keeping-the-server-inside-chosen-folders). Call
 it with `{"command": "_handshake"}` for the commands this Parola serves; a normal
 launch leaves out the test-only ones.
 
