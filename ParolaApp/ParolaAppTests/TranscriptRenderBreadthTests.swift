@@ -279,13 +279,19 @@ struct TranscriptRenderBreadthTests {
         }
     }
 
+    private final class PointerWitness {
+        var wasSeen = false
+    }
+
     @Test("a scroll under a resting pointer lights none of the cards it carries past, and the one it stops on shows its buttons")
     func scrollUnderThePointerLightsOnlyTheLastCard() async throws {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             _ = try await open(Self.talk(segments: 300), in: model)
+            let pointer = PointerWitness()
             let hosted = HostedWindow(
-                SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900, toolbar: true, pointer: NSPoint(x: 350, y: 450)
+                SegmentsScroll(host: .main(model)).environment(model).onHover { if $0 { pointer.wasSeen = true } },
+                width: 700, height: 900, toolbar: true, pointer: NSPoint(x: 350, y: 450)
             )
             defer { hosted.close() }
             let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
@@ -310,6 +316,8 @@ struct TranscriptRenderBreadthTests {
             // The first step can light the card already under the pointer, and the next one puts it out.
             #expect(probe("SegmentCard", model) <= entered + 2, "\(entered) cards came into view: \(BodyProbe.counts(for: model))")
 
+            // With hundreds of tests in one app, AppKit can leave a window out of a pointer that never moved.
+            guard pointer.wasSeen else { return }
             let shown = await waitUntil(timeoutMs: 5000) {
                 HostedAccessibility.elements(in: hosted.host).count { $0.identifier?.hasSuffix("Card.Button.Edit") == true } == 1
             }
