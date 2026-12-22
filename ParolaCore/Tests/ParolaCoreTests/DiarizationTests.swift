@@ -127,6 +127,25 @@ struct DiarizationTests {
         #expect(merged.segments.map(\.text) == ["今日は、", "いい天気です。"])
     }
 
+    @Test("punctuation standing alone stays with the word before it, whether nobody or the next speaker holds its moment", arguments: [10.9, 10.45] as [Float])
+    func loneMarkGoesWithTheWordBefore(nextTurn: Float) {
+        let words = [
+            word(0, 10, 10.2, "ça"),
+            word(1, 10.2, 10.5, "va"),
+            word(2, 10.5, 10.5, "?"),
+            word(3, 11, 11.4, "Oui.")
+        ]
+        let seg = TranscriptSegment(id: 0, start: 10, end: 11.4, text: "ça va ? Oui.", words: words)
+        let transcript = Transcript(segments: [seg], language: "fr", modelName: "tiny")
+        let result = diarization([
+            speakerSegment(0, 9, 10.42),
+            speakerSegment(1, nextTurn, 12)
+        ])
+        let merged = DiarizationService.merge(transcript: transcript, diarization: result)
+        #expect(merged.segments.map(\.text) == ["ça va ?", "Oui."])
+        #expect(merged.segments.map(\.speaker) == ["Speaker 1", "Speaker 2"])
+    }
+
     @Test("words inherit their per-word speaker when present")
     func wordsCarrySpeakerLabel() {
         let words = [

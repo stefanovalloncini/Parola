@@ -189,6 +189,7 @@ actor DiarizationService {
             }
             labeledWords.append(labeled)
         }
+        attachLoneMarks(in: &labeledWords)
 
         let runs = speakerRuns(in: labeledWords)
         guard runs.count > 1 else {
@@ -222,6 +223,17 @@ actor DiarizationService {
             ))
         }
         return parts.isEmpty ? [segment] : parts
+    }
+
+    /// Punctuation standing alone has no length of its own, so it goes with the word before it, or the first word when it opens the line.
+    private static func attachLoneMarks(in words: inout [WordTiming]) {
+        func isLoneMark(_ word: WordTiming) -> Bool {
+            word.end <= word.start && !word.word.contains { $0.isLetter || $0.isNumber }
+        }
+        guard let firstSpoken = words.firstIndex(where: { !isLoneMark($0) }) else { return }
+        for index in words.indices where isLoneMark(words[index]) {
+            words[index].speaker = words[index < firstSpoken ? firstSpoken : index - 1].speaker
+        }
     }
 
     /// Space-joins word tokens but keeps a leading-apostrophe elision tail attached: WhisperKit splits "l'altro" into ["l", "'altro"], which a plain join would space out to "l 'altro".
