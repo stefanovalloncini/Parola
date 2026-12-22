@@ -54,6 +54,8 @@ final class ChatReplies {
     typealias Keep = @MainActor (_ turn: [ChatMessage], _ entryID: LibraryEntry.ID?) -> Void
 
     private var turns: [Turn] = []
+    /// What was typed and not sent yet, per entry.
+    private var drafts: [LibraryEntry.ID?: String] = [:]
     @ObservationIgnored private weak var jobs: AIJobRegistry?
 
     init(jobs: AIJobRegistry? = nil) {
@@ -143,6 +145,16 @@ final class ChatReplies {
         turn.end(.unanswered(nil))
     }
 
+    // MARK: - Drafts
+
+    func draft(for entryID: LibraryEntry.ID?) -> String {
+        drafts[entryID] ?? ""
+    }
+
+    func setDraft(_ text: String, for entryID: LibraryEntry.ID?) {
+        if text.isEmpty { drafts.removeValue(forKey: entryID) } else { drafts[entryID] = text }
+    }
+
     // MARK: - From the registry
 
     /// The transcript was replaced, or with `isDeleted` its entry is gone. How an earlier question ended belongs to the old one.
@@ -153,6 +165,7 @@ final class ChatReplies {
 
     /// An answer that came before the save had no entry to be written into.
     func adoptUnsaved(as entryID: LibraryEntry.ID) {
+        if let draft = drafts.removeValue(forKey: nil) { setDraft(draft, for: entryID) }
         guard let turn = turn(for: nil) else { return }
         turn.entryID = entryID
         if case .answered(let reply)? = turn.ending { turn.keep([turn.question, reply], entryID) }
@@ -160,6 +173,7 @@ final class ChatReplies {
 
     func cancelUnsaved() {
         if let turn = turn(for: nil) { forget(turn) }
+        drafts.removeValue(forKey: nil)
     }
 
     // MARK: - Questions without an answer
