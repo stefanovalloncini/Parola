@@ -13,6 +13,7 @@ struct LiveCaptionsSheet: View {
     @State private var consumer: Task<Void, Never>?
     @State private var inputObservers: [any NSObjectProtocol] = []
     @State private var inputRestart: Task<Void, Never>?
+    @State private var startedAt: ContinuousClock.Instant?
     @State private var translate: Bool = false
 
     @ScaledMetric(relativeTo: .title2) private var captionSize: CGFloat = 24
@@ -162,6 +163,7 @@ struct LiveCaptionsSheet: View {
         )
         let started = StreamingTranscriberFactory.make(purpose: .captions, model: options.model)
         session = started
+        startedAt = .now
         tidier = LiveLineTidier(language: options.language, postProcessor: model.coordinator.postProcessor?() ?? .orthographyOnly)
         consumer = Task {
             do {
@@ -210,7 +212,11 @@ struct LiveCaptionsSheet: View {
                 MainActor.assumeIsolated { restart() }
             },
             center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { restart() }
+                MainActor.assumeIsolated {
+                    // The engine's own start can post one, which must not start it over and over.
+                    guard let startedAt, startedAt.duration(to: .now) > .seconds(2) else { return }
+                    restart()
+                }
             },
         ]
     }
@@ -225,7 +231,12 @@ struct LiveCaptionsSheet: View {
             earlier.keepPartialAsLine()
             await finish(ending, releasingAudio: false, discarding: true)
             await start()
-            if session != nil { state.continuing(after: earlier) }
+            if session != nil {
+                state.continuing(after: earlier)
+            } else if Task.isCancelled, !model.coordinator.hasTake {
+                // Closed while the microphone was away: nobody else lets go of the audio session.
+                RecordingAudioSession().deactivate(keepingPlayback: model.playback.isOutputActive)
+            }
         }
     }
 
