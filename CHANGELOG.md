@@ -145,6 +145,9 @@ The changes you are most likely to notice:
 - Send To can create a note in Bear or add one to a folder in Apple Notes, by hand or when a transcript lands. Notes asks once to let Parola control it. A transcript too long for Bear's link is left out of the note, and the note says so.
 - The column beside a transcript is drawn as Settings is: each section is a box of rows under its caption, and each speaker has a circle with their initials in their color. In dark, the transcript takes the same page color as the column.
 - Speaker colors are easier to tell apart in light and dark, on the Mac and on iPhone and iPad, and the initials circles are brighter in dark.
+- Name one turn alone: a click on a speaker's name offers All turns or This turn only, and This Is Me is there too.
+- The Speakers sheet shows how long each person spoke, plays their voice and merges two speakers into one with Merge Into…. Undo takes the merge back.
+- Two speakers joined under one name keep the person of the one that stays. The result could stand for the other one before.
 
 ### Library
 - The Library can show its entries as a grid of cards: View ▸ as Grid, or the grid button beside Sort. The grid and the list share one selection, so switching keeps what you picked.
