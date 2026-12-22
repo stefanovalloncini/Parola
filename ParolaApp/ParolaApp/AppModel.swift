@@ -5086,15 +5086,25 @@ final class AppModel {
         guard take.source == .systemAudio else {
             return TrackAlert.of(mac: nil, mic: micHealth(recordingLevelMeter, since: start.at), app: nil)
         }
-        let meeting = take.category == .meeting || take.askedForMeeting
+        // A meeting in person files as a meeting too, and has no call to hear.
+        let inCall = take.callApp != nil
         if recordingLevelMeter?.missesSound == true, !takeMacAudioStopped {
-            return meeting ? .macSendsNothing(app: nil) : .wholeMacSendsNothing
+            return inCall ? .macSendsNothing(app: nil) : .wholeMacSendsNothing
         }
+        if callIsUnheard(take, since: max(start.at, watchStart)) { return .macSendsNothing(app: nil) }
         // A tap's IO runs through silence and a whole-Mac stream's may not, so only a running tap is watched.
         let watchesMac = liveSource is any TargetsGoneReporting && takeWaitingForApp == nil && !takeMacAudioStopped
         let mac = watchesMac ? recordingLevelMeter.map { health($0, since: start.at) } : nil
         let mic = micTrackReading(of: take.id).flatMap { micHealth($0.meter, since: $0.since) }
-        return TrackAlert.of(mac: mac, mic: mic, app: meeting ? nil : appName(of: take))
+        return TrackAlert.of(mac: mac, mic: mic, app: inCall ? nil : appName(of: take))
+    }
+
+    /// A whole-Mac capture can't tell a quiet Mac from a lost one, so it is held to sound only while the call the take was started for is on and your microphone hears you.
+    private func callIsUnheard(_ take: TakeContext, since start: ContinuousClock.Instant) -> Bool {
+        guard let callApp = take.callApp, !(liveSource is any TargetsGoneReporting), !takeMacAudioStopped,
+              let meter = recordingLevelMeter, meter.lastSound == nil, micTrackLastSound != nil,
+              meetingDetector.calls.contains(where: { $0.bundleID == callApp }) else { return false }
+        return start.duration(to: .now) > .seconds(silenceRule.macAudioBeforeSound)
     }
 
     private func stopSilenceWatch() {

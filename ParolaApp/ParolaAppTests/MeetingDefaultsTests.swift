@@ -884,5 +884,48 @@ extension TranscriberMockSuites {
                 await end(model)
             }
         }
+
+        @Test("a call whose sound never comes is named while your microphone hears you; a meeting in person never is", arguments: [true, false])
+        func silentCallIsNamed(inCall: Bool) async throws {
+            try await withMocksCleared(.audioSource) {
+                let model = makeRecordingModel("meeting-silent-call")
+                model.settings.useStreaming = false
+                model.silenceRule = AppModel.SilenceRule(microphone: 0.5, macAudioBeforeSound: 0.5, macAudioAfterSound: 0.5)
+                let macFile = try makeTakeWAV("silent-call-mac")
+                let micFile = try makeTakeWAV("silent-call-mic")
+                defer {
+                    try? FileManager.default.removeItem(at: macFile)
+                    try? FileManager.default.removeItem(at: micFile)
+                }
+                let mac = MeteredCapture(file: macFile)
+                let mic = MeteredCapture(file: micFile)
+                model.takeCaptureOverride = { _ in mac }
+                model.micTrackCaptureOverride = { mic }
+                let talking = feed(mac: mac.levelMeter, mic: mic.levelMeter, micLevel: 0.5)
+                model.meetingDetector.isEnabled = true
+                if inCall { model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil) }
+
+                model.startMeetingRecording()
+                let micUp = await waitUntil(timeoutMs: 10_000) { model.takeMicTrackState == .recording }
+                #expect(micUp)
+                if inCall {
+                    // A few of the watch's 800 ms checks, and a slow host can stall the main actor for seconds.
+                    let named = await waitUntil(timeoutMs: 15_000) { model.recordingTrackAlert == .macSendsNothing(app: nil) }
+                    #expect(named)
+                    mac.levelMeter.record(0.6)
+                    let cleared = await waitUntil(timeoutMs: 15_000) { model.recordingTrackAlert == nil }
+                    #expect(cleared)
+                } else {
+                    var alerts: [TrackAlert] = []
+                    for _ in 0..<60 {
+                        if let alert = model.recordingTrackAlert { alerts.append(alert) }
+                        await settle(for: .milliseconds(50))
+                    }
+                    #expect(alerts.isEmpty)
+                }
+                talking.cancel()
+                await end(model)
+            }
+        }
     }
 }
