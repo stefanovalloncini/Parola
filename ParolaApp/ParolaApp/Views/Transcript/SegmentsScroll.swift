@@ -52,6 +52,7 @@ struct SegmentsScroll: View {
     @State private var playhead = ReadingFollowMetrics()
     @State private var readingWidth = ReadingWidth()
     @State private var visible = VisibleTargets()
+    @State private var scrollHover = ScrollHover()
     @State private var selection = SegmentSelection()
     @State private var showsFocusRing = false
     @State private var rowsWindow = WindowAnchor()
@@ -103,6 +104,7 @@ struct SegmentsScroll: View {
                                     host: host,
                                     segment: seg,
                                     hoveredSpeaker: $hoveredSpeaker,
+                                    scrollHover: scrollHover,
                                     confidenceBucket: derived.confidenceByID[seg.id],
                                     qcIssues: qcByID[seg.id] ?? [],
                                     translation: translations[seg.id],
@@ -139,6 +141,7 @@ struct SegmentsScroll: View {
             .headerBandPage()
             .headerBandSource()
             .reportsTitleScroll(isActive: host.showsTitleHeading)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, _ in scrollHover.scrolled() }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
                 readingWidth.measured($0, inset: 2 * DS.Spacing.large + 2 * DS.Spacing.medium, step: textStep, sideBySide: sideBySide)
             }
@@ -426,6 +429,7 @@ struct SegmentCardSlot: View {
     let host: TranscriptHost
     let segment: TranscriptSegment
     let hoveredSpeaker: Binding<String?>
+    var scrollHover = ScrollHover()
     let confidenceBucket: SegmentConfidence.Bucket?
     let qcIssues: [SubtitleQC.Issue]
     let translation: String?
@@ -450,6 +454,7 @@ struct SegmentCardSlot: View {
             segment: segment,
             isCurrent: playback.currentSegmentID == segment.id,
             hoveredSpeaker: hoveredSpeaker,
+            scrollHover: scrollHover,
             confidenceBucket: confidenceBucket,
             qcIssues: qcIssues,
             translation: translation,

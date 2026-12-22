@@ -4,6 +4,10 @@ import SwiftUI
 /// A window that keeps the frame it is given; AppKit otherwise pulls a titled one back onto a screen.
 final class OffscreenWindow: NSWindow {
     static let origin = NSPoint(x: -12_000, y: -12_000)
+    /// Where the window says the pointer rests, which SwiftUI asks as rows move under it; nil leaves the real answer.
+    var restingPointer: NSPoint?
+
+    override var mouseLocationOutsideOfEventStream: NSPoint { restingPointer ?? super.mouseLocationOutsideOfEventStream }
 
     convenience init(width: CGFloat, height: CGFloat, styleMask: NSWindow.StyleMask) {
         self.init(

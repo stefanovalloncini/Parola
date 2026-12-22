@@ -193,6 +193,7 @@
 - After a link has downloaded, the page says that it is being prepared, and the time elapsed goes on. It used to start again from 0:00 and still say "Downloading".
 - When a transcription ends, its live text no longer spills out of its box for a moment while the finished page appears.
 - In the introduction, a model that didn't download is named with the reason and a Try Again button. The page used to say "You're ready." over a line of red text.
+- Scrolling a transcript in Segments no longer lights up every line that passes under the pointer: the line it stops on shows its buttons.
 
 ## 1.0.0 — 2026-12-05
 

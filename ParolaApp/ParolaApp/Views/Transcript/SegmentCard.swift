@@ -14,6 +14,7 @@ struct SegmentCard: View {
     let segment: TranscriptSegment
     let isCurrent: Bool
     var hoveredSpeaker: Binding<String?> = .constant(nil)
+    var scrollHover = ScrollHover()
     var confidenceBucket: SegmentConfidence.Bucket? = nil
     var qcIssues: [SubtitleQC.Issue] = []
     let translation: String?
@@ -118,8 +119,10 @@ struct SegmentCard: View {
         .contextMenu { DeferredMenuActionGroups { menuGroups }.menuIcons() }
         .draggable(draggablePayload)
         .onHover { inside in
-            hovering = inside
-            if inside, !stripShown { stripShown = true }
+            scrollHover.report(inside, on: .card, of: segment.id) { lit in
+                hovering = lit
+                if lit, !stripShown { stripShown = true }
+            }
         }
         .onChange(of: pendingEdit, initial: true) { _, pending in
             guard pending, isEditable else { return }
@@ -398,9 +401,7 @@ struct SegmentCard: View {
             .help(!speakerHasPerson
                 ? String(localized: "Unknown speaker, click to assign")
                 : String(localized: "Click to reassign this speaker"))
-            .onHover { hovering in
-                hoveredSpeaker.wrappedValue = hovering ? raw : nil
-            }
+            .onHover { speakerHovered($0, raw: raw) }
             .popover(isPresented: $assigningPerson, arrowEdge: .bottom) {
                 AssignSpeakerPopover(label: raw) {
                     draftSpeakerName = label
@@ -421,10 +422,14 @@ struct SegmentCard: View {
             .axLeaf("Card.Button.Speaker")
         } else {
             name
-                .onHover { hovering in
-                    hoveredSpeaker.wrappedValue = hovering ? raw : nil
-                }
+                .onHover { speakerHovered($0, raw: raw) }
                 .axLeaf("Card.Label.Speaker")
+        }
+    }
+
+    private func speakerHovered(_ inside: Bool, raw: String) {
+        scrollHover.report(inside, on: .speaker, of: segment.id) { lit in
+            hoveredSpeaker.wrappedValue = lit ? raw : nil
         }
     }
 
@@ -516,8 +521,8 @@ struct SegmentCard: View {
 
     /// A plain click picks the row; it plays on the click count the setting names.
     private func seekFromCard(_ modifiers: NSEvent.ModifierFlags = NSEvent.modifierFlags, clicks: Int = 1) {
-        // hoveredSpeaker is set only while the pointer sits on the chip, which opens its popover instead.
-        guard !isEditing, !(isEditable && hoveredSpeaker.wrappedValue != nil) else { return }
+        // The pointer is on the chip, which opens its popover instead.
+        guard !isEditing, !(isEditable && scrollHover.isOnSpeaker) else { return }
         if isEditable, modifiers.contains(.command) {
             if clicks == 1 { onPick?(.toggle) }
         } else if isEditable, modifiers.contains(.shift) {

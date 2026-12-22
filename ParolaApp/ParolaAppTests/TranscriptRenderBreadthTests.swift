@@ -279,6 +279,42 @@ struct TranscriptRenderBreadthTests {
         }
     }
 
+    @Test("a scroll under a resting pointer lights none of the cards it carries past, and the one it stops on shows its buttons")
+    func scrollUnderThePointerLightsOnlyTheLastCard() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(segments: 300), in: model)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
+            #expect(drawn)
+            await settle()
+            let scroll = try #require(Self.scrollView(in: hosted.host))
+            let clip = scroll.contentView
+            let window = try #require(hosted.window as? OffscreenWindow)
+            window.restingPointer = NSPoint(x: 350, y: 450)
+
+            BodyProbe.reset(for: model)
+            var entered = 0
+            for _ in 0..<60 {
+                let before = Self.cardTexts(in: hosted.host)
+                clip.scroll(to: NSPoint(x: clip.bounds.minX, y: clip.bounds.minY + 45))
+                scroll.reflectScrolledClipView(clip)
+                hosted.host.layoutSubtreeIfNeeded()
+                hosted.window.displayIfNeeded()
+                entered += Self.cardTexts(in: hosted.host).subtracting(before).count
+            }
+            #expect(entered >= 20, "the scroll brought in \(entered) cards")
+            // The first step can light the card already under the pointer, and the next one puts it out.
+            #expect(probe("SegmentCard", model) <= entered + 2, "\(entered) cards came into view: \(BodyProbe.counts(for: model))")
+
+            let shown = await waitUntil(timeoutMs: 5000) {
+                HostedAccessibility.elements(in: hosted.host).count { $0.identifier?.hasSuffix("Card.Button.Edit") == true } == 1
+            }
+            #expect(shown)
+        }
+    }
+
     private static func scrollView(in view: NSView) -> NSScrollView? {
         view as? NSScrollView ?? view.subviews.lazy.compactMap(scrollView(in:)).first
     }
