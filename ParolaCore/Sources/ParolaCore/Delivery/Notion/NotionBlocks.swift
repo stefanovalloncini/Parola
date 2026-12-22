@@ -150,7 +150,7 @@ public enum NotionBlocks {
             let speaker = segment.speaker?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             let sameSpeaker = previousSpeaker.map { $0 == speaker } ?? false
             if sameSpeaker, let last = turns.last, last.text.count < paragraphTarget {
-                turns[turns.count - 1].text += " " + text
+                turns[turns.count - 1].text += ScriptSpacing.separator(between: last.text, and: text) + text
             } else {
                 turns.append(Turn(speaker: sameSpeaker ? nil : speaker, text: text))
             }

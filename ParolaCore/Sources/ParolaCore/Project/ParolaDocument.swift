@@ -497,10 +497,7 @@ public struct ParolaDocument: Sendable {
     /// timings, the chat or the translation. For previews of many bundles at once.
     public static func readTranscriptText(at bundleURL: URL) throws -> String {
         let transcript: SpokenText = try readJSON(at: bundleURL.appendingPathComponent("transcript.json"))
-        return transcript.segments
-            .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
+        return ScriptSpacing.joined(transcript.segments.lazy.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) })
     }
 
     private struct SpokenText: Decodable {

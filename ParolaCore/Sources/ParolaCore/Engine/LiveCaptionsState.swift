@@ -38,13 +38,11 @@ public struct LiveCaptionsState: Sendable, Equatable {
     /// The newest confirmed line and the partial after it: what the panel rolls up, oldest words first.
     public var captionText: String {
         let trimmed = partial.trimmingCharacters(in: .whitespacesAndNewlines)
-        return [confirmedLines.last, trimmed.isEmpty ? nil : trimmed].compactMap { $0 }.joined(separator: " ")
+        return ScriptSpacing.joined([confirmedLines.last, trimmed].compactMap { $0 })
     }
 
     public var displayedText: String {
-        var parts = confirmedLines
-        if !partial.isEmpty { parts.append(partial) }
-        return parts.joined(separator: " ")
+        ScriptSpacing.joined(confirmedLines + [partial])
     }
 
     /// The whole session one line per caption, the unconfirmed partial last: what Save Captions writes.

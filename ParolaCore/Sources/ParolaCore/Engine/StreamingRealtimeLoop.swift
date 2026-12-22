@@ -1100,7 +1100,7 @@ actor StreamingRealtimeLoop {
     private func emitPartial() {
         let text: String
         if !unconfirmedSegments.isEmpty {
-            text = unconfirmedSegments.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+            text = ScriptSpacing.joined(unconfirmedSegments.map(\.text)).trimmingCharacters(in: .whitespaces)
         } else {
             text = currentText.trimmingCharacters(in: .whitespaces)
         }

@@ -391,9 +391,7 @@ extension TranscriptTranslation {
         var out = self
         out.segments = segments.filter { restoredIDs.contains($0.key) }
         if back.count == 1, gone.count > 1 {
-            let joined = gone.compactMap { segments[$0]?.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
-                .joined(separator: " ")
+            let joined = ScriptSpacing.joined(gone.compactMap { segments[$0]?.trimmingCharacters(in: .whitespacesAndNewlines) })
             if !joined.isEmpty { out.segments[back[0]] = joined }
         } else if gone.count == 1, let first = back.first, let text = segments[gone[0]] {
             out.segments[first] = text

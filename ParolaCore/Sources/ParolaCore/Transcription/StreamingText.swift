@@ -53,15 +53,18 @@ public enum StreamingText {
         guard let cutStart = text.index(text.endIndex, offsetBy: -maxChars, limitedBy: text.startIndex),
               cutStart > text.startIndex else { return text }
         var start = cutStart
-        if !text[text.index(before: start)].isWhitespace {
-            while start < text.endIndex, !text[start].isWhitespace {
-                start = text.index(after: start)
-            }
+        while start < text.endIndex, isInsideWord(start, of: text) {
+            start = text.index(after: start)
         }
         while start < text.endIndex, text[start].isWhitespace {
             start = text.index(after: start)
         }
         guard start < text.endIndex else { return String(text[cutStart...]) }
         return String(text[start...])
+    }
+
+    private static func isInsideWord(_ index: String.Index, of text: String) -> Bool {
+        let before = text[text.index(before: index)], after = text[index]
+        return !before.isWhitespace && !after.isWhitespace && !ScriptSpacing.separator(between: String(before), and: String(after)).isEmpty
     }
 }
