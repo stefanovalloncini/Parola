@@ -226,6 +226,32 @@ struct RecordingModelLoadTests {
         try await pollUntil { coord.phase == .idle }
     }
 
+    @Test("a file run that fails during a take leaves the take's page alone, and is told once the take is over", .timeLimit(.minutes(1)))
+    func failedFileRunLeavesTheTakeAlone() async throws {
+        let audio = try makeAudio(bytes: 44)
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let (coord, _) = try makeCoordinator(session: LoadingSession(load: .fails("unused")))
+        let (held, release) = AsyncStream.makeStream(of: Void.self)
+        coord.transcribeFile = { _, _, _ in
+            for await _ in held {}
+            throw ParolaError.captureUnavailable("boom")
+        }
+        let run = Task { await coord.transcribeImportedFile(at: audio) }
+        try await pollUntil { if case .transcribing = coord.phase { return true } else { return false } }
+
+        coord.startRecording()
+        release.finish()
+        _ = await run.value
+
+        #expect(coord.takePhase == .recording)
+        #expect(coord.phase == .recording)
+        #expect(coord.hasTake)
+        coord.cancel()
+        coord.reset()
+        #expect(coord.takePhase == .idle)
+        if case .failed = coord.phase {} else { Issue.record("the file's failure was lost") }
+    }
+
     @Test("a cancellation nobody asked for is a failure, not a quiet exit", .timeLimit(.minutes(1)))
     func unaskedCancellationFails() async throws {
         let session = LoadingSession(load: .cancelsOnItsOwn)

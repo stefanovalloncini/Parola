@@ -37,7 +37,7 @@ struct RecordingSheet: View {
     var body: some View {
         NavigationStack {
             Group {
-                switch coordinator.phase {
+                switch coordinator.takePhase {
                 case .failed(let message) where focusedNote == nil && !waitsForWriter:
                     failure(message)
                 default:
@@ -68,7 +68,7 @@ struct RecordingSheet: View {
             ) { _ in
                 Button("OK", role: .cancel) {}
             } message: { Text($0) }
-            .onChange(of: coordinator.phase) { _, phase in
+            .onChange(of: coordinator.takePhase) { _, phase in
                 switch phase {
                 case .idle, .failed: waitsForWriter = focusedNote != nil
                 default: waitsForWriter = false
@@ -92,12 +92,7 @@ struct RecordingSheet: View {
         .cellularDownloadPrompt(model.downloadGate)
     }
 
-    private var isTakeInFlight: Bool {
-        switch coordinator.phase {
-        case .idle, .failed: false
-        default: true
-        }
-    }
+    private var isTakeInFlight: Bool { coordinator.hasTake || coordinator.takePhase.isBusy }
 
     private func requestDiscard() {
         if isTakeInFlight {
@@ -113,20 +108,20 @@ struct RecordingSheet: View {
     private func finishWriting() {
         focusedNote = nil
         waitsForWriter = false
-        if coordinator.phase == .idle { dismiss() }
+        if coordinator.takePhase == .idle { dismiss() }
     }
 
     private func discard() {
         coordinator.cancelRecording()
-        if !coordinator.isFileRunActive { coordinator.reset() }
+        coordinator.reset()
         dismiss()
     }
 
-    private var isFinishing: Bool { coordinator.phase == .finishing }
+    private var isFinishing: Bool { coordinator.takePhase == .finishing }
 
     private var isPreparing: Bool {
-        switch coordinator.phase {
-        case .downloadingModel, .loadingModel: true
+        switch coordinator.takePhase {
+        case .downloadingModel: true
         case .recording: coordinator.levelMeter?.firstReadingAt == nil && coordinator.liveSegments.isEmpty && coordinator.livePartialText.isEmpty
         default: false
         }
@@ -176,7 +171,7 @@ struct RecordingSheet: View {
                 Text("Getting ready…")
                     .font(.system(size: 28, weight: .light, design: .rounded))
                     .foregroundStyle(.secondary)
-                if case .downloadingModel(let name, let progress) = coordinator.phase {
+                if case .downloadingModel(let name, let progress) = coordinator.takePhase {
                     ProgressView(value: progress)
                         .tint(DS.Color.accentFill)
                         .frame(width: 220)
@@ -205,7 +200,7 @@ struct RecordingSheet: View {
     private var statusLine: some View {
         if waitsForWriter {
             Group {
-                if case .failed(let message) = coordinator.phase {
+                if case .failed(let message) = coordinator.takePhase {
                     Text(message)
                 } else {
                     Text("The recording is saved. Tap Done when you finish writing.")

@@ -14,9 +14,23 @@ final class TranscriptionCoordinator {
         case recording
         case finishing
         case failed(message: String)
+
+        var isBusy: Bool {
+            switch self {
+            case .idle, .failed: false
+            default: true
+            }
+        }
     }
 
-    private(set) var phase: Phase = .idle
+    /// The take's own phase, which its page shows; no file run changes it.
+    private(set) var takePhase: Phase = .idle
+    private var filePhase: Phase = .idle
+    /// What Parola is busy with, a take before a file run. Setting it sets the take's phase; a file run sets `filePhase`.
+    private(set) var phase: Phase {
+        get { takePhase == .idle || (filePhase.isBusy && !takePhase.isBusy) ? filePhase : takePhase }
+        set { takePhase = newValue }
+    }
     private(set) var liveSegments: [TranscriptSegment] = []
     private(set) var livePartialText: String = ""
     private(set) var isPaused = false
@@ -123,6 +137,7 @@ final class TranscriptionCoordinator {
     func reset() {
         checkpointTask?.cancel()
         checkpointTask = nil
+        if takePhase == .idle, !filePhase.isBusy { filePhase = .idle }
         phase = .idle
         liveSegments = []
         livePartialText = ""
@@ -227,7 +242,7 @@ final class TranscriptionCoordinator {
                 try await FileCopier.copy(from: sourceURL, to: copy)
             } catch {
                 Self.removeImportCopy(copy)
-                phase = .failed(message: FailureText.message(for: error))
+                reportFileImportFailure(error)
                 return
             }
             runTranscription(audio: copy)
@@ -255,7 +270,7 @@ final class TranscriptionCoordinator {
     }
 
     func reportFileImportFailure(_ error: Error) {
-        phase = .failed(message: FailureText.message(for: error))
+        filePhase = .failed(message: FailureText.message(for: error))
     }
 
     private func runTranscription(audio: URL) {
@@ -278,7 +293,7 @@ final class TranscriptionCoordinator {
     func waitUntilIdle() async {
         while isOccupied {
             await withCheckedContinuation { continuation in
-                withObservationTracking { _ = phase } onChange: { continuation.resume() }
+                withObservationTracking { _ = isOccupied } onChange: { continuation.resume() }
             }
         }
     }
@@ -301,20 +316,20 @@ final class TranscriptionCoordinator {
             if !keepCopy { Self.removeImportCopy(audio) }
             if generation == transcribeGeneration { transcribeTask = nil }
         }
-        phase = .loadingModel(name: settings.modelName)
+        filePhase = .loadingModel(name: settings.modelName)
         await beginRun(token: generation, name: Self.runName(for: audio), audio: audio)
         do {
             if let downloadGate, !(await downloadGate.allowsDownload(of: settings.modelName)) {
-                if generation == transcribeGeneration { phase = .idle }
+                if generation == transcribeGeneration { filePhase = .idle }
                 finishRun(token: generation, .cancelled)
                 return .blocked
             }
             try Task.checkCancellation()
             runObserver?.fileRunReady(runID: generation, duration: activeRun?.token == generation ? activeRun?.duration : nil)
             if !ModelStore.shared.isInstalled(settings.modelName) {
-                phase = .downloadingModel(name: settings.modelName, progress: 0)
+                filePhase = .downloadingModel(name: settings.modelName, progress: 0)
             }
-            phase = .transcribing(file: audio)
+            filePhase = .transcribing(file: audio)
             modelResidency.sessionRunBegan()
             defer { modelResidency.sessionRunEnded() }
             let result = try await Self.$runToken.withValue(generation) {
@@ -322,12 +337,12 @@ final class TranscriptionCoordinator {
             }
             try Task.checkCancellation()
             let entry = try await saveFileResult(result, audio: audio, digest: digest)
-            endFileRun()
+            filePhase = .idle
             finishRun(token: generation, .saved(entryID: entry.id))
             onComplete?(entry)
             return .saved(entry)
         } catch is CancellationError {
-            if generation == transcribeGeneration { phase = .idle }
+            if generation == transcribeGeneration { filePhase = .idle }
             guard let stop = stopReason(token: generation) else {
                 finishRun(token: generation, .cancelled)
                 return .cancelled
@@ -340,7 +355,7 @@ final class TranscriptionCoordinator {
             finishRun(token: generation, .stopped(stop))
             return .stopped
         } catch {
-            if generation == transcribeGeneration { phase = .failed(message: FailureText.message(for: error)) }
+            if generation == transcribeGeneration { filePhase = .failed(message: FailureText.message(for: error)) }
             finishRun(token: generation, .failed)
             return .failed(transient: Self.isTransient(error))
         }
@@ -430,10 +445,13 @@ final class TranscriptionCoordinator {
 
     /// The model download takes the first slice of the bar, so a first run never looks stuck.
     private func fileDownloadHandler(token: Int, audio: URL) -> @Sendable (Double) -> Void {
-        let base = makeDownloadProgressHandler(resumingTo: { .transcribing(file: audio) })
+        let modelName = settings.modelName
         return { [weak self] fraction in
-            base(fraction)
-            Task { @MainActor in self?.reportProgress(Self.downloadShare * fraction, token: token) }
+            Task { @MainActor [weak self] in
+                guard let self, self.activeRun?.token == token else { return }
+                self.filePhase = fraction < 1 ? .downloadingModel(name: modelName, progress: fraction) : .transcribing(file: audio)
+                self.reportProgress(Self.downloadShare * fraction, token: token)
+            }
         }
     }
 
@@ -456,18 +474,7 @@ final class TranscriptionCoordinator {
     }
 
     /// Any run that holds the model or the microphone; a finished failure doesn't count.
-    var isOccupied: Bool {
-        switch phase {
-        case .idle, .failed: false
-        default: true
-        }
-    }
-
-    /// Back to idle once a file run ends, unless a take has started meanwhile and owns the phase.
-    private func endFileRun() {
-        guard streamingSession == nil, finishingSession == nil else { return }
-        phase = .idle
-    }
+    var isOccupied: Bool { takePhase.isBusy || filePhase.isBusy }
 
     /// Writes a transcript into an entry, keeping its title, date and audio. False when it was cancelled, refused or failed; a failure is left in `entryTranscriptionFailure`.
     func transcribeEntry(_ id: LibraryEntry.ID, audio: URL, replacing expected: EntryEdits) async -> Bool {
@@ -479,16 +486,15 @@ final class TranscriptionCoordinator {
         let generation = transcribeGeneration
         let task = Task { () -> Bool in
             defer { if generation == transcribeGeneration { transcribingEntryID = nil } }
-            phase = .loadingModel(name: settings.modelName)
+            filePhase = .loadingModel(name: settings.modelName)
             let title = (try? await library.load(id).entry.title) ?? Self.runName(for: audio)
             await beginRun(token: generation, name: title, audio: audio)
             do {
-                phase = .loadingModel(name: settings.modelName)
                 runObserver?.fileRunReady(runID: generation, duration: activeRun?.token == generation ? activeRun?.duration : nil)
                 if !ModelStore.shared.isInstalled(settings.modelName) {
-                    phase = .downloadingModel(name: settings.modelName, progress: 0)
+                    filePhase = .downloadingModel(name: settings.modelName, progress: 0)
                 }
-                phase = .transcribing(file: audio)
+                filePhase = .transcribing(file: audio)
                 modelResidency.sessionRunBegan()
                 defer { modelResidency.sessionRunEnded() }
                 let result = try await Self.$runToken.withValue(generation) {
@@ -503,21 +509,21 @@ final class TranscriptionCoordinator {
                     try await library.replaceFavoritesWithTakeMarkers(in: processed.segments, for: id)
                     if let entry = try? await library.load(id).entry { onComplete?(entry) }
                 }
-                endFileRun()
+                filePhase = .idle
                 finishRun(token: generation, replaced ? .saved(entryID: id) : .cancelled)
                 return replaced
             } catch is CancellationError {
-                if generation == transcribeGeneration { endFileRun() }
+                if generation == transcribeGeneration { filePhase = .idle }
                 finishRun(token: generation, stopReason(token: generation).map { .landed(entryID: id, $0) } ?? .cancelled)
                 return false
             } catch LibraryStore.LibraryError.notFound(_) {
-                if generation == transcribeGeneration { endFileRun() }
+                if generation == transcribeGeneration { filePhase = .idle }
                 finishRun(token: generation, .cancelled)
                 return false
             } catch {
                 if generation == transcribeGeneration {
                     entryTranscriptionFailure = FailureText.message(for: error)
-                    endFileRun()
+                    filePhase = .idle
                 }
                 finishRun(token: generation, .failed)
                 return false
@@ -883,8 +889,6 @@ final class TranscriptionCoordinator {
         cancelFileTranscription()
     }
 
-    var isFileRunActive: Bool { activeRun != nil }
-
     /// The live view drops lines by the ignore rules as they stand when a take starts. Find and Replace waits for the finished take.
     private func makeLiveLineTidier() -> LiveLineTidier {
         let rules = postProcessor?().ignoredRules ?? []
@@ -974,7 +978,7 @@ final class TranscriptionCoordinator {
         Task {
             let message = await landInterruptedTake(from: session, reason: reason, extras: extras)
             endTake(take, outcome: message != reason ? .saved : .stopped)
-            guard message != reason, generation == recordingGeneration, phase == .failed(message: reason) else { return }
+            guard message != reason, generation == recordingGeneration, takePhase == .failed(message: reason) else { return }
             phase = .failed(message: message)
         }
     }
@@ -1059,17 +1063,18 @@ final class TranscriptionCoordinator {
 
     // A live streaming event means the mic is up even if the download never reported 1.0.
     private func restoreRecordingPhaseIfDownloadStuck() {
-        if case .downloadingModel = phase { phase = finishingSession == nil ? .recording : .finishing }
+        if case .downloadingModel = takePhase { phase = finishingSession == nil ? .recording : .finishing }
     }
 
     /// `ModelStore.download` calls the handler once per whole percent, never going backwards.
     func makeDownloadProgressHandler(resumingTo resume: @escaping @MainActor () -> Phase) -> @Sendable (Double) -> Void {
         let modelName = settings.modelName
+        let generation = recordingGeneration
         return { [weak self] fraction in
             Task { @MainActor [weak self] in
-                guard let self else { return }
+                guard let self, generation == self.recordingGeneration, generation != self.cancelledGeneration else { return }
                 if fraction >= 1 {
-                    if case .downloadingModel = self.phase { self.phase = resume() }
+                    if case .downloadingModel = self.takePhase { self.phase = resume() }
                     return
                 }
                 guard self.finishingSession == nil else { return }
