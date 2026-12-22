@@ -65,6 +65,7 @@ struct ShortcutCatalog {
                 Entry(label: text("Show Transcript"),            keys: "⌘ ⌥ 1"),
                 Entry(label: text("Show Summary"),               keys: "⌘ ⌥ 2", requires: .ai),
                 Entry(label: text("Show Chat"),                  keys: "⌘ ⌥ 3", requires: .ai),
+                Entry(label: text("Show Notes"),                 keys: "⌘ ⌥ 4"),
                 Entry(label: text("Paragraphs"),                 keys: "⌘ ⌃ 1"),
                 Entry(label: text("Segments"),                   keys: "⌘ ⌃ 2"),
                 Entry(label: text("Next Segment"),               keys: "⌘ ⌥ ↓"),

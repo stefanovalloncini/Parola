@@ -17529,6 +17529,35 @@
         }
       }
     },
+    "Add Note": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notiz hinzufügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir nota"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une note"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi nota"
+          }
+        }
+      }
+    },
     "Add Pattern": {
       "extractionState": "manual",
       "localizations": {
@@ -19415,6 +19444,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chiedi a questa trascrizione…"
+          }
+        }
+      }
+    },
+    "Type a note…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notiz schreiben …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe una nota…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrire une note…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi una nota…"
           }
         }
       }
@@ -33423,31 +33481,31 @@
         }
       }
     },
-    "Export Segment Notes…": {
+    "Export Notes…": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segmentnotizen exportieren …"
+            "value": "Notizen exportieren …"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exportar notas de segmentos…"
+            "value": "Exportar notas…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exporter les notes des segments…"
+            "value": "Exporter les notes…"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esporta note dei segmenti…"
+            "value": "Esporta note…"
           }
         }
       }
@@ -46534,6 +46592,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nota"
+          }
+        }
+      }
+    },
+    "Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notizen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
           }
         }
       }
@@ -62673,6 +62760,35 @@
         }
       }
     },
+    "Switch between Transcript, Summary, Chat and Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwischen Transkript, Zusammenfassung, Chat und Notizen wechseln"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar entre Transcripción, Resumen, Chat y Notas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basculer entre transcription, résumé, discussion et notes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passa tra trascrizione, riassunto, chat e note"
+          }
+        }
+      }
+    },
     "System": {
       "extractionState": "manual",
       "localizations": {
@@ -63659,31 +63775,31 @@
         }
       }
     },
-    "They run one after the other in Activity, with %@ and your current Settings. Each transcript is replaced, and its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments are removed.": {
+    "They run one after the other in Activity, with %@ and your current Settings. Each transcript is replaced, and its summary, chapters, action items, favorites, segment notes, translation, chat and speaker assignments are removed.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Transkriptionen laufen nacheinander unter „Aktivität“, mit %@ und den aktuellen Einstellungen. Jedes Transkript wird ersetzt; Zusammenfassung, Kapitel, Aufgaben, Favoriten, Notizen, Übersetzung, Chat und Sprecherzuordnungen werden entfernt."
+            "value": "Die Transkriptionen laufen nacheinander unter „Aktivität“, mit %@ und den aktuellen Einstellungen. Jedes Transkript wird ersetzt; Zusammenfassung, Kapitel, Aufgaben, Favoriten, Segmentnotizen, Übersetzung, Chat und Sprecherzuordnungen werden entfernt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se ejecutan una tras otra en Actividad, con %@ y tus ajustes actuales. Cada transcripción se sustituye, y se quitan su resumen, capítulos, tareas, favoritos, notas, traducción, chat y asignaciones de hablantes."
+            "value": "Se ejecutan una tras otra en Actividad, con %@ y tus ajustes actuales. Cada transcripción se sustituye, y se quitan su resumen, capítulos, tareas, favoritos, notas de segmentos, traducción, chat y asignaciones de hablantes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ils sont transcrits l'un après l'autre dans Activité, avec %@ et vos réglages actuels. Chaque transcription est remplacée, et son résumé, ses chapitres, ses actions à mener, ses favoris, ses notes, sa traduction, sa discussion et l'attribution des intervenants sont supprimés."
+            "value": "Ils sont transcrits l'un après l'autre dans Activité, avec %@ et vos réglages actuels. Chaque transcription est remplacée, et son résumé, ses chapitres, ses actions à mener, ses favoris, ses notes de segments, sa traduction, sa discussion et l'attribution des intervenants sont supprimés."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vengono eseguite una dopo l'altra in Attività, con %@ e le tue Impostazioni attuali. Ogni trascrizione viene sostituita e riassunto, capitoli, azioni, preferiti, note, traduzione, chat e assegnazioni degli speaker vengono rimossi."
+            "value": "Vengono eseguite una dopo l'altra in Attività, con %@ e le tue Impostazioni attuali. Ogni trascrizione viene sostituita e riassunto, capitoli, azioni, preferiti, note dei segmenti, traduzione, chat e assegnazioni degli speaker vengono rimossi."
           }
         }
       }
@@ -66818,31 +66934,31 @@
         }
       }
     },
-    "The audio is deleted.": {
+    "The audio and any notes are deleted.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Audio wird gelöscht."
+            "value": "Das Audio und alle Notizen werden gelöscht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El audio se elimina."
+            "value": "El audio y las notas se eliminan."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'audio est supprimé."
+            "value": "L'audio et les notes éventuelles sont supprimés."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'audio viene eliminato."
+            "value": "L'audio e le eventuali note vengono eliminati."
           }
         }
       }
@@ -66872,6 +66988,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "L'audio è stato salvato nella libreria."
+          }
+        }
+      }
+    },
+    "Your notes were saved to your library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Notizen wurden in der Mediathek gesichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus notas se han guardado en tu biblioteca."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos notes ont été enregistrées dans votre bibliothèque."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le tue note sono state salvate nella libreria."
           }
         }
       }
@@ -68164,37 +68309,37 @@
         }
       }
     },
-    "The transcript will be replaced. Its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments will be removed. If Generate an AI title and summary is on, a new AI title is written.": {
+    "The transcript will be replaced. Its summary, chapters, action items, favorites, segment notes, translation, chat and speaker assignments will be removed. If Generate an AI title and summary is on, a new AI title is written.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Transkript wird ersetzt. Zusammenfassung, Kapitel, Aufgaben, Favoriten, Notizen, Übersetzung, Chat und Sprecherzuordnungen werden entfernt. Ist „KI-Titel und -Zusammenfassung erzeugen“ aktiv, wird ein neuer KI-Titel geschrieben."
+            "value": "Das Transkript wird ersetzt. Zusammenfassung, Kapitel, Aufgaben, Favoriten, Segmentnotizen, Übersetzung, Chat und Sprecherzuordnungen werden entfernt. Ist „KI-Titel und -Zusammenfassung erzeugen“ aktiv, wird ein neuer KI-Titel geschrieben."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The transcript will be replaced. Its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments will be removed. If Generate an AI title and summary is on, a new AI title is written."
+            "value": "The transcript will be replaced. Its summary, chapters, action items, favorites, segment notes, translation, chat and speaker assignments will be removed. If Generate an AI title and summary is on, a new AI title is written."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La transcripción se sustituirá. Se quitarán su resumen, capítulos, tareas, favoritos, notas, traducción, chat y asignaciones de hablantes. Si Generar un título y un resumen con IA está activado, se escribe un título nuevo de IA."
+            "value": "La transcripción se sustituirá. Se quitarán su resumen, capítulos, tareas, favoritos, notas de segmentos, traducción, chat y asignaciones de hablantes. Si Generar un título y un resumen con IA está activado, se escribe un título nuevo de IA."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La transcription sera remplacée. Son résumé, ses chapitres, ses actions à mener, ses favoris, ses notes, sa traduction, sa discussion et l'attribution des intervenants seront supprimés. Si « Générer un titre et un résumé IA » est activé, un nouveau titre IA est rédigé."
+            "value": "La transcription sera remplacée. Son résumé, ses chapitres, ses actions à mener, ses favoris, ses notes de segments, sa traduction, sa discussion et l'attribution des intervenants seront supprimés. Si « Générer un titre et un résumé IA » est activé, un nouveau titre IA est rédigé."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La trascrizione verrà sostituita. Riassunto, capitoli, azioni, preferiti, note, traduzione, chat e assegnazioni degli speaker verranno rimossi. Se “Genera un titolo e un riassunto con l'AI” è attivo, viene scritto un nuovo titolo."
+            "value": "La trascrizione verrà sostituita. Riassunto, capitoli, azioni, preferiti, note dei segmenti, traduzione, chat e assegnazioni degli speaker verranno rimossi. Se “Genera un titolo e un riassunto con l'AI” è attivo, viene scritto un nuovo titolo."
           }
         }
       }
@@ -89569,6 +89714,35 @@
         }
       }
     },
+    "Show Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notizen einblenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar notas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les notes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra le note"
+          }
+        }
+      }
+    },
     "Hide Live Transcript": {
       "extractionState": "manual",
       "localizations": {
@@ -89594,6 +89768,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nascondi la trascrizione in tempo reale"
+          }
+        }
+      }
+    },
+    "Hide Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notizen ausblenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar notas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer les notes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi le note"
           }
         }
       }
@@ -93488,31 +93691,31 @@
         }
       }
     },
-    "It runs in Activity, with %@ and your current Settings. The transcript is replaced, and its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments are removed.": {
+    "It runs in Activity, with %@ and your current Settings. The transcript is replaced, and its summary, chapters, action items, favorites, segment notes, translation, chat and speaker assignments are removed.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Läuft unter „Aktivität“, mit %@ und den aktuellen Einstellungen. Das Transkript wird ersetzt; Zusammenfassung, Kapitel, Aufgaben, Favoriten, Notizen, Übersetzung, Chat und Sprecherzuordnungen werden entfernt."
+            "value": "Läuft unter „Aktivität“, mit %@ und den aktuellen Einstellungen. Das Transkript wird ersetzt; Zusammenfassung, Kapitel, Aufgaben, Favoriten, Segmentnotizen, Übersetzung, Chat und Sprecherzuordnungen werden entfernt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se ejecuta en Actividad, con %@ y tus ajustes actuales. La transcripción se sustituye, y se quitan su resumen, capítulos, tareas, favoritos, notas, traducción, chat y asignaciones de hablantes."
+            "value": "Se ejecuta en Actividad, con %@ y tus ajustes actuales. La transcripción se sustituye, y se quitan su resumen, capítulos, tareas, favoritos, notas de segmentos, traducción, chat y asignaciones de hablantes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il est transcrit dans Activité, avec %@ et vos réglages actuels. La transcription est remplacée, et son résumé, ses chapitres, ses actions à mener, ses favoris, ses notes, sa traduction, sa discussion et l'attribution des intervenants sont supprimés."
+            "value": "Il est transcrit dans Activité, avec %@ et vos réglages actuels. La transcription est remplacée, et son résumé, ses chapitres, ses actions à mener, ses favoris, ses notes de segments, sa traduction, sa discussion et l'attribution des intervenants sont supprimés."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Viene eseguita in Attività, con %@ e le tue Impostazioni attuali. La trascrizione viene sostituita e riassunto, capitoli, azioni, preferiti, note, traduzione, chat e assegnazioni degli speaker vengono rimossi."
+            "value": "Viene eseguita in Attività, con %@ e le tue Impostazioni attuali. La trascrizione viene sostituita e riassunto, capitoli, azioni, preferiti, note dei segmenti, traduzione, chat e assegnazioni degli speaker vengono rimossi."
           }
         }
       }

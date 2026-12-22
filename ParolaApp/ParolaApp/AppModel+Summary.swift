@@ -145,29 +145,38 @@ extension AppModel {
     // MARK: - Transcript pane mode
 
     enum TranscriptPaneMode: String, CaseIterable, Sendable {
-        case transcript, summary, chat
+        case transcript, summary, chat, notes
     }
 
-    /// ⌥⌘1/2/3 and the toolbar picker: the transcript has to be on screen, and `.summary`/`.chat` need the AI feature.
+    /// The toolbar picker's tabs: Notes only for an entry that has some, or while it is open to write the first.
+    var offeredPaneModes: [TranscriptPaneMode] {
+        TranscriptPaneMode.allCases.filter { mode in
+            guard mode == .notes else { return canShow(mode) }
+            return canShow(mode) && (transcriptPaneMode == .notes || !selectedEntryTakeNotes.isEmpty)
+        }
+    }
+
+    /// ⌥⌘1/2/3/4 and the toolbar picker: the transcript has to be on screen, `.summary`/`.chat` need the AI feature, and `.notes` a saved entry.
     func canShow(_ mode: TranscriptPaneMode) -> Bool {
         transcriptIsOnScreen && paneCanHold(mode)
     }
 
-    /// Every mode needs a transcript; `.summary`/`.chat` also need the AI feature.
+    /// Every mode needs a transcript; `.summary`/`.chat` also need the AI feature, and `.notes` an entry to keep them in.
     private func paneCanHold(_ mode: TranscriptPaneMode) -> Bool {
         switch mode {
         case .transcript: return hasTranscript
         case .summary, .chat: return hasTranscript && features.isEnabled(.ai)
+        case .notes: return hasTranscript && selectedEntryID != nil
         }
     }
 
-    /// The one entry point for switching modes: the toolbar picker, ⌥⌘1/2/3 and the bridge all call this.
+    /// The one entry point for switching modes: the toolbar picker, ⌥⌘1/2/3/4 and the bridge all call this.
     func setTranscriptPaneMode(_ mode: TranscriptPaneMode) {
         guard paneCanHold(mode) else { return }
         transcriptPaneMode = mode
     }
 
-    /// A layout only shows on the Transcript pane, so picking one from Summary or Chat goes there too; Paragraphs hands Segments its selection.
+    /// A layout only shows on the Transcript pane, so picking one from another pane goes there too; Paragraphs hands Segments its selection.
     func showTranscriptLayout(_ layout: TranscriptDisplayMode) {
         if settings.transcriptDisplayMode == .transcript, layout == .segments {
             playback.noteLayoutSelection(selectedParagraphSegmentIDs, in: selectedEntryID)

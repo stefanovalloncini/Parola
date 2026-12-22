@@ -59,6 +59,7 @@ extension AppModel {
         // docx and pdf have no text to paste; the clipboard gets what the preview shows.
         var titled = exportSheetSpec.textRendering
         titled.options.documentTitle = currentTranscriptTitle
+        titled.options.takeNotes = selectedEntryTakeNotes
         let spec = titled
         return Task { [weak self] in
             do {
@@ -84,6 +85,7 @@ extension AppModel {
         guard let transcript = exportSource(for: spec) else { throw ParolaError.ioError("No transcript to export.") }
         var spec = spec
         spec.options.documentTitle = currentTranscriptTitle
+        spec.options.takeNotes = selectedEntryTakeNotes
         let titled = spec
         try await OffMain.io {
             let data = try Exporters.exporter(for: titled).render(transcript)
@@ -92,6 +94,12 @@ extension AppModel {
         }
     }
 
+    /// What was written about the recording on screen, as the Markdown export ends with.
+    var selectedEntryTakeNotes: [TakeNote] {
+        selectedEntryID.flatMap { libraryEntry(id: $0) }?.takeNotes ?? []
+    }
+
+    /// The notes on lines and the ones written about the recording, in one list by time.
     func exportSegmentNotesAsMarkdown() {
         guard let transcript,
               let entryID = selectedEntryID,
@@ -99,6 +107,7 @@ extension AppModel {
             return
         }
         let notes = entry.segmentNotes
+        let takeNotes = entry.takeNotes
         // The heading is read, the file name is written: only the latter has characters to lose.
         let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
         let fileName = TranscriptShareFile.safeName(for: title)
@@ -108,7 +117,7 @@ extension AppModel {
                 suggestedName: "\(fileName)-notes.md",
                 allowedTypes: [.plainText]
             ) else { return }
-            let body = NotesMarkdownRenderer.render(transcript: transcript, notes: notes, title: title)
+            let body = NotesMarkdownRenderer.render(transcript: transcript, notes: notes, takeNotes: takeNotes, title: title)
             do {
                 try await OffMain.io {
                     try Data(body.utf8).write(to: url, options: .atomic)
@@ -384,7 +393,7 @@ extension AppModel {
 
     func copyTranscriptAsFormat(_ format: ExportFormat) {
         guard let transcript else { return }
-        let exporter = makeExporter(for: format, documentTitle: currentTranscriptTitle)
+        let exporter = makeExporter(for: format, documentTitle: currentTranscriptTitle, takeNotes: selectedEntryTakeNotes)
         Task {
             do {
                 let data = try await OffMain.io({ try exporter.render(transcript) })
@@ -496,9 +505,12 @@ extension AppModel {
         return spec
     }
 
-    func makeExporter(for format: ExportFormat, includeTimestamps: Bool? = nil, documentTitle: String? = nil) -> TranscriptExporter {
+    func makeExporter(
+        for format: ExportFormat, includeTimestamps: Bool? = nil, documentTitle: String? = nil, takeNotes: [TakeNote] = []
+    ) -> TranscriptExporter {
         var spec = exportSpec(for: format, includeTimestamps: includeTimestamps)
         spec.options.documentTitle = documentTitle
+        spec.options.takeNotes = takeNotes
         return Exporters.exporter(for: spec)
     }
 }

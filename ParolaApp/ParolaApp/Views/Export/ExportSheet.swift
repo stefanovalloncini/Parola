@@ -42,6 +42,7 @@ struct ExportSheet: View {
     private var previewSpec: ExportSpec {
         var titled = spec
         titled.options.documentTitle = model.currentTranscriptTitle
+        titled.options.takeNotes = model.selectedEntryTakeNotes
         return titled
     }
 

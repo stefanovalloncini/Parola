@@ -159,7 +159,7 @@ extension AppModel.TranscriptPaneMode {
         switch self {
         case .transcript: .transcript
         case .summary: .summary
-        case .chat: nil
+        case .chat, .notes: nil
         }
     }
 }

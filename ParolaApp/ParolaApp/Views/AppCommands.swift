@@ -201,6 +201,7 @@ struct RecordingMenuState: Equatable {
 struct RecordingCommands: View {
     let model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @AppStorage(StageNotes.shownKey, store: DefaultsStore.current) private var stageNotesShown = false
 
     var body: some View {
         let menu = RecordingMenuState(
@@ -241,6 +242,14 @@ struct RecordingCommands: View {
         Button(model.liveTranscriptPanelShown ? "Hide Live Transcript" : "Show Live Transcript") { model.toggleLiveTranscript() }
         .disabled(!model.liveTranscriptTakeIsOn)
         .axLeaf("Menu.Recording.LiveTranscript")
+        let notesInView = stageNotesShown && ContentRoutes.stageIsUp(model)
+        Button(notesInView ? "Hide Notes" : "Show Notes") {
+            stageNotesShown = !notesInView
+            guard stageNotesShown else { return }
+            TakeRemote.showParola(model) { model.showMainWindow { openWindow(id: MainWindowScene.id) } }
+        }
+        .disabled(model.recording?.takesNotes != true)
+        .axLeaf("Menu.Recording.Notes")
         if model.settings.showRecordingPill, model.recordingPillHiddenForTake {
             Button("Show Recording Pill") { model.showRecordingPillAgain() }
                 .axLeaf("Menu.Recording.ShowPill")
@@ -279,6 +288,9 @@ struct ViewCommands: View {
         Button("Show Chat") { model.setTranscriptPaneMode(.chat) }
             .keyboardShortcut("3", modifiers: [.command, .option])
             .disabled(!model.canShow(.chat) || model.keyWindowIsViewer)
+        Button("Show Notes") { model.setTranscriptPaneMode(.notes) }
+            .keyboardShortcut("4", modifiers: [.command, .option])
+            .disabled(!model.canShow(.notes) || model.keyWindowIsViewer)
         Divider()
         Toggle("Paragraphs", isOn: layoutBinding(.transcript))
             .keyboardShortcut("1", modifiers: [.command, .control])
@@ -706,7 +718,7 @@ struct TranscriptCommands: View {
         }
         .disabled(!model.mainTranscriptCommandsEnabled || !model.canDeleteSelectedEntryAudio)
         .axLeaf("Menu.Transcript.DeleteAudio")
-        Button("Export Segment Notes…") { model.exportSegmentNotesAsMarkdown() }
+        Button("Export Notes…") { model.exportSegmentNotesAsMarkdown() }
             .disabled(!model.canExportSegmentNotes)
         Button("Burn Subtitles into Video…") { model.burn.requestBurnSubtitles() }
             .disabled(!model.mainTranscriptCommandsEnabled || model.burn.burnIsRunning)

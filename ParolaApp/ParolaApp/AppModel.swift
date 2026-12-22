@@ -105,6 +105,7 @@ final class AppModel {
         var markers: [TimeInterval] = []
         /// One per marker, nil for a plain one; empty when the take's markers have none.
         var markerLabels: [String?] = []
+        var notes: [TakeNote] = []
         var sourceAppBundleID: String?
         var folderID: UUID?
         var speakerCandidates: [SpeakerCandidate] = []
@@ -4300,6 +4301,7 @@ final class AppModel {
     }
 
     private func beginSession(_ session: RecordingSession) {
+        saveLateNotes()
         dictationAudio.stop()
         takeLevels = TakeLevelHistory()
         takeMicLevels = nil
@@ -4314,6 +4316,7 @@ final class AppModel {
     /// A take that ended without anything to show, like a cancel, leaves no session behind.
     private func endSession(of takeID: Int?) {
         guard let takeID, recording?.takeID == takeID else { return }
+        saveLateNotes()
         recording = nil
         takeLevels = nil
         takeMicLevels = nil
@@ -4445,6 +4448,7 @@ final class AppModel {
         mayBeStale: Bool = false, brokenModel: String? = nil
     ) {
         if let permission { logPermissionAnswer(permission) }
+        let message = keepNotesAlone(of: takeID) ? Self.savingNotes(message) : message
         guard let takeID else {
             phase = .failed(message: message)
             if let retry { armTakeRetry(retry) }
@@ -4873,6 +4877,10 @@ final class AppModel {
         updateSession(of: take?.id) { session in
             if session.isArming, let captureUp { session.markCapturing(at: captureUp) }
             session.finish(at: Date())
+            session.recovery = take?.recovery
+        }
+        if let recovery = take?.recovery, let notes = recording?.notes.tidied(), recording?.takeID == take?.id, !notes.isEmpty {
+            changeRecoveryCheckpoint(recovery) { $0.notes = notes }
         }
     }
 
@@ -5136,6 +5144,7 @@ final class AppModel {
                 if let heard {
                     await landLetGoInterruptedTake(letGo, audio: heard)
                 } else {
+                    keepNotesAlone(of: letGo)
                     if let recovery = letGo.take.recovery {
                         recoveryHeldByTake.remove(recovery)
                         endRecovery(recovery)
@@ -5278,7 +5287,10 @@ final class AppModel {
         if let recovery { recoveryHeldByTake.insert(recovery) }
         let confirmed = liveSegments
         let given = annotations(of: take?.id)
-        updateSession(of: take?.id) { $0.fail(reason) }
+        updateSession(of: take?.id) { session in
+            session.fail(reason)
+            session.recovery = recovery
+        }
         teardownStreaming(take)
         let audioURL = await session?.recordingAudioURL()
         var message = reason
@@ -5310,7 +5322,10 @@ final class AppModel {
             endRecovery(recovery)
         }
         // A take started while this one was being kept has the Stage now; this one is in the library.
-        guard activeTake == nil else { return }
+        guard activeTake == nil else {
+            if !savedPartial, let take { keepNotesAlone(of: FinishingAlone(take: take, annotations: given)) }
+            return
+        }
         liveSegments = []
         livePartialText = ""
         let retry = audioURL.map {
@@ -5351,7 +5366,7 @@ final class AppModel {
         let note: TakeTitleSuffix? = cutShort ? .interrupted : untranscribed ? .notTranscribed : nil
         // Cancelled, or followed by another take, while those ran: it goes to the library without touching the screen.
         if let take, !takeIsCurrent(take) {
-            liveTakesFinishingAlone.removeValue(forKey: take.id)
+            let letGo = liveTakesFinishingAlone.removeValue(forKey: take.id) ?? FinishingAlone(take: take, annotations: given)
             if hasContent {
                 let title = given.title(for: takeCategory)
                 saveTake(
@@ -5371,6 +5386,7 @@ final class AppModel {
                     endRecovery(recovery)
                 }
                 if recording?.takeID == take.id { reportTakeFailure(Self.nothingRecordedMessage(), take: take.id) }
+                keepNotesAlone(of: letGo)
             }
             return
         }
@@ -5591,12 +5607,14 @@ final class AppModel {
         // Await delivery of the final .finished event; cancelling here can drop the whole recording.
         await consumer?.value
         if streamingConsumer == consumer { streamingConsumer = nil }
-        let message = Self.streamEndedWithoutTranscriptMessage()
-        if let take, liveTakesFinishingAlone.removeValue(forKey: take.id) != nil {
+        var message = Self.streamEndedWithoutTranscriptMessage()
+        if let take, let letGo = liveTakesFinishingAlone.removeValue(forKey: take.id) {
             if let recovery = take.recovery { recoveryHeldByTake.remove(recovery) }
             reportTakeFailure(message, take: take.id)
+            keepNotesAlone(of: letGo)
         }
         // A no-op when .finished already ended the take; it covers a stream that ends without one.
+        if recording?.isRunning == true, keepNotesAlone(of: take?.id) { message = Self.savingNotes(message) }
         updateSession(of: take?.id) { if $0.isRunning { $0.fail(message) } }
         endLiveTake(take)
     }
@@ -5608,7 +5626,10 @@ final class AppModel {
     ) async {
         let message = String(localized: "Parola couldn't keep writing the recording to disk.")
             + " " + String(localized: "The recording up to this point was saved to your library.")
-        updateSession(of: take) { $0.fail(message) }
+        updateSession(of: take) { session in
+            session.fail(message)
+            session.recovery = recovery
+        }
         _ = try? await OffMain.io { WAVHeaderRepair.makeReadable(cut.url) }
         let saving = saveTake(
             Self.untranscribedTranscript(of: cut.url, language: currentOptions.language),
@@ -5744,6 +5765,7 @@ final class AppModel {
         replacing previous: Int? = nil, take: Int? = nil, annotations: TakeAnnotations = TakeAnnotations(),
         liveNames: LiveTakeNames? = nil, mayRemoveAudio: Bool = false
     ) async {
+        let annotations = withNewestNotes(annotations, of: take, recovery: previous)
         liveRecordingAudioURL = nil
         takeRunCounter &+= 1
         let run = takeRunCounter
@@ -5769,7 +5791,10 @@ final class AppModel {
         } else {
             phase = .transcribing(file: url)
         }
-        updateSession(of: take) { $0.transcribing(progress: nil) }
+        updateSession(of: take) { session in
+            session.transcribing(progress: nil)
+            session.recovery = recovery
+        }
         if let previous {
             recoveryHeldByTake.remove(previous)
             await pendingRecoveryWrite?.value
@@ -5875,6 +5900,7 @@ final class AppModel {
         recovery: Int?, forNewWork: Bool, afterRecording: Bool, stoppedByUser: Bool, take: Int?, annotations: TakeAnnotations
     ) {
         let stopped = error is CancellationError || Task.isCancelled
+        let annotations = withNewestNotes(annotations, of: take, recovery: recovery)
         let saving = saveTake(
             Self.untranscribedTranscript(of: url, language: currentOptions.language),
             audio: url,
@@ -6053,6 +6079,7 @@ final class AppModel {
     ) -> Task<LibraryEntry, any Error> {
         // A mic track that couldn't be folded in waits for this entry, and its side was never transcribed.
         let micWaits = audio.map { pendingMicTracks[$0] != nil } ?? true
+        let annotations = withNewestNotes(annotations, of: take, recovery: recovery)
         // A typed title is the user's: it replaces the generated one, and carries none of its notes.
         let saving = land(RunLanding(
             kind: kind,
@@ -6064,11 +6091,13 @@ final class AppModel {
             titleSource: annotations.typedTitle == nil ? nil : .user,
             takeMarkers: annotations.markers,
             takeMarkerLabels: annotations.markerLabels,
+            takeNotes: annotations.notes,
             sourceAppBundleID: annotations.sourceAppBundleID,
             folderID: annotations.folderID,
             speakerCandidates: annotations.speakerCandidates,
             mayRemoveAudio: mayRemoveAudio && !micWaits
         ))
+        updateSession(of: take) { $0.notesGo(with: saving) }
         if let recovery { recoveryHeldByTake.insert(recovery) }
         if let audio { takeFilesBeingSaved[audio, default: 0] += 1 }
         trackTakeWork { [weak self, library] in
@@ -6094,6 +6123,7 @@ final class AppModel {
                     self?.keepForNextLaunch(recovery)
                 }
             }
+            if let take, let self, self.recording?.takeID == take { self.saveLateNotes() }
             self?.updateSession(of: take) { $0.land(entryID: entry?.id) }
             if kind == .recording || kind == .liveTake || kind == .backgroundLiveTake, take != nil, let entry {
                 self?.takeSavedNotice = TakeSavedNotice(
@@ -6236,19 +6266,108 @@ final class AppModel {
         guard let take = controlledTake else { return }
         let before = recording
         updateSession(of: take.id) { $0.rename(typed) }
-        if recording != before { checkpointRenameSoon(of: take.id) }
+        if recording != before { checkpointTypingSoon() }
     }
 
-    /// A rename reaches the take's checkpoint within a second: one write for a run of keystrokes, never one for each.
-    private func checkpointRenameSoon(of takeID: Int) {
+    /// Every keystroke in the notepad lands here, so Stop, a call's end and a quit save a line as far as it was typed; the take is named, so nothing typed on one Stage reaches the next take.
+    func writeTakeNote(_ id: TakeNote.ID, text: String, of takeID: Int) {
+        var written = false
+        updateSession(of: takeID) { written = $0.writeNote(id, text: text, at: Date()) }
+        guard written, let session = recording else { return }
+        // In memory at once: a take started over this one takes the session, and this one's save then reads its checkpoint.
+        if let recovery = session.recovery { recoveryCheckpoints[recovery]?.notes = session.notes.tidied() }
+        checkpointTypingSoon()
+    }
+
+    /// The person left the notepad's line: one left empty goes.
+    func leaveTakeNote(of takeID: Int) {
+        updateSession(of: takeID) { $0.dropBlankNotes() }
+    }
+
+    /// `given` with the notes as they stand now, since the notepad takes words after Stop too: from the take's session, or its checkpoint once a newer take has the session.
+    private func withNewestNotes(_ given: TakeAnnotations, of takeID: Int?, recovery: Int?) -> TakeAnnotations {
+        var given = given
+        if let takeID, let session = recording, session.takeID == takeID {
+            given.notes = session.notes.tidied()
+        } else if let recovery, let notes = recoveryCheckpoints[recovery]?.notes {
+            given.notes = notes
+        }
+        return given
+    }
+
+    /// A take that ends with nothing to save still keeps what was written about it, in an entry of its own; false when there is nothing to keep, or a save has it.
+    @discardableResult
+    private func keepNotesAlone(of takeID: Int?) -> Bool {
+        guard let takeID, let session = recording, session.takeID == takeID, session.save == nil else { return false }
+        return keepNotesAlone(annotations(of: takeID), source: session.source.entrySource, category: session.category, take: takeID)
+    }
+
+    /// For a take let go while it finished, whose session a newer take may hold by now.
+    private func keepNotesAlone(of letGo: FinishingAlone) {
+        guard recording?.takeID != letGo.take.id else {
+            keepNotesAlone(of: letGo.take.id)
+            return
+        }
+        let given = withNewestNotes(letGo.annotations, of: letGo.take.id, recovery: letGo.take.recovery)
+        keepNotesAlone(given, source: letGo.take.source.entrySource, category: letGo.take.category, take: letGo.take.id)
+    }
+
+    @discardableResult
+    private func keepNotesAlone(_ given: TakeAnnotations, source: EntrySource, category: EntryCategory, take: Int) -> Bool {
+        guard !given.notes.isEmpty else { return false }
+        saveTake(
+            Transcript(segments: [], language: currentOptions.language ?? "auto", modelName: ""), audio: nil,
+            title: given.title(for: category), source: source, category: category, landingAs: .salvagedTake,
+            recovery: nil, take: take, annotations: given
+        )
+        return true
+    }
+
+    nonisolated static func savingNotes(_ message: String, bundle: Bundle = .main) -> String {
+        message + " " + String(localized: "Your notes were saved to your library.", bundle: bundle)
+    }
+
+    /// What was typed after the take's save took its notes goes into the entry that save makes, at the latest as the Stage lets the take go.
+    @discardableResult
+    private func saveLateNotes() -> Bool {
+        guard let session = recording, !session.notesAreSaved, !session.notes.isEmpty || session.save != nil else { return false }
+        guard let save = session.save else {
+            // A failed live take whose save is still being put together takes them with it.
+            guard case .failed = session.state, session.recovery.map({ !recoveryHeldByTake.contains($0) }) ?? true else { return false }
+            return keepNotesAlone(of: session.takeID)
+        }
+        updateSession(of: session.takeID) { $0.notesGo() }
+        let notes = session.notes
+        trackTakeWork { [weak self, library] in
+            guard let entry = try? await save.value else {
+                // The save that failed left the take's checkpoint for the next launch.
+                if let recovery = session.recovery { self?.changeRecoveryCheckpoint(recovery) { $0.notes = notes.tidied() } }
+                return
+            }
+            do {
+                let written = try await library.setTakeNotes(notes, for: entry.id)
+                self?.patchLibraryEntry(id: entry.id) { $0.takeNotes = written.manifest.takeNotes }
+            } catch {
+                self?.warn(FailureText.message(for: error), title: .libraryNotSaved)
+            }
+        }
+        return true
+    }
+
+    /// A title or a note reaches the take's checkpoint within a second: one write for a run of keystrokes, never one for each.
+    private func checkpointTypingSoon() {
         guard renameCheckpoint == nil else { return }
         let clock = clock
         renameCheckpoint = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1), clock: clock)
             guard let self else { return }
             self.renameCheckpoint = nil
-            guard self.activeTake?.id == takeID else { return }
-            self.writeRecordingCheckpoint()
+            if self.activeTake != nil {
+                self.writeRecordingCheckpoint()
+            } else if let session = self.recording, let recovery = session.recovery {
+                self.changeRecoveryCheckpoint(recovery) { $0.notes = session.notes.tidied() }
+            }
+            self.saveLateNotes()
         }
     }
 
@@ -6280,6 +6399,7 @@ final class AppModel {
             typedTitle: session.titleSource == .user ? session.title : nil,
             markers: session.markers,
             markerLabels: session.markerLabels.contains { $0 != nil } ? session.markerLabels : [],
+            notes: session.notes.tidied(),
             sourceAppBundleID: session.sourceAppBundleID,
             folderID: session.folderID,
             speakerCandidates: session.speakerCandidates
@@ -6388,7 +6508,10 @@ final class AppModel {
     func flushForQuit(flushDiagnostics: (@Sendable () async -> Void)?) async {
         let flush = QuitFlush(model: self, flushDiagnostics: flushDiagnostics)
         runningQuitFlush = flush
-        let finished: Void? = await AsyncTimeout.run(quitFlushLimit, clock: clock) { await flush.run() }
+        let finished: Void? = await AsyncTimeout.run(quitFlushLimit, clock: clock) { @MainActor [weak self] in
+            if self?.saveLateNotes() == true { await self?.waitForTakeWork() }
+            await flush.run()
+        }
         runningQuitFlush = nil
         quitFlushed = true
         if finished == nil { flush.reportUnfinished() }
@@ -6477,13 +6600,18 @@ final class AppModel {
         var heardNothing = false
         if unheard, !cutShort, let url = prepared { heardNothing = await Self.holdsNoAudio(url) }
         if heardNothing {
+            keepNotesAlone(of: take?.id)
             endSession(of: take?.id)
         } else {
             updateSession(of: take?.id) { $0.land(entryID: nil) }
         }
         resolveRecordingOutcome(.failure(IntentActionError.cancelled), take: take?.id)
         // Without a file the checkpoint stays, so the next launch offers what it points at.
-        guard let prepared else { return }
+        guard let prepared else {
+            if recovery.flatMap({ recoveryCheckpoints[$0] }) == nil { keepNotesAlone(of: take?.id) }
+            await pendingRecoveryWrite?.value
+            return
+        }
         guard !heardNothing else {
             releaseStoppedMicTrack(micFile)
             if let recovery {

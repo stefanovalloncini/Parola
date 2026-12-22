@@ -777,14 +777,14 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "setTranscriptPaneMode",
                 area: .library,
-                summary: "Switches the transcript column between Transcript, Summary and Chat.",
+                summary: "Switches the transcript column between Transcript, Summary, Chat and Notes.",
                 kind: .mutating,
                 args: [
                     .init(
                         name: "mode",
                         kind: .string(enum: AppModel.TranscriptPaneMode.allCases.map(\.rawValue)),
                         required: true,
-                        summary: "transcript, summary, or chat"
+                        summary: "transcript, summary, chat or notes"
                     ),
                 ],
                 handler: { args, ctx in

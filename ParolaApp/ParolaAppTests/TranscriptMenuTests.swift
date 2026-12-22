@@ -124,7 +124,7 @@ struct TranscriptMenuTests {
             ],
             [
                 #"Button("Export…")"#, #"Menu("Export As")"#, #"Button("Export Audio…")"#, #"Button("Trim Audio…")"#, #"Button("Delete Audio…")"#,
-                #"Button("Export Segment Notes…")"#, #"Button("Burn Subtitles into Video…")"#,
+                #"Button("Export Notes…")"#, #"Button("Burn Subtitles into Video…")"#,
             ],
             [#"Button("Share…")"#, #"Button("Send via Mail…")"#, "SendToMenu(", #"Button("Print Transcript…")"#],
             [#"Button("Open in New Window")"#],

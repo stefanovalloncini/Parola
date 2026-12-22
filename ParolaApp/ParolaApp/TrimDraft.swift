@@ -201,6 +201,7 @@ enum TrimSheetCopy {
                 ? String(localized: "1 flag", bundle: bundle)
                 : String(localized: "\(impact.flags) flags", bundle: bundle))
         }
+        if impact.takeNotes > 0 { items.append(String(localized: "\(impact.takeNotes) notes", bundle: bundle)) }
         if impact.chapters > 0 {
             items.append(impact.chapters == 1
                 ? String(localized: "1 chapter", bundle: bundle)

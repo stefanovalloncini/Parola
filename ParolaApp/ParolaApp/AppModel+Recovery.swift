@@ -48,6 +48,8 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
     var markerLabels: [String?]?
     /// The folder the take was started in, kept so a recovered take lands there too.
     var folderID: UUID?
+    /// What was written about the take while it ran; nil when nothing was.
+    var notes: [TakeNote]?
     /// The take saves its audio without a transcript, so an entry found untranscribed is left that way; nil in a file written before the field.
     var savesAudioOnly: Bool?
 
@@ -93,6 +95,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         self.markers = annotations.flatMap { $0.markers.isEmpty ? nil : $0.markers }
         self.markerLabels = annotations.flatMap { $0.markerLabels.isEmpty ? nil : $0.markerLabels }
         self.folderID = annotations?.folderID
+        self.notes = annotations.flatMap { $0.notes.isEmpty ? nil : $0.notes }
         self.savesAudioOnly = savesAudioOnly
     }
 
@@ -119,13 +122,18 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         markers = try c.decodeIfPresent([TimeInterval].self, forKey: .markers)
         markerLabels = try c.decodeIfPresent([String?].self, forKey: .markerLabels)
         folderID = try c.decodeIfPresent(UUID.self, forKey: .folderID)
+        notes = try? c.decodeIfPresent([TakeNote].self, forKey: .notes)
         savesAudioOnly = try c.decodeIfPresent(Bool.self, forKey: .savesAudioOnly)
     }
 
     /// What the take's session held for its entry, which a recovered take lands with as its own landing would have.
     var annotations: AppModel.TakeAnnotations {
-        AppModel.TakeAnnotations(typedTitle: typedTitle, markers: markers ?? [], markerLabels: markerLabels ?? [], folderID: folderID)
+        AppModel.TakeAnnotations(
+            typedTitle: typedTitle, markers: markers ?? [], markerLabels: markerLabels ?? [], notes: notes ?? [], folderID: folderID
+        )
     }
+
+    var hasNotes: Bool { notes?.isEmpty == false }
 
     /// A take by its title, a file by its name; a link by the video's title, or the link itself before the title was known.
     var sourceName: String? {
@@ -252,7 +260,8 @@ extension AppModel {
         let startedAt = activeTake.map(\.recoveryStartedAt) ?? recordingRecoveryStartedAt
         guard let generation, let startedAt else { return }
         let segments = activeTakeHasLiveText ? [] : liveSegments
-        guard !segments.isEmpty || liveRecordingAudioURL != nil else { return }
+        let given = annotations(of: activeTake?.id)
+        guard !segments.isEmpty || liveRecordingAudioURL != nil || !given.notes.isEmpty else { return }
         writeRecoveryFile(generation: generation, RecoveryCheckpoint(
             kind: .recording,
             startedAt: startedAt,
@@ -265,7 +274,7 @@ extension AppModel {
             companionAudioURL: liveCompanionAudioURL,
             companionStartOffset: liveCompanionAudioURL == nil ? nil : liveCompanionStartOffset,
             companionStopped: liveCompanionAudioURL == nil ? nil : micTrack?.stoppedEarly,
-            annotations: annotations(of: activeTake?.id),
+            annotations: given,
             savesAudioOnly: activeTake?.savesAudioOnly == true ? true : nil
         ))
     }
@@ -302,10 +311,16 @@ extension AppModel {
 
     /// Rewrites a live checkpoint from what it last said, and waits until the new one is on disk.
     func rewriteRecoveryCheckpoint(_ generation: Int, _ change: (inout RecoveryCheckpoint) -> Void) async {
+        guard recoveryCheckpoints[generation] != nil else { return }
+        changeRecoveryCheckpoint(generation, change)
+        await pendingRecoveryWrite?.value
+    }
+
+    /// The same rewrite, queued behind the checkpoints before it.
+    func changeRecoveryCheckpoint(_ generation: Int, _ change: (inout RecoveryCheckpoint) -> Void) {
         guard var checkpoint = recoveryCheckpoints[generation] else { return }
         change(&checkpoint)
         writeRecoveryFile(generation: generation, checkpoint)
-        await pendingRecoveryWrite?.value
     }
 
     /// Deletes that run's checkpoint unless a take's run or save still needs it; other runs' checkpoints stay.
@@ -433,13 +448,18 @@ extension AppModel {
                 live.formUnion(checkpoint.referencedPaths)
                 continue
             }
-            guard Self.isRestorable(checkpoint) else {
+            let restorable = Self.isRestorable(checkpoint)
+            guard restorable || (checkpoint.isTake && checkpoint.hasNotes) else {
                 try? FileManager.default.removeItem(at: file)
                 continue
             }
             var claimed = checkpoint
             claimed.owner = recoveryOwner?.id
             settleCheckpointFile(claimed, at: file)
+            guard restorable else {
+                keepRecoveredNotes(claimed)
+                continue
+            }
             if claimed.kind == .micTrack {
                 waiting.append(claimed)
             } else {
@@ -624,6 +644,17 @@ extension AppModel {
         if let mic = checkpoint.companionAudioURL, isInflightFile(mic) { try? FileManager.default.removeItem(at: MicTrackNote.url(for: mic)) }
     }
 
+    /// A take whose recording is gone still has what was written about it, which goes to the library without a question.
+    private func keepRecoveredNotes(_ checkpoint: RecoveryCheckpoint) {
+        let category = checkpoint.category ?? .transcription
+        saveTake(
+            Transcript(segments: [], language: checkpoint.language ?? "auto", modelName: ""), audio: nil,
+            title: Self.recoveredRecordingTitle(startedAt: checkpoint.startedAt, category: category),
+            source: checkpoint.source ?? .microphone, category: category, landingAs: .salvagedTake,
+            recovery: adoptRecovery(checkpoint), annotations: checkpoint.annotations
+        )
+    }
+
     /// Saves a take without opening it; its checkpoint goes once the entry exists, and a file or link's offer just lapses.
     private func keepRecoveredTake(_ checkpoint: RecoveryCheckpoint, releasingReferencesWhenSaved: Bool) {
         guard checkpoint.isTake else {
@@ -742,7 +773,7 @@ extension AppModel {
 
     /// What a recording checkpoint holds as a transcript, not transcribed when no words came through; nil when it holds nothing at all.
     nonisolated static func restoredTranscript(_ checkpoint: RecoveryCheckpoint, audioURL: URL?) -> Transcript? {
-        guard !checkpoint.segments.isEmpty || audioURL != nil else { return nil }
+        guard !checkpoint.segments.isEmpty || audioURL != nil || checkpoint.hasNotes else { return nil }
         return Transcript(
             segments: checkpoint.segments,
             language: checkpoint.language ?? "en",

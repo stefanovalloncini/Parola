@@ -14,7 +14,7 @@ The Parola Dev build uses `parola-dev://` in place of `parola://`.
 | `parola://meeting` | Starts a meeting take (Mac audio and the microphone), as Record Meeting does, or shows the one that is running. |
 | `parola://meeting?title=<text>` | The same, with the take titled. |
 | `parola://open?entry=<id>` | Opens a transcript. An id the library doesn't hold does nothing and writes one line to the log. |
-| `parola://open?entry=<id>&tab=<tab>` | Opens it on `transcript`, `summary` or `chat`. A tab that is off or unknown leaves the transcript. |
+| `parola://open?entry=<id>&tab=<tab>` | Opens it on `transcript`, `summary`, `chat` or `notes`. A tab that is off or unknown leaves the transcript. |
 | `parola://open?entry=<id>&t=<time>` | Opens it and plays from a time in seconds or as `1:23`. `t` wins over `tab`. |
 | `parola://transcribe?path=<file>` | Transcribes a file. |
 | `parola://dictate`, `parola://stop` | Starts and stops dictation. |

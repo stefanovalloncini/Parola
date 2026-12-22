@@ -88,7 +88,7 @@ struct StageLayoutTests {
         #expect(String(localized: "Transcript appears when you stop", bundle: it) == "La trascrizione appare quando fermi la registrazione")
         #expect(String(localized: "Stop the recording to change the microphone", bundle: it) == "Ferma la registrazione per cambiare microfono")
         #expect(String(localized: "Pause Recording", bundle: it) == "Metti in pausa la registrazione")
-        #expect(String(localized: "The audio is deleted.", bundle: it) == "L'audio viene eliminato.")
+        #expect(String(localized: "The audio and any notes are deleted.", bundle: it) == "L'audio e le eventuali note vengono eliminati.")
     }
 
     @MainActor

@@ -49,6 +49,7 @@ struct RunLanding {
     var takeMarkers: [TimeInterval] = []
     /// The names those markers' flags take, one per marker.
     var takeMarkerLabels: [String?] = []
+    var takeNotes: [TakeNote] = []
     var sourceAppBundleID: String?
     var sourceDigest: String?
     /// The library folder the entry is filed in, captured when the item was taken in; one that is gone by landing files nowhere.
@@ -371,6 +372,7 @@ extension AppModel {
                     consumesAudio: landing.consumesAudio,
                     takeMarkers: landing.takeMarkers,
                     takeMarkerLabels: landing.takeMarkerLabels,
+                    takeNotes: landing.takeNotes,
                     sourceAppBundleID: landing.sourceAppBundleID,
                     folderID: folderID,
                     conversationSpeakers: landing.conversationSpeakers,

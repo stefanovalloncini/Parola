@@ -215,6 +215,31 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("Transcribe Again keeps the notes written while the take ran")
+        func takeNotesSurviveARerun() async throws {
+            try await withMocksCleared(.transcriber) {
+                await MockTranscriberRegistry.shared.install(engineID: .appleSpeech, response: MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "the new take")],
+                    language: "it", modelName: Self.appleSpeech
+                ))
+                let model = makeModel("retranscribe-notes")
+                let wav = try makeWAV("notes")
+                defer { try? FileManager.default.removeItem(at: wav) }
+                let entry = try await seed(model, audio: wav)
+                let notes = [TakeNote(time: 0.5, text: "Send Marco the numbers")]
+                try await model.library.setTakeNotes(notes, for: entry.id)
+                #expect(await load(model, entry.id))
+
+                model.retranscribeCurrentEntry(model: Self.appleSpeech, language: "it")
+                let landed = await waitUntil(timeoutMs: 10_000) { model.libraryEntry(id: entry.id)?.modelName == Self.appleSpeech }
+                #expect(landed)
+
+                let stored = try await model.library.load(entry.id).document
+                #expect(stored.transcript.segments.map(\.text) == ["the new take"])
+                #expect(stored.manifest.takeNotes == notes)
+            }
+        }
+
         @Test("a summary of the old text still running when the re-run lands is dropped, on screen and on disk")
         func rerunDropsTheOldTextsSummary() async throws {
             try await withMocksCleared(.transcriber) {

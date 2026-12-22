@@ -23,6 +23,7 @@ struct TrimSheet: View {
     struct Loaded {
         let transcript: Transcript
         let flags: [EntryFlag]
+        var takeNotes: [TakeNote] = []
         let media: URL
         let peaks: LoudnessPeaks?
         var frames: VideoFrames?
@@ -162,7 +163,7 @@ struct TrimSheet: View {
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             Divider().padding(.bottom, DS.Spacing.tight)
             if let plan = draft.plan(sampleRate: Self.planRate) {
-                let impact = TrimImpact(plan: plan, transcript: loaded.transcript, flags: loaded.flags)
+                let impact = TrimImpact(plan: plan, transcript: loaded.transcript, flags: loaded.flags, takeNotes: loaded.takeNotes)
                 Text(verbatim: TrimSheetCopy.impact(impact))
                     .font(DS.Font.body)
                     .monospacedDigit()
@@ -261,9 +262,14 @@ struct TrimSheet: View {
         fresh.addCuts(forLines: request.lines)
         if let first = fresh.cuts.first { selected = .cutFrom(first.id) }
         draft = fresh
-        loaded = Loaded(transcript: transcript, flags: opened.entry.flags, media: media, peaks: nil, frames: frames, originalBytes: bytes)
+        let entry = opened.entry
+        loaded = Loaded(
+            transcript: transcript, flags: entry.flags, takeNotes: entry.takeNotes, media: media, peaks: nil, frames: frames, originalBytes: bytes
+        )
         let peaks = await model.loudness.peaks(for: media)
-        loaded = Loaded(transcript: transcript, flags: opened.entry.flags, media: media, peaks: peaks, frames: frames, originalBytes: bytes)
+        loaded = Loaded(
+            transcript: transcript, flags: entry.flags, takeNotes: entry.takeNotes, media: media, peaks: peaks, frames: frames, originalBytes: bytes
+        )
     }
 
     /// The edge's time on the trimmed recording and the parts kept, so the picture follows a drag or a typed time.

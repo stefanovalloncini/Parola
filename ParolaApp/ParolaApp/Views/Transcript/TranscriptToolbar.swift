@@ -10,7 +10,7 @@ struct TranscriptLeadingItems: ToolbarContent {
         ToolbarItem(placement: .navigation) {
             TranscriptBackLink()
         }
-        if model.features.isEnabled(.ai) {
+        if model.features.isEnabled(.ai) || model.offeredPaneModes.count > 1 {
             ToolbarItem {
                 if model.toolbarFit.tier.menuPicker {
                     TranscriptPaneMenu()
@@ -151,7 +151,7 @@ struct TranscriptPanePicker: View {
     var body: some View {
         let _ = BodyProbe.hit("TranscriptPanePicker", model)
         Picker("View", selection: paneModeBinding) {
-            ForEach(AppModel.TranscriptPaneMode.allCases.filter { model.canShow($0) }, id: \.self) { mode in
+            ForEach(model.offeredPaneModes, id: \.self) { mode in
                 if iconOnly {
                     Image(systemName: Self.symbol(mode))
                         .accessibilityLabel(Self.label(mode))
@@ -166,7 +166,7 @@ struct TranscriptPanePicker: View {
         .labelsHidden()
         .fixedSize()
         .id(iconOnly)
-        .help("Switch between Transcript, Summary and Chat")
+        .help(TranscriptPanePicker.help(model.offeredPaneModes))
         .axLeaf("Toolbar.Transcript.Picker.PaneMode")
     }
 
@@ -177,11 +177,16 @@ struct TranscriptPanePicker: View {
         )
     }
 
+    static func help(_ modes: [AppModel.TranscriptPaneMode]) -> LocalizedStringKey {
+        modes.contains(.notes) ? "Switch between Transcript, Summary, Chat and Notes" : "Switch between Transcript, Summary and Chat"
+    }
+
     static func symbol(_ mode: AppModel.TranscriptPaneMode) -> String {
         switch mode {
         case .transcript: "doc.text"
         case .summary: DS.Symbol.summary
         case .chat: "bubble.left.and.text.bubble.right"
+        case .notes: "note.text"
         }
     }
 
@@ -190,6 +195,7 @@ struct TranscriptPanePicker: View {
         case .transcript: return String(localized: "Transcript")
         case .summary: return String(localized: "Summary")
         case .chat: return String(localized: "Chat")
+        case .notes: return String(localized: "Notes")
         }
     }
 }
@@ -202,7 +208,7 @@ struct TranscriptPaneMenu: View {
         let current = model.transcriptPaneMode
         Menu {
             Picker("View", selection: Binding(get: { model.transcriptPaneMode }, set: { model.setTranscriptPaneMode($0) })) {
-                ForEach(AppModel.TranscriptPaneMode.allCases.filter { model.canShow($0) }, id: \.self) { mode in
+                ForEach(model.offeredPaneModes, id: \.self) { mode in
                     Label(TranscriptPanePicker.label(mode), systemImage: TranscriptPanePicker.symbol(mode)).tag(mode)
                 }
             }
@@ -212,7 +218,7 @@ struct TranscriptPaneMenu: View {
         } label: {
             Label(TranscriptPanePicker.label(current), systemImage: TranscriptPanePicker.symbol(current))
         }
-        .help("Switch between Transcript, Summary and Chat")
+        .help(TranscriptPanePicker.help(model.offeredPaneModes))
         .axLeaf("Toolbar.Transcript.Picker.PaneMode")
     }
 }

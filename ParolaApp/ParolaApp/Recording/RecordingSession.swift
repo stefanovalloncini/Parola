@@ -56,7 +56,7 @@ struct RecordingSession: Equatable, Sendable {
         let title: String
         let category: EntryCategory
         let source: EntrySource
-        let annotations: AppModel.TakeAnnotations
+        var annotations: AppModel.TakeAnnotations
     }
 
     private static let markerDedupeWindow: TimeInterval = 1
@@ -102,6 +102,14 @@ struct RecordingSession: Equatable, Sendable {
     /// One per marker, in the same order; nil for a plain marker.
     private(set) var markerLabels: [String?]
     private(set) var pauses: [TimeInterval]
+    /// What the notepad holds, in the order the lines were begun.
+    private(set) var notes: [TakeNote]
+    /// The save that took the take to the library, notes and all.
+    private(set) var save: Task<LibraryEntry, any Error>?
+    /// That save has the notes as they stand; typing on after it clears this.
+    private(set) var notesAreSaved: Bool
+    /// The checkpoint that follows the take once Stop let go of its capture, so what is typed while it transcribes is in it too.
+    var recovery: Int?
     private(set) var failedWhile: FailedWhile?
 
     init(
@@ -128,6 +136,9 @@ struct RecordingSession: Equatable, Sendable {
         self.markers = []
         self.markerLabels = []
         self.pauses = []
+        self.notes = []
+        self.save = nil
+        self.notesAreSaved = false
         self.failedWhile = nil
     }
 
@@ -251,6 +262,41 @@ struct RecordingSession: Equatable, Sendable {
         markers.append(mark)
         markerLabels.append(MarkerLabels.cleaned(label))
         return mark
+    }
+
+    /// The notepad takes words from the take's first sound until it lands, and on after a failure.
+    var takesNotes: Bool {
+        switch state {
+        case .recording, .paused, .finishing, .transcribing: true
+        case .failed: failedWhile != .starting
+        case .arming, .done: false
+        }
+    }
+
+    /// A line gets its time with its first character and keeps it; one emptied stays until it is left.
+    @discardableResult
+    mutating func writeNote(_ id: TakeNote.ID, text: String, at date: Date) -> Bool {
+        guard takesNotes else { return false }
+        if let index = notes.firstIndex(where: { $0.id == id }) {
+            guard notes[index].text != text else { return false }
+            notes[index].text = text
+        } else {
+            guard text.contains(where: { !$0.isWhitespace }) else { return false }
+            notes.append(TakeNote(id: id, time: elapsed(at: date), text: text))
+        }
+        notesAreSaved = false
+        failure?.annotations.notes = notes.tidied()
+        return true
+    }
+
+    mutating func dropBlankNotes() {
+        notes.removeAll { !$0.text.contains { !$0.isWhitespace } }
+    }
+
+    /// `save` takes the notes as they stand; without one, the save before it is taking them.
+    mutating func notesGo(with save: Task<LibraryEntry, any Error>? = nil) {
+        if let save { self.save = save }
+        notesAreSaved = true
     }
 
     var newestMarkerLabel: String? {

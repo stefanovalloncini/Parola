@@ -91,9 +91,7 @@ struct ToolbarFitKey: Hashable, Sendable {
         }
         return ToolbarFitKey(
             language: Bundle.main.preferredLocalizations.first ?? "en",
-            paneTitles: features.isEnabled(.ai)
-                ? AppModel.TranscriptPaneMode.allCases.filter { model.canShow($0) }.map(TranscriptPanePicker.label)
-                : [],
+            paneTitles: model.offeredPaneModes.count > 1 ? model.offeredPaneModes.map(TranscriptPanePicker.label) : [],
             readButtonDrawn: model.transcriptPaneMode.readKind != nil,
             take: take,
             sidebarHidden: model.mainSidebar.visibility == .detailOnly,

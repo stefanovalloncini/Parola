@@ -76,6 +76,7 @@ Inside `ParolaApp/ParolaApp/`:
 | `ReadAloud/`, `Translation/` | The app side of Read Aloud and transcript translation |
 | `Library/` | The shortcut tiles in the sidebar and on the Library page, watched folders, `AudioRemovalController`, which deletes a new transcript's audio a day after it lands when Keep only the transcript is on, and `LabelsController`, which holds the labels' colours and makes every edit to what an entry is labelled with |
 | `Export/` | `BurnController`, which burns the open transcript into a video as hard subtitles |
+| `Notes/` | `EntryNotes`, one entry's notes as its Notes tab edits them; the notes of a running take sit in its `RecordingSession` |
 | `Delivery/` | `DeliveryController`, which sends a transcript to the Send To destinations, keeps their list and the queue behind it, and says how the last send went |
 | `Rules/` | `RuleListsController`, which holds the word list, the ignored phrases and the snippets, term pack import and export, and the words learned from a fix |
 | `People/` | `PeopleController`, which holds the people directory and who is "me", assigns the open transcript's speakers to people, renames, merges and deletes a person with undo, keeps their photos, and opens the People sheet |

@@ -168,7 +168,7 @@ struct ContentSheetsModifier: ViewModifier {
 
     static func retranscribeMessage(for ask: RetranscribeAsk) -> String {
         var message = String(
-            localized: "The transcript will be replaced. Its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments will be removed. If Generate an AI title and summary is on, a new AI title is written."
+            localized: "The transcript will be replaced. Its summary, chapters, action items, favorites, segment notes, translation, chat and speaker assignments will be removed. If Generate an AI title and summary is on, a new AI title is written."
         )
         message += "\n\n" + keptNote()
         if ask.fromTracks { message += "\n\n" + fromTracksNote() }

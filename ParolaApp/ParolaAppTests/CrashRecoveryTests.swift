@@ -637,6 +637,29 @@ extension TranscriberMockSuites {
             await model.discardTake()
         }
 
+        @Test("a crash mid-take brings back what was typed in the notepad", arguments: [false, true])
+        func crashMidTakeKeepsNotes(restores: Bool) async throws {
+            let library = makeTempLibraryURL("crash-notes")
+            let model = makeRecordingModel("crash-notes", library: library)
+            try await startMeteredTake(model)
+            let take = try #require(model.recording?.takeID)
+            model.writeTakeNote(UUID(), text: "Ask Anna about the con", of: take)
+            let typed = try #require(model.recording?.notes)
+            let file = try #require(model.activeRecoveryFileURL)
+            let checkpointWritten = await waitUntil(timeoutMs: 30_000) {
+                (try? JSONDecoder().decode(RecoveryCheckpoint.self, from: Data(contentsOf: file)))?.notes == typed
+            }
+            #expect(checkpointWritten)
+
+            model.recoveryOwner = nil
+            let relaunched = makeRecordingModel("crash-notes", library: library)
+            answer(relaunched, restores: restores)
+
+            let saved = try #require(await landedEntry(relaunched))
+            #expect(saved.takeNotes == typed)
+            await model.discardTake()
+        }
+
         @Test("a crash mid-transcription brings the take back under the title typed for it, with its markers and their labels", arguments: [false, true])
         func crashMidTranscriptionKeepsTitleAndMarkers(restores: Bool) async throws {
             try await withMocksCleared(.transcriber) {

@@ -63,6 +63,32 @@ extension TranscriberMockSuites {
             return listed
         }
 
+        @Test("a line half typed at Stop is saved with the take, as far as it was typed by the time the transcript landed")
+        func halfTypedNoteSurvivesStop() async throws {
+            try await withMocksCleared(.transcriber) {
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 0.2, text: "ciao")]
+                ))
+                let model = makeModel()
+                let wav = try makeTakeWAV(label: "notes")
+                defer { try? FileManager.default.removeItem(at: wav) }
+                model.installTestTake(source: .microphone, liveSource: StubSource(url: wav), startedAt: Date(timeIntervalSinceNow: -75))
+                let take = try #require(model.recording?.takeID)
+                let line = UUID()
+                model.writeTakeNote(line, text: "D", of: take)
+                model.writeTakeNote(line, text: "Decide on the bud", of: take)
+
+                model.stopRecordingAndTranscribe()
+                model.writeTakeNote(line, text: "Decide on the budget", of: take)
+
+                let saved = try #require(await entries(model, count: 1).first)
+                #expect(saved.takeNotes.map(\.id) == [line])
+                #expect(saved.takeNotes.first?.text == "Decide on the budget")
+                let begun = saved.takeNotes.first?.time ?? 0
+                #expect(begun >= 75 && begun < 90, "the time its first character was typed")
+            }
+        }
+
         @Test("a failed take is saved to the library, and Retry transcribes that entry instead of adding another")
         func failedTakeSavesAudioAndRetryWorks() async throws {
             try await withMocksCleared(.transcriber) {

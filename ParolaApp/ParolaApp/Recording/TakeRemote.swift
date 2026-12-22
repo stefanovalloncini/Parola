@@ -287,7 +287,7 @@ enum TakeRemote {
     private static func discardAlert() -> NSAlert {
         let alert = NSAlert()
         alert.messageText = String(localized: "Discard this recording?")
-        alert.informativeText = String(localized: "The audio is deleted.")
+        alert.informativeText = String(localized: "The audio and any notes are deleted.")
         alert.addButton(withTitle: String(localized: "Cancel"))
         alert.addButton(withTitle: String(localized: "Discard")).hasDestructiveAction = true
         return alert

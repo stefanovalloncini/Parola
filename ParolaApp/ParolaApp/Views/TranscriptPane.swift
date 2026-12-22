@@ -399,6 +399,10 @@ struct TranscriptPane: View {
             SummaryPane()
         case .chat:
             ChatPane()
+        case .notes:
+            if let entryID = model.selectedEntryID {
+                NotesPane(entryID: entryID, model: model).id(entryID)
+            }
         case .transcript:
             if model.transcriptIsEmpty, !model.isEditingTranscriptText {
                 EmptyTranscriptPane()

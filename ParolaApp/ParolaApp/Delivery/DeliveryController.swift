@@ -69,6 +69,7 @@ final class DeliveryController {
             summary: String(localized: "Summary"),
             actionItems: String(localized: "Action Items"),
             chapters: String(localized: "Chapters"),
+            notes: String(localized: "Notes"),
             transcript: String(localized: "Transcript")
         ),
         localApps: localApps

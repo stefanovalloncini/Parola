@@ -156,7 +156,7 @@ struct LibraryRowDisplay: Identifiable, Equatable {
     var id: LibraryEntry.ID { entry.id }
     var folderPath: String? { folder?.path }
     var pinned: Bool { entry.pinned }
-    var noteCount: Int { entry.segmentNotes.count }
+    var noteCount: Int { entry.segmentNotes.count + entry.takeNotes.count }
     var labels: [String] { entry.labels }
 
     /// `LibraryEntry` compares by id, so its manifest is compared here: the note chip and the row's menu read it.

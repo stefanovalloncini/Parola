@@ -369,7 +369,7 @@ extension AppModel {
         switch transcriptPaneMode {
         case .transcript: kind = .transcript
         case .summary: kind = .summary
-        case .chat: return nil
+        case .chat, .notes: return nil
         }
         return ReadAloudMenuTarget(
             request: ReadAloudRequest(kind: kind),

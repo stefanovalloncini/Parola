@@ -62,10 +62,10 @@ struct LibrarySelectionAlerts: ViewModifier {
     static func retranscribeMessage(for ask: BulkRetranscribeAsk) -> String {
         var message = ask.entryIDs.count == 1
             ? String(
-                localized: "It runs in Activity, with \(ask.modelLabel) and your current Settings. The transcript is replaced, and its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments are removed."
+                localized: "It runs in Activity, with \(ask.modelLabel) and your current Settings. The transcript is replaced, and its summary, chapters, action items, favorites, segment notes, translation, chat and speaker assignments are removed."
             )
             : String(
-                localized: "They run one after the other in Activity, with \(ask.modelLabel) and your current Settings. Each transcript is replaced, and its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments are removed."
+                localized: "They run one after the other in Activity, with \(ask.modelLabel) and your current Settings. Each transcript is replaced, and its summary, chapters, action items, favorites, segment notes, translation, chat and speaker assignments are removed."
             )
         message += "\n\n" + (ask.entryIDs.count == 1
             ? ContentSheetsModifier.keptNote()

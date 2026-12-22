@@ -79,6 +79,36 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("an M or a Space typed in the notepad is text: no marker, no pause")
+        func notepadKeepsItsKeys() async throws {
+            let model = makeRecordingModel("stage-notes-keys")
+            model.installTestTake(source: .microphone)
+            defer { model.endTestTake() }
+            let take = try #require(model.recording)
+            let hosted = HostedWindow(StageNotes(take: take, isOnScreen: false, startsWriting: false).environment(model), width: 400, height: 220)
+            defer { hosted.close() }
+            func textField(in view: NSView) -> NSTextField? {
+                if let field = view as? NSTextField, field.isEditable { return field }
+                return view.subviews.lazy.compactMap(textField(in:)).first
+            }
+            let field = try #require(textField(in: hosted.host))
+            hosted.window.makeFirstResponder(field)
+            let editor = try #require(hosted.window.firstResponder as? NSTextView)
+
+            for (keyCode, characters) in [(UInt16(46), "m"), (49, " ")] {
+                let used = PlaybackKeyMonitor.handle(
+                    keyCode: keyCode, modifiers: [], characters: characters, firstResponder: editor, inMainWindow: true, model: model
+                )
+                #expect(!used)
+                editor.insertText(characters, replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+
+            let written = await waitUntil { model.recording?.notes.map(\.text) == ["m "] }
+            #expect(written)
+            #expect(model.recording?.markers.isEmpty == true)
+            #expect(model.recording?.state == .recording)
+        }
+
         @Test("with a Stage control focused, Space is the control's: the take records on and the player stays still")
         func focusedControlKeepsSpace() async throws {
             let window = OffscreenWindow(width: 240, height: 120, styleMask: [.titled])

@@ -39,6 +39,9 @@ struct StagePage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var entered = false
     @State private var isOnScreen = true
+    @AppStorage(StageNotes.shownKey, store: DefaultsStore.current) private var notesShown = false
+    @State private var notesJustOpened = false
+    @State private var isNarrow = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -56,8 +59,7 @@ struct StagePage: View {
                 .stageLanding(.band, from: take)
             Spacer(minLength: DS.Spacing.large)
                 .frame(maxHeight: textGap)
-            stageText
-                .frame(minHeight: StageLiveText.minHeight, maxHeight: StageLiveText.height)
+            stageWords
                 .leavesFirst()
                 // Ahead of the spacers: a short window gives up spacing first, then lines, never the bar's clearance.
                 .layoutPriority(1)
@@ -66,6 +68,9 @@ struct StagePage: View {
                 .frame(height: StageControls.reservedHeight)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: Bool.self) { $0.size.width < StageNotes.besideWidth } action: { isNarrow = $0 }
+        .onChange(of: notesShown) { _, shown in notesJustOpened = shown }
+        .onChange(of: take.takeID) { notesJustOpened = false }
         .scaleEffect(Self.entranceScale(entered: entered, reduceMotion: reduceMotion))
         .opacity(Self.entranceOpacity(entered: entered))
         .overlay(alignment: .bottom) {
@@ -82,6 +87,26 @@ struct StagePage: View {
         )))
         .modifier(StageSidebarFold())
         .onAppear(perform: enter)
+    }
+
+    /// One layout that turns, not two views, so a window drawn narrower keeps the line being typed and its caret.
+    private var stageWords: some View {
+        let layout = isNarrow
+            ? AnyLayout(VStackLayout(spacing: DS.Spacing.small))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        let textHeight = notesShown && !isNarrow ? StageNotes.height : StageLiveText.height
+        return layout {
+            stageText
+                .frame(minHeight: StageLiveText.minHeight, maxHeight: textHeight)
+            if notesShown {
+                StageNotes(take: take, isOnScreen: isOnScreen, startsWriting: notesJustOpened)
+                    .id(take.takeID)
+                    .frame(minHeight: StageNotes.minHeight, maxHeight: StageNotes.height)
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: notesShown ? StageNotes.maxWidth : .infinity)
+        .animation(reduceMotion ? nil : DS.Motion.resize, value: notesShown)
     }
 
     private var stageBand: some View {

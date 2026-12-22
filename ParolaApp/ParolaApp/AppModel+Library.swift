@@ -604,7 +604,7 @@ extension AppModel {
                 let loaded = try await library.load(entry.id)
                 let transcript = loaded.document.transcript
                 let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
-                let exporter = makeExporter(for: format, documentTitle: title)
+                let exporter = makeExporter(for: format, documentTitle: title, takeNotes: loaded.document.manifest.takeNotes ?? [])
                 let safe = TranscriptShareFile.safeName(for: title)
                 var name = safe
                 var suffix = 2

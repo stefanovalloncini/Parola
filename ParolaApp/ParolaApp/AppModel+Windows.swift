@@ -162,7 +162,7 @@ extension AppModel {
     var backCommandEnabled: Bool { canReturnToOrigin && !keyWindowIsViewer }
 
     /// A file holding only the heading would be no export, so the command waits for a first note.
-    var canExportSegmentNotes: Bool { mainTranscriptCommandsEnabled && !selectedEntryNotes.isEmpty }
+    var canExportSegmentNotes: Bool { mainTranscriptCommandsEnabled && !(selectedEntryNotes.isEmpty && selectedEntryTakeNotes.isEmpty) }
 
     /// The main window shows the loaded transcript, with no list, results or other page over it.
     var transcriptIsOnScreen: Bool {
@@ -194,7 +194,7 @@ extension AppModel {
         switch transcriptPaneMode {
         case .chat:
             chatSearchRequests &+= 1
-        case .summary, .transcript:
+        case .summary, .transcript, .notes:
             setTranscriptPaneMode(.transcript)
             if !find.isOpen { toggleFind() }
             find.begin()
@@ -207,10 +207,10 @@ extension AppModel {
     /// What Find Next and Find Previous act on: the key viewer's Find, else the main window's.
     var keyWindowFind: TranscriptFinder { keyViewerSession?.find ?? find }
 
-    /// Find stays open behind Summary and Chat, so coming back finds the query where it was.
+    /// Find stays open behind Summary, Chat and Notes, so coming back finds the query where it was.
     var transcriptFindBarShows: Bool { find.isOpen && transcriptPaneMode == .transcript }
 
-    /// The main window's Find as its media bar sees it: only while the bar shows, so Summary and Chat keep a bare scrubber.
+    /// The main window's Find as its media bar sees it: only while the bar shows, so the other panes keep a bare scrubber.
     var mediaBarFind: TranscriptFinder? { transcriptFindBarShows ? find : nil }
 
     var keyWindowFindIsOpen: Bool {

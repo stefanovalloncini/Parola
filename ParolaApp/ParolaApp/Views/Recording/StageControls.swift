@@ -9,6 +9,7 @@ struct StageControls: View {
     @State private var discarding: Int?
     @State private var holdsPill = false
     @State private var markerPress = MarkerPress()
+    @AppStorage(StageNotes.shownKey, store: DefaultsStore.current) private var notesShown = false
 
     nonisolated static let buttonHeight: CGFloat = 44
     nonisolated static let bottomInset: CGFloat = 24
@@ -36,7 +37,7 @@ struct StageControls: View {
     }
 
     enum Control {
-        case pause, mute, mark, stop, cancel, discard, finishing, stopTranscribing, finish, callNote, keepRecording
+        case pause, mute, mark, notes, stop, cancel, discard, finishing, stopTranscribing, finish, callNote, keepRecording
     }
 
     /// The bar's controls with a key of their own; their help names it, as a menu shows it beside the command.
@@ -61,7 +62,7 @@ struct StageControls: View {
 
     /// The glass each control morphs from: whatever ends the take sits in Stop's capsule, so Stop becomes Finish, or the Finishing pill and then Stop Transcribing.
     enum GlassShape: Hashable, Sendable {
-        case pause, mute, mark, end, discard, note, keep
+        case pause, mute, mark, notes, end, discard, note, keep
     }
 
     /// Under Reduce Motion no glass carries an identity, so nothing morphs and the controls only crossfade.
@@ -71,6 +72,7 @@ struct StageControls: View {
         case .pause: return .pause
         case .mute: return .mute
         case .mark: return .mark
+        case .notes: return .notes
         case .discard: return .discard
         case .callNote: return .note
         case .keepRecording: return .keep
@@ -121,7 +123,7 @@ struct StageControls: View {
             }
             .axLeaf("Stage.Button.ConfirmDiscard")
         } message: { _ in
-            Text("The audio is deleted.")
+            Text("The audio and any notes are deleted.")
         }
     }
 
@@ -168,7 +170,15 @@ struct StageControls: View {
         .morphs(as: .stopTranscribing, in: glass, reduceMotion: reduceMotion)
     }
 
+    /// A narrow Stage keeps every control and draws Notes as its sign alone.
     private var bar: some View {
+        ViewThatFits(in: .horizontal) {
+            barControls(namesNotes: true)
+            barControls(namesNotes: false)
+        }
+    }
+
+    private func barControls(namesNotes: Bool) -> some View {
         HStack(spacing: DS.Spacing.regular) {
             if take.isArming {
                 cancelButton
@@ -176,6 +186,7 @@ struct StageControls: View {
                 pauseButton
                 if model.takeHasMicrophone { muteButton }
                 markButton
+                notesButton(named: namesNotes)
                 stopButton
                 discardButton
             }
@@ -273,6 +284,23 @@ struct StageControls: View {
         .markerLabels(labels, press: markerPress)
         .morphs(as: .mark, in: glass, reduceMotion: reduceMotion)
         .tip(.markerLabels, when: take.isCapturing && !labels.isEmpty, used: take.markerLabels.contains { $0 != nil }, arrowEdge: .top)
+    }
+
+    private func notesButton(named: Bool) -> some View {
+        Button {
+            notesShown.toggle()
+        } label: {
+            HStack(spacing: DS.Spacing.snug) {
+                Image(systemName: "note.text")
+                    .foregroundStyle(notesShown ? DS.Color.accentInk : DS.Color.primaryText)
+                if named { Text("Notes") }
+            }
+        }
+        .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: 18))
+        .help(notesShown ? "Hide Notes" : "Show Notes")
+        .accessibilityLabel(notesShown ? "Hide Notes" : "Show Notes")
+        .axLeaf("Stage.Button.Notes")
+        .morphs(as: .notes, in: glass, reduceMotion: reduceMotion)
     }
 
     private var discardButton: some View {
