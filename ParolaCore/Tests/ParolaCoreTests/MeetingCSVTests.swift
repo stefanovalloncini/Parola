@@ -198,6 +198,8 @@ struct MeetingCSVTests {
         #expect(turn("[0:12] So the plan is simple: ship on Friday") == Turn(start: 12, speaker: nil, text: "So the plan is simple: ship on Friday"))
         #expect(turn("[0:12] Perfect. Next item: the budget") == Turn(start: 12, speaker: nil, text: "Perfect. Next item: the budget"))
         #expect(turn("[0:12] Prof. Maria De Luca: Good morning") == Turn(start: 12, speaker: "Prof. Maria De Luca", text: "Good morning"))
+        #expect(turn("[0:12] Maria José de la Cruz: Good morning") == Turn(start: 12, speaker: "Maria José de la Cruz", text: "Good morning"))
+        #expect(turn("[0:12] maria.rossi@example.com: Good morning") == Turn(start: 12, speaker: "maria.rossi@example.com", text: "Good morning"))
         #expect(turn("[0:12] Speaker 2: Good morning") == Turn(start: 12, speaker: "Speaker 2", text: "Good morning"))
     }
 

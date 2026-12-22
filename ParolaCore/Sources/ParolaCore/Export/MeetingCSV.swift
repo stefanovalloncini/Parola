@@ -373,9 +373,12 @@ public enum MeetingCSV {
         return (nil, head)
     }
 
-    /// A colon ends spoken words as well as names: up to four words and 40 characters with no end of a sentence, which leaves "Prof. Rossi" a name.
+    /// A colon ends spoken words as well as names: up to four words, or six that end in a capital as "Maria José de la Cruz" does,
+    /// and 40 characters with no end of a sentence, which leaves "Prof. Rossi" a name.
     static func readsAsName(_ text: String) -> Bool {
-        text.count <= 40 && text.split(separator: " ").count <= 4 && text.firstMatch(of: /[!?;…]|[^\s.]{5,}\./) == nil
+        let words = text.split(separator: " ")
+        guard words.count <= 4 || (words.count <= 6 && words.last?.first?.isUppercase == true) else { return false }
+        return text.count <= 40 && text.firstMatch(of: /[!?;…]|[^\s.]{5,}\.(\s|$)/) == nil
     }
 
     /// Each `[m:ss] note` goes on the last turn that starts by then.
