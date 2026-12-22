@@ -316,6 +316,22 @@ struct LanguageModelSelectionTests {
         #expect(StubURLProtocol.lastURL()?.absoluteString == "http://10.0.0.2:8080/v1/chat/completions")
         }
     }
+
+    @Test("a warm-up asks only the Ollama on this Mac, and loads only a model that fits")
+    func warmUpStaysOnThisMac() async throws {
+        try await withMocks([:]) {
+        let listing = Data(#"{"models":[{"name":"llama3.2:latest","size":2000}]}"#.utf8)
+        func lastPath(_ endpoint: String, model: String = "llama3.2", fits: Bool = true) async -> String? {
+            let session = StubURLProtocol.session(status: 200, body: listing)
+            await LanguageModelWarmUp.ollama(model, endpoint: URL(string: endpoint)!, session: session) { $0 == 2000 && fits }
+            return StubURLProtocol.lastURL()?.path
+        }
+        #expect(await lastPath("http://10.0.0.2:11434") == nil)
+        #expect(await lastPath("http://localhost:11434") == "/api/generate")
+        #expect(await lastPath("http://localhost:11434", fits: false) == "/api/tags")
+        #expect(await lastPath("http://localhost:11434", model: "gone") == "/api/tags")
+        }
+    }
 }
 
 /// Answers every request with one canned response, so a request-shape test never leaves the machine.

@@ -68,5 +68,11 @@ struct LocalModelRunnerTests {
         await #expect(throws: ReplyCutOff.self) { try await model.respond(to: "long") }
         let crossed = try JSONDecoder().decode(HelperFailure.self, from: JSONEncoder().encode(HelperFailure(ReplyCutOff())))
         #expect(crossed.error is ReplyCutOff)
+
+        await runner.unload()
+        await runner.prepare(.qwen3_5_4B, file: file)
+        #expect(runner.isLoaded(.qwen3_5_4B))
+        #expect(try await model.respond(to: "hello") == "done")
+        #expect(loads.withLock { $0 } == 2, "a model loaded ahead isn't loaded again for its call")
     }
 }

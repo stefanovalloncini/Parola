@@ -1005,24 +1005,31 @@ final class DictationController {
         return !menusAreOpen
     }
 
-    /// Read when a take starts listening, so a pick in the menu shows on the pill from the next take.
+    /// Read when a take starts listening, so a pick in the menu shows on the pill from the next take, and the style's model loads while the person speaks.
     private func noteStyleInForce() {
         guard let model = appModel else { return }
         if nextTakeEdits {
             nextTakeEdits = false
             styleName = String(localized: "Edit by Voice")
+            DictationCleanupWarmUp.start(on: model)
             return
         }
         let app = menuApp()
-        styleName = model.dictationStyleName(id: model.dictationStyleID(for: app))
-        guard let app, !model.urlDictationRules(for: app.bundleID).isEmpty else { return }
+        let styleID = model.dictationStyleID(for: app)
+        styleName = model.dictationStyleName(id: styleID)
+        guard let app, !model.urlDictationRules(for: app.bundleID).isEmpty else {
+            DictationCleanupWarmUp.start(styleID: styleID, appName: app?.name, on: model)
+            return
+        }
         let readURL = menuURL
         Task { [weak self] in
             let url = await readURL(app.bundleID)
-            guard let url, let self, case .listening = self.state, let model = self.appModel else { return }
+            guard let self, case .listening = self.state, let model = self.appModel else { return }
             var known = app
             known.url = url
-            self.styleName = model.dictationStyleName(id: model.dictationStyleID(for: known))
+            let styleID = model.dictationStyleID(for: known)
+            if url != nil { self.styleName = model.dictationStyleName(id: styleID) }
+            DictationCleanupWarmUp.start(styleID: styleID, appName: app.name, on: model)
         }
     }
 
