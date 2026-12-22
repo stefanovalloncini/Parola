@@ -54,14 +54,16 @@ final class ShareModel {
             return
         }
         state = .saving
+        var added: [ShareInboxItem] = []
         do {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             ShareInbox.removeStaleStaging(root: root)
             for candidate in candidates {
-                try await Self.copy(candidate, into: root)
+                added.append(try await Self.copy(candidate, into: root))
             }
             state = .saved(count: candidates.count)
         } catch {
+            added.forEach(ShareInbox.remove)
             state = .failed
         }
     }
@@ -92,14 +94,13 @@ final class ShareModel {
         }
     }
 
-    private nonisolated static func copy(_ candidate: Candidate, into root: URL) async throws {
+    private nonisolated static func copy(_ candidate: Candidate, into root: URL) async throws -> ShareInboxItem {
         let box = candidate.box
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ShareInboxItem, Error>) in
             box.provider.loadFileRepresentation(forTypeIdentifier: candidate.typeIdentifier) { url, error in
                 guard let url else { return continuation.resume(throwing: error ?? CocoaError(.fileReadUnknown)) }
                 do {
-                    _ = try ShareInbox.add(copying: url, named: candidate.name, root: root)
-                    continuation.resume()
+                    continuation.resume(returning: try ShareInbox.add(copying: url, named: candidate.name, root: root))
                 } catch {
                     continuation.resume(throwing: error)
                 }
