@@ -4,6 +4,8 @@ import ParolaCore
 /// A notepad: each line with the moment it was begun in the margin, and a blank one at the end to write in.
 struct NoteLines<Now: View>: View {
     let notes: [TakeNote]
+    /// A line's text as it stands, not as last drawn: a field that gives up the keyboard before the next draw writes back what it reads here.
+    let newest: (TakeNote.ID) -> String?
     /// The blank line takes the keyboard as this turns on.
     let startsWriting: Bool
     /// A line's id, its text, and whether these are its first characters.
@@ -66,7 +68,7 @@ struct NoteLines<Now: View>: View {
 
     /// The blank line becomes a note with its first character and keeps its id, so the field under the caret stays the same one.
     private func text(of row: Row) -> Binding<String> {
-        Binding(get: { row.note?.text ?? "" }, set: { text in
+        Binding(get: { newest(row.id) ?? "" }, set: { text in
             let isNew = row.id == blank
             write(row.id, text, isNew)
             if isNew, text.contains(where: { !$0.isWhitespace }) { blank = UUID() }

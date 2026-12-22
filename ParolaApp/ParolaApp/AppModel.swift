@@ -6333,6 +6333,11 @@ final class AppModel {
         checkpointTypingSoon()
     }
 
+    func takeNoteText(_ id: TakeNote.ID, of takeID: Int) -> String? {
+        guard let session = recording, session.takeID == takeID else { return nil }
+        return session.notes.first { $0.id == id }?.text
+    }
+
     /// The person left the notepad's line: one left empty goes.
     func leaveTakeNote(of takeID: Int) {
         updateSession(of: takeID) { $0.dropBlankNotes() }

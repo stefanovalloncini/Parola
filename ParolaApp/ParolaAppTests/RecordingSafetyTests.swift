@@ -186,8 +186,8 @@ extension TranscriberMockSuites {
 
             await lost.letGo()
 
-            let saved = await entries(model, count: 1)
-            #expect(saved.map { $0.takeNotes.map(\.text) } == [["Decide on the budget"]])
+            let saved = await entries(model, count: 1).map { $0.takeNotes.map(\.text) }
+            #expect(saved == [["Decide on the budget"]])
             #expect(model.recording?.notes.isEmpty == true)
         }
 

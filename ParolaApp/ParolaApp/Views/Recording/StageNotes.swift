@@ -21,6 +21,7 @@ struct StageNotes: View {
         ScrollView {
             NoteLines(
                 notes: take.notes,
+                newest: { [model, id = take.takeID] in model.takeNoteText($0, of: id) },
                 startsWriting: startsWriting,
                 write: { [model, id = take.takeID] line, text, _ in model.writeTakeNote(line, text: text, of: id) },
                 leave: { [model, id = take.takeID] in model.leaveTakeNote(of: id) },

@@ -20,6 +20,7 @@ struct NotesPane: View {
                 TranscriptTitleHeading()
                 NoteLines(
                     notes: notes.lines,
+                    newest: { [notes] line in notes.lines.first { $0.id == line }?.text },
                     startsWriting: startsWriting,
                     write: { notes.write($0, text: $1, isNew: $2) },
                     leave: { notes.settle() },
