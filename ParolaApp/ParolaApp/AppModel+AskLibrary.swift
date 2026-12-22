@@ -10,7 +10,7 @@ final class AskLibraryModel {
         let id = UUID()
         let question: String
         var answer: LibraryAnswer?
-        var failure: String?
+        var failure: AIFailure?
     }
 
     enum ScopeChoice: Hashable {
@@ -93,7 +93,7 @@ final class AskLibraryModel {
         case .failure(is CancellationError):
             turns.remove(at: index)
         case .failure(let error):
-            turns[index].failure = FailureText.message(for: error)
+            turns[index].failure = AIFailure(FailureText.message(for: error), from: error)
         }
     }
 

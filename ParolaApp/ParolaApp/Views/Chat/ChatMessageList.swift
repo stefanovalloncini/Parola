@@ -23,7 +23,7 @@ struct ChatMessageList<Tools: View>: View {
     let searchQuery: String
     let isSearching: Bool
     let isSending: Bool
-    var failure: String?
+    var failure: AIFailure?
     /// Shown under the dots while the reply waits for the model to finish another task.
     var waitingNote: String?
     @ViewBuilder let tools: Tools
@@ -102,7 +102,7 @@ struct ChatMessageList<Tools: View>: View {
             .id(ChatAnchor.thinking)
             .padding(.top, DS.Layout.turnGap)
         } else if let failure {
-            ChatTurnFailure(message: failure)
+            ChatTurnFailure(failure: failure)
                 .id(ChatAnchor.failure)
                 .padding(.top, DS.Layout.turnGap)
         }

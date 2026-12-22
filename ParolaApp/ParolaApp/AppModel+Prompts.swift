@@ -94,7 +94,7 @@ extension AppModel {
             fail: { [weak self] error, entryID in
                 guard let self else { return }
                 if isOnScreen(entryID, askedAt: artifacts) {
-                    promptOutput = PromptOutput(promptName: name, text: "", failure: Self.promptFailureMessage(failure, error: error))
+                    promptOutput = PromptOutput(promptName: name, text: "", failure: AIFailure(Self.promptFailureMessage(failure, error: error), from: error))
                 }
                 refreshAIAvailability()
             }

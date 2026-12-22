@@ -9,8 +9,8 @@ import ParolaCore
 final class ChatReplies {
     enum Ending: Equatable {
         case answered(ChatMessage)
-        /// With no message when the reply was ended from outside: its transcript was replaced, or its service switched off.
-        case unanswered(String?)
+        /// With no failure when the reply was ended from outside: its transcript was replaced, or its service switched off.
+        case unanswered(AIFailure?)
     }
 
     enum Stopped: Equatable {
@@ -95,7 +95,7 @@ final class ChatReplies {
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                turn.end(.unanswered(error is CancellationError ? nil : FailureText.cardMessage(for: error)))
+                turn.end(.unanswered(error is CancellationError ? nil : AIFailure(FailureText.cardMessage(for: error), from: error)))
             }
         }
         turn.work = work

@@ -36,7 +36,7 @@ struct ChatPane: View {
     @AppStorage("chat.searchExpanded", store: DefaultsStore.current) private var isSearchingPersisted: Bool = false
     @State private var loaded: LoadedSession?
     @State private var sessionError: String?
-    @State private var turnError: String?
+    @State private var turnFailure: AIFailure?
     @State private var input: String = ""
     @State private var displayedHistory: [ChatMessage] = []
     @State private var focusAction = FocusChatComposerAction()
@@ -241,7 +241,7 @@ struct ChatPane: View {
                         searchQuery: searchQuery,
                         isSearching: isSearching,
                         isSending: isSending,
-                        failure: turnError,
+                        failure: turnFailure,
                         waitingNote: waitingNote
                     ) {
                         VStack(spacing: 0) {
@@ -268,7 +268,7 @@ struct ChatPane: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 TranscriptTitleHeading()
-                if let turnError { ChatTurnFailure(message: turnError) }
+                if let turnFailure { ChatTurnFailure(failure: turnFailure) }
             }
             .readingColumnFrame(textStep)
             ChatEmptyState(presets: presetRows, isDisabled: presetsDisabled, onSend: sendPreset)
@@ -333,7 +333,7 @@ struct ChatPane: View {
         replies.endOutdated(by: key)
         keepingStopped = nil
         sessionError = nil
-        turnError = nil
+        turnFailure = nil
         loaded = nil
         displayedHistory = []
         guard let transcript = model.transcript else { return }
@@ -397,9 +397,9 @@ struct ChatPane: View {
             guard !displayedHistory.contains(where: { $0.id == turn.question.id }) else { return }
             displayedHistory += [turn.question, reply]
             record([(turn.question, reply)], in: session, after: keepingStopped)
-        case .unanswered(let message):
+        case .unanswered(let failure):
             giveBack(turn.question)
-            turnError = message
+            turnFailure = failure
             takeInKeptTurns()
         }
     }
@@ -421,7 +421,7 @@ struct ChatPane: View {
     private func resetConversation() {
         guard let session else { return }
         if let turn { replies.forget(turn) }
-        turnError = nil
+        turnFailure = nil
         let entryID = model.selectedEntryID
         let keeping = keepingStopped
         Task {
@@ -486,7 +486,7 @@ struct ChatPane: View {
     private func send(text raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let session, !isReplying else { return }
-        turnError = nil
+        turnFailure = nil
         let question = ChatMessage(role: .user, text: text)
         replies.ask(question, for: sessionKey, in: session, after: keepingStopped) { [weak model] turn, entryID in
             model?.keepChat(turn, for: entryID)

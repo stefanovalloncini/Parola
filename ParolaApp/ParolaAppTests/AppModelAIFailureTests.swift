@@ -68,7 +68,7 @@ struct AppModelAIFailureTests {
             #expect(promptOutputWait)
 
             #expect(model.phase == .ready)
-            #expect(model.promptOutput?.failure?.contains("Apple Intelligence is off.") == true)
+            #expect(model.promptOutput?.failure?.message.contains("Apple Intelligence is off.") == true)
         }
     }
 

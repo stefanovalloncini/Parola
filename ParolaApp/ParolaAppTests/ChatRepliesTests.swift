@@ -62,7 +62,7 @@ struct ChatRepliesTests {
         }
         #expect(reply.text == "We ship on Friday")
         #expect(replies.turn(for: "b")?.question.text == "Who ships it?")
-        #expect(replies.turn(for: "b")?.ending == .unanswered("The server isn't answering."))
+        #expect(replies.turn(for: "b")?.ending == .unanswered(AIFailure(message: "The server isn't answering.")))
         #expect(jobs.isIdle)
     }
 
