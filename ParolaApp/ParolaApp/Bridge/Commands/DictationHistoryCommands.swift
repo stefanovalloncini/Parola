@@ -37,6 +37,7 @@ extension ParolaAutomationServer {
                         kind: .string(enum: ["copy", "copyOriginal", "insertAgain", "transcribeAgain", "saveToLibrary", "delete", "select"]),
                         required: true, summary: "The action to run"
                     ),
+                    .init(name: "model", kind: .string(), required: false, summary: "For transcribeAgain: the model to use, else the dictation model"),
                 ],
                 handler: { args, ctx in
                     let model = ctx.model
@@ -52,7 +53,7 @@ extension ParolaAutomationServer {
                     case "insertAgain":
                         reply["inserted"] = .bool(await model.insertDictationAgain(id))
                     case "transcribeAgain":
-                        reply["transcribed"] = .bool(await model.transcribeDictationAgain(id))
+                        reply["transcribed"] = .bool(try await model.transcribeDictationAgain(id, model: args.optionalString("model")))
                     case "saveToLibrary":
                         reply["entryID"] = await model.saveDictationToLibrary(id).map { .string($0) } ?? .null
                     case "delete":

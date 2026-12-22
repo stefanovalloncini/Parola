@@ -494,6 +494,19 @@ public enum ModelCatalog {
         variant(id: id).flatMap(staticCapabilities(for:))
     }
 
+    /// The listed models that can dictate, in the picker's order; with a language named, only those that speak it.
+    public static func dictationVariants(
+        language: String?,
+        configuration: ManagedConfiguration = .shared,
+        isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) },
+        memory: UInt64? = nil
+    ) -> [ModelVariant] {
+        groupedForPicker(configuration: configuration, isInstalled: isInstalled, memory: memory).flatMap(\.1).filter {
+            canStream(id: $0.id, for: .dictation)
+                && (language == nil || staticCapabilities(for: $0)?.supportedLanguages.allows(language) != false)
+        }
+    }
+
     public static func groupedForPicker(
         configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) },

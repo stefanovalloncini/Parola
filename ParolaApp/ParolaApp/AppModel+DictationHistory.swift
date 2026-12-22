@@ -304,8 +304,9 @@ extension AppModel {
         openEntryFromLibrary(entryID, inNewWindow: false)
     }
 
-    /// `failure` hears why it failed in place of the main window's warning.
-    func transcribeDictationAgain(_ id: UUID, failure: ((String) -> Void)? = nil) async -> Bool {
+    /// On the dictation model unless `model` names another. `failure` hears why it failed in place of the main window's warning.
+    @discardableResult
+    func transcribeDictationAgain(_ id: UUID, model: String? = nil, failure: ((String) -> Void)? = nil) async -> Bool {
         await dictationHistory.settle()
         guard let record = dictationHistory.record(id: id), dictationHistory.hasAudio(record),
               let audio = await dictationHistory.audioURL(for: record), !dictationHistory.transcribing.contains(id)
@@ -314,9 +315,9 @@ extension AppModel {
         dictationHistory.setTranscribing(id, true)
         defer { dictationHistory.setTranscribing(id, false) }
         let language = record.language ?? dictationBaseLanguage()
-        let choice = ModelCatalog.dictationModel(picked: dictationPickedModel, language: language)
+        let model = model ?? ModelCatalog.dictationModel(picked: dictationPickedModel, language: language).model
         let options = TranscriptionOptions(
-            model: choice.model, language: language, task: .transcribe, initialPrompt: dictationInitialPrompt(language: language)
+            model: model, language: language, task: .transcribe, initialPrompt: dictationInitialPrompt(language: language, model: model)
         )
         let before = record
         do {
@@ -331,7 +332,7 @@ extension AppModel {
                 $0.rawText = raw
                 $0.finalText = processed.textToInsert
                 $0.cleanupFailure = processed.cleanupFailure
-                $0.model = transcript.modelName.isEmpty ? choice.model : transcript.modelName
+                $0.model = transcript.modelName.isEmpty ? model : transcript.modelName
                 $0.interrupted = nil
             }
             registerTranscribeAgainUndo(before)

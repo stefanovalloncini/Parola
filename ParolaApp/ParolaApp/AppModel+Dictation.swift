@@ -618,10 +618,12 @@ extension AppModel {
         return configuration
     }
 
-    /// The custom vocabulary, followed by the word list's replacements and then `fieldWords` when the model the take runs on takes a prompt.
-    func dictationInitialPrompt(language: String?, fieldWords: [String] = []) -> String? {
+    /// The custom vocabulary, followed by the word list's replacements and then `fieldWords` when the model the take runs on, or the one named, takes a prompt.
+    func dictationInitialPrompt(language: String?, fieldWords: [String] = [], model: String? = nil) -> String? {
         let residency = modelResidency
-        let model = ModelCatalog.dictationModel(picked: dictationPickedModel, language: language, isInstalled: { residency.isInstalled($0) }).model
+        let model = model ?? ModelCatalog.dictationModel(
+            picked: dictationPickedModel, language: language, isInstalled: { residency.isInstalled($0) }
+        ).model
         let takesPrompt = ModelCatalog.staticCapabilities(forID: model)?.supportsInitialPrompt == true
         guard takesPrompt, settings.dictationCorrectionsEnabled || !fieldWords.isEmpty else {
             return settings.initialPrompt.isEmpty ? nil : settings.initialPrompt
