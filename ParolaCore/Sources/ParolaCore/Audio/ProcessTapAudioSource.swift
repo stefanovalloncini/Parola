@@ -364,7 +364,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             .audioCapture, "the app audio tap is open, system audio permission \(SystemAudioRecordingPermission.read())",
             [.count: .int(Int(srcFormat.channelCount)), .format: .int(Int(srcFormat.sampleRate))]
         )
-        guard let converter = AVAudioConverter(from: srcFormat, to: outputFormat) else {
+        guard let converter = CaptureConverter.make(from: srcFormat, to: outputFormat) else {
             throw fail()
         }
         let writer: CaptureFileWriter
@@ -871,7 +871,7 @@ final class TapHandler: @unchecked Sendable {
             }
         }
         writer.write(outBuffer)
-        onLevel(AudioLevel.normalised(of: copy))
+        onLevel(AudioLevel.loudestChannel(of: copy))
     }
 
     /// A tap whose format moved, as it does when the output device changes, converts from the new one at once; false drops the buffer while that format can't be converted.
@@ -884,7 +884,7 @@ final class TapHandler: @unchecked Sendable {
         )
         srcFormat = format
         onFormatChange()
-        guard let converted = AVAudioConverter(from: format, to: outputFormat) else {
+        guard let converted = CaptureConverter.make(from: format, to: outputFormat) else {
             converts = false
             return false
         }

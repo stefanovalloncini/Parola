@@ -23,10 +23,20 @@ public extension AudioSource {
 enum AudioLevel {
     /// Maps a PCM buffer's RMS energy to a 0...1 amplitude (dB-normalised over a -55 dB floor).
     static func normalised(of buffer: AVAudioPCMBuffer) -> Float {
+        level(ofChannel: 0, in: buffer)
+    }
+
+    /// The same for the loudest channel, so what plays only on the right doesn't read as silence.
+    static func loudestChannel(of buffer: AVAudioPCMBuffer) -> Float {
+        let channels = buffer.format.isInterleaved ? 1 : Int(buffer.format.channelCount)
+        return (0..<channels).reduce(0) { max($0, level(ofChannel: $1, in: buffer)) }
+    }
+
+    private static func level(ofChannel channel: Int, in buffer: AVAudioPCMBuffer) -> Float {
         guard let channels = buffer.floatChannelData else { return 0 }
         let frameCount = Int(buffer.frameLength)
         guard frameCount > 0 else { return 0 }
-        let samples = channels[0]
+        let samples = channels[channel]
         var sumSquares: Float = 0
         for index in 0..<frameCount {
             let sample = samples[index]

@@ -102,7 +102,7 @@ public actor SystemAudioSource: LiveAudioSource {
     /// A handler for one stream; one that replaces a stopped stream fills the gap since `gapStart` with silence.
     private func makeHandler(writer: CaptureFileWriter, gapStart: ContinuousClock.Instant? = nil) throws -> SampleHandler {
         guard let srcFormat = AVAudioFormat(standardFormatWithSampleRate: Self.captureRate, channels: 2),
-              let converter = AVAudioConverter(from: srcFormat, to: outputFormat) else {
+              let converter = CaptureConverter.make(from: srcFormat, to: outputFormat) else {
             throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
         }
         return SampleHandler(
@@ -370,7 +370,7 @@ final class SampleHandler: NSObject, SCStreamDelegate, SCStreamOutput, @unchecke
             writer.writeSilence(gapStart.duration(to: .now) - chunk, format: outputFormat)
         }
         writer.write(outBuffer)
-        onLevel(AudioLevel.normalised(of: copied))
+        onLevel(AudioLevel.loudestChannel(of: copied))
     }
 
     func drain() async {

@@ -1,5 +1,14 @@
 import AVFoundation
 
+/// The converter a capture writes through: it mixes the channels to mono rather than keeping the first, so a source on one side is never lost.
+enum CaptureConverter {
+    static func make(from source: AVAudioFormat, to output: AVAudioFormat) -> AVAudioConverter? {
+        let converter = AVAudioConverter(from: source, to: output)
+        converter?.downmix = true
+        return converter
+    }
+}
+
 /// Converts one captured buffer of a live stream through a persistent `AVAudioConverter`.
 ///
 /// The input block signals `.noDataNow` (never `.endOfStream`) once the chunk is handed over:
