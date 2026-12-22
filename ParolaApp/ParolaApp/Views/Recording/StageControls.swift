@@ -17,12 +17,13 @@ struct StageControls: View {
     nonisolated static let reservedHeight: CGFloat = buttonHeight + bottomInset + DS.Spacing.large
     nonisolated static let stopWidth: CGFloat = 96
 
-    /// Which controls a Stage state gets: the bar until Stop, the call-ended question in its place, one pill while the take winds down, none once it is over.
+    /// Which controls a Stage state gets: the bar until Stop, the call-ended question in its place, one pill while the take winds down, one button while its page waits for the notepad, none once it is over.
     enum Layout: Equatable {
         case bar
         case callEnded
         case finishing
         case stopTranscribing
+        case open
         case none
     }
 
@@ -32,12 +33,13 @@ struct StageControls: View {
         case .countIn, .preparing, .starting: .bar
         case .finishing: .finishing
         case .transcribing: .stopTranscribing
+        case .landed: .open
         case .landing, .failed: .none
         }
     }
 
     enum Control {
-        case pause, mute, mark, notes, stop, cancel, discard, finishing, stopTranscribing, finish, callNote, keepRecording
+        case pause, mute, mark, notes, stop, cancel, discard, finishing, stopTranscribing, finish, callNote, keepRecording, open
     }
 
     /// The bar's controls with a key of their own; their help names it, as a menu shows it beside the command.
@@ -60,7 +62,7 @@ struct StageControls: View {
         text + " (" + key + ")"
     }
 
-    /// The glass each control morphs from: whatever ends the take sits in Stop's capsule, so Stop becomes Finish, or the Finishing pill and then Stop Transcribing.
+    /// The glass each control morphs from: whatever ends the take sits in Stop's capsule, so Stop becomes Finish, or the Finishing pill and then Stop Transcribing and Open.
     enum GlassShape: Hashable, Sendable {
         case pause, mute, mark, notes, end, discard, note, keep
     }
@@ -76,7 +78,7 @@ struct StageControls: View {
         case .discard: return .discard
         case .callNote: return .note
         case .keepRecording: return .keep
-        case .stop, .cancel, .finishing, .stopTranscribing, .finish: return .end
+        case .stop, .cancel, .finishing, .stopTranscribing, .finish, .open: return .end
         }
     }
 
@@ -101,6 +103,7 @@ struct StageControls: View {
             case .callEnded:
                 if let prompt { callEndedBar(prompt) }
             case .finishing, .stopTranscribing: windingDown(shown)
+            case .open: openButton
             case .none: EmptyView()
             }
         }
@@ -168,6 +171,16 @@ struct StageControls: View {
         .accessibilityLabel("Stop Transcribing")
         .axLeaf("Stage.Button.StopTranscribing")
         .morphs(as: .stopTranscribing, in: glass, reduceMotion: reduceMotion)
+    }
+
+    private var openButton: some View {
+        Button(StageLandedLine.hasTranscript(take, model: model) ? "Open Transcript" : "Open Recording") {
+            model.openWaitingTake(take.takeID)
+        }
+        .font(DS.Font.bodyStrong)
+        .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: DS.Spacing.medium, minWidth: Self.stopWidth))
+        .axLeaf("Stage.Button.Open")
+        .morphs(as: .open, in: glass, reduceMotion: reduceMotion)
     }
 
     /// A narrow Stage keeps every control and draws Notes as its sign alone.

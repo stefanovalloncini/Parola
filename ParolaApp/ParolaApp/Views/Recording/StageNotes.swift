@@ -24,6 +24,7 @@ struct StageNotes: View {
                 startsWriting: startsWriting,
                 write: { [model, id = take.takeID] line, text, _ in model.writeTakeNote(line, text: text, of: id) },
                 leave: { [model, id = take.takeID] in model.leaveTakeNote(of: id) },
+                keyboard: { [model, id = take.takeID] has in model.notepadKeyboard(has, of: id) },
                 now: { StageClock(take: take, font: DS.Font.secondaryDigits, ticks: isOnScreen) }
             )
             .padding(DS.Spacing.medium)

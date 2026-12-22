@@ -10,6 +10,8 @@ struct NoteLines<Now: View>: View {
     let write: (TakeNote.ID, String, Bool) -> Void
     /// The keyboard left a line.
     let leave: () -> Void
+    /// The lines took the keyboard, or gave it up.
+    var keyboard: ((Bool) -> Void)?
     var play: ((Double) -> Void)?
     var delete: ((TakeNote.ID) -> Void)?
     /// The time a new line would get.
@@ -41,8 +43,12 @@ struct NoteLines<Now: View>: View {
         .task(id: startsWriting) { if startsWriting { focused = blank } }
         .onChange(of: focused) { old, new in
             if old != nil, old != new { leave() }
+            if (old == nil) != (new == nil) { keyboard?(new != nil) }
         }
-        .onDisappear(perform: leave)
+        .onDisappear {
+            leave()
+            keyboard?(false)
+        }
     }
 
     private func field(_ row: Row) -> some View {

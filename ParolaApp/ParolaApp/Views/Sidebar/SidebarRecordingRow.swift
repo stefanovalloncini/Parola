@@ -18,6 +18,7 @@ struct SidebarRecordingRow: View {
         switch take.state {
         case .recording: AppFormat.spokenDuration(seconds: Int(take.elapsed(at: now)), locale: locale)
         case .transcribing: String(localized: "Transcribing…", bundle: bundle)
+        case .done: String(localized: "The recording is saved", bundle: bundle)
         case .failed: String(localized: "Failed", bundle: bundle)
         default: TakeRemote.spokenStatus(for: take, at: now, bundle: bundle, locale: locale)
         }

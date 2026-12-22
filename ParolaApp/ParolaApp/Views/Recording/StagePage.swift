@@ -11,6 +11,8 @@ enum StageMode: Equatable {
     case paused
     case finishing
     case transcribing(Double?)
+    /// In the library, its page waiting for the notepad to give up the keyboard.
+    case landed
     case landing
     case failed(String)
 
@@ -30,7 +32,10 @@ enum StageMode: Equatable {
 }
 
 extension RecordingSession {
-    var mode: StageMode { StageMode.for(state, isStreaming: isStreaming) }
+    var mode: StageMode {
+        guard waitsForNotepad, case .done(let entryID) = state else { return StageMode.for(state, isStreaming: isStreaming) }
+        return entryID == nil ? .finishing : .landed
+    }
 }
 
 /// The window while a take runs: a recorder built to be filmed.
@@ -116,6 +121,10 @@ struct StagePage: View {
                 TakeOverview(progress: progress, height: bandHeight)
                     .padding(.horizontal, DS.Spacing.large)
                     .transition(.opacity)
+            case .landed:
+                TakeOverview(progress: nil, height: bandHeight)
+                    .padding(.horizontal, DS.Spacing.large)
+                    .transition(.opacity)
             case .failed:
                 TakeOverview(progress: nil, height: bandHeight)
                     .padding(.horizontal, DS.Spacing.large)
@@ -141,7 +150,7 @@ struct StagePage: View {
 
     nonisolated static func showsOverview(_ mode: StageMode) -> Bool {
         switch mode {
-        case .transcribing, .failed: true
+        case .transcribing, .landed, .failed: true
         default: false
         }
     }
@@ -151,6 +160,8 @@ struct StagePage: View {
         switch take.mode {
         case .transcribing:
             StageTakeText(isOnScreen: isOnScreen)
+        case .landed:
+            StageLandedLine(take: take)
         case .failed(let message):
             ErrorBanner(message: message, take: take)
                 .frame(maxWidth: StageLiveText.width)
@@ -187,6 +198,7 @@ struct StagePage: View {
         case .live, .landing: String(localized: "Recording from \(from)", bundle: bundle)
         case .paused: String(localized: "Recording from \(from), paused", bundle: bundle)
         case .finishing: String(localized: "Finishing the recording", bundle: bundle)
+        case .landed: String(localized: "The recording is saved", bundle: bundle)
         case .transcribing: String(localized: "Transcribing the recording", bundle: bundle)
         case .failed where failedWhile == .starting: String(localized: "Couldn't start the recording", bundle: bundle)
         case .failed: String(localized: "The recording stopped", bundle: bundle)
@@ -223,6 +235,28 @@ struct StagePage: View {
                 entered = true
             }
         }
+    }
+}
+
+/// Said where the transcript was to appear: the take is saved, and its page waits for the notepad.
+struct StageLandedLine: View {
+    let take: RecordingSession
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        LiveQuietLine(
+            text: Self.hasTranscript(take, model: model)
+                ? "The transcript is ready. It opens when you leave the notes."
+                : "The recording is saved. It opens when you leave the notes.",
+            alignment: .top
+        )
+        .axLeaf("Stage.Label.Landed")
+    }
+
+    /// False for a take saved as audio alone, or whose transcription was stopped.
+    static func hasTranscript(_ take: RecordingSession, model: AppModel) -> Bool {
+        guard case .done(let entryID?) = take.state, let entry = model.libraryEntry(id: entryID) else { return true }
+        return !entry.modelName.isEmpty
     }
 }
 
@@ -428,7 +462,7 @@ struct StageFacts: View {
                 // Above "Couldn't start the recording" a take that never ran has nothing to add; the blank keeps the line's height.
                 Text(verbatim: " ")
                     .accessibilityHidden(true)
-            case .failed where take.failedWhile == .transcribing:
+            case .landed, .failed where take.failedWhile == .transcribing:
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 10))
                     .accessibilityHidden(true)

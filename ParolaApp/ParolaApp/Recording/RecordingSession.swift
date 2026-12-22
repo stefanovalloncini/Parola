@@ -111,6 +111,10 @@ struct RecordingSession: Equatable, Sendable {
     /// The checkpoint that follows the take once Stop let go of its capture, so what is typed while it transcribes is in it too.
     var recovery: Int?
     private(set) var failedWhile: FailedWhile?
+    /// The notepad has the keyboard.
+    var notepadHasKeyboard = false
+    /// The take landed while it did: its Stage stays up until the notepad lets go.
+    private(set) var waitsForNotepad = false
 
     init(
         takeID: Int, source: AppModel.RecordSource, category: EntryCategory, title: String, isStreaming: Bool, arming: Arming,
@@ -269,7 +273,8 @@ struct RecordingSession: Equatable, Sendable {
         switch state {
         case .recording, .paused, .finishing, .transcribing: true
         case .failed: failedWhile != .starting
-        case .arming, .done: false
+        case .done: waitsForNotepad
+        case .arming: false
         }
     }
 
@@ -297,6 +302,14 @@ struct RecordingSession: Equatable, Sendable {
     mutating func notesGo(with save: Task<LibraryEntry, any Error>? = nil) {
         if let save { self.save = save }
         notesAreSaved = true
+    }
+
+    mutating func waitForNotepad() {
+        if notepadHasKeyboard, !isOver { waitsForNotepad = true }
+    }
+
+    mutating func stopWaitingForNotepad() {
+        waitsForNotepad = false
     }
 
     var newestMarkerLabel: String? {
@@ -329,7 +342,8 @@ struct RecordingSession: Equatable, Sendable {
     }
 
     mutating func fail(_ message: String, at date: Date = Date()) {
-        if case .done = state { return }
+        if case .done = state, !waitsForNotepad { return }
+        waitsForNotepad = false
         if !isOver { failedWhile = failurePoint }
         if isCapturing { endedElapsed = elapsed(at: date) }
         state = .failed(message: message)

@@ -205,12 +205,12 @@ struct ContentRoutes: View {
         return stageShows(take, model: model)
     }
 
-    /// The Stage holds a take from its count-in until it lands: through its transcription while the run reports to it, and through a failure until it is dismissed.
+    /// The Stage holds a take from its count-in until it lands: through its transcription while the run reports to it, through a failure until it is dismissed, and past its landing while the notepad has the keyboard.
     static func stageShows(_ take: RecordingSession, model: AppModel) -> Bool {
         switch take.state {
         case .arming, .recording, .paused, .finishing, .failed: true
-        case .transcribing: stageTranscription(for: model) != nil
-        case .done: false
+        case .transcribing: take.waitsForNotepad || stageTranscription(for: model) != nil
+        case .done: take.waitsForNotepad
         }
     }
 }

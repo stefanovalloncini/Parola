@@ -341,7 +341,8 @@ extension AppModel {
             guard !foregroundIsHeld else { return }
             offerCallHeldByTake()
             calendarMeetings.recheck()
-            drainDeferredArrivals()
+            // A link or a project opens on the page, which the notepad of a take that just landed may still have.
+            if recording?.waitsForNotepad != true { drainDeferredArrivals() }
             if let pausedAt = watchedLanePausedAt, foregroundClaims != pausedAt, !watchedLaneWaitsForRetry { resumeWatchedLane() }
             pumpLivePasses()
             pumpWatchedLane()

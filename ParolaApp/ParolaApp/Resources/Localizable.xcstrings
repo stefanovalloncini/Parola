@@ -47784,6 +47784,35 @@
         }
       }
     },
+    "Open Transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkript öffnen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir transcripción"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir la transcription"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri trascrizione"
+          }
+        }
+      }
+    },
     "Open Keyboard Settings…": {
       "extractionState": "manual",
       "localizations": {
@@ -63742,6 +63771,93 @@
           "stringUnit": {
             "state": "translated",
             "value": "La trascrizione al loro interno resta nella libreria."
+          }
+        }
+      }
+    },
+    "The transcript is ready. It opens when you leave the notes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Transkript ist fertig. Es öffnet sich, wenn du die Notizen verlässt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcripción está lista. Se abre cuando sales de las notas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcription est prête. Elle s'ouvre quand vous quittez les notes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione è pronta. Si apre quando esci dalle note."
+          }
+        }
+      }
+    },
+    "The recording is saved. It opens when you leave the notes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme ist gesichert. Sie öffnet sich, wenn du die Notizen verlässt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación está guardada. Se abre cuando sales de las notas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'enregistrement est sauvegardé. Il s'ouvre quand vous quittez les notes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione è salvata. Si apre quando esci dalle note."
+          }
+        }
+      }
+    },
+    "The recording is saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme ist gesichert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación está guardada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'enregistrement est sauvegardé"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione è salvata"
           }
         }
       }

@@ -640,7 +640,7 @@ final class AppModel {
     /// A take that ended, or is in the library now, leaves nothing on its Stage.
     private static func stageHasSomethingToShow(_ session: RecordingSession?) -> Bool {
         guard let session else { return false }
-        if case .done = session.state { return false }
+        if case .done = session.state { return session.waitsForNotepad }
         return true
     }
 
@@ -4442,6 +4442,42 @@ final class AppModel {
         stageIsVisible && recording?.takeID == takeID
     }
 
+    /// A take watched on its Stage opens there as its transcript. While the notepad has the keyboard the Stage stays instead, and the take lands as one that finished behind another page.
+    func opensAsItLands(_ takeID: Int?) -> Bool {
+        guard let takeID else { return true }
+        guard stageShows(takeID) else { return false }
+        updateSession(of: takeID) { $0.waitForNotepad() }
+        return recording?.waitsForNotepad != true
+    }
+
+    /// The notepad took or gave up the keyboard. A click from one line to the next can give it up for a moment, so a take that waits opens a beat later.
+    func notepadKeyboard(_ has: Bool, of takeID: Int) {
+        updateSession(of: takeID) { $0.notepadHasKeyboard = has }
+        guard !has, recording?.waitsForNotepad == true else { return }
+        let clock = clock
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(200), clock: clock)
+            guard let self, recording?.notepadHasKeyboard != true else { return }
+            openWaitingTake(takeID)
+        }
+    }
+
+    /// Opens a saved take whose Stage waited for the notepad; one whose Stage was left meanwhile stays in the library.
+    func openWaitingTake(_ takeID: Int) {
+        guard let session = recording, session.takeID == takeID, session.waitsForNotepad,
+              case .done(let entryID?) = session.state else { return }
+        saveLateNotes()
+        let shown = stageShows(takeID)
+        Task { [weak self] in
+            if shown { _ = try? await self?.openEntry(entryID) }
+            guard let self else { return }
+            saveLateNotes()
+            updateSession(of: takeID) { $0.stopWaitingForNotepad() }
+            if shown, case .saved(entryID)? = arrivalNotice?.state { dismissArrivalNotice() }
+            foregroundLetGo()
+        }
+    }
+
     /// A take's failure shows on its Stage, and in a notice when the Stage isn't on screen; with no take to hold it, the page's banner says it.
     private func reportTakeFailure(
         _ message: String, take takeID: Int?, retry: RecordingSession.Failure? = nil, permission: RecordingSession.Permission? = nil,
@@ -5414,7 +5450,7 @@ final class AppModel {
             return
         }
         // Watched on its Stage, the take opens as the transcript; from any other page it goes to the library with a toast.
-        let inPlace = take.map { stageShows($0.id) } ?? true
+        let inPlace = opensAsItLands(take?.id)
         if inPlace {
             let landing = Self.landingSignposter.beginInterval("install")
             clearDerivedArtifacts()
@@ -5824,7 +5860,7 @@ final class AppModel {
                 resolveRecordingOutcome(.success(processed.text), take: take)
                 return
             }
-            guard take.map({ stageShows($0) }) ?? true else {
+            guard opensAsItLands(take) else {
                 saveTake(
                     processed, audio: url, title: title, source: source, category: category, landingAs: .backgroundTake,
                     recovery: recovery, take: take, annotations: annotations, mayRemoveAudio: transcribesWhole, onSaved: linkNames
@@ -5865,7 +5901,7 @@ final class AppModel {
         liveRecordingAudioURL = nil
         let transcript = Self.untranscribedTranscript(of: url, language: currentOptions.language)
         let named = annotations.typedTitle ?? Self.takeTitle(title, suffix: .notTranscribed)
-        let opensHere = take.map { stageShows($0) } ?? true
+        let opensHere = opensAsItLands(take)
         if opensHere {
             clearDerivedArtifacts()
             selectedEntryID = nil
@@ -6056,6 +6092,7 @@ final class AppModel {
     /// Stops a take's transcription. The take is saved to the library untranscribed, so the recording survives.
     func stopTranscribingTake() {
         guard let run = takeRun else { return }
+        updateSession(of: takeTranscription?.takeID) { $0.waitForNotepad() }
         takeRunStoppedByStopTranscribing = run
         cancelAndTrack(&fileTranscribeTask)
         endTakeTranscription(run)
@@ -6081,7 +6118,7 @@ final class AppModel {
         let micWaits = audio.map { pendingMicTracks[$0] != nil } ?? true
         let annotations = withNewestNotes(annotations, of: take, recovery: recovery)
         // A typed title is the user's: it replaces the generated one, and carries none of its notes.
-        let saving = land(RunLanding(
+        let landing = RunLanding(
             kind: kind,
             transcript: transcript,
             audioSource: audio,
@@ -6096,12 +6133,14 @@ final class AppModel {
             folderID: annotations.folderID,
             speakerCandidates: annotations.speakerCandidates,
             mayRemoveAudio: mayRemoveAudio && !micWaits
-        ))
+        )
+        let saving = land(landing)
         updateSession(of: take) { $0.notesGo(with: saving) }
         if let recovery { recoveryHeldByTake.insert(recovery) }
         if let audio { takeFilesBeingSaved[audio, default: 0] += 1 }
         trackTakeWork { [weak self, library] in
-            let entry = try? await saving.value
+            let saved = await saving.result
+            let entry = try? saved.get()
             // Before the take's checkpoint goes; a record that doesn't land leaves that checkpoint and the take's copy naming the mic.
             var heldForMic: [String] = []
             if let entry, let audio, let self, let mic = self.pendingMicTracks.removeValue(forKey: audio),
@@ -6125,6 +6164,7 @@ final class AppModel {
             }
             if let take, let self, self.recording?.takeID == take { self.saveLateNotes() }
             self?.updateSession(of: take) { $0.land(entryID: entry?.id) }
+            if let take { self?.settleWaitingTake(take, landing, saved) }
             if kind == .recording || kind == .liveTake || kind == .backgroundLiveTake, take != nil, let entry {
                 self?.takeSavedNotice = TakeSavedNotice(
                     entryID: entry.id, title: LibraryEntryDisplay.title(for: entry), category: category,
@@ -6145,6 +6185,17 @@ final class AppModel {
             }
         }
         return saving
+    }
+
+    /// The save a waiting take's page was held for is over: it opens if the notepad let go meanwhile, and a save that failed says so on the Stage.
+    private func settleWaitingTake(_ takeID: Int, _ landing: RunLanding, _ saved: Result<LibraryEntry, any Error>) {
+        guard let session = recording, session.takeID == takeID, session.waitsForNotepad else { return }
+        if case .failure(let error) = saved {
+            let message = Self.landingFailureMessage(landing, reason: FailureText.message(for: error))
+            updateSession(of: takeID) { $0.fail(message) }
+        } else if !session.notepadHasKeyboard {
+            openWaitingTake(takeID)
+        }
     }
 
     private func trackTakeWork(_ work: @escaping @MainActor () async -> Void) {

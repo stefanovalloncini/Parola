@@ -17,7 +17,7 @@ enum SidebarCollapsePolicy {
     /// While the take runs, and while it transcribes for its Stage, even with another page up; one let go to its save, landed or failed gives the sidebar back.
     static func holds(_ take: RecordingSession?, stageShowsIt: Bool) -> Bool {
         guard let take else { return false }
-        return take.isRunning || (take.isTranscribing && stageShowsIt)
+        return take.isRunning || ((take.isTranscribing || take.waitsForNotepad) && stageShowsIt)
     }
 
     @MainActor

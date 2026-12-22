@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import Parola
 import ParolaCore
@@ -22,6 +24,17 @@ private func makeTakeWAV(label: String) throws -> URL {
         .appendingPathComponent("parola-take-\(label)-\(UUID().uuidString).wav")
     try data.write(to: url)
     return url
+}
+
+/// The notepad for as long as the window keeps the take's Stage up.
+private struct StageNotepad: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let take = model.recording, ContentRoutes.stageIsUp(model) {
+            StageNotes(take: take, isOnScreen: false, startsWriting: false)
+        }
+    }
 }
 
 extension TranscriberMockSuites {
@@ -86,6 +99,56 @@ extension TranscriberMockSuites {
                 #expect(saved.takeNotes.first?.text == "Decide on the budget")
                 let begun = saved.takeNotes.first?.time ?? 0
                 #expect(begun >= 75 && begun < 90, "the time its first character was typed")
+            }
+        }
+
+        @Test("typing goes on as the take lands: the Stage waits, every character is in the entry, and leaving the line opens it")
+        func typingGoesOnAcrossTheLanding() async throws {
+            try await withMocksCleared(.transcriber) {
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 0.2, text: "ciao")]
+                ))
+                let model = makeModel()
+                let wav = try makeTakeWAV(label: "notes-landing")
+                defer { try? FileManager.default.removeItem(at: wav) }
+                model.installTestTake(source: .microphone, liveSource: StubSource(url: wav))
+                let hosted = HostedWindow(StageNotepad().environment(model), width: 400, height: 220)
+                defer { hosted.close() }
+                func textField(in view: NSView) -> NSTextField? {
+                    if let field = view as? NSTextField, field.isEditable { return field }
+                    return view.subviews.lazy.compactMap(textField(in:)).first
+                }
+                func type(_ text: String) throws {
+                    let editor = try #require(hosted.window.firstResponder as? NSTextView)
+                    for character in text {
+                        editor.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0))
+                    }
+                }
+                hosted.window.makeFirstResponder(try #require(textField(in: hosted.host)))
+                let focused = await waitUntil { model.recording?.notepadHasKeyboard == true }
+                #expect(focused)
+
+                try type("Decide on ")
+                model.stopRecordingAndTranscribe()
+                try type("the bud")
+                let landed = await waitUntil { model.recording?.mode == .landed }
+                #expect(landed)
+                #expect(model.route == .recording)
+                #expect(model.selectedEntryID == nil)
+                try type("get")
+                hosted.window.makeFirstResponder(nil)
+
+                let entry = try #require(await entries(model, count: 1).first)
+                let opened = await waitUntil { model.route == .transcript && model.selectedEntryID == entry.id }
+                #expect(opened)
+                let kept = await waitUntil { model.selectedEntryTakeNotes.map(\.text) == ["Decide on the budget"] }
+                #expect(kept)
+                var saved: [String] = []
+                for _ in 0..<200 where saved != ["Decide on the budget"] {
+                    try await Task.sleep(for: .milliseconds(15))
+                    saved = await model.library.list().first?.takeNotes.map(\.text) ?? []
+                }
+                #expect(saved == ["Decide on the budget"])
             }
         }
 

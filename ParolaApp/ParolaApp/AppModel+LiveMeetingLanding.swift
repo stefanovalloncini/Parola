@@ -44,7 +44,7 @@ extension AppModel {
         releaseLiveMeeting(live)
         discardMeetingScratch([engineInput])
         let named = annotations.typedTitle ?? title
-        let inPlace = take.map { stageShows($0) } ?? true
+        let inPlace = opensAsItLands(take)
         if inPlace {
             recordedTake = RecordedTake(file: url, title: named, takeID: take)
             clearDerivedArtifacts()
