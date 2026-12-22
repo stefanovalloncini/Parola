@@ -1150,14 +1150,14 @@ final class DictationController {
         let failedMessageVisible: Bool
         switch (state, beat) {
         case (.failed, _): failedMessageVisible = !retrying
-        case (_, .insertedUncleaned?), (_, .copied?), (_, .edited?), (_, .learned?): failedMessageVisible = true
+        case (_, .refused?), (_, .insertedUncleaned?), (_, .copied?), (_, .edited?), (_, .learned?): failedMessageVisible = true
         default: failedMessageVisible = false
         }
         let screen = NSScreen.main
         let frame = screen?.frame ?? .zero
         return DictationHUDPlacement.Context(
             style: indicatorStyle.drawn,
-            hasPartial: !partialText.isEmpty || (hudNote != nil && state == .listening),
+            hasPartial: !(editInstruction ?? partialText).isEmpty || (hudNote != nil && state == .listening),
             failedMessageVisible: failedMessageVisible,
             listeningCompact: listeningCompact,
             anchor: currentAnchor,
