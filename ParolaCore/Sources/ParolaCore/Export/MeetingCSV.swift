@@ -349,11 +349,17 @@ public enum MeetingCSV {
         let rest = body.joined(separator: " ")
         if let colon = head.range(of: ": ") ?? (head.hasSuffix(":") ? head.range(of: ":", options: .backwards) : nil) {
             let name = head[..<colon.lowerBound].trimmingCharacters(in: .whitespaces)
+            guard readsAsName(name) else { return (nil, [head, rest].filter { !$0.isEmpty }.joined(separator: " ")) }
             let words = [head[colon.upperBound...].trimmingCharacters(in: .whitespaces), rest].filter { !$0.isEmpty }
             return (name.isEmpty ? nil : name, words.joined(separator: " "))
         }
         if !rest.isEmpty { return (head.isEmpty ? nil : head, rest) }
         return (nil, head)
+    }
+
+    /// A colon ends spoken words as well as names: up to four words and 40 characters with no end of a sentence, which leaves "Prof. Rossi" a name.
+    static func readsAsName(_ text: String) -> Bool {
+        text.count <= 40 && text.split(separator: " ").count <= 4 && text.firstMatch(of: /[!?;…]|[^\s.]{5,}\./) == nil
     }
 
     /// Each `[m:ss] note` goes on the last turn that starts by then.

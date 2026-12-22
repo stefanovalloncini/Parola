@@ -190,6 +190,17 @@ struct MeetingCSVTests {
         #expect(read.takeNotes.map(\.text) == written.map(\.text))
     }
 
+    @Test("a stamped line's words before a colon are its speaker only when they read as a name")
+    func speakerBeforeAColon() {
+        func turn(_ line: String) -> Turn? {
+            MeetingCSV.segments(fromTurns: line, duration: nil).first.map { Turn(start: Int($0.start), speaker: $0.speaker, text: $0.text) }
+        }
+        #expect(turn("[0:12] So the plan is simple: ship on Friday") == Turn(start: 12, speaker: nil, text: "So the plan is simple: ship on Friday"))
+        #expect(turn("[0:12] Perfect. Next item: the budget") == Turn(start: 12, speaker: nil, text: "Perfect. Next item: the budget"))
+        #expect(turn("[0:12] Prof. Maria De Luca: Good morning") == Turn(start: 12, speaker: "Prof. Maria De Luca", text: "Good morning"))
+        #expect(turn("[0:12] Speaker 2: Good morning") == Turn(start: 12, speaker: "Speaker 2", text: "Good morning"))
+    }
+
     @Test("a bare date is the same row in another time zone")
     func bareDateKey() throws {
         let record = try #require(try MeetingCSV.read(Data("id,title,created\n2,Review,2026-12-02\n".utf8), now: now).records.first)
