@@ -10,6 +10,7 @@ private actor LoadingSession: StreamingTranscriber {
         case finishes(Transcript)
     }
 
+    nonisolated let backlog = LiveBacklog()
     private let load: Load
     private let audio: URL?
     private var gate: CheckedContinuation<Void, Never>?
@@ -169,6 +170,36 @@ struct RecordingModelLoadTests {
         try await pollUntil { refreshed == 1 }
         #expect(await library.list().isEmpty)
         #expect(!FileManager.default.fileExists(atPath: audio.path))
+    }
+
+    @Test("a take whose first words were dropped while the model loaded is transcribed again from its audio", .timeLimit(.minutes(1)))
+    func droppedWordsComeFromTheFile() async throws {
+        let audio = try TestAudio.writeWav(
+            samples: 16_000, named: "parola-recording-\(UUID().uuidString).wav", in: FileManager.default.temporaryDirectory
+        )
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let early = TranscriptSegment(id: 0, start: 0, end: 0.5, text: "Early words.")
+        let late = TranscriptSegment(id: 1, start: 0.5, end: 1, text: "Late words.")
+        let model = "openai_whisper-tiny"
+        let session = LoadingSession(
+            load: .finishes(Transcript(segments: [late], language: "en", modelName: model, sourceURL: audio)), audio: audio
+        )
+        session.backlog.markDropped()
+        let (coord, library) = try makeCoordinator(session: session)
+        coord.transcribeFile = { _, _, _ in Transcript(segments: [early, late], language: "en", modelName: model) }
+        var completed: [LibraryEntry] = []
+        coord.onComplete = { completed.append($0) }
+        coord.startRecording()
+        while await !session.loading { await Task.yield() }
+
+        coord.stopRecording()
+        await session.release()
+
+        try await pollUntil { !completed.isEmpty }
+        let id = try #require(completed.first?.id)
+        #expect(try await library.load(id).document.transcript.segments.map(\.text) == ["Early words.", "Late words."])
+        #expect(completed.count == 1)
+        #expect(await library.list().count == 1)
     }
 
     @Test("a model that fails to load after capture lands the audio as an entry and says so", .timeLimit(.minutes(1)))

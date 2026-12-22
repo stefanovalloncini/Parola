@@ -980,6 +980,7 @@ final class TranscriptionCoordinator {
         case .finished(let final):
             livePartialText = ""
             let extras = takeExtras
+            let missedWords = (streamingSession ?? finishingSession)?.backlog.droppedAudio == true
             let take = generation == 0 ? recordingGeneration : generation
             if generation == cancelledGeneration {
                 if let audio = final.sourceURL { InflightRecovery.discard(audio) }
@@ -1008,6 +1009,7 @@ final class TranscriptionCoordinator {
                     if generation == recordingGeneration { phase = .idle }
                     endTake(take, outcome: .saved, text: processed.text)
                     savedTakes += 1
+                    if missedWords, !final.modelName.isEmpty, await transcribeWhole(entry) { return }
                     onComplete?(entry)
                 } catch {
                     endTake(take, outcome: .stopped)
@@ -1018,6 +1020,19 @@ final class TranscriptionCoordinator {
                     }
                 }
             }
+        }
+    }
+
+    /// Runs the saved audio of a take whose decodes missed some of it, as soon as nothing else runs. False when the entry stays as it is.
+    private func transcribeWhole(_ entry: LibraryEntry) async -> Bool {
+        onSalvage?()
+        while true {
+            // The recording page closes when the phase is idle, so the run leaves it there for a moment.
+            try? await Task.sleep(for: .seconds(1))
+            await waitUntilIdle()
+            guard let saved = try? await library.load(entry.id), saved.entry.deletedAt == nil, let audio = saved.document.audioURL else { return false }
+            guard transcribeTask == nil, !isOccupied else { continue }
+            return await transcribeEntry(entry.id, audio: audio, replacing: EntryEdits(saved.document))
         }
     }
 
