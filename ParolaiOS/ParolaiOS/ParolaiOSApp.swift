@@ -128,7 +128,11 @@ private struct AppRoot: View {
             model.pendingOpenEntryID = id
         }
         .onChange(of: model.settings.onboardingComplete) { _, completed in
-            if !completed { deferOnboarding = false }
+            if completed {
+                Task { await model.importShareInbox() }
+            } else {
+                deferOnboarding = false
+            }
         }
     }
 
