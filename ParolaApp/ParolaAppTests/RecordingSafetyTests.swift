@@ -191,6 +191,42 @@ extension TranscriberMockSuites {
             #expect(model.recording?.notes.isEmpty == true)
         }
 
+        @Test("a failed take's notepad writes only the line it changed, so what the Notes tab changed since stays")
+        func lateNotesLeaveTheOthersAlone() async throws {
+            try await withMocksCleared(.transcriber) {
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                    failure: MockTranscriberFailure(code: .transcriptionFailed, message: "engine boom")
+                ))
+                let model = makeModel()
+                let wav = try makeTakeWAV(label: "notes-late")
+                defer { try? FileManager.default.removeItem(at: wav) }
+                model.installTestTake(source: .microphone, liveSource: StubSource(url: wav), startedAt: Date(timeIntervalSinceNow: -75))
+                let take = try #require(model.recording?.takeID)
+                let kept = UUID(), removed = UUID(), changed = UUID()
+                model.writeTakeNote(kept, text: "Decide on the budget", of: take)
+                model.writeTakeNote(removed, text: "Ask about March", of: take)
+                model.writeTakeNote(changed, text: "Send the", of: take)
+                model.stopRecordingAndTranscribe()
+                let failed = await waitUntil { model.recording?.failure != nil }
+                #expect(failed)
+                let entry = try #require(await entries(model, count: 1).first)
+                var edited = entry.takeNotes.filter { $0.id != removed }
+                edited[0].text = "Decide on the budget by Friday"
+                _ = try await model.library.setTakeNotes(edited, for: entry.id)
+
+                model.writeTakeNote(changed, text: "Send the minutes", of: take)
+                model.dismissTakeFailure()
+
+                let want = ["Decide on the budget by Friday", "Send the minutes"]
+                var saved: [String] = []
+                for _ in 0..<200 where saved != want {
+                    try await Task.sleep(for: .milliseconds(15))
+                    saved = await model.library.list().first?.takeNotes.map(\.text) ?? []
+                }
+                #expect(saved == want)
+            }
+        }
+
         @Test("a failed take is saved to the library, and Retry transcribes that entry instead of adding another")
         func failedTakeSavesAudioAndRetryWorks() async throws {
             try await withMocksCleared(.transcriber) {

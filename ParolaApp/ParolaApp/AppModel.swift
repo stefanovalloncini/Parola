@@ -6381,30 +6381,36 @@ final class AppModel {
         message + " " + String(localized: "Your notes were saved to your library.", bundle: bundle)
     }
 
-    /// What was typed after the take's save took its notes goes into the entry that save makes, at the latest as the Stage lets the take go.
+    /// What was typed after the take's save took its notes goes into the entry that save makes, at the latest as the Stage lets the take go. Only those lines: the entry's others may have changed in its Notes tab since.
     @discardableResult
     private func saveLateNotes() -> Bool {
-        guard let session = recording, !session.notesAreSaved, !session.notes.isEmpty || session.save != nil else { return false }
+        guard let session = recording, !session.unsavedNotes.isEmpty else { return false }
         guard let save = session.save else {
             // A failed live take whose save is still being put together takes them with it.
             guard case .failed = session.state, session.recovery.map({ !recoveryHeldByTake.contains($0) }) ?? true else { return false }
             return keepNotesAlone(of: session.takeID)
         }
-        updateSession(of: session.takeID) { $0.notesGo() }
-        let notes = session.notes
-        trackTakeWork { [weak self, library] in
-            guard let entry = try? await save.value else {
+        let late = session.lateNotes
+        let write = Task { [weak self, library] in
+            let entry: LibraryEntry
+            do {
+                entry = try await save.value
+            } catch {
                 // The save that failed left the take's checkpoint for the next launch.
-                if let recovery = session.recovery { self?.changeRecoveryCheckpoint(recovery) { $0.notes = notes.tidied() } }
-                return
+                if let recovery = session.recovery { self?.changeRecoveryCheckpoint(recovery) { $0.notes = session.notes.tidied() } }
+                throw error
             }
             do {
-                let written = try await library.setTakeNotes(notes, for: entry.id)
+                let written = try await library.mergeTakeNotes(late, for: entry.id)
                 self?.patchLibraryEntry(id: entry.id) { $0.takeNotes = written.manifest.takeNotes }
             } catch {
+                self?.updateSession(of: session.takeID) { $0.notesStayUnsaved(late) }
                 self?.warn(FailureText.message(for: error), title: .libraryNotSaved)
             }
+            return entry
         }
+        updateSession(of: session.takeID) { $0.notesGo(with: write) }
+        trackTakeWork { _ = try? await write.value }
         return true
     }
 

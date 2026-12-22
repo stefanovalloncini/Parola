@@ -1652,12 +1652,34 @@ public actor LibraryStore {
     /// Replaces the lines written about the recording, then re-indexes so their words are searchable, unless `reindex` is off for a line still being typed. An empty list takes the field away.
     @discardableResult
     public func setTakeNotes(_ notes: [TakeNote], for id: LibraryEntry.ID, reindex: Bool = true) async throws -> LibraryEntry {
+        try await changeTakeNotes(for: id, reindex: reindex) { $0 = notes }
+    }
+
+    /// Writes `changed` into the lines written about the recording: a line gives its words to the one with its id or joins the list, a blank one takes its line away, and every other line stays as the entry has it.
+    @discardableResult
+    public func mergeTakeNotes(_ changed: [TakeNote], for id: LibraryEntry.ID) async throws -> LibraryEntry {
+        try await changeTakeNotes(for: id, reindex: true) { notes in
+            for line in changed {
+                if let index = notes.firstIndex(where: { $0.id == line.id }) {
+                    notes[index].text = line.text
+                } else {
+                    notes.append(line)
+                }
+            }
+        }
+    }
+
+    private func changeTakeNotes(
+        for id: LibraryEntry.ID, reindex: Bool, _ change: (inout [TakeNote]) -> Void
+    ) async throws -> LibraryEntry {
         let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
         }
-        let kept = notes.tidied()
         try ParolaDocument.updateManifest(at: bundleURL) { manifest in
+            var notes = manifest.takeNotes ?? []
+            change(&notes)
+            let kept = notes.tidied()
             manifest.takeNotes = kept.isEmpty ? nil : kept
         }
         let entry = try recacheEntry(at: bundleURL)

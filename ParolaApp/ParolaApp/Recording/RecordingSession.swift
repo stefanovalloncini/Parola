@@ -104,10 +104,10 @@ struct RecordingSession: Equatable, Sendable {
     private(set) var pauses: [TimeInterval]
     /// What the notepad holds, in the order the lines were begun.
     private(set) var notes: [TakeNote]
-    /// The save that took the take to the library, notes and all.
+    /// The save that took the take to the library, notes and all, or the last write of what was typed after it.
     private(set) var save: Task<LibraryEntry, any Error>?
-    /// That save has the notes as they stand; typing on after it clears this.
-    private(set) var notesAreSaved: Bool
+    /// The lines written, changed or emptied since a save took the notes.
+    private(set) var unsavedNotes: Set<TakeNote.ID>
     /// The checkpoint that follows the take once Stop let go of its capture, so what is typed while it transcribes is in it too.
     var recovery: Int?
     private(set) var failedWhile: FailedWhile?
@@ -142,7 +142,7 @@ struct RecordingSession: Equatable, Sendable {
         self.pauses = []
         self.notes = []
         self.save = nil
-        self.notesAreSaved = false
+        self.unsavedNotes = []
         self.failedWhile = nil
     }
 
@@ -289,7 +289,7 @@ struct RecordingSession: Equatable, Sendable {
             guard text.contains(where: { !$0.isWhitespace }) else { return false }
             notes.append(TakeNote(id: id, time: elapsed(at: date), text: text))
         }
-        notesAreSaved = false
+        unsavedNotes.insert(id)
         failure?.annotations.notes = notes.tidied()
         return true
     }
@@ -298,10 +298,20 @@ struct RecordingSession: Equatable, Sendable {
         notes.removeAll { !$0.text.contains { !$0.isWhitespace } }
     }
 
-    /// `save` takes the notes as they stand; without one, the save before it is taking them.
-    mutating func notesGo(with save: Task<LibraryEntry, any Error>? = nil) {
-        if let save { self.save = save }
-        notesAreSaved = true
+    /// `save` takes the notes as they stand.
+    mutating func notesGo(with save: Task<LibraryEntry, any Error>) {
+        self.save = save
+        unsavedNotes = []
+    }
+
+    /// What the save since the last change left out; a line that is gone comes as a blank one.
+    var lateNotes: [TakeNote] {
+        let kept = notes.filter { unsavedNotes.contains($0.id) }
+        return kept + unsavedNotes.subtracting(kept.map(\.id)).map { TakeNote(id: $0, time: 0, text: "") }
+    }
+
+    mutating func notesStayUnsaved(_ lines: [TakeNote]) {
+        unsavedNotes.formUnion(lines.map(\.id))
     }
 
     mutating func waitForNotepad() {
