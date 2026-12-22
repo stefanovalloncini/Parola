@@ -91,6 +91,8 @@ final class DictationSession {
     @ObservationIgnored var idleTimeout: Duration = .seconds(300)
     @ObservationIgnored var utteranceLimit: Duration = .seconds(120)
     @ObservationIgnored var workingLimit: Duration = .seconds(60)
+    /// A little past the two minutes the engine waits for a model still loading at the stop.
+    @ObservationIgnored var modelWaitLimit: Duration = .seconds(130)
     @ObservationIgnored var tickInterval: Duration = .seconds(1)
     @ObservationIgnored var sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     @ObservationIgnored var observesSignals = true
@@ -109,6 +111,7 @@ final class DictationSession {
     @ObservationIgnored private var utteranceID: String?
     @ObservationIgnored private var utteranceToken: UUID?
     @ObservationIgnored private var drainingToken: UUID?
+    @ObservationIgnored private var modelIsLoaded = false
     @ObservationIgnored private var lastBeat = Date.distantPast
 
     var isActive: Bool { phase != .off }
@@ -293,6 +296,7 @@ final class DictationSession {
         utteranceID = id
         let token = UUID()
         utteranceToken = token
+        modelIsLoaded = false
         announce(.changed)
         let session = makeStreamingSession()
         streaming = session
@@ -303,9 +307,13 @@ final class DictationSession {
             var needsApp = false
             do {
                 let events = try await session.start(options: options, speakerLabeler: nil, downloadProgress: nil)
+                self?.modelLoaded(token: token)
                 for await event in events {
                     switch event {
-                    case .finished(let transcript): heard = transcript
+                    case .finished(let transcript):
+                        heard = transcript
+                        // The engine names no model when it gave up waiting for one.
+                        if transcript.modelName.isEmpty { failure = Self.tookTooLong }
                     case .failed(let text): failure = FailureText.reason(text)
                     default: break
                     }
@@ -329,8 +337,14 @@ final class DictationSession {
         phase = .working
         store.updateState { DictationHandshake.working(&$0) }
         announce(.changed)
-        armLimit(workingLimit) { $0.abandonUtterance() }
+        armLimit(modelIsLoaded ? workingLimit : modelWaitLimit) { $0.abandonUtterance() }
         Task { await session.stop() }
+    }
+
+    private func modelLoaded(token: UUID) {
+        guard token == utteranceToken else { return }
+        modelIsLoaded = true
+        if phase == .working { armLimit(workingLimit) { $0.abandonUtterance() } }
     }
 
     private func abandonUtterance() {
