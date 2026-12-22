@@ -180,15 +180,15 @@ package enum HuggingFaceDownloader {
                     underlying: "HTTP \(httpStatus ?? -1) for \(entry.path)"
                 )
             }
-            try Self.install(from: tmp, to: localURL)
+            defer { try? FileManager.default.removeItem(at: tmp) }
 
             if let expected = entry.expectedSHA256 {
-                let actual = try sha256Hex(of: localURL)
+                let actual = try sha256Hex(of: tmp)
                 if actual.caseInsensitiveCompare(expected) != .orderedSame {
                     ParolaLog.fault(
                         .models,
                         "checksum mismatch, file discarded",
-                        [.bytes: .bytes(fileSize(at: localURL))]
+                        [.bytes: .bytes(fileSize(at: tmp))]
                     )
                     try? FileManager.default.removeItem(at: localURL)
                     sidecar.files[entry.relativeName] = nil
@@ -202,7 +202,7 @@ package enum HuggingFaceDownloader {
             } else if let expected = entry.size {
                 // Non-LFS files carry no checksum, so a truncated download would otherwise be
                 // recorded complete. Reject a short file and keep the sidecar so it re-fetches.
-                let actual = (try? FileManager.default.attributesOfItem(atPath: localURL.path)[.size] as? Int64) ?? -1
+                let actual = (try? FileManager.default.attributesOfItem(atPath: tmp.path)[.size] as? Int64) ?? -1
                 if actual != expected {
                     ParolaLog.error(.models, "short file rejected", [.bytes: .bytes(actual)])
                     try? FileManager.default.removeItem(at: localURL)
@@ -214,6 +214,7 @@ package enum HuggingFaceDownloader {
                     )
                 }
             }
+            try Self.install(from: tmp, to: localURL)
 
             let size = entry.size
                 ?? (try? FileManager.default.attributesOfItem(atPath: localURL.path)[.size] as? Int64)

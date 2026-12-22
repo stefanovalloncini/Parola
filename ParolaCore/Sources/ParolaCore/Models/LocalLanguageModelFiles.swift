@@ -30,9 +30,8 @@ extension ModelStore {
         }
         try checkDownloadsAllowed()
         let destination = languageModelDirectory(for: model)
-        let held = Int64(sizeOnDisk(at: destination) ?? 0)
         try checkRoom(
-            needing: max(0, model.sizeBytes - held) + Self.spareDiskBytes,
+            needing: model.sizeBytes + Self.spareDiskBytes,
             for: model.displayName,
             logging: [.bytes: .bytes(model.sizeBytes)]
         )
