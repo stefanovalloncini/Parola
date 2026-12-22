@@ -228,6 +228,7 @@ private struct DestinationRow: View {
                 controls
             }
         }
+        .lightsRowActions()
     }
 
     /// Every control in a row carries the destination id, so two rows never share an ax id.
@@ -259,18 +260,20 @@ private struct DestinationRow: View {
                 } label: {
                     Image(systemName: "chevron.up")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.rowAction)
                 .disabled(!canMoveUp)
                 .help("Move up")
+                .accessibilityLabel("Move up")
                 .axLeaf(leaf("Button.MoveUp"))
                 Button {
                     model.delivery.moveDestination(id: stored.id, by: 1)
                 } label: {
                     Image(systemName: "chevron.down")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.rowAction)
                 .disabled(!canMoveDown)
                 .help("Move down")
+                .accessibilityLabel("Move down")
                 .axLeaf(leaf("Button.MoveDown"))
                 Button("Edit…", action: onEdit)
                     .axLeaf(leaf("Button.Edit"))
