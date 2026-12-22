@@ -321,7 +321,7 @@ struct AIPaneActionsTests {
         hosted.close()
         let expected = [
             "Generate Chapters", "Find Action Items", "Suggest Names", "Highlight key points", "Extract questions", "Extract statistics", "Identify emotions",
-            "Bullet points", "Split into paragraphs", "Generate FAQ", "Create a mind map", "YouTube Chapters",
+            "Bullet points", "Split into paragraphs", "Follow-up email", "Generate FAQ", "Create a mind map", "YouTube Chapters",
             "Cleanup", "Professional tone", "Concise", "Casual", "Paraphrase",
             "Translate to English", "Translate to Italian",
             "Shorter", "Manage Prompts…",

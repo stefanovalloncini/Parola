@@ -62,7 +62,7 @@ struct URLRuleRow: View {
 
             Picker("Cleanup prompt", selection: promptBinding) {
                 Text("Same as app").tag("")
-                ForEach(Prompt.builtIns) { prompt in
+                ForEach(Prompt.dictationBuiltIns) { prompt in
                     Text(verbatim: prompt.displayName()).tag(prompt.id.uuidString)
                 }
             }
@@ -117,7 +117,7 @@ struct URLRuleRow: View {
 
     private var promptBinding: Binding<String> {
         Binding(
-            get: { rule.promptID.flatMap { id in Prompt.builtIns.contains { $0.id.uuidString == id } ? id : nil } ?? "" },
+            get: { rule.promptID.flatMap { id in Prompt.dictationBuiltIns.contains { $0.id.uuidString == id } ? id : nil } ?? "" },
             set: { newValue in
                 model.updateDictationURLRule(for: app.bundleID, at: index) {
                     $0.promptID = newValue.isEmpty ? nil : newValue
