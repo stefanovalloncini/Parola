@@ -45,6 +45,7 @@ final class TranscriptionCoordinator {
     private(set) var interruptionNote: String?
     private(set) var transcribingEntryID: LibraryEntry.ID?
     private(set) var entryTranscriptionFailure: String?
+    private var failedEntryID: LibraryEntry.ID?
     @ObservationIgnored private var captureNeedsRestart = false
     @ObservationIgnored private var pausedByInterruption = false
     @ObservationIgnored private var captureRestart: Task<Void, Never>?
@@ -548,6 +549,7 @@ final class TranscriptionCoordinator {
                 return false
             } catch {
                 entryTranscriptionFailure = FailureText.message(for: error)
+                failedEntryID = id
                 finishRun(token: generation, .failed)
                 return false
             }
@@ -557,6 +559,8 @@ final class TranscriptionCoordinator {
         if generation == transcribeGeneration { transcribeTask = nil }
         return replaced
     }
+
+    func transcriptionFailure(of id: LibraryEntry.ID) -> String? { failedEntryID == id ? entryTranscriptionFailure : nil }
 
     func isWritingTake(_ url: URL) async -> Bool {
         guard let session = streamingSession ?? finishingSession else { return false }

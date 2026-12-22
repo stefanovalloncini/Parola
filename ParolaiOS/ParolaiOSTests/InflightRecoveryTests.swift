@@ -271,7 +271,8 @@ struct InflightRecoveryTests {
         let replaced = await coordinator.transcribeEntry(entry.id, audio: audio, replacing: EntryEdits(loaded.document))
 
         #expect(!replaced)
-        #expect(coordinator.entryTranscriptionFailure != nil)
+        #expect(coordinator.transcriptionFailure(of: entry.id) != nil)
+        #expect(coordinator.transcriptionFailure(of: "another") == nil)
         #expect(coordinator.transcribingEntryID == nil)
         #expect(try await rig.library.load(entry.id).document.transcript.segments.isEmpty)
     }

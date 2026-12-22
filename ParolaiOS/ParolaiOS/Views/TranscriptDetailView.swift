@@ -229,7 +229,7 @@ struct TranscriptDetailView: View {
             offersTranscribe: Self.isUntranscribed(loaded.document),
             isBusy: model.coordinator.isOccupied,
             isTranscribing: model.coordinator.transcribingEntryID == loaded.entry.id,
-            failure: model.coordinator.entryTranscriptionFailure,
+            failure: model.coordinator.transcriptionFailure(of: loaded.entry.id),
             onTranscribe: { transcribe(loaded) },
             onCancelTranscribe: { model.coordinator.cancelFileTranscription() },
             showSpeaker: showSpeaker,

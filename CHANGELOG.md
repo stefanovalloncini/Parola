@@ -40,6 +40,7 @@
 - A file opened while another is being transcribed waits its turn instead of replacing it, and one cut off when iOS closes the app is tried again the next time Parola opens.
 - While the model downloads during a recording, Stop, Pause and Mark work as soon as the microphone is on. If the download fails, the page says so and the recording goes on.
 - A recording started from the Action Button, Control Center or Shortcuts while the last one is being saved starts when that one is done, or says that it couldn't. Stopping one that still waits for the model download question ends it at once.
+- Transcribe on a saved recording asks before it downloads a model over a limited connection, and a page opened again while it runs shows the transcript when it is done.
 - Labels on iPhone and iPad, with their colors: the library and the transcript show them, Labels… in a transcript's menu ticks, adds and recolors them, and the library's More menu shows one label's transcripts at a time.
 - The app has its icon on the Home Screen, the same drawing as on the Mac.
 - Opening the app no longer flashes a green screen first: the launch screen is white, or black in Dark Mode, like the page that follows.
