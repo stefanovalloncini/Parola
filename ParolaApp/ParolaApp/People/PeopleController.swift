@@ -393,6 +393,21 @@ extension PeopleController {
         await awaitSpeakerAssignmentWrites()
     }
 
+    /// This Is Me on a speaker: they become the person marked as you. With nobody marked, the person they stand for takes the
+    /// mark; one turn, or a speaker who is nobody yet, takes your name from this Mac's account and the mark with it.
+    func assignSpeakerToMe(
+        label: String, turnAt line: TranscriptSegment.ID? = nil, accountName: String = NSFullUserName()
+    ) async {
+        if let me = mePerson {
+            await assignSpeaker(label: label, to: me, turnAt: line)
+        } else if line == nil, let person = person(forSpeaker: label) {
+            await setMePerson(person.id)
+        } else {
+            await assignSpeaker(label: label, toNewPersonNamed: accountName, turnAt: line)
+            if let me = person(named: accountName) { await setMePerson(me.id) }
+        }
+    }
+
     /// Names one segment's speaker and makes a person of that name. The submenu's plain picks go
     /// through ``assignSpeaker(_:toSegmentID:)`` instead, which mints nobody.
     func assignSegment(_ id: TranscriptSegment.ID, toNewPersonNamed name: String) async {

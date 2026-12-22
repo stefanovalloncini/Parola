@@ -186,6 +186,7 @@ struct AssignSpeakerPopover: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 0) {
+            thisIsMe
             footerButton("Rename label…") {
                 dismiss()
                 onRenameLabel()
@@ -201,6 +202,43 @@ struct AssignSpeakerPopover: View {
             .axLeaf("Assign.Button.ClearSpeaker")
         }
         .padding(.vertical, DS.Spacing.tight)
+    }
+
+    /// Whose name This Is Me gives; nil when it only marks the person the label already stands for.
+    private var myName: String? {
+        if let me = model.peopleController.mePerson { return me.name }
+        return assigned == nil || onlyThisTurn ? NSFullUserName() : nil
+    }
+
+    private var thisIsMe: some View {
+        let isMe = assigned?.isMe == true && !onlyThisTurn
+        return AssignRow(isSelected: false) {
+            let turn = chosenTurn
+            Task {
+                if isMe {
+                    await model.peopleController.setMePerson(nil)
+                } else {
+                    await model.peopleController.assignSpeakerToMe(label: label, turnAt: turn)
+                }
+            }
+            dismiss()
+        } content: {
+            Text("This Is Me")
+                .font(DS.Font.body)
+            Spacer(minLength: DS.Spacing.small)
+            if isMe {
+                Image(systemName: "checkmark")
+                    .font(DS.Font.caption)
+            } else if let myName {
+                Text(verbatim: myName)
+                    .font(DS.Font.caption)
+                    .opacity(0.7)
+                    .lineLimit(1)
+            }
+        }
+        .help("Your side of a meeting takes this person's name")
+        .accessibilityAddTraits(isMe ? .isSelected : [])
+        .axLeaf("Assign.Button.ThisIsMe")
     }
 
     private func footerButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
