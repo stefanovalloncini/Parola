@@ -60,11 +60,12 @@ struct SheetFooterOrderTests {
         expectSideBySideAtTheTrailingEdge(found.frames, edges: found.edges, "Speakers")
     }
 
-    @Test("Prompt output: Close · Copy")
+    @Test("Prompt output: Open in Mail · Close · Copy")
     func promptOutput() throws {
         let model = makeModel("footer-order-prompt")
         let sheet = PromptOutputSheet(output: .init(promptName: "Bullet points", text: "- One"))
-        let found = try frames(of: ["PromptOutput.Button.Close", "PromptOutput.Button.Copy"], in: sheet, model: model)
+        let leaves = ["PromptOutput.Button.OpenInMail", "PromptOutput.Button.Close", "PromptOutput.Button.Copy"]
+        let found = try frames(of: leaves, in: sheet, model: model)
         expectSideBySideAtTheTrailingEdge(found.frames, edges: found.edges, "Prompt output")
     }
 

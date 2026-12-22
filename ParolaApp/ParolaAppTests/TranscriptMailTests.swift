@@ -62,6 +62,17 @@ struct TranscriptMailTests {
         #expect(subjectOf(url) == "Stand-up notes")
     }
 
+    @Test("a leading subject line becomes the draft's subject and leaves the text; a text without one goes whole under the title", arguments: [
+        ("Subject: Release date\n\nHi all,\nwe ship on Tuesday.", "Release date", "Hi all,\nwe ship on Tuesday."),
+        ("**Oggetto:** Preventivo\nCiao a tutti", "Preventivo", "Ciao a tutti"),
+        ("Objet : Devis\r\n\r\nBonjour", "Devis", "Bonjour"),
+        ("Hi all,\nSubject: not the first line", "Weekly sync", "Hi all,\nSubject: not the first line"),
+        ("Decisions: ship on Tuesday", "Weekly sync", "Decisions: ship on Tuesday"),
+    ])
+    func subjectLineIsTakenOff(text: String, subject: String, body: String) {
+        #expect(TranscriptMail.draft(from: text, title: "Weekly sync") == TranscriptMail.Draft(subject: subject, body: body))
+    }
+
     @Test("an empty transcript still yields a mailto link with an empty body")
     func emptyTranscript() {
         let url = TranscriptMail.mailtoURL(title: "Empty", transcript: transcript([]))

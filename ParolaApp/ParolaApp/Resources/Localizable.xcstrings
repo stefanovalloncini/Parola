@@ -59050,6 +59050,64 @@
         }
       }
     },
+    "Open in Mail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Mail öffnen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir en Mail"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir dans Mail"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri in Mail"
+          }
+        }
+      }
+    },
+    "Open a new message in Mail with this text": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Nachricht mit diesem Text in Mail öffnen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir un mensaje nuevo en Mail con este texto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir un nouveau message dans Mail avec ce texte"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri un nuovo messaggio in Mail con questo testo"
+          }
+        }
+      }
+    },
     "Sends a pause command to whatever app is playing media when recording starts, and resumes when it stops.": {
       "extractionState": "manual",
       "localizations": {

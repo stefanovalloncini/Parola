@@ -3,6 +3,7 @@ import ParolaCore
 
 struct PromptOutputSheet: View {
     let output: AppModel.PromptOutput
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var copied: Bool = false
     @State private var resetTask: Task<Void, Never>?
@@ -68,6 +69,12 @@ struct PromptOutputSheet: View {
             HStack(spacing: DS.Spacing.small) {
                 Spacer()
 
+                Button("Open in Mail", action: openInMail)
+                    .sheetSecondaryAction()
+                    .disabled(shownText.isEmpty)
+                    .help("Open a new message in Mail with this text")
+                    .axLeaf("PromptOutput.Button.OpenInMail")
+
                 Button("Close") { dismiss() }
                     .sheetSecondaryAction()
                     .keyboardShortcut(.cancelAction)
@@ -83,6 +90,11 @@ struct PromptOutputSheet: View {
                 .axLeaf("PromptOutput.Button.Copy")
             }
         }
+    }
+
+    private func openInMail() {
+        let draft = TranscriptMail.draft(from: shownText, title: model.currentTranscriptTitle)
+        model.openMailDraft(title: draft.subject, body: draft.body)
     }
 
     private func copy() {
