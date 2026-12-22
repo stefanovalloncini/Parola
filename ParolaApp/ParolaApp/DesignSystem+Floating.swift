@@ -8,6 +8,7 @@ extension DS.Radius {
 extension DS {
     enum Floating {
         static let capsuleHeight: CGFloat = 36
+        static let overlayHeight: CGFloat = 56
         /// Too faint to see under a floating face's glass, which leaves the panel's own pixels clear; without it a press there falls through to the app behind.
         static let pressFloor = SwiftUI.Color.black.opacity(0.02)
         /// A round glyph button inside a 36 pt capsule: a 6 pt inset, so it sits concentric.
