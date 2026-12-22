@@ -80,6 +80,8 @@ public enum CloudLLMError: LocalizedError, Sendable {
     case missingAPIKey(CloudLLMProviderID)
     case requestFailed(provider: CloudLLMProviderID, status: Int, body: String)
     case streamError(provider: CloudLLMProviderID, message: String)
+    /// The service refused the request, or stopped its reply partway for what it says.
+    case declined(provider: CloudLLMProviderID)
     case malformedResponse(provider: CloudLLMProviderID)
     case unsupportedProvider(CloudLLMProviderID)
     case disabledByPolicy
@@ -96,6 +98,8 @@ public enum CloudLLMError: LocalizedError, Sendable {
             return ["\(Self.name(id)) answered HTTP \(status).", serverMessage].compactMap { $0 }.joined(separator: " ")
         case .streamError(let id, let message):
             return "\(Self.name(id)) failed mid-response: \(message)"
+        case .declined(let id):
+            return "\(Self.name(id)) wouldn't answer this request."
         case .malformedResponse(let id):
             return "\(Self.name(id)) returned a malformed response."
         case .unsupportedProvider(let id):

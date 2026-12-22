@@ -94357,6 +94357,64 @@
         }
       }
     },
+    "The server wouldn't answer this request.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat diese Anfrage nicht beantwortet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El servidor no ha querido responder a esta solicitud."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le serveur n'a pas voulu répondre à cette requête."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il server non ha voluto rispondere a questa richiesta."
+          }
+        }
+      }
+    },
+    "%@ wouldn't answer this request.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat diese Anfrage nicht beantwortet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no ha querido responder a esta solicitud."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'a pas voulu répondre à cette requête."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non ha voluto rispondere a questa richiesta."
+          }
+        }
+      }
+    },
     "The server isn't answering at %@.": {
       "extractionState": "manual",
       "localizations": {

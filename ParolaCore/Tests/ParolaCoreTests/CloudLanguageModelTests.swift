@@ -103,7 +103,7 @@ struct CloudLanguageModelTests {
     func openAIStreamParser() {
         let line = #"data: {"choices":[{"delta":{"content":"Hello"}}]}"#
         #expect(CloudLanguageModel.parseOpenAIStreamLine(line) == .text("Hello"))
-        #expect(CloudLanguageModel.parseOpenAIStreamLine("data: [DONE]\r") == ReplyPiece(end: .whole))
+        #expect(CloudLanguageModel.parseOpenAIStreamLine("data: [DONE]\r") == ReplyPiece(end: .whole, isLast: true))
         #expect(CloudLanguageModel.parseOpenAIStreamLine("") == nil)
     }
 
@@ -276,6 +276,53 @@ struct CloudLanguageModelTests {
         let body = lines.joined(separator: "\n\n") + "\n\n"
         let session = MockTransport.makeSession(handler: MockTransport.Handler { _ in .ok(body: body) })
         try await expectCutReply(CloudLanguageModel(provider: provider, apiKey: "k", session: session), after: "Half a text")
+    }
+
+    @Test("a reply the service stops for what it says is a failure, and nothing of the turn stays in a chat", arguments: [
+        (CloudLLMProviderID.anthropic, [
+            #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Half a text"}}"#,
+            #"data: {"type":"message_delta","delta":{"stop_reason":"refusal","stop_sequence":null,"stop_details":{"type":"refusal"}}}"#,
+            #"data: {"type":"message_stop"}"#,
+        ]),
+        (.openAI, [
+            #"data: {"choices":[{"delta":{"content":"Half a text"}}]}"#,
+            #"data: {"choices":[{"delta":{},"finish_reason":"content_filter"}]}"#,
+            "data: [DONE]",
+        ]),
+    ])
+    func refusedPartway(provider: CloudLLMProviderID, lines: [String]) async throws {
+        let body = lines.joined(separator: "\n\n") + "\n\n"
+        let session = MockTransport.makeSession(handler: MockTransport.Handler { _ in .ok(body: body) })
+        let model = CloudLanguageModel(provider: provider, apiKey: "k", session: session)
+        let whole = await #expect(throws: CloudLLMError.self) { try await model.respond(to: "hi") }
+        guard case .declined(provider)? = whole else {
+            Issue.record("expected declined, got \(String(describing: whole))")
+            return
+        }
+
+        let chat = TranscriptChatSession(transcript: Transcript(segments: [], language: "en", modelName: "tiny"), model: model)
+        await #expect(throws: TranscriptChatSession.FailureReason.self) { for try await _ in chat.stream("Q") {} }
+        #expect(await chat.history.isEmpty)
+    }
+
+    @Test("an empty reply is an error, so it can't be saved over a good one", arguments: [CloudLLMProviderID.openAI, .anthropic])
+    func emptyReply(provider: CloudLLMProviderID) async throws {
+        let body = #"data: {"choices":[{"delta":{"content":""},"finish_reason":"stop"}]}"# + "\n\n" + #"data: {"type":"message_stop"}"# + "\n\n"
+        let session = MockTransport.makeSession(handler: MockTransport.Handler { _ in .ok(body: body) })
+        let model = CloudLanguageModel(provider: provider, apiKey: "k", session: session)
+        await #expect(throws: CloudLLMError.self) { try await model.respond(to: "hi") }
+    }
+
+    @Test("an error said as a plain string and a line that can't be read end the reply; usage, comments and reasoning don't")
+    func unusualLines() {
+        let parse = CloudLanguageModel.parseOpenAIStreamLine
+        #expect(parse(#"data: {"error":"model crashed"}"#) == .streamError("model crashed"))
+        #expect(parse(#"data: {"choices":[{"delta":{"content":"Hel"#) == ReplyPiece(end: .unreadable))
+        #expect(parse(#"data: {"choices":[],"usage":{"total_tokens":9}}"#) == .ignore)
+        #expect(parse(#"data: {"usage":{"total_tokens":9}}"#) == .ignore)
+        #expect(parse("data:") == .ignore)
+        #expect(parse(": keep-alive") == nil)
+        #expect(parse(#"data: {"choices":[{"delta":{"reasoning_content":"Hm"}}]}"#) == ReplyPiece(reasons: true))
     }
 
     @Test("a stream that closes before the reply's end is no whole reply")

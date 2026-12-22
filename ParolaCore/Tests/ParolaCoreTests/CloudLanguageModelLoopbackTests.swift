@@ -5,7 +5,7 @@ import Testing
 
 @Suite("OpenAI-compatible server over a real socket", .tags(.networking), .timeLimit(.minutes(1)))
 struct CloudLanguageModelLoopbackTests {
-    @Test("A custom endpoint streams each delta as the server sends it, with the key as a bearer token")
+    @Test("A custom endpoint streams each delta as the server sends it, with the key as a bearer token, and [DONE] ends it on an open connection")
     func streamsAsItArrives() async throws {
         let (firstSeen, sawFirst) = AsyncStream<Void>.makeStream()
         let server = try await LoopbackHTTPServer { request, reply in
@@ -14,7 +14,7 @@ struct CloudLanguageModelLoopbackTests {
             for await _ in firstSeen { break }
             try await reply.chunk(#"data: {"choices":[{"delta":{"content":" world"}}]}"# + "\n\n")
             try await reply.chunk("data: [DONE]\n\n")
-            try await reply.end()
+            await reply.waitForPeerClose()
         }
         let model = CloudLanguageModel(
             openAICompatibleBaseURL: server.baseURL.appending(path: "v1"),
@@ -38,24 +38,29 @@ struct CloudLanguageModelLoopbackTests {
         #expect(body?["stream"] as? Bool == true)
     }
 
-    @Test("A reply is waited for longer before its first words than between them, and a server gone quiet ends it as unanswered")
+    @Test("A reply is waited for longer before its first words than after them, when pings alone don't keep it going")
     func silenceEndsAReply() async throws {
         let server = try await LoopbackHTTPServer { _, reply in
             try await reply.start(status: 200, contentType: "text/event-stream")
             try await Task.sleep(for: .milliseconds(300))
             try await reply.chunk(#"data: {"choices":[{"delta":{"content":"Hello"}}]}"# + "\n\n")
-            await reply.waitForPeerClose()
+            while true {
+                try await reply.chunk(": ping\n\n")
+                try await Task.sleep(for: .milliseconds(20))
+            }
         }
         let model = CloudLanguageModel(
             openAICompatibleBaseURL: server.baseURL.appending(path: "v1"), model: "local-test", apiKey: nil,
             silence: ReplyReader.Silence(beforeText: .seconds(50), afterText: .milliseconds(100))
         )
 
+        let asked = ContinuousClock.now
         var deltas: [String] = []
         let error = await #expect(throws: CloudLLMError.self) {
             for try await delta in model.stream(history: [ChatTurn(role: .user, text: "Hi")]) { deltas.append(delta) }
         }
         #expect(deltas == ["Hello"])
+        #expect(asked.duration(to: .now) < .seconds(25), "the shorter limit counts from the last words")
         guard case .unreachable? = error else {
             Issue.record("expected unreachable, got \(String(describing: error))")
             return

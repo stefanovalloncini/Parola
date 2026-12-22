@@ -77,7 +77,7 @@ struct OllamaLanguageModelTests {
     @Test("the last line's text counts, and ends the reply")
     func lastLine() {
         let payload = "{\"message\": {\"role\": \"assistant\", \"content\": \"hello world\"}, \"done\": true}"
-        #expect(OllamaLanguageModel.parseStreamLine(payload) == ReplyPiece(text: "hello world", end: .whole))
+        #expect(OllamaLanguageModel.parseStreamLine(payload) == ReplyPiece(text: "hello world", end: .whole, isLast: true))
     }
 
     @Test("stream line parser extracts the chunked content delta")
@@ -90,7 +90,7 @@ struct OllamaLanguageModelTests {
     func streamLineSkips() {
         #expect(OllamaLanguageModel.parseStreamLine("") == nil)
         let done = "{\"done\": true, \"total_duration\": 100}"
-        #expect(OllamaLanguageModel.parseStreamLine(done) == ReplyPiece(end: .whole))
+        #expect(OllamaLanguageModel.parseStreamLine(done) == ReplyPiece(end: .whole, isLast: true))
     }
 
     @Test("stream line parser surfaces a mid-stream error frame")

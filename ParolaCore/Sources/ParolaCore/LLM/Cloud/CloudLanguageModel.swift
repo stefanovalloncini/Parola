@@ -57,7 +57,7 @@ struct CloudLanguageModel: LanguageModel {
 
     func respond(history: [ChatTurn]) async throws -> String {
         let text = try await ReplyReader.whole { try await read(history, emit: $0) }
-        guard provider != .anthropic || !text.isEmpty else { throw CloudLLMError.malformedResponse(provider: provider) }
+        guard text.contains(where: { !$0.isWhitespace }) else { throw CloudLLMError.malformedResponse(provider: provider) }
         return text
     }
 
@@ -97,7 +97,8 @@ struct CloudLanguageModel: LanguageModel {
     /// OpenAI streams some models only to organizations it has verified and answers the others in one piece; a custom
     /// server may not stream at all. https://community.openai.com/t/1338294
     private func refusesStreaming(status: Int, body: String) -> Bool {
-        provider != .anthropic && [400, 422, 501].contains(status) && body.localizedCaseInsensitiveContains("stream")
+        provider != .anthropic && [400, 422, 501].contains(status)
+            && body.range(of: #"\bstream(s|ed|ing)?\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     private func named(_ error: any Error, at url: URL?) -> any Error {
@@ -105,6 +106,8 @@ struct CloudLanguageModel: LanguageModel {
         case ReplyReader.Failure.refused(let status, let body):
             ParolaLog.error(.ai, "\(provider) request failed with HTTP \(status)")
             return CloudLLMError.requestFailed(provider: provider, status: status, body: body)
+        case ReplyReader.Failure.declined:
+            return CloudLLMError.declined(provider: provider)
         case ReplyReader.Failure.streamError(let message):
             return CloudLLMError.streamError(provider: provider, message: message)
         case ReplyReader.Failure.malformed:
@@ -177,7 +180,28 @@ struct CloudLanguageModel: LanguageModel {
 
     // MARK: - Reading replies
 
-    private struct ErrorInfo: Decodable { let message: String? }
+    /// A field that is there and not null, whatever it holds.
+    private struct Present: Decodable {
+        init(from decoder: any Decoder) throws {}
+    }
+
+    /// Text, or the list of parts some servers send while the model reasons.
+    private struct Content: Decodable {
+        let text: String
+
+        init(from decoder: any Decoder) throws {
+            struct Part: Decodable {
+                let type: String?
+                let text: String?
+            }
+            let value = try decoder.singleValueContainer()
+            if let text = try? value.decode(String.self) {
+                self.text = text
+            } else {
+                text = try value.decode([Part].self).filter { $0.type == "text" }.compactMap(\.text).joined()
+            }
+        }
+    }
 
     /// What follows `data:`; nil for a line that carries none.
     private static func payload(of line: String) -> Data? {
@@ -187,68 +211,87 @@ struct CloudLanguageModel: LanguageModel {
     }
 
     private static func end(finishReason: String?) -> ReplyPiece.End? {
-        guard let finishReason, !finishReason.isEmpty else { return nil }
-        return finishReason == "length" ? .cutOff : .whole
+        switch finishReason {
+        case nil, "": nil
+        case "length", "model_length", "max_tokens": .cutOff
+        case "content_filter": .declined
+        case "error": .failed("stream error")
+        default: .whole
+        }
     }
 
     static func parseOpenAIStreamLine(_ line: String) -> ReplyPiece? {
         guard let payload = payload(of: line) else { return nil }
-        if payload == Data("[DONE]".utf8) { return ReplyPiece(end: .whole) }
+        if payload.isEmpty { return .ignore }
+        if payload == Data("[DONE]".utf8) { return ReplyPiece(end: .whole, isLast: true) }
         struct Chunk: Decodable {
             struct Choice: Decodable {
-                struct Delta: Decodable { let content: String? }
+                struct Delta: Decodable {
+                    let content: Content?
+                    let reasoning: Present?
+                    let reasoning_content: Present?
+                }
                 let delta: Delta?
                 let finish_reason: String?
             }
             let choices: [Choice]?
-            let error: ErrorInfo?
+            let error: Present?
         }
-        guard let chunk = try? JSONDecoder().decode(Chunk.self, from: payload) else { return .ignore }
-        if let error = chunk.error { return .streamError(error.message ?? "stream error") }
+        guard let chunk = try? JSONDecoder().decode(Chunk.self, from: payload) else { return ReplyPiece(end: .unreadable) }
+        if chunk.error != nil { return .streamError(in: payload) }
         guard let choice = chunk.choices?.first else { return .ignore }
-        return ReplyPiece(text: choice.delta?.content ?? "", end: end(finishReason: choice.finish_reason))
+        return ReplyPiece(
+            text: choice.delta?.content?.text ?? "",
+            reasons: choice.delta?.reasoning != nil || choice.delta?.reasoning_content != nil,
+            end: end(finishReason: choice.finish_reason)
+        )
     }
 
     /// The reply of a server that sent it in one piece; nil when it isn't one.
     static func parseOpenAIBody(_ data: Data) -> ReplyPiece? {
         struct Body: Decodable {
             struct Choice: Decodable {
-                struct Message: Decodable { let content: String? }
+                struct Message: Decodable { let content: Content? }
                 let message: Message
                 let finish_reason: String?
             }
             let choices: [Choice]?
-            let error: ErrorInfo?
+            let error: Present?
         }
         guard let body = try? JSONDecoder().decode(Body.self, from: data) else { return nil }
-        if let error = body.error { return .streamError(error.message ?? "stream error") }
+        if body.error != nil { return .streamError(in: data) }
         guard let choice = body.choices?.first else { return nil }
         let end = end(finishReason: choice.finish_reason) ?? .whole
-        guard choice.message.content != nil || end == .cutOff else { return nil }
-        return ReplyPiece(text: choice.message.content ?? "", end: end)
+        guard choice.message.content != nil || end != .whole else { return nil }
+        return ReplyPiece(text: choice.message.content?.text ?? "", end: end)
     }
 
     static func parseAnthropicStreamLine(_ line: String) -> ReplyPiece? {
         guard let payload = payload(of: line) else { return nil }
+        if payload.isEmpty { return .ignore }
         struct Event: Decodable {
             struct Delta: Decodable {
+                let type: String?
                 let text: String?
                 let stop_reason: String?
             }
             let type: String
             let delta: Delta?
-            let error: ErrorInfo?
         }
-        guard let event = try? JSONDecoder().decode(Event.self, from: payload) else { return .ignore }
+        guard let event = try? JSONDecoder().decode(Event.self, from: payload) else { return ReplyPiece(end: .unreadable) }
         switch event.type {
         case "error":
-            return .streamError(event.error?.message ?? "stream error")
+            return .streamError(in: payload)
         case "content_block_delta":
-            return .text(event.delta?.text ?? "")
+            return ReplyPiece(text: event.delta?.text ?? "", reasons: event.delta?.type == "thinking_delta")
         case "message_delta":
-            return ["max_tokens", "model_context_window_exceeded"].contains(event.delta?.stop_reason) ? ReplyPiece(end: .cutOff) : .ignore
+            switch event.delta?.stop_reason {
+            case "max_tokens", "model_context_window_exceeded": return ReplyPiece(end: .cutOff)
+            case "refusal": return ReplyPiece(end: .declined)
+            default: return .ignore
+            }
         case "message_stop":
-            return ReplyPiece(end: .whole)
+            return ReplyPiece(end: .whole, isLast: true)
         default:
             return .ignore
         }
