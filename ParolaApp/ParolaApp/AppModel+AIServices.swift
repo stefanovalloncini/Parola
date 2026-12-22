@@ -247,6 +247,7 @@ extension AppModel {
         if remapped != languageModelSelection {
             setLanguageModelSelection(remapped)
         }
+        aiJobs.chatReplies.endOutdated(by: chatSessionKey)
     }
 
     /// The services the managed configuration sets up, as it sets them.
@@ -350,6 +351,7 @@ extension AppModel {
         guard aiEnabled else { return }
         languageModelSelection = selection
         defaults.writeJSON(selection, for: .languageModelSelection)
+        aiJobs.chatReplies.endOutdated(by: chatSessionKey)
     }
 
     func setLanguageModel(_ choice: LanguageModelProviderChoice, for task: LanguageModelTask) {

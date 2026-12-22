@@ -30,7 +30,8 @@ final class ChatReplies {
         fileprivate(set) var isWaiting = true
         var isReplying: Bool { ending == nil }
         @ObservationIgnored fileprivate let key: ChatSessionKey
-        @ObservationIgnored fileprivate let session: TranscriptChatSession
+        /// Let go once the turn has ended: it holds the whole transcript.
+        @ObservationIgnored fileprivate var session: TranscriptChatSession?
         @ObservationIgnored fileprivate let keep: Keep
         @ObservationIgnored fileprivate var work: Task<Void, Never>?
 
@@ -43,9 +44,9 @@ final class ChatReplies {
         }
 
         fileprivate func end(_ ending: Ending) {
-            work?.cancel()
             guard self.ending == nil else { return }
             self.ending = ending
+            session = nil
         }
     }
 
@@ -76,6 +77,10 @@ final class ChatReplies {
         turns.removeAll { $0.entryID == key.entryID }
         let turn = Turn(question: question, key: key, session: session, keep: keep)
         turns.append(turn)
+        if let entryID = key.entryID, jobs?.held.contains(entryID) == true {
+            turn.end(.unanswered(AIFailure(message: AppModel.trimBusyNote())))
+            return nil
+        }
         let replyID = UUID()
         let work = Task { [jobs] in
             await earlier?.value
@@ -89,7 +94,7 @@ final class ChatReplies {
                         turn.isWaiting = false
                         turn.live.append(delta, replyID: replyID)
                     case .completed(let reply):
-                        turn.ending = .answered(reply)
+                        turn.end(.answered(reply))
                         turn.keep([question, reply], turn.entryID)
                     }
                 }
@@ -105,10 +110,11 @@ final class ChatReplies {
     /// Ends the reply at the words it has said, and keeps them in its entry.
     func stop(_ turn: Turn) -> (outcome: Stopped, saved: Task<Void, Never>?) {
         let outcome = Self.stopped(at: turn.live.said, replyID: turn.live.replyID)
+        let session = turn.session
         forget(turn)
-        guard case .keep(let reply) = outcome else { return (outcome, nil) }
+        guard case .keep(let reply) = outcome, let session else { return (outcome, nil) }
         return (outcome, Task {
-            let history = await turn.session.keepStopped(question: turn.question, reply: reply)
+            let history = await session.keepStopped(question: turn.question, reply: reply)
             guard let asked = history.firstIndex(where: { $0.id == turn.question.id }), asked + 1 < history.count else { return }
             turn.keep([history[asked], history[asked + 1]], turn.entryID)
         })
@@ -118,23 +124,38 @@ final class ChatReplies {
     func forget(_ turn: Turn) {
         turn.work?.cancel()
         turn.live.end()
+        turn.session = nil
         turns.removeAll { $0 === turn }
     }
 
-    /// A reply never goes on with a model, key or remote service the user has since replaced or switched off, or about content since trimmed.
-    func endOutdated(by key: ChatSessionKey) {
-        guard let turn = turn(for: key.entryID), !turn.key.answersAlike(key) else { return }
+    /// Whichever entry it is for, a reply never goes on with a service or key the user has since replaced or switched off.
+    /// `key` is the open entry's; that one's reply doesn't go on about content since trimmed either.
+    func endOutdated(by key: @autoclosure () -> ChatSessionKey) {
+        let running = turns.filter(\.isReplying)
+        guard !running.isEmpty else { return }
+        let now = key()
+        for turn in running where !turn.key.mayGoOn(under: now, sameEntry: turn.entryID == now.entryID) { giveUp(turn) }
+    }
+
+    /// Ends a reply still on its way; its question waits for the page.
+    private func giveUp(_ turn: Turn) {
+        turn.work?.cancel()
         turn.end(.unanswered(nil))
     }
 
     // MARK: - From the registry
 
-    func cancelAll(for entryID: LibraryEntry.ID) {
-        turn(for: entryID)?.end(.unanswered(nil))
+    /// The transcript was replaced, or with `isDeleted` its entry is gone. How an earlier question ended belongs to the old one.
+    func cancelAll(for entryID: LibraryEntry.ID, isDeleted: Bool) {
+        guard let turn = turn(for: entryID) else { return }
+        if turn.isReplying, !isDeleted { giveUp(turn) } else { forget(turn) }
     }
 
+    /// An answer that came before the save had no entry to be written into.
     func adoptUnsaved(as entryID: LibraryEntry.ID) {
-        turn(for: nil)?.entryID = entryID
+        guard let turn = turn(for: nil) else { return }
+        turn.entryID = entryID
+        if case .answered(let reply)? = turn.ending { turn.keep([turn.question, reply], entryID) }
     }
 
     func cancelUnsaved() {
@@ -158,11 +179,15 @@ final class ChatReplies {
 }
 
 private extension ChatSessionKey {
-    /// The same but for the entry: a transcript saved while the reply comes is still the one that was asked about.
-    func answersAlike(_ other: ChatSessionKey) -> Bool {
-        var moved = self
-        moved.entryID = other.entryID
-        moved.hasTranscript = other.hasTranscript
-        return moved == other
+    /// Whether a reply asked with this key may go on now. One from a model on this Mac needs no service or key, so it always
+    /// may; a transcript saved while the reply comes is still the one that was asked about.
+    func mayGoOn(under now: ChatSessionKey, sameEntry: Bool) -> Bool {
+        if sameEntry, contentID != now.contentID { return false }
+        switch model {
+        case .onDevice, .localModel:
+            return true
+        case .cloud, .ollama, .custom:
+            return model == now.model && remoteAllowed == now.remoteAllowed && servicesRevision == now.servicesRevision
+        }
     }
 }

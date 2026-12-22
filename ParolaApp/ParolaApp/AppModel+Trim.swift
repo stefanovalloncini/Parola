@@ -61,6 +61,7 @@ extension AppModel {
     /// A result landing after the swap would carry no stale mark, so an AI run for the entry holds it off.
     private func aiIsRunning(for id: LibraryEntry.ID) -> Bool {
         [AIJobRegistry.Kind.summary, .chapters, .actionItems, .prompt].contains { aiJobs.isRunning($0, for: id) }
+            || aiJobs.chatReplies.turn(for: id)?.isReplying == true
     }
 
     nonisolated static func trimFailure(_ error: any Error, bundle: Bundle = .main) -> String {
