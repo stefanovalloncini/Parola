@@ -4,7 +4,7 @@ import os
 public enum ParolaLog {
     private struct State {
         var sink: (any DiagnosticsSink)?
-        var loggers: [LogCategory: Logger] = [:]
+        var logs: [LogCategory: OSLog] = [:]
     }
 
     private static let state = OSAllocatedUnfairLock(initialState: State())
@@ -84,8 +84,9 @@ public enum ParolaLog {
         _ file: StaticString,
         _ line: UInt
     ) {
-        let (sink, logger) = destination(for: category)
-        let osLogEnabled = logger.isEnabled(type: level.osLogType)
+        let (sink, log) = destination(for: category)
+        // `Logger.isEnabled(type:)` needs macOS 26.4; the `OSLog` under it has always answered.
+        let osLogEnabled = log.isEnabled(type: level.osLogType)
         let sinkWantsIt = sink?.accepts(level) ?? false
         guard sinkWantsIt || osLogEnabled else { return }
 
@@ -104,7 +105,7 @@ public enum ParolaLog {
             let text = fieldText.isEmpty
                 ? record.message.rendered
                 : "\(record.message.rendered) \(fieldText)"
-            logger.log(level: level.osLogType, "\(text, privacy: .public)")
+            Logger(log).log(level: level.osLogType, "\(text, privacy: .public)")
         }
         if sinkWantsIt { sink?.enqueue(record) }
     }
@@ -115,17 +116,17 @@ public enum ParolaLog {
 
     private static func destination(
         for category: LogCategory
-    ) -> ((any DiagnosticsSink)?, Logger) {
+    ) -> ((any DiagnosticsSink)?, OSLog) {
         let scoped = scopedSink
         return state.withLock { current in
             let sink = scoped ?? current.sink
-            if let existing = current.loggers[category] { return (sink, existing) }
-            let logger = Logger(
+            if let existing = current.logs[category] { return (sink, existing) }
+            let log = OSLog(
                 subsystem: category.subsystem.rawValue,
                 category: category.rawValue
             )
-            current.loggers[category] = logger
-            return (sink, logger)
+            current.logs[category] = log
+            return (sink, log)
         }
     }
 }

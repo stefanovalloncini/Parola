@@ -92,10 +92,10 @@ struct ParolaLogTests {
     @Test("a filtered call builds neither its message nor its fields")
     func filteredCallBuildsNothing() {
         ParolaLog.uninstall()
-        let logger = Logger(
+        let log = OSLog(
             subsystem: LogSubsystem.core.rawValue, category: LogCategory.models.rawValue
         )
-        guard !logger.isEnabled(type: .debug) else { return }
+        guard !log.isEnabled(type: .debug) else { return }
         var builds = 0
         func token() -> ModelToken {
             builds += 1
@@ -122,8 +122,8 @@ struct ParolaLogTests {
 
     @Test("a sink that drops a level never has that call's message or fields built")
     func sinkFloorSkipsTheBuild() throws {
-        let logger = Logger(subsystem: LogSubsystem.core.rawValue, category: LogCategory.models.rawValue)
-        guard !logger.isEnabled(type: .debug) else { return }
+        let log = OSLog(subsystem: LogSubsystem.core.rawValue, category: LogCategory.models.rawValue)
+        guard !log.isEnabled(type: .debug) else { return }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("log-floor-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let sink = FileDiagnosticsSink(directory: dir, minimumLevel: .info)
