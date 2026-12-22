@@ -63,7 +63,8 @@ extension AppModel {
 
     nonisolated static func addedModelFailureMessage(for error: any Error, bundle: Bundle = .main) -> String? {
         if let problem = error as? AddedModelProblem { return addedModelText(problem, bundle: bundle) }
-        guard case ParolaError.modelLoadFailed(let name, _) = error, isAddedModel(name) else { return nil }
+        guard case ParolaError.modelLoadFailed(let name, let underlying) = error, isAddedModel(name),
+              underlying != FixedFailureText.modelFolderNotAllowed else { return nil }
         return String(localized: "Parola couldn't load \(name). The files in its folder may be damaged or not a WhisperKit model.", bundle: bundle)
     }
 
