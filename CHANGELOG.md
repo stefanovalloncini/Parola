@@ -192,11 +192,13 @@
 - While a video is converted before its transcription, the page says "Preparing" and the file's name. It used to say that the model was loading, for as long as the conversion took.
 - After a link has downloaded, the page says that it is being prepared, and the time elapsed goes on. It used to start again from 0:00 and still say "Downloading".
 - When a transcription ends, its live text no longer spills out of its box for a moment while the finished page appears.
-- In the introduction, a model that didn't download is named with the reason and a Try Again button. The page used to say "You're ready." over a line of red text.
 - Scrolling a transcript in Segments no longer lights up every line that passes under the pointer: the line it stops on shows its buttons.
 - The Queue has one name. A watched folder's notice, its options, the search field and the notification at the end still called it "Batch".
 - A file dropped on the window while another is being transcribed says that it starts when that one ends. It used to wait without a word.
 - Near the end of a long file, the progress no longer switches back and forth between the percent and "Finishing…".
+- The introduction is one moment instead of five pages: the mark rises, its bars become a timeline, and a voice is written down as it speaks. Get Started opens Home.
+- Home suggests the more accurate model on a small card, with Download and Not Now. The download runs beside the app, Apple Speech goes on writing until it is done, and then the new model takes over.
+- A model download no longer covers Home.
 
 ## 1.0.0 — 2026-12-05
 

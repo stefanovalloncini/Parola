@@ -349,54 +349,29 @@ extension ParolaAutomationServer {
                 kind: .mutating,
                 handler: { _, ctx in
                     ctx.model.restartIntroduction()
-                    return ParolaAutomationServer.introductionState(ctx.model.introduction, currentModel: ctx.model.settings.selectedModel)
+                    return ParolaAutomationServer.introductionState(ctx.model.introduction)
                 }
             ),
 
             AutomationCommand(
                 name: "introductionNext",
                 area: .window,
-                summary: "Moves the introduction on to the next scene; stops on the last one. On the engine scene it commits the chosen engine first, the way the Continue pill does.",
+                summary: "Presses Begin: the mark becomes the timeline and the voice reads. Does nothing in the second half.",
                 kind: .mutating,
                 handler: { _, ctx in
-                    ctx.model.advanceIntroduction()
-                    return ParolaAutomationServer.introductionState(ctx.model.introduction, currentModel: ctx.model.settings.selectedModel)
-                }
-            ),
-
-            AutomationCommand(
-                name: "introductionChooseEngine",
-                area: .window,
-                summary: "Picks one of the engine cards in the introduction. Nothing downloads until the introduction moves on.",
-                kind: .mutating,
-                args: [
-                    .init(name: "id", kind: .string(), required: true, summary: "Model id from getState.introduction.engineChoices"),
-                ],
-                handler: { args, ctx in
-                    ctx.model.introduction.chooseEngine(try args.string("id"))
-                    return ParolaAutomationServer.introductionState(ctx.model.introduction, currentModel: ctx.model.settings.selectedModel)
-                }
-            ),
-
-            AutomationCommand(
-                name: "introductionBack",
-                area: .window,
-                summary: "Moves the introduction back a scene; stops on the first one.",
-                kind: .mutating,
-                handler: { _, ctx in
-                    ctx.model.introduction.back()
-                    return ParolaAutomationServer.introductionState(ctx.model.introduction, currentModel: ctx.model.settings.selectedModel)
+                    ctx.model.introduction.advance()
+                    return ParolaAutomationServer.introductionState(ctx.model.introduction)
                 }
             ),
 
             AutomationCommand(
                 name: "introductionSkip",
                 area: .window,
-                summary: "Leaves the introduction and marks it seen, the way the Skip pill does.",
+                summary: "Leaves the introduction and marks it seen, the way Get Started does.",
                 kind: .mutating,
                 handler: { _, ctx in
-                    ctx.model.introduction.skip()
-                    return ParolaAutomationServer.introductionState(ctx.model.introduction, currentModel: ctx.model.settings.selectedModel)
+                    ctx.model.introduction.finish()
+                    return ParolaAutomationServer.introductionState(ctx.model.introduction)
                 }
             ),
         ]

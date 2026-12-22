@@ -1,5 +1,5 @@
 {
-  "duration" : 7.26,
+  "duration" : 5.1,
   "levelRate" : 20,
   "levels" : [
     0.574,
@@ -103,54 +103,10 @@
     0,
     0,
     0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0.058,
-    0.494,
-    0.678,
-    0.758,
-    0.87,
-    0.653,
-    0.212,
-    0.004,
-    0.186,
-    0.332,
-    0.23,
-    0.111,
-    0.115,
-    0.188,
-    0.116,
-    0.374,
-    0.045,
-    0.13,
-    0.396,
-    0.144,
-    0.028,
-    0.196,
-    0.057,
-    0.009,
-    0.19,
-    0.246,
-    0.041,
-    0.003,
-    0.089,
-    0.261,
-    0.237,
-    0.218,
-    0.163,
-    0.033,
-    0.024,
-    0.003,
-    0.001,
-    0.001,
     0
   ],
   "speaker" : "Speaker 1",
-  "text" : "Questa è Parola. Ascolta una registrazione e la scrive tutta, qui sul tuo Mac. Niente esce da questo computer.",
+  "text" : "Questa è Parola. Ascolta una registrazione e la scrive tutta, qui sul tuo Mac.",
   "voice" : "pocket-tts-italian\/giovanni",
   "words" : [
     {
@@ -222,31 +178,6 @@
       "end" : 4.34,
       "start" : 4.14,
       "text" : "Mac."
-    },
-    {
-      "end" : 5.76,
-      "start" : 5.36,
-      "text" : "Niente"
-    },
-    {
-      "end" : 6.02,
-      "start" : 5.76,
-      "text" : "esce"
-    },
-    {
-      "end" : 6.12,
-      "start" : 6.02,
-      "text" : "da"
-    },
-    {
-      "end" : 6.38,
-      "start" : 6.12,
-      "text" : "questo"
-    },
-    {
-      "end" : 7.02,
-      "start" : 6.38,
-      "text" : "computer."
     }
   ]
 }

@@ -11,37 +11,23 @@ struct IntroductionControllerTests {
         defaults: UserDefaults,
         mode: AppBootstrap.Mode = .normal,
         showsInTestMode: Bool = false,
-        hasEngineChoice: Bool = true,
-        engineChoices: [String] = [],
         environment: [String: String] = [:]
     ) -> IntroductionController {
         IntroductionController(
             defaults: defaults,
             mode: mode,
             showsInTestMode: showsInTestMode,
-            hasEngineChoice: hasEngineChoice,
-            engineChoices: engineChoices,
             environment: environment
         )
-    }
-
-    @Test("the sequence carries every step when an engine choice is on offer")
-    func sequenceWithEngine() {
-        #expect(IntroductionStep.sequence(hasEngineChoice: true) == [.hello, .transcribe, .features, .engine, .ready])
-    }
-
-    @Test("the sequence drops the engine step when there is nothing to choose")
-    func sequenceWithoutEngine() {
-        #expect(IntroductionStep.sequence(hasEngineChoice: false) == [.hello, .transcribe, .features, .ready])
     }
 
     @Test("PAROLA_INTRODUCTION_STEP picks the opening step")
     func environmentPicksStep() {
         let controller = makeController(
             defaults: temporaryDefaults(),
-            environment: ["PAROLA_INTRODUCTION_STEP": "features"]
+            environment: ["PAROLA_INTRODUCTION_STEP": "transcribe"]
         )
-        #expect(controller.step == .features)
+        #expect(controller.step == .transcribe)
     }
 
     @Test("a step name outside the sequence is ignored")
@@ -51,40 +37,15 @@ struct IntroductionControllerTests {
             environment: ["PAROLA_INTRODUCTION_STEP": "nonsense"]
         )
         #expect(controller.step == .hello)
-
-        let withoutEngine = makeController(
-            defaults: temporaryDefaults(),
-            hasEngineChoice: false,
-            environment: ["PAROLA_INTRODUCTION_STEP": "engine"]
-        )
-        #expect(withoutEngine.step == .hello)
     }
 
-    @Test("advance walks to the last step and stops there")
-    func advanceStopsAtTheEnd() {
+    @Test("Begin leads to the voice, and pressing on changes nothing")
+    func advanceStopsAtTheVoice() {
         let controller = makeController(defaults: temporaryDefaults())
-        #expect(controller.stepIndex == 0)
-        #expect(controller.canGoBack == false)
-
-        for _ in 0..<10 { controller.advance() }
-
-        #expect(controller.step == .ready)
-        #expect(controller.isLastStep)
-        #expect(controller.canGoBack)
-    }
-
-    @Test("back walks to the first step and stops there")
-    func backStopsAtTheStart() {
-        let controller = makeController(defaults: temporaryDefaults())
-        controller.advance()
-        controller.advance()
-        #expect(controller.step == .features)
-
-        for _ in 0..<10 { controller.back() }
-
         #expect(controller.step == .hello)
-        #expect(controller.canGoBack == false)
-        #expect(controller.isLastStep == false)
+        for _ in 0..<3 { controller.advance() }
+        #expect(controller.step == .transcribe)
+        #expect(controller.isPresented)
     }
 
     @Test("finish persists completion and rewinds the step")
@@ -96,18 +57,6 @@ struct IntroductionControllerTests {
 
         #expect(controller.isComplete)
         #expect(controller.isPresented == false)
-        #expect(controller.step == .hello)
-        #expect(defaults.bool(forKey: "introductionComplete"))
-    }
-
-    @Test("skip finishes too")
-    func skipFinishes() {
-        let defaults = temporaryDefaults()
-        let controller = makeController(defaults: defaults)
-        controller.advance()
-        controller.skip()
-
-        #expect(controller.isComplete)
         #expect(controller.step == .hello)
         #expect(defaults.bool(forKey: "introductionComplete"))
     }
@@ -211,19 +160,6 @@ struct IntroductionControllerTests {
         #expect(controller.isPresented)
     }
 
-    @Test("the controller remembers which way the last move went")
-    func tracksDirection() {
-        let controller = makeController(defaults: temporaryDefaults())
-        controller.advance()
-        #expect(controller.isMovingBack == false)
-
-        controller.back()
-        #expect(controller.isMovingBack)
-
-        controller.advance()
-        #expect(controller.isMovingBack == false)
-    }
-
     @Test("a unit-test process never sees the introduction")
     func xcTestSuppression() {
         let controller = makeController(
@@ -245,18 +181,6 @@ struct IntroductionControllerTests {
         controller.reloadFromDefaults()
 
         #expect(controller.isComplete == false)
-        #expect(controller.isPresented)
-    }
-
-    @Test("a settings reload mid-introduction keeps the engine pick")
-    func reloadKeepsTheEnginePick() {
-        let controller = makeController(defaults: temporaryDefaults(), engineChoices: ["apple-speech-analyzer", "turbo"])
-        #expect(controller.isPresented)
-        controller.chooseEngine("turbo")
-
-        controller.reloadFromDefaults()
-
-        #expect(controller.selectedEngineID == "turbo")
         #expect(controller.isPresented)
     }
 

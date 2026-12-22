@@ -1,31 +1,89 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "%@ didn't download.": {
+    "%@ does the writing until it's here.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ wurde nicht heruntergeladen."
+            "value": "Bis dahin schreibt %@."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ no se ha descargado."
+            "value": "Hasta que llegue, transcribe %@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ n'a pas été téléchargé."
+            "value": "En attendant, %@ transcrit."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ non è stato scaricato."
+            "value": "Finché non arriva, trascrive %@."
+          }
+        }
+      }
+    },
+    "%@ downloads %@ once. Until it's here, Apple Speech does the writing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wird einmal geladen (%2$@). Bis dahin schreibt Apple Speech."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ se descarga una sola vez (%2$@). Hasta que llegue, transcribe Apple Speech."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ se télécharge une seule fois (%2$@). En attendant, Apple Speech transcrit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ si scarica una volta sola (%2$@). Finché non arriva, trascrive Apple Speech."
+          }
+        }
+      }
+    },
+    "%@ is ready.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist bereit."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está listo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est prêt."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è pronto."
           }
         }
       }
@@ -59,31 +117,31 @@
         }
       }
     },
-    "Almost ready.": {
+    "A model that makes fewer mistakes": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fast bereit."
+            "value": "Ein Modell, das weniger Fehler macht"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Casi listo."
+            "value": "Un modelo que comete menos errores"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Presque prêt."
+            "value": "Un modèle qui fait moins d'erreurs"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quasi pronto."
+            "value": "Un modello che fa meno errori"
           }
         }
       }
@@ -200,6 +258,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessun suono dalla chiamata."
+          }
+        }
+      }
+    },
+    "Parola uses it from now on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola verwendet es ab jetzt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola lo usa a partir de ahora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola l'utilise désormais."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola lo usa da adesso."
           }
         }
       }
@@ -9676,35 +9763,6 @@
         }
       }
     },
-    "%@ keeps downloading in the background.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ wird im Hintergrund weiter heruntergeladen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ se sigue descargando en segundo plano."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ continue de se télécharger en arrière-plan."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ continua a scaricarsi in background."
-          }
-        }
-      }
-    },
     "%@ elapsed": {
       "extractionState": "manual",
       "localizations": {
@@ -13091,35 +13149,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non è un'app per riunioni"
-          }
-        }
-      }
-    },
-    "Offers to record when a call starts.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bietet beim Start eines Anrufs die Aufnahme an."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Propone grabar cuando empieza una llamada."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Propose d'enregistrer quand un appel commence."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Propone di registrare quando inizia una chiamata."
           }
         }
       }
@@ -21832,35 +21861,6 @@
         }
       }
     },
-    "Built into macOS. Ready now.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In macOS integriert. Sofort bereit."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Integrado en macOS. Listo para usar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Intégré à macOS. Prêt tout de suite."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Integrato in macOS. Pronto subito."
-          }
-        }
-      }
-    },
     "Built on": {
       "extractionState": "manual",
       "localizations": {
@@ -25235,35 +25235,6 @@
         }
       }
     },
-    "Captures your voice for recordings and dictation.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nimmt die Stimme für Aufnahmen und Diktate auf."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capta tu voz para las grabaciones y el dictado."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capte votre voix pour les enregistrements et la dictée."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cattura la tua voce per registrazioni e dettatura."
-          }
-        }
-      }
-    },
     "Captures your voice while dictating.": {
       "extractionState": "manual",
       "localizations": {
@@ -26166,35 +26137,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scegli una cartella da monitorare per nuovi file audio e video."
-          }
-        }
-      }
-    },
-    "Choose how it listens.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wählen, wie Parola zuhört."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige cómo escucha."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisissez comment il écoute."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scegli come ascolta."
           }
         }
       }
@@ -27500,35 +27442,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il contesto arriva al modello di pulizia solo con uno stile diverso da Voice, per scrivere bene nomi propri e termini tecnici. Il testo intorno al cursore è attivo di default, gli altri no."
-          }
-        }
-      }
-    },
-    "Continue": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fortfahren"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continuar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continuer"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continua"
           }
         }
       }
@@ -31337,35 +31250,6 @@
         }
       }
     },
-    "Dictate in any app": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In jeder App diktieren"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dicta en cualquier app"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dicter dans n'importe quelle app"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detta in qualsiasi app"
-          }
-        }
-      }
-    },
     "Dictation": {
       "extractionState": "manual",
       "localizations": {
@@ -32158,64 +32042,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trascina audio e video ovunque"
-          }
-        }
-      }
-    },
-    "Drop audio or video files.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio- oder Videodateien ablegen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suelta archivos de audio o vídeo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déposez des fichiers audio ou vidéo."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascina file audio o video."
-          }
-        }
-      }
-    },
-    "Drop audio or video, or paste a YouTube link.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio oder Video ablegen oder einen YouTube-Link einsetzen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suelta audio o vídeo, o pega un enlace de YouTube."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déposez de l'audio ou de la vidéo, ou collez un lien YouTube."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascina audio o video, oppure incolla un link YouTube."
           }
         }
       }
@@ -33474,35 +33300,6 @@
         }
       }
     },
-    "Every word stays on this Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jedes Wort bleibt auf diesem Mac."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cada palabra se queda en este Mac."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chaque mot reste sur ce Mac."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ogni parola resta su questo Mac."
-          }
-        }
-      }
-    },
     "Everything on every Settings pane returns to defaults.": {
       "extractionState": "manual",
       "localizations": {
@@ -33998,35 +33795,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esporta e condividi"
-          }
-        }
-      }
-    },
-    "Export as": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exportieren als"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exportar como"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exporter en"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esporta come"
           }
         }
       }
@@ -36344,35 +36112,6 @@
         }
       }
     },
-    "Grant a permission now, or the first time you use its feature.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Berechtigungen jetzt erteilen oder bei der ersten Nutzung der jeweiligen Funktion."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Concede un permiso ahora, o la primera vez que uses su función."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accordez une autorisation maintenant, ou la première fois que vous utilisez la fonction concernée."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Concedi un permesso adesso, oppure la prima volta che ti serve."
-          }
-        }
-      }
-    },
     "Granted": {
       "extractionState": "manual",
       "localizations": {
@@ -37065,35 +36804,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Così un clic singolo seleziona il testo senza spostare la riproduzione."
-          }
-        }
-      }
-    },
-    "Hold a key and speak. The words land where you type.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eine Taste halten und sprechen. Die Wörter erscheinen dort, wo der Cursor steht."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén pulsada una tecla y habla. Las palabras aparecen donde escribes."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maintenez une touche et parlez. Les mots arrivent là où vous écrivez."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tieni premuto un tasto e parla. Le parole arrivano dove stai scrivendo."
           }
         }
       }
@@ -39141,35 +38851,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Codice lingua non valido: %@"
-          }
-        }
-      }
-    },
-    "It listens and writes.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parola hört zu und schreibt."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escucha y escribe."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il écoute et il écrit."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ascolta e scrive."
           }
         }
       }
@@ -44003,64 +43684,6 @@
         }
       }
     },
-    "More accurate. Downloads %@ once.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Genauer. Einmaliger Download von %@."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Más preciso. Descarga %@ una vez."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plus précis. Téléchargement unique de %@."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Più preciso. Scarica %@ una volta sola."
-          }
-        }
-      }
-    },
-    "More accurate. Installed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Genauer. Installiert."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Más preciso. Instalado."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plus précis. Installé."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Più preciso. Installato."
-          }
-        }
-      }
-    },
     "More actions": {
       "extractionState": "manual",
       "localizations": {
@@ -44086,35 +43709,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Altre azioni"
-          }
-        }
-      }
-    },
-    "More models in Settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weitere Modelle in den Einstellungen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Más modelos en Ajustes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plus de modèles dans les Réglages"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Altri modelli nelle Impostazioni"
           }
         }
       }
@@ -48649,35 +48243,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apri Predefiniti trascrizione"
-          }
-        }
-      }
-    },
-    "Open a File…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datei öffnen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir un archivo…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrir un fichier…"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri un file…"
           }
         }
       }
@@ -53959,35 +53524,6 @@
         }
       }
     },
-    "Record meetings": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meetings aufnehmen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Graba reuniones"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer les réunions"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registra le riunioni"
-          }
-        }
-      }
-    },
     "Record my microphone in meetings": {
       "extractionState": "manual",
       "localizations": {
@@ -54540,35 +54076,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Record"
-          }
-        }
-      }
-    },
-    "Records meetings and anything else your Mac plays.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nimmt Meetings und alles andere auf, was der Mac abspielt."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Graba reuniones y cualquier otra cosa que reproduzca tu Mac."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistre les réunions et tout ce que votre Mac lit."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registra le riunioni e qualsiasi audio riprodotto dal Mac."
           }
         }
       }
@@ -56927,35 +56434,6 @@
         }
       }
     },
-    "SRT": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SRT"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SRT"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SRT"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SRT"
-          }
-        }
-      }
-    },
     "STOPPED": {
       "extractionState": "manual",
       "localizations": {
@@ -58640,35 +58118,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Invia automaticamente"
-          }
-        }
-      }
-    },
-    "Send the notes": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notizen senden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enviar las notas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Envoyer les notes"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manda gli appunti"
           }
         }
       }
@@ -60744,35 +60193,6 @@
         }
       }
     },
-    "Skip": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Überspringen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Omitir"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passer"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salta"
-          }
-        }
-      }
-    },
     "Skip Back 5 Seconds": {
       "extractionState": "manual",
       "localizations": {
@@ -62230,35 +61650,6 @@
         }
       }
     },
-    "Step %lld of %lld": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schritt %lld von %lld"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paso %lld de %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Étape %lld sur %lld"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passo %lld di %lld"
-          }
-        }
-      }
-    },
     "Stop": {
       "extractionState": "manual",
       "localizations": {
@@ -63596,35 +62987,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio di sistema"
-          }
-        }
-      }
-    },
-    "System Audio Recording": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Systemaudioaufnahme"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grabación de audio del sistema"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrement de l'audio du système"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registrazione audio di sistema"
           }
         }
       }
@@ -71799,64 +71161,6 @@
         }
       }
     },
-    "Transcribe files": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dateien transkribieren"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcribe archivos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrire des fichiers"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascrivi file"
-          }
-        }
-      }
-    },
-    "Transcribe files and links": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dateien und Links transkribieren"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcribe archivos y enlaces"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrire des fichiers et des liens"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascrivi file e link"
-          }
-        }
-      }
-    },
     "Transcribe from a YouTube URL.": {
       "extractionState": "manual",
       "localizations": {
@@ -75803,35 +75107,6 @@
         }
       }
     },
-    "Watches for the dictation hotkey and inserts text where you type.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Achtet auf die Diktattaste und fügt Text dort ein, wo der Cursor steht."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detecta el atajo de dictado e inserta el texto donde escribes."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Surveille le raccourci de dictée et insère le texte là où vous écrivez."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rileva la scorciatoia di dettatura e inserisce il testo dove scrivi."
-          }
-        }
-      }
-    },
     "Web page in a light, dark, or sepia theme.": {
       "extractionState": "manual",
       "localizations": {
@@ -76060,35 +75335,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cosa succede ai file esportati da un lotto."
-          }
-        }
-      }
-    },
-    "What it does.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Was Parola kann."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lo que hace."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ce qu'il fait."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cosa fa."
           }
         }
       }
@@ -76672,35 +75918,6 @@
         }
       }
     },
-    "Word": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Word"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Word"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Word"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Word"
-          }
-        }
-      }
-    },
     "Word (.docx)": {
       "extractionState": "manual",
       "localizations": {
@@ -76900,35 +76117,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parole"
-          }
-        }
-      }
-    },
-    "Words as they are spoken": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wörter, während sie gesprochen werden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las palabras según se dicen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les mots au moment où ils sont prononcés"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le parole mentre vengono dette"
           }
         }
       }
@@ -77600,64 +76788,6 @@
         }
       }
     },
-    "You can change this any time in Settings.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lässt sich jederzeit in den Einstellungen ändern."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puedes cambiarlo cuando quieras en Ajustes."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vous pouvez modifier ce choix à tout moment dans les Réglages."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puoi cambiarlo quando vuoi nelle Impostazioni."
-          }
-        }
-      }
-    },
-    "You’re ready.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alles bereit."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todo listo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout est prêt."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tutto pronto."
-          }
-        }
-      }
-    },
     "YouTube Chapters": {
       "extractionState": "manual",
       "localizations": {
@@ -78002,35 +77132,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La trascrizione appare qui mentre parli"
-          }
-        }
-      }
-    },
-    "Your words as subtitles, in a panel that stays on top.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gesprochenes als Untertitel, in einem Fenster, das im Vordergrund bleibt."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus palabras como subtítulos, en un panel siempre visible."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vos paroles en sous-titres, dans une fenêtre qui reste au premier plan."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le tue parole come sottotitoli, in un pannello sempre in primo piano."
           }
         }
       }

@@ -68,7 +68,7 @@ struct SettingsTableTests {
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel", "modelKeepLoaded", "liveComputeUnits",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
-        "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "librarySortOrder", "libraryLayout", "lastRecordSource", "queueSaveToFolder",
+        "introductionComplete", "modelOfferDeclined", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "librarySortOrder", "libraryLayout", "lastRecordSource", "queueSaveToFolder",
         "shortcutsSidebarCollapsed",
         "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
@@ -178,7 +178,7 @@ struct SettingsTableTests {
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel", "modelKeepLoaded", "liveComputeUnits",
         "presenter.fontSize",
-        "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "librarySortOrder", "libraryLayout", "lastRecordSource", "queueSaveToFolder",
+        "introductionComplete", "modelOfferDeclined", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "librarySortOrder", "libraryLayout", "lastRecordSource", "queueSaveToFolder",
         "shortcutsSidebarCollapsed",
     ]
 
@@ -194,7 +194,7 @@ struct SettingsTableTests {
         "dictationIndicatorStyleRaw",
         "transcriptDisplayMode", "transcriptTextSizeStep", "generateCardMetadata", "showAITitles", "showAISummaries",
         "customTitlePrompt", "customSummaryPrompt", "appAccentColor",
-        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "introductionComplete", "autostartSummary",
+        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "introductionComplete", "modelOfferDeclined", "autostartSummary",
         "translationSideBySide", "remoteAIAcknowledged", "showMostUsedPeople", "voiceRecognitionEnabled", "suggestSpeakerNames",
         "openEntriesInNewWindow", "playSoundWhenFinished", "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode",
         "duplicateImportPolicy", "severalFilesPolicy", "libraryGroupsByDate", "librarySortOrder", "libraryLayout", "recordingStopAction",
@@ -227,8 +227,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 198)
-        #expect(expected.count == 186)
+        #expect(Self.tableKeys.count == 199)
+        #expect(expected.count == 187)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -410,7 +410,7 @@ struct SettingsTableTests {
         "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps", "batchExportFormatOptions",
         "autoExportFolder", "remoteAIAcknowledged", "playbackRate",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
-        "introductionComplete", "shortcutsSidebarCollapsed", "recordingPillOrigin", "dictationHUDSpots",
+        "introductionComplete", "modelOfferDeclined", "shortcutsSidebarCollapsed", "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "videoCaptionSize", "videoCaptionSpeakerNames", "showTips",
         "showTitlesInWidgets",
     ]
@@ -437,6 +437,7 @@ struct SettingsTableTests {
         "liveCaptions.opacity": .double(1),
         "presenter.fontSize": .double(96),
         "introductionComplete": .bool(false),
+        "modelOfferDeclined": .bool(false),
         "inspectorDetailsExpanded": .bool(false),
         "inspectorInsightsExpanded": .bool(false),
         "videoCaptionSize": .string("medium"),

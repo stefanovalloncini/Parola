@@ -19,13 +19,11 @@ let sentenceEnds: Set<Character> = [".", "!", "?"]
 let allowedDuration = 5.0...10.0
 
 let englishText = """
-    This is Parola. It listens to a recording and writes down every word, right here on your Mac. \
-    Nothing leaves this computer.
+    This is Parola. It listens to a recording and writes down every word, right here on your Mac.
     """
 
 let italianText = """
-    Questa è Parola. Ascolta una registrazione e la scrive tutta, qui sul tuo Mac. \
-    Niente esce da questo computer.
+    Questa è Parola. Ascolta una registrazione e la scrive tutta, qui sul tuo Mac.
     """
 
 /// `spoken` goes to the voice and `reference` is what the screen shows, so a respelling of a word the voice gets wrong goes in `spoken` alone.

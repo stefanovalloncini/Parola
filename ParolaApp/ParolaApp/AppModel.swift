@@ -676,7 +676,7 @@ final class AppModel {
         switch phase {
         case .idle, .ready, .failed:
             startRecording(source: .microphone)
-        case .downloadingModel where downloadTask != nil:
+        case .downloadingModel where modelDownload.task != nil:
             startRecording(source: .microphone)
         default:
             // A take still transcribing gives way to the next one, whatever else holds the phase.
@@ -963,24 +963,6 @@ final class AppModel {
     func activateModel(_ id: String) {
         settings.selectedModel = id
         chooseFileTranscriptionService(nil)
-    }
-
-    /// Applies the introduction's engine pick, called when the user moves on so clicking a card never starts a download.
-    func commitIntroductionEngine() {
-        guard let id = introduction.selectedEngineID else { return }
-        if let downloading = downloadingModelName, downloading != id,
-           introduction.engineChoices.contains(downloading) {
-            cancelModelDownload()
-        }
-        activateModel(id)
-        // Back then Continue over a running download must not ask for it a second time.
-        guard downloadingModelName != id, !isModelInstalled(id) else { return }
-        downloadModel(id)
-    }
-
-    func advanceIntroduction() {
-        if introduction.step == .engine { commitIntroductionEngine() }
-        introduction.advance()
     }
 
     func restartIntroduction() {
@@ -1632,7 +1614,7 @@ final class AppModel {
         guard !takeIsRunning, takeRun == nil else { return false }
         return switch phase {
         case .idle, .ready, .failed: true
-        case .downloadingModel: downloadTask != nil
+        case .downloadingModel: modelDownload.task != nil
         default: false
         }
     }
@@ -1733,11 +1715,12 @@ final class AppModel {
         }
     }
 
-    /// The phase the transcript route draws: a batch job's run shows under Activity, and a model download waits behind a take or a transcript, so the page either would cover stays up.
+    /// The phase the transcript route draws: a batch job's run shows under Activity, and a model download runs beside the page, on a card of its own.
     var transcriptRoutePhase: Phase {
         if batchOwnsPhase { return .ready }
-        if case .downloadingModel = phase, recording.map({ !$0.isOver }) ?? false || (downloadTask != nil && transcript != nil) {
-            return .ready
+        if case .downloadingModel = phase {
+            if recording.map({ !$0.isOver }) ?? false { return .ready }
+            if modelDownload.task != nil { return transcript == nil ? .idle : .ready }
         }
         return phase
     }
@@ -2104,7 +2087,7 @@ final class AppModel {
     /// moved on, and its partials would land in the pane the next run is filling.
     @ObservationIgnored private(set) var fileRunGeneration = 0
     @ObservationIgnored var recordingOutcomeWaiters: [RecordingOutcomeWaiter] = []
-    @ObservationIgnored private var downloadTask: Task<Void, Never>?
+    let modelDownload: ModelDownload
     /// Test seam: stands in for a model's download, so a test decides how far it gets and when it ends.
     @ObservationIgnored var modelDownloadOperation: (@Sendable (String, @escaping @Sendable (Double) -> Void) async throws -> Void)?
     @ObservationIgnored private var youtubeTranscribeTask: Task<Void, Never>? {
@@ -2232,7 +2215,7 @@ final class AppModel {
 
     /// Everything Cancel stops ahead of a burn, which runs beside the rest and has its own Cancel. A live take's stream is the take itself while it records.
     private var hasForegroundWork: Bool {
-        batchTask != nil || (streamingConsumer != nil && !takeIsCapturing) || fileTranscribeTask != nil || downloadTask != nil
+        batchTask != nil || (streamingConsumer != nil && !takeIsCapturing) || fileTranscribeTask != nil || modelDownload.task != nil
             || youtubeTranscribeTask != nil || youtubeSubsTask != nil
     }
 
@@ -2319,7 +2302,8 @@ final class AppModel {
             recording?.nextStart?.cancel()
         }
         forgetIntakeFoldersOfStoppedWork()
-        cancelAndTrack(&downloadTask)
+        cancelAndTrack(&modelDownload.task)
+        modelDownload.stopped()
         cancelAndTrack(&fileTranscribeTask)
         retireCurrentFileRun()
         endTakeTranscription()
@@ -2369,7 +2353,7 @@ final class AppModel {
         cancelRecordingAutoStop()
         recordingWatchTask?.cancel(); recordingWatchTask = nil
         searchTask?.cancel(); searchTask = nil
-        downloadTask?.cancel(); downloadTask = nil
+        modelDownload.task?.cancel(); modelDownload.task = nil
         fileTranscribeTask?.cancel(); fileTranscribeTask = nil
         endTakeTranscription()
         youtubeTranscribeTask?.cancel(); youtubeTranscribeTask = nil
@@ -2590,18 +2574,12 @@ final class AppModel {
             ?? FeatureSet.resolve(managed: managed)
         self.features = resolvedFeatures
         self.shortcuts = ShortcutStore(defaults: defaults, features: resolvedFeatures)
-        let engineChoices = IntroductionEngineChoices.compute(
-            catalog: ModelCatalog.all,
-            managed: managed,
-            isInstalled: { ModelStore.shared.isInstalled($0) }
-        )
         self.introduction = IntroductionController(
             defaults: defaults,
             mode: bootstrap.mode,
-            showsInTestMode: bootstrap.showsIntroduction,
-            hasEngineChoice: !engineChoices.isEmpty,
-            engineChoices: engineChoices.map(\.id)
+            showsInTestMode: bootstrap.showsIntroduction
         )
+        self.modelDownload = ModelDownload(defaults: defaults, offeredID: ModelDownload.offer(managed: managed))
         var readAloudEnvironment = ReadAloudEnvironment.make(for: bootstrap)
         let nowPlayingOwner = NowPlayingOwner(system: readAloudEnvironment.nowPlaying())
         readAloudEnvironment.nowPlaying = { nowPlayingOwner.lane() }
@@ -3069,8 +3047,8 @@ final class AppModel {
     }
 
     @discardableResult
-    func downloadModel(_ name: String) -> Bool {
-        guard downloadTask == nil else {
+    func downloadModel(_ name: String, replacing current: String? = nil) -> Bool {
+        guard modelDownload.task == nil else {
             modelActionError = "Another download is already running. Wait for it to finish."
             correctSelectionIfNeeded()
             return false
@@ -3082,7 +3060,8 @@ final class AppModel {
         }
         let progress = makeDownloadProgressHandler(for: name)
         let downloadOverride = modelDownloadOperation
-        downloadTask = Task {
+        modelDownload.began(name, replacing: current)
+        modelDownload.task = Task {
             do {
                 phase = .downloadingModel(name: name, progress: 0)
                 if let downloadOverride {
@@ -3096,6 +3075,7 @@ final class AppModel {
                 finishModelDownload(name)
             } catch {
                 if !Task.isCancelled {
+                    modelDownload.stopped()
                     let message = Self.offlineMessage(for: error) ?? Self.downloadFailureMessage(for: error)
                     // A take or a run that took the page since keeps it, as does a transcript the bar was drawn past; Settings still says why.
                     if case .downloadingModel = phase { phase = transcript == nil ? .failed(message: message) : .ready }
@@ -3103,13 +3083,14 @@ final class AppModel {
                     correctSelectionIfNeeded()
                 }
             }
-            if !Task.isCancelled { downloadTask = nil }
+            if !Task.isCancelled { modelDownload.task = nil }
         }
         return true
     }
 
     /// Hands the phase back only while it is still the download's: a run, a take or a batch owns it too. A model picked for use loads at once.
     func finishModelDownload(_ name: String? = nil) {
+        if let name, let next = modelDownload.arrived(name, selected: settings.selectedModel) { settings.selectedModel = next }
         if let name, name == settings.selectedModel { modelResidency.warmFileSessionAfterRuns(name) }
         if !runOwnsPhase, case .downloadingModel = phase { phase = transcript == nil ? .idle : .ready }
         refreshModelList()
@@ -3118,8 +3099,9 @@ final class AppModel {
     }
 
     func cancelModelDownload() {
-        downloadTask?.cancel()
-        downloadTask = nil
+        modelDownload.task?.cancel()
+        modelDownload.task = nil
+        modelDownload.stopped()
         if case .downloadingModel = phase { phase = transcript == nil ? .idle : .ready }
         refreshModelList()
     }
@@ -3525,7 +3507,7 @@ final class AppModel {
     /// Hands the phase back only while it still shows the run; a model download from Settings keeps its bar.
     func leaveRunPhase() {
         switch phase {
-        case .downloadingModel where downloadTask != nil: break
+        case .downloadingModel where modelDownload.task != nil: break
         case .loadingModel, .downloadingModel, .transcribing, .fetchingLink: phase = transcript == nil ? .idle : .ready
         default: break
         }
@@ -3675,6 +3657,7 @@ final class AppModel {
                 if case .downloadingModel = self.phase {
                     self.phase = .downloadingModel(name: modelName, progress: fraction)
                 }
+                self.modelDownload.progressed(modelName, to: fraction)
                 if fraction >= 1 { self.refreshModelList() }
             }
         }
@@ -6156,7 +6139,7 @@ final class AppModel {
 
     /// A model download from Settings keeps the phase for its bar; the transcript page shows past it.
     func readyForLandedTake() {
-        if case .downloadingModel = phase, downloadTask != nil { return }
+        if case .downloadingModel = phase, modelDownload.task != nil { return }
         phase = .ready
     }
 

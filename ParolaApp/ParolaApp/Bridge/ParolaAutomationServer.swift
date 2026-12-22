@@ -629,7 +629,7 @@ final class ParolaAutomationServer {
             "meetingDetectedApp": model.meetingDetectedApp.map { .string($0) } ?? .null,
             "calls": Self.callsState(model),
             "runsSlowedForCall": .bool(model.runsSlowedForCall),
-            "introduction": Self.introductionState(model.introduction, currentModel: model.settings.selectedModel),
+            "introduction": Self.introductionState(model.introduction),
             "favoriteSegments": .array(model.favoriteSegmentIDs.sorted().map { .int($0) }),
             "favoritesOnly": .bool(model.favoritesOnly),
             "transcriptPaneMode": .string(model.transcriptPaneMode.rawValue),
@@ -714,13 +714,11 @@ final class ParolaAutomationServer {
         return AutomationValue(object)
     }
 
-    static func introductionState(_ introduction: IntroductionController, currentModel: String) -> AutomationValue {
+    static func introductionState(_ introduction: IntroductionController) -> AutomationValue {
         .object([
             "visible": .bool(introduction.isPresented),
             "step": .string(introduction.step.rawValue),
-            "steps": .array(introduction.steps.map { .string($0.rawValue) }),
-            "engine": introduction.ringedEngineID(current: currentModel).map { .string($0) } ?? .null,
-            "engineChoices": .array(introduction.engineChoices.map { .string($0) }),
+            "steps": .array(IntroductionStep.allCases.map { .string($0.rawValue) }),
         ])
     }
 

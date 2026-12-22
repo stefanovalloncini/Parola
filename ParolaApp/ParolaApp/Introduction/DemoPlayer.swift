@@ -59,8 +59,14 @@ final class DemoPlayback {
     let player: DemoPlayer?
     private(set) var hasPlayed = false
 
-    /// The reveal has run and is not running now, so the card shows the whole transcript and Replay.
+    /// The clip has run and is not running now, so the whole sentence stands and Replay shows.
     var isSettled: Bool { hasPlayed && !(player?.isPlaying ?? false) }
+    /// Where the voice is; nil before it speaks. A clip that can't play counts as read.
+    var voice: Double? {
+        guard let player else { return script.duration }
+        guard hasPlayed else { return nil }
+        return player.isPlaying ? player.currentTime : script.duration
+    }
     var autoplays: Bool { Self.autoplays(hasPlayed: hasPlayed, hasPlayer: player != nil) }
 
     /// The first visit plays the clip; coming back to the scene leaves the transcript where it stopped.

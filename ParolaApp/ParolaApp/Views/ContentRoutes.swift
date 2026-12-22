@@ -30,6 +30,9 @@ struct ContentRoutes: View {
         .onChange(of: routeID, initial: true) { _, shown in shownRouteID = shown }
         .environment(\.stageLanding, landingNamespace)
         .environment(\.arrivesFromStage, shownRouteID == .stage && routeID != .stage)
+        .overlay(alignment: .bottomTrailing) {
+            if routeID == .library { ModelDownloadCard().padding(DS.Spacing.medium) }
+        }
         .overlayPreferenceValue(ToastAnchorKey.self) { anchor in
             ToastLayer(anchor: anchor)
         }

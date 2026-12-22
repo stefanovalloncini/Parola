@@ -23,39 +23,21 @@ struct DemoScript: Codable, Equatable {
         voice.flatMap { VoiceCatalog.pack(for: $0) }?.licence?.attribution
     }
 
-    func visibleWordCount(at time: Double) -> Int {
-        words.count { $0.start <= time }
-    }
+    var spokenWords: [String] { words.isEmpty ? text.split(separator: " ").map(String.init) : words.map(\.text) }
 
-    func level(at time: Double) -> Float {
-        guard time >= 0 else { return 0 }
-        let index = Int(time * levelRate)
-        guard levels.indices.contains(index) else { return 0 }
-        return levels[index]
-    }
-
-    /// One level per brand bar, the centre bar carrying the level now and the ones outside it running behind.
-    func barLevels(at time: Double, lagPerBar: Double = BrandWaveform.levelLagPerBar) -> [Float] {
-        let centre = BrandWaveform.barCount / 2
-        return (0..<BrandWaveform.barCount).map { index in
-            level(at: time - Double(abs(index - centre)) * lagPerBar)
+    /// The clip's loudness as `count` bars, each the loudest moment of its share.
+    func bars(_ count: Int) -> [CGFloat] {
+        guard count > 0, !levels.isEmpty else { return Array(repeating: 0, count: max(0, count)) }
+        return (0..<count).map { index in
+            let from = index * levels.count / count, to = max(from + 1, (index + 1) * levels.count / count)
+            return CGFloat(levels[from..<min(to, levels.count)].max() ?? 0)
         }
     }
 
-    /// The last `window` levels up to `time`, padded with silence where the clip has nothing to give.
-    func levels(window: Int, endingAt time: Double) -> [Float] {
-        let last = Int(time * levelRate)
-        return (0..<max(0, window)).map { offset in
-            let index = last - window + 1 + offset
-            return levels.indices.contains(index) ? levels[index] : 0
-        }
-    }
-
-    /// Stands in when the bundled clip is missing, so the card still reads instead of going blank.
+    /// Stands in when the bundled clip is missing, so the page still reads instead of going blank.
     static let placeholder = DemoScript(
         text: """
-        This is Parola. It listens to a recording and writes down every word, right here on your Mac. \
-        Nothing leaves this computer.
+        This is Parola. It listens to a recording and writes down every word, right here on your Mac.
         """,
         speaker: "Speaker 1",
         duration: 0,

@@ -218,6 +218,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case liveCaptionsOpacity = "liveCaptions.opacity"
     case presenterFontSize = "presenter.fontSize"
     case introductionComplete
+    case modelOfferDeclined
     case summaryOptions
     case autostartSummary
     case libraryGroupsByDate
@@ -545,6 +546,7 @@ extension SettingKey {
             model.defaults.set(try value.settingBool(), for: .introductionComplete)
             model.introduction.reloadFromDefaults()
         }
+        case .modelOfferDeclined: .bool(false, .noPane) { $0.modelDownload.setOfferDeclined(try $1.settingBool()) }
         case .summaryOptions: .owner(.noPane)
         case .autostartSummary: .bool(false, .noPane) { $0.settings.autostartSummary = try $1.settingBool() }
         case .libraryGroupsByDate: .bool(true, .noPane) { $0.settings.libraryGroupsByDate = try $1.settingBool() }

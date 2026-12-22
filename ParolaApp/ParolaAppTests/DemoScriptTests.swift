@@ -49,33 +49,17 @@ struct DemoScriptTests {
         }
     }
 
-    @Test("the reveal starts empty, follows the words and ends whole")
-    func visibleWordCountFollowsTheClock() throws {
+    @Test("the clip's loudness fits any number of bars, each as loud as its loudest moment")
+    func barsFitTheTimeline() throws {
         for script in try bothScripts() {
-            try #require(script.words.count > 3)
-            #expect(script.visibleWordCount(at: -1) == 0)
-            #expect(script.visibleWordCount(at: script.duration + 1) == script.words.count)
-            let t = script.words[3].start
-            #expect(script.visibleWordCount(at: t) == script.words.filter { $0.start <= t }.count)
+            for count in [40, 106, 300] {
+                let bars = script.bars(count)
+                #expect(bars.count == count)
+                #expect(bars.max() == script.levels.max().map { CGFloat($0) })
+            }
         }
-    }
-
-    @Test("the waveform window scrolls with the clip and pads the head with silence")
-    func levelWindowScrolls() throws {
-        for script in try bothScripts() {
-            try #require(script.levels.count > 60)
-            let opening = script.levels(window: 48, endingAt: 0)
-            #expect(opening.count == 48)
-            #expect(opening.dropLast().allSatisfy { $0 == 0 })
-            #expect(opening.last == script.levels[0])
-
-            let later = script.levels(window: 48, endingAt: 3)
-            #expect(later.count == 48)
-            #expect(later == Array(script.levels[(60 - 47)...60]))
-
-            #expect(script.levels(window: 48, endingAt: -1).allSatisfy { $0 == 0 })
-            #expect(script.levels(window: 48, endingAt: script.duration + 5).allSatisfy { $0 == 0 })
-        }
+        #expect(DemoScript.placeholder.bars(5) == [0, 0, 0, 0, 0])
+        #expect(DemoScript.placeholder.spokenWords.first == "This")
     }
 
     @Test("the demo plays on the first visit only")
@@ -96,61 +80,6 @@ struct DemoScriptTests {
         #expect(demo.script.words.count > 5)
         demo.stop()
         #expect(!demo.isSettled)
-    }
-
-    @Test("silence leaves every brand bar at nothing")
-    func barLevelsInSilence() throws {
-        for script in try bothScripts() {
-            #expect(script.barLevels(at: -5) == Array(repeating: 0, count: 9))
-            #expect(script.barLevels(at: script.duration + 5) == Array(repeating: 0, count: 9))
-        }
-        #expect(DemoScript.placeholder.barLevels(at: 1) == Array(repeating: 0, count: 9))
-    }
-
-    @Test("the centre bar is the level now and the others lag outward")
-    func barLevelsRippleOutward() {
-        let rising = DemoScript(
-            text: "x",
-            speaker: "Speaker 1",
-            duration: 1,
-            levelRate: 20,
-            levels: (0..<20).map { Float($0) / 20 },
-            words: []
-        )
-        let bars = rising.barLevels(at: 0.5)
-        #expect(bars.count == 9)
-        #expect(bars[4] == rising.level(at: 0.5))
-        #expect(bars[3] == bars[5])
-        #expect(bars[2] == bars[6])
-        #expect(bars[1] == bars[7])
-        #expect(bars[0] == bars[8])
-        #expect(bars[0] == rising.level(at: 0.3))
-        #expect(bars[4] > bars[3])
-        #expect(bars[3] > bars[2])
-    }
-
-    @Test("a longer lag reaches further back in the clip")
-    func barLevelsLag() {
-        let rising = DemoScript(
-            text: "x",
-            speaker: "Speaker 1",
-            duration: 2,
-            levelRate: 20,
-            levels: (0..<40).map { Float($0) / 40 },
-            words: []
-        )
-        #expect(rising.barLevels(at: 1, lagPerBar: 0.1)[0] == rising.level(at: 0.6))
-        #expect(rising.barLevels(at: 1, lagPerBar: 0)[0] == rising.level(at: 1))
-    }
-
-    @Test("a time outside the clip has no level")
-    func levelOutsideTheClip() throws {
-        for script in try bothScripts() {
-            #expect(script.level(at: -1) == 0)
-            #expect(script.level(at: -0.05) == 0)
-            #expect(script.level(at: script.duration + 5) == 0)
-            #expect(script.level(at: script.duration / 2) >= 0)
-        }
     }
 
     @Test("Italian readers get the Italian clip, everyone else the English one")

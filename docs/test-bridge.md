@@ -53,7 +53,7 @@ Every `parola_app_*` tool fails with a clean error when the bridge isn't reachab
 | Tool | Args | What it does |
 |---|---|---|
 | `parola_app_ping` | — | Returns `{pong: true}`. Use to confirm the bridge is up. |
-| `parola_app_state` | — | Full state snapshot: phase, route, selectedModel, language, libraryFilter, libraryOrigin, appTheme, availableModels, transcript presence, and `introduction` (`{visible, step, steps, engine, engineChoices}`). `openEntryWindows` lists the entry ids open in their own transcript windows, and `openEntriesInNewWindow` says whether a double-click routes there. While transcribing, `phaseDetail` also carries `progress`, `stage` and `hasPartialText`. |
+| `parola_app_state` | — | Full state snapshot: phase, route, selectedModel, language, libraryFilter, libraryOrigin, appTheme, availableModels, transcript presence, and `introduction` (`{visible, step, steps}`). `openEntryWindows` lists the entry ids open in their own transcript windows, and `openEntriesInNewWindow` says whether a double-click routes there. While transcribing, `phaseDetail` also carries `progress`, `stage` and `hasPartialText`. |
 | `parola_app_select_model` | **name** | Set selectedModel to a catalog model or an installed one, by the id `parola_list_models` gives; any other name is `INVALID_ARGS`. It loads nothing. The bridge command `selectModel` also takes `warm: true` (through `parola_app_dispatch`), which loads an installed model into the file session the way a pick in the model picker does; a model that isn't installed is selected without a download. |
 | `parola_app_set_language` | code | Two-letter language code, or empty string to auto-detect. |
 | `parola_app_set_theme` | **theme** | `light` / `dark` / `system`. |
@@ -221,12 +221,10 @@ Every `parola_app_*` tool fails with a clean error when the bridge isn't reachab
 | `copyTimestamp` | **what**, segmentID | Test mode: what Transcript ▸ Copy Time (`playhead`), Playback ▸ Copy Flags as Timestamps (`flags`) or a line's Copy Timestamp (`segment`, with `segmentID`) copies, written to a pasteboard of its own and never the general one. Replies `{text, fullscreenVideo}`; `text` is `null` when the command would copy nothing. |
 | `exitFullscreenVideo` | — | Leave the full-screen video, as Esc does; the main window keeps the playhead. |
 | `showIntroduction` | — | Restart the first-run introduction, the way Help ▸ Show Introduction does. Works in test mode too, even without `--show-introduction`. |
-| `introductionNext` | — | Move on to the next introduction scene; stops on the last one. On the engine scene it commits the chosen engine first, the way the Continue pill does. |
-| `introductionBack` | — | Move back a scene; stops on the first one. |
-| `introductionSkip` | — | Leave the introduction and mark it seen. There is no separate finish command: this is also how the last scene ends. |
-| `introductionChooseEngine` | **id** | Pick one of the engine cards; the id comes from `engineChoices`. Nothing downloads until the introduction moves on. |
+| `introductionNext` | — | Press Begin: the mark becomes the timeline and the voice reads. Does nothing in the second half. |
+| `introductionSkip` | — | Leave the introduction and mark it seen, as Get Started does. |
 
-The five introduction commands and `getState.introduction` all reply `{visible, step, steps, engine, engineChoices}`.
+The three introduction commands and `getState.introduction` all reply `{visible, step, steps}`.
 
 `getState.recording` is the take the window shows, from its count-in until the next take starts, or `null` when there is none:
 `{state, elapsed, startedAt, paused, markers, title, category, source, isStreaming, hasLiveText, livePreview, liveBehind, device, progress, stage, hasPartialText, macAudioStopped, failure, failedWhile}`.
@@ -316,14 +314,9 @@ or failed out of sight, `{title, state, origin, entryID, reason, actions}` with 
 A running take shows in the menu bar (● and its time, with Stop, Pause, Add Marker, Discard… and Show Recording) and, while Parola isn't the active app, in a floating pill; `setSetting showRecordingStatusItem false` and `setSetting showRecordingPill false` turn each one off live, and `getSettings` reads both.
 `getState.destinations` lists the Send To destinations in order (`id`, `kind`, `name`, `isEnabled`, `autoSend`, `categories`); a
 kind this build cannot run comes back with the kind it was stored as and `isEnabled: false`.
-`visible` says whether the introduction is on screen; `step` is the scene showing now and `steps` the order this
-deployment walks, drawn from `hello`, `transcribe`, `features`, `engine`, `ready`. The `engine` step is present
-only when `engineChoices` is non-empty; otherwise it is left out of `steps` and the reply's `engine` field is
-`null`. `engine` is the ringed card: an explicit `introductionChooseEngine`, or the app's current model when
-that is one of `engineChoices` and nothing has been clicked yet — never a fallback to the first choice, since
-Continue only ever commits an explicit pick. `engineChoices` lists the ids the engine scene offers.
+`visible` says whether the introduction is on screen; `step` is the half showing now and `steps` both of them: `hello`, `transcribe`.
 `setSetting introductionComplete false` brings a finished introduction back once `showIntroduction` has run at least once this session (it lifts the test-mode suppression for the rest of the process); before that, the flag changes but nothing appears.
-In test mode the Transcribe scene's demo clip plays at volume 0 whatever the mute chip shows, so sandbox and scenario runs stay silent.
+In test mode the introduction's voice plays at volume 0 whatever its speaker button shows, so sandbox and scenario runs stay silent.
 
 Rows named without the `parola_app_` prefix are raw bridge commands, called through `parola_app_dispatch`.
 
