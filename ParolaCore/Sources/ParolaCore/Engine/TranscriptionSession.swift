@@ -214,6 +214,9 @@ public actor TranscriptionSession {
         try await load(modelName, on: activeTranscriber, isMock: mock != nil)
         try Task.checkCancellation()
 
+        // Converting a video can take longer than loading the model, so the wait is named before it starts.
+        let stageRelay = StageRelay(stageHandler)
+        stageRelay.report(.preparingAudio)
         let prepared = try await source.prepare()
         try Task.checkCancellation()
         var handedOver: URL?
@@ -268,8 +271,9 @@ public actor TranscriptionSession {
         // would otherwise hold the transcribe slot and block every queued run until relaunch.
         var transcript: Transcript
         let windowEnergies = OSAllocatedUnfairLock<[Double]?>(initialState: nil)
+        let reportStage: (@Sendable (TranscribeStage) -> Void)? = stageHandler.map { _ in { @Sendable stage in stageRelay.report(stage) } }
         var handlers = TranscribeHandlers(
-            onPartial: partialHandler, onProgress: progressHandler, onStage: stageHandler,
+            onPartial: partialHandler, onProgress: progressHandler, onStage: reportStage,
             onPreparing: preparingHandler, onWorkProfile: workProfileHandler
         )
         handlers.onWindowEnergies = { energies in windowEnergies.withLock { $0 = energies } }
@@ -341,7 +345,7 @@ public actor TranscriptionSession {
             var labelled = tidied
             if options.diarize {
                 try Task.checkCancellation()
-                stageHandler?(.detectingSpeakers)
+                stageRelay.report(.detectingSpeakers)
                 labelled = try await self.diarizeUnlessStalled(
                     transcript: tidied,
                     audioURL: readURL,
@@ -1085,5 +1089,23 @@ public actor TranscriptionSession {
         }
         source.activate()
         pressureSource = source
+    }
+}
+
+/// The session names the preparing stage before it converts a file, and the engine names it again before it decodes: a stage is passed on once.
+private final class StageRelay: Sendable {
+    private let handler: (@Sendable (TranscribeStage) -> Void)?
+    private let last = OSAllocatedUnfairLock<TranscribeStage?>(initialState: nil)
+
+    init(_ handler: (@Sendable (TranscribeStage) -> Void)?) {
+        self.handler = handler
+    }
+
+    func report(_ stage: TranscribeStage) {
+        let isNew = last.withLock { last in
+            defer { last = stage }
+            return last != stage
+        }
+        if isNew { handler?(stage) }
     }
 }

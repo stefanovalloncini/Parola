@@ -107,6 +107,39 @@ struct TranscribeStageTests {
         #expect(events.value == [.stage(.preparingAudio), .stage(.transcribing)])
     }
 
+    private struct UnreadableSource: AudioSource {
+        func prepare() async throws -> URL { throw CocoaError(.fileReadCorruptFile) }
+        func cancel() async {}
+    }
+
+    @Test("the session names the preparing stage before it opens or converts the file")
+    func preparingComesBeforeTheFile() async throws {
+        let registry = EngineRegistry()
+        let response = MockTranscriberResponse(segments: [], durationSeconds: 1, modelName: "openai_whisper-tiny")
+        await registry.register(
+            engineID: .whisperKit,
+            capabilities: .whisperKitDefaults
+        ) { _ in MockTranscriber.make(response: response, clock: ImmediateClock()) }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-stage-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let store = ModelStore(modelsDirectory: dir)
+        try store.seedInstalledModel("openai_whisper-tiny")
+        let session = TranscriptionSession(modelStore: store, registry: registry)
+
+        let events = LockedEvents()
+        await #expect(throws: CocoaError.self) {
+            try await session.transcribe(
+                source: UnreadableSource(),
+                options: TranscriptionOptions(model: "openai_whisper-tiny"),
+                stageHandler: { stage in events.append(.stage(stage)) }
+            )
+        }
+        await session.unloadModel()
+
+        #expect(events.value == [.stage(.preparingAudio)])
+    }
+
     private final class LockedEvents: @unchecked Sendable {
         private let lock = NSLock()
         private var events: [Event] = []

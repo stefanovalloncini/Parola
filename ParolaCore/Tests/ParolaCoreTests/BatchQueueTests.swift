@@ -239,12 +239,14 @@ struct BatchQueueTests {
             case .completed: ordered.append("completed")
             case .failed: ordered.append("failed")
             case .cancelled: ordered.append("cancelled")
+            case .stage(_, .preparingAudio): ordered.append("preparing")
             case .progress, .stage: ordered.append("progress")
             case .finished: ordered.append("finished")
             }
         }
         #expect(ordered.last == "finished")
-        #expect(ordered.count == jobs.count * 2 + 1)
+        #expect(ordered.count == jobs.count * 3 + 1)
+        #expect(ordered.count { $0 == "preparing" } == jobs.count)
     }
 
     @Test("a job the caller no longer holds when its turn comes is skipped without an event")
