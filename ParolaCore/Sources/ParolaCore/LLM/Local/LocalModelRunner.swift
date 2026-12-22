@@ -112,7 +112,8 @@ public actor LocalModelRunner {
         report(now)
     }
 
-    /// Stops the generation in flight at its next token, and those already queued; the model stays until ``unload()``.
+    /// For a delete: stops the generation in flight at its next token, and those already queued, each ending as a model
+    /// that isn't downloaded. The model stays until ``unload()``.
     public nonisolated func interrupt() {
         shared.withLock { if $0.stop == .none { $0.stop = .interrupted } }
     }
@@ -154,7 +155,7 @@ public actor LocalModelRunner {
             $0.activity.running = true
         }
         defer { change { $0.activity.running = false } }
-        try checkStop()
+        try checkStop(model)
         idle.disarm()
         defer { scheduleIdleUnload() }
         let session = try session(for: model, at: file)
@@ -169,13 +170,20 @@ public actor LocalModelRunner {
         } catch let error as LocalModelError {
             if case .generationFailed = error { dropSession() }
             throw error
+        } catch is CancellationError {
+            try checkStop(model)
+            throw CancellationError()
         }
-        try checkStop()
+        try checkStop(model)
     }
 
-    private func checkStop() throws {
+    private func checkStop(_ model: LocalLanguageModel) throws {
         try Task.checkCancellation()
-        if shared.withLock({ $0.stop != .none }) { throw CancellationError() }
+        switch shared.withLock({ $0.stop }) {
+        case .none: return
+        case .interrupted: throw LocalModelError.notDownloaded(model: model.displayName)
+        case .terminated: throw CancellationError()
+        }
     }
 
     private func session(for model: LocalLanguageModel, at file: URL) throws -> any LocalModelSession {
