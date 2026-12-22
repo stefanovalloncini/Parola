@@ -54,7 +54,7 @@ struct SendToPane: View {
         SettingsForm {
             Section {
                 if model.delivery.destinations.isEmpty {
-                    InlineEmptyText("No destinations yet")
+                    InlineEmptyText("No destinations yet", example: "For example, a folder in Apple Notes or in your Obsidian vault.")
                 } else {
                     RuleListRows(
                         model.delivery.destinations, selection: $selection, leaf: "SendTo.Row", label: \.name,

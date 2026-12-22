@@ -18,7 +18,7 @@ private struct WatchedFoldersPaneBody: View {
         SettingsForm {
             Section {
                 if store.folders.isEmpty {
-                    InlineEmptyText("No watched folders yet")
+                    InlineEmptyText("No watched folders yet", example: "For example, the folder where your voice memos or call recordings are saved.")
                 } else {
                     RuleListRows(
                         store.folders, selection: $selection, leaf: "WatchedFolders.Row", label: \.displayName,

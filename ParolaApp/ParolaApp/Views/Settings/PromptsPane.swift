@@ -16,7 +16,11 @@ struct PromptsPane: View {
         return SettingsForm {
             Section {
                 if custom.isEmpty {
-                    InlineEmptyText(isSearching ? "No prompts match." : "No custom prompts yet")
+                    if isSearching {
+                        InlineEmptyText("No prompts match.")
+                    } else {
+                        InlineEmptyText("No custom prompts yet", example: "For example, “Turn this into a short email to a client.”")
+                    }
                 } else {
                     RuleListRows(
                         custom, selection: $selection, leaf: "Prompts.Row", label: \.name, removeLabel: "Delete Prompt",

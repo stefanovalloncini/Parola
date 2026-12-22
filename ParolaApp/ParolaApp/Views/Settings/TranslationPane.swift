@@ -133,7 +133,7 @@ private struct AutoTranslateRulesSection: View {
         let unruled = languages.filter { language in !rules.contains { $0.source == language.code } }
         return Section {
             if rules.isEmpty {
-                InlineEmptyText("No rules yet")
+                InlineEmptyText("No rules yet", example: "For example, Spanish goes into English and French stays as it is.")
             } else {
                 RuleListRows(
                     rules, selection: $selection, leaf: "Translation.Rule", label: { name(of: $0.source) },

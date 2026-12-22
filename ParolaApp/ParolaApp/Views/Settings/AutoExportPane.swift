@@ -13,7 +13,7 @@ struct AutoExportPane: View {
         return SettingsForm {
             Section {
                 if model.autoExportRules.isEmpty {
-                    InlineEmptyText("No rules yet")
+                    InlineEmptyText("No rules yet", example: "For example, every mp4 you transcribe gets its subtitles as an .srt file next to it.")
                 } else if displayed.isEmpty {
                     InlineEmptyText("No matches")
                 } else {
