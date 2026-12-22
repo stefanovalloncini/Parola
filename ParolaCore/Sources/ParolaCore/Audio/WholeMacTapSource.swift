@@ -189,7 +189,7 @@ actor WholeMacTapSource: LiveAudioSource {
     }
 
     /// A new tap takes over the running one's writer, so the take goes on in the same file. The old one stops once the new one
-    /// is built, and each wait on Core Audio is bounded.
+    /// is built, and each wait on Core Audio is bounded; one that won't stop in time is cut off from the file all the same.
     private func bringBack(_ cause: TrackReconnect.Cause) async -> TrackSignature? {
         await waitForStart()
         guard !cancelled, let old = parts, let writer = handler?.writer else { return nil }
@@ -207,6 +207,7 @@ actor WholeMacTapSource: LiveAudioSource {
             await release(built)
             return nil
         }
+        callbackQueue.async { old.handler.replaced() }
         adopt(built)
         isBroken = false
         startDevice(built)

@@ -832,6 +832,7 @@ final class TapHandler: @unchecked Sendable {
     private let timeline: TapTimeline?
     private let timelineID: Int
     private let hostTimeline: HostTimeline?
+    private var isReplaced = false
 
     var failure: String? { writer.failure }
 
@@ -865,8 +866,14 @@ final class TapHandler: @unchecked Sendable {
         writer.setPaused(paused)
     }
 
+    /// Another tap writes the take's file from here on, so a buffer this one still brings is dropped; runs on the IO queue.
+    func replaced() {
+        isReplaced = true
+    }
+
     /// `hostTime` stamps the buffer's first frame, which only a host timeline reads.
     func process(bufferList: UnsafePointer<AudioBufferList>, at hostTime: UInt64? = nil) {
+        guard !isReplaced else { return }
         pulse?.beat()
         let arrival = timeline?.now()
         guard followFormat(), !writer.isPaused, let copy = ProcessTapSampleCopy.copy(

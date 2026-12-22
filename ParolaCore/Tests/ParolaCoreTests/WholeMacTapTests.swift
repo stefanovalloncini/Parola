@@ -242,6 +242,28 @@ struct WholeMacTapReconnectTests {
         fake.openRelease()
     }
 
+    @Test("a tap that won't stop when it is replaced brings nothing more to the file, and the new one does", .timeLimit(.minutes(1)))
+    @available(macOS 14.2, *)
+    func replacedTapWritesNothing() async throws {
+        let fake = FakeTapDevice(stopBlocks: true)
+        let clock = TestClock()
+        let sound = OSAllocatedUnfairLock(initialState: 0)
+        let tap = fake.source(clock: clock) { samples in
+            let loud = samples.count { $0 != 0 }
+            sound.withLock { $0 += loud }
+        }
+        try await tap.start()
+        fake.moveFormat(to: 44_100)
+        await clock.run(until: "the new tap to be started") { fake.starts == 2 }
+
+        fake.feed(tap: 1, amplitude: 0.3)
+        #expect(sound.withLock { $0 } == 0)
+        fake.feed(tap: 2, amplitude: 0.3)
+        #expect(sound.withLock { $0 } > 0)
+        fake.openStop()
+        await tap.cancel()
+    }
+
     @Test("a tap built while Stop comes is let go and never started", .timeLimit(.minutes(1)))
     @available(macOS 14.2, *)
     func stopDuringARebuild() async throws {
@@ -289,20 +311,24 @@ final class FakeTapDevice: Sendable {
         var playing = false
         var ownProcesses: [AudioObjectID] = [9]
         var onFormatChange: (@Sendable () -> Void)?
+        var taps: [Int: (handler: TapHandler, queue: DispatchQueue)] = [:]
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let startGates: [Int: BlockingGate]
     private let installGates: [Int: BlockingGate]
+    private let stopGate: BlockingGate?
     private let releaseGate: BlockingGate?
     private let installFailsFrom: Int?
     private let startFails: Bool
 
     init(
-        parkedStarts: [Int] = [], parkedInstalls: [Int] = [], installFailsFrom: Int? = nil, startFails: Bool = false, releaseBlocks: Bool = false
+        parkedStarts: [Int] = [], parkedInstalls: [Int] = [], installFailsFrom: Int? = nil, startFails: Bool = false,
+        stopBlocks: Bool = false, releaseBlocks: Bool = false
     ) {
         startGates = Dictionary(uniqueKeysWithValues: parkedStarts.map { ($0, BlockingGate()) })
         installGates = Dictionary(uniqueKeysWithValues: parkedInstalls.map { ($0, BlockingGate()) })
+        stopGate = stopBlocks ? BlockingGate() : nil
         releaseGate = releaseBlocks ? BlockingGate() : nil
         self.installFailsFrom = installFailsFrom
         self.startFails = startFails
@@ -315,6 +341,7 @@ final class FakeTapDevice: Sendable {
 
     func openStart(_ number: Int) { startGates[number]?.open() }
     func openInstall(_ number: Int) { installGates[number]?.open() }
+    func openStop() { stopGate?.open() }
     func openRelease() { releaseGate?.open() }
     func setPlaying(_ playing: Bool) { state.withLock { $0.playing = playing } }
     func setOwnProcesses(_ objects: [AudioObjectID]) { state.withLock { $0.ownProcesses = objects } }
@@ -327,15 +354,25 @@ final class FakeTapDevice: Sendable {
         for _ in 0..<tellings { tell?() }
     }
 
-    func source(clock: any Clock<Duration>) -> WholeMacTapSource {
-        WholeMacTapSource(samples: { _ in }, device: device, watch: TrackReconnect.Watch(clock: clock))
+    /// A tenth of a second from tap `number`, as its IO block hands it over.
+    func feed(tap number: Int, amplitude: Float) {
+        guard let (handler, queue) = state.withLockUnchecked({ $0.taps[number] }) else { return }
+        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: true)!
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4_800)!
+        buffer.frameLength = 4_800
+        for index in 0..<9_600 { buffer.floatChannelData![0][index] = amplitude * sin(Float(index) * 0.05) }
+        queue.sync { handler.process(bufferList: buffer.audioBufferList) }
+    }
+
+    func source(clock: any Clock<Duration>, samples sink: @escaping @Sendable ([Float]) -> Void = { _ in }) -> WholeMacTapSource {
+        WholeMacTapSource(samples: sink, device: device, watch: TrackReconnect.Watch(clock: clock))
     }
 
     var device: WholeMacTapDevice {
         WholeMacTapDevice(
             install: { [self] scope, setup in try install(scope, setup) },
             start: { [self] _ in start() },
-            stop: { _ in },
+            stop: { [self] _ in stopGate?.wait() },
             release: { [self] parts in
                 state.withLock { $0.released.append(parts.aggregateID) }
                 releaseGate?.wait()
@@ -368,6 +405,7 @@ final class FakeTapDevice: Sendable {
             pulse: setup.pulse,
             hostTimeline: setup.timeline
         )
+        state.withLockUnchecked { $0.taps[number] = (handler, setup.queue) }
         let ioProc: AudioDeviceIOProcID = { _, _, _, _, _, _, _ in noErr }
         return ProcessTapAudioSource.TapParts(
             tapID: AudioObjectID(100 + number), description: scope.makeDescription(), aggregateID: AudioObjectID(200 + number),
