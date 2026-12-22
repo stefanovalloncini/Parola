@@ -79,10 +79,10 @@ public struct SnippetExpander: TextPostProcessor {
         }
         guard !fired.isEmpty else { return MarkedSnippets(text: text) }
         let marks = Array((1...).lazy.map { "{{\($0)}}" }.filter { !text.contains($0) }.prefix(fired.count))
-        for (index, mark) in marks.enumerated() {
-            guard let place = Self.place(index) else { continue }
-            words = words.replacingOccurrences(of: String(place), with: mark)
-        }
+        // By scalar: what follows a trigger, such as an emoji's skin tone, can join its place into one character.
+        words = String(String.UnicodeScalarView(words.unicodeScalars.flatMap { scalar in
+            marks.indices.first { Self.place($0) == scalar }.map { Array(marks[$0].unicodeScalars) } ?? [scalar]
+        }))
         let values = await values(of: fired)
         let texts = fired.map { $0.replacing(Self.token) { values[String($0.output)] ?? String($0.output) } }
         return MarkedSnippets(
@@ -95,7 +95,7 @@ public struct SnippetExpander: TextPostProcessor {
 
     private static func place(_ index: Int) -> Unicode.Scalar? { Unicode.Scalar(0xF0000 + index) }
 
-    private static var token: Regex<Substring> { /\{\{[A-Z]+\}\}/ }
+    private static var token: Regex<Substring> { /\{\{[A-Z]+\}\}/.matchingSemantics(.unicodeScalar) }
 
     /// Reads only what the fired snippets use: a clipboard or a selection is not looked at otherwise.
     private func values(of replacements: [String]) async -> [String: String] {
@@ -158,7 +158,7 @@ struct MarkedSnippets: Sendable {
 
     var isEmpty: Bool { texts.isEmpty }
 
-    private static var mark: Regex<Substring> { /\{\{[0-9]+\}\}/ }
+    private static var mark: Regex<Substring> { /\{\{[0-9]+\}\}/.matchingSemantics(.unicodeScalar) }
 
     /// `text` with the snippets in place of their marks, exactly as written.
     func filled(_ text: String) -> String {
@@ -171,7 +171,7 @@ struct MarkedSnippets: Sendable {
 
     /// Whether `reply` holds the marks of `sent`: none lost, repeated, made up or bent out of shape, as in `{1}`.
     static func areKept(from sent: String, in reply: String) -> Bool {
-        let anyShape = /\{+\s*[0-9]+\s*\}+/
+        let anyShape = /\{+\s*[0-9]+\s*\}+/.matchingSemantics(.unicodeScalar)
         return sent.matches(of: anyShape).map(\.output).sorted() == reply.matches(of: anyShape).map(\.output).sorted()
     }
 

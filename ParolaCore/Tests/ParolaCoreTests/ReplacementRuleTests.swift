@@ -137,7 +137,7 @@ struct ReplacementRuleTests {
             Snippet(trigger: "me", replacement: "Stefano"), Snippet(trigger: "stefano", replacement: "S."),
             Snippet(trigger: "off", replacement: "x", enabled: false), Snippet(trigger: " ", replacement: "y"),
         ])
-        #expect(await expander.process("hi me off") == "hi S. off")
+        #expect(await expander.process("hi me off, stefano") == "hi Stefano off, S.")
 
         let rules = [
             FindReplaceRule(find: "(\\w+)@", replace: "$1 at ", regex: true), FindReplaceRule(find: "AT", replace: "@"),
