@@ -1,0 +1,139 @@
+name: nightly
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parola-app:
+    name: ParolaApp (check.sh)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode 27.3
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+
+      - name: Cache DerivedData
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: derived-${{ runner.os }}-xcode27-${{ hashFiles('ParolaApp/project.yml', 'ParolaCore/Package.resolved') }}
+          restore-keys: |
+            derived-${{ runner.os }}-xcode27-
+
+      # GitHub's Macs come with Reduce Motion on, which takes away the animations the suite checks.
+      - name: Turn Reduce Motion off
+        run: |
+          defaults write com.apple.universalaccess reduceMotion -bool false
+          defaults write com.apple.universalaccess reduceTransparency -bool false
+
+      - name: scripts/check.sh, app suite
+        env:
+          XCODEBUILD_FLAGS: CODE_SIGNING_ALLOWED=NO
+          # GitHub's Macs have few cores: with thousands of tests at once, file reads run past their time limits.
+          TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: 4
+        run: scripts/check.sh --only project,app
+
+      - name: Collect the logs
+        if: failure() || cancelled()
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          find "$TMPDIR" -path '*parola-check.*' -name '*.log' -exec cp {} "$RUNNER_TEMP/logs" \;
+
+      - name: Keep the logs
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logs-${{ github.job }}
+          path: ${{ runner.temp }}/logs
+          if-no-files-found: ignore
+          retention-days: 7
+
+  parola-core-ios:
+    name: iPhone build and tests (check.sh)
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode 27.3
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+
+      - name: scripts/check.sh, iPhone build and tests
+        env:
+          XCODEBUILD_FLAGS: CODE_SIGNING_ALLOWED=NO
+          TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: 4
+          IOS_TESTS_TIME_LIMIT: 1800
+        run: scripts/check.sh --only ios
+
+      - name: Collect the logs
+        if: failure() || cancelled()
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          find "$TMPDIR" -path '*parola-check.*' -name '*.log' -exec cp {} "$RUNNER_TEMP/logs" \;
+
+      - name: Keep the logs
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logs-${{ github.job }}
+          path: ${{ runner.temp }}/logs
+          if-no-files-found: ignore
+          retention-days: 7
+
+  smoke:
+    name: smoke.sh (CLI end-to-end)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode 27.3
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app
+
+      - name: Cache SwiftPM build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ParolaCore/.build
+            ~/Library/Caches/org.swift.swiftpm
+          key: spm-${{ runner.os }}-xcode27-${{ hashFiles('ParolaCore/Package.resolved', 'ParolaCore/Package.swift') }}
+          restore-keys: |
+            spm-${{ runner.os }}-xcode27-
+
+      - name: Cache whisper-tiny model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Application Support/Parola/Models/models/argmaxinc/whisperkit-coreml/openai_whisper-tiny
+          key: whisper-tiny-${{ runner.os }}-v1
+
+      - name: Run smoke test
+        run: bash scripts/smoke.sh

@@ -1,6 +1,11 @@
 name: test
 
 on:
+  push:
+    branches: [main]
+    paths-ignore: &no-swift ['site/**', 'docs/**', 'packaging/**', '**/*.md', LICENSE]
+  pull_request:
+    paths-ignore: *no-swift
   workflow_dispatch:
 
 permissions:
@@ -14,12 +19,12 @@ jobs:
   parola-core:
     name: ParolaCore and bench (check.sh)
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Select Xcode 27.2
-        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - name: Select Xcode 27.3
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app
 
       - name: Show toolchain
         run: |
@@ -38,90 +43,22 @@ jobs:
             spm-${{ runner.os }}-xcode27-
 
       - name: scripts/check.sh, core and bench
+        env:
+          # GitHub's Macs have few cores: with thousands of tests at once, file reads run past their time limits.
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: 4
         run: scripts/check.sh --only selftest,core,bench
 
-  parola-app:
-    name: ParolaApp (check.sh)
-    runs-on: xcode-27
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Select Xcode 27.2
-        run: sudo xcode-select -s /Applications/Xcode_27.2.app
-
-      - name: Show toolchain
+      - name: Collect the logs
+        if: failure() || cancelled()
         run: |
-          sw_vers
-          xcodebuild -version
-          swift --version
+          mkdir -p "$RUNNER_TEMP/logs"
+          find "$TMPDIR" -path '*parola-check.*' -name '*.log' -exec cp {} "$RUNNER_TEMP/logs" \;
 
-      - name: Install XcodeGen
-        run: command -v xcodegen || brew install xcodegen
-
-      - name: Cache DerivedData
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Keep the logs
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ~/Library/Developer/Xcode/DerivedData
-          key: derived-${{ runner.os }}-xcode27-${{ hashFiles('ParolaApp/project.yml', 'ParolaCore/Package.resolved') }}
-          restore-keys: |
-            derived-${{ runner.os }}-xcode27-
-
-      - name: scripts/check.sh, app suite
-        env:
-          XCODEBUILD_FLAGS: CODE_SIGNING_ALLOWED=NO
-        run: scripts/check.sh --only project,app
-
-  parola-core-ios:
-    name: iOS builds (check.sh)
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Select Xcode 27.2
-        run: sudo xcode-select -s /Applications/Xcode_27.2.app
-
-      - name: Show toolchain
-        run: |
-          sw_vers
-          xcodebuild -version
-          swift --version
-
-      - name: Install XcodeGen
-        run: command -v xcodegen || brew install xcodegen
-
-      - name: scripts/check.sh, iOS builds
-        env:
-          XCODEBUILD_FLAGS: CODE_SIGNING_ALLOWED=NO
-        run: scripts/check.sh --only ios
-
-  smoke:
-    name: smoke.sh (CLI end-to-end)
-    needs: parola-core
-    runs-on: xcode-27
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Select Xcode 27.2
-        run: sudo xcode-select -s /Applications/Xcode_27.2.app
-
-      - name: Cache SwiftPM build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ParolaCore/.build
-            ~/Library/Caches/org.swift.swiftpm
-          key: spm-${{ runner.os }}-xcode27-${{ hashFiles('ParolaCore/Package.resolved', 'ParolaCore/Package.swift') }}
-          restore-keys: |
-            spm-${{ runner.os }}-xcode27-
-
-      - name: Cache whisper-tiny model
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/Library/Application Support/Parola/Models/models/argmaxinc/whisperkit-coreml/openai_whisper-tiny
-          key: whisper-tiny-${{ runner.os }}-v1
-
-      - name: Run smoke test
-        run: bash scripts/smoke.sh
+          name: logs-${{ github.job }}
+          path: ${{ runner.temp }}/logs
+          if-no-files-found: ignore
+          retention-days: 7
