@@ -7,8 +7,10 @@ import ParolaTestSupport
 @MainActor
 @Suite("Take write failure")
 struct TakeWriteFailureTests {
-    @Test("a take whose file stops taking writes stops at once, says why, and keeps what was written")
-    func writeFailureStopsTheTake() async throws {
+    @Test("a take whose file stops taking writes stops at once, says why, and keeps what was written", arguments: [
+        FixedFailureText.recordingNotWritten, FixedFailureText.recordingDiskFull,
+    ])
+    func writeFailureStopsTheTake(reason: String) async throws {
         let model = makeRecordingModel("write-failure")
         model.settings.useStreaming = false
         try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
@@ -19,14 +21,10 @@ struct TakeWriteFailureTests {
         let recording = await waitUntil { model.recording?.state == .recording && model.liveSource != nil }
         #expect(recording)
 
-        await capture.failWrites(FixedFailureText.recordingDiskFull)
-        await settle()
-        #expect(model.takeIsRunning, "a full disk is the free-space watch's to stop")
-
-        await capture.failWrites(FixedFailureText.recordingNotWritten)
+        await capture.failWrites(reason)
         let stopped = await waitUntil(timeoutMs: 5_000) { !model.takeIsRunning }
         #expect(stopped)
-        #expect(model.takeStopReason == AppModel.writeFailedTakeMessage())
+        #expect(model.takeStopReason == AppModel.writeFailedTakeMessage(for: reason))
         let entry = await landedEntry(model)
         #expect(entry != nil, "what was written lands in the library")
     }
@@ -58,28 +56,11 @@ extension TranscriberMockSuites {
 
                 let stopped = await waitUntil(timeoutMs: 10_000) { !model.takeIsRunning }
                 #expect(stopped)
-                #expect(model.takeStopReason == AppModel.writeFailedTakeMessage())
+                #expect(model.takeStopReason == AppModel.writeFailedTakeMessage(for: FixedFailureText.recordingNotWritten))
                 let entry = try #require(await landedEntry(model))
                 let stored = try await model.library.load(entry.id).document
                 #expect(stored.transcript.text == "said before the disk went away")
-                #expect(model.exportNotice?.message == AppModel.writeFailedTakeMessage(), "the landing keeps the notice that says why it stopped")
-            }
-        }
-
-        @Test("a full disk is left to the free-space watch: the live take records on", .timeLimit(.minutes(1)))
-        func fullDiskLeavesTheLiveTakeRunning() async throws {
-            let audio = try makeTakeWAV("live-disk-full", seconds: 1)
-            defer { try? FileManager.default.removeItem(at: audio) }
-            try await withMocksCleared(.streaming) {
-                let model = makeRecordingModel("live-disk-full")
-                await startLiveTake(model, writeFailure: FixedFailureText.recordingDiskFull, audio: audio)
-                let recording = await waitUntil { model.recording?.state == .recording }
-                #expect(recording)
-
-                try await Task.sleep(for: .milliseconds(600))
-                #expect(model.takeIsRunning)
-                model.stopRecordingAndTranscribe()
-                _ = await landedEntry(model)
+                #expect(model.exportNotice?.message == AppModel.writeFailedTakeMessage(for: FixedFailureText.recordingNotWritten), "the landing keeps the notice that says why it stopped")
             }
         }
     }

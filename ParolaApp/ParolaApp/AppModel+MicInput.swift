@@ -42,16 +42,18 @@ extension AppModel {
         }
     }
 
-    /// The take stops at once and keeps what landed; a full disk is left to the free-space watch.
+    /// The take stops at once and keeps what landed. The free-space watch can miss a full disk: it counts what macOS could free.
     func takeWriteFailed(take takeID: Int, reason: String) {
-        guard reason != FixedFailureText.recordingDiskFull,
-              activeTake?.id == takeID, let session = recording, session.takeID == takeID, session.isRunning else { return }
+        guard activeTake?.id == takeID, let session = recording, session.takeID == takeID, session.isRunning else { return }
         ParolaLog.error(.audioRecording, "a take's file stopped taking writes; stopping the take")
-        stopTakeOnItsOwn(takeID, saying: Self.writeFailedTakeMessage())
+        stopTakeOnItsOwn(takeID, saying: Self.writeFailedTakeMessage(for: reason))
     }
 
-    nonisolated static func writeFailedTakeMessage(bundle: Bundle = .main) -> String {
-        String(localized: "Parola couldn't keep writing the recording to disk, so it stopped it.", bundle: bundle)
+    nonisolated static func writeFailedTakeMessage(for reason: String, bundle: Bundle = .main) -> String {
+        if reason == FixedFailureText.recordingDiskFull {
+            return String(localized: "The disk is full, so Parola stopped the recording. What was saved is kept.", bundle: bundle)
+        }
+        return String(localized: "Parola couldn't keep writing the recording to disk, so it stopped it.", bundle: bundle)
     }
 
     nonisolated static func micInputMessage(for change: MicInputChange, bundle: Bundle = .main) -> String {

@@ -40,7 +40,11 @@ public enum ModelDownloadFailure {
     private static func isDiskFullCode(_ error: NSError) -> Bool {
         (error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError)
             || (error.domain == NSPOSIXErrorDomain && error.code == Int(ENOSPC))
+            || (error.domain == "com.apple.coreaudio.avfaudio" && error.code == avAudioFileDiskFull)
     }
+
+    /// What `AVAudioFile` answers to a write on a full disk, in every format, with no underlying error.
+    private static let avAudioFileDiskFull = -40
 
     /// The error, the errors it wraps as `NSUnderlyingErrorKey`, and those a Swift enum carries as associated values, as a
     /// downloader's `networkError(URLError)` does.

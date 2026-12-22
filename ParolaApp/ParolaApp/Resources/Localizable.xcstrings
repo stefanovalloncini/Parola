@@ -108293,6 +108293,35 @@
           }
         }
       }
+    },
+    "The disk is full, so Parola stopped the recording. What was saved is kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Festplatte ist voll, daher hat Parola die Aufnahme gestoppt. Der gesicherte Teil bleibt erhalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El disco está lleno, así que Parola ha detenido la grabación. Se conserva lo que se guardó."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le disque est plein ; Parola a donc arrêté l'enregistrement. La partie déjà enregistrée est conservée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il disco è pieno, quindi Parola ha fermato la registrazione. La parte già salvata resta."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

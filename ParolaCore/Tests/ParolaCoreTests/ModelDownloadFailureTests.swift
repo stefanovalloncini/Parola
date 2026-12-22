@@ -53,9 +53,11 @@ struct ModelDownloadFailureTests {
         #expect(SystemAudioSource.startFailureReason(for: failed, screenRecordingGranted: false) == FixedFailureText.systemAudioNotAllowed)
     }
 
-    @Test("a capture write that fails on a full disk says so, with no error text")
-    func writerNamesAFullDisk() {
-        let writer = CaptureFileWriter { _ in throw CocoaError(.fileWriteOutOfSpace) }
+    @Test("a capture write that fails on a full disk says so, with no error text", arguments: [
+        CocoaError(.fileWriteOutOfSpace) as NSError, NSError(domain: "com.apple.coreaudio.avfaudio", code: -40),
+    ])
+    func writerNamesAFullDisk(error: NSError) {
+        let writer = CaptureFileWriter { _ in throw error }
         let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
         let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8)!
         buffer.frameLength = 8
