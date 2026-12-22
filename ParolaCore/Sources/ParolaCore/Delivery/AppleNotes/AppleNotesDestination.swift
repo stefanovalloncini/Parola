@@ -5,6 +5,9 @@ public struct AppleNotesNote: Sendable, Equatable {
     public var folder: String
     public var html: String
 
+    /// The error number the script ends with when Notes didn't answer the request for the note itself; a timeout before that made no note.
+    public static let unansweredErrorNumber = 9000
+
     /// The AppleScript that adds the note, making the folder first when it is missing.
     public var script: String {
         let folder = Self.literal(folder)
@@ -12,7 +15,11 @@ public struct AppleNotesNote: Sendable, Equatable {
         tell application "Notes"
         \tset folderName to \(folder)
         \tif not (exists folder folderName) then make new folder with properties {name:folderName}
-        \tmake new note at folder folderName with properties {body:\(Self.literal(html))}
+        \ttry
+        \t\tmake new note at folder folderName with properties {body:\(Self.literal(html))}
+        \ton error number -1712
+        \t\terror "Notes didn't answer" number \(Self.unansweredErrorNumber)
+        \tend try
         end tell
         """
     }

@@ -35,9 +35,12 @@ struct SystemLocalApps: LocalAppLauncher {
                 }
                 let code = (info["NSAppleScriptErrorNumber"] as? Int) ?? 0
                 let reason = (info["NSAppleScriptErrorMessage"] as? String) ?? ""
-                continuation.resume(returning: code == Self.permissionDeniedCode
-                    ? .permissionDenied(app: app)
-                    : .failed(app: app, reason: reason))
+                let failure: LocalAppFailure = switch code {
+                case Self.permissionDeniedCode: .permissionDenied(app: app)
+                case AppleNotesNote.unansweredErrorNumber: .unanswered(app: app)
+                default: .failed(app: app, reason: reason)
+                }
+                continuation.resume(returning: failure)
             }
         }
         if let failure { throw failure }

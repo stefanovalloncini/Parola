@@ -247,6 +247,8 @@ public enum DeliveryError: Error, LocalizedError, Equatable {
             return "Parola isn't allowed to control \(app). Allow it in System Settings, under Privacy & Security, then Automation."
         case .localApp(.failed(let app, let reason)):
             return "\(app) didn't take the note. \(reason)"
+        case .localApp(.unanswered(let app)):
+            return "\(app) took too long to answer. The note may already be there, so Parola won't send it again on its own."
         case .partialDelivery(let name, let sent, let total, let underlying, _):
             return "\(name) got \(sent) of \(total) blocks before it failed, and the page stays there. \(underlying.localizedDescription)"
         }

@@ -327,6 +327,8 @@ enum FailureText {
             return reason.isEmpty
                 ? String(localized: "\(app) didn't take the note.", bundle: bundle)
                 : String(localized: "\(app) didn't take the note. \(reason)", bundle: bundle)
+        case .localApp(.unanswered(let app)):
+            return String(localized: "\(app) took too long to answer. The note may already be there, so Parola won't send it again on its own.", bundle: bundle)
         case .partialDelivery(let name, let sent, let total, let underlying, _):
             return String(localized: "\(name) got \(sent) of \(total) blocks before it failed, and the page stays there. \(delivery(underlying, bundle: bundle))", bundle: bundle)
         }

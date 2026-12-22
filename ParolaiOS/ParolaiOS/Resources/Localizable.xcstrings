@@ -88,6 +88,35 @@
         }
       }
     },
+    "%@ took too long to answer. The note may already be there, so Parola won't send it again on its own.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat zu lange nicht geantwortet. Die Notiz ist vielleicht schon da, deshalb sendet Parola sie nicht von selbst noch einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha tardado demasiado en responder. Puede que la nota ya esté ahí, así que Parola no volverá a enviarla por su cuenta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a mis trop de temps à répondre. La note y est peut-être déjà ; Parola ne la renverra donc pas de lui-même."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha impiegato troppo tempo a rispondere. La nota potrebbe esserci già, quindi Parola non la invierà di nuovo da sola."
+          }
+        }
+      }
+    },
     "%@ didn't take the note. %@": {
       "extractionState": "manual",
       "localizations": {

@@ -5,6 +5,8 @@ public enum LocalAppFailure: Error, Sendable, Equatable {
     case notInstalled(app: String)
     case permissionDenied(app: String)
     case failed(app: String, reason: String)
+    /// The app was asked for the note and didn't answer in time, so it may still make it and a retry could make a second.
+    case unanswered(app: String)
 }
 
 /// How a destination reaches an app on this Mac. The app supplies the real one; ParolaCore only builds what is handed over.
