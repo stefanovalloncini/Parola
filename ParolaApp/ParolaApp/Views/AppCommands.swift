@@ -184,6 +184,7 @@ struct RecordingMenuState: Equatable {
     var canDiscard: Bool
     var resumes: Bool
     var canShow: Bool
+    var canCopyNotice: Bool
     var stopOwnsCommandReturn: Bool
 
     init(take: RecordingSession?, showsRecording: Bool, composerFocused: Bool) {
@@ -193,6 +194,7 @@ struct RecordingMenuState: Equatable {
         canDiscard = TakeRemote.canDiscard(take)
         resumes = take?.isPaused ?? false
         canShow = showsRecording
+        canCopyNotice = TakeRemote.offersNotice(take)
         stopOwnsCommandReturn = CommandReturn.stops(takeCanStop: canEnd, composerFocused: composerFocused)
     }
 }
@@ -250,6 +252,9 @@ struct RecordingCommands: View {
         }
         .disabled(model.recording?.takesNotes != true)
         .axLeaf("Menu.Recording.Notes")
+        Button("Copy Notice for Participants") { TakeRemote.copyParticipantNotice() }
+            .disabled(!menu.canCopyNotice)
+            .axLeaf("Menu.Recording.CopyNotice")
         if model.settings.showRecordingPill, model.recordingPillHiddenForTake {
             Button("Show Recording Pill") { model.showRecordingPillAgain() }
                 .axLeaf("Menu.Recording.ShowPill")
