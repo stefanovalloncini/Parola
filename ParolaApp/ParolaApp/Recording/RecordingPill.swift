@@ -281,7 +281,7 @@ struct RecordingPillFace: View {
                 .accessibilityLabel(Text("Keep Recording"))
                 .axLeaf("Button.KeepRecording")
             Button { TakeRemote.finish(model) } label: { DS.Floating.takeStop }
-                .buttonStyle(.plain)
+                .buttonStyle(WashOverButtonStyle(tinted: true))
                 .help("Finish recording")
                 .accessibilityLabel(Text("Finish Recording"))
                 .axLeaf("Button.Finish")
@@ -373,7 +373,7 @@ struct RecordingPillFace: View {
                 .overlay { Circle().strokeBorder(DS.Color.separator, lineWidth: 0.5) }
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WashOverButtonStyle(tinted: false))
         .help("Hide the pill for this recording")
         .accessibilityLabel("Hide Recording Pill")
         .axLeaf("Button.HidePill")
@@ -473,7 +473,7 @@ struct RecordingPillFace: View {
                 DS.Floating.takeStop
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WashOverButtonStyle(tinted: !cancels))
         .disabled(take.state == .finishing)
         .opacity(take.state == .finishing ? DS.Opacity.disabled : 1)
         .help(cancels ? "Cancel the recording before it starts." : "Stop recording and transcribe.")
@@ -537,7 +537,7 @@ private struct PillClock: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.quiet)
         .help(warning.map { Text(verbatim: $0.message) } ?? Text("Show Recording"))
         .accessibilityLabel(Text(verbatim: TakeRemote.spokenStatus(for: take, at: now)))
         .accessibilityValue(Text(verbatim: warning?.message ?? ""))

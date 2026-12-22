@@ -14,7 +14,7 @@ struct LiveCaptionsControls: View {
             menu("textformat.size", id: "Menu.Size") { CaptionAppearanceItems() }
             menu("ellipsis", id: "Menu.More") { moreItems }
             Button(action: stop) { glyph("xmark") }
-                .buttonStyle(.plain)
+                .buttonStyle(WashOverButtonStyle(tinted: true))
                 .help("Stop Live Captions")
                 .accessibilityLabel("Stop Live Captions")
                 .axLeaf("Button.Stop")
@@ -37,7 +37,7 @@ struct LiveCaptionsControls: View {
             chip(symbol: sourceSymbol, title: sourceName)
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(WashOverButtonStyle(tinted: true))
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Listen To")
@@ -63,7 +63,7 @@ struct LiveCaptionsControls: View {
             chip(symbol: "globe", title: languageName)
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(WashOverButtonStyle(tinted: true))
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Spoken Language")
@@ -86,7 +86,7 @@ struct LiveCaptionsControls: View {
                 .background(Capsule().fill(translating ? DS.Color.accentFill : Color.white.opacity(0.16)))
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(WashOverButtonStyle(tinted: true))
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Translate To")
@@ -103,7 +103,7 @@ struct LiveCaptionsControls: View {
     private func menu<Items: View>(_ symbol: String, id: String, @ViewBuilder items: () -> Items) -> some View {
         Menu(content: items) { glyph(symbol) }
             .menuStyle(.button)
-            .buttonStyle(.plain)
+            .buttonStyle(WashOverButtonStyle(tinted: true))
             .menuIndicator(.hidden)
             .fixedSize()
             .axLeaf(id)

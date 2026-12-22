@@ -21,7 +21,7 @@ struct CatchMeUpCard: View {
                         } label: {
                             Image(systemName: "doc.on.doc")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.quiet)
                         .help("Copy")
                         .accessibilityLabel("Copy")
                         .axLeaf("Button.CopyCatchUp")
@@ -29,7 +29,7 @@ struct CatchMeUpCard: View {
                     Button { model.dismissCatchUp() } label: {
                         Image(systemName: "xmark")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.quiet)
                     .help("Close")
                     .accessibilityLabel("Close")
                     .axLeaf("Button.CloseCatchUp")
@@ -88,7 +88,7 @@ struct CatchMeUpButton: View {
             Image(systemName: "sparkles")
                 .foregroundStyle(DS.Color.secondaryText)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle(reach: CGSize(width: 3, height: 3)))
         .disabled(!model.canCatchUp || model.catchUp == .working)
         .help("Catch Me Up: a few points on what has been said so far")
         .accessibilityLabel("Catch Me Up")

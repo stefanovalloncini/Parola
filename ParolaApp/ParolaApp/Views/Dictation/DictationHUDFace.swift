@@ -174,7 +174,7 @@ struct DictationHUDFace: View {
             .background(Capsule().fill(DS.Palette.pillFill))
         if let onShowMenu {
             Button(action: onShowMenu) { pill }
-                .buttonStyle(.plain)
+                .buttonStyle(WashOverButtonStyle(tinted: false))
                 .accessibilityHint(Text("Opens the dictation menu"))
                 .axLeaf("HUD.Button.Style")
         } else {
@@ -274,37 +274,37 @@ struct DictationHUDFace: View {
             Spacer(minLength: 0)
             if case .learned = phase, let onUndo {
                 Button("Undo", action: onUndo)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.quiet)
                     .font(DS.Font.caption.weight(.semibold))
                     .foregroundStyle(DS.Color.accentInk)
                     .axLeaf("HUD.Button.UndoLearned")
             } else if let onCopyOriginal {
                 Button("Copy Original", action: onCopyOriginal)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.quiet)
                     .font(DS.Font.caption.weight(.semibold))
                     .foregroundStyle(DS.Color.accentInk)
                     .axLeaf("HUD.Button.CopyOriginal")
             } else if let onDownloadAgain {
                 Button("Download Again", action: onDownloadAgain)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.quiet)
                     .font(DS.Font.caption.weight(.semibold))
                     .foregroundStyle(DS.Color.accentInk)
                     .axLeaf("HUD.Button.DownloadAgain")
             } else if let onTryAgain {
                 Button("Try Again", action: onTryAgain)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.quiet)
                     .font(DS.Font.caption.weight(.semibold))
                     .foregroundStyle(DS.Color.accentInk)
                     .axLeaf("HUD.Button.TryAgain")
             } else if let onShowHistory {
                 Button("Show in History", action: onShowHistory)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.quiet)
                     .font(DS.Font.caption.weight(.semibold))
                     .foregroundStyle(DS.Color.accentInk)
                     .axLeaf("HUD.Button.ShowInHistory")
             } else if let onCopy {
                 Button("Copy", action: onCopy)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.quiet)
                     .font(DS.Font.caption.weight(.semibold))
                     .foregroundStyle(DS.Color.accentInk)
                     .axLeaf("HUD.Button.Copy")

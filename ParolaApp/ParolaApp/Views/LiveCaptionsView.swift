@@ -210,5 +210,6 @@ struct CaptionCapsuleStyle: ButtonStyle {
             .frame(height: 28)
             .background(Capsule().fill(prominent ? DS.Color.accentFill : Color.white.opacity(0.16)))
             .opacity(configuration.isPressed ? 0.85 : 1)
+            .modifier(HoverWash(tinted: true))
     }
 }

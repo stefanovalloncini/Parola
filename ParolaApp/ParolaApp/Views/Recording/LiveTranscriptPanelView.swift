@@ -96,7 +96,7 @@ struct LiveTranscriptPanelView: View {
                 .padding(.horizontal, DS.Spacing.regular)
                 .frame(height: 28)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WashOverButtonStyle(tinted: false))
         .glassEffect(.regular, in: Capsule())
         .padding(.bottom, 12 + (model.recording.map { Self.footerNote(for: $0, micMuted: model.takeMicMuted) != nil } == true ? 28 : 0))
         .axLeaf("Button.BackToLive")
@@ -222,7 +222,7 @@ private struct LiveTranscriptHeader: View {
             } label: {
                 Image(systemName: "doc.on.doc")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(QuietButtonStyle(reach: CGSize(width: 3, height: 3)))
             .help("Copy All")
             .accessibilityLabel("Copy All")
             .axLeaf("Button.CopyAll")
@@ -230,7 +230,7 @@ private struct LiveTranscriptHeader: View {
                 Image(systemName: model.liveTranscriptPinned ? "pin.fill" : "pin")
                     .foregroundStyle(model.liveTranscriptPinned ? DS.Color.accentInk : DS.Color.secondaryText)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(QuietButtonStyle(reach: CGSize(width: 3, height: 3)))
             .help("Keep on Top")
             .accessibilityLabel("Keep on Top")
             .accessibilityValue(model.liveTranscriptPinned ? "On" : "Off")
@@ -239,12 +239,12 @@ private struct LiveTranscriptHeader: View {
                 Image(systemName: "arrow.down.right.and.arrow.up.left")
                     .foregroundStyle(DS.Color.secondaryText)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(QuietButtonStyle(reach: CGSize(width: 3, height: 3)))
             .help("Hide Live Transcript")
             .accessibilityLabel("Hide Live Transcript")
             .axLeaf("Button.HideLiveTranscript")
             Button { TakeRemote.stopOrCancel(model, cancels: take.isArming) } label: { DS.Floating.takeStop }
-                .buttonStyle(.plain)
+                .buttonStyle(WashOverButtonStyle(tinted: true))
                 .disabled(take.state == .finishing)
                 .help(take.isArming ? "Cancel the recording before it starts." : "Stop recording and transcribe.")
                 .accessibilityLabel(Text(verbatim: TakeRemote.endTitle(for: take)))
@@ -289,7 +289,7 @@ struct LiveTurnRow: View, Equatable {
                         LiveNameEditor(model: model, speaker: speaker)
                     } else if canName {
                         Button { model.beginLiveNaming(speaker, row: paragraph.id) } label: { name(speaker) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(QuietButtonStyle(reach: CGSize(width: 4, height: 1)))
                             .help("Name Speaker")
                             .axLeaf("Button.NameSpeaker")
                     } else {
@@ -332,6 +332,7 @@ private struct LiveNameEditor: View {
     let model: AppModel
     let speaker: String
     @FocusState private var focused: Bool
+    @State private var hovered: Int?
 
     var body: some View {
         let highlighted = model.liveNaming?.highlighted
@@ -384,9 +385,12 @@ private struct LiveNameEditor: View {
                 }
                 .buttonStyle(.plain)
                 .rowChrome(
-                    selected: highlighted == index, hovered: false, radius: DS.Radius.small,
+                    selected: highlighted == index, hovered: hovered == index, radius: DS.Radius.small,
                     selection: .prominent(fill: DS.Color.accentFill, foreground: DS.Color.onAccent)
                 )
+                .onHover { inside in
+                    if inside { hovered = index } else if hovered == index { hovered = nil }
+                }
                 .accessibilityAddTraits(highlighted == index ? .isSelected : [])
                 .axLeaf("Button.SpeakerName.Person.\(choice.name)")
             }
