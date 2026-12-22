@@ -203,6 +203,9 @@ The changes you are most likely to notice:
 - Rename Speakers, Transcribe Again and the other sheets and questions about a transcript no longer act on another one opened meanwhile, and a line or a title you were still editing is saved to its own transcript.
 - When an online transcription service answers with a redirect to another host or to plain http, Parola no longer sends the audio on there. The file fails with a message naming both addresses.
 - An AI service that answers a request with a redirect to another host no longer gets your transcript sent on there.
+- A reply that an AI model cuts off for length, or that its service stops partway, is no longer used as if it were whole. Dictation keeps your words as spoken, and prompts, summaries, chapters and translations say what happened. A chat keeps the part that came before a cut and says so.
+- Long summaries and prompts on a slow model no longer fail while the model is still working.
+- Audio that an online transcription service is slow to answer for is no longer sent a second time, which could be charged twice. The file fails with a message instead.
 - A watched folder's export to the Auto-Export folder, made without a library entry, no longer marks the file with the audio file's full path, which sync could carry to iCloud. A file exported before this gets one numbered copy the next time that audio file is exported.
 - Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
 - A recording that fills the disk stops at once and says the disk is full. What was saved until then is kept.
