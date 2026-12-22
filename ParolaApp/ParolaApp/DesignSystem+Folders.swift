@@ -1,8 +1,8 @@
 import SwiftUI
 import ParolaCore
 
-/// The colours a folder can take. The raw value is what `LibraryFolder.color` stores, so a case is never renamed.
-enum FolderTint: String, CaseIterable, Identifiable {
+/// The colours a folder or a label can take. The raw value is what the library's lists store, so a case is never renamed.
+enum LibraryTint: String, CaseIterable, Identifiable {
     case blue
     case teal
     case green
@@ -17,11 +17,12 @@ enum FolderTint: String, CaseIterable, Identifiable {
 
     /// An unknown name, from a newer build or a hand edit, draws as no colour.
     init?(stored: String?) {
-        guard let stored, let tint = FolderTint(rawValue: stored) else { return nil }
+        guard let stored, let tint = LibraryTint(rawValue: stored) else { return nil }
         self = tint
     }
 
     var color: Color { theme.color }
+    var nsColor: NSColor { theme.nsColor }
 
     private var theme: ThemeColor {
         switch self {
@@ -108,7 +109,7 @@ enum FolderSymbol {
 }
 
 extension LibraryFolder {
-    var tint: FolderTint? { FolderTint(stored: color) }
+    var tint: LibraryTint? { LibraryTint(stored: color) }
     var symbolName: String { FolderSymbol.resolved(symbol) }
 
     var badge: LibraryFolderBadge {
@@ -117,14 +118,14 @@ extension LibraryFolder {
 }
 
 extension LibraryFolderBadge {
-    var tint: FolderTint? { FolderTint(stored: color) }
+    var tint: LibraryTint? { LibraryTint(stored: color) }
     var symbolName: String { FolderSymbol.resolved(symbol) }
 }
 
 /// A folder's symbol in its colour; with no colour it takes the ink around it.
 struct FolderGlyph: View {
     let symbol: String
-    let tint: FolderTint?
+    let tint: LibraryTint?
     var size: CGFloat = 13
     var onAccent = false
 
@@ -139,7 +140,7 @@ struct FolderGlyph: View {
 /// The rounded square a folder card leads with: the colour as a wash, the symbol on it.
 struct FolderTile: View {
     let symbol: String
-    let tint: FolderTint?
+    let tint: LibraryTint?
     var side: CGFloat = 32
 
     var body: some View {

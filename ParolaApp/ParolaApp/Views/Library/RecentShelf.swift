@@ -135,14 +135,17 @@ struct RecentTile: View {
             HStack(alignment: .top) {
                 EntryTile(kind: row.sourceKind, sourceAppBundleID: row.entry.sourceAppBundleID, side: 36, onAccent: onAccent)
                 Spacer(minLength: DS.Spacing.small)
-                if let duration = row.duration {
-                    Text(verbatim: duration)
-                        .font(DS.Font.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(secondaryInk)
-                        .padding(.horizontal, DS.Spacing.snug)
-                        .padding(.vertical, DS.Spacing.hair)
-                        .background(Capsule().fill(onAccent ? DS.Color.onAccentWash : DS.Palette.subtleFill))
+                HStack(spacing: DS.Spacing.snug) {
+                    LabelDots(names: row.labels, onAccent: onAccent)
+                    if let duration = row.duration {
+                        Text(verbatim: duration)
+                            .font(DS.Font.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(secondaryInk)
+                            .padding(.horizontal, DS.Spacing.snug)
+                            .padding(.vertical, DS.Spacing.hair)
+                            .background(Capsule().fill(onAccent ? DS.Color.onAccentWash : DS.Palette.subtleFill))
+                    }
                 }
             }
             ViewThatFits(in: .horizontal) {

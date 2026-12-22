@@ -359,6 +359,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dockBadge.appBecameActive()
         model?.refreshLibraryIfChangedElsewhere()
         model?.reloadFoldersIfChangedElsewhere()
+        model?.labels.reloadIfChangedElsewhere()
     }
 
     func application(_ application: NSApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {

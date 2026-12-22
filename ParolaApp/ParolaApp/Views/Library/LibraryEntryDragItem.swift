@@ -21,6 +21,18 @@ enum RowDrag {
             return nil
         }
     }
+
+    /// Only the small data type the row put on its drag; the file representation that copies the bundle is never asked for.
+    @MainActor static func strings(from providers: [NSItemProvider], type: UTType) async -> [String] {
+        var found: [String] = []
+        for provider in providers {
+            let data: Data? = await withCheckedContinuation { continuation in
+                provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in continuation.resume(returning: data) }
+            }
+            if let data, let text = String(data: data, encoding: .utf8), !text.isEmpty { found.append(text) }
+        }
+        return found
+    }
 }
 
 /// A library row dragged out of the window: a copy of its document under its title, or its text for a text target.

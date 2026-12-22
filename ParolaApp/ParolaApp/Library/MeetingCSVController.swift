@@ -99,6 +99,7 @@ final class MeetingCSVController {
         let meetingsShown = model.features.isEnabled(.meetings)
         let folderID = model.libraryFolders.resolved(preview.folderID)
         let library = model.library
+        model.labels.colorNewLabels(records.flatMap(\.labels))
         return Task { [weak self] in
             var known = await library.knownRows()
             var outcome = Outcome(skipped: preview.reading.skippedCount)

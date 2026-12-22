@@ -7,6 +7,8 @@ enum SidebarItem: Hashable {
     case category(EntryCategory)
     case person(UUID)
     case folder(UUID)
+    /// A label by its normalized name.
+    case label(String)
     case activity
     case statistics
     case recentlyDeleted
@@ -21,14 +23,17 @@ enum SidebarSelection {
         var libraryFilter: EntryCategory?
         var folderFilter: UUID?
         var personFilter: UUID?
+        var labelKey: String? = nil
     }
 
     static func current(
-        _ page: Page, sidebarPeople: [UUID], folders: LibraryFolderTree = .empty, showsActivity: Bool, showsRecording: Bool
+        _ page: Page, sidebarPeople: [UUID], folders: LibraryFolderTree = .empty, labels: [String] = [],
+        showsActivity: Bool, showsRecording: Bool
     ) -> SidebarItem? {
         switch destination(of: page) {
         case .person(let id)? where !sidebarPeople.contains(id): return nil
         case .folder(let id)? where !folders.contains(id): return nil
+        case .label(let key)? where !labels.contains(key): return .library
         case .activity? where !showsActivity: return nil
         case .recording? where !showsRecording: return nil
         case let item: return item
@@ -49,12 +54,17 @@ enum SidebarSelection {
         case .recording: return .recording
         case .statistics: return .statistics
         case .batch: return nil
-        case .transcript:
-            // A person picked in the header narrows the category or folder; the person's own row means the whole library.
-            if let category = page.libraryFilter { return .category(category) }
-            if let folder = page.folderFilter { return .folder(folder) }
-            if let person = page.personFilter { return .person(person) }
-            return .library
+        case .transcript: return listPlace(of: page)
         }
+    }
+
+    /// The list the filters name, which is what the Library page shows once the user is back on it.
+    static func listPlace(of page: Page) -> SidebarItem {
+        // A person or a label picked in the header narrows the category or folder; their own rows mean the whole library.
+        if let category = page.libraryFilter { return .category(category) }
+        if let folder = page.folderFilter { return .folder(folder) }
+        if let person = page.personFilter { return .person(person) }
+        if let label = page.labelKey { return .label(label) }
+        return .library
     }
 }

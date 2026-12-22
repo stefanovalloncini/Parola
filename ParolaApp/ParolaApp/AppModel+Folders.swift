@@ -265,7 +265,7 @@ extension AppModel {
     /// The edit sheet's Done: false keeps it open, when a sibling already has the name.
     @discardableResult
     func applyFolderEdit(
-        _ id: UUID, name: String, color: FolderStyleChange<FolderTint?> = .keep, symbol: FolderStyleChange<String?> = .keep
+        _ id: UUID, name: String, color: FolderStyleChange<LibraryTint?> = .keep, symbol: FolderStyleChange<String?> = .keep
     ) -> Bool {
         guard let folder = libraryFolders.folder(id: id) else {
             folderEditor = nil
@@ -589,6 +589,7 @@ extension AppModel {
     func browseFolder(_ id: UUID) {
         guard libraryFolders.contains(id) else { return }
         leaveFailedPhase()
+        leaveLabelPage()
         libraryFilter = nil
         personFilter = nil
         folderFilter = id

@@ -1,17 +1,19 @@
 import Foundation
 
-/// What an entry made from a CSV row keeps of it: the row's key, so the row never comes in twice, its date and its notes.
+/// What an entry made from a CSV row keeps of it: the row's key, so the row never comes in twice, its date, notes and labels.
 public struct ImportedEntry: Sendable, Equatable {
     /// The row's id, title and date together, as `MeetingRecord.importKey` makes it.
     public var key: String
     public var createdAt: Date
     /// Notes by segment id, as a manifest keeps them.
     public var segmentNotes: [String: String]
+    public var labels: [String]
 
-    public init(key: String, createdAt: Date, segmentNotes: [String: String] = [:]) {
+    public init(key: String, createdAt: Date, segmentNotes: [String: String] = [:], labels: [String] = []) {
         self.key = key
         self.createdAt = createdAt
         self.segmentNotes = segmentNotes
+        self.labels = labels
     }
 }
 
@@ -27,10 +29,11 @@ public struct MeetingRecord: Sendable {
     public var transcript: Transcript
     /// Notes by segment id, as a manifest keeps them.
     public var notes: [String: String]
+    public var labels: [String]
 
     public init(
         id: String, title: String, createdAt: Date, durationSeconds: Double? = nil, kind: EntryCategory? = nil,
-        summary: String? = nil, transcript: Transcript, notes: [String: String] = [:]
+        summary: String? = nil, transcript: Transcript, notes: [String: String] = [:], labels: [String] = []
     ) {
         self.id = id
         self.title = title
@@ -40,6 +43,7 @@ public struct MeetingRecord: Sendable {
         self.summary = summary
         self.transcript = transcript
         self.notes = notes
+        self.labels = labels
     }
 
     /// An entry imported from a CSV goes out under the id it came in with, so another library that took the same row skips it.
@@ -55,7 +59,8 @@ public struct MeetingRecord: Sendable {
             kind: loaded.entry.category,
             summary: transcript.summary?.text,
             transcript: transcript,
-            notes: loaded.entry.segmentNotes
+            notes: loaded.entry.segmentNotes,
+            labels: loaded.entry.labels
         )
     }
 
@@ -65,18 +70,18 @@ public struct MeetingRecord: Sendable {
     }
 
     public var imported: ImportedEntry {
-        ImportedEntry(key: importKey, createdAt: createdAt, segmentNotes: notes)
+        ImportedEntry(key: importKey, createdAt: createdAt, segmentNotes: notes, labels: labels)
     }
 }
 
-/// A library as one CSV file, `id,title,created,duration,kind,summary,notes,transcript`, and back.
+/// A library as one CSV file, `id,title,created,duration,kind,labels,summary,notes,transcript`, and back.
 ///
 /// The transcript is one paragraph per turn: `[0:23] Name` on one line, the words on the next. Notes are `[0:23] note`
-/// lines. Reading also takes other apps' exports: fields split by commas, semicolons or tabs, whichever the header uses;
+/// lines, and labels are one to a line. Reading also takes other apps' exports: fields split by commas, semicolons or tabs, whichever the header uses;
 /// column names match ignoring case, spaces and underscores; `document_id`, `document_title` and `document_created`
 /// stand for `id`, `title` and `created`; other columns are ignored.
 public enum MeetingCSV {
-    public static let columns = ["id", "title", "created", "duration", "kind", "summary", "notes", "transcript"]
+    public static let columns = ["id", "title", "created", "duration", "kind", "labels", "summary", "notes", "transcript"]
     public static let importedModelName = "imported-csv"
     static let keySeparator = "\u{1F}"
     /// Longer than any recording: a bigger duration or timestamp is a different unit, read as none.
@@ -145,6 +150,7 @@ public enum MeetingCSV {
                 record.createdAt.formatted(.iso8601),
                 record.durationSeconds.map { String(Int(exactly: max(0, $0).rounded()) ?? 0) } ?? "",
                 record.kind?.rawValue ?? "",
+                record.labels.joined(separator: "\n"),
                 record.summary ?? "",
                 notesText(record.notes, segments: record.transcript.segments),
                 turnsText(record.transcript.segments),
@@ -241,7 +247,7 @@ public enum MeetingCSV {
             let record = MeetingRecord(
                 id: id, title: title, createdAt: createdAt, durationSeconds: duration,
                 kind: EntryCategory(rawValue: value("kind").lowercased()).flatMap { $0 == .dictation ? nil : $0 },
-                summary: summary.isEmpty ? nil : summary, transcript: transcript, notes: notes
+                summary: summary.isEmpty ? nil : summary, transcript: transcript, notes: notes, labels: LibraryLabel.distinct(lines(of: value("labels")))
             )
             guard !taken.contains(record) else {
                 reading.skip(.duplicate)

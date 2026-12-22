@@ -43,6 +43,7 @@ struct DeliveryNetworkTests {
         #expect(body["aiTitle"] as? String == "Release chat")
         #expect(body["language"] as? String == "en")
         #expect(body["category"] as? String == "meeting")
+        #expect(body["labels"] as? [String] == ["work", "product notes"])
         #expect(body["duration"] as? Double == 134)
         #expect((body["createdAt"] as? String)?.hasSuffix("Z") == true)
         #expect(body["summary"] as? String == "Ada and Grace go over the export rewrite and what shipped.")

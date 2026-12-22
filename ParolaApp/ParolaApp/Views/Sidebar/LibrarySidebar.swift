@@ -38,6 +38,7 @@ struct LibrarySidebar: View {
                 }
             }
             FolderSidebarSection()
+            LabelSidebarSection()
             if !people.isEmpty {
                 PeopleSidebarSection(people: people)
             }
@@ -66,8 +67,11 @@ struct LibrarySidebar: View {
         }
         .listStyle(.sidebar)
         .onKeyPress(.return) {
-            guard case .folder(let id)? = current(people: people.map(\.id)) else { return .ignored }
-            model.beginFolderRename(id)
+            switch current(people: people.map(\.id)) {
+            case .folder(let id)?: model.beginFolderRename(id)
+            case .label(let key)?: model.labels.askToRename(key: key)
+            default: return .ignored
+            }
             return .handled
         }
         .axBranch("Sidebar")
@@ -108,6 +112,7 @@ struct LibrarySidebar: View {
             model.sidebarPage,
             sidebarPeople: people,
             folders: model.libraryFolders,
+            labels: model.labels.rows.map(\.key),
             showsActivity: queueActivity != nil,
             showsRecording: model.stageHoldsTake
         )
@@ -135,6 +140,7 @@ struct LibrarySidebar: View {
         case .category(let category): model.browseCategory(category)
         case .person(let id): model.browsePerson(id)
         case .folder(let id): model.browseFolder(id)
+        case .label(let key): if let label = model.labels.row(key: key) { model.browseLabel(label.name) }
         case .activity: model.openQueue()
         case .statistics: model.openStatistics()
         case .recentlyDeleted: model.openRecentlyDeleted()

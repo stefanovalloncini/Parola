@@ -194,18 +194,4 @@ extension AppModel {
         }
         if let failure { delivery.sendsEnded(firstFailure: failure) }
     }
-
-    // MARK: - Labels
-
-    /// The labels the library knows that at least one of the entries still lacks.
-    func labelsToAdd(to ids: [LibraryEntry.ID]) -> [String] {
-        let carried = ids.map { id in labels(for: id).map { $0.lowercased() } }
-        return allKnownLabels.filter { label in
-            carried.contains { !$0.contains(label.lowercased()) }
-        }
-    }
-
-    func askForNewLabel(for ids: [LibraryEntry.ID]) {
-        pendingNewLabelEntryIDs = ids
-    }
 }

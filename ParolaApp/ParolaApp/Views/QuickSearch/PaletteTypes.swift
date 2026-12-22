@@ -93,6 +93,15 @@ struct PaletteRow: Identifiable, Equatable {
     var symbol: String
     var isEnabled = true
     let action: PaletteAction
+
+    /// The label the row stands for, which draws its dot in place of the symbol.
+    var label: String? {
+        switch action {
+        case .open(.label(let name), _): name
+        case .complete(let token) where token.kind == .label: token.value
+        default: nil
+        }
+    }
 }
 
 struct PaletteSection: Identifiable, Equatable {

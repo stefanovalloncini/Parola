@@ -231,20 +231,21 @@ struct LibraryLabelItems: View {
     let ids: [LibraryEntry.ID]
 
     var body: some View {
-        let known = model.allKnownLabels
-        let missing = Set(model.labelsToAdd(to: ids))
+        let labels = model.labels
+        let known = labels.allKnownLabels
+        let missing = Set(labels.labelsToAdd(to: ids))
         ForEach(known, id: \.self) { label in
             Toggle(isOn: Binding(
                 get: { !missing.contains(label) },
                 set: { on in
-                    if on { model.addLabel(label, to: ids) } else { model.removeLabel(label, from: ids) }
+                    if on { labels.addLabel(label, to: ids) } else { labels.removeLabel(label, from: ids) }
                 }
             )) {
-                Text(verbatim: label)
+                LabelMenuTitle(label, tint: labels.tint(of: label))
             }
         }
         if !known.isEmpty { Divider() }
-        Button(String(localized: "New Label…")) { model.askForNewLabel(for: ids) }
+        Button(String(localized: "New Label…")) { labels.askForNewLabel(for: ids) }
             .axLeaf("Menu.Selection.NewLabel")
     }
 }

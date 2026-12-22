@@ -9647,7 +9647,7 @@
         }
       }
     },
-    "New label": {
+    "New Label": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -16881,6 +16881,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aggiungi formato"
+          }
+        }
+      }
+    },
+    "Change Label Color": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etikettfarbe ändern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar color de la etiqueta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer la couleur de l'étiquette"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia colore dell'etichetta"
           }
         }
       }
@@ -29186,6 +29215,93 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elimina cartella"
+          }
+        }
+      }
+    },
+    "Delete Label": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etikett löschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar etiqueta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer l'étiquette"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina etichetta"
+          }
+        }
+      }
+    },
+    "Delete Label…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etikett löschen …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar etiqueta…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer l'étiquette…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina etichetta…"
+          }
+        }
+      }
+    },
+    "Delete the label “%@”?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etikett „%@“ löschen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar la etiqueta “%@”?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer l'étiquette « %@ » ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare l'etichetta “%@”?"
           }
         }
       }
@@ -42113,6 +42229,64 @@
         }
       }
     },
+    "Merge Labels": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etiketten zusammenführen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combinar etiquetas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fusionner les étiquettes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unisci etichette"
+          }
+        }
+      }
+    },
+    "Merge “%@” into “%@”?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ mit „%2$@“ zusammenführen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Combinar “%1$@” con “%2$@”?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fusionner « %1$@ » avec « %2$@ » ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unire “%1$@” a “%2$@”?"
+          }
+        }
+      }
+    },
     "Merge Segments": {
       "extractionState": "manual",
       "localizations": {
@@ -54141,6 +54315,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rinomina %@…"
+          }
+        }
+      }
+    },
+    "Rename Label": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etikett umbenennen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renombrar etiqueta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renommer l'étiquette"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina etichetta"
+          }
+        }
+      }
+    },
+    "There is already a label named “%@”. Every transcript labeled “%@” gets it instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es gibt bereits ein Etikett mit dem Namen „%1$@“. Jedes Transkript mit dem Etikett „%2$@“ erhält stattdessen dieses."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya hay una etiqueta llamada “%1$@”. Todas las transcripciones con la etiqueta “%2$@” pasan a tener esa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il existe déjà une étiquette nommée « %1$@ ». Chaque transcription portant l'étiquette « %2$@ » la reçoit à la place."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esiste già un'etichetta con il nome “%1$@”. Ogni trascrizione con l'etichetta “%2$@” riceve quella al suo posto."
           }
         }
       }
@@ -94470,6 +94702,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rimuovi pin dalla cartella"
+          }
+        }
+      }
+    },
+    "Couldn't change the label's color": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etikettfarbe konnte nicht geändert werden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha podido cambiar el color de la etiqueta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de changer la couleur de l'étiquette"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile cambiare il colore dell'etichetta"
           }
         }
       }

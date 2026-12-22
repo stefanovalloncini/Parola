@@ -1704,19 +1704,25 @@ public actor LibraryStore {
 
     /// Replaces the labels on a library entry. Empty array clears them.
     public func setLabels(_ labels: [String], for id: LibraryEntry.ID) throws {
-        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
-        guard FileManager.default.fileExists(atPath: bundleURL.path) else {
-            throw LibraryError.notFound(id)
-        }
-        try ParolaDocument.updateManifest(at: bundleURL) { manifest in
-            var seen = Set<String>()
-            manifest.labels = labels.compactMap { name -> String? in
-                let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { return nil }
-                return trimmed
+        try setLabels([id: labels])
+    }
+
+    /// Replaces the labels of each entry named, with one announce for the call. An entry that can't be written doesn't
+    /// stop the others; the first failure is thrown once they are done.
+    public func setLabels(_ labels: [LibraryEntry.ID: [String]]) throws {
+        var failure: (any Error)?
+        for (id, names) in labels {
+            let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+            do {
+                guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
+                try ParolaDocument.updateManifest(at: bundleURL) { $0.labels = LibraryLabel.distinct(names) }
+                try recacheEntry(at: bundleURL, announcing: false)
+            } catch {
+                failure = failure ?? error
             }
         }
-        try recacheEntry(at: bundleURL)
+        announceManifestEdit()
+        if let failure { throw failure }
     }
 
     /// Moves `file` into the entry in place of its audio, under the audio's own name; the rest of the entry stays as it was.

@@ -7,7 +7,7 @@ struct FolderEditSheet: View {
 
     @Environment(AppModel.self) private var model
     @State private var name = ""
-    @State private var tint: FolderTint?
+    @State private var tint: LibraryTint?
     @State private var symbol = FolderSymbol.plain
     @State private var changedTint = false
     @State private var changedSymbol = false
@@ -69,11 +69,11 @@ struct FolderEditSheet: View {
     private var colours: some View {
         HStack(spacing: DS.Spacing.small) {
             swatch(nil)
-            ForEach(FolderTint.allCases) { swatch($0) }
+            ForEach(LibraryTint.allCases) { swatch($0) }
         }
     }
 
-    private func swatch(_ choice: FolderTint?) -> some View {
+    private func swatch(_ choice: LibraryTint?) -> some View {
         let chosen = tint == choice
         return Button { tint = choice; changedTint = true } label: {
             Circle()

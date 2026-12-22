@@ -34,13 +34,13 @@ struct LabelEditTests {
     func quickAddsBothLand() async throws {
         let (model, entry) = try await seededEntry("labelsburst")
 
-        #expect(model.addLabel("a1", to: entry.id))
-        #expect(model.addLabel("b1", to: entry.id))
-        #expect(model.labels(for: entry.id) == ["a1", "b1"])
+        #expect(model.labels.addLabel("a1", to: entry.id))
+        #expect(model.labels.addLabel("b1", to: entry.id))
+        #expect(model.labels.labels(for: entry.id) == ["a1", "b1"])
 
-        await model.awaitLabelWrites(for: entry.id)
+        await model.labels.awaitLabelWrites(for: entry.id)
 
-        #expect(model.pendingLabels[entry.id] == nil)
+        #expect(model.labels.pendingLabels[entry.id] == nil)
         #expect(model.libraryEntry(id: entry.id)?.labels == ["a1", "b1"])
         #expect(try await labelsOnDisk(model, entry) == ["a1", "b1"])
     }
@@ -49,13 +49,13 @@ struct LabelEditTests {
     func mixedBurstLandsInOrder() async throws {
         let (model, entry) = try await seededEntry("labelsmixed")
 
-        model.addLabel("a", to: entry.id)
-        model.addLabel("b", to: entry.id)
-        model.removeLabel("a", from: entry.id)
-        model.addLabel("c", to: entry.id)
-        #expect(model.labels(for: entry.id) == ["b", "c"])
+        model.labels.addLabel("a", to: entry.id)
+        model.labels.addLabel("b", to: entry.id)
+        model.labels.removeLabel("a", from: entry.id)
+        model.labels.addLabel("c", to: entry.id)
+        #expect(model.labels.labels(for: entry.id) == ["b", "c"])
 
-        await model.awaitLabelWrites(for: entry.id)
+        await model.labels.awaitLabelWrites(for: entry.id)
 
         #expect(model.libraryEntry(id: entry.id)?.labels == ["b", "c"])
         #expect(try await labelsOnDisk(model, entry) == ["b", "c"])
@@ -65,11 +65,11 @@ struct LabelEditTests {
     func duplicateInAnotherCasingIsRefused() async throws {
         let (model, entry) = try await seededEntry("labelsdupe")
 
-        #expect(model.addLabel("Alpha", to: entry.id))
-        #expect(model.addLabel("alpha", to: entry.id) == false)
-        #expect(model.addLabel("   ", to: entry.id) == false)
+        #expect(model.labels.addLabel("Alpha", to: entry.id))
+        #expect(model.labels.addLabel("alpha", to: entry.id) == false)
+        #expect(model.labels.addLabel("   ", to: entry.id) == false)
 
-        await model.awaitLabelWrites(for: entry.id)
+        await model.labels.awaitLabelWrites(for: entry.id)
 
         #expect(try await labelsOnDisk(model, entry) == ["Alpha"])
     }
@@ -78,59 +78,59 @@ struct LabelEditTests {
     func eachEditIsOneUndoStep() async throws {
         let (model, entry) = try await seededEntry("labelsundo")
 
-        model.addLabel("a", to: entry.id)
-        model.addLabel("b", to: entry.id)
+        model.labels.addLabel("a", to: entry.id)
+        model.labels.addLabel("b", to: entry.id)
         #expect(undo.undoActionName == "Add Label")
 
         undo.undo()
-        #expect(model.labels(for: entry.id) == ["a"])
+        #expect(model.labels.labels(for: entry.id) == ["a"])
         undo.undo()
-        #expect(model.labels(for: entry.id) == [])
+        #expect(model.labels.labels(for: entry.id) == [])
         undo.redo()
-        #expect(model.labels(for: entry.id) == ["a"])
+        #expect(model.labels.labels(for: entry.id) == ["a"])
 
-        model.removeLabel("a", from: entry.id)
+        model.labels.removeLabel("a", from: entry.id)
         #expect(undo.undoActionName == "Remove Label")
         undo.undo()
-        #expect(model.labels(for: entry.id) == ["a"])
+        #expect(model.labels.labels(for: entry.id) == ["a"])
 
-        await model.awaitLabelWrites(for: entry.id)
+        await model.labels.awaitLabelWrites(for: entry.id)
         #expect(try await labelsOnDisk(model, entry) == ["a"])
     }
 
     @Test("undoing a removal reinserts the label where it was, and undoing an add leaves later edits alone")
     func undoIsADeltaNotASnapshot() async throws {
         let (model, entry) = try await seededEntry("labelsdelta")
-        model.addLabel("a", to: entry.id)
-        model.addLabel("b", to: entry.id)
-        model.addLabel("c", to: entry.id)
-        model.removeLabel("b", from: entry.id)
-        #expect(model.labels(for: entry.id) == ["a", "c"])
+        model.labels.addLabel("a", to: entry.id)
+        model.labels.addLabel("b", to: entry.id)
+        model.labels.addLabel("c", to: entry.id)
+        model.labels.removeLabel("b", from: entry.id)
+        #expect(model.labels.labels(for: entry.id) == ["a", "c"])
 
         undo.undo()
-        #expect(model.labels(for: entry.id) == ["a", "b", "c"])
+        #expect(model.labels.labels(for: entry.id) == ["a", "b", "c"])
         undo.redo()
-        #expect(model.labels(for: entry.id) == ["a", "c"])
+        #expect(model.labels.labels(for: entry.id) == ["a", "c"])
         undo.undo()
         undo.undo()
-        #expect(model.labels(for: entry.id) == ["a", "b"])
+        #expect(model.labels.labels(for: entry.id) == ["a", "b"])
 
-        await model.awaitLabelWrites(for: entry.id)
+        await model.labels.awaitLabelWrites(for: entry.id)
         #expect(try await labelsOnDisk(model, entry) == ["a", "b"])
     }
 
     @Test("undoing an earlier step keeps an edit that was made without an undo step in between")
     func undoKeepsEditsMadeOutOfBand() async throws {
         let (model, entry) = try await seededEntry("labelsoutofband")
-        model.addLabel("a", to: entry.id)
+        model.labels.addLabel("a", to: entry.id)
         model.undoManager = nil
-        model.addLabel("b", to: entry.id)
+        model.labels.addLabel("b", to: entry.id)
         model.undoManager = undo
 
         undo.undo()
 
-        #expect(model.labels(for: entry.id) == ["b"])
-        await model.awaitLabelWrites(for: entry.id)
+        #expect(model.labels.labels(for: entry.id) == ["b"])
+        await model.labels.awaitLabelWrites(for: entry.id)
         #expect(try await labelsOnDisk(model, entry) == ["b"])
     }
 }

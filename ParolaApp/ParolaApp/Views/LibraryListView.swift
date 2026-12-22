@@ -422,7 +422,7 @@ private struct LibraryBrowseList: View, Equatable {
 
     private var activeFilters: LibraryListContent.ActiveFilters {
         LibraryListContent.ActiveFilters(
-            label: model.labelFilter, language: model.languageFilter, dateRange: model.dateRangeFilter, person: model.personFilter
+            label: model.labels.labelFilter, language: model.languageFilter, dateRange: model.dateRangeFilter, person: model.personFilter
         )
     }
 
@@ -431,7 +431,7 @@ private struct LibraryBrowseList: View, Equatable {
     private func keepFiltersThatMatch(in category: EntryCategory?) -> LibraryListContent.ActiveFilters {
         var kept = LibraryListContent.filters(activeFilters, survivingIn: category, entries: model.libraryEntries, folder: folderScope)
         kept.person = activeFilters.person
-        if model.labelFilter != kept.label { model.labelFilter = kept.label }
+        if model.labels.labelFilter != kept.label { model.labels.labelFilter = kept.label }
         if model.languageFilter != kept.language { model.languageFilter = kept.language }
         if model.dateRangeFilter != kept.dateRange { model.dateRangeFilter = kept.dateRange }
         return kept
@@ -637,7 +637,7 @@ private struct LibraryBrowseList: View, Equatable {
         }
         .onChange(of: model.libraryFolders) { _, _ in recomputeEntries() }
         .onChange(of: model.folderSummaries) { _, _ in recomputeShelfFolders() }
-        .onChange(of: model.labelFilter) { _, _ in recomputeEntries() }
+        .onChange(of: model.labels.labelFilter) { _, _ in recomputeEntries() }
         .onChange(of: model.languageFilter) { _, _ in recomputeEntries() }
         .onChange(of: model.dateRangeFilter) { _, _ in recomputeEntries() }
         .onChange(of: model.personFilter) { _, _ in recomputeEntries() }
@@ -690,6 +690,7 @@ private struct LibraryBrowseList: View, Equatable {
     /// The hero on an empty library says what the header's settings chip would, so the chip stands aside for it.
     private func pageTop(showsIntake: Bool) -> some View {
         @Bindable var model = model
+        @Bindable var labels = model.labels
         let personPage = category == nil && folder == nil ? selectedPerson : nil
         let folderPage = model.folderPage
         let lastChange = folderPage == nil ? nil : shownTotals.lastChange.map { FolderCardCopy.lastChange($0) }
@@ -713,7 +714,7 @@ private struct LibraryBrowseList: View, Equatable {
                 personPage: personPage,
                 folderPage: folderPage,
                 filters: LibraryFilterBar(
-                    labelFilter: $model.labelFilter,
+                    labelFilter: $labels.labelFilter,
                     languageFilter: $model.languageFilter,
                     dateRangeFilter: $model.dateRangeFilter,
                     personFilter: personFilterBinding,
@@ -788,7 +789,7 @@ private struct LibraryBrowseList: View, Equatable {
         ) {
             Button("Clear Filters") {
                 LibraryListContent.clearFilters(
-                    labelFilter: &model.labelFilter,
+                    labelFilter: &model.labels.labelFilter,
                     languageFilter: &model.languageFilter,
                     dateRangeFilter: &model.dateRangeFilter,
                     personFilter: &model.personFilter

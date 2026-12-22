@@ -158,9 +158,9 @@ extension ParolaAutomationServer {
                     let model = ctx.model
                     let id = try Self.folderID(args, "id", in: model)
                     let colorName = try args.optionalString("color")
-                    let tint = FolderTint(stored: colorName)
+                    let tint = LibraryTint(stored: colorName)
                     if colorName != nil, tint == nil {
-                        throw AutomationError.invalidArgs(field: "color", reason: "must be one of \(FolderTint.allCases.map(\.rawValue).joined(separator: ", "))")
+                        throw AutomationError.invalidArgs(field: "color", reason: "must be one of \(LibraryTint.allCases.map(\.rawValue).joined(separator: ", "))")
                     }
                     let name = model.libraryFolders.folder(id: id)?.name ?? ""
                     model.applyFolderEdit(id, name: name, color: .set(tint), symbol: .set(try args.optionalString("symbol")))

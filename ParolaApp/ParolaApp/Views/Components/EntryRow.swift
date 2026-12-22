@@ -307,7 +307,7 @@ struct EntryRow<Accessory: View, Actions: View>: View {
                     .accessibilityLabel("Pinned")
             }
             if display.noteCount > 0 { noteChip }
-            labelChips
+            LabelDots(names: display.labels, onAccent: onAccent)
             if let language = display.language {
                 chip {
                     HStack(spacing: 3) {
@@ -432,23 +432,6 @@ struct EntryRow<Accessory: View, Actions: View>: View {
             }
         }
         .help(String(localized: "\(display.noteCount) notes"))
-    }
-
-    @ViewBuilder
-    private var labelChips: some View {
-        let shown = Array(display.labels.prefix(2))
-        let hidden = display.labels.count - shown.count
-        if !shown.isEmpty {
-            HStack(spacing: DS.Spacing.snug) {
-                ForEach(shown, id: \.self) { label in
-                    LabelChip(title: label, onAccent: onAccent)
-                }
-                if hidden > 0 {
-                    LabelChip(title: "+\(AppFormat.integer(hidden))", onAccent: onAccent)
-                }
-            }
-            .help(display.labels.joined(separator: ", "))
-        }
     }
 
     /// Sized to its text so the title gives way first, and veiled in the foreground so it reads on a selected row's accent fill.

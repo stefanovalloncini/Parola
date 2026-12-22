@@ -17,6 +17,7 @@ struct LocalAppDestinationTests {
         #expect(url.scheme == "bear" && url.host == "x-callback-url" && url.path == "/create")
         let fields = query(url)
         #expect(fields["title"] == "Interview")
+        #expect(fields["tags"] == "work,product notes")
         let text = fields["text"] ?? ""
         #expect(text.contains("Ada and Grace go over the export rewrite"))
         #expect(text.contains("- [ ] Write the release note"))

@@ -31,7 +31,7 @@ struct MeetingCSVTests {
         return notes
     }
 
-    @Test("a library exported and imported into another one keeps its titles, dates, turns and notes")
+    @Test("a library exported and imported into another one keeps its titles, dates, turns, notes and labels")
     func roundTrip() async throws {
         let source = try makeLibrary()
         let first = try await source.add(
@@ -47,6 +47,7 @@ struct MeetingCSVTests {
         )
         try await source.setSegmentNote("Ask about Q3,\nand the hire", segmentID: 1, for: first.id)
         try await source.setSegmentNote("Ends late", segmentID: 2, for: first.id)
+        try await source.setLabels(["Work", "Q3, budget"], for: first.id)
         _ = try await source.add(
             transcript: Transcript(
                 segments: [TranscriptSegment(id: 0, start: 2, end: 5, text: "Just me talking.")],
@@ -75,6 +76,7 @@ struct MeetingCSVTests {
             let copy = try #require(copies.first { $0.title == original.title })
             #expect(Int(copy.createdAt.timeIntervalSince1970) == Int(original.createdAt.timeIntervalSince1970))
             #expect(copy.manifest.audioFilename == nil)
+            #expect(copy.labels == original.labels)
             let before = try await source.load(original.id).document.transcript
             let after = try await target.load(copy.id).document.transcript
             #expect(turns(after) == turns(before))

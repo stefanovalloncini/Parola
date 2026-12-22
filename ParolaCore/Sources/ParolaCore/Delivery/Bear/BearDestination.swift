@@ -81,13 +81,13 @@ public struct BearDestination: DeliveryDestinationSettings, Codable, Sendable, E
     /// The `create` URL for a payload. A transcript too long for the scheme is replaced by a line saying so.
     public func createURL(for payload: DeliveryPayload) -> URL {
         let title = titleFormat.title(for: payload)
-        var url = Self.url(title: title, text: markdown(for: payload, options: body, title: title))
+        var url = Self.url(title: title, text: markdown(for: payload, options: body, title: title), labels: payload.labels)
         if url.absoluteString.count > Self.maxURLLength, body.transcript {
             var shorter = body
             shorter.transcript = false
             let text = markdown(for: payload, options: shorter, title: title)
                 + "\nThe transcript was left out because it is too long to send to Bear.\n"
-            url = Self.url(title: title, text: text)
+            url = Self.url(title: title, text: text, labels: payload.labels)
         }
         return url
     }
@@ -102,13 +102,24 @@ public struct BearDestination: DeliveryDestinationSettings, Codable, Sendable, E
         )
     }
 
-    private static func url(title: String, text: String) -> URL {
+    /// Bear splits `tags` at commas and writes each one after a "#", so a label loses both.
+    private static func tags(_ labels: [String]) -> String {
+        labels
+            .map { $0.replacingOccurrences(of: ",", with: " ").replacingOccurrences(of: "#", with: "") }
+            .map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+            .filter { !$0.isEmpty }
+            .joined(separator: ",")
+    }
+
+    private static func url(title: String, text: String, labels: [String]) -> URL {
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")
         func encoded(_ value: String) -> String {
             value.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
         }
-        let query = "title=\(encoded(title.isEmpty ? "Untitled" : title))&text=\(encoded(text))&open_note=no&show_window=no"
+        let tags = tags(labels)
+        let query = "title=\(encoded(title.isEmpty ? "Untitled" : title))&text=\(encoded(text))"
+            + (tags.isEmpty ? "" : "&tags=\(encoded(tags))") + "&open_note=no&show_window=no"
         return URL(string: "\(baseURL)?\(query)") ?? URL(string: baseURL)!
     }
 }

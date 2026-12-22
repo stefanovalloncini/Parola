@@ -13,7 +13,7 @@ struct LabelsSection: View {
 
     private var labels: [String] {
         guard let id = model.selectedEntryID else { return [] }
-        return model.labels(for: id)
+        return model.labels.labels(for: id)
     }
 
     var body: some View {
@@ -39,7 +39,7 @@ struct LabelsSection: View {
     }
 
     private func chip(_ label: String) -> some View {
-        LabelChip(title: label) { remove(label) }
+        LabelChip(title: label, tint: model.labels.tint(of: label)) { remove(label) }
     }
 
     private var composer: some View {
@@ -50,12 +50,10 @@ struct LabelsSection: View {
                 .compactFieldChrome(focused: composerFocused)
                 .onSubmit(addDraft)
                 .axLeaf("Labels.TextField.AddLabel")
-            if !model.allKnownLabels.isEmpty {
+            if !model.labels.allKnownLabels.isEmpty {
                 Menu {
-                    ForEach(model.allKnownLabels, id: \.self) { suggestion in
-                        Button(suggestion) {
-                            add(suggestion)
-                        }
+                    ForEach(model.labels.allKnownLabels, id: \.self) { suggestion in
+                        Button { add(suggestion) } label: { LabelMenuTitle(suggestion, tint: model.labels.tint(of: suggestion)) }
                     }
                 } label: {
                     Image(systemName: "tag")
@@ -77,12 +75,12 @@ struct LabelsSection: View {
 
     private func add(_ label: String) {
         guard let entry else { return }
-        model.addLabel(label, to: entry.id)
+        model.labels.addLabel(label, to: entry.id)
     }
 
     private func remove(_ label: String) {
         guard let entry else { return }
-        model.removeLabel(label, from: entry.id)
+        model.labels.removeLabel(label, from: entry.id)
     }
 }
 

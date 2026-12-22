@@ -30,6 +30,7 @@ A 2xx answer counts as delivered. These answers will not change on a second try,
   "duration": 1834.5,
   "language": "en",
   "category": "meeting",
+  "labels": ["Clients", "Q3"],
   "sourceApp": "us.zoom.xos",
   "text": "Welcome back to the show. Glad to be here ...",
   "summary": "Ada and Grace go over the export rewrite.",
@@ -51,6 +52,7 @@ A 2xx answer counts as delivered. These answers will not change on a second try,
 | `duration` | number | Seconds. Left out when unknown. |
 | `language` | string | Language code of the transcript. |
 | `category` | string | `transcription`, `meeting` or `dictation`. |
+| `labels` | array | The transcript's labels, in the order they were added. Empty when it has none. |
 | `sourceApp` | string | Bundle ID of the app the audio came from. Left out when unknown. |
 | `text` | string | The transcript as one string, segments joined by a space. |
 | `summary` | string | Left out when there is no summary. |

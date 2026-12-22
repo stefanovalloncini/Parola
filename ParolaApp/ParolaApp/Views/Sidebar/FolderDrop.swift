@@ -87,7 +87,7 @@ struct FolderRowDropDelegate: DropDelegate {
         let rows = info.itemProviders(for: [.parolaRowDrag])
         if !rows.isEmpty {
             Task { @MainActor [model] in
-                let ids = await Self.strings(from: rows, type: .parolaRowDrag)
+                let ids = await RowDrag.strings(from: rows, type: .parolaRowDrag)
                 FolderDrop.accept(.rows(ids), onto: folderID, model: model)
             }
             return true
@@ -95,7 +95,7 @@ struct FolderRowDropDelegate: DropDelegate {
         let folders = info.itemProviders(for: [.parolaFolderDrag])
         if !folders.isEmpty {
             Task { @MainActor [model] in
-                guard let id = await Self.strings(from: folders, type: .parolaFolderDrag).first.flatMap(UUID.init(uuidString:)) else { return }
+                guard let id = await RowDrag.strings(from: folders, type: .parolaFolderDrag).first.flatMap(UUID.init(uuidString:)) else { return }
                 FolderDrop.accept(.folder(id), onto: folderID, model: model)
             }
             return true
@@ -112,17 +112,5 @@ struct FolderRowDropDelegate: DropDelegate {
             FolderDrop.accept(.files([file]), onto: folderID, model: model)
         }
         return true
-    }
-
-    /// Only the small data type the row put on its drag; the file representation that copies the bundle is never asked for.
-    private static func strings(from providers: [NSItemProvider], type: UTType) async -> [String] {
-        var found: [String] = []
-        for provider in providers {
-            let data: Data? = await withCheckedContinuation { continuation in
-                provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in continuation.resume(returning: data) }
-            }
-            if let data, let text = String(data: data, encoding: .utf8), !text.isEmpty { found.append(text) }
-        }
-        return found
     }
 }

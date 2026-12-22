@@ -34,24 +34,24 @@ struct BulkLibraryActionsTests {
         let second = try await seed(model, audio: nil)
         let third = try await seed(model, audio: nil)
         await model.refreshLibraryAndWait()
-        model.addLabel("keep", to: first.id)
-        model.addLabel("work", to: third.id)
-        for id in [first.id, third.id] { await model.awaitLabelWrites(for: id) }
+        model.labels.addLabel("keep", to: first.id)
+        model.labels.addLabel("work", to: third.id)
+        for id in [first.id, third.id] { await model.labels.awaitLabelWrites(for: id) }
         undo.removeAllActions()
         let ids = [first.id, second.id, third.id]
 
-        #expect(model.addLabel("Work", to: ids))
-        #expect(model.labels(for: first.id) == ["keep", "Work"])
-        #expect(model.labels(for: second.id) == ["Work"])
-        #expect(model.labels(for: third.id) == ["work"])
+        #expect(model.labels.addLabel("Work", to: ids))
+        #expect(model.labels.labels(for: first.id) == ["keep", "Work"])
+        #expect(model.labels.labels(for: second.id) == ["Work"])
+        #expect(model.labels.labels(for: third.id) == ["work"])
 
         undo.undo()
-        #expect(model.labels(for: first.id) == ["keep"])
-        #expect(model.labels(for: second.id) == [])
-        #expect(model.labels(for: third.id) == ["work"])
+        #expect(model.labels.labels(for: first.id) == ["keep"])
+        #expect(model.labels.labels(for: second.id) == [])
+        #expect(model.labels.labels(for: third.id) == ["work"])
         #expect(!undo.canUndo)
 
-        for id in ids { await model.awaitLabelWrites(for: id) }
+        for id in ids { await model.labels.awaitLabelWrites(for: id) }
         for (id, expected) in [(first.id, ["keep"]), (second.id, []), (third.id, ["work"])] {
             #expect(try await model.library.load(id).entry.labels == expected)
         }

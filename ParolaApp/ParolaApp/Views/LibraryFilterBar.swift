@@ -124,7 +124,7 @@ struct LibraryFilterBar: View {
                 .axLeaf("MenuItem.AllLabels")
             Divider()
             ForEach(labelOptions, id: \.self) { label in
-                Toggle(isOn: choosing(label, in: $labelFilter)) { Text(verbatim: label) }
+                Toggle(isOn: choosing(label, in: $labelFilter)) { LabelMenuTitle(label, tint: model?.labels.tint(of: label)) }
                     .axLeaf("MenuItem.Label.\(label)")
             }
         } label: {

@@ -235,11 +235,10 @@ final class AppModel {
     /// The re-run waiting on the "Transcribe again?" alert.
     var pendingRetranscribe: RetranscribeAsk?
     var firstTranscribePick: FirstTranscribePick?
-    /// The bulk re-run waiting on its alert, and the entries a bulk New Label waits on.
+    /// The bulk re-run waiting on its alert.
     var pendingBulkRetranscribe: BulkRetranscribeAsk?
     var pendingAudioDeletion: AudioDeletionAsk?
     var pendingBulkAudioDeletion: BulkAudioDeletionAsk?
-    var pendingNewLabelEntryIDs: [LibraryEntry.ID]?
     /// How many files the last batch import dropped because the library already had them.
     var batchDuplicatesSkipped: Int = 0
     /// Files named twice in one drop or one batch call, which the queue holds once.
@@ -1641,6 +1640,7 @@ final class AppModel {
             rebuildLibraryIndex()
             libraryVersion &+= 1
             peopleController.libraryEntriesChanged(libraryEntries)
+            labels.libraryEntriesChanged(libraryEntries)
             let badges = LibraryCounts(libraryEntries)
             if badges != libraryCounts { libraryCounts = badges }
             rebuildFolderCounts()
@@ -1875,9 +1875,6 @@ final class AppModel {
     /// The language codes in use in one category or folder, sorted.
     func knownLanguages(in category: EntryCategory?, folder: UUID? = nil) -> [String] { vocabulary(in: category, folder: folder).languages }
 
-    /// Every label in the library. Label suggestions are not scoped to the category the entry happens to be in.
-    var allKnownLabels: [String] { knownLabels(in: nil) }
-
     /// The people with at least one entry in one category or folder, in the order every people list shows them.
     func knownPeople(in category: EntryCategory?, folder: UUID? = nil) -> [Person] {
         let ids = Set(vocabulary(in: category, folder: folder).personIDs)
@@ -1902,9 +1899,7 @@ final class AppModel {
         var found = FilterVocabulary()
         for entry in libraryEntries where category == nil || entry.category == category {
             if let folder, entry.folderID != folder { continue }
-            for label in entry.labels where seenLabels.insert(label).inserted {
-                found.labels.append(label)
-            }
+            for label in entry.labels { seenLabels.insert(labels.key(label)) }
             if let code = LanguageDisplay.code(for: entry.language), seenLanguages.insert(code).inserted {
                 found.languages.append(code)
             }
@@ -1912,7 +1907,7 @@ final class AppModel {
                 found.personIDs.append(id)
             }
         }
-        found.labels.sort { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        found.labels = labels.rows.filter { seenLabels.contains($0.key) }.map(\.name)
         found.languages.sort()
         cachedVocabulary[scope] = found
         return found
@@ -1936,8 +1931,8 @@ final class AppModel {
     /// The folder each item taken in from the main window should land in, keyed by file path or link; an entry lives until its run lands or is replaced by the next intake of the same item.
     @ObservationIgnored var intakeFolders: [String: UUID] = [:]
     @ObservationIgnored var failedIntake: (key: String, folder: UUID)?
-    /// The Library page's Labels, Language and date choices, kept here so a transcript opened over the list leaves them as they were.
-    var labelFilter: String?
+    let labels: LabelsController
+    /// The Library page's Language and date choices, kept here so a transcript opened over the list leaves them as they were.
     var languageFilter: String?
     var dateRangeFilter: LibraryDateRangeFilter = .all
     /// Which list the open transcript was opened from; read it through `transcriptOrigin`, which pairs it with the entry.
@@ -1961,9 +1956,6 @@ final class AppModel {
     @ObservationIgnored var libraryExcerptsGeneration = 0
     @ObservationIgnored var searchTask: Task<Void, Never>?
     @ObservationIgnored var libraryRefreshTask: Task<Void, Never>?
-    /// An entry's labels while writes are still on their way to disk; edits build on this list, not on the cache.
-    var pendingLabels: [LibraryEntry.ID: [String]] = [:]
-    @ObservationIgnored var labelWrites: [LibraryEntry.ID: LabelWrite] = [:]
     @ObservationIgnored var entryWork: Task<Void, Never>?
     /// How many scans `refreshLibrary()` has started, so a test can bound them.
     @ObservationIgnored var libraryRefreshes = 0
@@ -2621,6 +2613,7 @@ final class AppModel {
         let folders = LibraryFolderStore(libraryURL: library.libraryURL)
         self.folderStore = folders
         self.libraryFolders = folders.initialTree
+        self.labels = LabelsController(library: library)
         self.promptLibrary = PromptLibrary(
             storageURL: bootstrap.library.map { $0.appendingPathComponent("Prompts.json") }
                 ?? PromptLibrary.defaultStorageURL
@@ -2645,6 +2638,7 @@ final class AppModel {
         peopleController.connect(to: self)
         peopleController.nameSuggester.connect(to: self)
         calendarMeetings.connect(to: self)
+        labels.connect(to: self)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.

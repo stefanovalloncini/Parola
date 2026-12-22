@@ -17,7 +17,6 @@ struct LibrarySelectionActions: View {
 /// The alerts the selection's actions raise, each asked once for the whole selection.
 struct LibrarySelectionAlerts: ViewModifier {
     @Environment(AppModel.self) private var model
-    @State private var labelDraft = ""
 
     func body(content: Content) -> some View {
         @Bindable var model = model
@@ -53,28 +52,6 @@ struct LibrarySelectionAlerts: ViewModifier {
             } message: { ask in
                 Text(verbatim: Self.audioDeletionMessage(for: ask))
             }
-            .alert(
-                "New label",
-                isPresented: Binding(
-                    get: { model.pendingNewLabelEntryIDs != nil },
-                    set: { if !$0 { model.pendingNewLabelEntryIDs = nil } }
-                )
-            ) {
-                TextField("Label", text: $labelDraft)
-                Button("Cancel", role: .cancel) { finishLabel(adding: false) }
-                    .axLeaf("Alert.Button.NewLabelCancel")
-                Button("Add") { finishLabel(adding: true) }
-                    .disabled(labelDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .axLeaf("Alert.Button.NewLabelAdd")
-            } message: {
-                Text("It goes on every selected entry.")
-            }
-    }
-
-    private func finishLabel(adding: Bool) {
-        if adding, let ids = model.pendingNewLabelEntryIDs { model.addLabel(labelDraft, to: ids) }
-        labelDraft = ""
-        model.pendingNewLabelEntryIDs = nil
     }
 
     static func retranscribeTitle(for ask: BulkRetranscribeAsk?) -> String {

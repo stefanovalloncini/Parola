@@ -75,7 +75,6 @@ extension AppModel {
     func revealInLibrary(_ id: LibraryEntry.ID) {
         bringMainWindowForward()
         goHome()
-        labelFilter = nil
         languageFilter = nil
         dateRangeFilter = .all
         libraryRevealSerial &+= 1
@@ -108,7 +107,7 @@ extension AppModel {
         goHome()
         languageFilter = nil
         dateRangeFilter = .all
-        labelFilter = name
+        labels.labelFilter = name
     }
 
     /// The Library's results page, with the query in the toolbar's field.

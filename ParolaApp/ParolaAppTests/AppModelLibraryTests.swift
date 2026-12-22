@@ -625,7 +625,7 @@ struct AppModelLibraryTests {
         let model = makeModel()
         model.libraryEntries = entries
 
-        let labels = model.allKnownLabels
+        let labels = model.labels.allKnownLabels
 
         #expect(labels == ["Alpha", "Beta", "zeta"])
     }
@@ -635,18 +635,18 @@ struct AppModelLibraryTests {
         let model = makeModel()
         model.libraryEntries = [Self.entry(id: "1", title: "x", createdAt: Self.baseDate)]
 
-        #expect(model.allKnownLabels.isEmpty)
+        #expect(model.labels.allKnownLabels.isEmpty)
     }
 
     @Test("allKnownLabels picks up a relabelled entry")
     func knownLabelsFollowMutations() {
         let model = makeModel()
         model.libraryEntries = [Self.entry(id: "1", title: "x", createdAt: Self.baseDate, labels: ["draft"])]
-        #expect(model.allKnownLabels == ["draft"])
+        #expect(model.labels.allKnownLabels == ["draft"])
 
         model.libraryEntries = [Self.entry(id: "1", title: "x", createdAt: Self.baseDate, labels: ["draft", "final"])]
 
-        #expect(model.allKnownLabels == ["draft", "final"])
+        #expect(model.labels.allKnownLabels == ["draft", "final"])
     }
 
     @Test("knownLanguages deduplicates the codes the entries carry and sorts them")
@@ -687,7 +687,7 @@ struct AppModelLibraryTests {
         #expect(model.knownLanguages(in: .dictation).isEmpty)
         #expect(model.knownLabels(in: nil) == ["draft", "recap"])
         // The inspector suggests every label in the library, whatever category the entry sits in.
-        #expect(model.allKnownLabels == ["draft", "recap"])
+        #expect(model.labels.allKnownLabels == ["draft", "recap"])
     }
 
     @Test("the per-category vocabulary is dropped when the library changes")
@@ -834,7 +834,7 @@ struct AppModelLibraryTests {
     @Test("a failed label edit, move, pin, rename, delete, restore or purge shows a toast, not a phase change")
     func libraryMutationFailuresDoNotGatePhase() async {
         let mutations: [(String, (AppModel) -> Void)] = [
-            ("label edit", { $0.addLabel("x", to: "missing") }),
+            ("label edit", { $0.labels.addLabel("x", to: "missing") }),
             ("move", { $0.moveEntry("missing", to: .meeting) }),
             ("pin", { $0.togglePinned(for: "missing") }),
             ("rename", { $0.renameEntry("missing", to: "New name") }),

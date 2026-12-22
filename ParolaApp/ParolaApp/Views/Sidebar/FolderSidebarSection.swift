@@ -53,14 +53,7 @@ private struct FolderRow: View {
         label
             .badge(count)
             .tag(SidebarItem.folder(folder.id))
-            .background {
-                if targeted {
-                    RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                        .fill(DS.Color.accent.opacity(0.22))
-                        .padding(.horizontal, -6)
-                        .padding(.vertical, -2)
-                }
-            }
+            .sidebarDropHighlight(targeted)
             .contextMenu { FolderRowMenu(model: model, folder: folder) }
             .onDrop(of: FolderDrop.types, delegate: FolderRowDropDelegate(folderID: folder.id, model: model) { targeted = $0 })
             .draggable(dragPayload())

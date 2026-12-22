@@ -171,7 +171,7 @@ private struct SearchFilterChips: View {
                 if !labels.isEmpty {
                     Divider()
                     ForEach(labels, id: \.self) { label in
-                        Toggle(isOn: choosing(.label, label, in: tokens)) { Text(verbatim: label) }
+                        Toggle(isOn: choosing(.label, label, in: tokens)) { LabelMenuTitle(label, tint: model.labels.tint(of: label)) }
                     }
                 }
             } label: {

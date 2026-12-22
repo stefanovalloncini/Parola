@@ -431,7 +431,7 @@ struct LibraryListLayoutTests {
         }
         let hosted = await host(shown, groupsByDate: false)
         defer { close(hosted) }
-        hosted.model.labelFilter = "Work"
+        hosted.model.labels.labelFilter = "Work"
         hosted.model.dateRangeFilter = .month
         #expect(await settled(hosted) { table(hosted)?.numberOfRows == 3 }, "the page top and the two Work rows")
         let firstList = try #require(table(hosted))
@@ -448,7 +448,7 @@ struct LibraryListLayoutTests {
         let back = await settled(hosted) { table(hosted).map { $0 !== firstList && $0.numberOfRows > 0 } ?? false }
         #expect(back, "the list was mounted again")
         #expect(table(hosted)?.numberOfRows == 3, "rows: \(table(hosted)?.numberOfRows ?? -1)")
-        #expect(hosted.model.labelFilter == "Work")
+        #expect(hosted.model.labels.labelFilter == "Work")
         #expect(hosted.model.dateRangeFilter == .month)
     }
 

@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// A label on an entry: filing, not an action, so it is neutral. Read-only in a library row; removable in the inspector.
+/// A small neutral chip: read-only for what a search hit counts, or a label with its dot and a remove button in the inspector.
 struct LabelChip: View {
     let title: String
+    var tint: LibraryTint?
     /// True where the chip sits on the accent fill of a chosen row.
     var onAccent = false
     var onRemove: (() -> Void)?
@@ -28,6 +29,7 @@ struct LabelChip: View {
 
     private func removable(_ onRemove: @escaping () -> Void) -> some View {
         HStack(spacing: DS.Spacing.tight) {
+            LabelDot(tint: tint)
             Text(verbatim: title)
                 .font(DS.Font.secondary.weight(.medium))
                 .foregroundStyle(DS.Color.primaryText)

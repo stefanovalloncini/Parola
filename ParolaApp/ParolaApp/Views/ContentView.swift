@@ -54,6 +54,7 @@ struct ContentView: View {
         .background(ComparisonSelectionWatch(comparison: comparison))
         .contentSheets()
         .librarySelectionAlerts()
+        .labelDialogs()
         .background { TranslationHostView() }
         .modifier(SplitDropZone())
         .overlay { QuickSearchOverlay(host: .main) }

@@ -22,7 +22,7 @@ enum LibraryOrigin: Equatable {
         guard page.route == .transcript else { return nil }
         if page.searching { return .search }
         switch SidebarSelection.place(of: page) {
-        case .library?: return page.listShowing ? .all : nil
+        case .library?, .label?: return page.listShowing ? .all : nil
         case .category(let category)?: return .category(category)
         case .person(let id)?: return .person(id)
         case .folder(let id)?: return .folder(id)
@@ -52,41 +52,6 @@ struct LibraryCounts: Equatable {
 
     func count(of category: EntryCategory) -> Int {
         byCategory[category] ?? 0
-    }
-}
-
-struct LabelWrite {
-    let sequence: Int
-    let write: Task<Void, Never>
-    let settled: Task<Void, Never>
-}
-
-struct LabelChange: Sendable {
-    let id: LibraryEntry.ID
-    let edit: LabelEdit
-}
-
-/// One change to an entry's label list; applying it yields the change that undoes it.
-enum LabelEdit {
-    case add(String)
-    case insert(String, at: Int)
-    case remove(String)
-
-    func apply(to labels: inout [String]) -> LabelEdit? {
-        switch self {
-        case .add(let label):
-            guard !labels.contains(where: { $0.localizedCaseInsensitiveCompare(label) == .orderedSame }) else { return nil }
-            labels.append(label)
-            return .remove(label)
-        case .insert(let label, let index):
-            guard !labels.contains(where: { $0.localizedCaseInsensitiveCompare(label) == .orderedSame }) else { return nil }
-            labels.insert(label, at: min(index, labels.count))
-            return .remove(label)
-        case .remove(let label):
-            guard let index = labels.firstIndex(of: label) else { return nil }
-            labels.remove(at: index)
-            return .insert(label, at: index)
-        }
     }
 }
 
@@ -163,14 +128,22 @@ extension AppModel {
 
     /// A refresh differing only in `lastOpenedAt` is masked out, so its writer patches the row here.
     func patchLibraryEntry(id: LibraryEntry.ID, _ edit: (inout ParolaDocument.Manifest) -> Void) {
-        guard let index = libraryEntries.firstIndex(where: { $0.id == id }) else { return }
-        let current = libraryEntries[index]
-        var manifest = current.manifest
-        edit(&manifest)
-        guard manifest != current.manifest else { return }
-        libraryEntries[index] = LibraryEntry(
-            id: current.id, bundleURL: current.bundleURL, manifest: manifest
-        )
+        patchLibraryEntries([id]) { _, manifest in edit(&manifest) }
+    }
+
+    /// One assignment for all of them, so an edit to many rows repaints the list once.
+    func patchLibraryEntries(_ ids: Set<LibraryEntry.ID>, _ edit: (LibraryEntry.ID, inout ParolaDocument.Manifest) -> Void) {
+        var entries = libraryEntries
+        var changed = false
+        for (index, current) in entries.enumerated() where ids.contains(current.id) {
+            var manifest = current.manifest
+            edit(current.id, &manifest)
+            guard manifest != current.manifest else { continue }
+            entries[index] = LibraryEntry(id: current.id, bundleURL: current.bundleURL, manifest: manifest)
+            changed = true
+        }
+        guard changed else { return }
+        libraryEntries = entries
         libraryLocalEdits &+= 1
     }
 
@@ -303,81 +276,6 @@ extension AppModel {
             .min { $0.lastPathComponent < $1.lastPathComponent }
         guard let audio else { return 0 }
         return size(of: audio) ?? 0
-    }
-
-    func labels(for id: LibraryEntry.ID) -> [String] {
-        pendingLabels[id] ?? libraryEntry(id: id)?.labels ?? []
-    }
-
-    /// False when the label is blank or the entry already carries it in any casing.
-    @discardableResult
-    func addLabel(_ label: String, to id: LibraryEntry.ID) -> Bool {
-        addLabel(label, to: [id])
-    }
-
-    /// False when the label is blank or every entry carries it already; one undo step takes it off all of them.
-    @discardableResult
-    func addLabel(_ label: String, to ids: [LibraryEntry.ID]) -> Bool {
-        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
-        return applyLabelEdit(.add(trimmed), to: ids, actionName: String(localized: "Add Label"))
-    }
-
-    func removeLabel(_ label: String, from id: LibraryEntry.ID) {
-        removeLabel(label, from: [id])
-    }
-
-    func removeLabel(_ label: String, from ids: [LibraryEntry.ID]) {
-        applyLabelEdit(.remove(label), to: ids, actionName: String(localized: "Remove Label"))
-    }
-
-    @discardableResult
-    private func applyLabelEdit(_ edit: LabelEdit, to ids: [LibraryEntry.ID], actionName: String) -> Bool {
-        applyLabelEdits(ids.map { LabelChange(id: $0, edit: edit) }, actionName: actionName)
-    }
-
-    @discardableResult
-    private func applyLabelEdits(_ changes: [LabelChange], actionName: String) -> Bool {
-        var inverses: [LabelChange] = []
-        for change in changes {
-            var next = labels(for: change.id)
-            guard let inverse = change.edit.apply(to: &next) else { continue }
-            inverses.append(LabelChange(id: change.id, edit: inverse))
-            writeLabels(next, for: change.id)
-        }
-        guard !inverses.isEmpty else { return false }
-        registerUndoStep(actionName: actionName) { $0.applyLabelEdits(inverses, actionName: actionName) }
-        return true
-    }
-
-    /// Writes queue behind each other and nothing else; one library refresh follows the last of a burst, and the list stays pending until it lands.
-    private func writeLabels(_ labels: [String], for id: LibraryEntry.ID) {
-        pendingLabels[id] = labels
-        patchLibraryEntry(id: id) { $0.labels = labels }
-        let previous = labelWrites[id]
-        let sequence = (previous?.sequence ?? 0) &+ 1
-        let write = Task { [weak self] in
-            await previous?.write.value
-            guard let self else { return }
-            do {
-                try await library.setLabels(labels, for: id)
-            } catch {
-                noteLibraryFailure(String(localized: "Couldn't update labels"), error)
-            }
-        }
-        let settled = Task { [weak self] in
-            await write.value
-            guard let self, labelWrites[id]?.sequence == sequence else { return }
-            await refreshLibraryAndWait()
-            guard labelWrites[id]?.sequence == sequence else { return }
-            labelWrites[id] = nil
-            pendingLabels[id] = nil
-        }
-        labelWrites[id] = LabelWrite(sequence: sequence, write: write, settled: settled)
-    }
-
-    func awaitLabelWrites(for id: LibraryEntry.ID) async {
-        await labelWrites[id]?.settled.value
     }
 
     func moveEntry(_ id: LibraryEntry.ID, to category: EntryCategory) {
@@ -830,7 +728,13 @@ extension AppModel {
         libraryFilter = nil
         folderFilter = nil
         personFilter = nil
+        labels.labelFilter = nil
         showList()
+    }
+
+    /// A label's own page is the whole library under its filter, so a category or folder picked from it starts without the label.
+    func leaveLabelPage() {
+        if case .label = SidebarSelection.listPlace(of: sidebarPage) { labels.labelFilter = nil }
     }
 
     func browseAll() {
@@ -839,6 +743,7 @@ extension AppModel {
 
     func browseCategory(_ category: EntryCategory) {
         leaveFailedPhase()
+        leaveLabelPage()
         libraryFilter = category
         folderFilter = nil
         personFilter = nil
@@ -930,7 +835,8 @@ extension AppModel {
             searching: hasSearchResults,
             libraryFilter: libraryFilter,
             folderFilter: folderFilter,
-            personFilter: personFilter
+            personFilter: personFilter,
+            labelKey: labels.labelFilter.map(labels.key)
         )
     }
 

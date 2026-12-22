@@ -190,6 +190,7 @@ public struct WebhookBody: Encodable, Sendable, Equatable {
     var duration: Double?
     var language: String
     var category: String
+    var labels: [String]
     var sourceApp: String?
     var text: String
     var summary: String?
@@ -205,6 +206,7 @@ public struct WebhookBody: Encodable, Sendable, Equatable {
         duration = payload.duration
         language = payload.language
         category = payload.category.rawValue
+        labels = payload.labels
         sourceApp = payload.sourceAppBundleID
         text = payload.transcript.text
         summary = payload.summary?.text

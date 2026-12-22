@@ -217,16 +217,23 @@ private struct PaletteRowView: View {
     let selected: Bool
     let serif: Bool
 
+    @Environment(AppModel.self) private var model
     @State private var hovering = false
 
     private var isHit: Bool { row.kind == .hit }
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: row.symbol)
-                .font(.system(size: 13))
-                .frame(width: 16)
-                .foregroundStyle(selected ? DS.Color.onAccent.opacity(0.8) : DS.Color.secondaryText)
+            Group {
+                if let label = row.label {
+                    LabelDot(tint: model.labels.tint(of: label), side: 11, onAccent: selected)
+                } else {
+                    Image(systemName: row.symbol)
+                        .font(.system(size: 13))
+                        .foregroundStyle(selected ? DS.Color.onAccent.opacity(0.8) : DS.Color.secondaryText)
+                }
+            }
+            .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(Self.marked(row.title, row.highlights, selected: selected))
                     .font(isHit ? .system(size: 14, design: serif ? .serif : .default) : .system(size: 14.5))

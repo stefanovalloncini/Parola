@@ -393,6 +393,7 @@ public struct ParolaDocument: Sendable {
                 category: category,
                 deletedAt: deletedAt,
                 audioFilename: audioFilename,
+                labels: imported?.labels ?? [],
                 segmentNotes: imported?.segmentNotes ?? [:],
                 favoriteSegments: TakeMarkers.favoriteSegmentIDs(markers: markers ?? [], segments: transcript.segments),
                 durationSeconds: transcript.durationSeconds.flatMap { $0 > 0 ? $0 : nil },
