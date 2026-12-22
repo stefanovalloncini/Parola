@@ -2,6 +2,12 @@ import AppKit
 import Foundation
 import ParolaCore
 
+/// The transcript a sheet, an alert or an edit was opened on: its entry, or its install while the library has no entry for it.
+struct OpenTranscriptID: Equatable {
+    let entryID: LibraryEntry.ID?
+    let install: Int
+}
+
 extension AppModel {
 
     /// Where the main window stands: closed, out of sight (minimized, or hidden with the app), or on screen.
@@ -97,6 +103,27 @@ extension AppModel {
         bringMainWindowForward(activate: activate)
         guard selectedEntryID != id || transcript == nil || !transcriptIsOnScreen else { return }
         _ = loadEntry(id)
+    }
+
+    var openTranscriptID: OpenTranscriptID {
+        OpenTranscriptID(entryID: selectedEntryID, install: derivedArtifactsGeneration)
+    }
+
+    /// Whether the main window still shows it, a save that has given it an entry since included.
+    func isStillOpen(_ opened: OpenTranscriptID) -> Bool {
+        opened.entryID.map { $0 == selectedEntryID } ?? (opened.install == derivedArtifactsGeneration)
+    }
+
+    /// What was asked about a transcript leaves with it, so the answer can't land on the next one.
+    func closeSheetsOfOpenTranscript() {
+        if showingSpeakersSheet { showingSpeakersSheet = false }
+        if showingRelabelSheet { closeDetectSpeakersAgain() }
+        if showingTranscribeAgainLanguages { showingTranscribeAgainLanguages = false }
+        pickedTranscribeAgainLanguage = nil
+        if pendingRetranscribe != nil { pendingRetranscribe = nil }
+        if exportSheetOpen { exportSheetOpen = false }
+        if burn.burnSheetOpen { burn.burnSheetOpen = false }
+        if pendingSegmentEditID != nil { pendingSegmentEditID = nil }
     }
 
     func openKeyViewerInMainWindow() {

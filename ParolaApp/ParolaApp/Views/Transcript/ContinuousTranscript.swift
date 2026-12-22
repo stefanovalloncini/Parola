@@ -204,6 +204,10 @@ struct ContinuousChunks: View {
                 reveal: { await revealPendingSegment() }
             )
         }
+        .onTranscriptReplaced {
+            renamingSpeaker = nil
+            assigningChunkID = nil
+        }
         .alert("Rename speaker", isPresented: isRenamingSpeaker, presenting: renamingSpeaker) { current in
             TextField("Name", text: $draftSpeakerName)
             Button("Cancel", role: .cancel) { renamingSpeaker = nil }

@@ -81,6 +81,7 @@ struct OverviewChapters: View {
             ChapterActions()
         }
         .background(ChapterFollower(starts: followedStarts, current: $current))
+        .onTranscriptReplaced { renaming = nil }
         .alert(renameTitle, isPresented: isRenaming) {
             TextField("Name", text: $draftName)
             Button("Cancel", role: .cancel) { renaming = nil }

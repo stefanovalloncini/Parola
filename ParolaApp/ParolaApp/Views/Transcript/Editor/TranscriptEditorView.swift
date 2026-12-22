@@ -1110,6 +1110,10 @@ struct TranscriptEditorPane: View {
             spellingToggled: { [model] in model.transcriptChecksSpelling = $0 }
         )
         .overlay(alignment: .topLeading) { assignAnchor }
+        .onTranscriptReplaced {
+            renamingSpeaker = nil
+            assigning = nil
+        }
         .alert("Rename speaker", isPresented: isRenamingSpeaker, presenting: renamingSpeaker) { current in
             TextField("Name", text: $draftSpeakerName)
             Button("Cancel", role: .cancel) { renamingSpeaker = nil }

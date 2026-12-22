@@ -356,11 +356,6 @@ extension AppModel {
 
     var canRenameOpenTranscript: Bool { mainTranscriptCommandsEnabled && selectedEntryID != nil }
 
-    func renameOpenTranscript(to newName: String) {
-        guard let id = selectedEntryID else { return }
-        renameEntry(id, to: newName)
-    }
-
     /// Only rows the library knows, so an undo never invents a value for an entry it never saw.
     func knownValues<Value>(
         of ids: [LibraryEntry.ID], _ value: (LibraryEntry) -> Value

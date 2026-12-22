@@ -50,6 +50,7 @@ struct SegmentCard: View {
     @Environment(\.displayScale) private var displayScale
     @State private var hovering: Bool = false
     @State private var inlineEdit = InlineEdit()
+    @State private var editedLine: EditedLine?
     @State private var draftText: String = ""
     @State private var renamingSpeaker: Bool = false
     @State private var draftSpeakerName: String = ""
@@ -124,6 +125,13 @@ struct SegmentCard: View {
             guard pending, isEditable else { return }
             model.pendingSegmentEditID = nil
             beginEditing()
+        }
+        .onTranscriptReplaced {
+            endEditing(.commit)
+            renamingSpeaker = false
+            assigningSpeaker = false
+            assigningPerson = false
+            timingPopoverOpen = false
         }
         .modifier(SegmentCardAlerts(
             isEditable: isEditable,
@@ -473,6 +481,7 @@ struct SegmentCard: View {
                     endEditing(.cancel)
                     return .handled
                 }
+                .onDisappear { endEditing(.commit) }
         } else {
             let shown = shownText
             cardText(shown.text, karaoke: shown.karaoke)
@@ -688,6 +697,7 @@ struct SegmentCard: View {
 
     private func beginEditing() {
         draftText = segment.text
+        editedLine = EditedLine(transcript: model.openTranscriptID, segment: segment)
         inlineEdit.begin()
         Task { @MainActor in editingFocus = true }
     }
@@ -719,10 +729,16 @@ struct SegmentCard: View {
         }
     }
 
+    /// The line an edit was opened on: when another transcript opens, the card can hold that one's line before the edit ends.
+    private struct EditedLine {
+        let transcript: OpenTranscriptID
+        let segment: TranscriptSegment
+    }
+
     private func endEditing(_ ending: EditEnding) {
-        if let text = inlineEdit.end(ending, draft: draftText, original: segment.text) {
-            model.editSegment(id: segment.id, newText: text)
-        }
+        guard let line = editedLine,
+              let text = inlineEdit.end(ending, draft: draftText, original: line.segment.text) else { return }
+        model.editSegment(id: line.segment.id, newText: text, openedOn: line.transcript)
     }
 
     nonisolated static func syntheticKaraokeTokens(_ text: String) -> [String] {

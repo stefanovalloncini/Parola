@@ -82,6 +82,62 @@ struct AppModelSelectionSafetyTests {
         )
     }
 
+    @Test("a sheet or an alert opened on one transcript closes when another opens, and stays when a save gives its own an entry")
+    func sheetsLeaveWithTheirTranscript() async throws {
+        let model = makeModel()
+        let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        let first = try await store.add(transcript: makeTranscript("first"), audioSource: nil, category: .transcription)
+        let second = try await store.add(transcript: makeTranscript("second"), audioSource: nil, category: .transcription)
+        func openSheets() {
+            model.showingSpeakersSheet = true
+            model.showingRelabelSheet = true
+            model.showingTranscribeAgainLanguages = true
+            model.pendingRetranscribe = RetranscribeAsk(modelName: "m", language: nil, choiceLabel: "Model", substituteModelLabel: nil)
+            model.exportSheetOpen = true
+            model.burn.burnSheetOpen = true
+        }
+        func sheetsUp() -> [Bool] {
+            [
+                model.showingSpeakersSheet, model.showingRelabelSheet, model.showingTranscribeAgainLanguages,
+                model.pendingRetranscribe != nil, model.exportSheetOpen, model.burn.burnSheetOpen,
+            ]
+        }
+
+        model.installFetchedSubtitles(makeTranscript("captions"))
+        openSheets()
+        try await model.openEntry(first.id)
+        #expect(!sheetsUp().contains(true), "an entry opened over an unsaved transcript")
+
+        openSheets()
+        try await model.openEntry(second.id)
+        #expect(!sheetsUp().contains(true), "one entry opened over another")
+
+        model.installFetchedSubtitles(makeTranscript("captions"))
+        openSheets()
+        model.selectLanded(first.id)
+        #expect(!sheetsUp().contains(false), "the same transcript, saved as an entry")
+    }
+
+    @Test("a line edit still open when another transcript opens goes to the line it was made on")
+    func lineEditStaysWithItsTranscript() async throws {
+        let model = makeModel()
+        let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        let first = try await store.add(transcript: makeTranscript("first"), audioSource: nil, category: .transcription)
+        let second = try await store.add(transcript: makeTranscript("second"), audioSource: nil, category: .transcription)
+        try await model.openEntry(first.id)
+        let opened = model.openTranscriptID
+        try await model.openEntry(second.id)
+
+        model.editSegment(id: 0, newText: "first, corrected", openedOn: opened)
+
+        let saved = await poll {
+            (try? await model.library.load(first.id))?.document.transcript.segments.first?.text == "first, corrected"
+        }
+        #expect(saved)
+        #expect(model.transcript?.segments.first?.text == "second")
+        #expect(model.pendingTranscriptSaveTask == nil, "nothing of it is on its way to the open entry")
+    }
+
     @Test("batch events paint the batch's phase and leave a take recording on its Stage")
     func batchEventsLeaveTheTake() async {
         let model = makeModel()

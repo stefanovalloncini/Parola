@@ -1764,6 +1764,7 @@ final class AppModel {
         willSet { if newValue != selectedEntryID { flushTranscriptText() } }
         didSet {
             guard oldValue != selectedEntryID else { return }
+            if oldValue != nil { closeSheetsOfOpenTranscript() }
             isEditingTranscriptText = false
             keptTranscriptRows.clear()
             transcriptPaneMode = selectedEntryID.flatMap { libraryEntry(id: $0) }.map(Self.holdsOnlyNotes) == true ? .notes : .transcript
@@ -2102,7 +2103,7 @@ final class AppModel {
         }
     }
     @ObservationIgnored private var stopRequestedDuringStart = false
-    @ObservationIgnored var derivedArtifactsGeneration = 0
+    var derivedArtifactsGeneration = 0
     @ObservationIgnored var loadEntryGeneration = 0
     @ObservationIgnored var launchPurgeTask: Task<Void, Never>?
 

@@ -77,17 +77,30 @@ extension AppModel {
     }
 
     func editSegment(id: TranscriptSegment.ID, newText: String) {
-        guard var t = transcript else { return }
-        guard let idx = t.segments.firstIndex(where: { $0.id == id }) else { return }
-        let trimmed = newText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != t.segments[idx].text else { return }
-        t.segments[idx].retext(trimmed)
-        t.updateTranslations { translation in
-            var translation = translation
-            translation.segments[id] = nil
-            return translation
+        guard let edited = transcript?.rewording(id, to: newText) else { return }
+        applyTranscriptEdit(edited, actionName: String(localized: "Edit Segment"))
+    }
+
+    /// The line belongs to the transcript its edit was opened on: with another one open by now, the words go to that entry in the library.
+    func editSegment(id: TranscriptSegment.ID, newText: String, openedOn opened: OpenTranscriptID) {
+        guard !isStillOpen(opened) else {
+            editSegment(id: id, newText: newText)
+            return
         }
-        applyTranscriptEdit(t, actionName: String(localized: "Edit Segment"))
+        guard let entryID = opened.entryID, !entryTrims.isBusy(entryID) else { return }
+        // A save still waiting holds a copy from before these words and would write over them.
+        let waitingSave = pendingTranscriptSaveTask
+        Task { [weak self, library] in
+            await waitingSave?.value
+            do {
+                try await library.mutateTranscript(for: entryID) { transcript in
+                    if let edited = transcript.rewording(id, to: newText) { transcript = edited }
+                }
+                self?.refreshLibrary()
+            } catch {
+                self?.warn(FailureText.message(for: error), title: .libraryNotSaved)
+            }
+        }
     }
 
     private var focusedSegment: TranscriptSegment? {
@@ -348,6 +361,21 @@ extension Transcript {
 }
 
 extension Transcript {
+    /// The transcript with one line reworded, without the translation of its old words; nil when the line is gone or nothing changes.
+    func rewording(_ id: TranscriptSegment.ID, to newText: String) -> Transcript? {
+        guard let index = segments.firstIndex(where: { $0.id == id }) else { return nil }
+        let trimmed = newText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != segments[index].text else { return nil }
+        var edited = self
+        edited.segments[index].retext(trimmed)
+        edited.updateTranslations { translation in
+            var translation = translation
+            translation.segments[id] = nil
+            return translation
+        }
+        return edited
+    }
+
     /// A line whose words changed loses the translation of the old ones; undo brings it back with the words.
     func droppingTranslations(ofLinesChangedFrom old: Transcript) -> Transcript {
         guard translation != nil else { return self }

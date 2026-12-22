@@ -133,6 +133,7 @@ struct SpeakerPersonRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .axLeaf("Inspector.People.Row.\(label)")
+        .onTranscriptReplaced { naming = false }
         .alert("Assign speaker", isPresented: $naming) {
             TextField("Name", text: $draftName)
             Button("Cancel", role: .cancel) {}

@@ -161,6 +161,7 @@ extension AppModel {
         // Segment ids are positions, not identities, so a reveal left over from the last transcript would hold an unrelated line in the next one.
         pendingRevealSegmentID = nil
         if editingSegmentNote != nil { editingSegmentNote = nil }
+        if selectedEntryID == nil { closeSheetsOfOpenTranscript() }
         derivedArtifactsGeneration &+= 1
         aiJobs.cancelUnsaved()
         if promptOutput != nil { promptOutput = nil }

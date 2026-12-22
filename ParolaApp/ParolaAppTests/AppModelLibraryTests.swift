@@ -914,7 +914,7 @@ struct AppModelLibraryTests {
         try await model.openEntry(seeded.id)
         #expect(model.canRenameOpenTranscript)
 
-        model.renameOpenTranscript(to: "  Weekly sync  ")
+        model.renameEntry(seeded.id, to: "  Weekly sync  ")
         let renamed = await waitUntil { model.transcriptHeaderTitle == "Weekly sync" }
         #expect(renamed)
         #expect(model.libraryEntry(id: seeded.id)?.manifest.titleSource == .user)

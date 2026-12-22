@@ -57,11 +57,16 @@ struct TranscriptTitleHeading: View {
 
     @Environment(AppModel.self) private var model
     @Environment(TranscriptComparison.self) private var comparison: TranscriptComparison?
-    @State private var editing = false
+    @State private var editing: EditedTitle?
     @State private var draft = ""
     @State private var hovering = false
     @State private var folderMoveOpen = false
     @FocusState private var focused: Bool
+
+    private struct EditedTitle {
+        let entryID: LibraryEntry.ID
+        let name: String
+    }
 
     private var filedBadge: LibraryFolderBadge? {
         model.selectedEntryID.flatMap { model.libraryEntry(id: $0) }.flatMap { model.folderBadge(of: $0) }
@@ -80,7 +85,8 @@ struct TranscriptTitleHeading: View {
         .padding(.top, DS.Layout.transcriptTop)
         .padding(.bottom, gapBelow)
         .contextMenu { MenuActionGroups(groups: [menuItems]).menuIcons() }
-        .accessibilityElement(children: editing ? .contain : .combine)
+        .onTranscriptReplaced { endRename(commit: true) }
+        .accessibilityElement(children: editing != nil ? .contain : .combine)
         .accessibilityAddTraits(.isHeader)
         .menuAccessibility([menuItems])
         .axLeaf("Transcript.Heading.Title")
@@ -111,7 +117,7 @@ struct TranscriptTitleHeading: View {
 
     @ViewBuilder
     private func title(_ name: String) -> some View {
-        if editing {
+        if editing != nil {
             TextField("Title", text: $draft)
                 .textFieldStyle(.plain)
                 .font(DS.Font.display)
@@ -125,6 +131,7 @@ struct TranscriptTitleHeading: View {
                 .onChange(of: focused) { _, isFocused in
                     if !isFocused { endRename(commit: true) }
                 }
+                .onDisappear { endRename(commit: true) }
                 .axLeaf("Transcript.TextField.Title")
         } else {
             Text(verbatim: name)
@@ -172,18 +179,18 @@ struct TranscriptTitleHeading: View {
     }
 
     private func beginRename(_ name: String) {
-        guard model.canRenameOpenTranscript else { return }
+        guard model.canRenameOpenTranscript, let entryID = model.selectedEntryID else { return }
         draft = name
-        editing = true
+        editing = EditedTitle(entryID: entryID, name: name)
         Task { @MainActor in focused = true }
     }
 
     private func endRename(commit: Bool) {
-        guard editing else { return }
-        editing = false
+        guard let edited = editing else { return }
+        editing = nil
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard commit, !trimmed.isEmpty, trimmed != TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name else { return }
-        model.renameOpenTranscript(to: trimmed)
+        guard commit, !trimmed.isEmpty, trimmed != edited.name else { return }
+        model.renameEntry(edited.entryID, to: trimmed)
     }
 }
 
@@ -193,7 +200,7 @@ struct TranscriptMenuPopovers: ViewModifier {
     @State private var jumpOpen = false
     @State private var jumpDraft = ""
     @FocusState private var jumpFocused: Bool
-    @State private var renaming = false
+    @State private var renamingEntryID: LibraryEntry.ID?
     @State private var renameDraft = ""
 
     func body(content: Content) -> some View {
@@ -205,11 +212,12 @@ struct TranscriptMenuPopovers: ViewModifier {
             }
             .onChange(of: model.jumpToTimeRequests) { _, _ in jumpOpen = true }
             .onChange(of: model.renameRequests) { _, _ in beginRename() }
-            .alert("Rename entry", isPresented: $renaming) {
+            .onTranscriptReplaced { jumpOpen = false }
+            .alert("Rename entry", isPresented: isRenaming, presenting: renamingEntryID) { entryID in
                 TextField("Title", text: $renameDraft)
                 Button("Cancel", role: .cancel) {}
                     .accessibilityIdentifier("alert.rename.cancel")
-                Button("Rename") { model.renameOpenTranscript(to: renameDraft) }
+                Button("Rename") { model.renameEntry(entryID, to: renameDraft) }
                     .disabled(renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("alert.rename.confirm")
             }
@@ -219,10 +227,14 @@ struct TranscriptMenuPopovers: ViewModifier {
         Color.clear.frame(width: 1, height: 1)
     }
 
+    private var isRenaming: Binding<Bool> {
+        Binding(get: { renamingEntryID != nil }, set: { if !$0 { renamingEntryID = nil } })
+    }
+
     private func beginRename() {
         guard model.canRenameOpenTranscript else { return }
         renameDraft = model.transcriptHeaderTitle
-        renaming = true
+        renamingEntryID = model.selectedEntryID
     }
 
     private var jumpPopover: some View {

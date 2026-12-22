@@ -195,6 +195,24 @@ enum TranscriptHost {
     }
 }
 
+extension View {
+    /// Runs `action` once another transcript takes the place of the main window's; a save that only gives it an entry isn't that.
+    func onTranscriptReplaced(perform action: @escaping () -> Void) -> some View {
+        modifier(TranscriptReplacedAction(action: action))
+    }
+}
+
+private struct TranscriptReplacedAction: ViewModifier {
+    let action: () -> Void
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.onChange(of: model.openTranscriptID) { left, _ in
+            if !model.isStillOpen(left) { action() }
+        }
+    }
+}
+
 /// A long transcript builds its rows off the main actor; kept across Summary or Chat, the switch back draws them at once.
 @MainActor
 final class KeptTranscriptRows {

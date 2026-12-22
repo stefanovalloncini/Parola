@@ -27,6 +27,7 @@ struct LabelsSection: View {
                 }
                 .inspectorRow(vertical: DS.Spacing.small)
             }
+            .onTranscriptReplaced { draftLabel = "" }
         }
     }
 
