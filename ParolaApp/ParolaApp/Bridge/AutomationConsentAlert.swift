@@ -26,26 +26,29 @@ final class AutomationConsentAlert {
 
     /// A test-mode launch never activates Parola and never runs an app-modal alert, so one with no window to hang the sheet on leaves the question standing without an alert.
     func show(for model: AppModel) {
-        let activates = model.mode == .normal
-        let hosts = TakeRemote.questionHosts(for: model)
-        if let window = hosts.main ?? hosts.other {
-            if activates { NSApp.activate(ignoringOtherApps: true) }
-            sheetWindow = window
-            holdAllowButton(clock: model.clock)
-            presentation = Task { [self] in
-                finish(await alert.beginSheetModal(for: window))
-            }
-        } else if activates {
+        guard !showSheet(for: model), model.mode == .normal else { return }
+        // Inside a main-actor job the modal loop would hold up the one that switches Allow on; a cold launch may also have its window by the next turn.
+        MainRunLoopTurn.perform { [self] in
+            guard !finished, !showSheet(for: model) else { return }
             NSApp.activate(ignoringOtherApps: true)
             holdAllowButton(clock: model.clock)
-            presentation = Task { [self] in
-                guard !finished else { return }
-                modalIsRunning = true
-                let response = alert.runModal()
-                modalIsRunning = false
-                finish(response)
-            }
+            modalIsRunning = true
+            let response = alert.runModal()
+            modalIsRunning = false
+            finish(response)
         }
+    }
+
+    private func showSheet(for model: AppModel) -> Bool {
+        let hosts = TakeRemote.questionHosts(for: model)
+        guard let window = hosts.main ?? hosts.other else { return false }
+        if model.mode == .normal { NSApp.activate(ignoringOtherApps: true) }
+        sheetWindow = window
+        holdAllowButton(clock: model.clock)
+        presentation = Task { [self] in
+            finish(await alert.beginSheetModal(for: window))
+        }
+        return true
     }
 
     func close() {
