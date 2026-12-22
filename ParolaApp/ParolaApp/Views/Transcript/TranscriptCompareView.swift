@@ -26,6 +26,16 @@ struct TranscriptCompareView: View {
         .onChange(of: model.transcriptPaneMode) { _, _ in comparison.close() }
         .onChange(of: model.retranscribeRequest != nil) { _, running in if running { comparison.close() } }
         .onChange(of: model.openEntryPreviousTranscript == nil) { _, gone in if gone, !comparison.isKeeping { comparison.close() } }
+        .alert(
+            "Keep the previous transcript?",
+            isPresented: Binding(get: { comparison.losses != nil }, set: { if !$0 { comparison.losses = nil } }),
+            presenting: comparison.losses
+        ) { _ in
+            Button("Keep Previous Transcript", role: .destructive) { comparison.keep(.previous, model: model, confirmed: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: { losses in
+            Text("Deleted with the newer transcript: \(losses.map(\.name).formatted(.list(type: .and))).")
+        }
         .axBranch("Compare")
     }
 }

@@ -27,7 +27,47 @@ struct ReplacedByKeeping: Sendable {
     let shortSummary: String?
 }
 
+/// Something made on the newer transcript that Keep This One on the previous one would delete.
+enum KeepPreviousLoss: CaseIterable, Sendable {
+    case summary, chapters, chat, translation, notes, favorites, speakerNames
+
+    var name: String {
+        switch self {
+        case .summary: String(localized: "summary")
+        case .chapters: String(localized: "chapters")
+        case .chat: String(localized: "chat")
+        case .translation: String(localized: "translation")
+        case .notes: String(localized: "notes")
+        case .favorites: String(localized: "favorites")
+        case .speakerNames: String(localized: "speaker names")
+        }
+    }
+}
+
 extension AppModel {
+    func lossesOfKeepingPrevious(_ previous: Transcript) -> [KeepPreviousLoss] {
+        guard let current = transcript, let entry = selectedEntryID.flatMap({ libraryEntry(id: $0) }) else { return [] }
+        let fromMarkers = TakeMarkers.favoriteSegmentIDs(markers: entry.manifest.takeMarkers ?? [], segments: current.segments)
+        let me = peopleController.mePerson
+        let linked = peopleController.speakerAssignments.values.contains { $0 != me?.id }
+        let renamed = Set(current.uniqueSpeakers)
+            .subtracting(previous.uniqueSpeakers)
+            .subtracting(entry.manifest.conversationSpeakers ?? [])
+            .subtracting([meetingMeLabel, me?.name].compactMap { $0 })
+            .contains { $0.wholeMatch(of: /Speaker \d+/) == nil }
+        return KeepPreviousLoss.allCases.filter { loss in
+            switch loss {
+            case .summary: current.summary != nil
+            case .chapters: current.chapters?.isEmpty == false
+            case .chat: current.chatHistory?.isEmpty == false
+            case .translation: !current.translations.isEmpty
+            case .notes: !segmentNotesByID.isEmpty
+            case .favorites: !favoriteSegmentIDs.subtracting(fromMarkers).isEmpty
+            case .speakerNames: linked || renamed
+            }
+        }
+    }
+
     /// The stamp of the transcript the open entry's last Transcribe Again replaced, while it is kept.
     var openEntryPreviousTranscript: PreviousTranscriptStamp? {
         selectedEntryID.flatMap { libraryEntry(id: $0) }?.previousTranscript

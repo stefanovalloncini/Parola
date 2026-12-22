@@ -19,6 +19,8 @@ final class TranscriptComparison {
     /// The change Next Change and Previous Change move from; nil until one is picked.
     private(set) var focusedChange: Int?
     private(set) var isKeeping = false
+    /// What Keep This One on the previous side is asking about.
+    var losses: [KeepPreviousLoss]?
     var showsAll = false {
         didSet { if showsAll != oldValue { cut() } }
     }
@@ -55,6 +57,7 @@ final class TranscriptComparison {
         diff = nil
         excerpts = []
         focusedChange = nil
+        losses = nil
     }
 
     /// For a render or a test: shows a pair already loaded.
@@ -114,8 +117,15 @@ final class TranscriptComparison {
         return excerpts.first { $0.changes.contains(focusedChange) }?.id
     }
 
-    func keep(_ side: Side, model: AppModel) {
+    func keep(_ side: Side, model: AppModel, confirmed: Bool = false) {
         guard !isKeeping, isShowing(model.selectedEntryID) else { return }
+        if side == .previous, !confirmed, let previous = pair?.previous.transcript {
+            let losses = model.lossesOfKeepingPrevious(previous)
+            guard losses.isEmpty else {
+                self.losses = losses
+                return
+            }
+        }
         isKeeping = true
         Task {
             let kept = await (side == .previous ? model.keepPreviousTranscript() : model.keepCurrentTranscript())
