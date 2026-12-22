@@ -400,6 +400,32 @@ struct SettingRow<Trailing: View>: View {
     }
 }
 
+enum FormRowMetrics {
+    /// What a grouped form leaves above and under a row's content.
+    static let margin: CGFloat = 10
+}
+
+/// A setting with the ones that belong to it indented under it. They are one row of the form, whose own separators run full width
+/// whatever a row asks for.
+struct SettingRowGroup<Parent: View, Children: View>: View {
+    @ViewBuilder var parent: Parent
+    @ViewBuilder var children: Children
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            parent
+            Group(subviews: children) { rows in
+                ForEach(rows) { row in
+                    Divider()
+                        .padding(.vertical, FormRowMetrics.margin)
+                    row
+                }
+            }
+            .padding(.leading, 20)
+        }
+    }
+}
+
 /// A warning line for a section's footer or a row's notes: the triangle and the text in the warning colour.
 struct SettingsWarning: View {
     private let text: String
