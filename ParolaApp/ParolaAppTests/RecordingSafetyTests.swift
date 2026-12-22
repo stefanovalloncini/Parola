@@ -26,6 +26,27 @@ private func makeTakeWAV(label: String) throws -> URL {
     return url
 }
 
+/// A capture whose file is lost: its Stop fails, once the test lets it.
+private actor LostCapture: AudioSource {
+    private var released = false
+    private var held: CheckedContinuation<Void, Never>?
+
+    func prepare() async throws -> URL {
+        if !released { await withCheckedContinuation { held = $0 } }
+        throw ParolaError.transcriptionFailed("the file is gone")
+    }
+
+    func cancel() async {}
+
+    func estimatedDuration() async -> Double? { nil }
+
+    func letGo() {
+        released = true
+        held?.resume()
+        held = nil
+    }
+}
+
 /// The notepad for as long as the window keeps the take's Stage up.
 private struct StageNotepad: View {
     @Environment(AppModel.self) private var model
@@ -150,6 +171,24 @@ extension TranscriberMockSuites {
                 }
                 #expect(saved == ["Decide on the budget"])
             }
+        }
+
+        @Test("a take whose file is lost after a newer take began still has its notes saved")
+        func notesOfALostTakeBehindANewerOne() async throws {
+            let model = makeModel()
+            let lost = LostCapture()
+            model.installTestTake(source: .microphone, liveSource: lost)
+            let take = try #require(model.recording?.takeID)
+            model.writeTakeNote(UUID(), text: "Decide on the budget", of: take)
+            model.stopRecordingAndTranscribe()
+            model.installTestTake(source: .microphone)
+            defer { model.endTestTake() }
+
+            await lost.letGo()
+
+            let saved = await entries(model, count: 1)
+            #expect(saved.map { $0.takeNotes.map(\.text) } == [["Decide on the budget"]])
+            #expect(model.recording?.notes.isEmpty == true)
         }
 
         @Test("a failed take is saved to the library, and Retry transcribes that entry instead of adding another")

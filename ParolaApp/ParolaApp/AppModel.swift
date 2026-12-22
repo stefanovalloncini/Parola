@@ -5606,6 +5606,8 @@ final class AppModel {
                 mute.release()
                 liveCompanionAudioURL = nil
                 clearTakeReadouts(of: take?.id)
+                // Read before the checkpoint goes: once a newer take has the session, it alone has what was typed after Stop.
+                let given = withNewestNotes(given, of: take?.id, recovery: recovery)
                 if let recovery {
                     recoveryHeldByTake.remove(recovery)
                     endRecovery(recovery)
@@ -5613,6 +5615,7 @@ final class AppModel {
                 liveRecordingAudioURL = nil
                 let message = Self.transcriptionFailureMessage(for: error)
                 reportTakeFailure(message, take: take?.id)
+                if let take { keepNotesAlone(of: FinishingAlone(take: take, annotations: given)) }
                 resolveRecordingOutcome(.failure(IntentActionError.failed(message)), take: take?.id)
             }
         }
