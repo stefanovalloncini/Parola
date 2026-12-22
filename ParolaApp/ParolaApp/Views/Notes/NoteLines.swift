@@ -82,13 +82,14 @@ private struct NoteLine<Field: View, Now: View>: View {
     let delete: ((TakeNote.ID) -> Void)?
     @ViewBuilder let field: Field
     @ViewBuilder let now: Now
+    @Environment(AppModel.self) private var model
     @State private var hovering = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.regular) {
             time
-                .font(DS.Font.secondaryDigits)
-                .frame(minWidth: 44, alignment: .trailing)
+                .font(model.settings.monospacedTimestamps ? DS.Font.mono : DS.Font.secondaryDigits)
+                .frame(minWidth: 44, alignment: .leading)
             field
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.primaryText)
