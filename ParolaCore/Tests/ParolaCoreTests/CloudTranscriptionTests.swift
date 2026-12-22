@@ -11,6 +11,7 @@ actor ScriptedCloudTransport: CloudHTTPTransport {
         case plain(String)
         case status(Int, String)
         case offline(URLError.Code)
+        case notReceived
         case hang
     }
 
@@ -33,6 +34,8 @@ actor ScriptedCloudTransport: CloudHTTPTransport {
             return (Data(body.utf8), Self.response(request, status: status))
         case .offline(let code):
             throw URLError(code)
+        case .notReceived:
+            throw CloudRequestNotReceived(cause: URLError(.cannotConnectToHost))
         case .hang:
             try await Task.sleep(for: .seconds(600))
             throw CancellationError()
@@ -372,9 +375,25 @@ struct CloudTranscriptionRunTests {
         #expect(await transport.count == 1)
     }
 
-    @Test("a dropped connection is tried once more, then the run fails as unreachable")
+    @Test("audio the service may already be working on is not sent again", arguments: [
+        (URLError.Code.timedOut, CloudTranscriptionError.timedOut(service: "Work OpenAI")),
+        (.networkConnectionLost, .unreachable(service: "Work OpenAI", part: 1, of: 2)),
+    ])
+    func sentAudioIsNotResent(code: URLError.Code, expected: CloudTranscriptionError) async throws {
+        let transport = ScriptedCloudTransport([.offline(code), .answer(Self.firstPart), .answer(Self.secondPart)])
+        let (session, audio, folder) = try await makeSession(transport)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let error = await #expect(throws: CloudTranscriptionError.self) {
+            _ = try await session.transcribe(source: FileAudioSource(url: audio), options: options())
+        }
+        #expect(error == expected)
+        #expect(await transport.count == 1)
+    }
+
+    @Test("a service that can't be connected to is tried once more, then the run fails as unreachable")
     func networkErrorRetriesOnce() async throws {
-        let transport = ScriptedCloudTransport([.offline(.networkConnectionLost), .offline(.networkConnectionLost)])
+        let transport = ScriptedCloudTransport([.notReceived, .notReceived])
         let (session, audio, folder) = try await makeSession(transport)
         defer { try? FileManager.default.removeItem(at: folder) }
 

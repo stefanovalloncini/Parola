@@ -87,6 +87,22 @@ struct CloudLanguageModelLoopbackTests {
         #expect(await server.requests.count == 1)
     }
 
+    @Test("Audio counts as not received only when the connection failed before all of it was sent")
+    func uploadNotReceived() async throws {
+        let dropping = try await LoopbackHTTPServer { _, reply in reply.connection.forceCancel() }
+        let transport = URLSessionCloudTransport()
+        func upload(to base: URL) -> URLRequest {
+            var request = URLRequest(url: base.appending(path: "v1/audio/transcriptions"))
+            request.httpMethod = "POST"
+            return request
+        }
+
+        let lost = await #expect(throws: URLError.self) { try await transport.send(upload(to: dropping.baseURL), body: Data(count: 300_000)) }
+        #expect(lost?.code == .networkConnectionLost)
+        let dead = URL(string: "http://127.0.0.1:\(try closedLoopbackPort())")!
+        await #expect(throws: CloudRequestNotReceived.self) { try await transport.send(upload(to: dead), body: Data(count: 300_000)) }
+    }
+
     private func redirectingAndTarget() async throws -> (redirecting: LoopbackHTTPServer, target: LoopbackHTTPServer) {
         let target = try await LoopbackHTTPServer { _, reply in
             try await reply.start(status: 200, contentType: "application/json")
