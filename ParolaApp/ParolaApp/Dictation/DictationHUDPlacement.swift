@@ -81,11 +81,20 @@ enum DictationHUDPlacement {
         }
     }
 
-    /// Where the user dragged the HUD, at the size its state needs and kept on that screen; the style's place when there is no spot, or its screen is gone.
-    static func frame(_ context: Context, spot: NSPoint?, screens: [NSRect]) -> NSRect {
+    static func screen(holding spot: NSPoint, among screens: [NSRect]) -> NSRect? {
+        screens.first { $0.insetBy(dx: -1, dy: -1).contains(spot) }
+    }
+
+    /// Where the user dragged the HUD, at the size its state needs; the style's place when there is no spot, or its screen is gone.
+    /// On another screen than the spot's it takes the same relative place there, unless it `staysOnSpot`.
+    static func frame(_ context: Context, spot: NSPoint?, screens: [NSRect], staysOnSpot: Bool = false) -> NSRect {
         let placed = frame(context)
-        guard context.style.drawn != .nearField, let spot,
-              let screen = screens.first(where: { $0.insetBy(dx: -1, dy: -1).contains(spot) }) else { return placed }
+        guard context.style.drawn != .nearField, var spot, let home = screen(holding: spot, among: screens) else { return placed }
+        let screen = staysOnSpot || context.screenFrame == .zero ? home : context.screenFrame
+        if screen != home {
+            spot.x = screen.minX + (spot.x - home.minX) / home.width * screen.width
+            spot.y = screen.minY + (spot.y - home.minY) / home.height * screen.height
+        }
         let size = placed.size
         var origin = switch context.style {
         case .notch: NSPoint(x: spot.x - size.width / 2, y: spot.y - size.height)

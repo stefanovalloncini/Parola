@@ -156,6 +156,29 @@ struct DictationHUDDragTests {
         #expect(next.frame == DictationHUDPlacement.frame(context(.overlay)))
     }
 
+    @Test("a dragged overlay goes along to another display at the same relative spot, and stays on one it is dragged to")
+    func overlayFollowsTheDisplay() {
+        let beside = NSRect(x: 1512, y: 0, width: 3024, height: 1964)
+        let screens = [screen, beside]
+        let hud = DictationHUDPositioner(defaults: temporaryDefaults(), screens: { screens })
+        let panel = makePanel()
+        var elsewhere = context(.overlay)
+        elsewhere.screenFrame = beside
+        elsewhere.screenVisibleFrame = beside
+
+        hud.place(panel, context(.overlay))
+        panel.setFrameOrigin(NSPoint(x: 378 - panel.frame.width / 2, y: 491))
+        let dragged = panel.frame
+        hud.place(panel, elsewhere)
+        #expect(NSPoint(x: panel.frame.midX, y: panel.frame.minY) == NSPoint(x: 1512 + 756, y: 982))
+        hud.place(panel, context(.overlay))
+        #expect(panel.frame == dragged)
+
+        panel.setFrameOrigin(NSPoint(x: 2000, y: 300))
+        hud.place(panel, context(.overlay, hasPartial: true))
+        #expect(beside.contains(panel.frame))
+    }
+
     @Test("a HUD dragged to an edge stays on the screen as it grows")
     func growsOntoTheScreen() {
         let hud = positioner()
