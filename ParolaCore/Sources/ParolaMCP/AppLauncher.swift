@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import ParolaCore
 #if canImport(AppKit)
 import AppKit
 #endif
@@ -13,7 +14,7 @@ public enum AppLauncher {
         guard bundleIDs.contains(bundleID) else {
             throw MCPToolError("\"\(bundleID)\" is not Parola. bundleID can be \(bundleIDs.joined(separator: " or ")).")
         }
-        let portFile = portFileURL()
+        let portFile = cacheDirectory(of: bundleID == defaultBundleID ? .standard : .dev).appendingPathComponent("bridge.port")
 
         if FileManager.default.fileExists(atPath: portFile.path) {
             if bridgeListening(portFile: portFile) {
@@ -97,10 +98,11 @@ public enum AppLauncher {
         cacheDirectory().appendingPathComponent("bridge.json")
     }
 
-    private static func cacheDirectory() -> URL {
+    /// Each variant's bridge writes its port under its own name, so opening Dev never reads Parola's.
+    static func cacheDirectory(of variant: AppVariant = .standard) -> URL {
         let caches = (try? FileManager.default.url(
             for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: false
         )) ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Caches")
-        return caches.appendingPathComponent("Parola", isDirectory: true)
+        return caches.appendingPathComponent(variant.name, isDirectory: true)
     }
 }
