@@ -8,17 +8,25 @@ final class PieceProgress: Sendable {
         var pieces: [WhisperChunks.Piece] = []
         var reached: [Int] = []
         var reported = 0
+        var firstPassDone = false
+        var held: [Int: [LiveLine]] = [:]
+        /// The chunk whose lines are next in spoken order.
+        var speaking = 0
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let sampleRate: Double
     private let windowSamples: Int
     private let report: @Sendable (Double) -> Void
+    private let onLines: (@Sendable ([LiveLine]) -> Void)?
 
-    init(sampleRate: Int, windowSamples: Int, report: @escaping @Sendable (Double) -> Void) {
+    init(
+        sampleRate: Int, windowSamples: Int, onLines: (@Sendable ([LiveLine]) -> Void)? = nil, report: @escaping @Sendable (Double) -> Void
+    ) {
         self.sampleRate = Double(sampleRate)
         self.windowSamples = windowSamples
         self.report = report
+        self.onLines = onLines
     }
 
     var isPlanned: Bool { state.withLock { !$0.pieces.isEmpty } }
@@ -30,11 +38,43 @@ final class PieceProgress: Sendable {
         }
     }
 
-    /// Where in the recording, in seconds, the chunk holding `seek` starts; nil before the run has planned its chunks.
-    func chunkStart(ofSeek seek: Int) -> Double? {
+    /// The chunk holding `seek`, in seconds of the recording; nil before the run has planned its chunks.
+    func chunk(ofSeek seek: Int) -> Range<Double>? {
         state.withLock { state in
-            state.pieces.last { $0.start <= seek }.map { Double($0.start) / sampleRate }
+            state.pieces.last { $0.start <= seek }.map { Double($0.start) / sampleRate..<Double(max($0.start, $0.end)) / sampleRate }
         }
+    }
+
+    /// The lines of the chunk holding `seek`, handed on once every chunk before it has given its own. Chunks are decoded side by
+    /// side and end in any order. After the first pass nothing is: what is decoded then corrects lines already handed over.
+    func heard(_ lines: [LiveLine], seek: Int) {
+        release { state in
+            guard !state.firstPassDone, let index = state.pieces.lastIndex(where: { $0.start <= seek }) else { return }
+            state.held[index, default: []] += lines
+        }
+    }
+
+    func finishFirstPass() {
+        release { state in
+            state.reached = state.pieces.map(\.end)
+            state.firstPassDone = true
+        }
+    }
+
+    private func release(_ change: @Sendable (inout State) -> Void = { _ in }) {
+        guard let onLines else { return state.withLock { change(&$0) } }
+        let lines = state.withLock { state -> [LiveLine] in
+            change(&state)
+            var lines: [LiveLine] = []
+            for index in state.held.keys.filter({ $0 < state.speaking }).sorted() { lines += state.held.removeValue(forKey: index) ?? [] }
+            while state.speaking < state.pieces.count {
+                lines += state.held.removeValue(forKey: state.speaking) ?? []
+                guard state.reached[state.speaking] >= state.pieces[state.speaking].end else { break }
+                state.speaking += 1
+            }
+            return lines
+        }
+        if !lines.isEmpty { onLines(lines) }
     }
 
     /// A window starting at `seek` (samples on the recording's clock) was decoded.
@@ -62,5 +102,6 @@ final class PieceProgress: Sendable {
             return Double(done) / sampleRate
         }
         if let seconds { report(seconds) }
+        release()
     }
 }

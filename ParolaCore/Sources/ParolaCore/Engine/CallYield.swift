@@ -52,17 +52,21 @@ public final class CallYield: Sendable {
     }
 
     /// `body` over `0..<count` in turns of `size`. While a call is on, each turn takes at most `callWorkers` and runs at
-    /// `callPriority`; whether one is on is read again before every turn.
+    /// `callPriority`; whether one is on is read again before every turn. With `opening`, the first turn takes that many and
+    /// each one after it twice as many, up to `size`: a turn's results all come at its end, so a small one shows something soon.
     func paced<R: Sendable>(
-        count: Int, size: Int, _ body: @escaping @Sendable (Range<Int>) async -> [R]
+        count: Int, size: Int, opening: Int? = nil, _ body: @escaping @Sendable (Range<Int>) async -> [R]
     ) async -> [R] {
         var results: [R] = []
         var first = 0
+        let limit = max(1, size)
+        var size = opening.map { min(limit, max(1, $0)) } ?? limit
         while first < count {
             let yielding = current.callActive
-            let turn = first..<min(count, first + (yielding ? min(size, Self.callWorkers) : max(1, size)))
+            let turn = first..<min(count, first + (yielding ? min(size, Self.callWorkers) : size))
             results += yielding ? await Self.lowered { await body(turn) } : await body(turn)
             first = turn.upperBound
+            size = min(limit, size * 2)
         }
         return results
     }

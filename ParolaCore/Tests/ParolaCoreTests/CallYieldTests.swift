@@ -10,9 +10,9 @@ struct CallYieldTests {
         var priority: TaskPriority
     }
 
-    private func pace(_ yield: CallYield, count: Int, size: Int, onTurn: @escaping @Sendable (Int) -> Void = { _ in }) async -> [Turn] {
+    private func pace(_ yield: CallYield, count: Int, size: Int, opening: Int? = nil, onTurn: @escaping @Sendable (Int) -> Void = { _ in }) async -> [Turn] {
         let turns = OSAllocatedUnfairLock(initialState: [Turn]())
-        let results = await yield.paced(count: count, size: size) { range in
+        let results = await yield.paced(count: count, size: size, opening: opening) { range in
             let index = turns.withLock { turns in
                 turns.append(Turn(range: range, priority: Task.currentPriority))
                 return turns.count - 1
@@ -31,6 +31,13 @@ struct CallYieldTests {
         }.value
         #expect(turns.map(\.range) == [0..<16, 16..<32, 32..<40])
         #expect(turns.allSatisfy { $0.priority == .userInitiated })
+    }
+
+    @Test("a watched run opens with a small turn and doubles it up to its options' size")
+    func watchedRunOpensSmall() async {
+        let turns = await pace(CallYield(), count: 40, size: 16, opening: 2)
+        #expect(turns.map(\.range) == [0..<2, 2..<6, 6..<14, 14..<30, 30..<40])
+        #expect(await pace(CallYield(), count: 5, size: 1, opening: 2).map(\.range.count) == [1, 1, 1, 1, 1])
     }
 
     @Test("on a call each turn takes two chunks at background priority, though the run waits at user-initiated")

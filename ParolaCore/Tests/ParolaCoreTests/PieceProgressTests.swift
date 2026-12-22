@@ -36,6 +36,26 @@ import Testing
         #expect(seen.withLock { $0.count } == 1)
     }
 
+    @Test func linesAreHandedOnInSpokenOrder() {
+        let heard = OSAllocatedUnfairLock(initialState: [String]())
+        let progress = PieceProgress(
+            sampleRate: rate, windowSamples: 3000, onLines: { lines in heard.withLock { $0 += lines.map(\.text) } }, report: { _ in }
+        )
+        progress.plan(pieces(4))
+        progress.heard([LiveLine(start: 31, text: "second")], seek: 3000)
+        progress.windowDecoded(seek: 3000)
+        #expect(heard.withLock { $0 } == [], "the first chunk is still being decoded")
+        progress.heard([LiveLine(start: 1, text: "first")], seek: 0)
+        progress.windowDecoded(seek: 0)
+        #expect(heard.withLock { $0 } == ["first", "second"])
+        progress.heard([LiveLine(start: 91, text: "fourth")], seek: 3 * 3000)
+        progress.piecesDecoded(2..<4)
+        #expect(heard.withLock { $0 } == ["first", "second", "fourth"], "a silent chunk holds nothing back once its turn is over")
+        progress.finishFirstPass()
+        progress.heard([LiveLine(start: 1, text: "first, again")], seek: 0)
+        #expect(heard.withLock { $0.count } == 3)
+    }
+
     @Test func aLongPieceCountsItsWindowsAsTheyFinish() {
         let seen = OSAllocatedUnfairLock(initialState: [Double]())
         let progress = PieceProgress(sampleRate: rate, windowSamples: 3000) { value in seen.withLock { $0.append(value) } }

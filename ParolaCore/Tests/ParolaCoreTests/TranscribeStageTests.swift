@@ -131,9 +131,10 @@ struct TranscribeStageTests {
             TranscriptionSegment(seek: 88 * 16_000, start: 33, end: 36, text: "  "),
             TranscriptionSegment(seek: 88 * 16_000, start: 36, end: 39, text: " Second."),
         ]
-        #expect(WhisperKitTranscriber.lines(of: segments, chunkStart: 60).map(\.start) == [90, 96])
-        #expect(WhisperKitTranscriber.lines(of: segments, chunkStart: nil).map(\.start) == [88, 94])
-        #expect(WhisperKitTranscriber.lines(of: segments, chunkStart: 60).map(\.text) == ["First.", "Second."])
+        #expect(WhisperKitTranscriber.lines(of: segments, chunk: 60..<100).map(\.start) == [90, 96])
+        #expect(WhisperKitTranscriber.lines(of: segments, chunk: nil).map(\.start) == [88, 94])
+        #expect(WhisperKitTranscriber.lines(of: segments, chunk: 60..<100).map(\.text) == ["First.", "Second."])
+        #expect(WhisperKitTranscriber.lines(of: segments, chunk: 60..<95).map(\.text) == ["First."], "past the cut it is the next chunk's line")
     }
 
     private struct UnreadableSource: AudioSource {

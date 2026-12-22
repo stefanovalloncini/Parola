@@ -455,6 +455,7 @@ enum WhisperChunks {
         var pieces = pieces
         tracking?.plan(pieces)
         var results = await decode(pieces, of: samples, options: options, kit: kit, tracking: tracking)
+        tracking?.finishFirstPass()
         let late = pieces.indices.filter { index in
             guard pieces[index].heardTo > pieces[index].end, case .success(let decoded) = results[index] else { return false }
             return opensLate(decoded.flatMap(\.segments)) && !holdsNoVoice(pieces[index], in: samples)
@@ -626,6 +627,9 @@ enum WhisperChunks {
         return Array(words.lazy.map(String.init).filter { !seamKey($0).isEmpty }.prefix(seamLead + 2))
     }
 
+    /// Chunks in the first turn of a run someone watches: its first lines come in seconds, where a full turn holds them back until all of it is done.
+    static let watchedOpening = 2
+
     static func decode(
         _ pieces: [Piece],
         of samples: [Float],
@@ -641,7 +645,7 @@ enum WhisperChunks {
         nonisolated(unsafe) let decoder = kit
         let special = kit.tokenizer?.specialTokens
         let stops = stoppingLoops(options, wordsBelow: special?.specialTokenBegin, after: special?.startOfTranscriptToken)
-        return await CallYield.shared.paced(count: pieces.count, size: size) { turn in
+        return await CallYield.shared.paced(count: pieces.count, size: size, opening: tracking == nil ? nil : watchedOpening) { turn in
             let batch = pieces[turn]
             let voiceless = batch.map { Self.holdsNoVoice($0, in: samples) }
             let results = await decoder.transcribeWithOptions(
