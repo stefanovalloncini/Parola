@@ -1,7 +1,9 @@
 import Foundation
+import os
 import Testing
 @testable import Parola
 import ParolaCore
+import ParolaTestSupport
 
 @MainActor
 @Suite("Introduction feature rows")
@@ -93,5 +95,38 @@ struct WelcomeSheetRetirementTests {
 
         #expect(scanned > 0, "no sources found under \(sources.path)")
         #expect(offenders.isEmpty, "the welcome sheet lives on at \(offenders.joined(separator: ", "))")
+    }
+}
+
+@MainActor
+@Suite("Introduction model download")
+struct ReadySceneDownloadTests {
+    private struct Dropped: Error {}
+
+    @Test("a picked model that didn't download is named, and Try Again asks for it once more")
+    func failedDownloadOffersRetry() async {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("intro-download"))
+        let id = "openai_whisper-tiny.en-missing"
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        model.modelDownloadOperation = { _, _ in
+            asked.withLock { $0 += 1 }
+            throw Dropped()
+        }
+        model.introduction.selectedEngineID = id
+        model.commitIntroductionEngine()
+        let failed = await waitUntil { model.modelActionError != nil }
+        #expect(failed)
+
+        let hosted = HostedWindow(ReadyScene().environment(model), width: 720, height: 600)
+        defer { hosted.close() }
+        func element(_ identifier: String) -> HostedAccessibility.Element? {
+            HostedAccessibility.elements(in: hosted.host).first { $0.identifier?.hasSuffix(identifier) == true }
+        }
+        let offered = await waitUntil { element("Button.RetryDownload") != nil }
+        #expect(offered)
+
+        model.commitIntroductionEngine()
+        let retried = await waitUntil { asked.withLock { $0 } == 2 }
+        #expect(retried)
     }
 }

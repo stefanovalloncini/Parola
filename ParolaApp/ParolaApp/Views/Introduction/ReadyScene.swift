@@ -26,7 +26,7 @@ struct ReadyScene: View {
     var body: some View {
         let rows = Self.permissionRows(features: model.features)
         return VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            Text("You’re ready.")
+            Text(missingEngine == nil ? "You’re ready." : "Almost ready.")
                 .font(DS.Font.hero)
                 .tracking(DS.Tracking.hero)
                 .foregroundStyle(DS.Color.primaryText)
@@ -104,8 +104,40 @@ struct ReadyScene: View {
         }
     }
 
+    /// The model picked in the engine scene and why its download stopped.
+    private var missingEngine: (id: String, reason: String)? {
+        guard let id = model.introduction.selectedEngineID, let reason = model.modelActionError,
+              !model.isModelInstalled(id), model.downloadingModelName != id
+        else { return nil }
+        return (id, reason)
+    }
+
     @ViewBuilder
     private var modelStatus: some View {
+        if let missingEngine {
+            statusCard {
+                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.medium) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                        Text("\(AppModel.modelLabel(missingEngine.id)) didn't download.")
+                            .font(DS.Font.bodyStrong)
+                            .foregroundStyle(DS.Color.primaryText)
+                        Text(missingEngine.reason)
+                            .font(DS.Font.secondary)
+                            .foregroundStyle(DS.Color.secondaryText)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Try Again") { model.commitIntroductionEngine() }
+                        .axLeaf("Introduction.Button.RetryDownload")
+                }
+            }
+        } else {
+            phaseStatus
+        }
+    }
+
+    @ViewBuilder
+    private var phaseStatus: some View {
         switch model.phase {
         case .downloadingModel(let name, let progress):
             statusCard {
