@@ -160,7 +160,8 @@ An unknown `key:value`, or a token with an empty or unreadable value, is searche
 | `format` | string | `txt` (default), `md`, `srt`, `vtt`, `json`. |
 | `translate` | bool | Translate the speech to English instead of writing down what was said. Only engines whose `parola_list_engines` row reads `translate=true` accept it. |
 | `initial_prompt` | string | Words or proper nouns to bias decoding toward. Whisper truncates it internally to about 111 tokens, so keep it short. |
-| `output_path` | string | Absolute path to write the transcript to. Missing parent directories are created, and an existing file there is overwritten. A path nothing can be written to is refused before the audio is touched. |
+| `output_path` | string | Absolute path to write the transcript to. Missing parent directories are created. A path that is already taken, or that nothing can be written to, is refused before the audio is touched. |
+| `overwrite` | bool | Replace the file at `output_path` if there is one. Off by default. |
 | `save` | bool | Also store the transcript in Parola's library. The entry keeps a copy of the source file. On the command line this is `parola transcribe --save-to-library`. |
 | `folder` | string | With `save`, the library folder to file the entry in, as a path such as `Clients/Acme`. The folder must exist; folders are made in the app. |
 | `skip_duplicates` | bool | Return the existing entry's details instead of transcribing when the library already holds this exact file. Off by default. |
@@ -203,10 +204,11 @@ The preview stops at 500 characters. A two-hour recording stays out of the
 client's context that way. A file with no speech in it reports that instead of
 a preview.
 
-An existing file at `output_path` is replaced. Nothing warns first, so don't
-point a run at a transcript someone has edited by hand. If the write fails
-anyway — the disk filled, the folder went away — the transcript comes back in
-the result with the failure next to it, rather than being lost.
+An existing file at `output_path` is an error, and so is a link, whatever it
+points to. Pass `overwrite: true` to replace it. A file that appears there while
+the run is going is left alone too: the transcript comes back in the result with
+the reason next to it. The same happens when the write fails for another reason,
+such as a full disk or a folder that went away.
 
 Parola knows a file by the SHA-256 of its bytes, so a call on a recording the
 library already holds gets an extra text block saying which entry it is and when

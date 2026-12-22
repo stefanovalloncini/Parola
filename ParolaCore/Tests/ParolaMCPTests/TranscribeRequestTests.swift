@@ -205,6 +205,41 @@ struct TranscribeRequestTests {
         #expect(blocks.last?.contains(target.path) == true)
     }
 
+    @Test("a file already at output_path is refused before any audio is touched, and overwrite: true replaces it")
+    func existingOutputNeedsOverwrite() throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appending(path: "notes.txt")
+        try Data("mine".utf8).write(to: target)
+
+        let refusal = try #require(throws: MCPToolError.self) {
+            try TranscribeRequest(args: ["path": "/tmp/talk.wav", "output_path": target.path])
+        }
+        #expect(refusal.message.contains(target.path))
+        #expect(refusal.message.contains("overwrite: true"))
+        #expect(try String(contentsOf: target, encoding: .utf8) == "mine")
+
+        let request = try TranscribeRequest(args: ["path": "/tmp/talk.wav", "output_path": target.path, "overwrite": true])
+        _ = try request.writeOutput("theirs")
+        #expect(try String(contentsOf: target, encoding: .utf8) == "theirs")
+    }
+
+    @Test("a file that appears at output_path during the run is left alone, and the transcript comes back")
+    func outputThatAppearsDuringTheRunIsKept() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appending(path: "notes.txt")
+        let request = try TranscribeRequest(args: ["path": "/tmp/talk.wav", "output_path": target.path])
+        try Data("mine".utf8).write(to: target)
+        let server = MCPServer(libraryStore: temporaryLibrary(in: root), bridge: NullBridge())
+
+        let blocks = await server.outputBlocks(for: fixture(), rendered: "theirs", request: request)
+
+        #expect(try String(contentsOf: target, encoding: .utf8) == "mine")
+        #expect(blocks.first == "theirs")
+        #expect(blocks.last?.contains("overwrite") == true)
+    }
+
     // MARK: - Nothing said
 
     @Test("a transcript with nothing in it says so instead of trailing an empty preview")

@@ -39,6 +39,7 @@ struct TranscribeRequest: Sendable {
     let options: TranscriptionOptions
     let format: TranscribeFormat
     let outputURL: URL?
+    let overwrite: Bool
     let save: Bool
     let skipDuplicates: Bool
     /// The language to translate the finished transcript into, keeping the original beside it.
@@ -67,7 +68,8 @@ struct TranscribeRequest: Sendable {
             task: args["translate"] as? Bool == true ? .translate : .transcribe,
             initialPrompt: Self.text(args["initial_prompt"])
         )
-        outputURL = try Self.outputURL(args["output_path"])
+        overwrite = args["overwrite"] as? Bool ?? false
+        outputURL = try Self.outputURL(args["output_path"], overwrite: overwrite)
         save = args["save"] as? Bool ?? false
         skipDuplicates = args["skip_duplicates"] as? Bool ?? false
         translateTo = InstalledPairTranslator.target(Self.text(args["translate_to"]))
@@ -107,11 +109,35 @@ struct TranscribeRequest: Sendable {
             at: outputURL.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
-        try Data(rendered.utf8).write(to: outputURL, options: .atomic)
+        let data = Data(rendered.utf8)
+        if overwrite {
+            try data.write(to: outputURL, options: .atomic)
+        } else {
+            try Self.create(outputURL, holding: data)
+        }
         return outputURL
     }
 
-    private static func outputURL(_ value: Any?) throws -> URL? {
+    /// Fails when anything is at `url` by now, a link included, and leaves it alone.
+    private static func create(_ url: URL, holding data: Data) throws {
+        let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
+        guard descriptor >= 0 else {
+            throw MCPToolError(
+                errno == EEXIST ? "a file appeared there during the run, and overwrite is off." : String(cString: strerror(errno))
+            )
+        }
+        let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        do {
+            try file.write(contentsOf: data)
+            try file.close()
+        } catch {
+            // Cut short, it would pass for the whole transcript.
+            unlink(url.path)
+            throw error
+        }
+    }
+
+    private static func outputURL(_ value: Any?, overwrite: Bool) throws -> URL? {
         guard let path = text(value) else { return nil }
         // Resolving a relative path against the server's working directory would drop the file
         // somewhere neither the client nor the user can predict.
@@ -119,18 +145,23 @@ struct TranscribeRequest: Sendable {
             throw MCPToolError("output_path must be an absolute path, got \"\(path)\".")
         }
         let url = URL(fileURLWithPath: path)
-        try requireWritable(url)
+        try requireWritable(url, overwrite: overwrite)
         return url
     }
 
     /// Probed before the run starts: an hour of transcription must not end on an unwritable path.
-    private static func requireWritable(_ url: URL) throws {
+    private static func requireWritable(_ url: URL, overwrite: Bool) throws {
         let fm = FileManager.default
         var isDirectory: ObjCBool = false
-        if fm.fileExists(atPath: url.path, isDirectory: &isDirectory) {
-            guard !isDirectory.boolValue else {
-                throw MCPToolError("output_path \"\(url.path)\" is a directory, not a file.")
-            }
+        let exists = fm.fileExists(atPath: url.path, isDirectory: &isDirectory)
+        guard !exists || !isDirectory.boolValue else {
+            throw MCPToolError("output_path \"\(url.path)\" is a directory, not a file.")
+        }
+        // Unlike fileExists, this doesn't follow a link: one that leads nowhere is still in the way.
+        guard overwrite || (try? fm.attributesOfItem(atPath: url.path)) == nil else {
+            throw MCPToolError("output_path \"\(url.path)\" already exists. Pass overwrite: true to replace it, or choose another path.")
+        }
+        if exists {
             guard fm.isWritableFile(atPath: url.path) else {
                 throw MCPToolError("output_path \"\(url.path)\" is not writable.")
             }
