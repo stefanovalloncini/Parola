@@ -72,10 +72,7 @@ public enum SegmentSurgery {
         let second = segments[position + 1]
         var merged = first
         merged.end = second.end
-        merged.text = [first.text, second.text]
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
+        merged.text = joined(first.text, second.text)
         if let firstWords = first.words, let secondWords = second.words {
             merged.words = reindex(firstWords + secondWords, segmentID: first.id)
         } else {
@@ -84,6 +81,14 @@ public enum SegmentSurgery {
         var out = segments
         out.replaceSubrange(position...(position + 1), with: [merged])
         return (out, .merge(id: id, nextID: second.id))
+    }
+
+    private static func joined(_ first: String, _ second: String) -> String {
+        let first = first.trimmingCharacters(in: .whitespacesAndNewlines)
+        let second = second.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !first.isEmpty, !second.isEmpty else { return first + second }
+        let spaceless = CohereWindows.isSpaceless(first, language: nil) && CohereWindows.isSpaceless(second, language: nil)
+        return first + (spaceless ? "" : " ") + second
     }
 
     /// A deleted segment's paragraph break passes to the segment after it, unless that one has its own.

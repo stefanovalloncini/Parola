@@ -132,6 +132,7 @@
 ### Fixed
 - Cohere and Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
 - Detect speakers and splitting a line no longer put spaces between the words of a Japanese or Chinese line.
+- Merging two Japanese or Chinese lines no longer puts a space between them.
 - Summary chapters made with Apple Intelligence land at the right times.
 - Naming a speaker as a new person no longer gives the name to a speaker of another transcript, or of a transcript run again, opened while the person was being added.
 - When an online transcription service answers with a redirect to another host or to plain http, Parola no longer sends the audio on there. The file fails with a message naming both addresses.

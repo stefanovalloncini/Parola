@@ -125,6 +125,18 @@ struct SegmentSurgeryTests {
         #expect(merged[0].words?.map(\.id) == ["0-0", "0-1", "0-2"])
     }
 
+    @Test("merging two Japanese or Chinese lines puts no space between them")
+    func mergeWithoutSpaces() throws {
+        func merged(_ first: String, _ second: String) throws -> String {
+            let segments = [
+                TranscriptSegment(id: 0, start: 0, end: 1, text: first), TranscriptSegment(id: 1, start: 1, end: 2, text: second),
+            ]
+            return try #require(SegmentSurgery.mergeWithNext(segments: segments, id: 0)).segments[0].text
+        }
+        #expect(try merged("今日は会議です。", "始めましょう。") == "今日は会議です。始めましょう。")
+        #expect(try merged("今日は会議です。", "Let's start.") == "今日は会議です。 Let's start.")
+    }
+
     @Test("merge drops word timings when either side has none")
     func mergeWithoutWords() throws {
         let merged = try #require(SegmentSurgery.mergeWithNext(segments: Self.worded, id: 0)).segments
