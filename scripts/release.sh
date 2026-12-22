@@ -81,6 +81,7 @@ xcodebuild \
   -scheme ParolaApp \
   -configuration Release \
   -archivePath "$ARCHIVE" \
+  ARCHS=arm64 \
   archive | xcpretty || true
 
 if [ ! -d "$ARCHIVE" ]; then
