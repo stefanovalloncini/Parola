@@ -10,13 +10,8 @@ struct SummaryBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !summaryText.isEmpty {
-                Text(summaryText)
-                    .font(DS.Font.transcript(step: textStep, serif: serif))
+                MarkdownText(text: summaryText, style: .reading(textStep, serif: serif))
                     .foregroundStyle(DS.Color.primaryText)
-                    .lineSpacing(textStep.leading)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
             }
             if !summary.chapters.isEmpty {
                 chaptersSection

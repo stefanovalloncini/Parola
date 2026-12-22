@@ -215,7 +215,7 @@ struct AskLibraryTurnView: View {
                         .font(DS.Font.body)
                         .foregroundStyle(DS.Color.secondaryText)
                 } else {
-                    ChatReplyText(text: Self.linked(answer))
+                    ChatReplyText(blocks: Self.linked(answer))
                         .environment(\.openURL, OpenURLAction { url in
                             guard let citation = Self.citation(for: url, in: answer) else { return .systemAction }
                             model.openCitation(citation)
@@ -254,9 +254,13 @@ struct AskLibraryTurnView: View {
     static let citationScheme = "parola-citation"
 
     /// The answer as the chat shows a reply, with every [n] that names a source made a link to it.
-    static func linked(_ answer: LibraryAnswer) -> AttributedString {
-        var text = ChatMarkdown.attributed(answer.text)
+    static func linked(_ answer: LibraryAnswer) -> [ChatMarkdown.Block] {
         let cited = Set(answer.citations.map(\.number))
+        return ChatMarkdown.blocks(answer.text) { linking(cited, in: $0) }
+    }
+
+    private static func linking(_ cited: Set<Int>, in words: AttributedString) -> AttributedString {
+        var text = words
         let plain = String(text.characters)
         var cursor = text.startIndex
         for match in plain.matches(of: /\[(\d+)(?:\s*[,;]\s*\d+)*\]/) {

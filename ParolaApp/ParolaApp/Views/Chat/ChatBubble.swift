@@ -11,7 +11,7 @@ struct ChatBubble: View {
                 userBubble
             } else {
                 VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                    ChatReplyText(text: shown.isEmpty ? nil : ChatMarkdown.attributed(shown))
+                    FinishedReply(text: shown)
                     if let cutNote {
                         Text(verbatim: cutNote)
                             .font(DS.Font.secondary)
@@ -52,29 +52,35 @@ struct ChatBubble: View {
     }
 }
 
-/// An assistant's words on the page: no bubble, the reading face one step down, the full column.
-struct ChatReplyText: View {
-    let text: AttributedString?
+/// Apart from the bubble, so resizing the window, which changes only the bubble's width, doesn't read the Markdown again.
+private struct FinishedReply: View {
+    let text: String
     @Environment(\.transcriptTextStep) private var textStep
     @Environment(\.serifTranscript) private var serif
 
     var body: some View {
-        let step = TranscriptTextStep(textStep.value - 1)
-        Group {
-            if let text {
-                Text(text)
-                    .font(DS.Font.transcript(step: step, serif: serif))
-                    .foregroundStyle(DS.Color.primaryText)
-                    .lineSpacing(step.leading)
-                    .textSelection(.enabled)
-            } else {
-                Text("No response")
-                    .font(DS.Font.transcript(step: step, serif: serif))
-                    .italic()
-                    .foregroundStyle(DS.Color.secondaryText)
-            }
+        if text.isEmpty {
+            Text("No response")
+                .font(DS.Font.transcript(step: ChatReplyText.step(textStep), serif: serif))
+                .italic()
+                .foregroundStyle(DS.Color.secondaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            ChatReplyText(blocks: ChatMarkdown.blocks(text))
         }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// An assistant's words on the page: no bubble, the reading face one step down, the full column.
+struct ChatReplyText: View {
+    let blocks: [ChatMarkdown.Block]
+    @Environment(\.transcriptTextStep) private var textStep
+    @Environment(\.serifTranscript) private var serif
+
+    static func step(_ page: TranscriptTextStep) -> TranscriptTextStep { TranscriptTextStep(page.value - 1) }
+
+    var body: some View {
+        MarkdownView(blocks: blocks, style: .reading(Self.step(textStep), serif: serif))
+            .foregroundStyle(DS.Color.primaryText)
     }
 }
