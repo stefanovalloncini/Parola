@@ -32,6 +32,8 @@ public struct MeetingRecord: Sendable {
     public var labels: [String]
     /// The lines written about the recording. Written to the notes column by their own times; a row read back has them as notes on the lines.
     public var takeNotes: [TakeNote]
+    /// The date as the file has it when it is only a day, so the row keeps its key in another time zone.
+    var day: String?
 
     public init(
         id: String, title: String, createdAt: Date, durationSeconds: Double? = nil, kind: EntryCategory? = nil,
@@ -71,7 +73,12 @@ public struct MeetingRecord: Sendable {
 
     /// Id, title and date together: two files that both number their rows 1, 2, 3 don't read as the same meetings.
     public var importKey: String {
-        [id, title, String(Int(exactly: createdAt.timeIntervalSince1970.rounded()) ?? 0)].joined(separator: MeetingCSV.keySeparator)
+        day.map { MeetingCSV.importKey(id: id, title: title, date: $0) } ?? momentKey
+    }
+
+    /// The key by the moment alone, which is what an export of the entry reads back with.
+    var momentKey: String {
+        MeetingCSV.importKey(id: id, title: title, date: MeetingCSV.wholeSeconds(createdAt))
     }
 
     public var imported: ImportedEntry {
@@ -110,7 +117,7 @@ public enum MeetingCSV {
         case unclosedQuote(line: Int)
     }
 
-    /// The rows a library holds already: every entry's own id, and the key of each row it imported.
+    /// The rows a library holds already: every entry's own id, and for each one it imported, the row it came from as it was then and as an export writes it now.
     public struct KnownRows: Sendable {
         public var entryIDs: Set<String>
         public var importKeys: Set<String>
@@ -121,11 +128,23 @@ public enum MeetingCSV {
         }
 
         public func contains(_ record: MeetingRecord) -> Bool {
-            entryIDs.contains(record.id) || importKeys.contains(record.importKey)
+            entryIDs.contains(record.id) || importKeys.contains(record.importKey) || importKeys.contains(record.momentKey)
         }
 
         public mutating func insert(_ record: MeetingRecord) {
             importKeys.insert(record.importKey)
+            if MeetingCSV.isEntryID(record.id) { entryIDs.insert(record.id) }
+        }
+
+        mutating func insert(_ entry: LibraryEntry) {
+            entryIDs.insert(entry.id)
+            guard let key = entry.manifest.importKey else { return }
+            importKeys.insert(key)
+            guard let row = MeetingCSV.rowID(fromKey: key) else { return }
+            importKeys.insert(MeetingCSV.importKey(
+                id: row, title: MeetingCSV.oneLine(entry.title), date: MeetingCSV.wholeSeconds(entry.createdAt)
+            ))
+            if MeetingCSV.isEntryID(row) { entryIDs.insert(row) }
         }
     }
 
@@ -138,6 +157,20 @@ public enum MeetingCSV {
         mutating func skip(_ reason: Skip) {
             skipped[reason, default: 0] += 1
         }
+    }
+
+    static func importKey(id: String, title: String, date: String) -> String {
+        [id, title, date].joined(separator: keySeparator)
+    }
+
+    /// Cut, not rounded, as a manifest and an export keep their dates.
+    static func wholeSeconds(_ date: Date) -> String {
+        String(Int(exactly: date.timeIntervalSince1970.rounded(.down)) ?? 0)
+    }
+
+    /// Whether a row's id is one a library made, a time and a UUID, which no other row can have.
+    static func isEntryID(_ id: String) -> Bool {
+        id.wholeMatch(of: /[0-9]{8}T[0-9]{6}-(.{36})/).flatMap { UUID(uuidString: String($0.1)) } != nil
     }
 
     static func rowID(fromKey key: String) -> String? {
@@ -252,11 +285,12 @@ public enum MeetingCSV {
             )
             let summary = value("summary")
             if !summary.isEmpty { transcript.summary = Summary(text: summary, provider: "") }
-            let record = MeetingRecord(
+            var record = MeetingRecord(
                 id: id, title: title, createdAt: createdAt, durationSeconds: duration,
                 kind: EntryCategory(rawValue: value("kind").lowercased()).flatMap { $0 == .dictation ? nil : $0 },
                 summary: summary.isEmpty ? nil : summary, transcript: transcript, notes: notes, labels: LibraryLabel.distinct(lines(of: value("labels")))
             )
+            if created.count == 10, created.contains("-") { record.day = created }
             guard !taken.contains(record) else {
                 reading.skip(.duplicate)
                 continue
@@ -373,7 +407,7 @@ public enum MeetingCSV {
         return clockSeconds(Substring(text))
     }
 
-    private static func oneLine(_ text: String) -> String {
+    static func oneLine(_ text: String) -> String {
         text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }

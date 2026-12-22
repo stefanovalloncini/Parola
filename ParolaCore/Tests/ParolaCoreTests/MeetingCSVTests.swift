@@ -140,6 +140,51 @@ struct MeetingCSVTests {
         }
     }
 
+    @Test("a row comes in once after a rename, from its own file and from an export, and so does another library's entry renamed there")
+    func renamedRowsStayKnown() async throws {
+        func reading(_ text: String, into library: LibraryStore) async throws -> MeetingCSV.Reading {
+            try MeetingCSV.read(Data(text.utf8), known: await library.knownRows())
+        }
+        func export(_ library: LibraryStore) async throws -> String {
+            var records: [MeetingRecord] = []
+            for entry in await library.list() {
+                records.append(MeetingRecord(try await library.load(entry.id), title: entry.title))
+            }
+            return MeetingCSV.write(records)
+        }
+        func add(_ records: [MeetingRecord], to library: LibraryStore) async throws {
+            for record in records {
+                _ = try await library.add(
+                    transcript: record.transcript, audioSource: nil, title: record.title, imported: record.imported
+                )
+            }
+        }
+        let source = "id,title,created,transcript\n1,Kickoff,2026-12-01T10:30:00.700Z,Hi\n2,Review,2026-12-02,Hello\n"
+        let first = try makeLibrary()
+        try await add(try await reading(source, into: first).records, to: first)
+        let own = try await first.add(
+            transcript: Transcript(segments: [], language: "en", modelName: "stub"), audioSource: nil, title: "Voice memo"
+        )
+        #expect(try await reading(try await export(first), into: first).records.isEmpty)
+
+        let second = try makeLibrary()
+        try await add(try await reading(try await export(first), into: second).records, to: second)
+        for entry in await first.list() { try await first.renameEntry(entry.id, to: entry.title + ", renamed") }
+
+        #expect(try await reading(source, into: first).skipped == [.duplicate: 2])
+        #expect(try await reading(try await export(first), into: first).skipped == [.duplicate: 3])
+        let again = try await reading(try await export(first), into: second)
+        #expect(!again.records.map(\.id).contains(own.id))
+    }
+
+    @Test("a bare date is the same row in another time zone")
+    func bareDateKey() throws {
+        let record = try #require(try MeetingCSV.read(Data("id,title,created\n2,Review,2026-12-02\n".utf8), now: now).records.first)
+        var elsewhere = record
+        elsewhere.createdAt += 5 * 3600
+        #expect(MeetingCSV.KnownRows(importKeys: [record.importKey]).contains(elsewhere))
+    }
+
     @Test("a created date keeps its time of day with no zone, a space or a short offset, and text after a date is no date")
     func createdDates() throws {
         var local = Calendar(identifier: .gregorian)

@@ -863,8 +863,7 @@ public actor LibraryStore {
         if cachedActive == nil || cachedDeleted == nil { await primeCaches() }
         var known = MeetingCSV.KnownRows()
         for entry in (cachedActive ?? []) + (cachedDeleted ?? []) {
-            known.entryIDs.insert(entry.id)
-            if let key = entry.manifest.importKey { known.importKeys.insert(key) }
+            known.insert(entry)
         }
         return known
     }
