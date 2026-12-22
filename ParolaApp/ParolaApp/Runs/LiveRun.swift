@@ -1,0 +1,64 @@
+import Foundation
+import Observation
+import ParolaCore
+
+/// The transcript of a run as it comes in. The finished page's own rows draw it, so nothing moves when the run ends.
+@MainActor
+@Observable
+final class LiveRun {
+    private(set) var transcript: Transcript?
+    /// Moves with every change of `transcript`.
+    private(set) var version = 0
+    private(set) var wordCount = 0
+
+    @ObservationIgnored private var pacer = LinePacer()
+    @ObservationIgnored private var nextID = 0
+    @ObservationIgnored private var revealing: Task<Void, Never>?
+    @ObservationIgnored private let started = ContinuousClock.now
+
+    /// Often enough to read as a flow, seldom enough that the rows are laid out a few times a second.
+    private static let tick: Duration = .milliseconds(250)
+
+    func add(_ lines: [LiveLine]) {
+        pacer.arrived(lines, at: now)
+        guard revealing == nil else { return }
+        revealing = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.tick)
+                guard let self, !Task.isCancelled else { return }
+                self.show(self.pacer.due(at: self.now))
+                if self.pacer.isEmpty { break }
+            }
+            self?.revealing = nil
+        }
+    }
+
+    func clear() {
+        revealing?.cancel()
+        revealing = nil
+        pacer = LinePacer()
+        nextID = 0
+        wordCount = 0
+        guard transcript != nil else { return }
+        transcript = nil
+        version += 1
+    }
+
+    private var now: Double { (ContinuousClock.now - started) / .seconds(1) }
+
+    private func show(_ lines: [LiveLine]) {
+        guard !lines.isEmpty else { return }
+        var segments = transcript?.segments ?? []
+        for line in lines {
+            let index = segments.partitionIndex { $0.start > line.start }
+            // Each line lasts until the next: a gap here is a window still being decoded, not a pause.
+            let end = index < segments.count ? segments[index].start : line.start + 1
+            segments.insert(TranscriptSegment(id: nextID, start: line.start, end: end, text: line.text), at: index)
+            if index > 0 { segments[index - 1].end = line.start }
+            nextID += 1
+            wordCount += line.text.split(whereSeparator: \.isWhitespace).count
+        }
+        transcript = Transcript(segments: segments, language: transcript?.language ?? "", modelName: "", sourceURL: nil)
+        version += 1
+    }
+}
