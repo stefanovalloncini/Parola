@@ -5459,14 +5459,16 @@ final class AppModel {
         let hasContent = !processed.segments.isEmpty || processed.sourceURL != nil
         // A take no model ran on (its stop gave up waiting for one) keeps its audio as not transcribed, not as no speech.
         let untranscribed = processed.modelName.isEmpty && processed.segments.isEmpty
-        let note: TakeTitleSuffix? = cutShort ? .interrupted : untranscribed ? .notTranscribed : nil
+        // Audio the live decoder never got to (a take that began while its model downloaded) leaves holes in its words, which are never saved as its transcript.
+        let holedAudio = session?.backlog.droppedAudio == true && !cutShort && !untranscribed ? processed.sourceURL : nil
+        let note: TakeTitleSuffix? = cutShort ? .interrupted : untranscribed || holedAudio != nil ? .notTranscribed : nil
         // Cancelled, or followed by another take, while those ran: it goes to the library without touching the screen.
         if let take, !takeIsCurrent(take) {
             let letGo = liveTakesFinishingAlone.removeValue(forKey: take.id) ?? FinishingAlone(take: take, annotations: given)
             if hasContent {
                 let title = given.title(for: takeCategory)
                 saveTake(
-                    processed,
+                    holedAudio.map { Self.untranscribedTranscript(of: $0, language: currentOptions.language) } ?? processed,
                     audio: processed.sourceURL,
                     title: note.map { Self.takeTitle(title, suffix: $0) } ?? title,
                     source: takeSource,
@@ -5475,7 +5477,16 @@ final class AppModel {
                     recovery: recovery,
                     take: take.id,
                     annotations: given
-                )
+                ) { [weak self] entry in
+                    guard holedAudio != nil else { return }
+                    self?.exportNotice = ExportNotice(
+                        message: String(localized: "Saved without a transcript."), failures: [], folder: nil, tone: .info,
+                        actions: [
+                            ExportNotice.Action(title: String(localized: "Open"), handler: .openEntry(entry.id)),
+                            ExportNotice.Action(title: String(localized: "Transcribe"), handler: .transcribeEntry(entry.id)),
+                        ]
+                    )
+                }
             } else {
                 if let recovery { recoveryHeldByTake.remove(recovery) }
                 if recording?.takeID == take.id { reportTakeFailure(Self.nothingRecordedMessage(), take: take.id) }
@@ -5496,8 +5507,8 @@ final class AppModel {
             return
         }
         let title = given.title(for: takeCategory)
-        // Audio the live decoder never got to (a take that began while its model downloaded) leaves holes in its words, so the saved file is transcribed whole, as a meeting's is.
-        if session?.backlog.droppedAudio == true, !cutShort, !untranscribed, let audio = processed.sourceURL {
+        // The saved file is transcribed whole, as a meeting's is.
+        if let audio = holedAudio {
             StopTrace.log(.filePass, since: landingStarted)
             updateSession(of: take?.id) { $0.hasLiveText = false }
             endLiveTake(take)

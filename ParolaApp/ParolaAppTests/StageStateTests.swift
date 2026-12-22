@@ -1869,6 +1869,41 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a Cancel while a take with dropped audio finishes saves it not transcribed, with Transcribe, never the words that came through")
+        func trimmedTakeLetGoStaysUntranscribed() async throws {
+            try await withMocksCleared([.audioSource, .streaming]) {
+                await MockAudioSourceRegistry.shared.clear()
+                MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["the", "the live"], delayMs: 200))
+                let model = await makeModel("trimmed-let-go")
+                model.settings.useStreaming = true
+                model.startRecording(source: .microphone)
+                let recording = await waitUntil(timeoutMs: 30_000) { model.recording?.state == .recording }
+                #expect(recording)
+                let take = try #require(model.activeTake)
+                let real = model.streamingConsumer
+                real?.cancel()
+                await real?.value
+                let deliver = FetchGate()
+                let finished = Self.liveWords(try makeTakeWAV("trimmed-let-go", seconds: 1))
+                model.streamingConsumer = Task { @MainActor in
+                    await deliver.wait()
+                    await model.handleStreamingEvent(.finished(finished), take: take, session: TrimmedAudioSession())
+                }
+                model.stopRecordingAndTranscribe()
+
+                model.cancelCurrentWork()
+                await deliver.open()
+
+                let landed = await landedEntry(model)
+                let entry = try #require(landed)
+                #expect(entry.title.hasSuffix("(not transcribed)"))
+                let saved = try await model.library.load(entry.id).document.transcript
+                #expect(saved.segments.isEmpty && saved.modelName.isEmpty)
+                let notice = await waitForNotice(model)
+                #expect(notice?.actions.map(\.handler) == [.openEntry(entry.id), .transcribeEntry(entry.id)])
+            }
+        }
+
         @Test("the Stage's Cancel ends a count-in with no word")
         func cancelDuringCountIn() async {
             let model = await makeModel("stage-cancel-count-in")
