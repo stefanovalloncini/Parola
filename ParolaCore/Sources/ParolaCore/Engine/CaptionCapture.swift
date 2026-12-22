@@ -50,7 +50,7 @@ struct CaptionCapture: Sendable {
                 let deviceID = StreamingTranscriptionSession.resolveInputDeviceID(uid: deviceUID)
                 processor.audioSamples = []
                 processor.audioEnergy = []
-                processor.audioBufferCallback = { [weak processor] buffer in
+                processor.audioBufferCallback = { [weak processor = processor] buffer in
                     onBuffer(mute?.silenced(buffer) ?? buffer)
                     // Runs on the tap thread, serialized with processBuffer's appends, so this purge can't race them.
                     processor?.purgeAudioSamples(keepingLast: 1)
