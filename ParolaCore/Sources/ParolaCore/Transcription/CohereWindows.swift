@@ -34,6 +34,13 @@ enum CohereWindows {
         return chunks
     }
 
+    /// Where to cut a window that filled the decoder: the quietest point of its middle third, nil when a side would be a sliver.
+    static func halfway(in samples: [Float]) -> Int? {
+        let third = samples.count / 3
+        guard third >= shortestChunkSamples else { return nil }
+        return third + quietestWindowStart(in: Array(samples[third..<2 * third]))
+    }
+
     /// Offset of the lowest-energy window stepped through `samples`, the middle when they are shorter than one window.
     static func quietestWindowStart(in samples: [Float]) -> Int {
         guard samples.count > energyWindowSamples else { return samples.count / 2 }

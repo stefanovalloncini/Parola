@@ -191,4 +191,17 @@ struct CohereWindowsTests {
         #expect(CohereWindows.segments(from: words, includeWords: false).map(\.text) == ["How are you? 元気です、ありがとう。"])
     }
 
+    @Test("a window that filled the decoder is cut at the quietest point of its middle third, and a sliver isn't cut")
+    func filledWindowIsCutAtAPause() {
+        let rate = 16_000
+        let pause = 14 * rate
+        let louderPause = 2 * rate
+        let audio = (0..<(30 * rate)).map { index -> Float in
+            if (louderPause..<(louderPause + 3_200)).contains(index) { return 0 }
+            return (pause..<(pause + 3_200)).contains(index) ? 0.001 : 0.2 * Float(sin(Double(index) * 0.05))
+        }
+
+        #expect(CohereWindows.halfway(in: audio) == pause)
+        #expect(CohereWindows.halfway(in: Array(audio.prefix(4_000))) == nil)
+    }
 }

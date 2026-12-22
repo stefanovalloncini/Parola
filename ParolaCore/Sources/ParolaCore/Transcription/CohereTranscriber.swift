@@ -153,28 +153,54 @@ actor CohereTranscriber: Transcriber {
         var partial = StreamingPartialBuilder()
         var decoded: [CohereWindows.Decoded] = []
         for range in ranges where range.count >= CohereWindows.shortestChunkSamples {
-            try Task.checkCancellation()
-            let result = try await pipeline.transcribe(
-                audio: Self.samples(of: audio, from: range.lowerBound, count: range.count),
-                models: models,
-                language: language,
-                transcriptMode: .verbatim
-            )
-            if result.cappedWindows > 0 {
-                let at = Double(range.lowerBound) / Double(CohereWindows.sampleRate)
-                ParolaLog.notice(.engineCohere, "a window filled the decoder and lost its end", [.audioSeconds: .seconds(at)])
+            let samples = try Self.samples(of: audio, from: range.lowerBound, count: range.count)
+            for chunk in try await decode(samples, at: range, models: models, language: language) {
+                decoded.append(chunk)
+                partial.add(seek: chunk.range.lowerBound, text: chunk.text)
             }
-            if result.alignmentError != nil {
-                ParolaLog.notice(.engineCohere, "word timing fell short in a window", [.count: .int(result.tokenTimings?.count ?? 0)])
-            }
-            decoded.append(CohereWindows.Decoded(range: range, text: result.text, timings: result.tokenTimings ?? []))
-            if let onPartial = handlers.onPartial {
-                partial.add(seek: range.lowerBound, text: result.text)
-                onPartial(partial.tail())
-            }
+            handlers.onPartial?(partial.tail())
             handlers.onProgress?(Double(range.upperBound) / Double(CohereWindows.sampleRate))
         }
         return decoded
+    }
+
+    /// One window, or its two halves when the whole of it fills the decoder, which drops what is said after that point.
+    private func decode(
+        _ samples: [Float],
+        at range: Range<Int>,
+        models: CoherePipeline.LoadedModels,
+        language: CohereAsrConfig.Language?
+    ) async throws -> [CohereWindows.Decoded] {
+        let whole = try await decodeOnce(samples, at: range, models: models, language: language)
+        guard whole.filled else { return [whole.chunk] }
+        guard let cut = CohereWindows.halfway(in: samples) else {
+            Self.logLostEnd(of: range)
+            return [whole.chunk]
+        }
+        let middle = range.lowerBound + cut
+        let head = try await decodeOnce(Array(samples[..<cut]), at: range.lowerBound..<middle, models: models, language: language)
+        let tail = try await decodeOnce(Array(samples[cut...]), at: middle..<range.upperBound, models: models, language: language)
+        for half in [head, tail] where half.filled { Self.logLostEnd(of: half.chunk.range) }
+        return [head.chunk, tail.chunk]
+    }
+
+    private static func logLostEnd(of range: Range<Int>) {
+        let at = Double(range.lowerBound) / Double(CohereWindows.sampleRate)
+        ParolaLog.notice(.engineCohere, "a window filled the decoder and lost its end", [.audioSeconds: .seconds(at)])
+    }
+
+    private func decodeOnce(
+        _ samples: [Float],
+        at range: Range<Int>,
+        models: CoherePipeline.LoadedModels,
+        language: CohereAsrConfig.Language?
+    ) async throws -> (chunk: CohereWindows.Decoded, filled: Bool) {
+        try Task.checkCancellation()
+        let result = try await pipeline.transcribe(audio: samples, models: models, language: language, transcriptMode: .verbatim)
+        if result.alignmentError != nil {
+            ParolaLog.notice(.engineCohere, "word timing fell short in a window", [.count: .int(result.tokenTimings?.count ?? 0)])
+        }
+        return (CohereWindows.Decoded(range: range, text: result.text, timings: result.tokenTimings ?? []), result.cappedWindows > 0)
     }
 
     func unload() async {
