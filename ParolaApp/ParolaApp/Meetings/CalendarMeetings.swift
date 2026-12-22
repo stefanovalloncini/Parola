@@ -25,9 +25,15 @@ struct UpcomingMeeting: Identifiable, Equatable, Sendable {
         service = UpcomingMeetingRules.service(link: event.link, location: event.location)
     }
 
-    /// A call in another meeting app is not this meeting's; a browser's call may be.
-    func accepts(call name: String) -> Bool {
-        service == nil || service == name || MeetingDetector.isBrowserName(name)
+    /// A call in another meeting app is not this meeting's; a browser's call may be, and is the only one a link to any other service can be. A meeting that names no service takes a call that started about when it did.
+    func accepts(call name: String, startedAt: Date) -> Bool {
+        if service == name { return true }
+        if service != nil || link != nil { return MeetingDetector.isBrowserName(name) }
+        return UpcomingMeetingRules.startsWithCall(self, startedAt: startedAt)
+    }
+
+    func accepts(_ call: MeetingDetector.Call) -> Bool {
+        accepts(call: call.name, startedAt: call.startedAt)
     }
 }
 
@@ -69,7 +75,10 @@ enum UpcomingMeetingRules {
     }
 
     nonisolated static func service(link: URL?, location: String?) -> String? {
-        if let host = link?.host(), let service = MeetingDetector.serviceName(forHost: host) { return service }
+        if let host = link?.host() {
+            if let service = MeetingDetector.serviceName(forHost: host) { return service }
+            if host.lowercased() == "facetime.apple.com" { return "FaceTime" }
+        }
         guard let location else { return nil }
         return Set(MeetingDetector.knownMeetingApps.values).sorted().first {
             location.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
@@ -108,6 +117,11 @@ enum UpcomingMeetingRules {
 
     nonisolated static func isStarting(_ meeting: UpcomingMeeting, at now: Date) -> Bool {
         meeting.start <= now && now < windowEnd(of: meeting)
+    }
+
+    /// From ten minutes before the meeting, for a call joined early, until its prompt goes.
+    nonisolated static func startsWithCall(_ meeting: UpcomingMeeting, startedAt: Date) -> Bool {
+        meeting.start.addingTimeInterval(-recordsAhead) <= startedAt && startedAt < meeting.start.addingTimeInterval(offerWindow)
     }
 
     nonisolated static func canRecord(_ meeting: UpcomingMeeting, at now: Date) -> Bool {
@@ -385,19 +399,23 @@ final class CalendarMeetings {
     private func offer(_ meeting: UpcomingMeeting) -> Bool {
         guard let host, !host.recordingActive, host.meetingPromptMayShow else { return false }
         if let app = host.meetingDetectedApp {
-            guard meeting.accepts(call: app) else { return false }
+            guard accepts(app, for: meeting) else { return false }
             host.meetingDetectedApp = nil
             open(meeting, call: app)
             return true
         }
         let detector = host.meetingDetector
-        let calls = detector.calls.filter { meeting.accepts(call: $0.name) }
+        let calls = detector.calls.filter { meeting.accepts($0) }
         if calls.contains(where: { detector.isSnoozed(appName: $0.name) }) {
             settle(meeting)
             return false
         }
         open(meeting, call: calls.last?.name)
         return true
+    }
+
+    private func accepts(_ appName: String, for meeting: UpcomingMeeting) -> Bool {
+        meeting.accepts(call: appName, startedAt: host?.meetingDetector.call(named: appName)?.startedAt ?? standIns.now())
     }
 
     private func open(_ meeting: UpcomingMeeting, call: String?) {
@@ -414,7 +432,7 @@ final class CalendarMeetings {
         let now = standIns.now()
         if let current = starting, !UpcomingMeetingRules.isStarting(current.meeting, at: now) { lowerUnanswered() }
         if var current = starting {
-            if current.callApp == nil, current.meeting.accepts(call: appName) {
+            if current.callApp == nil, accepts(appName, for: current.meeting) {
                 current.callApp = appName
                 starting = current
             } else if current.callApp != appName {
@@ -422,7 +440,7 @@ final class CalendarMeetings {
             }
             return true
         }
-        if let dismissed, UpcomingMeetingRules.isStarting(dismissed, at: now), dismissed.accepts(call: appName) {
+        if let dismissed, UpcomingMeetingRules.isStarting(dismissed, at: now), accepts(appName, for: dismissed) {
             host?.meetingDetector.snooze(appName: appName)
             return true
         }
@@ -477,7 +495,7 @@ final class CalendarMeetings {
         guard let host, UpcomingMeetingRules.canRecord(meeting, at: standIns.now()) else { return }
         let call = starting?.meeting.id == meeting.id
             ? starting?.callApp
-            : host.meetingDetector.calls.last { meeting.accepts(call: $0.name) }?.name
+            : host.meetingDetector.calls.last { meeting.accepts($0) }?.name
         startTake(meeting, call: call, host: host)
     }
 

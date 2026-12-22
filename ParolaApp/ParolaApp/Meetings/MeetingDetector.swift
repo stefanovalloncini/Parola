@@ -77,6 +77,7 @@ final class MeetingDetector {
         var name: String
         let isBrowser: Bool
         let serial: Int
+        var startedAt = Date()
     }
 
     /// An app that keeps the microphone on right now, for the Record Meetings pane.

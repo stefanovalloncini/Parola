@@ -87,6 +87,21 @@ struct UpcomingMeetingsTests {
         #expect(starting.callApp == "Zoom")
     }
 
+    @Test("a meeting takes only a call that can be its own: a browser's for a link no app opens, one begun beside it when it names no service")
+    func unrelatedCallsStayOut() throws {
+        let now = Date()
+        let hourAgo = now.addingTimeInterval(-3_600)
+        let browserOnly = try #require(UpcomingMeeting(Self.event(link: URL(string: "https://whereby.com/review"), attendees: [Self.anna])))
+        #expect(!browserOnly.accepts(call: "Discord", startedAt: now))
+        #expect(browserOnly.accepts(call: "Chrome", startedAt: hourAgo))
+        let faceTime = try #require(UpcomingMeeting(Self.event(link: URL(string: "https://facetime.apple.com/join#v=1"))))
+        #expect(faceTime.accepts(call: "FaceTime", startedAt: now))
+        #expect(!faceTime.accepts(call: "Discord", startedAt: now))
+        let inPerson = try #require(UpcomingMeeting(Self.event(location: "Room 4", attendees: [Self.anna])))
+        #expect(!inPerson.accepts(call: "Discord", startedAt: hourAgo))
+        #expect(inPerson.accepts(call: "Zoom", startedAt: now))
+    }
+
     @Test("a meeting's prompt lasts its five minutes: after them Record does nothing and a call asks for itself")
     func promptEndsWithItsWindow() async throws {
         let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
