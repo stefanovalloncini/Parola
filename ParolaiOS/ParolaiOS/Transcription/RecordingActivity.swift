@@ -100,6 +100,7 @@ final class RecordingActivityOwner {
 
     private let backend: any RecordingActivityBackend
     private var live: Live?
+    private var published: RecordingShared.Snapshot?
     private var tail: Task<Void, Never>?
 
     init(backend: any RecordingActivityBackend = ActivityKitBackend()) {
@@ -114,12 +115,12 @@ final class RecordingActivityOwner {
             } else {
                 begin(take: take, state)
             }
-            backend.publish(RecordingShared.Snapshot(state))
+            publish(RecordingShared.Snapshot(state))
         case .end(let take, let state, let immediately):
             guard live?.take == take else { return }
             let handle = live?.handle
             live = nil
-            backend.publish(.idle)
+            publish(.idle)
             if let handle { enqueue { await handle.end(state, immediately: immediately) } }
         }
     }
@@ -128,9 +129,16 @@ final class RecordingActivityOwner {
     func endStale() {
         let keeping = live?.handle?.id
         let stale = backend.running().filter { $0.id != keeping }
-        if live == nil { backend.publish(.idle) }
+        if live == nil { publish(.idle) }
         let state = Self.leftover
         for handle in stale { enqueue { await handle.end(state, immediately: true) } }
+    }
+
+    /// Publishing reloads every widget, and a running clock counts by itself, so only a change they show goes out.
+    private func publish(_ snapshot: RecordingShared.Snapshot) {
+        if let published, published.looksLike(snapshot) { return }
+        published = snapshot
+        backend.publish(snapshot)
     }
 
     private static var leftover: RecordingActivityPlan.State {

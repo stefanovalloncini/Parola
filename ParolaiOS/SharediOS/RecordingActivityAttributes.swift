@@ -34,6 +34,16 @@ enum RecordingShared {
             self.elapsed = elapsed
         }
 
+        /// Whether a widget drawn from either shows the same, give or take a second on the clock.
+        func looksLike(_ other: Snapshot) -> Bool {
+            guard isRecording == other.isRecording, isPaused == other.isPaused else { return false }
+            switch (timerStart, other.timerStart) {
+            case (nil, nil): return abs(elapsed - other.elapsed) < 1
+            case let (mine?, theirs?): return abs(mine.timeIntervalSince(theirs)) < 1
+            default: return false
+            }
+        }
+
         init(_ state: RecordingActivityAttributes.ContentState) {
             switch state.phase {
             case .starting, .recording, .paused:
