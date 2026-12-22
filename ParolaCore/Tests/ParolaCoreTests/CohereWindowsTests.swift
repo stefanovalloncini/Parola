@@ -112,8 +112,8 @@ struct CohereWindowsTests {
         words.append(word("next", 6.05, 6.3))
         words.append(word("after", 7.5, 7.9))
 
-        let withWords = CohereWindows.segments(from: words, spaceless: false, includeWords: true)
-        let plain = CohereWindows.segments(from: words, spaceless: false, includeWords: false)
+        let withWords = CohereWindows.segments(from: words, includeWords: true)
+        let plain = CohereWindows.segments(from: words, includeWords: false)
 
         #expect(withWords.map(\.words?.count) == [20, 1, 1])
         #expect(withWords[0].text.hasSuffix("w18 end."))
@@ -129,7 +129,7 @@ struct CohereWindowsTests {
     private func spacelessText(_ text: String, timed: [String], language: CohereAsrConfig.Language?) -> (text: String, words: [String]) {
         let chunk = CohereWindows.Decoded(range: 0..<160_000, text: text, timings: pieces(timed))
         let words = CohereWindows.words(in: chunk, spaceless: CohereWindows.isSpaceless(text, language: language))
-        let segments = CohereWindows.segments(from: words, spaceless: true, includeWords: false)
+        let segments = CohereWindows.segments(from: words, includeWords: false)
         return (segments.map(\.text).joined(), words.map(\.text))
     }
 
@@ -171,8 +171,24 @@ struct CohereWindowsTests {
         #expect(CohereWindows.isSpaceless("anything", language: .japanese))
         #expect(!CohereWindows.isSpaceless("Buongiorno a tutti", language: nil))
         let segments = CohereWindows.segments(
-            from: [word("今日", 0, 0.3), word("は", 0.3, 0.4)], spaceless: true, includeWords: false
+            from: [("今日", 0, 0.3), ("は", 0.3, 0.4)].map { Word(text: $0, start: $1, end: $2, confidence: 0.9, spaceless: true) },
+            includeWords: false
         )
         #expect(segments.map(\.text) == ["今日は"])
     }
+
+    @Test("a Japanese answer in an English recording keeps its punctuation and gains no spaces")
+    func japaneseChunkAmongEnglishOnes() {
+        let english = CohereWindows.Decoded(
+            range: 0..<160_000, text: "How are you?", timings: [timing("How", 9.2, 9.4), timing("are", 9.4, 9.6), timing("you?", 9.6, 9.9)]
+        )
+        let japanese = CohereWindows.Decoded(range: 160_000..<320_000, text: "元気です、ありがとう。", timings: pieces(["元気", "です", "ありがとう"]))
+
+        let words = [english, japanese].flatMap {
+            CohereWindows.words(in: $0, spaceless: CohereWindows.isSpaceless($0.text, language: nil))
+        }
+
+        #expect(CohereWindows.segments(from: words, includeWords: false).map(\.text) == ["How are you? 元気です、ありがとう。"])
+    }
+
 }

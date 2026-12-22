@@ -77,6 +77,8 @@ enum CohereWindows {
         var confidence: Double
         /// Not placed by the alignment heads: punctuation standing alone, or a chunk the heads could not align.
         var estimated = false
+        /// From a chunk of Japanese or Chinese, whose words join with no space.
+        var spaceless = false
     }
 
     /// Punctuation standing alone has no time from the heads, so it sits where the word before it ends; an unaligned chunk shares its span.
@@ -86,13 +88,14 @@ enum CohereWindows {
                 text: String(timing.token.drop { $0 == "\u{2581}" }),
                 start: timing.startTime + chunk.timeOffset,
                 end: timing.endTime + chunk.timeOffset,
-                confidence: Double(timing.confidence)
+                confidence: Double(timing.confidence),
+                spaceless: spaceless
             )
         }
         let units = spaceless ? [chunk.text] : chunk.text.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !timed.isEmpty else { return shared(units.filter { !$0.isEmpty }, from: chunk.start, to: chunk.end) }
+        guard !timed.isEmpty else { return shared(units.filter { !$0.isEmpty }, of: chunk, spaceless: spaceless) }
         guard !spaceless else {
-            return pieces(timed, in: chunk.text) ?? shared([chunk.text], from: chunk.start, to: chunk.end)
+            return pieces(timed, in: chunk.text) ?? shared([chunk.text], of: chunk, spaceless: true)
         }
         var words: [Word] = []
         var next = 0
@@ -126,13 +129,13 @@ enum CohereWindows {
         return words
     }
 
-    private static func shared(_ units: [String], from start: Double, to end: Double) -> [Word] {
+    private static func shared(_ units: [String], of chunk: Decoded, spaceless: Bool) -> [Word] {
         guard !units.isEmpty else { return [] }
-        let step = max(0, end - start) / Double(units.count)
+        let step = max(0, chunk.end - chunk.start) / Double(units.count)
         return units.enumerated().map { index, unit in
             Word(
-                text: unit, start: start + Double(index) * step, end: start + Double(index + 1) * step,
-                confidence: 1, estimated: true
+                text: unit, start: chunk.start + Double(index) * step, end: chunk.start + Double(index + 1) * step,
+                confidence: 1, estimated: true, spaceless: spaceless
             )
         }
     }
@@ -156,14 +159,16 @@ enum CohereWindows {
     private static let sentenceEnders: Set<Character> = [".", "?", "!", "…", "。", "？", "！"]
 
     /// A new segment at a pause longer than `segmentGapSeconds`, after a sentence once one holds `sentenceWords`, and at `maxWordsPerSegment`.
-    static func segments(from words: [Word], spaceless: Bool, includeWords: Bool) -> [TranscriptSegment] {
+    static func segments(from words: [Word], includeWords: Bool) -> [TranscriptSegment] {
         var segments: [TranscriptSegment] = []
         var current: [Word] = []
 
         func flush() {
             guard let first = current.first, let last = current.last else { return }
             let id = segments.count
-            let text = current.map(\.text).joined(separator: spaceless ? "" : " ")
+            let text = zip(current, current.dropFirst()).reduce(into: first.text) { text, pair in
+                text += (pair.0.spaceless && pair.1.spaceless ? "" : " ") + pair.1.text
+            }
             let timings = includeWords
                 ? current.enumerated().map { index, word in
                     WordTiming(

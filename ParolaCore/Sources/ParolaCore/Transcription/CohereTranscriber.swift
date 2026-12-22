@@ -111,11 +111,11 @@ actor CohereTranscriber: Transcriber {
             throw ParolaError.transcriptionFailed("Cohere Transcribe failed: \(error.localizedDescription)")
         }
 
-        let spaceless = CohereWindows.isSpaceless(chunks.map(\.text).joined(), language: language)
         let words = CohereWindows.inOrder(
-            chunks.flatMap { CohereWindows.words(in: $0, spaceless: spaceless) }, duration: duration
+            chunks.flatMap { CohereWindows.words(in: $0, spaceless: CohereWindows.isSpaceless($0.text, language: language)) },
+            duration: duration
         )
-        let segments = CohereWindows.segments(from: words, spaceless: spaceless, includeWords: options.wordTimestamps)
+        let segments = CohereWindows.segments(from: words, includeWords: options.wordTimestamps)
         let resolved = ParakeetTranscriber.resolvedLanguage(for: segments, options: options, model: modelName)
         return Transcript(
             segments: segments,
