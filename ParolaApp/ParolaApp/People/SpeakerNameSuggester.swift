@@ -222,7 +222,7 @@ final class SpeakerNameSuggester {
     /// A transcript landed: a run on its own is queued when the setting is on and the Summary model stays on this Mac.
     @discardableResult
     func transcriptLanded(in entryID: LibraryEntry.ID, transcript: Transcript) -> Task<Void, Never>? {
-        guard let host, transcript.uniqueSpeakers.count >= 2, mayRunOnItsOwn(host: host) else { return nil }
+        guard let host, transcript.uniqueSpeakers.count >= 2, mayQueueOnItsOwn(host: host) else { return nil }
         onItsOwn.removeValue(forKey: entryID)?.task.cancel()
         serial &+= 1
         let mine = serial
@@ -275,11 +275,15 @@ final class SpeakerNameSuggester {
         return !host.resolvedLanguageModelChoice(for: .summary).isRemote
     }
 
+    /// Asked as the transcript lands, before the summary it starts has loaded a downloaded model.
+    private func mayQueueOnItsOwn(host: any SpeakerNameSuggesterHost) -> Bool {
+        settings.suggestsSpeakerNames && host.features.isEnabled(.ai) && host.isAIAvailable(for: .summary)
+            && !host.resolvedLanguageModelChoice(for: .summary).isRemote
+    }
+
     /// A downloaded model is read with only while it is already loaded: a run on its own never loads one.
     private func mayRunOnItsOwn(host: any SpeakerNameSuggesterHost) -> Bool {
-        let choice = host.resolvedLanguageModelChoice(for: .summary)
-        return settings.suggestsSpeakerNames && host.features.isEnabled(.ai) && host.isAIAvailable(for: .summary)
-            && !choice.isRemote && host.languageModelIsLoaded(choice)
+        mayQueueOnItsOwn(host: host) && host.languageModelIsLoaded(host.resolvedLanguageModelChoice(for: .summary))
     }
 
     private func runOnItsOwn(in entryID: LibraryEntry.ID) async {
