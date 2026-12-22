@@ -192,6 +192,21 @@ struct BackgroundRunTests {
         #expect(rig.controller.batchHasStopped)
     }
 
+    @Test("An expired task stays open until its run has saved the audio")
+    func expiryWaitsForTheAudio() throws {
+        let rig = ControllerRig(conditions: conditions())
+        runOnce(rig, id: 1, name: "One")
+        let handle = FakeHandle(identifier: try #require(rig.processing.submitted.last).id)
+        rig.processing.start(handle)
+
+        rig.controller.expired(handle)
+        #expect(handle.completed == nil)
+        rig.controller.fileRunEnded(runID: 1, end: .landed(entryID: "e1", .expired))
+
+        #expect(handle.completed == false)
+        #expect(rig.notifier.posted.first?.entryID == "e1")
+    }
+
     @Test("An expiry completes the task it belongs to even when another batch is open")
     func expiryCompletesOwnHandle() throws {
         let rig = ControllerRig(conditions: conditions())

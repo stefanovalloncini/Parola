@@ -281,12 +281,29 @@ final class BackgroundRunController: FileRunObserving {
     }
 
     func expired(_ handle: any ContinuedTaskHandle) {
-        handle.complete(success: false)
-        guard batch?.id == handle.identifier else { return }
-        batch?.handle = nil
-        batch?.stopped = true
-        batch?.onStop?(.expired)
+        guard batch?.id == handle.identifier else { return handle.complete(success: false) }
+        stopBatch(.expired)
     }
+
+    /// A completed task lets iOS suspend the app, so it stays open until the run has saved its audio, but only for as long as iOS waits for an answer.
+    private func stopBatch(_ reason: FileRunStop) {
+        guard let current = batch else { return }
+        batch?.stopped = true
+        current.onStop?(reason)
+        guard let handle = current.handle else { return }
+        guard current.currentRun != nil else {
+            batch?.handle = nil
+            return handle.complete(success: false)
+        }
+        Task {
+            try? await Task.sleep(for: Self.savingLimit)
+            guard batch?.id == current.id, batch?.handle != nil else { return }
+            batch?.handle = nil
+            handle.complete(success: false)
+        }
+    }
+
+    private static let savingLimit = Duration.seconds(5)
 
     func thermalStateChanged() {
         guard !isForeground() else { return }
@@ -296,10 +313,7 @@ final class BackgroundRunController: FileRunObserving {
     private func stopIfTooHot() {
         guard let current = batch, current.isSubmitted,
               BackgroundRunPolicy.mustStop(thermalState: conditions().thermalState) else { return }
-        current.handle?.complete(success: false)
-        batch?.handle = nil
-        batch?.stopped = true
-        current.onStop?(.tooHot)
+        stopBatch(.tooHot)
     }
 
     private func closeBatch(notify: Bool) {
@@ -312,7 +326,7 @@ final class BackgroundRunController: FileRunObserving {
             default: true
             }
         }
-        finished.handle?.complete(success: succeeded)
+        defer { finished.handle?.complete(success: succeeded) }
         if finished.isSubmitted, finished.handle == nil, !finished.stopped { processing.cancel(identifier: finished.id) }
         guard notify, !isForeground(), let note = Self.notification(for: finished.outcomes.map { ($0.name, $0.end) }) else { return }
         notifier?.post(note)
