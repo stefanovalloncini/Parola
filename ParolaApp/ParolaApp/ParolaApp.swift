@@ -58,12 +58,10 @@ func handleParolaOpen(_ url: URL, model: AppModel) {
                 ParolaLog.notice(.appLifecycle, "a parola link named an entry the library does not hold")
                 return
             }
-            let opening = model.loadEntry(entryID)
+            guard (try? await model.openEntry(entryID)) != nil, model.selectedEntryID == entryID else { return }
             if let seconds {
-                try? await Task.sleep(for: .milliseconds(500))
                 model.seekTo(seconds: seconds)
             } else if let tab {
-                _ = try? await opening.value
                 model.setTranscriptPaneMode(tab)
             }
         }

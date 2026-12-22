@@ -1,4 +1,7 @@
+import AVFoundation
 import Foundation
+import ParolaCore
+import ParolaTestSupport
 import Testing
 @testable import Parola
 
@@ -23,5 +26,32 @@ struct ParolaLinkTests {
         #expect(parse("parola://open") == nil)
         #expect(parse("parola://elsewhere?entry=a1") == nil)
         #expect(parse("other://record") == nil)
+    }
+
+    @Test("a link to a transcript in Recently Deleted leaves the open one's player and pane alone", .timeLimit(.minutes(1)))
+    @MainActor
+    func linkToADeletedTranscript() async throws {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("link-deleted"))
+        func entry(_ text: String) async throws -> LibraryEntry {
+            let segments = [TranscriptSegment(id: 0, start: 0, end: 60, text: text)]
+            return try await model.library.add(transcript: Transcript(segments: segments, language: "en", modelName: "stub"), audioSource: nil)
+        }
+        let deleted = try await entry("deleted")
+        let open = try await entry("open")
+        try await model.library.delete(deleted.id)
+        try await model.openEntry(open.id)
+        model.player = AVPlayer()
+        model.playback.durationSeconds = 60
+
+        for query in ["t=5", "tab=notes"] {
+            handleParolaOpen(try #require(URL(string: "\(AppVariant.current.urlScheme)://open?entry=\(deleted.id)&\(query)")), model: model)
+            let refused = await waitUntil { if case .failed = model.phase { true } else { false } }
+            #expect(refused)
+            await settle(for: .milliseconds(700))
+            #expect(model.selectedEntryID == open.id)
+            #expect(model.playback.currentTime == 0)
+            #expect(model.transcriptPaneMode == .transcript)
+            model.phase = .ready
+        }
     }
 }
