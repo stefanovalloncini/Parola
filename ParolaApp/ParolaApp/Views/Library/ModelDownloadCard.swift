@@ -11,9 +11,9 @@ struct ModelDownloadCard: View {
 
     private var download: ModelDownload { model.modelDownload }
 
-    /// Nil until the scan has said which models are here.
+    /// Nil until the scan has said which models are here, and while a run or a notice has the person's attention.
     private var offeredID: String? {
-        guard !model.availableModels.isEmpty else { return nil }
+        guard !model.availableModels.isEmpty, model.exportNotice == nil, model.downloadBlockedReason == nil else { return nil }
         let downloaded = model.availableModels.filter { $0.isInstalled && ModelCatalog.variant(id: $0.name)?.engineID != .appleSpeech }
         return download.offer(selected: model.settings.selectedModel, downloaded: downloaded.map(\.name))
     }
@@ -29,6 +29,8 @@ struct ModelDownloadCard: View {
                 offer(offered)
             }
         }
+        // A notice stands at the foot of the page, so a download's card makes room above it.
+        .padding(.bottom, model.exportNotice == nil ? 0 : DS.Spacing.large * 2)
         .animation(reduceMotion ? DS.Motion.crossfade : .spring(response: 0.4, dampingFraction: 0.9), value: shownID(offered))
     }
 
@@ -49,7 +51,6 @@ struct ModelDownloadCard: View {
                     .axLeaf("ModelCard.Button.NotNow")
                 Button("Download") { model.downloadModel(id, replacing: model.settings.selectedModel) }
                     .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
-                    .disabled(model.downloadBlockedReason != nil)
                     .axLeaf("ModelCard.Button.Download")
             }
             .padding(.top, DS.Spacing.tight)
