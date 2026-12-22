@@ -460,9 +460,9 @@ final class DockBadge {
             return burnProgress.map { "\(Int($0 * 100))%" }
         case .downloadingModel(_, let progress):
             return "\(Int(progress * 100))%"
-        case .loadingModel, .fetchingLink(_, nil):
+        case .loadingModel, .fetchingLink(_, nil, _):
             return "…"
-        case .fetchingLink(_, let progress?):
+        case .fetchingLink(_, let progress?, _):
             return "\(Int(progress * 100))%"
         case .transcribing:
             return "•"

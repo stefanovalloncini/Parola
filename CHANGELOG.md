@@ -190,6 +190,7 @@
 - Files and links waiting behind a recording or another transcription were forgotten when you quit. At the next launch the files are in the Queue, and the links start on their own.
 - A note added to a line while Transcribe Again was running ended up on another line of the new transcript. It is cleared with the line it was on, like the notes that were there before.
 - While a video is converted before its transcription, the page says "Preparing" and the file's name. It used to say that the model was loading, for as long as the conversion took.
+- After a link has downloaded, the page says that it is being prepared, and the time elapsed goes on. It used to start again from 0:00 and still say "Downloading".
 
 ## 1.0.0 — 2026-12-05
 

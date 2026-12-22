@@ -43,10 +43,7 @@ struct ProgressPane: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DS.Palette.page)
         .headerBandPage()
-        .onChange(of: progress) { _, newValue in
-            updateETA(for: newValue)
-            if newValue == nil { startDate = Date() }
-        }
+        .onChange(of: progress) { _, newValue in updateETA(for: newValue) }
         .onAppear { updateETA(for: progress) }
     }
 

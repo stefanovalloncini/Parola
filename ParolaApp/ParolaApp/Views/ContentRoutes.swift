@@ -137,9 +137,9 @@ struct ContentRoutes: View {
             ProgressPane(title: "Downloading \(AppModel.modelLabel(name))", progress: progress)
         case .loadingModel(let name):
             ProgressPane(title: "Loading \(AppModel.modelLabel(name))…", progress: nil)
-        case .fetchingLink(let title, let progress):
+        case .fetchingLink(let title, let progress, let converting):
             ProgressPane(
-                title: model.isFetchingCaptions ? LocalizedStringKey("Fetching captions…") : Self.fetchingTitle(title),
+                title: model.isFetchingCaptions ? LocalizedStringKey("Fetching captions…") : Self.fetchingTitle(title, converting: converting),
                 progress: progress
             )
         case .transcribing(let file):
@@ -155,9 +155,9 @@ struct ContentRoutes: View {
         }
     }
 
-    private static func fetchingTitle(_ videoTitle: String?) -> LocalizedStringKey {
+    private static func fetchingTitle(_ videoTitle: String?, converting: Bool) -> LocalizedStringKey {
         guard let videoTitle else { return "Downloading audio…" }
-        return "Downloading \(videoTitle)"
+        return converting ? "Preparing \(videoTitle)…" : "Downloading \(videoTitle)"
     }
 
     private var phaseViewID: Int { Self.phaseViewID(for: model) }

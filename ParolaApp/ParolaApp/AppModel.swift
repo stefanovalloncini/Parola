@@ -21,7 +21,7 @@ final class AppModel {
         case downloadingModel(name: String, progress: Double)
         case loadingModel(name: String)
         /// yt-dlp downloading a link's audio; nil progress while the site hasn't said how big it is.
-        case fetchingLink(title: String?, progress: Double?)
+        case fetchingLink(title: String?, progress: Double?, converting: Bool = false)
         case transcribing(file: URL)
         case ready
         case failed(message: String)
@@ -2916,7 +2916,7 @@ final class AppModel {
     }
 
     /// The model `downloadModel` is fetching, or nil — a scan mid-download must not correct it away as if uninstalled.
-    private var downloadingModelName: String? {
+    var downloadingModelName: String? {
         if case .downloadingModel(let name, _) = phase { return name }
         return nil
     }
@@ -3814,12 +3814,17 @@ final class AppModel {
     struct LinkFetchReadout: Equatable, Sendable {
         var title: String?
         var progress: Double?
+        var converting = false
 
         mutating func apply(_ event: LinkFetchEvent) {
             switch event {
             case .metadata(let metadata): title = metadata.title ?? title
-            case .downloading(let fraction): progress = fraction
-            case .processing: progress = nil
+            case .downloading(let fraction):
+                progress = fraction
+                converting = false
+            case .processing:
+                progress = nil
+                converting = true
             }
         }
     }
@@ -3920,7 +3925,7 @@ final class AppModel {
         let readout = OSAllocatedUnfairLock(initialState: LinkFetchReadout())
         let coalescer = MainActorCoalescer<LinkFetchReadout> { [weak self] readout in
             guard let self, self.fileRunGeneration == runToken, case .fetchingLink = self.phase else { return }
-            let next = Phase.fetchingLink(title: readout.title, progress: readout.progress)
+            let next = Phase.fetchingLink(title: readout.title, progress: readout.progress, converting: readout.converting)
             if self.phase != next { self.phase = next }
         }
         return { event in

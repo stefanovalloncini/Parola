@@ -763,7 +763,7 @@ final class ParolaAutomationServer {
             return .object(["name": .string(name), "progress": .double(progress)])
         case .loadingModel(let name):
             return .object(["name": .string(name)])
-        case .fetchingLink(let title, let progress):
+        case .fetchingLink(let title, let progress, _):
             return .object([
                 "title": title.map { .string($0) } ?? .null,
                 "progress": progress.map { .double($0) } ?? .null,
