@@ -127,13 +127,17 @@ extension AppModel {
             presets: [], rules: autoExportRules, library: ExportPreset.formatPresets, source: source
         )
         guard !jobs.isEmpty else { return }
-        // The add cached what it saved, so this load decodes nothing.
-        Task.detached(priority: .utility) { [library] in
+        let time = BackgroundTime(named: "Auto-export")
+        Task(priority: .utility) {
+            defer { time.end() }
             do {
-                let loaded = try await library.load(entry.id)
-                _ = await ExportRunner.run(jobs, transcript: loaded.document.transcript)
+                // The add cached what it saved, so this load decodes nothing.
+                let transcript = try await library.load(entry.id).document.transcript
+                let results = await ExportRunner.run(jobs, transcript: transcript)
+                if let failure = results.compactMap(\.error).first { throw failure }
             } catch {
-                ParolaLog.error(.export, "auto-export could not start", [.error: .error(error)])
+                ParolaLog.error(.export, "auto-export failed", [.error: .error(error)])
+                lastError = FailureText.message(for: error)
             }
         }
     }
