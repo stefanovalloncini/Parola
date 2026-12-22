@@ -36,4 +36,11 @@ public struct EntryEdits: Equatable, Sendable {
         }
         return moved
     }
+
+    /// The favorites for a newer transcript of the same audio: the ones the take's markers pick there, and at their moments those a person starred.
+    func favorites(movedTo newer: [TranscriptSegment], markers: [TimeInterval]) -> Set<Int> {
+        let starred = favorites.subtracting(TakeMarkers.favoriteSegmentIDs(markers: markers, segments: segments))
+        let moments = segments.filter { starred.contains($0.id) }.map(\.start)
+        return Set(TakeMarkers.favoriteSegmentIDs(markers: markers + moments, segments: newer))
+    }
 }

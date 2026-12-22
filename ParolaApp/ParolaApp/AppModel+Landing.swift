@@ -392,13 +392,14 @@ extension AppModel {
     }
 
     /// Favorites, notes, the speaker map, the names turned down and the card metadata all name segments and labels the re-run replaced; a take's markers pick favorites anew.
+    /// A full pass keeps no earlier transcript to go back to, so what was asked of the live one goes over to it, and a run still writing lands on it.
     private func replaceEntry(_ entryID: LibraryEntry.ID, with landing: RunLanding) -> Task<LibraryEntry, any Error> {
-        aiJobs.cancelAll(for: entryID)
+        if landing.expecting == nil { aiJobs.cancelAll(for: entryID) }
         let transcript = landing.transcript
         return Task { [weak self, library] in
             do {
                 if let expected = landing.expecting {
-                    guard try await library.replaceTranscript(of: entryID, with: transcript, ifStill: expected) else {
+                    guard try await library.replaceTranscript(of: entryID, with: transcript, ifStill: expected, carryingWork: true) else {
                         throw LivePassEditedEntry()
                     }
                 } else if landing.kind == .rerun {
@@ -409,7 +410,7 @@ extension AppModel {
                 try await library.setTranscriptionDetails(
                     modelName: transcript.modelName, language: transcript.language, for: entryID
                 )
-                try await library.replaceFavoritesWithTakeMarkers(in: transcript.segments, for: entryID)
+                if landing.expecting == nil { try await library.replaceFavoritesWithTakeMarkers(in: transcript.segments, for: entryID) }
                 for segmentID in landing.clearingNotes.keys.compactMap(Int.init) {
                     try await library.setSegmentNote(nil, segmentID: segmentID, for: entryID)
                 }
@@ -427,7 +428,9 @@ extension AppModel {
                    let transcribed = Self.transcribedTitle(from: stored) {
                     entry = try await library.replaceStoredTitle(transcribed, for: entryID)
                 }
-                self?.place(entry, landing, navigation: 0)
+                var placed = landing
+                if landing.expecting != nil, let stored = try? await library.load(entryID) { placed.transcript = stored.document.transcript }
+                self?.place(entry, placed, navigation: 0)
                 return entry
             } catch is LivePassEditedEntry {
                 throw LivePassEditedEntry()
@@ -533,7 +536,7 @@ extension AppModel {
         case .never:
             break
         case .whenSelected:
-            if loadEntryGeneration == navigation, selectedEntryID == entry.id {
+            if loadEntryGeneration == navigation, selectedEntryID == entry.id, self.transcript?.summary == nil {
                 applyAutostartSummary(to: entry.id, transcript: landing.transcript)
             }
         case .always:

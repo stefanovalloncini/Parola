@@ -1232,18 +1232,29 @@ public actor LibraryStore {
     }
 
     /// Replaces the transcript only while the entry still holds exactly `expected`, so an edit that reached the store another way is never overwritten. False when something changed.
-    /// `movingNotes` hangs each line note off the new segment at its moment, for a caller that doesn't clear them.
+    /// `carryingWork` is for a caller that keeps no previous transcript: the summary, chapters, action items and chat stay, and line notes and favorites move to the new segments at their moments.
     @discardableResult
     public func replaceTranscript(
-        of id: LibraryEntry.ID, with transcript: Transcript, ifStill expected: EntryEdits, movingNotes: Bool = false
+        of id: LibraryEntry.ID, with transcript: Transcript, ifStill expected: EntryEdits, carryingWork: Bool = false
     ) async throws -> Bool {
         let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
         await beginMutation(of: id)
         defer { endMutation(of: id) }
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
-        guard EntryEdits(try await decodedDocument(id: id, at: bundleURL)) == expected else { return false }
-        try await updateTranscript(transcript, for: id, notes: movingNotes ? expected.notes(movedTo: transcript.segments) : nil)
+        let stored = try await decodedDocument(id: id, at: bundleURL)
+        guard EntryEdits(stored) == expected else { return false }
+        guard carryingWork else {
+            try await updateTranscript(transcript, for: id)
+            return true
+        }
+        var transcript = transcript
+        transcript.summary = transcript.summary ?? stored.transcript.summary
+        transcript.chapters = transcript.chapters ?? stored.transcript.chapters
+        transcript.actionItems = transcript.actionItems ?? stored.transcript.actionItems
+        transcript.chatHistory = transcript.chatHistory ?? stored.transcript.chatHistory
+        try await updateTranscript(transcript, for: id, notes: expected.notes(movedTo: transcript.segments))
+        try setFavoriteSegments(expected.favorites(movedTo: transcript.segments, markers: stored.manifest.takeMarkers ?? []), for: id)
         return true
     }
 

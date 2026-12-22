@@ -713,7 +713,7 @@ struct LibraryStoreTests {
         #expect(await store.listDeleted().isEmpty)
     }
 
-    @Test("a new transcript of the same audio takes each line note to the line at its moment")
+    @Test("a new transcript of the same audio keeps the chat, and takes each line note and star to the line at its moment")
     func replacingMovesLineNotes() async throws {
         let (store, tmp) = try makeTempLibrary()
         defer { try? FileManager.default.removeItem(at: tmp) }
@@ -726,12 +726,17 @@ struct LibraryStoreTests {
         let entry = try await store.add(transcript: transcript([0, 4, 8]), audioSource: nil)
         try await store.setSegmentNote("about the second", segmentID: 1, for: entry.id)
         try await store.setSegmentNote("about the third", segmentID: 2, for: entry.id)
+        try await store.setFavoriteSegments([2], for: entry.id)
+        let question = ChatMessage(role: .user, text: "What was decided?")
+        try await store.setChatHistory([question], for: entry.id)
         let edits = try await store.edits(of: entry.id)
 
-        #expect(try await store.replaceTranscript(of: entry.id, with: transcript([0, 1, 3, 7.5]), ifStill: edits, movingNotes: true))
+        #expect(try await store.replaceTranscript(of: entry.id, with: transcript([0, 1, 3, 7.5]), ifStill: edits, carryingWork: true))
 
-        let notes = try await store.load(entry.id).entry.segmentNotes
-        #expect(notes == ["2": "about the second", "3": "about the third"])
+        let loaded = try await store.load(entry.id)
+        #expect(loaded.document.manifest.favoriteSegments == [3])
+        #expect(loaded.document.transcript.chatHistory?.map(\.text) == [question.text])
+        #expect(loaded.entry.segmentNotes == ["2": "about the second", "3": "about the third"])
     }
 
     @Test("a purge over warm caches neither rescans nor drops them, and takes out what it removed")

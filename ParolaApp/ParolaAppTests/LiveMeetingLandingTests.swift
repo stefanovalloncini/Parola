@@ -483,6 +483,38 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("the chat, the summary and the action items made while the pass runs stay with the full transcript, saved and on screen")
+        func passKeepsChatAndAIResults() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installMockTranscriber(segments: [(0, 1, "full pass words")], gate: gate)
+                let model = makeModel()
+                try await stopLiveTake(model, session: ScriptedLiveSession(), lines: ["live words"])
+
+                let entry = try #require(await landedEntry(model))
+                let running = await waitUntil { model.livePassStates[entry.id] != nil }
+                #expect(running)
+                _ = try await model.openEntry(entry.id)
+                model.recordChat(history: [ChatMessage(role: .user, text: "What was decided?")], for: entry.id)
+                try await model.library.setSummary(Summary(text: "They agreed on Friday."), for: entry.id)
+                try await model.library.setActionItems([ActionItem(task: "Send the minutes")], for: entry.id)
+                let asked = await waitUntil { (try? await model.library.load(entry.id).document.transcript.chatHistory?.count) == 1 }
+                #expect(asked)
+                await gate.open()
+
+                let shown = await waitUntil { model.selectedEntryID == entry.id && model.transcript?.text == "full pass words" }
+                #expect(shown)
+                let stored = try await model.library.load(entry.id).document.transcript
+                #expect(stored.text == "full pass words")
+                let onScreen = try #require(model.transcript)
+                for kept in [stored, onScreen] {
+                    #expect(kept.chatHistory?.map(\.text) == ["What was decided?"])
+                    #expect(kept.summary?.text == "They agreed on Friday.")
+                    #expect(kept.actionItems?.map(\.task) == ["Send the minutes"])
+                }
+            }
+        }
+
         @Test("another entry open when the pass lands is left alone, and the take's entry gets the pass")
         func otherOpenEntryIsUntouched() async throws {
             try await withMocksCleared(.transcriber) {
