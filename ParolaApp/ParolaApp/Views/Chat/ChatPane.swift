@@ -62,6 +62,7 @@ struct ChatPane: View {
             .onAppear { isSearching = isSearchingPersisted }
             .onChange(of: isSearching) { _, value in isSearchingPersisted = value }
             .onChange(of: model.chatSearchRequests) { _, _ in beginSearch() }
+            .onChange(of: model.transcript?.chatHistory) { _, _ in takeInKeptTurns() }
             .focusedSceneValue(\.focusChatComposer, focusAction)
             .onChange(of: focusAction.requests) { _, _ in composerFocused = true }
             .onChange(of: composerFocused) { _, focused in noteComposerFocus(focused) }
@@ -326,6 +327,7 @@ struct ChatPane: View {
         case .ready(let built, let history)?:
             session = built
             displayedHistory = history
+            takeInKeptTurns()
         case .failed(let message)?:
             sessionError = message
         case nil:
@@ -354,6 +356,27 @@ struct ChatPane: View {
             guard !Task.isCancelled, key == currentKey() else { return nil }
             return .failed(FailureText.cardMessage(for: error))
         }
+    }
+
+    /// A reply asked for before this pane opened shows once its entry holds it, and the next question is asked after it.
+    private func takeInKeptTurns() {
+        guard let session, !isReplying, let stored = model.transcript?.chatHistory else { return }
+        let shown = Set(displayedHistory.map(\.id))
+        let missed = Self.turns(in: stored).filter { !shown.contains($0.question.id) }
+        guard !missed.isEmpty else { return }
+        let kept = Set(stored.map(\.id))
+        displayedHistory = stored + displayedHistory.filter { !kept.contains($0.id) }
+        let earlier = keepingStopped
+        keepingStopped = Task {
+            await earlier?.value
+            for turn in missed { _ = await session.keepStopped(question: turn.question, reply: turn.reply) }
+        }
+    }
+
+    private static func turns(in history: [ChatMessage]) -> [(question: ChatMessage, reply: ChatMessage)] {
+        zip(history, history.dropFirst())
+            .filter { $0.role == .user && $1.role == .assistant }
+            .map { (question: $0, reply: $1) }
     }
 
     private func resetConversation() {
@@ -421,10 +444,12 @@ struct ChatPane: View {
             let entryID = model.selectedEntryID
             keepingStopped = Task {
                 let kept = await session.keepStopped(question: live.question, reply: reply)
-                model.recordChat(history: kept, for: entryID)
+                guard let turn = Self.turns(in: kept).first(where: { $0.question.id == live.question.id }) else { return }
+                model.keepChat([turn.question, turn.reply], for: entryID)
             }
         case .unanswered:
             giveBack(live.question)
+            takeInKeptTurns()
         }
     }
 
@@ -463,6 +488,7 @@ struct ChatPane: View {
         isReplying = true
         turnError = nil
         let entryID = model.selectedEntryID
+        let opened = model.openTranscriptID
         let question = ChatMessage(role: .user, text: text)
         let liveID = UUID()
         displayedHistory.append(question)
@@ -475,6 +501,7 @@ struct ChatPane: View {
                     isReplying = false
                     liveTurn = nil
                     liveReply.end()
+                    takeInKeptTurns()
                 }
             }
             // A reply stopped just before must be in the history this question is asked after.
@@ -483,20 +510,21 @@ struct ChatPane: View {
             do {
                 try await model.aiJobs.counting {
                     for try await event in session.stream(text, id: question.id) {
-                        guard !Task.isCancelled, entryID == model.selectedEntryID else { return }
+                        guard !Task.isCancelled else { return }
                         switch event {
                         case .delta(let delta):
+                            guard entryID == model.selectedEntryID else { continue }
                             if !started {
                                 started = true
                                 isSending = false
                             }
                             liveReply.append(delta, replyID: liveID)
-                        case .completed:
+                        case .completed(let reply):
                             liveTurn = nil
-                            let updated = await session.history
-                            displayedHistory = updated
+                            model.keepChat([question, reply], for: model.entryID(of: opened))
+                            guard entryID == model.selectedEntryID else { return }
+                            displayedHistory = await session.history
                             liveReply.end(ifHolding: liveID)
-                            model.recordChat(history: updated, for: entryID)
                         }
                     }
                 }

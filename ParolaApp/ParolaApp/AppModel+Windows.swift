@@ -114,6 +114,11 @@ extension AppModel {
         opened.entryID.map { $0 == selectedEntryID } ?? (opened.install == derivedArtifactsGeneration)
     }
 
+    /// The entry it is in the library by now; nil for one that left the screen before it was saved.
+    func entryID(of opened: OpenTranscriptID) -> LibraryEntry.ID? {
+        opened.entryID ?? (isStillOpen(opened) ? selectedEntryID : nil)
+    }
+
     /// What was asked about a transcript leaves with it, so the answer can't land on the next one.
     func closeSheetsOfOpenTranscript() {
         if showingSpeakersSheet { showingSpeakersSheet = false }

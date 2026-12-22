@@ -16,6 +16,22 @@ extension AppModel {
         }
     }
 
+    /// Adds a turn to the chat its entry holds by now, as the reply can come after the pane closed or another entry opened.
+    /// It is shown again once written: an open under way may have read the entry before that.
+    func keepChat(_ turn: [ChatMessage], for entryID: LibraryEntry.ID?) {
+        guard let entryID else { return }
+        showChat(turn, in: entryID)
+        Task { [weak self, library] in
+            _ = try? await library.mutateTranscript(for: entryID, reindex: false) { $0.addChat(turn) }
+            self?.showChat(turn, in: entryID)
+        }
+    }
+
+    private func showChat(_ turn: [ChatMessage], in entryID: LibraryEntry.ID) {
+        guard entryID == selectedEntryID, var shown = transcript else { return }
+        if shown.addChat(turn) { transcript = shown }
+    }
+
     /// Opens the newest entry and summarises it; a take keeps recording on its own page meanwhile.
     func summarizeLatestEntry(options: SummaryOptions? = nil) {
         introduction.defer()
@@ -45,5 +61,18 @@ extension AppModel {
             throw AutomationError.invalidArgs(field: "options", reason: "could not decode SummaryOptions from the given fields")
         }
         return decoded
+    }
+}
+
+private extension Transcript {
+    /// Adds the messages it doesn't hold yet; false when it holds them all.
+    @discardableResult
+    mutating func addChat(_ messages: [ChatMessage]) -> Bool {
+        let known = Set((chatHistory ?? []).map(\.id))
+        let new = messages.filter { !known.contains($0.id) }
+        guard !new.isEmpty else { return false }
+        chatHistory = (chatHistory ?? []) + new
+        clearStaleAfterTrim(.chat)
+        return true
     }
 }

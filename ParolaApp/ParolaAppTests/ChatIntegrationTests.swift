@@ -90,6 +90,33 @@ struct ChatIntegrationTests {
         #expect(shownHistory == nil)
     }
 
+    @Test("a reply that comes late joins the chat its entry holds by then, whether or not it is open")
+    func lateReplyJoinsTheChat() async throws {
+        let model = AppModel(skipBootstrap: true, defaults: makeIsolatedDefaults(), libraryURL: makeTempLibraryURL("chat"))
+        let seedStore = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        let left = try await seedStore.add(transcript: makeTranscript(), audioSource: nil, category: .transcription)
+        let shown = try await seedStore.add(transcript: makeTranscript(), audioSource: nil, category: .transcription)
+        await model.library.dropCaches()
+        await model.refreshLibraryAndWait()
+        let first = [ChatMessage(role: .user, text: "What was decided?"), ChatMessage(role: .assistant, text: "We ship on Friday")]
+        let second = [ChatMessage(role: .user, text: "Who ships it?"), ChatMessage(role: .assistant, text: "Sam does")]
+
+        try await model.openEntry(left.id)
+        model.keepChat(first, for: left.id)
+        #expect(model.transcript?.chatHistory == first)
+        try await model.openEntry(shown.id)
+        model.keepChat(second, for: left.id)
+
+        var stored: [UUID]?
+        let deadline = ContinuousClock().now.advanced(by: .seconds(30))
+        while stored?.count != 4, ContinuousClock().now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+            stored = try await model.library.load(left.id).document.transcript.chatHistory?.map(\.id)
+        }
+        #expect(stored == (first + second).map(\.id))
+        #expect(model.transcript?.chatHistory == nil)
+    }
+
     @Test("recordChat replaces prior history on subsequent calls")
     func recordChatReplaces() {
         let entryID: LibraryEntry.ID = "entry-2"
