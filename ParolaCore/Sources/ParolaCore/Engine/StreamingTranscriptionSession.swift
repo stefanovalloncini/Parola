@@ -80,6 +80,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     private var capturePause: (@Sendable (Bool) async -> Void)?
     private var inputHandler: (@Sendable (MicInputChange) -> Void)?
     private var writeFailedHandler: (@Sendable (String) -> Void)?
+    private var downloadFailedHandler: (@Sendable () -> Void)?
     /// Finished by a stop, which a take holding on past a failed download waits for.
     private var stopHeard: AsyncStream<Void>.Continuation?
     nonisolated let persistAudio: Bool
@@ -142,15 +143,17 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         }
     }
 
-    /// A take that keeps its audio records on past a failed download until it is stopped, and the failure is told then.
+    /// A take that keeps its audio records on past a failed download until it is stopped, and the failure is thrown then.
     private static func fetch(
-        _ model: String, with fetch: FetchModel, progress: (@Sendable (Double) -> Void)?, holdingUntil stop: AsyncStream<Void>?
+        _ model: String, with fetch: FetchModel, progress: (@Sendable (Double) -> Void)?, holdingUntil stop: AsyncStream<Void>?,
+        whenHolding: (@Sendable () -> Void)?
     ) async throws {
         do {
             try await fetch(model, progress)
         } catch {
             guard let stop, !(error is CancellationError) else { throw error }
             ParolaLog.error(.streaming, "model download failed, the take records on without it", [.error: .error(error)])
+            whenHolding?()
             for await _ in stop {}
             throw error
         }
@@ -217,6 +220,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         self.stopHeard = stopHeard
         let fetch = fetchModel
         let holdsOnFailedDownload = persistAudio ? stopped : nil
+        let downloadFailed = downloadFailedHandler
 
         let capture = captureFor(source)
         deniedText = capture.deniedText
@@ -249,7 +253,10 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                     interruptStart: capture.interruptStart,
                     whenCaptureEnds: Self.endRegistration(of: capture),
                     model: .loading { [weak self] in
-                        try await Self.fetch(modelName, with: fetch, progress: downloadProgress, holdingUntil: holdsOnFailedDownload)
+                        try await Self.fetch(
+                            modelName, with: fetch, progress: downloadProgress, holdingUntil: holdsOnFailedDownload,
+                            whenHolding: downloadFailed
+                        )
                         let lease = try await modelCache.borrow(modelName, store: modelStore)
                         guard let self else {
                             await lease.release()
@@ -664,6 +671,10 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     public func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {
         writeFailedHandler = handler
         persister?.whenWriteFails(handler)
+    }
+
+    public func whenDownloadFails(_ handler: @escaping @Sendable () -> Void) async {
+        downloadFailedHandler = handler
     }
 
     /// Only a microphone take restarts: Mac audio carries on over a sleep and one that ended by itself is told as it is today.

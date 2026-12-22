@@ -705,8 +705,11 @@ struct StreamingCaptureFirstTests {
             failures.increment()
             throw offline
         }
+        let told = Awaitable(0)
+        await session.whenDownloadFails { told.increment() }
         let starting = GuardedTask { try await session.start(options: TranscriptionOptions(model: Self.tiny)) }
         await failures.wait(atLeast: 1, "the download to fail")
+        await told.wait(atLeast: 1, "the take to say that its model is missing")
 
         mic.speak(seconds: 1)
         #expect(!mic.captureStopped.fired, "the failed download leaves the take recording")
