@@ -155,6 +155,7 @@ extension AppModel {
             map = [:]
             me?.apply(to: &map)
         }
+        try await library.mutateSpeakerNameSuggestions(for: entryID) { $0.dismissed = [] }
         _ = try await library.setCardMetadata(aiTitle: nil, shortSummary: nil, for: entryID)
         await installKept(restored, in: entryID, keepingUndo: keepingUndo)
         enqueueCardMetadata(for: entryID, transcript: restored)

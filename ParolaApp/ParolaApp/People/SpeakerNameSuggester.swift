@@ -174,6 +174,12 @@ final class SpeakerNameSuggester {
         }
     }
 
+    /// Speakers were detected again, so a name turned down for a label may be right for whoever has it now.
+    func labelsGivenAnew(in entryID: LibraryEntry.ID) {
+        guard host?.libraryEntry(id: entryID)?.manifest.speakerNameSuggestions?.dismissed.isEmpty == false else { return }
+        edit(entryID) { $0.dismissed = [] }
+    }
+
     // MARK: - Keeping up with the open entry
 
     /// The open entry's transcript or map moved: what stopped holding leaves it, and what an undo made hold again comes back.

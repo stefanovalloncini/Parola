@@ -390,7 +390,7 @@ extension AppModel {
         return saving
     }
 
-    /// Favorites, notes, the speaker map and the card metadata all name segments and labels the re-run replaced; a take's markers pick favorites anew.
+    /// Favorites, notes, the speaker map, the names turned down and the card metadata all name segments and labels the re-run replaced; a take's markers pick favorites anew.
     private func replaceEntry(_ entryID: LibraryEntry.ID, with landing: RunLanding) -> Task<LibraryEntry, any Error> {
         aiJobs.cancelAll(for: entryID)
         let transcript = landing.transcript
@@ -419,6 +419,7 @@ extension AppModel {
                     me?.apply(to: &map)
                     assigning?.apply(to: &map)
                 }
+                try await library.mutateSpeakerNameSuggestions(for: entryID) { $0.dismissed = [] }
                 var entry = try await library.setCardMetadata(aiTitle: nil, shortSummary: nil, for: entryID)
                 // A take saved untranscribed loses its note now that it has words; a title the user typed is theirs.
                 if entry.manifest.titleSource == nil, let stored = entry.manifest.title,

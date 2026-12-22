@@ -103,6 +103,7 @@ extension AppModel {
             actionName: String(localized: "Detect Speakers Again"),
             assignments: clearing.isEmpty ? nil : clearing
         )
+        peopleController.nameSuggester.labelsGivenAnew(in: entryID)
         nameSpeakersByVoice(afterDetectingIn: entryID)
     }
 
