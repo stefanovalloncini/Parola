@@ -53,6 +53,16 @@ struct SnippetCleanupTests {
         for text in ["anna", "IBAN", "best,"] { #expect(!sent.contains(text), "\(text)") }
     }
 
+    @Test("an assistant reads the snippet it is asked about, and its answer goes in alone")
+    func assistantReadsTheSnippet() async {
+        let seen = Seen()
+        let assistant = Prompt(name: "Assistant", instructions: "a", useSystemInstructions: false)
+        let result = await processor(prompt: assistant, seen: seen) { _ in "An account in Italy." }.processReporting("what are the bank details")
+
+        #expect(result.textToInsert == "An account in Italy.")
+        #expect(await seen.texts.joined().contains("IBAN IT60"))
+    }
+
     @Test("a mark lost, repeated or changed in the reply leaves the words as spoken and says so", arguments: [
         "Write to me", "Write to {{1}}, that is {{1}}", "Write to {1}", "Write to {{1}} and {{2}}",
     ])
