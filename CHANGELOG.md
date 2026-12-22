@@ -161,6 +161,7 @@
 - With Dictations picked in the sidebar and a transcript open, the search field keeps what you typed when the results come up.
 - `parola_select_model` refuses a name that isn't a model, instead of passing it on to Parola.
 - `parola_open_app` opens only Parola. It opened any app whose bundle id it was given.
+- The last fraction of a second of a long 16 kHz mono file is transcribed too. The app could leave it out.
 
 ## 1.0.0 — 2026-12-05
 

@@ -65,20 +65,52 @@ enum HelperAudio {
         let file = try onDisk {
             try AVAudioFile(forWriting: output, settings: format.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
         }
-        var time = 0.0
-        while time < duration {
-            if isCancelled() { throw CancellationError() }
-            let end = min(time + sliceSeconds, duration)
-            try autoreleasepool {
-                let buffer = try AudioProcessor.loadAudio(fromFile: input, startTime: time, endTime: end)
-                try onDisk { try file.write(from: buffer) }
+        if rate == sampleRate, input.fileFormat.channelCount == 1 {
+            try copyUntilEnd(input, to: file, isCancelled: isCancelled, progress: progress)
+        } else {
+            var time = 0.0
+            while time < duration {
+                if isCancelled() { throw CancellationError() }
+                let end = min(time + sliceSeconds, duration)
+                try autoreleasepool {
+                    let buffer = try AudioProcessor.loadAudio(fromFile: input, startTime: time, endTime: end)
+                    try onDisk { try file.write(from: buffer) }
+                }
+                time = end
+                progress?(min(1, time / duration))
             }
-            time = end
-            progress?(min(1, time / duration))
         }
         let written = file.length
         if #available(macOS 15.0, iOS 18.0, *) { file.close() }
         return written
+    }
+
+    /// For a file already at Whisper's rate: a read can come back short, so it reads on until the file ends. A compressed
+    /// file's length is an estimate, so a read that throws in its last second has met the end.
+    private static func copyUntilEnd(
+        _ input: AVAudioFile, to file: AVAudioFile, isCancelled: () -> Bool, progress: (@Sendable (Double) -> Void)?
+    ) throws {
+        let length = input.length
+        while input.framePosition < length {
+            if isCancelled() { throw CancellationError() }
+            let position = input.framePosition
+            let wanted = AVAudioFrameCount(min(Int64(sliceSeconds * sampleRate), length - position))
+            let read = try autoreleasepool { () -> AVAudioFrameCount in
+                guard let buffer = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: wanted) else {
+                    throw WhisperError.loadAudioFailed("Unable to create audio buffer")
+                }
+                do {
+                    try input.read(into: buffer, frameCount: wanted)
+                } catch {
+                    guard position > 0, Double(length - position) < sampleRate else { throw error }
+                    return 0
+                }
+                if buffer.frameLength > 0 { try onDisk { try file.write(from: buffer) } }
+                return buffer.frameLength
+            }
+            guard read > 0 else { break }
+            progress?(min(1, Double(input.framePosition) / Double(length)))
+        }
     }
 
     private static let notWritten = ParolaError.ioError(FixedFailureText.audioCopyNotWritten)
