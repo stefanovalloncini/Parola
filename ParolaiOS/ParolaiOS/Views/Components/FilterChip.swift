@@ -117,7 +117,7 @@ struct FilterChipRow<Value: Hashable>: View {
     private var menu: some View {
         Menu {
             Picker(menuTitle, selection: $selection) {
-                if let allTitle { Text(allTitle).tag(Value?.none) }
+                Text(menuAllTitle).tag(Value?.none)
                 ForEach(items) { item in
                     Text(item.title).tag(Value?.some(item.value))
                 }
@@ -130,6 +130,9 @@ struct FilterChipRow<Value: Hashable>: View {
     }
 
     private var selectedTitle: String {
-        items.first { $0.value == selection }?.title ?? allTitle ?? ""
+        items.first { $0.value == selection }?.title ?? menuAllTitle
     }
+
+    /// The menu has no second tap to clear a choice, so it always lists this one.
+    private var menuAllTitle: String { allTitle ?? String(localized: "All") }
 }
