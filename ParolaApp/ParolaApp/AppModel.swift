@@ -2171,6 +2171,11 @@ final class AppModel {
         if let task { requeues[task] = retry }
     }
 
+    /// A re-run whose result is on its way into its entry has nothing left to run again.
+    func dropRequeue(of task: Task<Void, Never>?) {
+        if let task { requeues[task] = nil }
+    }
+
     /// A take outranks a file or link run: the run stops, waits in line behind the take, and the take's Stage says so.
     private func requeueRunsForTake() {
         let interrupted = requeuableRuns.compactMap { requeues[$0] }
@@ -2181,6 +2186,7 @@ final class AppModel {
             case .file(let url, _): deferredArrivals.append(url)
             case .link(let link): deferredLinks.append(link)
             case .watched(let arrival): requeueWatchedFile(arrival)
+            case .rerun(let rerun, _): deferRerun(rerun)
             }
         }
         let covered = exportNotice
@@ -3756,9 +3762,12 @@ final class AppModel {
         case link(DeferredLink)
         /// A watched file run again from its error pane: it goes back in its folder's line.
         case watched(WatchedArrival)
+        /// An entry's Transcribe Again, by the title the entry had.
+        case rerun(DeferredRerun, title: String)
 
         var name: String {
             switch self {
+            case .rerun(_, let title): title
             case .file(let url, _): url.lastPathComponent
             case .watched(let arrival): arrival.url.lastPathComponent
             case .link(.transcribe(let link)), .link(.subtitles(let link)): link

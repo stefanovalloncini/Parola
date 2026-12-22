@@ -236,6 +236,10 @@ extension AppModel {
             fetchYouTubeSubs(urlString: link)
         case .watched(let arrival):
             requeueWatchedFile(arrival)
+        case .rerun(let rerun, _):
+            runDeferredRerun(rerun)
+            guard deferredReruns.contains(rerun) else { return }
+            if takeIsRunning { noteRunWaitsForTake() } else { noteArrivalWaitsForRun() }
         }
     }
 

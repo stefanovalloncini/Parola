@@ -154,6 +154,7 @@
 - A chat question whose reply comes after you left the Chat tab or opened another transcript is kept with its reply. Both used to be lost, at once or at the next question.
 - With Segments filtered to one speaker, renaming that speaker from another tab no longer leaves the page blank.
 - Transcribe Again while a file or a link is being transcribed waits for it to finish, and says so. It used to stop the file or the link without a word.
+- A recording that starts during a Transcribe Again no longer drops it: the transcript is run again after the recording, with the model and language you picked.
 - Scrolling a transcript is smoother.
 - Search Everything (⌘K) shows the right keys for its Go to commands, ⌘1 to ⌘7 instead of ⌥⌘1 to ⌥⌘7.
 - The headings in the model lists (Fastest, Highest accuracy and the rest) follow the interface language.

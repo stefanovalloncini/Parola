@@ -85,6 +85,45 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("Record during a Transcribe Again puts the entry back in line, and it runs after the take with the language picked for it", .timeLimit(.minutes(1)))
+        func rerunWaitsForTheTake() async throws {
+            let audio = try makeTakeWAV("record-over-rerun")
+            defer { try? FileManager.default.removeItem(at: audio) }
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                let log = MockTranscriberLog()
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "the new words")], gate: gate, log: log
+                ))
+                let model = makeRecordingModel("record-over-rerun")
+                await model.pinModel("openai_whisper-tiny")
+                let entry = try await model.library.add(
+                    transcript: Transcript(
+                        segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "the old words")], language: "en", modelName: "stub"
+                    ),
+                    audioSource: audio, title: "Weekly sync"
+                )
+                _ = try await model.openEntry(entry.id)
+                model.retranscribeCurrentEntry(model: "openai_whisper-tiny", language: "it")
+                let running = await waitUntil { await log.urls.count == 1 }
+                #expect(running)
+
+                try await startMeteredTake(model)
+
+                #expect(model.deferredReruns.map(\.entryID) == [entry.id])
+                let message = model.exportNotice?.message
+                #expect(message == "Stopped transcribing Weekly sync. It starts again after the recording.")
+                await gate.open()
+                await model.discardTake()
+                let reran = await waitUntil(timeoutMs: 10_000) {
+                    (try? await model.library.load(entry.id).document.transcript.text) == "the new words"
+                }
+                #expect(reran)
+                let languages = await log.options.map(\.language)
+                #expect(languages == ["it", "it"])
+            }
+        }
+
         @Test("Record during a file's duplicate check puts the file back in line", .timeLimit(.minutes(1)))
         func duplicateCheckWaitsForTheTake() async throws {
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-record-check-\(UUID().uuidString)")

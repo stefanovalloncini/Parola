@@ -356,11 +356,12 @@ extension AppModel {
 
     private func startRerun(of entryID: LibraryEntry.ID, _ choices: RerunChoices) {
         let cloud = cloudTarget(forService: choices.service)
-        guard choices.service == nil || cloud != nil else { return }
+        guard choices.service == nil || cloud != nil, let entry = libraryEntry(id: entryID) else { return }
         audioRemoval.keepAudio(of: entryID)
         // Always transcribe: translating to English would ignore the language the menu just picked.
-        let source = libraryEntry(id: entryID)?.manifest.source ?? .file
-        var options = makeOptions(task: .transcribe, model: choices.modelName, language: choices.language, source: source, cloud: cloud)
+        var options = makeOptions(
+            task: .transcribe, model: choices.modelName, language: choices.language, source: entry.manifest.source, cloud: cloud
+        )
         options.audioTrack = choices.audioTrack
         retranscribeRequest = RetranscribeRequest(
             entryID: entryID, modelName: cloud?.service.transcriptModelName ?? choices.modelName, language: options.language
@@ -375,6 +376,8 @@ extension AppModel {
                 entryID: entryID, modelName: choices.modelName, options: options, runToken: runToken, kind: choices.landing
             )
         }
+        let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
+        noteRequeue(.rerun(DeferredRerun(entryID: entryID, choices: choices), title: title), for: fileTranscribeTask)
     }
 
     private func runRetranscription(
@@ -430,6 +433,7 @@ extension AppModel {
             var rerun = RunLanding.rerun(of: loaded, transcript: processed, library: library.libraryURL)
             if kind == .retriedTake { rerun = .retriedTake(of: loaded, transcript: processed, audio: audioURL) }
             landing = land(rerun)
+            dropRequeue(of: fileTranscribeTask)
         } catch {
             if fileRunGeneration == runToken { noteRetranscriptionFailure(error, of: entryID) }
         }
