@@ -35,7 +35,7 @@ enum SidebarActivity: Equatable {
 
     var systemImage: String {
         switch self {
-        case .inProgress: "hourglass"
+        case .inProgress(let count): count == 0 ? DS.Symbol.queue : "hourglass"
         case .failed: "exclamationmark.triangle"
         }
     }

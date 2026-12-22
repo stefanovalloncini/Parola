@@ -34,6 +34,7 @@ struct FolderSidebarSection: View {
                 .help("New Folder")
                 .accessibilityLabel("New Folder")
                 .axLeaf("Button.NewFolder")
+                .padding(.trailing, DS.Spacing.regular)
             }
         }
     }
