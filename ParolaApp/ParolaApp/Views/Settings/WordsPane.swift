@@ -44,7 +44,7 @@ struct WordsPane: View {
             }
             Section {
                 if model.ruleLists.wordRules.isEmpty {
-                    InlineEmptyText("No words yet")
+                    InlineEmptyText("No words yet", example: "What Parola hears → what it writes. For example, “post gress” → “Postgres”.")
                 } else if visible.isEmpty {
                     InlineEmptyText("No words match.")
                 } else {

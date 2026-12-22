@@ -45348,6 +45348,35 @@
         }
       }
     },
+    "For example, “Turn this into a short email to a client.”": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Beispiel „Mach daraus eine kurze E-Mail an einen Kunden.“"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, “Convierte esto en un correo breve para un cliente”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par exemple, « Transforme ceci en un court e-mail à un client. »"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ad esempio, “Trasforma questo testo in una breve email a un cliente”."
+          }
+        }
+      }
+    },
     "No deadline": {
       "extractionState": "manual",
       "localizations": {
@@ -45402,6 +45431,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ancora nessuna destinazione"
+          }
+        }
+      }
+    },
+    "For example, a folder in Apple Notes or in your Obsidian vault.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Beispiel ein Ordner in Apple Notes oder in deinem Obsidian-Vault."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, una carpeta de Apple Notes o de tu bóveda de Obsidian."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par exemple, un dossier d'Apple Notes ou de votre coffre Obsidian."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ad esempio, una cartella di Apple Notes o del tuo vault Obsidian."
           }
         }
       }
@@ -45870,6 +45928,64 @@
         }
       }
     },
+    "For example, Spanish goes into English and French stays as it is.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Beispiel wird Spanisch ins Englische übersetzt und Französisch bleibt, wie es ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, el español pasa al inglés y el francés se queda como está."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par exemple, l'espagnol est traduit en anglais et le français reste tel quel."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ad esempio, lo spagnolo passa in inglese e il francese resta com'è."
+          }
+        }
+      }
+    },
+    "For example, every mp4 you transcribe gets its subtitles as an .srt file next to it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Beispiel bekommt jede transkribierte mp4 ihre Untertitel als .srt-Datei daneben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, cada mp4 que transcribes recibe sus subtítulos en un archivo .srt al lado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par exemple, chaque mp4 que vous transcrivez reçoit ses sous-titres dans un fichier .srt à côté."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ad esempio, ogni mp4 che trascrivi riceve i sottotitoli in un file .srt accanto."
+          }
+        }
+      }
+    },
     "No run has been timed yet — new transcriptions record how long they take.": {
       "extractionState": "manual",
       "localizations": {
@@ -45982,6 +46098,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ancora nessuno snippet"
+          }
+        }
+      }
+    },
+    "For example, say “my address” and Parola writes the whole address.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Beispiel sagst du „meine Adresse“ und Parola schreibt die ganze Adresse."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, di “mi dirección” y Parola escribe la dirección completa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par exemple, dites « mon adresse » et Parola écrit l'adresse complète."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ad esempio, dici “il mio indirizzo” e Parola scrive l'indirizzo completo."
           }
         }
       }
@@ -46301,6 +46446,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ancora nessuna cartella monitorata"
+          }
+        }
+      }
+    },
+    "For example, the folder where your voice memos or call recordings are saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Beispiel der Ordner, in dem deine Sprachmemos oder Anrufaufnahmen gesichert werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, la carpeta donde se guardan tus notas de voz o las grabaciones de tus llamadas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par exemple, le dossier où sont enregistrés vos mémos vocaux ou vos appels."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ad esempio, la cartella in cui finiscono i memo vocali o le registrazioni delle chiamate."
           }
         }
       }
@@ -103876,6 +104050,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ancora nessuna parola"
+          }
+        }
+      }
+    },
+    "What Parola hears → what it writes. For example, “post gress” → “Postgres”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was Parola hört → was es schreibt. Zum Beispiel „post gress“ → „Postgres“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que Parola oye → lo que escribe. Por ejemplo, “post gress” → “Postgres”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que Parola entend → ce qui est écrit. Par exemple, « post gress » → « Postgres »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quello che Parola sente → quello che scrive. Ad esempio, “post gress” → “Postgres”."
           }
         }
       }
