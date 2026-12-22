@@ -84,7 +84,7 @@
 - With words in Custom vocabulary, or with `--prompt`, Whisper no longer gets the time of every word wrong. In quiet or noisy recordings that also lost lines or put them in the wrong place.
 - Over voices too far away to follow, a Cohere transcript no longer fills with the same word written dozens of times.
 - A transcription opens on the page its text ends on. The lines come in with their times as they are heard, with the player and the start of an outline beside them. The name, the time left and Cancel stay at the top while the text runs, and the page is the same one when it is done. You can go to the Library meanwhile: the file has a row at the top of the sidebar that leads back.
-- With Whisper the first lines of a long file show after about five seconds instead of twenty. The whole transcription takes as long as before.
+- With Whisper the first lines of a long file show after about four seconds instead of twenty. The whole transcription takes as long as before.
 
 ### Working with transcripts
 - Trim Audio…, in the Transcript menu and a row's menu, cuts parts out of a recording: the dead air before the first word and after the last with Trim to Speech, or any stretch in the middle. Cut from Recording… in the selection bar cuts the selected lines. The sheet plays the result before anything is cut. Lines, flags and chapters move with the audio, and the original stays in Recently Deleted for 30 days; Edit ▸ Undo or Restore Original, under the title, brings it back. A recording with video is cut where asked and its picture is encoded again, which can take several minutes for an hour of video.

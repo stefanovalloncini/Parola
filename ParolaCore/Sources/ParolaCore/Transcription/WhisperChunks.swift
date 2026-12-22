@@ -628,7 +628,7 @@ enum WhisperChunks {
     }
 
     /// Chunks in the first turn of a run someone watches: its first lines come in seconds, where a full turn holds them back until all of it is done.
-    static let watchedOpening = 2
+    static let watchedOpening = 1
 
     static func decode(
         _ pieces: [Piece],
