@@ -21,7 +21,7 @@ public struct StartRecordingIntent: AppIntent {
     @MainActor
     public func perform() async throws -> some IntentResult {
         if let startRecording = IntentPerformers.startRecording {
-            await startRecording()
+            try await startRecording()
         } else {
             NotificationCenter.default.post(name: .parolaStartRecording, object: nil)
         }
