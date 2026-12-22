@@ -517,6 +517,8 @@ final class TranscriptionCoordinator {
             let title = (try? await library.load(id).entry.title) ?? Self.runName(for: audio)
             await beginRun(token: generation, name: title, audio: audio)
             do {
+                if let downloadGate, !(await downloadGate.allowsDownload(of: settings.modelName)) { throw CancellationError() }
+                try Task.checkCancellation()
                 runObserver?.fileRunReady(runID: generation, duration: activeRun?.token == generation ? activeRun?.duration : nil)
                 if !ModelStore.shared.isInstalled(settings.modelName) {
                     filePhase = .downloadingModel(name: settings.modelName, progress: 0)
