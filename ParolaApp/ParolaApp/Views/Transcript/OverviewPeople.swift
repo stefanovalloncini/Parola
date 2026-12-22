@@ -266,9 +266,10 @@ struct SpeakerPersonRow: View {
 }
 
 /// Plays a speaker's first line on the entry's own player, or stops it while it plays.
-private struct FirstLineButton: View {
+struct FirstLineButton: View {
     let label: String
     let line: TranscriptSegment
+    var leaf = "Inspector.Button.PlayFirstLine"
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -284,7 +285,7 @@ private struct FirstLineButton: View {
         .buttonStyle(GlyphButtonStyle(side: 24))
         .help(playing ? Text("Stop") : Text("Play the first line of \(label)"))
         .accessibilityLabel(playing ? Text("Stop") : Text("Play the first line of \(label)"))
-        .axLeaf("Inspector.Button.PlayFirstLine")
+        .axLeaf(leaf)
     }
 }
 
