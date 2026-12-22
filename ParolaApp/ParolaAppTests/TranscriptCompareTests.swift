@@ -147,6 +147,23 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("keeping the previous transcript asks first when the newer one has only action items")
+        func asksAboutActionItems() async throws {
+            try await withMocksCleared(.transcriber) {
+                let undo = UndoManager()
+                let model = makeModel("compare-action-items", undo: undo)
+                let wav = try makeWAV("action-items")
+                defer { try? FileManager.default.removeItem(at: wav) }
+                let entry = try await seed(model, audio: wav)
+                try await editAndRunAgain(model, entry)
+                let previous = try #require(await model.transcriptPair()).previous.transcript
+
+                model.transcript?.actionItems = [ActionItem(task: "Send the deck")]
+
+                #expect(model.lossesOfKeepingPrevious(previous) == [.actionItems])
+            }
+        }
+
         @Test("keeping the current transcript drops the previous one and changes nothing else; Undo keeps it again")
         func keepCurrentAndUndo() async throws {
             try await withMocksCleared(.transcriber) {

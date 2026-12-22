@@ -29,12 +29,13 @@ struct ReplacedByKeeping: Sendable {
 
 /// Something made on the newer transcript that Keep This One on the previous one would delete.
 enum KeepPreviousLoss: CaseIterable, Sendable {
-    case summary, chapters, chat, translation, notes, favorites, speakerNames
+    case summary, chapters, actionItems, chat, translation, notes, favorites, speakerNames
 
     var name: String {
         switch self {
         case .summary: String(localized: "summary")
         case .chapters: String(localized: "chapters")
+        case .actionItems: String(localized: "action items")
         case .chat: String(localized: "chat")
         case .translation: String(localized: "translation")
         case .notes: String(localized: "notes")
@@ -59,6 +60,7 @@ extension AppModel {
             switch loss {
             case .summary: current.summary != nil
             case .chapters: current.chapters?.isEmpty == false
+            case .actionItems: current.actionItems?.isEmpty == false
             case .chat: current.chatHistory?.isEmpty == false
             case .translation: !current.translations.isEmpty
             case .notes: !segmentNotesByID.isEmpty
