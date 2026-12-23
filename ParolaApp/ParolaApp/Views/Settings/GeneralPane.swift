@@ -22,14 +22,6 @@ struct GeneralPane: View {
         return base + " " + String(localized: "Recordings ignore this while they save the audio only.", bundle: bundle)
     }
 
-    /// What happens to the audio already in the library depends on the time picked under it.
-    static func keepOnlyTranscriptDescription(retentionDays: Int, bundle: Bundle = .main) -> String {
-        guard retentionDays > 0 else {
-            return String(localized: "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.", bundle: bundle)
-        }
-        return String(localized: "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. For transcripts already in your library, the time below counts.", bundle: bundle)
-    }
-
     static func title(ofRetentionDays days: Int, bundle: Bundle = .main) -> String {
         switch days {
         case 30: String(localized: "30 days", bundle: bundle)
@@ -102,7 +94,7 @@ struct GeneralPane: View {
 
             SettingsSection("Library") {
                 SettingRow("Keep only the transcript",
-                           descriptionVerbatim: Self.keepOnlyTranscriptDescription(retentionDays: model.audioRemoval.retention.days)) {
+                           description: "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.") {
                     Toggle("", isOn: Binding(get: { model.settings.removesTranscribedAudio }, set: { model.audioRemoval.setRemovesTranscribedAudio($0) }))
                         .labelsHidden()
                         .axLeaf("General.Toggle.RemovesTranscribedAudio")
@@ -118,7 +110,7 @@ struct GeneralPane: View {
                         }
                 }
                 SettingRow("Delete audio after",
-                           description: "Deletes the audio of recordings and added files this long after they were added. The transcripts stay. Pinned ones, ones with favorites, ones you choose Keep Audio for and ones Parola can't be sure it transcribed in full keep their audio. Parola asks before it starts.") {
+                           description: "Deletes audio this long after a recording or file was added. The transcript stays. Counts for recordings transcribed from now on; for older ones choose Delete Audio… in the Library. Pinned ones, ones with favorites and ones you choose Keep Audio for keep theirs. Parola asks before it starts.") {
                     Picker("", selection: Binding(
                         get: { model.audioRemoval.retention.days }, set: { model.audioRemoval.retention.choose(days: $0) }
                     )) {

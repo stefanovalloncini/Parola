@@ -140,9 +140,11 @@ actor WhisperKitTranscriber: Transcriber {
         handlers.onWindowEnergies?(energies.map { $0.energy })
         handlers.onWorkProfile?(VoicedProfile(samples: samples, sampleRate: Double(WhisperKit.sampleRate)))
         preparing?(Self.measuredStep)
-        let probed = options.language == nil
+        // A run told its language decodes in it whatever this hears; the answer only says whether it was right.
+        let heard = options.language == nil || (options.checksNamedLanguage && options.task == .transcribe)
             ? await probeLanguage(kit: kit, samples: samples, energies: energies, progress: preparing)
             : nil
+        let probed = options.language == nil ? heard : nil
         preparing?(Self.preparedStep)
         try Task.checkCancellation()
         let pin = WhisperLanguagePin.resolve(requested: options.language, probed: probed)
@@ -276,7 +278,7 @@ actor WhisperKitTranscriber: Transcriber {
         let detectedLanguage = outcomes.last?.language ?? options.language ?? "auto"
 
         // durationSeconds comes from the source asset, not the engine: TranscriptionSession fills it in.
-        return Transcript(
+        var transcript = Transcript(
             segments: segments.chronologicallyOrdered(),
             language: detectedLanguage,
             modelName: modelName,
@@ -289,6 +291,10 @@ actor WhisperKitTranscriber: Transcriber {
             ),
             skippedAudio: lost.skipped
         )
+        transcript.isLanguageConfirmed = WhisperLanguagePin.confirmed(
+            requested: options.language, heard: heard, isMultilingual: kit.textDecoder.isModelMultilingual
+        )
+        return transcript
     }
 
     /// `energies` measure the whole recording, so a blank window is decoded again only where it is loud for this file.
@@ -689,5 +695,18 @@ enum WhisperLanguagePin {
             return .assumed(language)
         }
         return probed ?? .assumed(language)
+    }
+
+    /// Whether the recording was heard to be in the language the run was told; nil when it was told none. No clear answer is a no, and an
+    /// English-only model can't answer.
+    static func confirmed(requested: String?, heard: LanguageDetection?, isMultilingual: Bool) -> Bool? {
+        guard requested != nil || !isMultilingual else { return nil }
+        guard let requested, let heard, !heard.isAssumed, !base(heard.code).isEmpty else { return false }
+        return base(heard.code) == base(requested)
+    }
+
+    /// "it" of "it-IT".
+    private static func base(_ code: String) -> String {
+        String(code.lowercased().prefix { $0.isLetter })
     }
 }

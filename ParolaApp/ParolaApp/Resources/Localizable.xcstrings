@@ -1935,35 +1935,6 @@
         }
       }
     },
-    "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. For transcripts already in your library, the time below counts.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Löscht das Audio jeder neuen Aufnahme oder Datei einen Tag nach dem Transkribieren aus der Mediathek. Gelöschtes Audio lässt sich nicht wiederherstellen, die Aufnahme kann dann nicht mehr abgespielt oder erneut transkribiert werden. Für Transkripte, die schon in der Mediathek sind, gilt die Zeit darunter."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elimina de la biblioteca el audio de cada grabación o archivo nuevo un día después de transcribirlo. El audio eliminado no se puede recuperar, así que la grabación ya no se podrá escuchar ni volver a transcribir. Para las transcripciones que ya están en la biblioteca cuenta el tiempo de abajo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprime de la bibliothèque l'audio de chaque nouvel enregistrement ou fichier un jour après sa transcription. L'audio supprimé ne peut pas être récupéré : l'enregistrement ne pourra plus être écouté ni transcrit à nouveau. Pour les transcriptions déjà dans la bibliothèque, c'est le délai ci-dessous qui compte."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elimina dalla libreria l'audio di ogni nuova registrazione o file un giorno dopo la trascrizione. L'audio eliminato non si può recuperare, quindi la registrazione non si potrà più ascoltare né trascrivere di nuovo. Per le trascrizioni già nella libreria vale il tempo qui sotto."
-          }
-        }
-      }
-    },
     "90 days": {
       "extractionState": "manual",
       "localizations": {
@@ -2216,31 +2187,31 @@
         }
       }
     },
-    "Deletes the audio of recordings and added files this long after they were added. The transcripts stay. Pinned ones, ones with favorites, ones you choose Keep Audio for and ones Parola can't be sure it transcribed in full keep their audio. Parola asks before it starts.": {
+    "Deletes audio this long after a recording or file was added. The transcript stays. Counts for recordings transcribed from now on; for older ones choose Delete Audio… in the Library. Pinned ones, ones with favorites and ones you choose Keep Audio for keep theirs. Parola asks before it starts.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Löscht das Audio von Aufnahmen und hinzugefügten Dateien so lange nach dem Hinzufügen. Die Transkripte bleiben. Angeheftete, solche mit Favoriten oder „Audio behalten“ und solche, bei denen Parola nicht sicher ist, dass alles transkribiert ist, behalten ihr Audio. Parola fragt, bevor es beginnt."
+            "value": "Löscht Audio so lange nach dem Hinzufügen einer Aufnahme oder Datei. Das Transkript bleibt. Gilt für Aufnahmen, die ab jetzt transkribiert werden; bei älteren wähle „Audio löschen …“ in der Mediathek. Angeheftete, solche mit Favoriten und solche mit „Audio behalten“ behalten ihres. Parola fragt, bevor es beginnt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina el audio de las grabaciones y los archivos añadidos cuando pasa este tiempo desde que se añadieron. Las transcripciones se quedan. Conservan su audio los fijados, los que tienen favoritos o “Conservar audio” y los que Parola no puede asegurar que haya transcrito enteros. Parola pregunta antes de empezar."
+            "value": "Elimina el audio cuando pasa este tiempo desde que se añadió una grabación o un archivo. La transcripción se queda. Cuenta para las grabaciones transcritas a partir de ahora; para las anteriores, elige “Eliminar audio…” en la biblioteca. Conservan el suyo las fijadas, las que tienen favoritos y las que tienen “Conservar audio”. Parola pregunta antes de empezar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprime l'audio des enregistrements et des fichiers ajoutés une fois ce délai passé depuis leur ajout. Les transcriptions restent. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio », ou que Parola n'est pas sûr d'avoir transcrits en entier gardent leur audio. Parola demande avant de commencer."
+            "value": "Supprime l'audio une fois ce délai passé depuis l'ajout d'un enregistrement ou d'un fichier. La transcription reste. Vaut pour les enregistrements transcrits à partir de maintenant ; pour les plus anciens, choisissez « Supprimer l'audio… » dans la bibliothèque. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio » gardent le leur. Parola demande avant de commencer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina l'audio delle registrazioni e dei file aggiunti quando è passato questo tempo da quando sono stati aggiunti. Le trascrizioni restano. Conservano l'audio quelli fissati, quelli con preferiti o con “Conserva audio” e quelli che Parola non è sicura di aver trascritto per intero. Parola chiede prima di cominciare."
+            "value": "Elimina l'audio quando è passato questo tempo da quando una registrazione o un file è stato aggiunto. La trascrizione resta. Vale per le registrazioni trascritte da ora in poi; per quelle precedenti scegli “Elimina audio…” nella libreria. Conservano il loro quelle fissate, quelle con preferiti e quelle con “Conserva audio”. Parola chiede prima di cominciare."
           }
         }
       }
@@ -2303,31 +2274,31 @@
         }
       }
     },
-    "Delete audio after is on, but you haven't agreed to it for this library as it is now, so Parola asks first. That happens after a library comes back from a backup. Not Now sets it back to Never.": {
+    "Delete audio after is on, but you haven't agreed to it for this library as it is now, so Parola asks first. That happens after a library comes back from a backup. Choose Keep Audio again where you need it. Not Now sets it back to Never.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "„Audio löschen nach“ ist eingeschaltet, aber in dieser Mediathek fehlt eine aktuelle Zustimmung dazu, deshalb fragt Parola zuerst. Das passiert, wenn eine Mediathek aus einem Backup zurückkommt. „Nicht jetzt“ stellt es wieder auf „Nie“."
+            "value": "„Audio löschen nach“ ist eingeschaltet, aber in dieser Mediathek fehlt eine aktuelle Zustimmung dazu, deshalb fragt Parola zuerst. Das passiert, wenn eine Mediathek aus einem Backup zurückkommt. Wähle dort, wo du es brauchst, noch einmal „Audio behalten“. „Nicht jetzt“ stellt es wieder auf „Nie“."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Eliminar el audio después de” está activado, pero en esta biblioteca no consta que lo hayas aceptado, así que Parola pregunta antes. Pasa cuando una biblioteca vuelve de una copia de seguridad. “Ahora no” lo deja otra vez en “Nunca”."
+            "value": "“Eliminar el audio después de” está activado, pero en esta biblioteca no consta que lo hayas aceptado, así que Parola pregunta antes. Pasa cuando una biblioteca vuelve de una copia de seguridad. Elige otra vez “Conservar audio” donde lo necesites. “Ahora no” lo deja otra vez en “Nunca”."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Supprimer l'audio après » est activé, mais cette bibliothèque ne contient pas d'accord à jour, donc Parola demande d'abord. Cela arrive quand une bibliothèque revient d'une sauvegarde. « Plus tard » le remet sur « Jamais »."
+            "value": "« Supprimer l'audio après » est activé, mais cette bibliothèque ne contient pas d'accord à jour, donc Parola demande d'abord. Cela arrive quand une bibliothèque revient d'une sauvegarde. Choisissez à nouveau « Garder l'audio » là où il le faut. « Plus tard » le remet sur « Jamais »."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Elimina l'audio dopo” è attivo, ma in questa libreria non risulta un consenso aggiornato, quindi Parola prima chiede. Succede quando una libreria torna da un backup. “Non ora” lo riporta su “Mai”."
+            "value": "“Elimina l'audio dopo” è attivo, ma in questa libreria non risulta un consenso aggiornato, quindi Parola prima chiede. Succede quando una libreria torna da un backup. Scegli di nuovo “Conserva audio” dove ti serve. “Non ora” lo riporta su “Mai”."
           }
         }
       }
@@ -2531,6 +2502,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola non è riuscita a leggere la libreria, quindi non è cambiato nulla. Riprova."
+          }
+        }
+      }
+    },
+    "Turn On": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einschalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attiva"
+          }
+        }
+      }
+    },
+    "Deletes audio as it gets this old": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löscht Audio, sobald es so alt ist"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina el audio cuando llega a esta antigüedad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime l'audio quand il atteint cet âge"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina l'audio quando arriva a questa età"
           }
         }
       }

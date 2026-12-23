@@ -769,13 +769,16 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         audioURL: URL?,
         engine: EngineID = .whisperKit
     ) async -> Transcript {
-        let raw = Transcript(
+        var raw = Transcript(
             segments: segments,
             language: finalLanguage(for: segments, options: options),
             modelName: modelName,
             sourceURL: audioURL,
             durationSeconds: audioURL.flatMap(audioLength(of:)) ?? segments.last?.end
         )
+        // A live take isn't checked for its language, so one told it can't say it was right.
+        let knowsOnlyEnglish = ModelCatalog.staticCapabilities(forID: modelName)?.supportedLanguages.isEnglishOnly == true
+        if engine == .whisperKit, options?.language != nil || knowsOnlyEnglish { raw.isLanguageConfirmed = false }
         return await TranscriptFinisher.finish(
             raw, engine: engine, options: options ?? TranscriptionOptions(), audioURL: audioURL
         )

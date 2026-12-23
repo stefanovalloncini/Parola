@@ -176,20 +176,26 @@ struct AudioRetentionTests {
         func land(_ landing: RunLanding) async throws -> Bool {
             let entry = try await model.land(landing).value
             await model.awaitLandingSteps()
-            return entry.manifest.isFullTranscription == true
+            return entry.isFullyTranscribed
         }
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
         let whole = try await land(RunLanding(kind: .file, transcript: words(), audioSource: audio, mayRemoveAudio: true))
         let recovered = try await land(RunLanding(kind: .recording, transcript: words(ran: nil), audioSource: audio, source: .microphone))
         let live = try await land(RunLanding(kind: .liveTake, transcript: words(ran: nil), audioSource: audio, source: .systemAudio))
+        var lossy = words()
+        lossy.skippedAudio = SkippedAudio(seconds: 28, places: 1)
+        let lostAChunk = try await land(RunLanding(kind: .file, transcript: lossy, audioSource: audio, mayRemoveAudio: true))
+        var trusted = words()
+        trusted.isLanguageConfirmed = false
+        let tookTheLanguageOnTrust = try await land(RunLanding(kind: .file, transcript: trusted, audioSource: audio, mayRemoveAudio: true))
         let entry = try await add(model, isFull: false)
         await model.refreshLibraryAndWait()
         func again(_ transcript: Transcript, transcribed: Bool) async throws -> Bool {
             var landing = RunLanding.rerun(of: entry.id, transcript: transcript)
             landing.noteTranscribedAgain(transcribed)
             _ = try await land(landing)
-            return try await model.library.load(entry.id).entry.manifest.isFullTranscription == true
+            return try await model.library.load(entry.id).entry.isFullyTranscribed
         }
         var picked = words()
         picked.audioTrack = 2
@@ -201,18 +207,20 @@ struct AudioRetentionTests {
         #expect(whole)
         #expect(!recovered)
         #expect(!live)
+        #expect(!lostAChunk)
+        #expect(!tookTheLanguageOnTrust)
         #expect(runAgain)
         #expect(!translatedAgain)
         #expect(runOnceMore)
         #expect(!oneTrackAgain)
     }
 
-    @Test("an entry without proof keeps its audio: live words, a recovered take, a translation, one track, a late track, an old meeting")
+    @Test("an entry without proof keeps its audio: live words, a recovered take, a translation, one track, a late track, lines cut out, any older run")
     func unprovedKeepsAudio() async throws {
         let clock = WallClock()
         let model = makeModel("proof", clock: clock)
         let ordinary = try await add(model, "marked")
-        let oldFile = try await add(model, "an old run of a model that can't translate", transcript: words(model: Self.parakeet), isFull: false)
+        let oldFile = try await add(model, "a run from before the mark", transcript: words(model: Self.parakeet), isFull: false)
         let live = try await add(model, "live words", transcript: words(ran: nil), source: .systemAudio, isFull: false)
         let recovered = try await add(model, "recovered", transcript: words(model: Self.parakeet, ran: nil), source: .microphone, isFull: false)
         let translated = try await add(model, "maybe translated", isFull: false)
@@ -223,6 +231,10 @@ struct AudioRetentionTests {
         try await model.library.replaceAudio(of: lateTrack.id, with: try makeAudio())
         let oldMeeting = try await add(model, "old meeting", transcript: words(model: Self.parakeet), source: .systemAudio, isFull: false)
         let cutShort = try await add(model, "stops halfway", transcript: words(until: 5))
+        let cutDown = try await add(model, "cut down to its last line")
+        var lastLine = words()
+        lastLine.segments[0].text = "words"
+        try await model.library.updateTranscript(lastLine, for: cutDown.id)
         await model.refreshLibraryAndWait()
         clock.now += 40 * Self.day
 
@@ -230,10 +242,9 @@ struct AudioRetentionTests {
         let listed = Set(model.audioRemoval.retention.ask?.recordings.map(\.id) ?? [])
         await model.audioRemoval.retention.agree()?.value
 
-        #expect(listed == [ordinary.id, oldFile.id], "the sheet lists only what goes")
+        #expect(listed == [ordinary.id], "the sheet lists only what goes")
         #expect(!hasAudio(ordinary))
-        #expect(!hasAudio(oldFile))
-        for entry in [live, recovered, translated, oneTrack, lateTrack, oldMeeting, cutShort] {
+        for entry in [oldFile, live, recovered, translated, oneTrack, lateTrack, oldMeeting, cutShort, cutDown] {
             #expect(hasAudio(entry), "\(entry.title) lost its audio")
         }
     }

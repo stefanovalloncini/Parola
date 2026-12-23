@@ -117,6 +117,11 @@ public struct Transcript: Codable, Hashable, Sendable {
     /// and on a transcript whose note of such a thing can't be read; nil otherwise.
     public var hasUnsureTrack: Bool?
 
+    /// On a Whisper or online run that was told its language, or whose model knows only English: whether the recording itself was heard to be
+    /// in that language, false too when it wasn't checked. Whisper told the wrong one writes something close to a translation. nil when the
+    /// run was told none.
+    public var isLanguageConfirmed: Bool?
+
     /// The audio track picked by hand that the run read, by its id in the file; nil when the run read what a player plays.
     public var audioTrack: Int32?
 
@@ -191,6 +196,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         skippedAudio = try? c.decodeIfPresent(SkippedAudio.self, forKey: .skippedAudio)
         audioTrack = try? c.decodeIfPresent(Int32.self, forKey: .audioTrack)
         let unsure = try? c.decodeIfPresent(Bool.self, forKey: .hasUnsureTrack)
+        isLanguageConfirmed = c.contains(.isLanguageConfirmed) ? (try? c.decode(Bool.self, forKey: .isLanguageConfirmed)) ?? false : nil
         // Each of the three says some audio may have gone unheard, so one that can't be read still says it.
         let unreadable = (c.contains(.skippedAudio) && skippedAudio == nil) || (c.contains(.audioTrack) && audioTrack == nil)
             || (c.contains(.hasUnsureTrack) && unsure == nil)

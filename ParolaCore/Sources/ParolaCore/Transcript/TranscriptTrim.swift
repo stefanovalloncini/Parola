@@ -217,6 +217,8 @@ public enum TranscriptTrim {
         }
         out.durationSeconds = plan.keptDuration
         out.wordCount = result.transcript.wordCount
+        // A line cut through its middle goes or stays whole, so the words and the sound left no longer match to the second.
+        out.fullTranscriptionWords = nil
         return out
     }
 }

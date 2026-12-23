@@ -455,7 +455,7 @@ final class AudioRetentionController {
         guard days > 0, let agreement, !isKept(entry.id), AudioRetention.takes(entry) else { return nil }
         if let transcript {
             guard AudioRetention.isProved(transcript, of: entry), AudioRemovalController.standsInForAudio(transcript) else { return nil }
-        } else if entry.manifest.isFullTranscription != true {
+        } else if !entry.isFullyTranscribed {
             return nil
         }
         let known = agreement.counts[entry.id]?.from

@@ -3684,6 +3684,7 @@ final class AppModel {
             mergesSentences: settings.joinsSentences,
             removesLeadingDashes: settings.removesLeadingDashes,
             maximumSegmentLength: settings.maximumSegmentLength > 0 ? settings.maximumSegmentLength : nil,
+            checksNamedLanguage: true,
             cloud: cloud
         )
     }

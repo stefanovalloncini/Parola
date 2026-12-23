@@ -1,7 +1,8 @@
 import SwiftUI
 import ParolaCore
 
-/// The recordings whose audio would go now, listed before any of it does. Return and ⎋ are Not Now: only a deliberate click deletes.
+/// The recordings whose audio would go now, listed before any of it does. Return and ⎋ are then Not Now: only a deliberate click deletes.
+/// With none to delete it only turns the setting on, as any sheet's default button does its work.
 struct AudioRetentionSheet: View {
     let audioRemoval: AudioRemovalController
     let presented: AudioRetentionAsk
@@ -41,7 +42,7 @@ struct AudioRetentionSheet: View {
         case .unforeseen:
             String(localized: "Parola wasn't expecting to delete all of this now, so it asks first. If this Mac's date is wrong, choose Not Now. That sets Delete audio after back to Never.", bundle: bundle)
         case .notAgreed:
-            String(localized: "Delete audio after is on, but you haven't agreed to it for this library as it is now, so Parola asks first. That happens after a library comes back from a backup. Not Now sets it back to Never.", bundle: bundle)
+            String(localized: "Delete audio after is on, but you haven't agreed to it for this library as it is now, so Parola asks first. That happens after a library comes back from a backup. Choose Keep Audio again where you need it. Not Now sets it back to Never.", bundle: bundle)
         }
     }
 
@@ -104,7 +105,27 @@ struct AudioRetentionSheet: View {
             .axLeaf(leaf)
     }
 
+    @ViewBuilder
     private var footer: some View {
+        if ask.recordings.isEmpty { turningOn } else { deleting }
+    }
+
+    private var turningOn: some View {
+        HStack(spacing: DS.Spacing.small) {
+            Spacer(minLength: DS.Spacing.small)
+            Button("Not Now") { audioRemoval.retention.decline() }
+                .sheetSecondaryAction()
+                .help("Keeps the audio")
+                .axLeaf("Button.NotNow")
+            Button("Turn On") { audioRemoval.retention.agree() }
+                .sheetPrimaryAction()
+                .keyboardShortcut(.defaultAction)
+                .help("Deletes audio as it gets this old")
+                .axLeaf("Button.TurnOn")
+        }
+    }
+
+    private var deleting: some View {
         HStack(spacing: DS.Spacing.small) {
             Button(role: .destructive) { audioRemoval.retention.agree() } label: {
                 Text("Delete Audio")
