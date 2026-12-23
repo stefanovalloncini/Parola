@@ -68,7 +68,10 @@ private final class Host: SpokenQuestionHost {
         return configuration.handover?(target) ?? DictationHandover(words: { _ in }, missed: { _, _ in })
     }
 
-    func copyDictationText(_ text: String) {}
+    private(set) var copied: [String] = []
+    func copyDictationText(_ text: String) { copied.append(text) }
+    var hiddenOnline: PersonalDataRules? { nil }
+    func outgoingAnswer(_ answer: String) async -> String { answer.replacingOccurrences(of: "Giulia", with: "[NAME 1]") }
     func openAskLibrary(_ scope: AskLibraryModel.ScopeChoice?) {}
     func bringMainWindowForward(activate: () -> Void) {}
     func refreshAIAvailability() -> Task<Void, Never>? { nil }
@@ -130,6 +133,19 @@ struct SpokenQuestionTests {
             #expect(model.dictationHistory.records.isEmpty)
             model.abortDictation()
         }
+    }
+
+    @Test("an answer about text another app has selected goes back as it came, whatever is hidden in what the library says", .timeLimit(.minutes(1)))
+    func selectionAnswersStayWhole() async throws {
+        let (feed, words) = Feed.makeStream()
+        let host = Host([feed], selected: "Giulia keeps the budget.")
+        await host.ask("Who keeps it?")
+        words.yield("Giulia does.")
+        words.finish()
+        await host.question.run?.value
+        host.question.copy()
+        await waitUntil { !host.copied.isEmpty }
+        #expect(host.copied == ["Giulia does."])
     }
 
     @Test("a question ended or replaced writes nothing later", .timeLimit(.minutes(1)), arguments: [true, false])

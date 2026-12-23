@@ -124,6 +124,11 @@ struct AutomationPane: View {
             }
             SettingHelper(text: "While the bridge is on, any program you run on this Mac can use it, so Parola asks before one records, or opens or saves a file. Nothing outside this Mac can use it.")
 
+            let hider = PersonalDataHider(model)
+            if hider.isOn || hider.hidesOnline {
+                SettingHelper(text: "Personal data isn't hidden from connected programs or in the parola command: they read your transcripts as they are, and most pass what they read to an online service.")
+            }
+
             Section {
                 SettingRow("Terminal command", descriptionVerbatim: commandDescription) {
                     commandButton

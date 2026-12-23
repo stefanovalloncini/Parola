@@ -109,11 +109,14 @@ struct AddToRemindersSheet: View {
     /// What went wrong, or what the first Add does. It stays in view above the footer, however many tasks there are.
     private func note(of ask: TaskReminders.Ask) -> String? {
         if let failure = ask.failure { return Self.message(for: failure) }
-        return switch ask.access {
+        let access: String? = switch ask.access {
         case .granted: nil
         case .notDetermined: String(localized: "The first time, macOS asks if Parola may use Reminders, and the tasks go to your default list.")
         case .refused: TaskReminders.accessOffMessage()
         }
+        let hides = ask.hides ? String(localized: "Names, numbers and addresses are hidden in the reminders. You can change that in Settings › Export Presets.") : nil
+        let notes = [access, hides].compactMap { $0 }
+        return notes.isEmpty ? nil : notes.joined(separator: " ")
     }
 
     /// Nothing until Parola may read the lists.

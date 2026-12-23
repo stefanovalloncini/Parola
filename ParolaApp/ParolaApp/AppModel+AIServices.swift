@@ -426,9 +426,15 @@ extension AppModel {
             remoteAllowed: allowsRemoteAIServices,
             servicesRevision: aiServicesRevision,
             contentID: selectedEntryID.flatMap { libraryEntry(id: $0)?.manifest.contentID },
-            hidden: PersonalDataHider(self).onlineRules
+            hidden: hiddenOnline
         )
     }
+
+    /// What is hidden from online services; nil while nothing is.
+    var hiddenOnline: PersonalDataRules? { PersonalDataHider(self).onlineRules }
+
+    /// An answer from the library as it goes into another app.
+    func outgoingAnswer(_ answer: String) async -> String { await PersonalDataHider(self).outgoing(text: answer).text }
 
     /// The same for an answer in Ask Library, which reads no single entry.
     var askLibrarySessionKey: ChatSessionKey {
@@ -438,7 +444,7 @@ extension AppModel {
             model: resolvedLanguageModelChoice(for: .libraryQuestions),
             remoteAllowed: allowsRemoteAIServices,
             servicesRevision: aiServicesRevision,
-            hidden: PersonalDataHider(self).onlineRules
+            hidden: hiddenOnline
         )
     }
 
