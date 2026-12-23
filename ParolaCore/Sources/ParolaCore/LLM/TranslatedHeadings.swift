@@ -6,7 +6,7 @@ enum TranslatedHeadings {
     /// The section the line at `index` opens, by its English name.
     static func section(at index: Int, of lines: [String], isMeeting: Bool) -> String? {
         let line = lines[index].trimmingCharacters(in: CharacterSet(charactersIn: "#*_ \t"))
-        guard !line.isEmpty, line.count < 40, let name = names[key(line)] else { return nil }
+        guard !line.isEmpty, line.count < 40, let name = name(for: key(line)) else { return nil }
         let next = lines[(index + 1)...].first { !$0.allSatisfy(\.isWhitespace) }
         switch name {
         case "SUMMARY":
@@ -26,6 +26,13 @@ enum TranslatedHeadings {
         SummaryMarkdown.strip(line[...]).kind == .listItem
     }
 
+    /// "Azioni da eseguire", "Actions à prévoir": a model picks the verb, so any one word will do there.
+    private static func name(for key: String) -> String? {
+        if let name = names[key] { return name }
+        let opensTasks = ["azioni da ", "acciones a ", "acciones por ", "actions a ", "acoes a "].contains { key.hasPrefix($0) }
+        return opensTasks && key.split(separator: " ").count == 3 ? "ACTION ITEMS" : nil
+    }
+
     private static func key(_ heading: String) -> String {
         heading.trimmingCharacters(in: CharacterSet(charactersIn: ": ")).replacingOccurrences(of: "’", with: "'")
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
@@ -39,13 +46,13 @@ enum TranslatedHeadings {
             ],
             "CHAPTERS": ["capitoli", "capítulos", "chapitres", "kapitel", "hoofdstukken"],
             "ACTION ITEMS": [
-                "azioni", "azioni da compiere", "azioni da fare", "azioni da effettuare", "azioni da intraprendere", "punti d'azione",
+                "azioni", "punti d'azione",
                 "elementi d'azione", "attività", "compiti", "cose da fare",
-                "acciones", "acciones a realizar", "acciones pendientes", "elementos de acción", "puntos de acción", "tareas", "tareas pendientes",
-                "actions", "actions à mener", "actions à entreprendre", "actions à faire", "points d'action", "éléments d'action", "tâches", "à faire",
+                "acciones", "acciones pendientes", "elementos de acción", "puntos de acción", "tareas", "tareas pendientes",
+                "actions", "points d'action", "éléments d'action", "tâches", "à faire",
                 "aufgaben", "aktionspunkte", "handlungspunkte", "maßnahmen", "aktionen", "to-dos",
                 "acties", "actiepunten", "taken",
-                "ações", "ações a realizar", "itens de ação", "pontos de ação", "tarefas",
+                "ações", "itens de ação", "pontos de ação", "tarefas",
             ],
             "DECISIONS": [
                 "decisioni", "decisioni prese", "decisiones", "decisiones tomadas", "acuerdos", "décisions", "décisions prises",
