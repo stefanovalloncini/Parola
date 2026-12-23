@@ -216,8 +216,9 @@ private struct MarkdownReader {
         let line = lines[index]
         if let fence = Self.fence(line) { return readCode(fence) }
         if let heading = Self.heading(line) {
+            if Self.isParagraph(heading.words) { return readText(from: heading.words.startIndex) }
             index += 1
-            return .heading(level: heading.level, words: heading.words)
+            return .heading(level: heading.level, words: String(heading.words))
         }
         if Self.isRule(line) {
             index += 1
@@ -243,15 +244,20 @@ private struct MarkdownReader {
 
     // MARK: - Text
 
-    private mutating func readText() -> MarkdownBlock<String> {
-        let start = lines[index].startIndex
+    private mutating func readText(from start: String.Index? = nil) -> MarkdownBlock<String> {
+        let start = start ?? lines[index].startIndex
         index += 1
         while index < lines.count, !Self.isBlank(lines[index]), !startsBlock(at: index) { index += 1 }
         while index < lines.count, Self.isBlank(lines[index]) { index += 1 }
         return .text(String(source[start..<(index < lines.count ? lines[index].startIndex : end)]))
     }
 
-    private static func heading(_ line: Substring) -> (level: Int, words: String)? {
+    /// Summaries were once saved with the line breaks of a paragraph taken out, its heading run into its sentences.
+    private static func isParagraph(_ heading: Substring) -> Bool {
+        heading.count > 90 || (heading.last == "." && heading.split(whereSeparator: \.isWhitespace).count > 8)
+    }
+
+    private static func heading(_ line: Substring) -> (level: Int, words: Substring)? {
         guard indent(of: line) < 4 else { return nil }
         let body = line.drop(while: \.isWhitespace)
         let level = body.prefix { $0 == "#" }.count
@@ -260,7 +266,7 @@ private struct MarkdownReader {
         var words = trimmed(rest)
         let closing = words.reversed().prefix { $0 == "#" }.count
         if closing > 0, words.dropLast(closing).last?.isWhitespace == true { words = trimmed(words.dropLast(closing)) }
-        return words.isEmpty ? nil : (level, String(words))
+        return words.isEmpty ? nil : (level, words)
     }
 
     private static func isRule(_ line: Substring) -> Bool {
