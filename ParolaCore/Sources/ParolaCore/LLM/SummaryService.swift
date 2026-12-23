@@ -130,7 +130,10 @@ public actor SummaryService {
             }
         }
         if let refusal, drafts.isEmpty { throw refusal }
-        if drafts.count == 1 { return (drafts[0], leftOut) }
+        if drafts.count == 1 {
+            let isWhole = pieces.count == 1 && leftOut.isEmpty
+            return (isWhole ? MeetingSummary.readWhole(drafts[0]) : drafts[0], leftOut)
+        }
         var whole: SummaryDraft
         do {
             if options.style == .meeting {
@@ -541,6 +544,7 @@ public actor SummaryService {
         // A section the model named in its own words ends at the first line that isn't one of its kind, which goes back to the summary.
         var endsAtOtherLines = false
         var afterItem = false
+        var namedChapters = false
 
         func flushParagraph() {
             if !currentParagraph.isEmpty {
@@ -567,11 +571,12 @@ public actor SummaryService {
                 }
                 continue
             }
-            if let name = TranslatedHeadings.section(at: index, of: lines, isMeeting: heard != nil) {
+            if let name = TranslatedHeadings.section(at: index, of: lines, isMeeting: heard != nil, afterChapters: namedChapters) {
                 flushParagraph()
                 section = name
                 endsAtOtherLines = true
                 afterItem = false
+                if name == "CHAPTERS" { namedChapters = true }
                 continue
             }
             if endsAtOtherLines, section != "SUMMARY", !line.isEmpty {

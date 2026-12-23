@@ -145,12 +145,31 @@ struct MeetingSummaryTests {
         #if canImport(FoundationModels)
         guard #available(macOS 26.0, iOS 26.0, visionOS 26.0, *) else { return }
         let structured = GenerableMeetingSummary(
-            summary: "About the office.",
+            summary: "About the office.", isAboutWork: true,
             decisions: ["Take the office in Mazzini Street\nand move in July\n- Keep the logo"], openPoints: ["No decision on the price until June"], actionItems: [], chapters: []
         ).draft(heard: heard)
         #expect(MeetingSummary.text(of: structured, language: "it") == MeetingSummary.text(of: draft, language: "it"))
         #endif
     }
+
+    #if canImport(FoundationModels)
+    @Test("small talk loses the points and tasks a model made up only when the model calls it that and lists no decision")
+    func smallTalk() {
+        guard #available(macOS 26.0, iOS 26.0, visionOS 26.0, *) else { return }
+        let heard = MeetingSummary.Heard(planning, notesIn: "en")
+        func read(isAboutWork: Bool, decisions: [String]) -> SummaryDraft {
+            MeetingSummary.readWhole(GenerableMeetingSummary(
+                summary: "A chat.", isAboutWork: isAboutWork, decisions: decisions, openPoints: ["Is the coffee any better?"],
+                actionItems: [GenerableMeetingTask(task: "Fix the machine", owner: "Luca", byWhen: nil)], chapters: []
+            ).draft(heard: heard))
+        }
+        let chat = read(isAboutWork: false, decisions: ["None"])
+        #expect(chat.openPoints.isEmpty && chat.actionItems.isEmpty)
+        for kept in [read(isAboutWork: true, decisions: []), read(isAboutWork: false, decisions: ["Buy a new machine"])] {
+            #expect(kept.openPoints.count == 1 && kept.actionItems == ["Luca: Fix the machine"])
+        }
+    }
+    #endif
 
     @Test("a greeting gets no chapters and no task the model made up, and a short note keeps its own")
     func greetingHasNoChapters() async throws {
