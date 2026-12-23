@@ -1,0 +1,85 @@
+---
+import { nib } from "../../data/brand";
+import { strokes, stretch } from "../../data/sound";
+
+const { width, height } = stretch;
+---
+
+<div class="line" data-sound aria-hidden="true">
+  <div class="sound">
+    <svg class="strip" viewBox={`0 0 ${2 * width} ${height}`} focusable="false">
+      <path id="stretch" d={strokes()}></path>
+      <use href="#stretch" x={width}></use>
+    </svg>
+  </div>
+  <svg class="nib" viewBox="454 235 116 570" focusable="false">
+    <path d={nib.outline} fill="#e8b861"></path>
+    <circle cx={nib.hole.cx} cy={nib.hole.cy} r={nib.hole.r} fill="var(--paper)"></circle>
+    <rect
+      x={nib.slit.x}
+      y={nib.slit.y}
+      width={nib.slit.width}
+      height={nib.slit.height}
+      fill="var(--paper)"
+    ></rect>
+  </svg>
+</div>
+
+<style>
+  .line {
+    position: relative;
+    height: var(--tall);
+  }
+
+  /* Heard on the left of the nib, still to come on the right, and gone at both ends. */
+  .sound {
+    height: 100%;
+    overflow: hidden;
+    color: var(--link);
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      rgb(0 0 0 / 0.6) 22%,
+      rgb(0 0 0 / 0.6) calc(50% - 11px),
+      transparent calc(50% - 10px),
+      transparent calc(50% + 10px),
+      rgb(0 0 0 / 0.26) calc(50% + 11px),
+      rgb(0 0 0 / 0.26) 78%,
+      transparent
+    );
+  }
+
+  .strip {
+    width: calc(var(--tall) * 50);
+    max-width: none;
+    height: 100%;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    animation: flow 48s linear infinite paused;
+  }
+
+  :global([data-filmed]:not([data-paused])) .line[data-seen] .strip {
+    animation-play-state: running;
+  }
+
+  .nib {
+    position: absolute;
+    top: 1px;
+    left: 50%;
+    height: calc(100% - 2px);
+    transform: translateX(-50%);
+  }
+
+  @keyframes flow {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .strip {
+      animation: none;
+    }
+  }
+</style>

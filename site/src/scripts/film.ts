@@ -71,6 +71,12 @@ export function watchFilm(root: HTMLElement): void {
     unload();
     void update();
   });
+  const sound = root.querySelector("[data-sound]");
+  if (sound) {
+    new IntersectionObserver(([entry]) => {
+      sound.toggleAttribute("data-seen", entry?.isIntersecting ?? false);
+    }).observe(sound);
+  }
   new IntersectionObserver(
     ([entry]) => {
       onScreen = entry?.isIntersecting ?? false;

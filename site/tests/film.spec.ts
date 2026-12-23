@@ -93,6 +93,38 @@ for (const path of ["/", "/it/"]) {
   }
 }
 
+test("the sound line flows with the film and rests with it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1300 });
+  await page.goto("/");
+  await plays(page);
+  const strip = page.locator("[data-sound] .strip");
+  const place = () => strip.evaluate((line) => line.getBoundingClientRect().left);
+  const moved = async () => {
+    const before = await place();
+    await page.waitForTimeout(300);
+    return (await place()) - before;
+  };
+  expect(await moved()).toBeLessThan(-1);
+
+  await button(page).click();
+  await expect.poll(() => paused(page)).toBe(true);
+  await page.waitForTimeout(100);
+  expect(await moved()).toBe(0);
+
+  await button(page).click();
+  await expect.poll(() => paused(page)).toBe(false);
+  await expect.poll(moved).toBeLessThan(-1);
+
+  await page.locator("[data-app] .window").evaluate((film) =>
+    window.scrollTo({
+      top: film.getBoundingClientRect().top + window.scrollY,
+      behavior: "instant",
+    }),
+  );
+  await expect.poll(moved).toBe(0);
+  expect(await paused(page)).toBe(false);
+});
+
 test("the film follows the page's appearance", async ({ page }) => {
   const asked = filmsAsked(page);
   await page.emulateMedia({ colorScheme: "dark" });
@@ -133,6 +165,10 @@ test.describe("reduced motion", () => {
     await expect(page.locator("[data-app] img")).toBeVisible();
     await expect(video(page)).toBeHidden();
     await expect(button(page)).toBeHidden();
+    const sound = page.locator("[data-sound]");
+    await expect(sound).toBeVisible();
+    await expect(sound).toHaveAttribute("aria-hidden", "true");
+    expect(await sound.evaluate((line) => line.getAnimations({ subtree: true }).length)).toBe(0);
     expect(asked).toEqual([]);
   });
 });
