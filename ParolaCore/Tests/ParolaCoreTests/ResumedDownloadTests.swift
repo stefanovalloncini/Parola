@@ -42,13 +42,14 @@ struct ResumedDownloadTests {
         }
 
         /// `stallingAfter` sends that many bytes of the weights and then nothing.
-        func stub(stallingAfter count: Int? = nil) -> HubStub {
+        func stub(stallingAfter count: Int? = nil, refusing refused: String? = nil) -> HubStub {
             let listing = listing, files = files, ranges = ranges, fetched = fetched
             return HubStub { request in
                 guard let path = request.url?.path else { return .status(400) }
                 if path.hasPrefix("/api/models/") { return .ok(listing) }
                 guard let name = files.keys.first(where: { path.hasSuffix("/" + $0) }), let body = files[name] else { return .status(404) }
                 fetched.withLock { $0.append(name) }
+                if name == refused { return .status(404) }
                 guard name == ResumedDownloadTests.weights else { return .respond(status: 200, body: body, headers: [:]) }
                 let range = request.value(forHTTPHeaderField: "Range")
                 ranges.withLock { $0.append(range) }
@@ -96,12 +97,30 @@ struct ResumedDownloadTests {
         #expect(!store.isInstalled(Self.model))
         #expect(reason(in: store) == .interrupted)
 
-        try await hub.fetch(into: ModelStore(modelsDirectory: directory), hub.stub())
+        let first = OSAllocatedUnfairLock<Double?>(initialState: nil)
+        try await hub.fetch(into: ModelStore(modelsDirectory: directory), hub.stub()) { fraction in first.withLock { $0 = $0 ?? fraction } }
 
+        #expect(first.withLock { $0 ?? 0 } > 0.6, "the first report counts the bytes held, so the speed isn't made of them")
         #expect(hub.ranges.withLock { $0 } == [nil, "bytes=200000-"])
         #expect(try Data(contentsOf: store.installedURL(for: Self.model).appendingPathComponent(Self.weights)) == body)
         #expect(store.isInstalled(Self.model))
         #expect(reason(in: store) == nil)
+    }
+
+    @Test("a repository that changed between two tries is fetched as it is now, never mixed with the files of before")
+    func changedRepositoryIsNotMixed() async throws {
+        let (store, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let before = try Hub(weights: Self.bytes(60_000)), after = try Hub(weights: Self.bytes(60_000, seed: 1))
+        let folder = store.installedURL(for: Self.model), last = "q8/vocab.json"
+        let stopping = before.stub(refusing: last)
+        await #expect(throws: (any Error).self) { try await before.fetch(into: store, stopping) }
+        try #require(FileManager.default.fileExists(atPath: folder.appendingPathComponent(Self.weights).path))
+
+        try await after.fetch(into: store, after.stub())
+        #expect(after.fetched.withLock { Set($0) } == [Self.weights, last])
+        #expect(try Data(contentsOf: folder.appendingPathComponent(Self.weights)) == Self.bytes(60_000, seed: 1))
+        #expect(store.isInstalled(Self.model))
     }
 
     @Test("bytes left by an earlier try that don't fit are thrown away, and the file comes down whole")

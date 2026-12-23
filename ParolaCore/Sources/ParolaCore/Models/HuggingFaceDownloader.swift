@@ -237,46 +237,47 @@ package enum HuggingFaceDownloader {
     ) async throws {
         var sidecar = sidecar
         let sidecarURL = destination.appendingPathComponent(sidecarFilename)
-        try sidecar.write(to: sidecarURL)
-        let totalBytes = files.reduce(Int64(0)) { $0 + ($1.size ?? 0) }
-        var downloadedBytes = files.reduce(Int64(0)) { acc, entry in
-            sidecar.files[entry.relativeName]?.complete == true ? acc + (entry.size ?? 0) : acc
-        }
-        if totalBytes > 0 {
-            progress?(min(1.0, Double(downloadedBytes) / Double(totalBytes)))
-        }
-
         let parts = destination.appendingPathComponent(partsDirectoryName, isDirectory: true)
+        let totalBytes = files.reduce(Int64(0)) { $0 + ($1.size ?? 0) }
+        var landedBytes = Int64(0), heldBytes = Int64(0)
+        var missing: [ListedFile] = []
+        let earlier = sidecar.files
+        sidecar.files = [:]
         for entry in files {
             try Task.checkCancellation()
-
             let localURL = destination.appendingPathComponent(entry.relativeName)
-            if let record = sidecar.files[entry.relativeName], record.complete {
-                if let size = fileSize(at: localURL), size >= record.size { continue }
-                sidecar.files[entry.relativeName] = nil
-                downloadedBytes -= entry.size ?? 0
+            let size = fileSize(at: localURL)
+            if let record = earlier[entry.relativeName], entry.matches(record), let size, size == record.size {
+                sidecar.files[entry.relativeName] = record
+                landedBytes += size
+            } else if let size, try isWhole(localURL, as: entry) {
+                sidecar.files[entry.relativeName] = entry.record(size: size)
+                landedBytes += size
+            } else {
+                missing.append(entry)
+                heldBytes += fileSize(at: parts.appendingPathComponent(partName(of: entry, revision: revision))) ?? 0
             }
-            if try !isWhole(localURL, as: entry) {
-                if sidecar.nothingFailed == true {
-                    sidecar.nothingFailed = nil
-                    try sidecar.write(to: sidecarURL)
-                }
-                try await fetch(
-                    entry, repo: repo, revision: revision, to: localURL, through: parts, finished: sidecar.files.count, urlSession: urlSession
-                ) { [downloadedBytes] written in
-                    guard totalBytes > 0 else { return }
-                    progress?(min(1.0, Double(downloadedBytes + written) / Double(totalBytes)))
-                }
-            }
+        }
+        if !missing.isEmpty { sidecar.nothingFailed = nil }
+        try sidecar.write(to: sidecarURL)
+        if totalBytes > 0 { progress?(min(1.0, Double(landedBytes + heldBytes) / Double(totalBytes))) }
 
-            let size = entry.size ?? fileSize(at: localURL) ?? 0
-            downloadedBytes += size
-            sidecar.files[entry.relativeName] = .init(size: size, sha256: entry.expectedSHA256, blob: entry.blobID, complete: true)
+        for entry in missing {
+            try Task.checkCancellation()
+            let localURL = destination.appendingPathComponent(entry.relativeName)
+            // The bytes held for the files after this one count from the start, so the bar never steps back.
+            heldBytes -= fileSize(at: parts.appendingPathComponent(partName(of: entry, revision: revision))) ?? 0
+            try await fetch(
+                entry, repo: repo, revision: revision, to: localURL, through: parts, finished: sidecar.files.count, urlSession: urlSession
+            ) { [settled = landedBytes + heldBytes] written in
+                guard totalBytes > 0 else { return }
+                progress?(min(1.0, Double(settled + written) / Double(totalBytes)))
+            }
+            let size = fileSize(at: localURL) ?? entry.size ?? 0
+            landedBytes += size
+            sidecar.files[entry.relativeName] = entry.record(size: size)
             try sidecar.write(to: sidecarURL)
-
-            if totalBytes > 0 {
-                progress?(min(1.0, Double(downloadedBytes) / Double(totalBytes)))
-            }
+            if totalBytes > 0 { progress?(min(1.0, Double(landedBytes + heldBytes) / Double(totalBytes))) }
         }
     }
 
@@ -437,6 +438,17 @@ package enum HuggingFaceDownloader {
         let expectedSHA256: String?
         /// Git's name for the contents, for a file the listing gives no checksum.
         let blobID: String?
+
+        /// Whether `record` was made of the very file listed today. A repository can change between two tries.
+        func matches(_ record: DownloadSidecar.FileRecord) -> Bool {
+            guard record.complete, size == nil || size == record.size else { return false }
+            if let expectedSHA256 { return record.sha256?.caseInsensitiveCompare(expectedSHA256) == .orderedSame }
+            return blobID == nil || record.blob == blobID
+        }
+
+        func record(size: Int64) -> DownloadSidecar.FileRecord {
+            .init(size: size, sha256: expectedSHA256, blob: blobID, complete: true)
+        }
     }
 
     private static func listFiles(
