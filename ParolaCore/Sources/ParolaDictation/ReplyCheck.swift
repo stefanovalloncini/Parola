@@ -127,7 +127,7 @@ struct ReplyCheck: Sendable {
     private static let subjects: Set = ["subject", "oggetto", "asunto", "objet", "betreff"]
     private static let courtesies: Set = [
         "hi", "hello", "hey", "dear", "morning", "afternoon", "evening", "thanks", "thank", "regards", "sincerely", "cheers", "best",
-        "ciao", "salve", "buongiorno", "buonasera", "gentile", "caro", "cara", "grazie", "saluti", "cordialmente", "distinti",
+        "ciao", "salve", "buongiorno", "buonasera", "gentile", "caro", "cara", "grazie", "saluti", "distinti",
         "hola", "buenos", "buenas", "estimado", "estimada", "querido", "querida", "gracias", "saludos", "saludo", "atentamente", "cordialmente",
         "bonjour", "bonsoir", "salut", "cher", "chere", "madame", "monsieur", "merci", "cordialement", "remercie", "salutations",
         "hallo", "guten", "liebe", "lieber", "geehrte", "geehrter", "danke", "dank", "grussen", "grusse", "gruss",
