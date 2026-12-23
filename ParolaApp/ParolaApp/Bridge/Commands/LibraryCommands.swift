@@ -455,7 +455,7 @@ extension ParolaAutomationServer {
                     .init(name: "entryID", kind: .string(), required: true, summary: "Library entry ID"),
                 ],
                 handler: { args, ctx in
-                    ctx.model.audioRemoval.keepAudio(of: try args.string("entryID"))
+                    ctx.model.audioRemoval.setKeepsAudio(true, for: [try args.string("entryID")])
                     return Self.audioRemovals(ctx.model)
                 }
             ),

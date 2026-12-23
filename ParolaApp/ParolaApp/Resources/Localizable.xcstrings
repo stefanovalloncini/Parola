@@ -1906,6 +1906,383 @@
         }
       }
     },
+    "Delete audio after": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio löschen nach"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar el audio después de"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer l'audio après"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina l'audio dopo"
+          }
+        }
+      }
+    },
+    "Deletes a recording's audio from your library this long after it was added, and keeps the transcript. Pinned recordings, ones with favorites and ones you choose Keep Audio for stay as they are. Parola lists what would go and asks before it starts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löscht das Audio einer Aufnahme so lange nach dem Hinzufügen aus der Mediathek und behält das Transkript. Angeheftete Aufnahmen, solche mit Favoriten und solche, für die du „Audio behalten“ wählst, bleiben, wie sie sind. Parola listet auf, was gelöscht würde, und fragt, bevor es beginnt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina de la biblioteca el audio de una grabación cuando pasa este tiempo desde que se añadió, y conserva la transcripción. Las grabaciones fijadas, las que tienen favoritos y aquellas en las que eliges “Conservar audio” se quedan como están. Parola muestra qué se eliminaría y pregunta antes de empezar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime de la bibliothèque l'audio d'un enregistrement une fois ce délai passé depuis son ajout, et garde la transcription. Les enregistrements épinglés, ceux qui ont des favoris et ceux pour lesquels vous choisissez « Garder l'audio » restent tels quels. Parola indique ce qui serait supprimé et demande avant de commencer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina dalla libreria l'audio di una registrazione quando è passato questo tempo da quando è stata aggiunta, e conserva la trascrizione. Le registrazioni in evidenza, quelle con preferiti e quelle per cui scegli “Conserva audio” restano come sono. Parola elenca cosa verrebbe eliminato e chiede prima di cominciare."
+          }
+        }
+      }
+    },
+    "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. For transcripts already in your library, the time below counts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löscht das Audio jeder neuen Aufnahme oder Datei einen Tag nach dem Transkribieren aus der Mediathek. Gelöschtes Audio lässt sich nicht wiederherstellen, die Aufnahme kann dann nicht mehr abgespielt oder erneut transkribiert werden. Für Transkripte, die schon in der Mediathek sind, gilt die Zeit darunter."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina de la biblioteca el audio de cada grabación o archivo nuevo un día después de transcribirlo. El audio eliminado no se puede recuperar, así que la grabación ya no se podrá escuchar ni volver a transcribir. Para las transcripciones que ya están en la biblioteca cuenta el tiempo de abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime de la bibliothèque l'audio de chaque nouvel enregistrement ou fichier un jour après sa transcription. L'audio supprimé ne peut pas être récupéré : l'enregistrement ne pourra plus être écouté ni transcrit à nouveau. Pour les transcriptions déjà dans la bibliothèque, c'est le délai ci-dessous qui compte."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina dalla libreria l'audio di ogni nuova registrazione o file un giorno dopo la trascrizione. L'audio eliminato non si può recuperare, quindi la registrazione non si potrà più ascoltare né trascrivere di nuovo. Per le trascrizioni già nella libreria vale il tempo qui sotto."
+          }
+        }
+      }
+    },
+    "90 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "90 Tage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "90 días"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "90 jours"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "90 giorni"
+          }
+        }
+      }
+    },
+    "365 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "365 Tage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "365 días"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "365 jours"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "365 giorni"
+          }
+        }
+      }
+    },
+    "Reading your library…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mediathek wird gelesen …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo tu biblioteca…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture de votre bibliothèque…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leggo la libreria…"
+          }
+        }
+      }
+    },
+    "Delete audio after %lld days?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio nach %lld Tagen löschen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar el audio después de %lld días?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer l'audio après %lld jours ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare l'audio dopo %lld giorni?"
+          }
+        }
+      }
+    },
+    "Nothing goes now. Once a recording was added %lld days ago, its audio is deleted and can't be brought back. Its transcript stays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt wird nichts gelöscht. Sobald eine Aufnahme vor %lld Tagen hinzugefügt wurde, wird ihr Audio gelöscht und lässt sich nicht wiederherstellen. Ihr Transkript bleibt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no se elimina nada. Cuando hayan pasado %lld días desde que se añadió una grabación, su audio se elimina y no se puede recuperar. Su transcripción se queda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n'est supprimé maintenant. Une fois passés %lld jours depuis l'ajout d'un enregistrement, son audio est supprimé et ne peut pas être récupéré. Sa transcription reste."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per ora non si elimina nulla. Quando sono passati %lld giorni da quando una registrazione è stata aggiunta, il suo audio viene eliminato e non si può recuperare. La trascrizione resta."
+          }
+        }
+      }
+    },
+    "Parola wasn't expecting this much audio to go, so it asks first. If this Mac's date is wrong, choose Not Now. That sets Delete audio after back to Never.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola hat nicht erwartet, dass so viel Audio gelöscht wird, und fragt deshalb zuerst. Wenn das Datum dieses Mac falsch ist, wähle „Nicht jetzt“. Damit steht „Audio löschen nach“ wieder auf „Nie“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no esperaba eliminar tanto audio, así que pregunta antes. Si la fecha de este Mac es incorrecta, elige “Ahora no”. Así, “Eliminar el audio después de” vuelve a “Nunca”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ne s'attendait pas à supprimer autant d'audio et demande donc d'abord. Si la date de ce Mac est fausse, choisissez « Plus tard ». « Supprimer l'audio après » revient alors à « Jamais »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non si aspettava di eliminare così tanto audio, quindi prima chiede. Se la data di questo Mac è sbagliata, scegli “Non ora”. Così “Elimina l'audio dopo” torna su “Mai”."
+          }
+        }
+      }
+    },
+    "From now on, a recording's audio goes %lld days after it was added. Pinned recordings, ones with favorites and ones you choose Keep Audio for stay as they are.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ab jetzt wird das Audio einer Aufnahme %lld Tage nach dem Hinzufügen gelöscht. Angeheftete Aufnahmen, solche mit Favoriten und solche, für die du „Audio behalten“ wählst, bleiben, wie sie sind."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A partir de ahora, el audio de una grabación se elimina %lld días después de añadirla. Las grabaciones fijadas, las que tienen favoritos y aquellas en las que eliges “Conservar audio” se quedan como están."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désormais, l'audio d'un enregistrement est supprimé %lld jours après son ajout. Les enregistrements épinglés, ceux qui ont des favoris et ceux pour lesquels vous choisissez « Garder l'audio » restent tels quels."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D'ora in poi l'audio di una registrazione viene eliminato %lld giorni dopo che è stata aggiunta. Le registrazioni in evidenza, quelle con preferiti e quelle per cui scegli “Conserva audio” restano come sono."
+          }
+        }
+      }
+    },
+    "Deletes the audio of the recordings listed here, and of others as they get this old": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löscht das Audio der hier aufgelisteten Aufnahmen und das anderer, sobald sie so alt sind"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina el audio de las grabaciones de esta lista, y el de otras cuando lleguen a esta antigüedad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime l'audio des enregistrements de cette liste, puis celui des autres quand ils atteignent cet âge"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina l'audio delle registrazioni in elenco, e quello delle altre quando avranno questa età"
+          }
+        }
+      }
+    },
+    "Keeps the audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behält das Audio"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva el audio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garde l'audio"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva l'audio"
+          }
+        }
+      }
+    },
+    "Stop Keeping Audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio nicht mehr behalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar de conservar el audio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne plus garder l'audio"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non conservare più l'audio"
+          }
+        }
+      }
+    },
     "Will be deleted on %@": {
       "extractionState": "manual",
       "localizations": {

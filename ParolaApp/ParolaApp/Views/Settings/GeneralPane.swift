@@ -22,6 +22,23 @@ struct GeneralPane: View {
         return base + " " + String(localized: "Recordings ignore this while they save the audio only.", bundle: bundle)
     }
 
+    /// What happens to the audio already in the library depends on the time picked under it.
+    static func keepOnlyTranscriptDescription(retentionDays: Int, bundle: Bundle = .main) -> String {
+        guard retentionDays > 0 else {
+            return String(localized: "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.", bundle: bundle)
+        }
+        return String(localized: "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. For transcripts already in your library, the time below counts.", bundle: bundle)
+    }
+
+    static func title(ofRetentionDays days: Int, bundle: Bundle = .main) -> String {
+        switch days {
+        case 30: String(localized: "30 days", bundle: bundle)
+        case 90: String(localized: "90 days", bundle: bundle)
+        case 365: String(localized: "365 days", bundle: bundle)
+        default: String(localized: "Never", bundle: bundle)
+        }
+    }
+
     var body: some View {
         @Bindable var audioRemoval = model.audioRemoval
         @Bindable var settings = model.settings
@@ -85,7 +102,7 @@ struct GeneralPane: View {
 
             SettingsSection("Library") {
                 SettingRow("Keep only the transcript",
-                           description: "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.") {
+                           descriptionVerbatim: Self.keepOnlyTranscriptDescription(retentionDays: model.audioRemoval.audioRetentionDays)) {
                     Toggle("", isOn: Binding(get: { model.settings.removesTranscribedAudio }, set: { model.audioRemoval.setRemovesTranscribedAudio($0) }))
                         .labelsHidden()
                         .axLeaf("General.Toggle.RemovesTranscribedAudio")
@@ -99,6 +116,27 @@ struct GeneralPane: View {
                         } message: {
                             Text(model.audioRemoval.removingAudioQuestion)
                         }
+                }
+                SettingRow("Delete audio after",
+                           description: "Deletes a recording's audio from your library this long after it was added, and keeps the transcript. Pinned recordings, ones with favorites and ones you choose Keep Audio for stay as they are. Parola lists what would go and asks before it starts.") {
+                    HStack(spacing: DS.Spacing.small) {
+                        if model.audioRemoval.isListingOldAudio {
+                            ProgressView()
+                                .controlSize(.small)
+                                .accessibilityLabel("Reading your library…")
+                        }
+                        Picker("", selection: Binding(
+                            get: { model.audioRemoval.audioRetentionDays }, set: { model.audioRemoval.setAudioRetention(days: $0) }
+                        )) {
+                            ForEach(AudioRetention.dayChoices, id: \.self) { days in
+                                Text(verbatim: Self.title(ofRetentionDays: days)).tag(days)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(width: 180, alignment: .trailing)
+                        .axLeaf("General.Picker.AudioRetention")
+                    }
                 }
             }
 
@@ -205,6 +243,7 @@ struct GeneralPane: View {
             }
             ResetPaneButton(scope: .general)
         }
+        .audioRetentionSheet(model.audioRemoval, from: .settings)
     }
 }
 

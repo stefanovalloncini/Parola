@@ -413,6 +413,11 @@ final class AudioRemovalController {
         return settings.audioRetentionDays
     }
 
+    /// Keep Audio is in an entry's menu only while audio goes by age: with the setting at Never there is nothing to keep it from.
+    func offersKeepAudio(for entries: [LibraryEntry]) -> Bool {
+        audioRetentionDays > 0 && entries.contains(where: AppModel.hasStoredAudio)
+    }
+
     /// True while the recordings a choice in Settings would take are being read.
     var isListingOldAudio: Bool { retentionListing != nil }
 
