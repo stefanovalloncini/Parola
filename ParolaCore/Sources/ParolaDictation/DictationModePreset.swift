@@ -48,7 +48,7 @@ public extension DictationModePreset {
         DictationModePreset(
             id: UUID(uuidString: "00000000-0000-0000-0000-0000000000A2")!,
             name: "Message",
-            promptID: Prompt.builtIns.first { $0.name == "Casual" }?.id,
+            promptID: Prompt.message.id,
             isBuiltIn: true
         ),
         DictationModePreset(

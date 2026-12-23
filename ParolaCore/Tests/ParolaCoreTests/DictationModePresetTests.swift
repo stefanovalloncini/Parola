@@ -19,21 +19,26 @@ struct DictationModePresetTests {
         #expect(voice?.promptID == nil)
     }
 
-    @Test("message preset maps to the Casual built-in prompt")
-    func messageMapsToCasual() {
-        let message = DictationModePreset.builtIns.first { $0.name == "Message" }
-        let casual = Prompt.builtIns.first { $0.name == "Casual" }
-        #expect(message?.promptID == casual?.id)
+    @Test("a style saved by the id it shared with a transcript's prompt keeps dictation's own text; a transcript gets the one that rewrites", arguments: [
+        ("00000000-0000-0000-0000-000000000004", "Email", "Professional tone"), ("00000000-0000-0000-0000-000000000007", "Message", "Casual"),
+        ("00000000-0000-0000-0000-000000000008", "Concise", "Concise"), ("00000000-0000-0000-0000-000000000012", "Paraphrase", "Paraphrase"),
+    ])
+    func savedStylesStay(id: String, style: String, transcript: String) {
+        let processor = PromptDictationProcessor(defaultPrompt: nil, workflows: ["com.apple.mail": [DictationWorkflow(promptID: id)]])
+        let run = processor.stylePrompt(for: DictationTarget(processID: 1, bundleID: "com.apple.mail"))
+        #expect(run?.name == style)
+        #expect(run?.promise == .everyFact)
+        let offered = Prompt.selectionBuiltIns.first { $0.id.uuidString == id }
+        #expect(offered?.name == transcript)
+        #expect(offered?.promise == .nothingNew)
+        #expect(run?.instructions != offered?.instructions)
     }
 
-    @Test("Email saved for an app by the id it shared with Professional tone is still Email, and only a selection gets Professional tone")
-    func emailKeepsItsID() {
-        let saved = "00000000-0000-0000-0000-000000000004"
-        #expect(DictationModePreset.builtIns.first { $0.name == "Email" }?.promptID?.uuidString == saved)
-        let processor = PromptDictationProcessor(defaultPrompt: nil, workflows: ["com.apple.mail": [DictationWorkflow(promptID: saved)]])
-        #expect(processor.stylePrompt(for: DictationTarget(processID: 1, bundleID: "com.apple.mail")) == .email)
-        #expect(Prompt.dictationBuiltIns.filter { $0.id.uuidString == saved } == [.email])
-        #expect(Prompt.selectionBuiltIns.first { $0.id.uuidString == saved }?.name == "Professional tone")
+    @Test("Message and Email are saved by the ids they always had")
+    func presetIDs() {
+        let ids = Dictionary(uniqueKeysWithValues: DictationModePreset.builtIns.map { ($0.name, $0.promptID?.uuidString) })
+        #expect(ids["Message"] == "00000000-0000-0000-0000-000000000007")
+        #expect(ids["Email"] == "00000000-0000-0000-0000-000000000004")
     }
 
     @Test("ids are stable and unique")
