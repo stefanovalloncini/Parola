@@ -1,87 +1,110 @@
 ---
-import CaptionsScene from "../cards/CaptionsScene.astro";
-import DictationScene from "../cards/DictationScene.astro";
-import FeatureCard from "../cards/FeatureCard.astro";
-import McpScene from "../cards/McpScene.astro";
-import MeetingScene from "../cards/MeetingScene.astro";
 import { translator } from "../../i18n";
 
 const t = translator(Astro.currentLocale);
 
-const cards = t({
+const copy = t({
   en: {
-    label: "Recording, dictation, captions and automation",
-    meetings: {
-      title: "Meetings",
-      text: "When a call starts in Zoom, Teams, FaceTime or your browser, Parola offers to record it. Notes you type meanwhile keep their time.",
-    },
-    dictation: {
-      title: "Dictation",
-      text: "Turn it on once, then hold the right ⌘ key and talk. The text appears where you were typing. To edit by voice, select text, hold Shift as well and say what to change.",
-    },
-    captions: {
-      title: "Live captions",
-      text: "Subtitles for your mic, system audio or any app, in a panel that stays on top. Parola can translate them live.",
-    },
-    automation: {
-      title: "Claude, Terminal, Shortcuts",
-      text: "Over MCP, Claude can transcribe files and answer questions from your library. There’s a parola command and a set of Shortcuts actions too.",
-    },
+    label: "Also in Parola",
+    items: [
+      {
+        title: "Meetings",
+        text: "When a call starts in Zoom, Teams, FaceTime or your browser, Parola offers to record it. Notes you type meanwhile keep their time.",
+      },
+      {
+        title: "Dictation",
+        text: "Hold the right ⌘ key and talk. The text appears where you were typing, in any app.",
+      },
+      {
+        title: "Live captions",
+        text: "Subtitles for your microphone, your Mac’s sound or a single app. Parola can translate them as they come.",
+      },
+      {
+        title: "Claude and Terminal",
+        text: "Claude can transcribe files and answer from your library. There’s a parola command too, and actions for Shortcuts.",
+      },
+    ],
   },
   it: {
-    label: "Registrazione, dettatura, sottotitoli e automazioni",
-    meetings: {
-      title: "Riunioni",
-      text: "Quando inizia una chiamata su Zoom, Teams, FaceTime o nel browser, Parola propone di registrarla. Le note che scrivi intanto conservano il minutaggio.",
-    },
-    dictation: {
-      title: "Dettatura",
-      text: "Attivala una volta, poi tieni premuto il tasto ⌘ destro e parla. Il testo compare dove stavi scrivendo. Per modificare a voce, seleziona il testo, tieni premuto anche Maiuscole e di’ cosa cambiare.",
-    },
-    captions: {
-      title: "Sottotitoli in tempo reale",
-      text: "Sottotitoli per il microfono, l’audio di sistema o una singola app, in un pannello sempre in primo piano. Parola può tradurli dal vivo.",
-    },
-    automation: {
-      title: "Claude, Terminale, Comandi Rapidi",
-      text: "Tramite MCP, Claude può trascrivere file e rispondere a domande sulla tua libreria. Ci sono anche il comando parola e le azioni per Comandi Rapidi.",
-    },
+    label: "Altro in Parola",
+    items: [
+      {
+        title: "Riunioni",
+        text: "Quando inizia una chiamata su Zoom, Teams, FaceTime o nel browser, Parola propone di registrarla. Le note che scrivi intanto conservano il minutaggio.",
+      },
+      {
+        title: "Dettatura",
+        text: "Tieni premuto il tasto ⌘ destro e parla. Il testo compare dove stavi scrivendo, in qualsiasi app.",
+      },
+      {
+        title: "Sottotitoli dal vivo",
+        text: "Per il microfono, l’audio del Mac o una singola app. Parola può tradurli mentre arrivano.",
+      },
+      {
+        title: "Claude e Terminale",
+        text: "Claude può trascrivere file e rispondere dalla tua libreria. C’è anche il comando parola, e le azioni per Comandi Rapidi.",
+      },
+    ],
   },
 });
 ---
 
-<section class="section" aria-labelledby="more-title">
+<section class="also" aria-labelledby="also-title">
   <div class="container">
-    <h2 id="more-title" class="visually-hidden">
-      {cards.label}
+    <h2 id="also-title" class="visually-hidden">
+      {copy.label}
     </h2>
-    <div class="grid">
-      <FeatureCard title={cards.meetings.title} text={cards.meetings.text}>
-        <MeetingScene />
-      </FeatureCard>
-      <FeatureCard title={cards.dictation.title} text={cards.dictation.text}>
-        <DictationScene />
-      </FeatureCard>
-      <FeatureCard title={cards.captions.title} text={cards.captions.text}>
-        <CaptionsScene />
-      </FeatureCard>
-      <FeatureCard title={cards.automation.title} text={cards.automation.text}>
-        <McpScene />
-      </FeatureCard>
-    </div>
+    <dl>
+      {copy.items.map(({ title, text }) => (
+        <div>
+          <dt>{title}</dt>
+          <dd>{text}</dd>
+        </div>
+      ))}
+    </dl>
   </div>
 </section>
 
 <style>
-  .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: clamp(64px, 8vw, 104px) 32px;
+  .also {
+    padding-block: clamp(48px, 6vw, 80px) 24px;
   }
 
-  @media (max-width: 820px) {
-    .grid {
-      grid-template-columns: 1fr;
+  dl {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 40px clamp(28px, 3.4vw, 48px);
+    padding-top: 40px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  dt {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.014em;
+    color: var(--ink);
+  }
+
+  dd {
+    margin: 8px 0 0;
+    max-width: 30em;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--ink-body);
+    text-wrap: pretty;
+  }
+
+  @media (max-width: 960px) {
+    dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 560px) {
+    dl {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+      padding-top: 32px;
     }
   }
 </style>
