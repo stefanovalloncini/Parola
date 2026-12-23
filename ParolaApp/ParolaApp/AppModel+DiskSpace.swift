@@ -44,6 +44,10 @@ extension AppModel {
         String(localized: "Not enough free disk space to record. Free up at least 200 MB and try again.", bundle: bundle)
     }
 
+    nonisolated static func diskAlmostFullMessage(bundle: Bundle = .main) -> String {
+        String(localized: "The disk is almost full, so Parola stopped the recording. What was recorded is kept.", bundle: bundle)
+    }
+
     /// Started with the request, so a count-in runs alongside the query and a refusal can end it early.
     func startDiskSpaceCheck() -> Task<Int64?, Never> {
         let provider = freeDiskSpaceProvider
@@ -85,7 +89,8 @@ extension AppModel {
         guard takeIsRunning else { return }
         switch Self.diskSpaceVerdict(freeBytes: freeBytes, reserving: reserve) {
         case .refuse:
-            stopRecordingAndTranscribe()
+            guard let take = activeTake else { return }
+            stopTakeOnItsOwn(take.id, saying: Self.diskAlmostFullMessage())
         case .warn:
             if !recordingDiskSpaceLow { recordingDiskSpaceLow = true }
         case .ok:

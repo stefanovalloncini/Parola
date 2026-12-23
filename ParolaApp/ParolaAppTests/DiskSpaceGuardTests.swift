@@ -226,6 +226,7 @@ extension TranscriberMockSuites {
 
                 model.freeDiskSpaceProvider = { 100_000_000 }
                 await model.checkRecordingDiskSpace()
+                #expect(model.takeStopReason == AppModel.diskAlmostFullMessage(), "the person finds out why their take ended")
 
                 let stopped = await waitUntil {
                     if case .failed = model.recording?.state { return true }
