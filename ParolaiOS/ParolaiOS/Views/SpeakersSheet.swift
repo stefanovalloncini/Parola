@@ -158,6 +158,7 @@ struct SpeakerBadge: View {
             .overlay {
                 Text(Self.initials(of: name))
                     .font(.footnote.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                     .foregroundStyle(color)
             }
             .accessibilityHidden(true)
