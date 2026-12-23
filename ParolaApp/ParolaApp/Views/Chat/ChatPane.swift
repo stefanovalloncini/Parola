@@ -9,6 +9,8 @@ struct ChatSessionKey: Hashable {
     var servicesRevision = 0
     /// Moves when a trim or a restore swaps the open entry's content.
     var contentID: UUID?
+    /// What the chat was built to hide from an online service, so a change of it builds the chat again.
+    var hidden: PersonalDataRules?
 }
 
 /// One instance per pane, so the Edit menu's item isn't handed a new value on every pass.

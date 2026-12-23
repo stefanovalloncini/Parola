@@ -70,6 +70,17 @@ struct AIServicesPane: View {
                     .disabled(policy)
                     .axLeaf("Privacy.Toggle.PrivacyMode")
             }
+            if model.allowsRemoteAIServices {
+                SettingRow(
+                    "Hide personal data from online services",
+                    description: "Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Names and addresses can be missed. Choose what to hide in Export Presets."
+                ) {
+                    OnlinePersonalDataToggle(
+                        leaf: "Privacy.Toggle.HidePersonalData", settings: model.settings, isManaged: PersonalDataHider(model).isOnlineManaged
+                    )
+                    .labelsHidden()
+                }
+            }
         }
     }
 
