@@ -1,7 +1,7 @@
 import SwiftUI
 import ParolaCore
 
-/// What was found in an export, by kind: each finding with its place and a checkbox to leave it as it is, and the words always hidden.
+/// What was found in an export: each finding with its place and a checkbox to leave it as it is, and the words always hidden.
 struct PersonalDataReviewSheet: View {
     let review: PersonalDataReview
     @Environment(AppModel.self) private var model
@@ -19,58 +19,41 @@ struct PersonalDataReviewSheet: View {
     }
 
     private var contentBody: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            if review.findings.isEmpty {
-                InlineEmptyText("Nothing found to hide")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                        ForEach(kinds) { kind in section(kind) }
-                    }
-                    .padding(.trailing, DS.Spacing.small)
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsForm {
+                SettingsSection {
+                    if review.findings.isEmpty { InlineEmptyText("Nothing found to hide") }
+                    ForEach(findings) { row($0) }
                 }
             }
+            .sheetForm()
             wordsField
         }
-        .padding(DS.Spacing.regular)
     }
 
-    private var kinds: [PersonalDataKind] {
-        let found = Set(review.findings.map(\.kind))
-        return PersonalDataKind.allCases.filter(found.contains)
-    }
-
-    private func section(_ kind: PersonalDataKind) -> some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.small) {
-            Text(verbatim: PersonalDataText.title(kind))
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(DS.Color.primaryText)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(review.findings.filter { $0.kind == kind }) { finding in row(finding) }
-        }
+    /// One kind after the other; what stands in for each at the row's end tells the kind.
+    private var findings: [PersonalDataFinding] {
+        PersonalDataKind.allCases.flatMap { kind in review.findings.filter { $0.kind == kind } }
     }
 
     private func row(_ finding: PersonalDataFinding) -> some View {
-        Toggle(isOn: Binding(
-            get: { !review.left.contains(finding.id) },
+        let isLeft = review.left.contains(finding.id)
+        return Toggle(isOn: Binding(
+            get: { !isLeft },
             set: { review.setHidden($0, finding.id) }
         )) {
             HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: DS.Spacing.hair) {
                     Text(verbatim: finding.text)
-                        .font(DS.Font.body)
-                        .foregroundStyle(DS.Color.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(verbatim: PersonalDataText.places(finding))
                         .font(DS.Font.secondaryDigits)
                         .foregroundStyle(DS.Color.secondaryText)
                 }
                 Spacer(minLength: DS.Spacing.small)
-                Text(verbatim: finding.placeholder)
+                Text(verbatim: isLeft ? String(localized: "Not hidden") : finding.placeholder)
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
-                    .opacity(review.left.contains(finding.id) ? 0 : 1)
             }
             .contentShape(Rectangle())
         }
@@ -79,14 +62,15 @@ struct PersonalDataReviewSheet: View {
         .axLeaf("PersonalData.Toggle.Finding")
     }
 
+    /// Under the list it changes, in view however long that is.
     private var wordsField: some View {
         @Bindable var settings = model.settings
-        return VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-            Text("Words to always hide")
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(DS.Color.primaryText)
-            PersonalDataWordsField(words: $settings.personalDataWords, leaf: "PersonalData.TextField.Words")
+        return SettingsForm {
+            SettingsSection("Words to always hide") {
+                PersonalDataWordsField(words: $settings.personalDataWords, leaf: "PersonalData.TextField.Words")
+            }
         }
+        .sheetFormUnderList()
     }
 
     private var footerBody: some View {

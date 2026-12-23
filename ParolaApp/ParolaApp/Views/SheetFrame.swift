@@ -116,4 +116,11 @@ extension View {
         scrollContentBackground(.hidden)
             .padding(.horizontal, DS.Spacing.regular - SheetFrame<EmptyView, EmptyView>.margin)
     }
+
+    /// A form under a sheet's list, always in full view while the list scrolls.
+    func sheetFormUnderList() -> some View {
+        scrollDisabled(true)
+            .fixedSize(horizontal: false, vertical: true)
+            .sheetForm()
+    }
 }
