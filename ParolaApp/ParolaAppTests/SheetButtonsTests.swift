@@ -24,6 +24,7 @@ struct SheetButtonsTests {
         "Views/Settings/RemoteAIAcknowledgementSheet",
         "Views/SpeakersSheet",
         "Views/Transcript/SegmentNoteSheet",
+        "Views/Transcript/TrimSheet",
         "Views/YouTubeURLSheet",
     ]
 
