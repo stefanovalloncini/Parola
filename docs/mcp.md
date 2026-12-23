@@ -38,13 +38,17 @@ the program and click Connect. Start the program again if it was open.
 
 - Before each change Parola puts a copy of the file beside it, named like
   `mcp.json.parola-20261223-101500-000`, and keeps the last three. A copy holds
-  whatever the file held, keys included, and has the same permissions.
+  whatever the file held, keys included, and only you can read it.
 - Remove takes the entry out again and leaves the rest.
-- If there is already a `parola` entry that starts something else, or that has
-  options such as `--allow`, Settings shows it and offers Replace. Parola never
-  replaces or removes it on its own.
+- If there is already a `parola` entry that starts something else, is switched off
+  or has options such as `--allow`, Settings shows it and offers Replace. Parola
+  never replaces or removes it on its own. Replace drops what the old entry had,
+  the folders of `--allow` included. The copy from before a Replace ends in
+  `-replaced`, and Parola never deletes it.
 - A `~/.cursor/mcp.json` that is a link, or that Parola can't read as JSON, is
   left alone. Comments and trailing commas are fine.
+- A Parola opened from its disk image or another volume doesn't offer Connect. Move
+  it to Applications first.
 - `claude` and `codex` are looked for in `~/.local/bin`, Homebrew's folders and the
   usual npm ones. If yours is somewhere else, or you set `CLAUDE_CONFIG_DIR` or
   `CODEX_HOME` in your shell, use the commands below.
@@ -54,14 +58,17 @@ No MCP tool and no bridge command can connect or remove a program.
 ### Claude Code
 
 ```sh
-claude mcp add parola -- /Applications/Parola.app/Contents/Helpers/parola mcp
+claude mcp add --scope user parola -- /Applications/Parola.app/Contents/Helpers/parola mcp
 ```
+
+`--scope user` makes it work in every project, as Connect does. Without it the entry
+counts only for the project you are in, and Settings doesn't show it.
 
 If `parola` is on your `PATH` (for example a source build you symlinked), a
 bare `parola mcp` works too:
 
 ```sh
-claude mcp add parola -- parola mcp
+claude mcp add --scope user parola -- parola mcp
 ```
 
 To reach the app's bundled CLI as a bare `parola`, click Install beside Terminal
