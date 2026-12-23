@@ -49,8 +49,8 @@ struct RunFollow: ViewModifier {
         }
     }
 
-    /// The share of the page left free under the newest line each time it moves up.
-    private static let room: CGFloat = 0.5
+    /// The share of the page left free under the newest line each time it moves up; what was read last stays in sight above it.
+    private static let room: CGFloat = 0.35
 
     /// This close to the end still counts as reading along.
     private static let reach: CGFloat = 60

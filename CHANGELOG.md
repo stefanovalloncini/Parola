@@ -282,6 +282,7 @@ The changes you are most likely to notice:
 - A notification tells you when a transcription fails, the queue stops or a video with subtitles is ready while you are in another app.
 - A queue that waits for Resume shows the pause sign in the sidebar, and Translate To says which transcript is being translated when it can't be used yet.
 - While a file is transcribed, lines that write themselves stand under the newest words, so the page doesn't look finished before it is.
+- While a file is transcribed, more of the last words stay in sight each time the page moves up.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
