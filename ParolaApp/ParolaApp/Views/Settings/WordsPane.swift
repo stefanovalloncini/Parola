@@ -16,32 +16,6 @@ struct WordsPane: View {
         let visible = query.arrange(model.ruleLists.wordRules)
         @Bindable var settings = model.settings
         return SettingsForm {
-            if model.features.isEnabled(.dictation) {
-                SettingsSection {
-                    SettingRow("Use in dictation",
-                               description: "When off, dictated text goes in without the word list. Transcripts still use it, and each entry keeps its own switch.") {
-                        Toggle("", isOn: $settings.dictationCorrectionsEnabled).labelsHidden()
-                            .axLeaf("Words.Toggle.Dictation")
-                    }
-                    SettingRow("Learn from my fixes",
-                               description: "When you change a misheard word right after dictating it, the pair joins the list as Learned. A notice offers Undo.") {
-                        Toggle("", isOn: $settings.learnsFromFixes).labelsHidden()
-                            .axLeaf("Words.Toggle.LearnFromFixes")
-                    }
-                }
-            }
-            Section {
-                HStack {
-                    Button("Paste a List…") { pastedList = .fromClipboard() }
-                        .help("Add several words at once, one per line.")
-                        .axLeaf("Words.Button.PasteList")
-                    if let addedNotice, addedNotice.total == model.ruleLists.wordRules.count {
-                        Text("Words added: \(addedNotice.count)")
-                            .foregroundStyle(.secondary)
-                            .axLeaf("Words.Text.AddedCount")
-                    }
-                }
-            }
             Section {
                 if model.ruleLists.wordRules.isEmpty {
                     InlineEmptyText("No words yet", example: "What Parola hears → what it writes. For example, “post gress” → “Postgres”.")
@@ -62,7 +36,7 @@ struct WordsPane: View {
                 RuleListBar(
                     leafPrefix: "Words", addLabel: "Add Word", removeLabel: "Remove Word",
                     canRemove: visible.contains { $0.id == selection },
-                    onAdd: add, onRemove: removeSelected
+                    onAdd: add, onRemove: removeSelected, accessory: AnyView(pasteButton)
                 ) {
                     Menu("Import Pack") {
                         Button("Tech Terms (English)") { model.ruleLists.importBundledTermPack(named: "tech-terms-en") }
@@ -85,6 +59,20 @@ struct WordsPane: View {
             }
 
             SettingHelper(text: Self.note(dictation: model.features.isEnabled(.dictation)))
+            if model.features.isEnabled(.dictation) {
+                SettingsSection {
+                    SettingRow("Use in dictation",
+                               description: "Off, only transcripts use the list.") {
+                        Toggle("", isOn: $settings.dictationCorrectionsEnabled).labelsHidden()
+                            .axLeaf("Words.Toggle.Dictation")
+                    }
+                    SettingRow("Learn from my fixes",
+                               description: "When you correct a word right after dictating it, the pair joins this list. A notice offers Undo.") {
+                        Toggle("", isOn: $settings.learnsFromFixes).labelsHidden()
+                            .axLeaf("Words.Toggle.LearnFromFixes")
+                    }
+                }
+            }
             ResetPaneButton(scope: .words)
         }
         .onAppear { model.ruleLists.saveWordRuleHits() }
@@ -132,11 +120,25 @@ struct WordsPane: View {
         }
     }
 
+    private var pasteButton: some View {
+        HStack(spacing: DS.Spacing.small) {
+            Button("Paste a List…") { pastedList = .fromClipboard() }
+                .buttonStyle(.bordered)
+                .help("Add several words at once, one per line.")
+                .axLeaf("Words.Button.PasteList")
+            if let addedNotice, addedNotice.total == model.ruleLists.wordRules.count {
+                Text("Words added: \(addedNotice.count)")
+                    .foregroundStyle(.secondary)
+                    .axLeaf("Words.Text.AddedCount")
+            }
+        }
+    }
+
     /// Without dictation only transcripts use the list, and nothing goes to a speech model.
     static func note(dictation: Bool) -> LocalizedStringKey {
         dictation
-            ? "Entries run top to bottom, on dictated text, on transcripts or on both. Dictation entries and starred ones also go to the speech model as vocabulary, so it hears those words right more often. Used counts how many times an entry changed text."
-            : "Entries run top to bottom on each new transcript. Used counts how many times an entry changed text."
+            ? "Parola hears the left one and writes the right one, from the top down. Entries for dictation and starred ones also help the speech model hear the word."
+            : "Parola hears the left one and writes the right one in each new transcript, from the top down."
     }
 
     static func pasteSummary(_ list: CorrectionList, bundle: Bundle = .main) -> [String] {
@@ -297,23 +299,25 @@ private struct WordListToolbar: View {
 }
 
 private enum WordColumn {
+    static let toggle: CGFloat = 36
     static let appliesTo: CGFloat = 116
     static let star: CGFloat = 22
     static let used: CGFloat = 40
 }
 
-/// The column names over the entries, laid out with the row's own controls held invisible so each name sits over its column.
+/// The column names over the entries, in the widths the row's own controls take, so each name sits over its column.
 private struct WordColumnTitles: View {
     var body: some View {
         HStack(spacing: 8) {
-            Toggle("", isOn: .constant(false)).labelsHidden().hidden().accessibilityHidden(true)
-            Text("Find").padding(.leading, RuleRowField.textInset).frame(maxWidth: .infinity, alignment: .leading)
+            Color.clear.frame(width: WordColumn.toggle, height: 1)
+            Text("Heard").padding(.leading, RuleRowField.textInset).frame(maxWidth: .infinity, alignment: .leading)
             Text("→").hidden()
-            Text("Replace").padding(.leading, RuleRowField.textInset).frame(maxWidth: .infinity, alignment: .leading)
-            Text("Applies To").frame(width: WordColumn.appliesTo, alignment: .leading)
+            Text("Written").padding(.leading, RuleRowField.textInset).frame(maxWidth: .infinity, alignment: .leading)
+            Text("Applies To").padding(.leading, 12).frame(width: WordColumn.appliesTo, alignment: .leading)
             Image(systemName: "star").frame(width: WordColumn.star)
                 .accessibilityLabel(Text("Starred"))
             Text("Used").frame(width: WordColumn.used, alignment: .trailing)
+                .help("How many times an entry changed text.")
         }
         .font(DS.Font.secondary)
         .foregroundStyle(DS.Color.secondaryText)
@@ -350,6 +354,7 @@ private struct WordRuleRow: View {
                 Toggle("Use this entry", isOn: enabledBinding)
                     .labelsHidden()
                     .disabled(!canEnable)
+                    .frame(width: WordColumn.toggle)
                     .axLeaf("Words.Toggle.RuleEnabled")
                 TextField("find", text: $rule.find, prompt: Text("heard"))
                     .labelsHidden()
@@ -366,7 +371,8 @@ private struct WordRuleRow: View {
                     ForEach(FindReplaceRule.AppliesTo.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .labelsHidden()
-                .frame(width: WordColumn.appliesTo)
+                .fixedSize()
+                .frame(width: WordColumn.appliesTo, alignment: .leading)
                 .axLeaf("Words.Picker.AppliesTo")
                 Toggle(isOn: $rule.starred) {
                     Image(systemName: rule.starred ? "star.fill" : "star")
@@ -394,6 +400,7 @@ private struct WordRuleRow: View {
                     .axLeaf("Words.Toggle.WholeWords")
                 Toggle("Regex", isOn: Binding(get: { rule.regex }, set: { rule.setRegex($0) }))
                     .toggleStyle(.checkbox)
+                    .help("For people who write regular expressions.")
                     .axLeaf("Words.Toggle.Regex")
                 if rule.source == .learned {
                     Text("Learned")
