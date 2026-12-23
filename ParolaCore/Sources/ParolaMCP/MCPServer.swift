@@ -91,10 +91,10 @@ public actor MCPServer {
     }
 
     private static func limits(_ allowed: AllowedFolders) -> String {
-        " Files must be inside: \(allowed.list). parola_app_dispatch is off, and so are deleting and changing any setting but the selected model. "
+        " Files must be inside: \(allowed.list). parola_app_dispatch is off, and so are deleting and changing settings. "
             + (allowed.allowsEdits
-                ? "The tools that edit library entries and words are on."
-                : "The tools that edit library entries and words are off too; the user can turn them on with --allow-edits.")
+                ? "The tools that edit library entries and words, and parola_select_model, are on."
+                : "The tools that edit library entries and words, and parola_select_model, are off too; the user can turn these on with --allow-edits.")
     }
 
     private func callTool(
