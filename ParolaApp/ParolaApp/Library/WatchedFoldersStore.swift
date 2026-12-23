@@ -113,7 +113,7 @@ final class WatchedFoldersStore {
             startWatcher(for: folder)
             lastError = nil
         } catch {
-            lastError = String(localized: "Couldn't watch \(url.path): \(error.localizedDescription)")
+            lastError = String(localized: "Couldn't watch \(url.path): \(FailureText.message(for: error))")
         }
     }
 
@@ -164,7 +164,7 @@ final class WatchedFoldersStore {
             )
             lastError = nil
         } catch {
-            lastError = String(localized: "Couldn't refresh \(url.path): \(error.localizedDescription)")
+            lastError = String(localized: "Couldn't refresh \(url.path): \(FailureText.message(for: error))")
         }
     }
 

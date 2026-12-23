@@ -67,9 +67,11 @@ enum MoveToApplications {
             relaunch(installed)
             AppQuit.request()
         } catch {
+            ParolaLog.error(.appLifecycle, "Parola could not move itself to Applications", [.error: .error(error)])
             let alert = NSAlert()
             alert.messageText = String(localized: "Parola couldn't move itself to Applications")
-            alert.informativeText = error.localizedDescription + " " + String(localized: "Parola keeps running from where it is.")
+            alert.informativeText = [FailureText.known(error), String(localized: "Parola keeps running from where it is.")]
+                .compactMap { $0 }.joined(separator: " ")
             MainRunLoopTurn.perform { _ = alert.runModal() }
         }
     }
