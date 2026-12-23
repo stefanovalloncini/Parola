@@ -29,7 +29,11 @@ struct RootView: View {
             }
         }
         .onChange(of: hSize, initial: true) { _, _ in followWidth() }
-        .onChange(of: selectedEntry) { _, _ in followWidth() }
+        .onChange(of: selectedEntry) { _, _ in
+            followWidth()
+            forgetOpenedRun()
+        }
+        .onChange(of: model.coordinator.finishedRuns) { _, _ in forgetOpenedRun() }
         .cellularDownloadPrompt(
             model.downloadGate,
             isEnabled: !(showingSettings || showingRecording || showingTrash || showingLiveCaptions)
@@ -79,6 +83,8 @@ struct RootView: View {
             openPendingEntry()
         }
         .sensoryFeedback(.success, trigger: model.coordinator.savedTakes) { _, saved in saved > 0 }
+        .sensoryFeedback(.success, trigger: model.promptOutput?.id) { _, id in id != nil && model.promptOutput?.entryID != selectedEntry }
+        .sensoryFeedback(.success, trigger: finishedElsewhere.count) { before, now in now > before }
         .onChange(of: model.widgets.liveCaptionsOpen) { _, open in showingLiveCaptions = open }
         .onChange(of: showingLiveCaptions) { _, open in model.widgets.liveCaptionsOpen = open }
         .onChange(of: model.pendingOpenEntryID) { _, _ in openPendingEntry() }
@@ -126,12 +132,14 @@ struct RootView: View {
             DictationSessionBanner(dictation: model.dictation)
                 .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.takeEntry, value: model.dictation.isActive)
             #endif
-            StatusBanner(phase: model.coordinator.phase, name: model.coordinator.runName, dismiss: { model.coordinator.reset() })
+            banner
                 .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.takeEntry, value: model.coordinator.phase)
+                .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.takeEntry, value: finishedElsewhere)
             if let note = model.backgroundRuns.foregroundOnlyNote {
                 Text(note)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, DS.Layout.screenMargin)
                     .padding(.top, DS.Spacing.small)
             }
@@ -158,6 +166,46 @@ struct RootView: View {
             prompt: "Search transcripts"
         )
         .onChange(of: searchText) { _, newValue in model.search(newValue) }
+    }
+
+    @ViewBuilder
+    private var banner: some View {
+        let coordinator = model.coordinator
+        if coordinator.phase == .idle, coordinator.copyingName == nil, coordinator.waitingFiles == 0 {
+            finished
+        } else {
+            StatusBanner(
+                phase: coordinator.phase, progress: coordinator.progress, name: coordinator.runName,
+                copying: coordinator.copyingName, waiting: coordinator.waitingFiles,
+                stop: coordinator.takePhase.isBusy ? nil : { coordinator.cancelFileTranscription() },
+                dismiss: { coordinator.reset() }
+            )
+        }
+    }
+
+    private var finishedElsewhere: [TranscriptionCoordinator.FinishedRun] {
+        model.coordinator.finishedRuns.filter { run in run.id != selectedEntry && !model.deletedEntries.contains { $0.id == run.id } }
+    }
+
+    @ViewBuilder
+    private var finished: some View {
+        let runs = finishedElsewhere
+        if let run = runs.first {
+            ReadyBanner(
+                text: runs.count == 1 ? String(localized: "\(run.name) is ready") : String(localized: "\(runs.count) recordings are ready"),
+                open: runs.count == 1 ? { selectedEntry = run.id } : nil,
+                dismiss: { model.coordinator.forgetFinishedRuns(runs.map(\.id)) }
+            )
+        } else if let written = model.promptOutput, written.entryID != selectedEntry {
+            ReadyBanner(
+                text: String(localized: "“\(written.promptName)” is ready"),
+                open: { selectedEntry = written.entryID }, dismiss: { model.promptOutput = nil }
+            )
+        }
+    }
+
+    private func forgetOpenedRun() {
+        if let selectedEntry { model.coordinator.forgetFinishedRuns([selectedEntry]) }
     }
 
     private var stackView: some View {
@@ -246,6 +294,7 @@ struct RootView: View {
         .accessibilityLabel(Text("More"))
     }
 
+    /// Off while a recording left on its page is being saved: a tap would seem to start a new one.
     private func recordButton(side: CGFloat) -> some View {
         Button(action: startRecording) {
             Image(systemName: "mic.fill")

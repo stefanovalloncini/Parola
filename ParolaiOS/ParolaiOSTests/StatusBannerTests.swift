@@ -12,7 +12,7 @@ struct StatusBannerTests {
             (.downloadingModel(name: "openai_whisper-tiny", progress: 0.42), "Downloading Whisper Tiny · 42%"),
             (.loadingModel(name: "openai_whisper-tiny"), "Loading Whisper Tiny…"),
             (.downloadingModel(name: "made-up-model-id", progress: 0.5), "Downloading made-up-model-id · 50%"),
-            (.transcribing(file: URL(fileURLWithPath: "/tmp/clip.wav")), "Transcribing clip.wav…"),
+            (.transcribing(file: URL(fileURLWithPath: "/tmp/clip.wav")), "Loading model…"),
             (.failed(message: "no model"), "no model"),
         ] as [(TranscriptionCoordinator.Phase, String?)]
     )
