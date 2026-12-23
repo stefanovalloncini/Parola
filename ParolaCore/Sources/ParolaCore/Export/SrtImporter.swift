@@ -9,72 +9,11 @@ public enum SrtImporter {
     }
 
     public static func parse(_ raw: String) -> Transcript {
-        let lines = raw
-            .replacingOccurrences(of: "\u{FEFF}", with: "")
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n")
-            .components(separatedBy: "\n")
-        var segments: [TranscriptSegment] = []
-        var i = 0
-        var nextID = 0
-        while i < lines.count {
-            while i < lines.count, lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
-                i += 1
-            }
-            guard i < lines.count else { break }
-
-            if Int(lines[i].trimmingCharacters(in: .whitespaces)) != nil { i += 1 }
-            guard i < lines.count, let times = parseTimeLine(lines[i]) else {
-                i += 1
-                continue
-            }
-            i += 1
-
-            var textLines: [String] = []
-            while i < lines.count, !lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
-                textLines.append(SubtitleMarkup.stripInlineTags(lines[i]))
-                i += 1
-            }
-
-            let text = SubtitleMarkup.decodeEntities(
-                textLines
-                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .filter { !$0.isEmpty }
-                    .joined(separator: " ")
-            )
-            if !text.isEmpty {
-                segments.append(TranscriptSegment(
-                    id: nextID,
-                    start: times.start,
-                    end: times.end,
-                    text: text
-                ))
-                nextID += 1
-            }
+        var reader = SubtitleReader(raw)
+        while let first = reader.nextBlock() {
+            if Int(first.trimmingCharacters(in: .whitespaces)) != nil { reader.skipLine() }
+            reader.readCue()
         }
-
-        let ordered = segments.chronologicallyOrdered()
-        return Transcript(
-            segments: ordered,
-            language: "unknown",
-            modelName: "imported-srt",
-            durationSeconds: ordered.map(\.end).max()
-        )
-    }
-
-    static func parseTimeLine(_ line: String) -> (start: Double, end: Double)? {
-        let parts = line.components(separatedBy: "-->")
-        guard parts.count == 2 else { return nil }
-        let startSide = parts[0].trimmingCharacters(in: .whitespaces)
-        let endSide = parts[1].trimmingCharacters(in: .whitespaces)
-            .split(whereSeparator: { $0 == " " || $0 == "\t" }).first.map(String.init) ?? parts[1]
-        guard let start = parseTimestamp(startSide), let end = parseTimestamp(endSide) else {
-            return nil
-        }
-        return (start, end)
-    }
-
-    static func parseTimestamp(_ s: String) -> Double? {
-        Format.parseClockTimestamp(s)
+        return reader.transcript(modelName: "imported-srt")
     }
 }
