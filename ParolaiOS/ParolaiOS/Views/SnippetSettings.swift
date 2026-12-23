@@ -120,6 +120,7 @@ private struct SnippetEditor: View {
     @Binding var snippet: Snippet
     let onDelete: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var selection: TextSelection?
 
     var body: some View {
         Form {
@@ -127,8 +128,9 @@ private struct SnippetEditor: View {
                 TextField("trigger", text: $snippet.trigger)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                TextField("text", text: $snippet.replacement, axis: .vertical)
+                TextField("text", text: $snippet.replacement, selection: $selection, axis: .vertical)
                     .lineLimit(1...8)
+                insertMenu
             } footer: {
                 Text("The text can hold {{DATE}}, {{TIME}} and {{ISODATE}}.")
             }
@@ -142,5 +144,30 @@ private struct SnippetEditor: View {
         .tint(DS.Color.accentFill)
         .navigationTitle("Snippet")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var insertMenu: some View {
+        Menu {
+            ForEach(SnippetVariable.allCases.filter(\.isFilledOnIPhone), id: \.self) { variable in
+                Button(variable.title) { insert(variable.token) }
+            }
+        } label: {
+            Label("Insert", systemImage: "text.insert")
+                .foregroundStyle(DS.Color.accentInk)
+        }
+        .accessibilityHint(Text("Insert text that is filled in as you dictate, such as the date"))
+    }
+
+    /// At the cursor, or at the end when the text was never edited.
+    private func insert(_ token: String) {
+        var text = snippet.replacement
+        guard case .selection(let range)? = selection?.indices, range.upperBound <= text.endIndex else {
+            snippet.replacement += token
+            return
+        }
+        let start = text.distance(from: text.startIndex, to: range.lowerBound)
+        text.replaceSubrange(range, with: token)
+        snippet.replacement = text
+        selection = TextSelection(insertionPoint: text.index(text.startIndex, offsetBy: start + token.count))
     }
 }
