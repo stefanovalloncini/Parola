@@ -52,6 +52,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSMicrophoneUsageDescription: Parola records audio from the microphone to transcribe it on-device.
+        NSSpeechRecognitionUsageDescription: Parola uses Apple Speech to transcribe audio on this device when you pick the Apple Speech model.
         CFBundleDocumentTypes:
           - CFBundleTypeName: Audio
             CFBundleTypeRole: Viewer
