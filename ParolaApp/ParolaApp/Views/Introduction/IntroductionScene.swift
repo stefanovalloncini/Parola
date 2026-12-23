@@ -37,7 +37,7 @@ struct IntroductionScene<Controls: View>: View {
         .frame(width: film.size.width)
         .offset(y: film.markCentre.y + IntroductionFilm.markSide * 0.36 + DS.Spacing.large + film.title.lift)
         .opacity(film.title.opacity)
-        .accessibilityHidden(film.begun != nil)
+        .accessibilityHidden(true, isEnabled: film.begun != nil)
     }
 
     /// The whole sentence is laid out from the start and only its ink changes, so no word moves once it is there.

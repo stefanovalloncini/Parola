@@ -32,6 +32,7 @@ struct EmptyStateView<Actions: View>: View {
                 } icon: {
                     Image(systemName: systemImage)
                         .foregroundStyle(DS.Color.secondaryText)
+                        .accessibilityHidden(true)
                 }
             } description: {
                 if let message {

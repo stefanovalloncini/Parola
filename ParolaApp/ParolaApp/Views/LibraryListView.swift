@@ -296,7 +296,8 @@ struct LibraryListView: View {
                     .equatable()
                     .opacity(browseCovered ? 0 : 1)
                     .allowsHitTesting(!browseCovered)
-                    .accessibilityHidden(browseCovered)
+                    // Never `accessibilityHidden(false)`: on a container it brings back every picture hidden inside it.
+                    .accessibilityHidden(true, isEnabled: browseCovered)
             }
             if showsHistory {
                 DictationHistoryPage()

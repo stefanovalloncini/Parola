@@ -152,7 +152,7 @@ struct AskLibraryWindow: View {
         .frame(maxWidth: 440)
         .opacity(ask.draftIsTyped ? 0 : 1)
         .disabled(ask.draftIsTyped)
-        .accessibilityHidden(ask.draftIsTyped)
+        .accessibilityHidden(true, isEnabled: ask.draftIsTyped)
         .rowStateAnimation(ask.draftIsTyped)
     }
 
