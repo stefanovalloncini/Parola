@@ -107,4 +107,14 @@ struct ChatSheetComposerTests {
         #expect(saved.chapters?.map(\.title) == ["Digest start"])
         #expect(try await library.load(entry.id).document.transcript.chapters?.map(\.title) == ["Digest start"])
     }
+
+    @Test("a question that failed comes back to its transcript, but not over one being typed")
+    func failedQuestionComesBack() {
+        let drafts = ChatDrafts()
+        drafts.giveBack("Who spoke first?", for: "a")
+        #expect(drafts["a"] == "Who spoke first?" && drafts["b"].isEmpty)
+        drafts["a"] = "And last?"
+        drafts.giveBack("Who spoke first?", for: "a")
+        #expect(drafts["a"] == "And last?")
+    }
 }
