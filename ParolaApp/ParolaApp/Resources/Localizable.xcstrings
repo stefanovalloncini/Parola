@@ -5110,7 +5110,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les fichiers audio sont supprimés de votre bibliothèque, avec leurs vidéos s'ils en ont, et ne peuvent pas être récupérés. Les transcriptions restent, mais ne pourront plus être lues ni transcrites à nouveau."
+            "value": "Les fichiers audio sont supprimés de votre bibliothèque, avec leurs vidéos s'ils en ont, et ne peuvent pas être récupérés. Les transcriptions restent, mais les enregistrements ne pourront plus être écoutés ni transcrits à nouveau."
           }
         },
         "it": {
@@ -5933,7 +5933,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le fichier audio est supprimé de votre bibliothèque, avec sa vidéo s'il en a une, et ne peut pas être récupéré. La transcription reste, mais ne pourra plus être lue ni transcrite à nouveau."
+            "value": "Le fichier audio est supprimé de votre bibliothèque, avec sa vidéo s'il en a une, et ne peut pas être récupéré. La transcription reste, mais l'enregistrement ne pourra plus être écouté ni transcrit à nouveau."
           }
         },
         "it": {
