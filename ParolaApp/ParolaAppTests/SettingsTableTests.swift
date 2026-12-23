@@ -28,7 +28,7 @@ struct SettingsTableTests {
         "useStreaming", "karaokeHighlight", "seekOnDoubleClick", "generateCardMetadata", "showAITitles", "showAISummaries",
         "customTitlePrompt", "customSummaryPrompt", "openEntriesInNewWindow", "playSoundWhenFinished",
         "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy", "severalFilesPolicy", "showTips",
-        "removesTranscribedAudio",
+        "removesTranscribedAudio", "audioRetentionDays",
         "showTitlesInWidgets",
         "appTheme", "monospacedTimestamps", "serifTranscript", "showTranscriptTimestamps", "showTimestampMilliseconds",
         "videoCaptionSize", "videoCaptionSpeakerNames", "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON",
@@ -79,7 +79,7 @@ struct SettingsTableTests {
         "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
         "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "scratchpadKeepOnTop", "inputDeviceUID", "inputDeviceOrder",
-        "removesTranscribedAudio",
+        "removesTranscribedAudio", "audioRetentionDays",
     ]
 
     private static let keptOutsideTheTable = [
@@ -94,7 +94,7 @@ struct SettingsTableTests {
             "useStreaming", "karaokeHighlight", "seekOnDoubleClick", "generateCardMetadata", "showAITitles", "showAISummaries",
             "customTitlePrompt", "customSummaryPrompt", "openEntriesInNewWindow", "playSoundWhenFinished",
             "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy", "severalFilesPolicy", "showTips",
-            "removesTranscribedAudio",
+            "removesTranscribedAudio", "audioRetentionDays",
             "showTitlesInWidgets",
         ],
         .customization: [
@@ -227,7 +227,7 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 200)
+        #expect(Self.tableKeys.count == 201)
         #expect(expected.count == 188)
 
         let defaults = temporaryDefaults()
@@ -258,6 +258,7 @@ struct SettingsTableTests {
             "duplicateImportPolicy": .string("alwaysAsk"),
             "severalFilesPolicy": .string("addToQueue"),
             "removesTranscribedAudio": .bool(false),
+            "audioRetentionDays": .int(0),
             "appTheme": .string("system"),
             "monospacedTimestamps": .bool(true),
             "serifTranscript": .bool(false),

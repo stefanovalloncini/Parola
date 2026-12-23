@@ -27,8 +27,10 @@ struct AudioRemovalControllerTests {
         var micTracksArriving: [LibraryEntry.ID: Int] = [:]
 
         func libraryEntry(id: LibraryEntry.ID) -> LibraryEntry? { entries[id] }
+        func landLibraryEntry(_ entry: LibraryEntry) { entries[entry.id] = entry }
         func entryAudioIsBusy(_ id: LibraryEntry.ID, holdingSwap: Bool) -> Bool { false }
         func entryAudioIsPlaying(_ id: LibraryEntry.ID) -> Bool { playing.contains(id) }
+        func entryIsOpen(_ id: LibraryEntry.ID) -> Bool { selectedEntryID == id }
         func removeAudio(of id: LibraryEntry.ID, flushing: Bool) async -> String? {
             removed.append(id)
             return nil
