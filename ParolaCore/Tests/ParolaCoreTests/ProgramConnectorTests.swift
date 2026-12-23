@@ -38,6 +38,24 @@ struct ProgramConnectorTests {
             copies(program).compactMap { try? String(contentsOf: $0, encoding: .utf8) }
         }
 
+        func connectFailure(_ program: MCPProgram, replacing shown: MCPServerEntry? = nil) async -> ProgramConnectionFailure? {
+            do {
+                try await connector.connect(program, replacing: shown)
+                return nil
+            } catch {
+                return error as? ProgramConnectionFailure
+            }
+        }
+
+        func disconnectFailure(_ program: MCPProgram) async -> ProgramConnectionFailure? {
+            do {
+                try await connector.disconnect(program)
+                return nil
+            } catch {
+                return error as? ProgramConnectionFailure
+            }
+        }
+
         /// A stand-in for a program's command: it notes each call in `calls` before it does `body`.
         func install(_ command: String, _ body: String) throws {
             let folder = url.appending(path: ".local/bin", directoryHint: .isDirectory)
@@ -50,15 +68,6 @@ struct ProgramConnectorTests {
         func calls() -> [String] {
             let text = (try? String(contentsOf: url.appending(path: "calls"), encoding: .utf8)) ?? ""
             return text.split(separator: "\n").map(String.init)
-        }
-    }
-
-    private func failure(of operation: () async throws -> Void) async -> ProgramConnectionFailure? {
-        do {
-            try await operation()
-            return nil
-        } catch {
-            return error as? ProgramConnectionFailure
         }
     }
 
@@ -163,8 +172,8 @@ struct ProgramConnectorTests {
     func leavesABrokenFile(_ broken: String) async throws {
         let home = try Home()
         try home.write(broken)
-        #expect(await failure { try await home.connector.connect(.cursor) } == .unreadable)
-        #expect(await failure { try await home.connector.disconnect(.cursor) } == .unreadable)
+        #expect(await home.connectFailure(.cursor) == .unreadable)
+        #expect(await home.disconnectFailure(.cursor) == .unreadable)
         #expect(home.text() == broken)
         #expect(home.copies().isEmpty)
     }
@@ -175,7 +184,7 @@ struct ProgramConnectorTests {
         let target = home.url.appending(path: "dotfiles.json")
         try Data("{}".utf8).write(to: target)
         try FileManager.default.createSymbolicLink(at: home.file(.cursor), withDestinationURL: target)
-        #expect(await failure { try await home.connector.connect(.cursor) } == .link)
+        #expect(await home.connectFailure(.cursor) == .link)
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: home.file(.cursor).path) == target.path)
         #expect(try String(contentsOf: target, encoding: .utf8) == "{}")
     }
@@ -194,9 +203,9 @@ struct ProgramConnectorTests {
             Issue.record("the entry was taken for Parola's own")
             return
         }
-        #expect(await failure { try await home.connector.connect(.cursor) } == .changed)
-        #expect(await failure { try await home.connector.connect(.cursor, replacing: MCPServerEntry(command: "another")) } == .changed)
-        #expect(await failure { try await home.connector.disconnect(.cursor) } == .changed)
+        #expect(await home.connectFailure(.cursor) == .changed)
+        #expect(await home.connectFailure(.cursor, replacing: MCPServerEntry(command: "another")) == .changed)
+        #expect(await home.disconnectFailure(.cursor) == .changed)
         #expect(home.text() == before)
 
         try await home.connector.connect(.cursor, replacing: shown)
@@ -218,9 +227,10 @@ struct ProgramConnectorTests {
             written.append(text)
             #expect(home.copiedTexts().first == text)
         }
-        #expect(home.copiedTexts() == written.suffix(3).reversed())
+        #expect(home.copiedTexts() == Array(written.suffix(3).reversed()))
         for file in home.copies() + [home.file(.cursor)] {
-            #expect(try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int == 0o640)
+            let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
+            #expect(mode == 0o640)
         }
         #expect(try String(contentsOf: mine, encoding: .utf8) == "mine")
         let names = try FileManager.default.contentsOfDirectory(atPath: home.file(.cursor).deletingLastPathComponent().path)
@@ -275,22 +285,23 @@ struct ProgramConnectorTests {
         let home = try Home()
         try home.install("claude", Self.claude)
         try home.write(#"{"mcpServers":{"parola":{"command":"node"}}}"#, for: .claudeCode)
-        #expect(await failure { try await home.connector.connect(.claudeCode) } == .changed)
-        #expect(await failure { try await home.connector.disconnect(.claudeCode) } == .changed)
+        #expect(await home.connectFailure(.claudeCode) == .changed)
+        #expect(await home.disconnectFailure(.claudeCode) == .changed)
         #expect(home.calls().isEmpty)
         try await home.connector.connect(.claudeCode, replacing: MCPServerEntry(command: "node"))
         #expect(try await home.connector.connection(to: .claudeCode) == .connected)
-        #expect(home.calls().map { $0.prefix(10) } == ["mcp remove", "mcp add --"])
+        let verbs = home.calls().map { String($0.prefix(10)) }
+        #expect(verbs == ["mcp remove", "mcp add --"])
     }
 
     @Test("a command that says it worked and changed nothing is a failure, and so is one that never answers")
     func commandsThatFail() async throws {
         let silent = try Home()
         try silent.install("claude", "exit 0")
-        #expect(await failure { try await silent.connector.connect(.claudeCode) } == .refused)
+        #expect(await silent.connectFailure(.claudeCode) == .refused)
         let stuck = try Home(budget: .seconds(1))
         try stuck.install("claude", "exec sleep 30")
-        #expect(await failure { try await stuck.connector.connect(.claudeCode) } == .timedOut)
+        #expect(await stuck.connectFailure(.claudeCode) == .timedOut)
     }
 
     private static let codex = #"""
@@ -312,7 +323,8 @@ struct ProgramConnectorTests {
         #expect(home.copiedTexts(.codex) == ["# mine\nmodel = \"x\"\n"])
         try await home.connector.disconnect(.codex)
         #expect(try await home.connector.connection(to: .codex) == .notConnected)
-        #expect(home.calls().filter { !$0.hasPrefix("mcp get") } == ["mcp add parola -- \(Self.server)", "mcp remove parola"])
+        let changes = home.calls().filter { !$0.hasPrefix("mcp get") }
+        #expect(changes == ["mcp add parola -- \(Self.server)", "mcp remove parola"])
     }
 
     @Test("Codex, whose add writes over an entry, is never asked to add while a foreign one or a broken file is there")
@@ -323,9 +335,9 @@ struct ProgramConnectorTests {
         try Data(foreign.utf8).write(to: home.url.appending(path: "entry"))
         let shown = MCPServerEntry(command: "node", arguments: ["s.js"], hasExtras: true)
         #expect(try await home.connector.connection(to: .codex) == .other(shown))
-        #expect(await failure { try await home.connector.connect(.codex) } == .changed)
+        #expect(await home.connectFailure(.codex) == .changed)
         try home.install("codex", "echo 'Error: config.toml:3: expected a value' >&2; exit 1")
-        #expect(await failure { try await home.connector.connect(.codex) } == .unreadable)
+        #expect(await home.connectFailure(.codex) == .unreadable)
         #expect(home.calls().allSatisfy { $0.hasPrefix("mcp get") })
     }
 }
