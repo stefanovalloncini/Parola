@@ -397,7 +397,7 @@ struct DictationHistoryPage: View {
                 delete: { model.deleteDictations(selection.contains(record.id) ? Set(visibleOrder(of: selection)) : [record.id]) }
             )
         )
-        .listRowInsets(EdgeInsets(top: 0, leading: DS.Spacing.small, bottom: 0, trailing: DS.Spacing.small))
+        .listRowInsets(EdgeInsets())
         .listRowSeparator(.hidden)
     }
 
