@@ -342,6 +342,33 @@ struct MicSwitchTests {
         #expect((written.dropFirst(frames(4.0) + 400).map(abs).max() ?? 0) > 0.2, "the audio after it comes at the take's fourth second")
     }
 
+    @Test("pauses that fall between two buffers leave the file as long as the take, however many there are", .timeLimit(.minutes(1)),
+          arguments: [(90, 10), (10, 90)])
+    func pausesKeepTheTimeline(paused: Int, resumed: Int) async throws {
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        hardware.useManualTime()
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = watchedMic(file: file, on: hardware, clock: TestClock())
+        try await mic.start()
+        let input = try #require(hardware.latest)
+        await deliverWrittenSecond(from: input, on: hardware, to: mic)
+        for _ in 0..<5 {
+            // `paused` ms past one buffer's end to `resumed` ms past another's, ten seconds on.
+            hardware.advance(.milliseconds(paused))
+            await mic.setPaused(true)
+            hardware.advance(.milliseconds(10_000 - paused + resumed))
+            await mic.setPaused(false)
+            hardware.advance(.milliseconds(-resumed))
+            await deliverWrittenSecond(from: input, on: hardware, to: mic)
+        }
+        _ = try await mic.prepare()
+
+        let take = 6.0 + 5 * Double(paused - resumed) / 1_000
+        let written = Int(try AVAudioFile(forReading: file).length)
+        #expect(abs(written - frames(take)) <= 160, "\(take) s of take: \(written) frames")
+    }
+
     @Test("a capture that ended during a pause and is brought back later fills from the resume", .timeLimit(.minutes(1)))
     func endedDuringAPauseFillsFromTheResume() async throws {
         let clock = TestClock()
@@ -376,9 +403,9 @@ struct MicSwitchTests {
         _ = try await mic.prepare()
 
         let written = try samples(in: file)
-        #expect(abs(written.count - frames(22)) <= 4_000, "1 s, the 20 s from the resume to the switch, then 1 s: \(written.count) frames")
-        #expect((written.dropFirst(frames(1.0) + 400).prefix(frames(20) - 2_400).map(abs).max() ?? 1) == 0)
-        #expect((written.dropFirst(frames(21) + 400).map(abs).max() ?? 0) > 0.2, "the new input's audio comes at the take's 21st second")
+        #expect(abs(written.count - frames(22.5)) <= 4_000, "1 s, the half before the pause, the 20 s from the resume to the switch, then 1 s: \(written.count) frames")
+        #expect((written.dropFirst(frames(1.0) + 400).prefix(frames(20.5) - 2_400).map(abs).max() ?? 1) == 0)
+        #expect((written.dropFirst(frames(21.5) + 400).map(abs).max() ?? 0) > 0.2, "the new input's audio comes where the take's clock is")
     }
 
     @Test("a switch asked for while the capture restarts by itself waits for that restart, then moves", .timeLimit(.minutes(1)))

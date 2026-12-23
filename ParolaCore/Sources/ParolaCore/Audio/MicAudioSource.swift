@@ -63,8 +63,6 @@ public actor MicAudioSource: LiveAudioSource {
     private var lastWrittenEnd: ContinuousClock.Instant?
     /// The engine the last written buffer came from; the first buffer of another one is where a restart's gap is filled.
     private var writtenEngine: Int?
-    /// The engine the capture owns, so a pause can tell whether anything it heard has been written yet.
-    private var ownedEngine: Int?
     private var engineCount = 0
     /// Each engine's converter, by engine, so a buffer still queued from an engine that gave way converts as its own.
     private var converters: [Int: AVAudioConverter] = [:]
@@ -73,8 +71,10 @@ public actor MicAudioSource: LiveAudioSource {
     private var lastCapturedEnd: ContinuousClock.Instant?
     /// A switch fills its gap however long it was, as one that brought an ended capture back can be minutes.
     private var fillsLongGap = false
-    /// Take time a gap still open at a pause had already lasted, which the pause would otherwise cut out of it.
+    /// Take time between the last written buffer and a pause, which the pause would otherwise cut out of the take.
     private var carriedGap: Duration?
+    /// The next buffer is the first since a resume. A tap's buffers don't end where a pause does, so it is lined up with the take's clock.
+    private var linesUpNextBuffer = false
 
     private struct Session {
         var outputURL: URL?
@@ -132,10 +132,12 @@ public actor MicAudioSource: LiveAudioSource {
 
     public func setPaused(_ paused: Bool) async {
         self.paused = paused
+        // What the converter still holds was said before the pause, and the resume resets it.
+        if paused, let session, let writtenEngine { flushConverter(of: writtenEngine, into: session) }
         session?.writer.setPaused(paused)
         guard !paused else {
-            // A pause is a cut in the take, not a gap to fill; what a restart, a switch or an end had missed before it stays.
-            if gapIsOpen, let last = lastWrittenEnd { carriedGap = (carriedGap ?? .zero) + last.duration(to: hardware.now()) }
+            // A pause is a cut in the take, not a gap to fill; what the take ran past the last written buffer before it stays.
+            if let last = lastWrittenEnd { carriedGap = (carriedGap ?? .zero) + last.duration(to: hardware.now()) }
             lastWrittenEnd = nil
             quietTicks = 0
             waitingTicks = 0
@@ -144,6 +146,7 @@ public actor MicAudioSource: LiveAudioSource {
         if let carried = carriedGap {
             carriedGap = nil
             lastWrittenEnd = hardware.now() - carried
+            linesUpNextBuffer = true
         } else if writtenEngine != nil, ended || restarting {
             // An input that ended, or is still being brought up, misses the take from the resume on.
             lastWrittenEnd = hardware.now()
@@ -155,12 +158,6 @@ public actor MicAudioSource: LiveAudioSource {
             restartWhenResumed = false
             await recover(.inputChanged)
         }
-    }
-
-    /// Take time has passed since the last written buffer that no fill has covered yet: the capture restarts, switches, has ended,
-    /// or owns an engine nothing has been written from.
-    private var gapIsOpen: Bool {
-        lastWrittenEnd != nil && (ended || restarting || engine == nil || ownedEngine != writtenEngine)
     }
 
     public func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async {
@@ -227,6 +224,7 @@ public actor MicAudioSource: LiveAudioSource {
         lastCapturedEnd = nil
         fillsLongGap = false
         carriedGap = nil
+        linesUpNextBuffer = false
         let (stream, cont) = AsyncStream<BufferBox>.makeStream(
             bufferingPolicy: .bufferingNewest(Self.maxBufferedTapChunks)
         )
@@ -409,7 +407,6 @@ public actor MicAudioSource: LiveAudioSource {
         gate = opened.gate
         opened.gate.open()
         converters[opened.engineID] = opened.converter
-        ownedEngine = opened.engineID
         inputName = opened.name
         observe(opened.engine)
         awaitingFirstBuffer = true
@@ -799,13 +796,23 @@ public actor MicAudioSource: LiveAudioSource {
               box.buffer.format == converter.inputFormat, !current.writer.isPaused else { return }
         // Arrival time, not device host time, marks where a buffer ends: host times aren't trusted across inputs.
         let length = Duration.seconds(Double(box.buffer.frameLength) / box.buffer.format.sampleRate)
+        var early: AVAudioFrameCount = 0
         if box.engine != writtenEngine {
             if let previous = writtenEngine { flushConverter(of: previous, into: current) }
             converters = converters.filter { $0.key >= box.engine }
             if let last = lastWrittenEnd { writeSilence(lasting: last.duration(to: box.arrivedAt) - length, into: current) }
             fillsLongGap = false
             writtenEngine = box.engine
+        } else if linesUpNextBuffer, let last = lastWrittenEnd {
+            let missed = last.duration(to: box.arrivedAt) - length
+            guard missed > .zero - length else { return }
+            if missed > .zero {
+                current.writer.writeSilence(missed, format: current.outputFormat)
+            } else {
+                early = AVAudioFrameCount((.zero - missed).wallSeconds * current.outputFormat.sampleRate)
+            }
         }
+        linesUpNextBuffer = false
         lastWrittenEnd = box.arrivedAt
         lastCapturedEnd = box.capturedAt.map { $0 + length } ?? box.arrivedAt
         guard let outBuffer = StreamChunkConverter.convert(
@@ -822,7 +829,15 @@ public actor MicAudioSource: LiveAudioSource {
                 captureMute.silence(samples, endingAt: box.arrivedAt)
             }
         }
+        if early > 0 { Self.dropFirst(early, of: outBuffer) }
         current.writer.write(outBuffer)
+    }
+
+    private static func dropFirst(_ frames: AVAudioFrameCount, of buffer: AVAudioPCMBuffer) {
+        guard let channel = buffer.floatChannelData?[0] else { return }
+        let dropped = min(frames, buffer.frameLength), kept = buffer.frameLength - dropped
+        memmove(channel, channel + Int(dropped), Int(kept) * MemoryLayout<Float>.size)
+        buffer.frameLength = kept
     }
 
     /// A converter holds back the end of what it was given until more comes; an engine that gave way sends no more, so that end
@@ -909,6 +924,7 @@ public actor MicAudioSource: LiveAudioSource {
         endHandler = nil
         current.bufferContinuation.finish()
         await current.consumerTask.value
+        if let writtenEngine { flushConverter(of: writtenEngine, into: current) }
         current.writer.close()
         session = nil
         converters = [:]
