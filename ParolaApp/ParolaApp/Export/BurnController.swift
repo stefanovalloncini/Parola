@@ -129,6 +129,15 @@ final class BurnController {
         burnTask?.cancel(); burnTask = nil
     }
 
+    static let quitLimit: Duration = .seconds(2)
+
+    /// Ends the burn and waits until its half-written video is gone, so a quit leaves no file that looks finished.
+    func endForQuit(clock: any Clock<Duration>) async {
+        guard burnIsRunning, let task = burnTask else { return }
+        abandonBurn()
+        _ = await AsyncTimeout.run(Self.quitLimit, clock: clock) { await task.value }
+    }
+
     func dismissBurnJob() {
         guard !burnIsRunning else { return }
         burnJob = nil
