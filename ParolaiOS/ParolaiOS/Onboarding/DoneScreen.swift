@@ -16,8 +16,10 @@ struct DoneScreen: View {
             VStack(spacing: 12) {
                 FirstNoteCard(action: onTryIt)
                 if let state = firstRun.card(for: model.settings.modelName) {
+                    let variant = ModelCatalog.variant(id: model.settings.modelName)
                     DownloadCard(
-                        name: ModelCatalog.variant(id: model.settings.modelName)?.displayName ?? model.settings.modelName,
+                        name: variant?.displayName ?? model.settings.modelName,
+                        bytes: variant?.sizeBytes ?? 0,
                         state: state,
                         retry: retry
                     )
@@ -80,6 +82,7 @@ private struct FirstNoteCard: View {
 
 private struct DownloadCard: View {
     let name: String
+    let bytes: Int64
     let state: DownloadCardState
     let retry: () -> Void
 
@@ -141,7 +144,7 @@ private struct DownloadCard: View {
             .tint(DS.Color.accentInk)
             .padding(.top, 6)
         case .later:
-            Text("onboarding.done.download.later")
+            (bytes > 0 ? Text("onboarding.done.download.later.size \(AppFormat.byteSize(bytes))") : Text("onboarding.done.download.later"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
