@@ -109,7 +109,7 @@ struct SettingsPaneNotesTests {
         model.settings.userPrivacyMode = true
         let warning = try #require(model.cloudTranscriptionFallbackNotice)
         let found = elements(TranscriptionDefaultsPane(), model: model)
-        expectUnder(warning, row: "App and system audio recordings", in: found)
+        expectUnder(warning, row: "Makes the word highlight", in: found)
         expectUnder("The Library page shows these same settings", row: warning, in: found)
     }
 

@@ -9,22 +9,18 @@ struct TranscriptionDefaultsPane: View {
         return SettingsForm {
             Section {
                 SettingRow("Default model",
-                           description: "Applies to every new transcription. Dictation follows it too, unless you pick a model for dictation. The model picker on the Library page edits this same setting.") {
+                           description: "For every new file, recording and link.") {
                     ModelPickerView(leaf: "TranscriptionDefaults.Picker.Model")
                 }
+                .help("Dictation follows it too, unless you pick a model for dictation.")
                 SettingRow("Default language",
-                           description: "Auto detects the language from the audio with Whisper models. Pick one when the audio language is known.") {
+                           description: "With Whisper, “Auto-detect” recognizes it from the audio. Pick the language when you know it.") {
                     DefaultLanguagePicker(leaf: "TranscriptionDefaults.Picker.Language")
                         .disabled(model.selectedModelCapabilities.supportedLanguages.isEnglishOnly)
                 }
-                SettingRow("Word timestamps",
-                           description: "Records when each word starts and ends, so the word highlight and a click on a word land exactly. Transcribing takes longer.") {
-                    Toggle("", isOn: $settings.wordTimestamps).labelsHidden()
-                        .axLeaf("TranscriptionDefaults.Toggle.WordTimestamps")
-                }
                 SettingRowGroup {
                     SettingRow("Detect speakers",
-                               description: "Splits the transcript by speaker, so each one can be named. Slower, and loads a second model the first time.") {
+                               description: "Splits the transcript by who is speaking, so you can name each one. Transcribing takes longer.") {
                         Toggle("", isOn: $settings.diarize).labelsHidden()
                             .axLeaf("TranscriptionDefaults.Toggle.Diarize")
                     }
@@ -35,6 +31,11 @@ struct TranscriptionDefaultsPane: View {
                                 .axLeaf("TranscriptionDefaults.Toggle.Diarize.\(kind.rawValue)")
                         }
                     }
+                }
+                SettingRow("Word timestamps",
+                           description: "Makes the word highlight and a click on a word exact. Transcribing takes longer.") {
+                    Toggle("", isOn: $settings.wordTimestamps).labelsHidden()
+                        .axLeaf("TranscriptionDefaults.Toggle.WordTimestamps")
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: DS.Spacing.hair) {
@@ -64,29 +65,43 @@ struct TranscriptionDefaultsPane: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
 
+            SettingsSection("Custom vocabulary") {
+                VStack(alignment: .leading, spacing: 8) {
+                    TextField("Custom vocabulary", text: $settings.initialPrompt,
+                              prompt: Text("Names or jargon, comma-separated"), axis: .vertical)
+                        .labelsHidden()
+                        .lineLimit(2...6)
+                        .textFieldStyle(.roundedBorder)
+                        .axLeaf("TranscriptionDefaults.TextField.InitialPrompt")
+                    Text("Names and terms Whisper should get right. With other models, add them to Words.")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                }
+            }
+
             SettingsSection("Cleanup") {
                 SettingRow("Remove hesitations",
-                           description: "Drops “um” and “uh” (“eh” and “ehm” in Italian) from new transcripts, with their word timings. Words such as “like” and “so” stay.") {
+                           description: "Leaves out “um” and “uh”. Words such as “like” and “so” stay.") {
                     Toggle("", isOn: $settings.removeHesitations).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.RemoveHesitations")
                 }
                 SettingRow("Join sentences",
-                           description: "Joins the pieces a Whisper model cuts mid-sentence back into whole sentences. Other engines write whole sentences already.") {
+                           description: "Whisper sometimes breaks a line in the middle of a sentence. This puts the pieces together.") {
                     Toggle("", isOn: $settings.joinsSentences).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.JoinSentences")
                 }
                 SettingRow("Remove repeated lines",
-                           description: "Drops lines the model repeats in a loop or makes up over silence, such as a subtitle credit.") {
+                           description: "Leaves out lines the model writes over and over, or makes up over silence.") {
                     Toggle("", isOn: $settings.removesRepeatedLines).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.RemoveRepeatedLines")
                 }
                 SettingRow("Remove leading dashes",
-                           description: "Takes the dash off lines that start with “- ”, which a model writes where the speaker changes. A dash you type in a segment stays.") {
+                           description: "The dash a model writes where the speaker changes. One you type yourself stays.") {
                     Toggle("", isOn: $settings.removesLeadingDashes).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.RemoveLeadingDashes")
                 }
                 SettingRow("Maximum segment length",
-                           description: "Splits a longer segment at a sentence end or a pause, so the transcript and its subtitles get shorter lines.") {
+                           description: "Splits longer ones at the end of a sentence or a pause, for shorter lines and subtitles.") {
                     Picker("", selection: $settings.maximumSegmentLength) {
                         ForEach(UserSettings.segmentLengthChoices, id: \.self) { length in
                             if length == 0 {
@@ -105,20 +120,6 @@ struct TranscriptionDefaultsPane: View {
 
             SettingHelper(text: "These apply to new transcripts. Transcribe Again applies them to one you already have.")
 
-            SettingsSection("Custom vocabulary") {
-                VStack(alignment: .leading, spacing: 8) {
-                    TextField("Custom vocabulary", text: $settings.initialPrompt,
-                              prompt: Text("Names or jargon, comma-separated"), axis: .vertical)
-                        .labelsHidden()
-                        .lineLimit(2...6)
-                        .textFieldStyle(.roundedBorder)
-                        .axLeaf("TranscriptionDefaults.TextField.InitialPrompt")
-                    Text("A short list of names or jargon helps Whisper get unusual words right. Other engines ignore it.")
-                        .font(DS.Font.secondary)
-                        .foregroundStyle(DS.Color.secondaryText)
-                }
-            }
-
             SettingsSection("Playback") {
                 SettingRow("Pause when app is hidden",
                            description: "Pauses the player when you switch to another app.") {
@@ -127,41 +128,41 @@ struct TranscriptionDefaultsPane: View {
                 }
             }
 
-            Section {
-                SettingRow("Cut long recordings at pauses",
-                           description: "Whisper transcribes the stretches between pauses side by side, which is faster. Off, it reads the recording in 30-second windows, one after another. Live text ignores it.") {
-                    Toggle("", isOn: $settings.whisperChunksAtPauses).labelsHidden()
-                        .axLeaf("TranscriptionDefaults.Toggle.ChunksAtPauses")
-                }
-                SettingRow("Temperature",
-                           description: "At 0, the standard, Whisper always writes the likeliest words; higher values let it pick less likely ones. A passage that comes out repetitive or unsure is decoded again, 0.2 higher each time, up to 1.") {
-                    Picker("", selection: $settings.whisperTemperature) {
-                        ForEach(Self.temperatures, id: \.self) { value in
-                            Text(verbatim: value.formatted(.number.precision(.fractionLength(0...1)))).tag(value)
-                        }
+            SettingsSection {
+                SettingsFold("Advanced, for Whisper models", leaf: "TranscriptionDefaults.Fold.Advanced") {
+                    SettingRow("Cut long recordings at pauses",
+                               description: "Transcribes the stretches between pauses side by side, which is faster.") {
+                        Toggle("", isOn: $settings.whisperChunksAtPauses).labelsHidden()
+                            .axLeaf("TranscriptionDefaults.Toggle.ChunksAtPauses")
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
-                    .axLeaf("TranscriptionDefaults.Picker.Temperature")
-                }
-                SettingRow("Words to choose from",
-                           description: "Above temperature 0, Whisper picks each word from this many of the likeliest. Retries run above 0, so this counts for them even when Temperature is 0. The standard is 5.") {
-                    Picker("", selection: $settings.whisperSamplingCandidates) {
-                        ForEach(Self.samplingCandidates, id: \.self) { count in
-                            Text(verbatim: count.formatted()).tag(count)
+                    .help("Off, Whisper reads the recording in 30-second windows, one after another. Live text ignores it.")
+                    SettingRow("Temperature",
+                               description: "At 0, the standard, Whisper writes the likeliest words. Higher values let it guess more freely.") {
+                        Picker("", selection: $settings.whisperTemperature) {
+                            ForEach(Self.temperatures, id: \.self) { value in
+                                Text(verbatim: value.formatted(.number.precision(.fractionLength(0...1)))).tag(value)
+                            }
                         }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                        .axLeaf("TranscriptionDefaults.Picker.Temperature")
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
-                    .axLeaf("TranscriptionDefaults.Picker.SamplingCandidates")
+                    .help("A passage that comes out repetitive or unsure is decoded again, 0.2 higher each time, up to 1.")
+                    SettingRow("Words to choose from",
+                               description: "Above temperature 0, Whisper picks each word from this many of the likeliest. The standard is 5.") {
+                        Picker("", selection: $settings.whisperSamplingCandidates) {
+                            ForEach(Self.samplingCandidates, id: \.self) { count in
+                                Text(verbatim: count.formatted()).tag(count)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                        .axLeaf("TranscriptionDefaults.Picker.SamplingCandidates")
+                    }
+                    .help("Retries run above 0, so this counts for them even when Temperature is 0.")
                 }
-            } header: {
-                Text("Advanced")
-            } footer: {
-                Text("These apply to Whisper models only.")
-                    .foregroundStyle(.secondary)
             }
 
             ResetPaneButton(scope: .transcriptionDefaults)
