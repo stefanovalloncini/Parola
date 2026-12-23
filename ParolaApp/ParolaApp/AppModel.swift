@@ -3141,14 +3141,15 @@ final class AppModel {
         noteIntake(urls, folder: folder)
         introduction.defer()
         for url in files.subtitles { importSubtitle(fileURL: url) }
-        takeLinks(files.links, behindMedia: !files.media.isEmpty)
         guard !files.media.isEmpty else {
+            takeLinks(files.links, behindMedia: false)
             for project in files.projects {
                 Task { [weak self] in await self?.openProjectDocument(at: project) }
             }
             return
         }
         takeIncomingMedia(files.media, repeated: files.repeatedMedia, translateOverride: translateOverride)
+        takeLinks(files.links, behindMedia: true)
     }
 
     /// `answer` is the user's reply to the several-files question; without one, Settings decides.

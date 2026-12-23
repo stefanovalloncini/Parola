@@ -155,13 +155,14 @@ extension AppModel {
         let files = DroppedFiles.classify(urls, hasFFmpeg: hasFFmpeg)
         guard !files.isEmpty else { return }
         for url in files.subtitles { importSubtitle(fileURL: url) }
-        takeLinks(files.links, behindMedia: !files.media.isEmpty)
         guard !files.media.isEmpty else {
+            takeLinks(files.links, behindMedia: false)
             for project in files.projects {
                 Task { [weak self] in await self?.openProjectDocument(at: project) }
             }
             return
         }
+        defer { takeLinks(files.links, behindMedia: true) }
         if batchIsRunning {
             importBatchFiles(files.media, repeated: files.repeatedMedia)
             offerConversation(for: files.media)
@@ -205,7 +206,7 @@ extension AppModel {
             }
             return
         }
-        takeLinks(files.links, behindMedia: true)
+        defer { takeLinks(files.links, behindMedia: true) }
         guard features.isEnabled(.batch) else {
             transcribeNow(urls: files.media)
             return
@@ -216,9 +217,14 @@ extension AppModel {
         if !batchJobs.isEmpty { showBatchActivity() }
     }
 
-    /// Every link a drop carries is taken: alone, the first starts and the rest queue; beside media, all wait for it.
-    /// Only the first is checked against the library, the way a file is: a link that waits is not.
+    /// Every link a drop carries is taken: several go to the Queue, one alone starts, and one beside media waits for it.
+    /// Without the Queue they run one behind the other, and only the first is checked against the library.
+    /// Called once the media is on its way, so links that start the Queue don't start ahead of a file's own run.
     func takeLinks(_ links: [URL], behindMedia: Bool) {
+        if links.count > 1, features.isEnabled(.youtube), features.isEnabled(.batch) {
+            queueLinks(links, besideMedia: behindMedia)
+            return
+        }
         var waiting = links[...]
         var answered = false
         if !behindMedia, let first = waiting.popFirst() {
@@ -231,6 +237,17 @@ extension AppModel {
         }
         deferredLinks.append(contentsOf: waiting.map { .transcribe($0.absoluteString) })
         if answered { foregroundLetGo() }
+    }
+
+    /// As the link sheet queues them: the ones Parola already has are left out, unless the setting runs them again.
+    private func queueLinks(_ links: [URL], besideMedia: Bool) {
+        let folder = links.compactMap { takeIntakeFolder(for: $0) }.first
+        var seen = settings.duplicateImportPolicy.batchSkipsDuplicates ? linkQueue.knownPages() : []
+        let fresh = links.filter { seen.insert(SourceLink.key(for: $0) ?? $0.absoluteString).inserted }
+        if !besideMedia { (batchDuplicatesSkipped, batchRepeatsSkipped) = (0, 0) }
+        batchRepeatsSkipped += links.count - fresh.count
+        linkQueue.add(fresh.map { LinkPlaylist.Video(url: $0) }, into: folder)
+        if fresh.isEmpty { showBatchActivity() }
     }
 
     /// A link the library already has follows the setting for a file it already has; false means to run it again.

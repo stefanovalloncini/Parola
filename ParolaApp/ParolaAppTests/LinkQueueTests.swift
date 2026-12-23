@@ -127,6 +127,21 @@ extension TranscriberMockSuites {
             #expect(fetcher.asked.isEmpty)
         }
 
+        @Test("several links dropped on a folder wait in the Queue for it, without the one already there")
+        func droppedLinksKeepTheirFolder() async throws {
+            let model = makeModel(ListLinkFetcher(fixture: URL(fileURLWithPath: "/tmp/never.wav")))
+            let folder = try await model.folderStore.create(named: "Clients").id
+            await model.reloadFolders()
+            model.pauseBatchQueue()
+            model.linkQueue.add(try videos([Self.links[1]]), into: nil)
+
+            await model.drop(try videos().map(\.url), on: .now, into: folder).value
+
+            #expect(model.batchJobs.map(\.url.absoluteString) == [Self.links[1], Self.links[0], Self.links[2]])
+            #expect(model.batchJobs.map(\.folderID) == [nil, folder, folder])
+            #expect(model.deferredLinks.isEmpty)
+        }
+
         @Test("links the Queue already holds are left out unless they are to run again, and a playlist brings its videos")
         func draftLeavesOutKnownLinks() async throws {
             let fetcher = ListLinkFetcher(fixture: URL(fileURLWithPath: "/tmp/never.wav"))

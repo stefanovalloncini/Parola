@@ -252,13 +252,13 @@ struct DropRoutingTests {
 
     private static let secondLink = URL(string: "https://vimeo.com/76979871")!
 
-    private func linkModel(_ fetcher: ScriptedLinkFetcher) -> AppModel {
-        let model = makeModel()
+    private func linkModel(_ fetcher: ScriptedLinkFetcher, features: Set<ParolaFeature> = Set(ParolaFeature.allCases)) -> AppModel {
+        let model = makeModel(features: features)
         model.linkFetcher = fetcher
         return model
     }
 
-    @Test("two links dropped on either half: the first starts, the second waits its turn", arguments: [
+    @Test("two links dropped on either half go to the Queue in order, and the first starts", arguments: [
         AppModel.DropHalf.now, .queue,
     ])
     func everyDroppedLinkIsTaken(half: AppModel.DropHalf) async {
@@ -268,21 +268,19 @@ struct DropRoutingTests {
 
         await model.drop([Self.link, Self.secondLink], on: half).value
 
-        var fetching = false
-        if case .fetchingLink = model.phase { fetching = true }
-        #expect(fetching, "\(model.phase)")
-        #expect(model.deferredLinks == [.transcribe(Self.secondLink.absoluteString)])
+        #expect(model.batchJobs.map(\.url) == [Self.link, Self.secondLink])
+        #expect(model.deferredLinks.isEmpty)
         await waitUntil { fetcher.fetches == 1 }
         model.cancelCurrentWork()
         await gate.open()
     }
 
-    @Test("the waiting link runs once the first one ends")
+    @Test("in a build without the Queue, the waiting link runs once the first one ends")
     func queuedLinkRunsNext() async {
         let fetcher = ScriptedLinkFetcher(
             fixture: Self.media("never.wav"), failure: LinkDownloadFailure(reason: .unavailable(.privateVideo), site: "YouTube")
         )
-        let model = linkModel(fetcher)
+        let model = linkModel(fetcher, features: Set(ParolaFeature.allCases).subtracting([.batch]))
 
         model.transcribeNow(urls: [Self.link, Self.secondLink])
 
@@ -300,9 +298,8 @@ struct DropRoutingTests {
         model.transcribeNow(urls: [file, Self.link, Self.secondLink])
 
         #expect(model.deferredArrivals == [file])
-        #expect(model.deferredLinks == [
-            .transcribe(Self.link.absoluteString), .transcribe(Self.secondLink.absoluteString),
-        ])
+        #expect(model.deferredJobs.map(\.url) == [Self.link, Self.secondLink])
+        #expect(model.deferredLinks.isEmpty)
         #expect(fetcher.fetches == 0)
         model.fileTranscribeTask?.cancel()
         model.fileTranscribeTask = nil
