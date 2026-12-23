@@ -400,21 +400,9 @@ extension TranscriberMockSuites {
     struct AutoTranslationBatchTests {
 
         private func makeWAV(_ label: String) throws -> URL {
-            let sampleRate = 16_000, bytesPerSample = 2
-            let dataBytes = Int(Double(sampleRate) * 0.3) * bytesPerSample
-            var data = Data()
-            func ascii(_ s: String) { data.append(contentsOf: Array(s.utf8)) }
-            func le32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
-            func le16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
-            ascii("RIFF"); le32(UInt32(36 + dataBytes)); ascii("WAVE")
-            ascii("fmt "); le32(16); le16(1); le16(1)
-            le32(UInt32(sampleRate)); le32(UInt32(sampleRate * bytesPerSample))
-            le16(UInt16(bytesPerSample)); le16(UInt16(bytesPerSample * 8))
-            ascii("data"); le32(UInt32(dataBytes))
-            data.append(Data(count: dataBytes))
             let url = FileManager.default.temporaryDirectory
                 .appendingPathComponent("parola-autotranslate-\(label)-\(UUID().uuidString).wav")
-            try data.write(to: url)
+            try TestAudio.silence().write(to: url)
             return url
         }
 

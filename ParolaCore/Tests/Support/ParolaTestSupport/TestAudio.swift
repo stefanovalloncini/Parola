@@ -45,6 +45,25 @@ public enum TestAudio {
         )
     }
 
+    /// The bytes of a silent WAV file, 16 kHz mono in 16 bits.
+    public static func silence(seconds: Double = 0.3) -> Data {
+        silence(frames: Int(16_000 * seconds))
+    }
+
+    public static func silence(frames: Int) -> Data {
+        let sampleRate = 16_000, bytes = frames * 2
+        var data = Data()
+        func ascii(_ s: String) { data.append(contentsOf: Array(s.utf8)) }
+        func le32(_ v: Int) { withUnsafeBytes(of: UInt32(v).littleEndian) { data.append(contentsOf: $0) } }
+        func le16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        ascii("RIFF"); le32(36 + bytes); ascii("WAVE")
+        ascii("fmt "); le32(16); le16(1); le16(1)
+        le32(sampleRate); le32(sampleRate * 2); le16(2); le16(16)
+        ascii("data"); le32(bytes)
+        data.append(Data(count: bytes))
+        return data
+    }
+
     /// One array per channel, all the same length.
     @discardableResult
     public static func write(channels: [[Float]], sampleRate: Double = sampleRate, to url: URL) throws -> URL {
