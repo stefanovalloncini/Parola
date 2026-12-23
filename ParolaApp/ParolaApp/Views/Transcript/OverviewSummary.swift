@@ -29,7 +29,7 @@ struct OverviewSummary: View {
                     model.stopAIRun(.summary)
                 }
             } else if let summaryText {
-                excerpt(summaryText)
+                excerpt(summaryText, byline: model.transcript?.summary?.byline)
             } else if let error = model.summaryError {
                 VStack(alignment: .leading, spacing: DS.Spacing.small) {
                     AIStatusNote(message: error, kind: .failure)
@@ -59,15 +59,22 @@ struct OverviewSummary: View {
     }
 
     @ViewBuilder
-    private func excerpt(_ text: String) -> some View {
-        Text(text)
-            .font(DS.Font.body)
-            .foregroundStyle(DS.Color.primaryText)
-            .lineSpacing(2)
-            .lineLimit(Self.excerptLines)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .inspectorRow(vertical: DS.Spacing.small)
+    private func excerpt(_ text: String, byline: String?) -> some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            Text(text)
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.primaryText)
+                .lineSpacing(2)
+                .lineLimit(Self.excerptLines)
+            if let byline {
+                Text(verbatim: byline)
+                    .font(DS.Font.caption)
+                    .foregroundStyle(DS.Color.secondaryText)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .inspectorRow(vertical: DS.Spacing.small)
         if model.canShow(.summary) {
             Button { model.setTranscriptPaneMode(.summary) } label: {
                 HStack(spacing: DS.Spacing.small) {
