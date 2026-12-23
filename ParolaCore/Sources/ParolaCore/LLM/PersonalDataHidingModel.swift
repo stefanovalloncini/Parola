@@ -11,6 +11,8 @@ public final class PersonalDataExchange: Sendable {
         /// The words behind a placeholder, by its kind and its number with its letter.
         var words: [String: String] = [:]
         var nextNumber: [PersonalDataKind: Int] = [:]
+        /// What the texts so far held: a number the instructions call a phone is one in a question too.
+        var seen: PersonalDataMask?
     }
 
     private let finder: PersonalDataFinder
@@ -62,9 +64,9 @@ public final class PersonalDataExchange: Sendable {
 
     /// The texts with a placeholder for everything found in them, the same one as before for words seen before.
     public func hiding(_ texts: [String]) async -> [String] {
-        let search = await finder.search(PersonalDataContent(texts: texts))
-        let mask = search.mask()
+        let mask = await finder.search(PersonalDataContent(texts: texts), after: ledger.withLock { $0.seen }).mask()
         return ledger.withLock { ledger in
+            ledger.seen = mask
             for text in texts { reserve(in: text, &ledger) }
             return texts.map { text in
                 let chain = PersonalDataChain([text])

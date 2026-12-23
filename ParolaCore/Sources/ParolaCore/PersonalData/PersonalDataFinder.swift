@@ -27,13 +27,13 @@ public struct PersonalDataFinder: Sendable {
         self.makeTagger = makeTagger
     }
 
-    /// Everything found in `content`, and what makes the hidden copy of it. After `earlier`, as from one row of a file to the next, a person
-    /// keeps the number they had there.
+    /// Everything found in `content`, and what makes the hidden copy of it. After `earlier`, as from one row of a file to the next or from one
+    /// question of a chat to the next, a person keeps the number they had there and what was found there is hidden here too.
     @concurrent
     public func search(_ content: PersonalDataContent, after earlier: PersonalDataMask? = nil) async -> PersonalDataSearch {
         let fields = Self.fields(of: content)
         let chains = fields.map { PersonalDataChain($0.texts, isName: $0.isName) }
-        var names = PersonalDataNames()
+        var names = earlier?.names ?? PersonalDataNames()
         var looksUpNames = true
         if rules.kinds.contains(.name) {
             for speaker in Self.speakers(in: content) { names.add(speaker, from: .speaker) }
@@ -43,19 +43,27 @@ public struct PersonalDataFinder: Sendable {
                 heard += PersonalDataWriting.introducedNames(in: chain.text).map { HeardName(name: chain.text.substring($0)) }
                 heard += Self.turnNames(in: chain.text)
             }
-            let (tagged, answered) = await taggedNames(in: fields, chains: chains)
-            looksUpNames = answered
+            let (tagged, unanswered) = await taggedNames(in: fields, chains: chains)
+            looksUpNames = unanswered.isEmpty
             heard += tagged
             for name in heard.sorted(by: { $0.name.utf16.count > $1.name.utf16.count }) { names.add(name.name, from: .heard) }
-            for (field, chain) in zip(fields, chains) where !field.isSpeaker {
+            for (index, (field, chain)) in zip(fields, chains).enumerated() where !field.isSpeaker {
                 let isGerman = Self.language(of: field, chain) == "de"
                 let found = Set(PersonalDataFirstNames.people(in: chain.text, words: chain.words, ignoresCase: field.isName))
-                for name in found.sorted(by: { ($1.utf16.count, $0) < ($0.utf16.count, $1) }) { names.add(name, from: .heard, opensOnly: isGerman) }
+                for name in found.sorted(by: { ($1.utf16.count, $0) < ($0.utf16.count, $1) }) {
+                    // German writes every noun with a capital, so the word after a first name may be no surname.
+                    let after = isGerman ? PersonalDataNames.words(of: PersonalDataText(name)).dropFirst().map(\.folded) : []
+                    names.add(name, from: .heard, tied: Set(after))
+                }
+                guard unanswered.contains(index), !isGerman, !field.isName, !chain.isLowercase else { continue }
+                for (name, opening) in PersonalDataNames.capitalized(in: chain.text, words: chain.words) {
+                    names.add(name, from: .heard, tied: Set([opening].compactMap { $0 }))
+                }
             }
             let starts = heard.filter(\.opensSentence).flatMap { PersonalDataNames.words(of: PersonalDataText($0.name)).prefix(1).map(\.folded) }
             names.settle(with: chains.filter { !$0.isName }.map(\.words), namedAtStart: Set(starts))
         }
-        var mask = PersonalDataMask(rules: rules, names: names, numbers: earlier?.numbers ?? [:])
+        var mask = PersonalDataMask(rules: rules, names: names, after: earlier)
         for chain in chains { mask.learn(from: chain) }
         if rules.kinds.contains(.address) { mask.learn(addresses: await detectedAddresses(in: chains)) }
         return PersonalDataSearch(mask: mask, fields: fields, chains: chains, looksUpNames: looksUpNames)
@@ -69,19 +77,19 @@ public struct PersonalDataFinder: Sendable {
         var opensSentence = false
     }
 
-    /// The names the system tags in each field, asked in the field's own language; the flag is false when it couldn't answer for one of them.
-    private func taggedNames(in fields: [Field], chains: [PersonalDataChain]) async -> (names: [HeardName], answered: Bool) {
+    /// The names the system tags in each field, asked in the field's own language, and the fields it couldn't answer for.
+    private func taggedNames(in fields: [Field], chains: [PersonalDataChain]) async -> (names: [HeardName], unanswered: Set<Int>) {
         var names: [HeardName] = []
-        var answered = true
+        var unanswered: Set<Int> = []
         var lookups: [String: WordLookup] = [:]
-        for (field, chain) in zip(fields, chains) where !field.isSpeaker && chain.words.count > 1 {
+        for (index, (field, chain)) in zip(fields, chains).enumerated() where !field.isSpeaker && chain.words.count > 1 {
             // Pieces that follow one another with a space read as the sentence they are.
             let text = chain.text.string.replacingOccurrences(of: "\n", with: " ")
             guard let language = Self.language(of: field, chain) else { continue }
             let lookup = lookups[language] ?? WordLookup(language: language, limit: limit, makeTagger: makeTagger)
             lookups[language] = lookup
             guard let ranges = await lookup.reading({ $0.people(text) }) else {
-                answered = false
+                unanswered.insert(index)
                 continue
             }
             for range in ranges where range.upperBound <= chain.text.length {
@@ -91,7 +99,7 @@ public struct PersonalDataFinder: Sendable {
                 names.append(HeardName(name: name, opensSentence: opens))
             }
         }
-        return (names, answered)
+        return (names, unanswered)
     }
 
     /// The two-letter code of the language a field is in, guessed from its text where nothing says it.

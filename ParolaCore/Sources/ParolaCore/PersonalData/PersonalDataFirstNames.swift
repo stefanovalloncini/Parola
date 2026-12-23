@@ -1,6 +1,6 @@
 import Foundation
 
-/// Common first names of the app's five languages, for the languages whose names this device can't look up: macOS brings that list for
+/// Common first names of the app's five languages and of the people who speak them, for the languages whose names this device can't look up: macOS brings that list for
 /// some languages and leaves the others out.
 enum PersonalDataFirstNames {
     /// Without case or accents, as ``PersonalDataNames/folded(_:)`` writes them.
@@ -12,7 +12,7 @@ enum PersonalDataFirstNames {
         ivy jack jasmin jasmine joy june lance luz marc mark marina max may mercedes miles mercy norma olive olivier paris pierre pilar pat
         ray reine rich rob rosa rose ruby rusty sandy santiago sol stella storm summer sue sylvester tim viola violet violette vera victor
         will bianca blanca celeste chiara clara gloria letizia marcella mia mira nerea serena vittoria victoria concepcion dolores consuelo
-        rocio jesus domenico natale pasquale benedetto fortunato prudence constance aurore marguerite lili lilli bruno berg wolf rainer
+        jade lin rocio jesus domenico natale pasquale benedetto fortunato prudence constance aurore marguerite lili lilli bruno berg wolf rainer
         """.split(whereSeparator: \.isWhitespace).map(String.init))
 
     /// Words a title writes with a capital after a name: "Call With Laura About the Budget".
@@ -89,6 +89,13 @@ enum PersonalDataFirstNames {
         roland rolf rudiger rudolf ruth sabine sabrina sandra sascha sebastian siegfried sigrid silke silvia simon simone sonja stefan
         stefanie steffen stephan susanne sven svenja swantje sybille tanja tatjana theo thomas thorsten tilman tobias torsten udo ulrich
         ulrike ursula ute uwe volker walter waltraud werner wiebke wilfried wilhelm wolfgang yannick yvonne
+        ahmed ali amina amir anas andrzej agnieszka asha aylin ayse aziz bilal bogdan burak chidi deepak deniz dmitri ekaterina elif emeka emre
+        fatima fatma hamza hassan hussein ibrahim imran ioana jamal joao karim katarzyna khadija khalid krzysztof kwame layla leila lin mahmoud
+        malgorzata mehdi mehmet mei mihai mina mohamad mohamed mohammed muhammad murat mustafa nasser natasha ngozi nikolai nnamdi nour oksana
+        olena omar pawel piotr priya rahul rania rashid ravi samir sanjay sergei serkan sunita svetlana tariq vladimir wei yasmin youssef yusuf
+        zainab zeynep
+        ainhoa aitana asier gorka iker itziar leire maite mikel nerea unai xabier birte henrik imke jannik malte ewen gwenael jade killian kylian
+        lina mael maelle nolan nolwenn rayan solenn siobhan niamh ciara eoin sinead
         """
 
     /// The people a text names by a common first name, each with the capitalized words that follow it. `ignoresCase` is for a title or a

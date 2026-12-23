@@ -69,7 +69,7 @@ enum PersonalDataWriting {
             edge + germanPlace + germanHouse + town,
             edge + #"\d{1,5}(?-i:[A-Za-z])?\s+(?:(?-i:[NSEW]\.?|North|South|East|West)\s+)?"# + proper + #"(?:\s+"# + proper + #"){0,3}\s+(?-i:"# + english + #")(?![\p{L}\p{N}])"# + englishTown + "?",
             // Without a number only when someone is said to live there.
-            edge + lives + #"\s+(?:in|a|en|au|à|dans|la|on|at|the|der|:|è|es|est|ist|\s)*\s*("# + after + #"\s+"# + streetName + "|" + before + #"\s+"# + streetName + "|" + german + ")",
+            edge + lives + #"(?![\p{L}\p{N}])[^.!?]{0,40}?(?<![\p{L}\p{N}])("# + after + #"\s+"# + streetName + "|" + before + #"\s+"# + streetName + "|" + german + ")",
         ].map { PersonalDataPattern($0) }
     }()
 
@@ -101,7 +101,7 @@ enum PersonalDataWriting {
 
     private static let person = "(?-i:(" + #"\p{Lu}[\p{L}'’\-]+(?:\s+(?:(?:de|di|da|del|della|von|van|der|den|la|le|du)\s+)?\p{Lu}[\p{L}'’\-]+){0,3}"# + "))"
     private static let introductions: [PersonalDataPattern] = [
-        edge + #"(?:mr|mrs|ms|miss|dr|prof|professor|doctor|sig|sig\.ra|signor|signora|signorina|dott|dott\.ssa|dottor|dottoressa|avv|avvocato|avvocata|ing|ingegner|geom|rag|don|do[nñ]a|se[nñ]or|se[nñ]ora|se[nñ]orita|sr|sra|srta|doctora|licenciad[oa]|monsieur|madame|mademoiselle|mme|mlle|docteur|ma[iî]tre|herr|herrn|frau|hr|fr)\.?\s+"# + person,
+        edge + #"(?:(?:mr|mrs|ms|miss|dr|prof|professor|doctor|sig|sig\.ra|signor|signora|signorina|dott|dott\.ssa|dottor|dottoressa|avv|avvocato|avvocata|ing|ingegner|geom|rag|don|do[nñ]a|se[nñ]or|se[nñ]ora|se[nñ]orita|sr|sra|srta|doctora|licenciad[oa]|monsieur|madame|mademoiselle|mme|mlle|docteur|ma[iî]tre|herr|herrn|frau|hr|fr)\.?\s+){1,3}"# + person,
         edge + #"(?:my name is|my name's|name is|i am called|mi chiamo|il mio nome è|si chiama|sono il signor|me llamo|mi nombre es|se llama|je m['’]appelle|mon nom est|il s['’]appelle|elle s['’]appelle|ich hei(?:ß|ss)e|mein name ist|er hei(?:ß|ss)t|sie hei(?:ß|ss)t)\s+"# + person,
     ].map { PersonalDataPattern($0) }
 

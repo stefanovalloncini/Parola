@@ -62,7 +62,7 @@ struct PersonalDataNumbers {
     )
     /// What a pause between two groups can be: spaces, light punctuation, a hesitation.
     private static let gapPattern = PersonalDataPattern(
-        #"^[\s.,\-–—/()…·]*(?:(?:uh|uhm|um|erm|er|ehm|eh|ähm|äh|euh|hmm|mmm|mh)[\s.,\-–—…]+)?$"#
+        #"^(?:[\s.,\-–—/()…·]*(?:(?:uh|uhm|erm|ehm|eh|ähm|äh|euh|hmm|mmm|mh)[\s.,\-–—…]+)?|\s?[,…]\s?um[,…]\s?)$"#
     )
     private static let plusPattern = PersonalDataPattern(#"(?:\+|(?<![\p{L}\p{N}])(?:plus|più|más)\s)[\s(]{0,2}$"#)
 
@@ -357,7 +357,7 @@ private struct Window {
 
     /// Nothing about the number says it is an amount, a date or a count.
     private var isPlain: Bool {
-        !hasPlus && (6...15).contains(count) && !isYears && !startsWithDate && !isDecimal && !isCounting && !isAmount
+        !hasPlus && (6...15).contains(count) && !isYears && !startsWithDate && !isDecimal && !isCounting && !isGrouped && !isAmount
     }
 
     /// What follows the calling code of a number written with a plus or 00; nil for any other number.
@@ -454,13 +454,15 @@ private struct Window {
         return shape[0] == 1 || (gap == "," && shape[0] <= 3 && shape[1] > 4)
     }
 
-    /// 3.500.000.000 written out, or a list of round figures: 600, 750, 800.
+    /// A round amount in thousands: 3.500.000.000 or 1 250 000.
+    private var isGrouped: Bool {
+        guard let first = gaps.first, first.count == 1, shape[0] <= 3 else { return false }
+        return gaps.allSatisfy { $0 == first } && shape.dropFirst().allSatisfy { $0 == 3 } && digits.hasSuffix("000")
+    }
+
+    /// A list of round figures: 600, 750, 800.
     private var isRound: Bool {
-        guard let first = gaps.first else { return false }
-        if first == "." || first == ",", gaps.allSatisfy({ $0 == first }), shape.dropFirst().allSatisfy({ $0 == 3 }), digits.hasSuffix("000") {
-            return true
-        }
-        return gaps.allSatisfy { $0.contains(",") } && members.allSatisfy { $0.digits.count > 1 && $0.digits.hasSuffix("0") }
+        !gaps.isEmpty && gaps.allSatisfy { $0.contains(",") } && members.allSatisfy { $0.digits.count > 1 && $0.digits.hasSuffix("0") }
     }
 
     /// One, two, three, four …
@@ -481,7 +483,7 @@ private struct Window {
     private enum Cue { case phone, other, none }
 
     private static let phoneCue = PersonalDataPattern(
-        #"(?<!\p{L})(?:phone|telephone|cell(?:phone)?|mobile|call|text me|ring|dial|reach|whatsapp|fax|tel|telefon\p{L}*|cellulare|chiam\p{L}+|recapito|m[oó]vil|ll[aá]m\p{L}+|tel[eé]fono|portable|t[eé]l[eé]phone|appel\p{L}*|joindre|rappel\p{L}*|handy\p{L}*|mobil\p{L}*|anruf\p{L}*|r[uü]ckruf\p{L}*|rufnummer|ruf\p{L}*)(?!\p{L})"#
+        #"(?<!\p{L})(?:phone|telephone|cell(?:phone)?|mobile|call|text me|ring|dial|reach|whatsapp|fax|tel|telefon(?:o|isch|nummer|nummern)?|cellulare|chiam\p{L}+|recapito|m[oó]vil|ll[aá]m\p{L}+|tel[eé]fono|portable|t[eé]l[eé]phone|appel\p{L}*|joindre|rappel\p{L}*|handy\p{L}*|mobil\p{L}*|anruf\p{L}*|r[uü]ckruf\p{L}*|rufnummer|ruf\p{L}*)(?!\p{L})"#
     )
     private static let otherCue = PersonalDataPattern(
         #"(?<!\p{L})(?:order|ordine|ordini|pedido|commande|bestell\p{L}*|invoice|fattura|factura|facture|rechnung\p{L}*|ticket|protocoll?o|pratica|tracking|spedizione|codice|code|c[oó]digo|serial\p{L}*|serien\p{L}*|contract|contratto|contrato|contrat|vertrag\p{L}*|reference|riferimento|referencia|r[eé]f[eé]rence|booking|prenotazione|reserva|r[eé]servation|buchung\p{L}*|version\p{L}*|isbn|policy|polizza|p[oó]liza|flight|volo|vuelo|article|articolo|art[ií]culo|artikel\p{L}*)(?!\p{L})"#
