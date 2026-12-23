@@ -67,6 +67,12 @@ public struct SnippetExpander: TextPostProcessor {
         return marked.filled(marked.text)
     }
 
+    /// `rewrite` gets the words said with a mark in place of each snippet, so what a snippet puts in stays exactly as written.
+    public func process(_ text: String, rewriting rewrite: (String) -> String) async -> String {
+        let marked = await marking(text)
+        return marked.filled(rewrite(marked.text))
+    }
+
     /// The words with a mark in place of each trigger, for a step that may rewrite them before the snippets go in.
     func marking(_ text: String) async -> MarkedSnippets {
         var words = text

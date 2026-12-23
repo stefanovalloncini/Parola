@@ -432,4 +432,11 @@ struct DictationSnippetTests {
         #expect(out.contains("a@b.c"))
         #expect(out.contains("my phone"))
     }
+
+    @Test("what a snippet puts in stays as written, while the words around it take capitals and spoken punctuation")
+    func snippetTextIsNotRewritten() async {
+        let snippets = [Snippet(trigger: "my note", replacement: "iPhone tips: say new line. then comma\n")]
+        let out = await DictationText.process("hello comma my note", language: "en", words: [], snippets: snippets)
+        #expect(out == "Hello, iPhone tips: say new line. then comma\n")
+    }
 }
