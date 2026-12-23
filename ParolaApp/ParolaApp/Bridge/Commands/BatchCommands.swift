@@ -260,7 +260,7 @@ extension ParolaAutomationServer {
         let service = model.batchJobServiceName(job.id)
         return .object([
             "id": .string(job.id.uuidString),
-            "url": .string(job.url.path),
+            "url": .string(job.url.isWebLink ? job.url.absoluteString : job.url.path),
             "status": .string(job.status.rawValue),
             "progress": .double(model.batchProgress.fraction(for: job.id)),
             "stage": job.status == .transcribing
