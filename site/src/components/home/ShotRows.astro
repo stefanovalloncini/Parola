@@ -4,6 +4,7 @@ import { shotsFor } from "../../data/shots";
 import { localeOf, translator } from "../../i18n";
 import BrandMark from "../BrandMark.astro";
 import ThemedPicture from "../ThemedPicture.astro";
+import PhoneRow from "./PhoneRow.astro";
 
 const locale = localeOf(Astro.currentLocale);
 const t = translator(locale);
@@ -46,6 +47,7 @@ const label = t({ en: "Works with", it: "Funziona con" });
       </figure>
     </article>
   ))}
+  <PhoneRow />
 </section>
 
 <style>
@@ -53,20 +55,6 @@ const label = t({ en: "Works with", it: "Funziona con" });
     display: grid;
     gap: clamp(72px, 8vw, 112px);
     padding-top: clamp(56px, 6vw, 88px);
-  }
-
-  .about,
-  .fact {
-    margin-top: 14px;
-  }
-
-  .about {
-    color: var(--ink-body);
-  }
-
-  .fact {
-    font-size: 16px;
-    color: var(--muted);
   }
 
   .marks ul {

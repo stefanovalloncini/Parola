@@ -123,6 +123,16 @@ button {
   }
 }
 
+.about,
+.fact {
+  margin-top: 14px;
+}
+
+.fact {
+  font-size: 16px;
+  color: var(--muted);
+}
+
 .section {
   padding-top: clamp(72px, 8vw, 112px);
 }

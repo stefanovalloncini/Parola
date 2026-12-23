@@ -41,7 +41,7 @@ test.describe("dark scheme", () => {
   test("every capture with a dark twin offers it", async ({ page }) => {
     for (const path of ["/", "/it/"]) {
       await page.goto(path);
-      expect(await page.locator(themed).count(), path).toBe(3);
+      expect(await page.locator(themed).count(), path).toBe(6);
     }
   });
 
@@ -128,7 +128,7 @@ test.describe("light scheme", () => {
       await page.goto(path);
       return (await sourcesOf(page.locator(`${selector} picture`).first())).light;
     };
-    for (const selector of ["[data-app]", "#library", "#summary"]) {
+    for (const selector of ["[data-app]", "#library", "#summary", "#iphone"]) {
       const english = await lightOf("/", selector);
       const italian = await lightOf("/it/", selector);
       expect(
@@ -144,7 +144,7 @@ test.describe("light scheme", () => {
       const alts = await page
         .locator("[data-app] picture img, #features picture img")
         .evaluateAll((images) => images.map((img) => img.getAttribute("alt") ?? ""));
-      expect(alts.length, path).toBe(3);
+      expect(alts.length, path).toBe(6);
       expect(
         alts.filter((alt) => alt.length < 20),
         path,

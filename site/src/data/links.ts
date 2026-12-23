@@ -10,6 +10,7 @@ export const links = {
   releases: `${repository}/releases`,
   download: `${repository}/releases/latest`,
   buildFromSource: `${repository}#build-from-source`,
+  buildForPhone: `${repository}/blob/main/CONTRIBUTING.md#iphone-and-ipad`,
   changelog: `${repository}/blob/main/CHANGELOG.md`,
   license: `${repository}/blob/main/LICENSE`,
   mcpDocs: `${repository}/blob/main/docs/mcp.md`,

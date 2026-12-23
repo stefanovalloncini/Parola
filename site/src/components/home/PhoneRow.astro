@@ -1,0 +1,106 @@
+---
+import { links } from "../../data/links";
+import { shotsFor } from "../../data/shots";
+import { localeOf, translator } from "../../i18n";
+import ThemedPicture from "../ThemedPicture.astro";
+
+const locale = localeOf(Astro.currentLocale);
+const t = translator(locale);
+const shots = shotsFor(locale);
+const copy = t({
+  en: {
+    title: "iPhone and iPad",
+    text: "Parola also runs on iPhone and iPad. It records with the screen locked and writes the text as people speak. It takes audio and video from other apps, and marks each word as a recording plays.",
+    local: "Transcription and summaries run on the device.",
+    store: "It isn’t in the App Store yet. You can",
+    build: "build it from source",
+    screens: [
+      {
+        shot: "iphone-record" as const,
+        alt: "A recording under way on an iPhone, with the time, the sound level and the text written so far.",
+      },
+      {
+        shot: "iphone-reading" as const,
+        alt: "A transcript on an iPhone, with the line being played and its current word marked.",
+      },
+      {
+        shot: "iphone-search" as const,
+        alt: "The library on an iPhone, searched for the word “bread”, which is marked in four transcripts.",
+      },
+    ],
+  },
+  it: {
+    title: "iPhone e iPad",
+    text: "Parola funziona anche su iPhone e iPad. Registra a schermo bloccato e scrive il testo mentre si parla. Accetta audio e video da altre app, e durante l’ascolto evidenzia ogni parola.",
+    local: "Trascrizione e riassunti si fanno sul dispositivo.",
+    store: "Non è ancora sull’App Store. Puoi",
+    build: "compilarla dal sorgente",
+    screens: [
+      {
+        shot: "iphone-record" as const,
+        alt: "Una registrazione in corso su iPhone, con il tempo, il livello dell’audio e il testo scritto finora.",
+      },
+      {
+        shot: "iphone-reading" as const,
+        alt: "Una trascrizione su iPhone, con la riga in ascolto e la parola corrente evidenziate.",
+      },
+      {
+        shot: "iphone-search" as const,
+        alt: "La libreria su iPhone dopo una ricerca della parola “pane”, evidenziata in quattro trascrizioni.",
+      },
+    ],
+  },
+});
+---
+
+<article class="split" id="iphone">
+  <div class="text">
+    <h2 class="t-section">{copy.title}</h2>
+    <p class="about">{copy.text}</p>
+    <p class="fact">{copy.local}</p>
+    <p class="fact">
+      {copy.store}{" "}
+      <a class="link" href={links.buildForPhone}>
+        {copy.build}
+      </a>
+      .
+    </p>
+  </div>
+  <figure>
+    {copy.screens.map(({ shot, alt }) => (
+      <ThemedPicture
+        light={shots[shot].light}
+        dark={shots[shot].dark}
+        widths={[240, 360, 480, 720]}
+        sizes="(max-width: 560px) calc(50vw - 24px), (max-width: 860px) 30vw, 224px"
+        alt={alt}
+      />
+    ))}
+  </figure>
+</article>
+
+<style>
+  figure {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+  }
+
+  /* The screen's own corner, 62 of its 440 × 956 points, at any size. */
+  figure :global(img) {
+    width: 100%;
+    border-radius: 14.1% / 6.5%;
+    box-shadow: 0 0 0 1px var(--hairline);
+  }
+
+  @media (max-width: 560px) {
+    figure {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    figure :global(picture:last-child) {
+      display: none;
+    }
+  }
+</style>
