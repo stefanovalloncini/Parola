@@ -48,31 +48,30 @@ struct MultiTrackSheetTests {
         #expect(reason.words == ["Two tracks are named anna. Give each speaker a different name."])
     }
 
-    @Test("eight tracks all show whole in the list, the last one too")
+    @Test("eight tracks all show whole above the footer, the last one too, with the model and the language under them")
     func eightTracksShowWhole() throws {
         let speakers = ["host", "guest-one", "guest-two", "producer", "caller-a", "caller-b", "remote", "room"]
         let model = makeModel("multitrack-eight", speakers: speakers)
         let hosted = host(model)
         defer { hosted.close() }
-        let list = try #require(elements(endingWith: "MultiTrack.List.Tracks", in: hosted).first)
-        for position in 1...speakers.count {
-            let field = try #require(elements(endingWith: "MultiTrack.Row.Field.Speaker.\(position)", in: hosted).first)
-            let remove = try #require(elements(endingWith: "MultiTrack.Row.Button.Remove.\(position)", in: hosted).first)
-            #expect(list.frame.contains(field.frame), "track \(position)'s name sits outside the list")
-            #expect(list.frame.contains(remove.frame), "track \(position)'s remove button sits outside the list")
+        let footer = try #require(elements(endingWith: "MultiTrack.Button.Transcribe", in: hosted).first).frame
+        var above = try #require(elements(endingWith: "Sheet.Text.Description", in: hosted).first).frame
+        let leaves = (1...speakers.count).map { "Row.Field.Speaker.\($0)" } + ["Button.AddFiles", "Button.Model", "Button.Language"]
+        for leaf in leaves {
+            let frame = try #require(elements(endingWith: "MultiTrack.\(leaf)", in: hosted).first).frame
+            #expect(frame.maxY <= above.minY, "\(leaf) starts over what comes before it")
+            #expect(frame.minY >= footer.maxY, "\(leaf) sits under the footer")
+            above = frame
         }
     }
 
-    @Test("the empty list's line has its own identifier, and only the list carries the list's")
-    func emptyLineHasItsOwnIdentifier() throws {
+    @Test("with no tracks the sheet says what to add")
+    func emptyLineSaysWhatToAdd() throws {
         let model = makeModel("multitrack-empty", speakers: [])
         let hosted = host(model)
         defer { hosted.close() }
         let empty = elements(endingWith: "MultiTrack.Text.Empty", in: hosted)
         #expect(empty.count == 1)
         #expect(empty.first?.words == ["Add one file per speaker."])
-        let lists = elements(endingWith: "MultiTrack.List.Tracks", in: hosted)
-        #expect(lists.count == 1)
-        #expect(lists.first?.words.contains("Add one file per speaker.") == false)
     }
 }

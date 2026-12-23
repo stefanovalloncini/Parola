@@ -91,8 +91,7 @@ struct ExportSheet: View {
                 personalDataSection
             }
         }
-        .scrollContentBackground(.hidden)
-        .padding(.horizontal, DS.Spacing.regular - SheetFrame<EmptyView, EmptyView>.margin)
+        .sheetForm()
     }
 
     @ViewBuilder

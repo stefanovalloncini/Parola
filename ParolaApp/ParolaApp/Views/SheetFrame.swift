@@ -109,3 +109,11 @@ struct SheetFrame<Content: View, Footer: View>: View {
             .accessibilityHidden(true)
     }
 }
+
+extension View {
+    /// A grouped form as a sheet's content: its boxes keep the sheet's own margin, on the sheet's own background.
+    func sheetForm() -> some View {
+        scrollContentBackground(.hidden)
+            .padding(.horizontal, DS.Spacing.regular - SheetFrame<EmptyView, EmptyView>.margin)
+    }
+}
