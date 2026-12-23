@@ -14,7 +14,8 @@ struct RunFollow: ViewModifier {
     @State private var follows = true
     @State private var isTurningBack = false
     /// The heading outlives the run by the blink in which the page turns back.
-    @State private var holdsHeading = false
+    @State private var holdsRoom = false
+    @State private var headingIsCompact = false
     @State private var pageHeight: CGFloat = 0
     @State private var place = Place()
     /// The person's own hand moved the page; the app's scrolls and a window settling don't count.
@@ -27,17 +28,21 @@ struct RunFollow: ViewModifier {
         var movesUntil: ContinuousClock.Instant?
         /// The page has been at the newest line, so from here on it moves there.
         var hasArrived = true
+        /// How far the text moves before nothing of it hides under a heading that gives way.
+        var giveWay: CGFloat = 0
     }
 
     private struct Sample: Equatable {
         var offset: CGFloat
+        /// How far the text has moved up from its first line.
+        var moved: CGFloat
         /// How much of the text is under the foot of the page; negative while there is room left.
         var below: CGFloat
         var page: CGFloat
-        var isAtTop: Bool
+        var isAtTop: Bool { moved < 1 }
 
         init() {
-            (offset, below, page, isAtTop) = (0, 0, 0, true)
+            (offset, moved, below, page) = (0, 0, 0, 0)
         }
 
         /// The container is what the insets leave: the toolbar takes the top one and the room under the newest line the bottom one.
@@ -45,7 +50,7 @@ struct RunFollow: ViewModifier {
             offset = geometry.contentOffset.y
             page = geometry.containerSize.height + geometry.contentInsets.bottom
             below = geometry.contentSize.height - offset - geometry.contentInsets.top - page
-            isAtTop = offset + geometry.contentInsets.top < 1
+            moved = offset + geometry.contentInsets.top
         }
     }
 
@@ -67,12 +72,13 @@ struct RunFollow: ViewModifier {
                 }
                 keepUp()
             }
-            .contentMargins(.bottom, host.isRunning || holdsHeading ? pageHeight * Self.room : 0, for: .scrollContent)
+            .contentMargins(.bottom, host.isRunning || holdsRoom ? pageHeight * Self.room : 0, for: .scrollContent)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
             .onScrollGeometryChange(for: Sample.self) { geometry in
                 Sample(geometry)
             } action: { _, sample in
                 place.now = sample
+                placeHeading()
                 keepUp()
             }
             .onChange(of: host.isRunning, initial: true) { was, running in
@@ -83,15 +89,18 @@ struct RunFollow: ViewModifier {
                 wasDragged = false
                 // Back on a run under way, the page opens at its newest line.
                 place.hasArrived = host.transcript?.segments.isEmpty ?? true
+                placeHeading()
             }
             .opacity(isTurningBack ? 0 : 1)
             .overlay(alignment: .top) {
-                if host.isRunning || holdsHeading {
-                    RunHeading()
+                if host.isRunning || holdsRoom {
+                    RunHeading(isCompact: headingIsCompact)
                         .frame(maxWidth: width)
                         .padding(.horizontal, inset)
                         .frame(maxWidth: .infinity)
                         .compositingGroup()
+                        .background(alignment: .top) { fullHeading }
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: headingIsCompact)
                         .transition(.asymmetric(insertion: .identity, removal: .opacity))
                 }
             }
@@ -112,6 +121,26 @@ struct RunFollow: ViewModifier {
             .animation(DS.Motion.crossfade, value: follows)
     }
 
+    /// Out of sight, for the height the heading has at the top of the page.
+    private var fullHeading: some View {
+        RunHeadingSpace()
+            .frame(maxWidth: width)
+            .padding(.horizontal, inset)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                // After the run its name is gone from here, and with it the height.
+                guard host.isRunning else { return }
+                place.giveWay = max(DS.Spacing.small, height - RunHeading.compactHeight)
+                placeHeading()
+            }
+            .accessibilityHidden(true)
+    }
+
+    /// The heading gives way only once the text has moved past what it uncovers, or a gap would open between the two.
+    private func placeHeading() {
+        let isCompact = place.now.moved > place.giveWay
+        if headingIsCompact != isCompact { headingIsCompact = isCompact }
+    }
+
     private func keepUp() {
         let now = place.now
         // Before its first layout the page has next to no height.
@@ -128,7 +157,7 @@ struct RunFollow: ViewModifier {
 
     /// The finished text goes back to its first line in a blink: scrolling there would build every row on the way.
     private func turnBack() {
-        holdsHeading = true
+        holdsRoom = true
         withAnimation(.easeIn(duration: 0.12)) {
             isTurningBack = true
         } completion: {
@@ -136,7 +165,7 @@ struct RunFollow: ViewModifier {
             withAnimation(.easeOut(duration: 0.28)) {
                 isTurningBack = false
             } completion: {
-                withAnimation(.easeOut(duration: 0.2)) { holdsHeading = false }
+                withAnimation(.easeOut(duration: 0.2)) { holdsRoom = false }
             }
         }
     }

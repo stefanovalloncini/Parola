@@ -4,13 +4,19 @@ import ParolaCore
 /// Stands where the transcript's name and its line will, while the text comes in: the same type and the same places, so the end of the run moves nothing.
 /// It stays put while the text runs under it, and `RunHeadingSpace` keeps its place among the lines.
 struct RunHeading: View {
+    /// The text has moved under it: the name takes one small row and leaves the page to the text.
+    var isCompact = false
+
+    /// What it takes of the page once it gives way: one row of name, its line, and the gap.
+    static let compactHeight = DS.Spacing.regular + 18 + DS.Spacing.tight + 15 + DS.Layout.transcriptTitleGap
+
     @Environment(AppModel.self) private var model
     /// The run is over before this heading has faded into the finished page's.
     @State private var lastName = ""
 
     var body: some View {
         let name = Self.name(of: model)
-        RunHeadingShape(name: name.isEmpty ? lastName : name) {
+        RunHeadingShape(name: name.isEmpty ? lastName : name, isCompact: isCompact) {
             if model.runIsOnScreen { RunStatusLine() } else { Text(verbatim: " ") }
         }
         .background(alignment: .top) { ground }
@@ -60,19 +66,31 @@ struct RunHeadingSpace: View {
 
 private struct RunHeadingShape<Line: View>: View {
     let name: String
+    var isCompact = false
     @ViewBuilder let line: Line
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-            Text(verbatim: name)
-                .font(DS.Font.display)
-                .tracking(DS.Tracking.display)
-                .foregroundStyle(DS.Color.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
+            if isCompact {
+                Text(verbatim: name)
+                    .font(DS.Font.heading)
+                    .foregroundStyle(DS.Color.primaryText)
+                    .lineLimit(1)
+                    .help(name)
+                    .transition(.opacity)
+            } else {
+                let (font, tracking) = TranscriptTitleHeading.type(for: name)
+                Text(verbatim: name)
+                    .font(font)
+                    .tracking(tracking)
+                    .foregroundStyle(DS.Color.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            }
             line.font(DS.Font.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, DS.Layout.transcriptTop)
+        .padding(.top, isCompact ? DS.Spacing.regular : DS.Layout.transcriptTop)
         .padding(.bottom, DS.Layout.transcriptTitleGap)
     }
 }
