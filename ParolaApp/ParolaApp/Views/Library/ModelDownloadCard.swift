@@ -177,6 +177,8 @@ private struct ModelCard<Content: View>: View {
             .frame(width: ModelDownloadCard.width, alignment: .leading)
             .raisedCard()
             .transition(.opacity)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Model")
             .axBranch("ModelCard")
     }
 }
