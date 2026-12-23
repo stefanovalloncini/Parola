@@ -385,6 +385,8 @@ public final class FileDiagnosticsSink: DiagnosticsSink, @unchecked Sendable {
                 outcome.deleted += 1
                 if name.hasPrefix(baseName) { outcome.ownRotations += 1 }
             } catch {
+                // Another process's sweep can get to the file first; its bytes are free all the same.
+                if !manager.fileExists(atPath: candidate.url.path) { total -= candidate.size }
             }
             index += 1
         }

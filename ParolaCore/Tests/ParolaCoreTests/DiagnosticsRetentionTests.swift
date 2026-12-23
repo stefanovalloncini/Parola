@@ -48,6 +48,19 @@ struct DiagnosticsRetentionTests {
         #expect(FileManager.default.fileExists(atPath: newest.path))
     }
 
+    @Test("a file another sweep removed first counts as freed, so no newer one goes in its place")
+    func countsAFileAnotherSweepRemoved() throws {
+        let dir = tempDirectory()
+        let oldest = try makeFile(dir, "parola-\(Self.deadPID)-100.jsonl", bytes: 600, ageDays: 3)
+        let middle = try makeFile(dir, "parola-\(Self.deadPID)-200.jsonl", bytes: 600, ageDays: 2)
+        let newest = try makeFile(dir, "parola-\(Self.deadPID)-300.jsonl", bytes: 600, ageDays: 1)
+        let sink = FileDiagnosticsSink(directory: dir, retentionDays: 7, totalBudgetBytes: 1_400)
+        let outcome = sink.sweep(now: Date()) { try? FileManager.default.removeItem(at: oldest) }
+        #expect(FileManager.default.fileExists(atPath: middle.path))
+        #expect(FileManager.default.fileExists(atPath: newest.path))
+        #expect(outcome.overBudget == false)
+    }
+
     @Test("unrelated files in the directory are left alone")
     func ignoresForeignFiles() throws {
         let dir = tempDirectory()
