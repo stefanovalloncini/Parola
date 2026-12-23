@@ -9,7 +9,6 @@ A feature keeps its state and its actions in a type of its own: a `@MainActor @O
 - Keep the state `private` or `private(set)` wherever its callers allow.
 - An action that starts work which must outlive its caller, or which another control can cancel, starts a task and returns it: `@discardableResult func update() -> Task<Void, Never>?`. A view calls it and ignores the result. A test or another caller waits with `await feature.update()?.value`. It returns `nil` when it starts nothing, for example because the same work is already running. The returned task ends after the work's last state change, and the feature lives until then. Cancelling the caller does not stop the work; cancelling the returned task does. Work that needs neither is a plain `async` function.
 - Pass in what the feature needs from the rest of the app through its initializer. A test builds the feature with its own stand-ins; the feature never asks whether it runs under a test. A feature with stand-ins for tests takes them as one value with the real ones as defaults, and builds itself from the app's bootstrap in one factory, as `ReadAloudEnvironment.make(for:)` does.
-- Mark a method `// @AutomationSkip` if it is intentionally not exposed to the agent, for example a helper exposed only for testing.
 
 `LinkToolsController` in `ParolaApp/ParolaApp/Links/` is the example to read, with `YtDlpUpdateTests`, which builds it alone.
 
@@ -33,14 +32,14 @@ Older areas still live on `AppModel` and its extensions. They move out one at a 
 
 ## 2. UI element
 
-Add the `Button` / `Toggle` / `MenuItem` / `TextField` / `Picker` / `Slider` / `Menu`. Apply `.axLeaf("Screen.Group.Component.Element")` next to it, using the four-part naming convention.
+Add the `Button` / `Toggle` / `MenuItem` / `TextField` / `Picker` / `Slider` / `Menu`. Apply `.axLeaf("Screen.Component.Element")` next to it, such as `Export.Button.Save`. A menu item needs none: its title finds it.
 
 ## 3. Automation command
 
 Scaffold the command from a terminal:
 
 ```
-scripts/gen-command.sh --name <method> --area <area> --args <list>
+scripts/gen-command.sh --name <method> --area <area> --args <name>:<kind>:<required>:<summary>
 ```
 
 The script appends a fresh `AutomationCommand` value to `ParolaApp/ParolaApp/Bridge/Commands/<Area>Commands.swift` with a TODO inside the handler. Fill in the TODO so the handler calls the feature's method, reached through `AppModel`.

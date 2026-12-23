@@ -24,7 +24,7 @@ WhisperKit (with SpeakerKit) and FluidAudio are pinned to exact versions. The ot
 
 The Mac app also depends on Sparkle, which installs updates and so is pinned to an exact version in `ParolaApp/project.yml` (`exactVersion`). A build never picks up a newer release by itself: to move it, change that version and run `xcodegen generate` in `ParolaApp/`.
 
-`Sources/ParolaCore/` is split by area: `Engine/`, `Transcription/`, `Models/`, `Audio/`, `Library/`, `Transcript/`, `Export/`, `LLM/`, `Translation/`, `Conversation/`, `Delivery/`, `ReadAloud/`, `People/`, `Vocabulary/`, `LinkTools/`, `Intents/`, `Diagnostics/`, `Project/`, `Helper/` and `Types/`.
+`Sources/ParolaCore/` is split by area: `Engine/`, `Transcription/`, `Models/`, `Audio/`, `Library/`, `Transcript/`, `Export/`, `LLM/`, `Translation/`, `Conversation/`, `Delivery/`, `ReadAloud/`, `People/`, `Vocabulary/`, `LinkTools/`, `Programs/` (adding the MCP server to Claude Code, Codex and Cursor), `Intents/`, `Diagnostics/`, `Project/`, `Helper/` and `Types/`.
 
 ### Engines
 
@@ -72,6 +72,7 @@ Inside `ParolaApp/ParolaApp/`:
 | `Views/` | SwiftUI views, in subfolders by area (`Transcript/`, `Library/`, `Settings/`, `Sidebar/`, `Recording/`, `Export/` and others) plus files at the top level |
 | `Dictation/` | Global hotkeys, text insertion into other apps, the dictation HUD |
 | `Recording/`, `Meetings/`, `Live/` | Recording sessions, call detection, live captions |
+| `Runs/` | `LiveRun`, a transcription under way as the page shows it, with the words it has so far, and `RunStatus`, what it says about itself |
 | `Tips/` | The one-time pointers that hang off newer controls: `TipRules` says when one may come up, `TipCenter` runs a window's tips against the ledger of those seen, and `TipPopover.swift` draws them |
 | `ReadAloud/`, `Translation/` | The app side of Read Aloud and transcript translation |
 | `Library/` | The shortcut tiles in the sidebar and on the Library page, watched folders, `AudioRemovalController`, which deletes a new transcript's audio a day after it lands when Keep only the transcript is on, `AudioRetentionController`, which deletes audio once it is as old as the days picked under Delete audio after, and `LabelsController`, which holds the labels' colours and makes every edit to what an entry is labelled with |
@@ -132,7 +133,7 @@ The package and both apps use Swift Testing (`import Testing`); only the iPhone 
 
 | Suite | Where | How to run | Notes |
 |---|---|---|---|
-| Core | `ParolaCore/Tests/`: `ParolaCoreTests` (which also covers `ParolaDictation` and keeps its golden files under `Resources/`), `ParolaCLITests`, `ParolaSpeechTests`, `ParolaMCPTests` | `swift test` in `ParolaCore/` | about 4,500 tests in under half a minute once built |
+| Core | `ParolaCore/Tests/`: `ParolaCoreTests` (which also covers `ParolaDictation` and keeps its golden files under `Resources/`), `ParolaCLITests`, `ParolaSpeechTests`, `ParolaMCPTests`, `ParolaLlamaTests` | `swift test` in `ParolaCore/` | about 5,000 tests in under half a minute once built |
 | App | `ParolaApp/ParolaAppTests/` | `xcodebuild … test` or ⌘U in Xcode | about 11 min |
 | Scenarios | `ParolaCore/Tests/ScenarioTests/` | `scripts/scenarios.sh` | skipped by a plain `swift test` |
 | iPhone and iPad | `ParolaiOS/ParolaiOSTests/` | `scripts/check.sh --ios`, or ⌘U in Xcode on a Simulator | about 350 tests in under a minute once built; needs developer mode on |

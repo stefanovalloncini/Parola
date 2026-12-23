@@ -7,7 +7,7 @@
 #
 # AREA is one of the cases on AutomationCommand.Area:
 #   core | model | transcript | library | batch | recording |
-#   dictation | prompt | settings | window | test | lifecycle
+#   dictation | prompt | settings | window | test | lifecycle | readAloud
 #
 # Each --args spec is:
 #   <name>:<kind>:<required>:<summary>
@@ -69,7 +69,7 @@ if [ -z "$NAME" ] || [ -z "$AREA" ]; then
     exit 2
 fi
 
-VALID_AREAS="core model transcript library batch recording dictation prompt settings window test lifecycle"
+VALID_AREAS="core model transcript library batch recording dictation prompt settings window test lifecycle readAloud"
 case " $VALID_AREAS " in
     *" $AREA "*) ;;
     *)
@@ -81,6 +81,8 @@ esac
 area_to_filename() {
     local area="$1"
     local first
+    # Test-only commands live beside the other simulations.
+    [ "$area" = test ] && area=simulation
     first=$(printf '%s' "${area:0:1}" | tr '[:lower:]' '[:upper:]')
     printf '%s%sCommands.swift' "$first" "${area:1}"
 }

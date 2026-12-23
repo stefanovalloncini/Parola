@@ -83,7 +83,7 @@ scripts/check.sh --only core,app --suites "InterfaceLanguagesTests"
 
 A step also fails on a compiler warning in Parola's sources, and when it runs fewer tests than `scripts/test-baseline.txt` records. The second catches tests that stop running without failing, such as a suite switched off by mistake. If you removed tests on purpose, run `scripts/check.sh --update-baseline` and commit the file with your change. `scripts/check.sh --help` lists the steps and options.
 
-To run one suite on its own, the plain commands work too. In `ParolaCore/`, `swift test` runs the core suite (about 4,500 tests in under half a minute once built) and `swift test --filter LibrarySearchIndexTests` runs a single suite. The app suite runs from Xcode with ⌘U, or:
+To run one suite on its own, the plain commands work too. In `ParolaCore/`, `swift test` runs the core suite (about 5,000 tests in under half a minute once built) and `swift test --filter LibrarySearchIndexTests` runs a single suite. The app suite runs from Xcode with ⌘U, or:
 
 ```sh
 cd ParolaApp
