@@ -54,6 +54,15 @@ struct MarkdownBlockTests {
         ])
     }
 
+    @Test("a paragraph saved with its heading run into it is not drawn as a heading")
+    func flattenedParagraph() {
+        let saved = "## The light The keeper has looked after the lamp for nineteen years.\n\n## The log books"
+        #expect(Markdown.blocks(in: saved) == [
+            .text("The light The keeper has looked after the lamp for nineteen years.\n\n"),
+            .heading(level: 2, words: "The log books"),
+        ])
+    }
+
     @Test("plain text keeps every line break and space, and a line that looks like a link's address keeps its words")
     func plainTextStaysAsTyped() {
         let plain = "One line\nanother  line\n\n\n  Third, 5 - 3\n\n12:30 lunch"

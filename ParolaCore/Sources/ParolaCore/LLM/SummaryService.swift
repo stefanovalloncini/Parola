@@ -437,7 +437,7 @@ public actor SummaryService {
                 if line.isEmpty {
                     flushParagraph()
                 } else {
-                    currentParagraph.append(line)
+                    currentParagraph.append(rawLine)
                 }
             case .chapters:
                 guard let chapter = SummaryService.parseChapter(line) else { continue }
@@ -451,10 +451,33 @@ public actor SummaryService {
         flushParagraph()
 
         let summaryText = summaryParagraphs
-            .map { $0.joined(separator: " ").split(whereSeparator: { $0.isWhitespace }).joined(separator: " ") }
+            .map(SummaryService.paragraph)
             .joined(separator: "\n\n")
             .trimmingCharacters(in: .whitespaces)
         return Summary(text: summaryText, chapters: chapters, actionItems: actionItems)
+    }
+
+    /// Lines a model wrapped become one again; a heading, a list item, a quote and a table row stay on lines of their own.
+    static func paragraph(_ lines: [String]) -> String {
+        var out: [String] = []
+        var goesOn = false
+        for line in lines {
+            var body = line.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            if body.hasPrefix("• ") { body = "-" + body.dropFirst() }
+            if body.prefixMatch(of: /#{1,6} |\|/) != nil {
+                out.append(body)
+                goesOn = false
+            } else if body.prefixMatch(of: /[-*+] |[0-9]{1,3}[.)] |>/) != nil {
+                out.append(line.prefix(while: \.isWhitespace) + body)
+                goesOn = true
+            } else if goesOn, let last = out.popLast() {
+                out.append(last + " " + body)
+            } else {
+                out.append(body)
+                goesOn = true
+            }
+        }
+        return out.joined(separator: "\n")
     }
 
     /// The section a header line opens and the text after the header on that line. Models wrap the header in

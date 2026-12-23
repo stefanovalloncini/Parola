@@ -313,6 +313,24 @@ struct SummaryServiceTests {
         #expect(summary.text == "The speaker paused.\n\nThen they continued.")
     }
 
+    @Test("headings and list items keep their lines, wrapped sentences are joined")
+    func keepsHeadingsAndLists() {
+        let summary = SummaryService.parse("""
+        SUMMARY:
+        ## The light
+        The keeper has looked after it
+        for nineteen years.
+        - Hinges
+          • brass, not
+            steel
+        2. Paint
+
+        CHAPTERS:
+        00:00 Intro
+        """)
+        #expect(summary.text == "## The light\nThe keeper has looked after it for nineteen years.\n- Hinges\n  - brass, not steel\n2. Paint")
+    }
+
     @Test("bold markdown section headers are still recognized")
     func boldMarkdownHeaders() {
         let response = """
