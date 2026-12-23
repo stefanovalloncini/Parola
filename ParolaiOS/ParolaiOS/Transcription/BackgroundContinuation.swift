@@ -8,6 +8,8 @@ import UserNotifications
 enum FileRunStop: Equatable, Sendable {
     case expired
     case tooHot
+    case failed
+    case byPerson
 }
 
 enum FileRunEnd {
@@ -336,6 +338,7 @@ final class BackgroundRunController: FileRunObserving {
     static func notification(for outcomes: [(name: String, end: FileRunEnd)]) -> RunNotification? {
         for outcome in outcomes {
             switch outcome.end {
+            case .landed(_, .byPerson): continue
             case .landed(let id, let reason): return stoppedNotification(name: outcome.name, reason: reason, entryID: id)
             case .stopped: return RunNotification(title: "Parola", body: String(localized: "Couldn't transcribe \(outcome.name)."), entryID: nil)
             default: continue
@@ -377,6 +380,12 @@ final class BackgroundRunController: FileRunObserving {
             RunNotification(
                 title: "Parola",
                 body: String(localized: "Stopped to let the phone cool down. \(name) is in your library: open it and tap Transcribe."),
+                entryID: entryID
+            )
+        case .failed, .byPerson:
+            RunNotification(
+                title: "Parola",
+                body: String(localized: "Couldn't transcribe \(name). It's in your library: open it and tap Transcribe."),
                 entryID: entryID
             )
         }

@@ -15935,6 +15935,35 @@
         }
       }
     },
+    "“%@” is in your library: open it and tap Transcribe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ liegt in der Mediathek: öffnen und auf „Transkribieren“ tippen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” está en tu biblioteca: ábrelo y toca “Transcribir”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » est dans votre bibliothèque : ouvrez-le et touchez « Transcrire »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” è nella libreria: aprilo e tocca “Trascrivi”."
+          }
+        }
+      }
+    },
     "There's no microphone connected.": {
       "extractionState": "manual",
       "localizations": {

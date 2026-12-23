@@ -70,7 +70,6 @@ final class ShareInboxImporter {
                 ShareInbox.remove(item)
             case .landed:
                 ShareInbox.remove(item)
-                return
             case .failed(let transient):
                 if transient {
                     _ = ShareInbox.giveBackAttempt(item)

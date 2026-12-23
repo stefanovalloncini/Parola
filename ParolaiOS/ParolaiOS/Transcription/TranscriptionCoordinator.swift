@@ -271,9 +271,12 @@ final class TranscriptionCoordinator {
     }
 
     static func removeImportCopy(_ copy: URL) {
-        let folder = copy.deletingLastPathComponent()
-        guard folder.lastPathComponent.hasPrefix(importFolderPrefix) else { return }
-        try? FileManager.default.removeItem(at: folder)
+        guard isImportCopy(copy) else { return }
+        try? FileManager.default.removeItem(at: copy.deletingLastPathComponent())
+    }
+
+    private static func isImportCopy(_ file: URL) -> Bool {
+        file.deletingLastPathComponent().lastPathComponent.hasPrefix(importFolderPrefix)
     }
 
     /// The copies whose runs ended with the app go to the Inbox, which tries each again and counts the tries. Only before the first import of a launch.
@@ -349,6 +352,7 @@ final class TranscriptionCoordinator {
         await beginRun(token: generation, name: Self.runName(for: audio), audio: audio)
         do {
             if let downloadGate, !(await downloadGate.allowsDownload(of: settings.modelName)) {
+                if Self.isImportCopy(audio) { keepCopy = await landUntranscribed(audio: audio, digest: digest) == nil }
                 finishRun(token: generation, .cancelled)
                 return .blocked
             }
@@ -381,8 +385,22 @@ final class TranscriptionCoordinator {
             finishRun(token: generation, .stopped(stop))
             return .stopped
         } catch {
-            ended = .failed(message: FailureText.message(for: error))
-            finishRun(token: generation, .failed)
+            let reason = FailureText.message(for: error)
+            ended = .failed(message: reason)
+            var end = FileRunEnd.failed
+            // The Inbox tries a shared file again itself; a picked one has nobody else to keep it.
+            if Self.isImportCopy(audio) {
+                if let entry = await landUntranscribed(audio: audio, digest: digest) {
+                    let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: false)
+                    ended = .failed(message: reason + " " + String(localized: "“\(title)” is in your library: open it and tap Transcribe."))
+                    entryTranscriptionFailure = reason
+                    failedEntryID = entry.id
+                    end = .landed(entryID: entry.id, .failed)
+                } else {
+                    keepCopy = true
+                }
+            }
+            finishRun(token: generation, end)
             return .failed(transient: Self.isTransient(error))
         }
     }
@@ -570,7 +588,9 @@ final class TranscriptionCoordinator {
         return await session.recordingAudioURL()?.standardizedFileURL == url.standardizedFileURL
     }
 
+    /// Ends the file run the way the person asked: a file that has no entry yet lands as one without words, and an entry stays as it was.
     func cancelFileTranscription() {
+        if transcribingEntryID == nil { activeRun?.stop = .byPerson }
         transcribeTask?.cancel()
         transcribeTask = nil
     }

@@ -310,7 +310,7 @@ struct LibraryListView: View {
                 .matchedTransitionSource(id: entry.id, in: zoomNamespace)
             VStack(alignment: .leading, spacing: 3) {
                 titleLine(display)
-                if let meta = Self.meta(for: display) {
+                if let meta = Self.meta(for: display, isRunning: model.coordinator.transcribingEntryID == entry.id) {
                     Text(meta)
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -380,8 +380,13 @@ struct LibraryListView: View {
         }
     }
 
-    static func meta(for display: LibraryRowDisplay) -> String? {
-        let parts = [display.when, display.duration].compactMap { $0 }.filter { !$0.isEmpty }
+    /// Without its words a recording says so: its row is otherwise like any that has been transcribed.
+    static func meta(for display: LibraryRowDisplay, isRunning: Bool = false) -> String? {
+        let manifest = display.entry.manifest
+        let waitsForWords = manifest.modelName.isEmpty && !manifest.originalAudioName.isEmpty
+            && manifest.audioDeletedAt == nil && (manifest.wordCount ?? 0) == 0
+        let text = isRunning ? String(localized: "Transcribing…") : waitsForWords ? String(localized: "Not transcribed") : nil
+        let parts = [display.when, display.duration, text].compactMap { $0 }.filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
