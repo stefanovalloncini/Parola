@@ -257,6 +257,7 @@ The changes you are most likely to notice:
 - Search results, folder labels, the sidebar and Statistics are better aligned.
 - Lists in Settings are quieter: a row's buttons and the boxes around its fields stand out when you point at them, and an empty list shows an example of what goes in it.
 - Settings are easier to read: shorter notes in plain words, the settings most people need first in each pane, and rarely used ones behind a fold. Customization is now Appearance, Record Meetings is Meetings, and Ignored Segments is Ignored Phrases.
+- The Settings list has 18 rows instead of 26, and a control at the top of a page switches between the parts that share it: Words and Snippets; Watched Folders and Links; Export Presets, Batch Export and Auto-Export; AI Services and Prompts; Transcription Defaults and Ignored Phrases. Updates and Advanced are in General. The search finds each part by its old name.
 - The Settings window shows each pane's name and what it is for in its title bar, without the empty band.
 - Downloads of models and voices go on from where they stopped after a pause, a lost connection or a quit. They run one after the other beside other work, and show size, speed and time left. On a hotspot or a limited connection they wait for Wi-Fi, unless you press Download Anyway.
 - Settings ▸ Local Models starts with the models on this Mac, recommends one, and says what each is used for and how fast it was. Unused ones are offered for deletion.

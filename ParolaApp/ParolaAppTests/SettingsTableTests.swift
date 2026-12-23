@@ -72,13 +72,13 @@ struct SettingsTableTests {
         "introductionComplete", "modelOfferDeclined", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "librarySortOrder", "libraryLayout", "lastRecordSource", "queueSaveToFolder",
         "shortcutsSidebarCollapsed",
         "recordingPillOrigin", "dictationHUDSpots",
-        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
+        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "settingsParts", "lastFindQuery", "recentFiles",
         "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "scratchpadKeepOnTop",
     ]
 
     private static let neverExported: Set<String> = [
         "recordingPillOrigin", "dictationHUDSpots",
-        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
+        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "settingsParts", "lastFindQuery", "recentFiles",
         "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "scratchpadKeepOnTop", "inputDeviceUID", "inputDeviceOrder",
         "removesTranscribedAudio", "audioRetentionDays",
     ]
@@ -233,7 +233,7 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 210)
+        #expect(Self.tableKeys.count == 211)
         #expect(expected.count == 197)
 
         let defaults = temporaryDefaults()
@@ -423,7 +423,7 @@ struct SettingsTableTests {
         "autoExportFolder", "remoteAIAcknowledged", "playbackRate",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
         "introductionComplete", "modelOfferDeclined", "shortcutsSidebarCollapsed", "recordingPillOrigin", "dictationHUDSpots",
-        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "videoCaptionSize", "videoCaptionSpeakerNames", "showTips",
+        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "settingsParts", "videoCaptionSize", "videoCaptionSpeakerNames", "showTips",
         "showTitlesInWidgets", "SUAutomaticallyUpdate",
     ]
 
@@ -456,6 +456,7 @@ struct SettingsTableTests {
         "modelOfferDeclined": .bool(false),
         "inspectorDetailsExpanded": .bool(false),
         "inspectorInsightsExpanded": .bool(false),
+        "settingsParts": .string("{}"),
         "videoCaptionSize": .string("medium"),
         "videoCaptionSpeakerNames": .bool(false),
         "showTips": .bool(true),

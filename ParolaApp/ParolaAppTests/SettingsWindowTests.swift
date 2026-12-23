@@ -77,6 +77,35 @@ struct SettingsWindowTests {
         }
     }
 
+    @Test("a pane that shares its page opens there under its own summary, with every part in the control on top")
+    func partOpensOnItsPage() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            model.settingsPane = SettingsRoute.snippets.rawValue
+            let hosted = hostWindow(model)
+            defer { hosted.close() }
+            let page = SettingsSidebarCatalog.page(of: .snippets, features: model.features)
+            let titled = await waitUntil { hosted.window.title == page.label }
+            #expect(titled, "title \(hosted.window.title)")
+            #expect(hosted.window.subtitle == SettingsRoute.snippets.summary)
+            @MainActor func parts() -> NSSegmentedControl? {
+                views(in: hosted.host).lazy.compactMap { $0 as? NSSegmentedControl }.first { $0.segmentCount == page.parts.count }
+            }
+            let control = try #require(parts(), "no control for the parts")
+            #expect((0..<control.segmentCount).map { control.label(forSegment: $0) } == page.parts.map(\.label))
+            #expect(control.selectedSegment == 1)
+            let noted = await waitUntil {
+                SettingsParts(stored: defaults.string(forKey: SettingKey.settingsParts.rawValue) ?? "").part(of: page) == .snippets
+            }
+            #expect(noted, "the page forgot its part")
+
+            model.settingsPane = SettingsRoute.people.rawValue
+            let left = await waitUntil { hosted.window.title == SettingsRoute.people.label }
+            #expect(left)
+            #expect(parts() == nil, "a pane of its own shows no control")
+        }
+    }
+
     @Test("the window keeps the sidebar toggle, so it has a toolbar that stacks the title over the summary")
     func sidebarToggleGivesTheWindowAToolbar() async {
         await withIsolatedDefaults { defaults in
@@ -123,7 +152,7 @@ struct SettingsWindowTests {
             let model = makeModel(defaults)
             let hosted = hostWindow(model)
             defer { hosted.close() }
-            let all = SettingsSidebarCatalog.visibleGroups(features: model.features, search: "").flatMap(\.routes)
+            let all = SettingsSidebarCatalog.visibleGroups(features: model.features, search: "").flatMap(\.pages)
             let listed = await waitUntil { sidebarRoutes(in: hosted).count == all.count }
             #expect(listed, "\(sidebarRoutes(in: hosted))")
 
@@ -138,6 +167,10 @@ struct SettingsWindowTests {
             #expect(expected == ["shortcuts", "microphone", "recordMeetings"])
             let narrowed = await waitUntil { sidebarRoutes(in: hosted) == expected }
             #expect(narrowed, "\(sidebarRoutes(in: hosted))")
+
+            type("snippet", into: field)
+            let part = await waitUntil { sidebarRoutes(in: hosted) == ["snippets"] }
+            #expect(part, "a search names the part itself: \(sidebarRoutes(in: hosted))")
 
             type("", into: field)
             let restored = await waitUntil { sidebarRoutes(in: hosted).count == all.count }
