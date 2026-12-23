@@ -59,7 +59,7 @@ struct PromptsPane: View {
                 }
             }
 
-            SettingHelper(text: "Built-in prompts are read-only. Add your own to get a new entry in the Transcript menu, and drag them to change the order.")
+            SettingHelper(text: "Your own prompts show in the Transcript menu; drag them to change the order. To change a built-in one, open it and choose Duplicate.")
         }
         .task { await reload() }
         .sheet(item: $editing) { draft in
