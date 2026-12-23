@@ -50,11 +50,7 @@ private struct WatchedFoldersPaneBody: View {
                 }
             }
 
-            if model.features.isEnabled(.batch) {
-                SettingHelper(text: "New files added to a watched folder are transcribed automatically unless you turn that off in Options. That includes files added while Parola was closed. Files already there when you add the folder are ignored.")
-            } else {
-                SettingHelper(text: "New files dropped into a watched folder are transcribed automatically, including ones added while Parola was closed. Files already there when you add the folder are ignored.")
-            }
+            SettingHelper(text: "New files are transcribed on their own, also the ones added while Parola was closed. Files already in the folder are left alone.")
             ResetPaneButton(scope: .watchedFolders)
         }
         .sheet(item: optionsFolder) { folder in

@@ -25316,31 +25316,31 @@
         }
       }
     },
-    "New files added to a watched folder are transcribed automatically unless you turn that off in Options. That includes files added while Parola was closed. Files already there when you add the folder are ignored.": {
+    "New files are transcribed on their own, also the ones added while Parola was closed. Files already in the folder are left alone.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neue Dateien in einem überwachten Ordner werden automatisch transkribiert, außer das ist in den Optionen deaktiviert. Das gilt auch für Dateien, die hinzukommen, während Parola geschlossen ist. Dateien, die beim Hinzufügen des Ordners schon darin liegen, werden ignoriert."
+            "value": "Neue Dateien werden von selbst transkribiert, auch die, die hinzukamen, während Parola geschlossen war. Dateien, die schon im Ordner sind, bleiben unberührt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los archivos nuevos que se añaden a una carpeta vigilada se transcriben automáticamente, salvo que lo desactives en Opciones. Esto incluye los añadidos mientras Parola estaba cerrado. Los archivos que ya estaban al añadir la carpeta se ignoran."
+            "value": "Los archivos nuevos se transcriben solos, también los que llegaron con Parola cerrado. Los que ya estaban en la carpeta no se tocan."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les nouveaux fichiers ajoutés à un dossier surveillé sont transcrits automatiquement, sauf si vous le désactivez dans Options. Cela inclut les fichiers ajoutés pendant que Parola était fermé. Les fichiers déjà présents quand vous ajoutez le dossier sont ignorés."
+            "value": "Les nouveaux fichiers sont transcrits tout seuls, même ceux ajoutés pendant que Parola était fermé. Les fichiers déjà présents ne sont pas touchés."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I nuovi file aggiunti a una cartella monitorata vengono trascritti automaticamente, a meno che tu non lo disattivi in Opzioni. Vale anche per i file aggiunti mentre Parola era chiuso. I file già presenti quando aggiungi la cartella vengono ignorati."
+            "value": "I nuovi file vengono trascritti da soli, anche quelli arrivati mentre Parola era chiuso. I file già nella cartella non vengono toccati."
           }
         }
       }
@@ -47523,35 +47523,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nuova registrazione audio di sistema"
-          }
-        }
-      }
-    },
-    "New files dropped into a watched folder are transcribed automatically, including ones added while Parola was closed. Files already there when you add the folder are ignored.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neue Dateien in einem überwachten Ordner werden automatisch transkribiert, auch solche, die hinzukommen, während Parola geschlossen ist. Dateien, die beim Hinzufügen des Ordners schon darin liegen, werden ignoriert."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los archivos nuevos que sueltas en una carpeta vigilada se transcriben automáticamente, incluidos los añadidos mientras Parola estaba cerrado. Los archivos que ya estaban al añadir la carpeta se ignoran."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les nouveaux fichiers déposés dans un dossier surveillé sont transcrits automatiquement, y compris ceux ajoutés pendant que Parola était fermé. Les fichiers déjà présents quand vous ajoutez le dossier sont ignorés."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I nuovi file aggiunti a una cartella monitorata vengono trascritti automaticamente, anche quelli arrivati mentre Parola era chiuso. I file già presenti quando aggiungi la cartella vengono ignorati."
           }
         }
       }
