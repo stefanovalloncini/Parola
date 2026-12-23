@@ -1018,7 +1018,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Case-sensitive"
+            "value": "Distingui maiuscole e minuscole"
           }
         }
       }
@@ -3446,41 +3446,6 @@
         }
       }
     },
-    "find": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "suchen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "find"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "buscar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "rechercher"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "trova"
-          }
-        }
-      }
-    },
     "language.ar": {
       "extractionState": "manual",
       "localizations": {
@@ -4947,41 +4912,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio, in parola."
-          }
-        }
-      }
-    },
-    "replace": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ersetzen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "replace"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "reemplazar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "remplacer"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sostituisci"
           }
         }
       }
@@ -19391,6 +19321,35 @@
         }
       }
     },
+    "Heard": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gehört"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oído"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entendu"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sentito"
+          }
+        }
+      }
+    },
     "written": {
       "extractionState": "manual",
       "localizations": {
@@ -19416,6 +19375,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "scritto"
+          }
+        }
+      }
+    },
+    "Written": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschrieben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escrito"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrit"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scritto"
           }
         }
       }

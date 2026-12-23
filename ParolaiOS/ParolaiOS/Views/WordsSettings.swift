@@ -163,12 +163,13 @@ private struct WordEditor: View {
     var body: some View {
         Form {
             Section {
-                TextField("find", text: $rule.find, prompt: Text("heard"))
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                TextField("replace", text: $rule.replace, prompt: Text("written"))
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
+                Group {
+                    LabeledContent("Heard") { TextField("Heard", text: $rule.find, prompt: Text("heard")) }
+                    LabeledContent("Written") { TextField("Written", text: $rule.replace, prompt: Text("written")) }
+                }
+                .multilineTextAlignment(.trailing)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
                 if let shownError {
                     Label(shownError, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
