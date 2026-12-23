@@ -20,6 +20,18 @@ struct StatusBannerTests {
         #expect(StatusBannerCopy.text(for: phase) == expected)
     }
 
+    @Test("the messages follow the app's language")
+    func translated() throws {
+        let german = try #require(Bundle.main.path(forResource: "de", ofType: "lproj").flatMap(Bundle.init(path:)))
+        let phases: [TranscriptionCoordinator.Phase] = [
+            .downloadingModel(name: "openai_whisper-tiny", progress: 0.42), .loadingModel(name: "openai_whisper-tiny"),
+            .transcribing(file: URL(fileURLWithPath: "/tmp/clip.wav")), .finishing,
+        ]
+        for phase in phases {
+            #expect(StatusBannerCopy.text(for: phase, bundle: german) != StatusBannerCopy.text(for: phase))
+        }
+    }
+
     @Test(
         "isError is true only for failed phase",
         arguments: [
