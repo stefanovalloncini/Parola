@@ -31,6 +31,8 @@ struct DictationPane: View {
             }
             .disabled(!model.settings.dictationEnabled)
             DictationHistorySection()
+            more
+                .disabled(!model.settings.dictationEnabled)
             ResetPaneButton(scope: .dictation)
         }
         .onAppear {
@@ -45,31 +47,7 @@ struct DictationPane: View {
     @ViewBuilder
     private var settings: some View {
         @Bindable var userSettings = model.settings
-        SettingsSection("Preview") {
-            DictationHUDPreview(
-                style: model.settings.dictationIndicatorStyle,
-                modeName: currentModeName
-            )
-        }
-        SettingsSection("Dictation") {
-            SettingRow("Mode",
-                       descriptionVerbatim: model.settings.dictationMode.description) {
-                Picker("", selection: $userSettings.dictationModeRaw) {
-                    ForEach(DictationMode.allCases, id: \.rawValue) { mode in
-                        Text(mode.displayName).tag(mode.rawValue)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(width: 200, alignment: .trailing)
-                .axLeaf("Dictation.Picker.Mode")
-            }
-            DictationModelRow()
-            SettingRow("Use the keyboard's language",
-                       description: "Dictation uses the language of the keyboard layout you're typing with. A language set for the app or website still wins.") {
-                Toggle("", isOn: $userSettings.dictationMatchesKeyboardLanguage).labelsHidden()
-                    .axLeaf("Dictation.Toggle.MatchKeyboardLanguage")
-            }
+        SettingsSection("Starting and stopping") {
             SettingRow("Dictation shortcut",
                        descriptionVerbatim: activationDescription) {
                 HotkeyRecorder(
@@ -81,7 +59,31 @@ struct DictationPane: View {
                     onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                 )
             }
+            .help(model.dictationLoneKey == nil ? "" : String(localized: "Pressed with another key, as in a shortcut, it doesn't start dictation."))
             GlobeKeyNote(axID: "Dictation.Button.OpenKeyboardSettings")
+            SettingRow("How the shortcut works",
+                       description: model.settings.dictationMode.note) {
+                Picker("", selection: $userSettings.dictationModeRaw) {
+                    ForEach(DictationMode.allCases, id: \.rawValue) { mode in
+                        Text(mode.title).tag(mode.rawValue)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 200, alignment: .trailing)
+                .axLeaf("Dictation.Picker.Mode")
+            }
+            SettingRow("Play sounds",
+                       description: "When dictation starts, when the text goes in, and when something goes wrong.") {
+                Toggle("", isOn: $userSettings.dictationSounds).labelsHidden()
+                    .axLeaf("Dictation.Toggle.Sounds")
+            }
+        }
+        SettingsSection("Preview") {
+            DictationHUDPreview(
+                style: model.settings.dictationIndicatorStyle,
+                modeName: currentModeName
+            )
             SettingRow("Indicator style",
                        descriptionVerbatim: model.settings.dictationIndicatorStyle.description) {
                 Picker("", selection: $userSettings.dictationIndicatorStyleRaw) {
@@ -94,30 +96,24 @@ struct DictationPane: View {
                 .frame(width: 200, alignment: .trailing)
                 .axLeaf("Dictation.Picker.IndicatorStyle")
             }
-            SettingRow("Play sounds",
-                       description: "Plays a sound when dictation starts and when it inserts the text. A different one plays if something goes wrong.") {
-                Toggle("", isOn: $userSettings.dictationSounds).labelsHidden()
-                    .axLeaf("Dictation.Toggle.Sounds")
+        }
+        SettingsSection("Model and language") {
+            DictationModelRow()
+            SettingRow("Use the keyboard's language",
+                       description: "Listens in the language of the keyboard layout you're typing with.") {
+                Toggle("", isOn: $userSettings.dictationMatchesKeyboardLanguage).labelsHidden()
+                    .axLeaf("Dictation.Toggle.MatchKeyboardLanguage")
             }
-            SettingRow("HUD opacity",
-                       description: "Fades the HUD's background. The words and the level bars stay solid.") {
-                HStack(spacing: 8) {
-                    Slider(value: $userSettings.dictationHudOpacity, in: 0.4...1.0)
-                        .frame(width: 160)
-                        .axLeaf("Dictation.Slider.HudOpacity")
-                    Text(AppFormat.percent(model.settings.dictationHudOpacity))
-                        .font(DS.Font.secondaryDigits)
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .frame(width: 40, alignment: .trailing)
-                }
-            }
+            .help("A language set for the app or website still wins.")
+        }
+        SettingsSection("The text") {
             SettingRow("Cleanup style",
-                       description: "Voice inserts the transcript as spoken; the other styles rewrite it with the on-device model.") {
+                       description: "“Voice” keeps your words as spoken. The others let the AI rewrite them.") {
                 DictationModeRow(selectedID: $userSettings.dictationCleanupPromptID)
             }
             if fitsApp { FittedAppsRow() }
             SettingRow("Strip self-corrections",
-                       description: "Drops “scratch that”, “wait, no”, and collapses “, I mean,” hedges.") {
+                       description: "Leaves out what you take back with “scratch that” or “wait, no”.") {
                 Toggle("", isOn: $userSettings.dictationStripSelfCorrections).labelsHidden()
                     .axLeaf("Dictation.Toggle.StripSelfCorrections")
             }
@@ -127,45 +123,19 @@ struct DictationPane: View {
                     .disabled(!VoiceCommands.supports(language: model.settings.selectedLanguage))
                     .axLeaf("Dictation.Toggle.SpokenPunctuation")
             }
-            SettingRow("Paste delay",
-                       description: "Wait this long after dictation ends before pasting. Useful when the target app needs a beat to refocus.") {
-                HStack(spacing: 6) {
-                    Slider(value: pasteDelayBinding, in: 0...1000, step: 50)
-                        .frame(width: 160)
-                        .axLeaf("Dictation.Slider.PasteDelay")
-                    Text("\(model.settings.dictationPasteDelayMs) ms")
-                        .font(DS.Font.secondaryDigits)
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .frame(width: 56, alignment: .trailing)
-                }
-            }
+            .help("Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.")
             SettingRow("Press Return after inserting",
-                       description: "Presses Return once the text is in, to send a message or run a command.") {
+                       description: "Sends the message or runs the command each time.") {
                 Toggle("", isOn: $userSettings.dictationPressesReturn).labelsHidden()
                     .axLeaf("Dictation.Toggle.PressesReturn")
             }
-            SettingRow("End word sends",
-                       description: "End a dictation with “send” to press Return after the text. The word is left out. It also works with “invia”, “enviar”, “envoyer” and “senden”.") {
+            SettingRow("Send by saying “send”",
+                       description: "End a dictation with “send”, “invia”, “enviar”, “envoyer” or “senden” and Parola presses Return.") {
                 Toggle("", isOn: $userSettings.dictationEndWordSends).labelsHidden()
                     .axLeaf("Dictation.Toggle.EndWordSends")
             }
         }
-        SettingsSection("Context (optional)") {
-            SettingRow("Include selected text",
-                       description: "Sends the highlighted text in the frontmost app to the cleanup model so proper nouns spell right. Requires Accessibility permission.") {
-                Toggle("", isOn: $userSettings.dictationContextSelection).labelsHidden()
-                    .axLeaf("Dictation.Toggle.ContextSelection")
-            }
-            SettingRow("Include clipboard",
-                       description: "Adds the current clipboard string. Disable when the clipboard might hold sensitive data.") {
-                Toggle("", isOn: $userSettings.dictationContextClipboard).labelsHidden()
-                    .axLeaf("Dictation.Toggle.ContextClipboard")
-            }
-            SettingRow("Include screen content (OCR)",
-                       description: "Reads on-screen text in the frontmost window via OCR. Slower, requires Screen Recording permission, and the window content is sent to the cleanup model.") {
-                Toggle("", isOn: $userSettings.dictationContextScreen).labelsHidden()
-                    .axLeaf("Dictation.Toggle.ContextScreen")
-            }
+        SettingsSection("What the AI may read to spell names right") {
             SettingRow("Use text around the cursor",
                        descriptionVerbatim: fieldContextDescription) {
                 Toggle("", isOn: $userSettings.dictationContextField).labelsHidden()
@@ -173,38 +143,86 @@ struct DictationPane: View {
             }
             if model.settings.dictationContextField, model.resolvedLanguageModelChoice(for: .dictationCleanup).isRemote {
                 SettingRow("Also send to online services",
-                           description: "Your cleanup runs on an online service. Turn this on to send it the text around the cursor too; off, only the speech model on this Mac uses it.") {
+                           description: "Your cleanup runs on an online service. Off, the text around the cursor stays on this Mac.") {
                     Toggle("", isOn: $userSettings.dictationContextFieldOnline).labelsHidden()
                         .axLeaf("Dictation.Toggle.ContextFieldOnline")
                 }
             }
+            SettingRow("Include selected text",
+                       description: "The text you have highlighted. Needs the Accessibility permission.") {
+                Toggle("", isOn: $userSettings.dictationContextSelection).labelsHidden()
+                    .axLeaf("Dictation.Toggle.ContextSelection")
+            }
+            SettingRow("Include clipboard",
+                       description: "What you copied last. Leave it off if you copy passwords or other private things.") {
+                Toggle("", isOn: $userSettings.dictationContextClipboard).labelsHidden()
+                    .axLeaf("Dictation.Toggle.ContextClipboard")
+            }
+            SettingRow("Include what's on screen",
+                       description: "The text in the front window. Slower, and needs the Screen Recording permission.") {
+                Toggle("", isOn: $userSettings.dictationContextScreen).labelsHidden()
+                    .axLeaf("Dictation.Toggle.ContextScreen")
+            }
         }
-        SettingHelper(text: "Context reaches the cleanup model only when a style other than Voice runs, to help spell proper nouns and technical terms. Text around the cursor is on by default; the others are off.")
+        SettingHelper(text: "The style Voice sends none of this to an AI. If your cleanup runs on an online service, selected text, the clipboard and the screen go to it when they are on.")
 
-        SettingsSection("Per-app workflows") {
-            let seeds = AppModel.dictationOverrideApps
-            ForEach(Array(seeds.enumerated()), id: \.element.bundleID) { idx, app in
-                WorkflowRow(app: app, isRemovable: false)
-            }
-            ForEach(Array(customApps.enumerated()), id: \.element.bundleID) { _, app in
-                WorkflowRow(app: app, isRemovable: true)
+        SettingsSection("Apps and websites") {
+            SettingsFold("Different settings for some apps", leaf: "Dictation.Fold.Apps", startsOpen: !model.dictationWorkflows().isEmpty) {
+                ForEach(AppModel.dictationOverrideApps, id: \.bundleID) { app in
+                    WorkflowRow(app: app, isRemovable: false)
+                }
+                ForEach(customApps, id: \.bundleID) { app in
+                    WorkflowRow(app: app, isRemovable: true)
+                }
+                LabeledContent {
+                    Button("Add App…") {
+                        model.presentAddDictationAppPanel()
+                        customApps = model.customDictationOverrideApps()
+                    }
+                    .axLeaf("Dictation.Button.AddApp")
+                } label: {
+                    Text("Used while you dictate into that app. In a browser, a rule for a website comes before the app's row.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
-        HStack {
-            Button {
-                model.presentAddDictationAppPanel()
-                customApps = model.customDictationOverrideApps()
-            } label: {
-                Label("Add App…", systemImage: "plus.circle")
+    }
+
+    private var more: some View {
+        @Bindable var userSettings = model.settings
+        return SettingsSection {
+            SettingsFold("More", leaf: "Dictation.Fold.More") {
+                SettingRow("Indicator opacity",
+                           description: "Fades the background only. The words and the level bars stay solid.") {
+                    HStack(spacing: 8) {
+                        Slider(value: $userSettings.dictationHudOpacity, in: 0.4...1.0)
+                            .frame(width: 160)
+                            .axLeaf("Dictation.Slider.HudOpacity")
+                        Text(AppFormat.percent(model.settings.dictationHudOpacity))
+                            .font(DS.Font.secondaryDigits)
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .frame(width: 56, alignment: .trailing)
+                    }
+                }
+                SettingRow("Wait before pasting",
+                           description: "Raise it if an app misses the beginning of the text.") {
+                    HStack(spacing: 8) {
+                        Slider(value: pasteDelayBinding, in: 0...1000, step: 50)
+                            .frame(width: 160)
+                            .axLeaf("Dictation.Slider.PasteDelay")
+                        Text("\(model.settings.dictationPasteDelayMs) ms")
+                            .font(DS.Font.secondaryDigits)
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .frame(width: 56, alignment: .trailing)
+                    }
+                }
             }
-            .axLeaf("Dictation.Button.AddApp")
-            Spacer()
         }
-        SettingHelper(text: "When the frontmost app matches, dictation uses these overrides. Prompt cleans up the text after transcription; language hints the engine before it. In supported browsers, a URL rule wins over the app's row, and each field left at “Same as app” follows the app's row.")
     }
 
     private var enableDescription: String {
-        String(localized: "Turns on the dictation shortcut so you can dictate into any app. A mic icon in the menu bar also starts and stops it.")
+        String(localized: "Speak into any app with the shortcut, or from the microphone in the menu bar.")
     }
 
     private var isBareFunctionKey: Bool {
@@ -214,17 +232,15 @@ struct DictationPane: View {
     }
 
     private var activationDescription: String {
-        var text = String(localized: "Click to record a key combination, or one key on its own: Fn, right ⌘ or right ⌥.")
-        if model.dictationLoneKey != nil {
-            text += " " + String(localized: "Pressed with another key, as in a shortcut, it doesn't start dictation.")
-        } else if isBareFunctionKey {
+        var text = String(localized: "Click, then press the keys. One key alone works too: Fn, right ⌘ or right ⌥.")
+        if model.dictationLoneKey == nil, isBareFunctionKey {
             text += " " + String(localized: "Bare F-keys need Fn unless “standard function keys” is on in Keyboard settings.")
         }
         return text
     }
 
     private var fieldContextDescription: String {
-        var text = String(localized: "Reads the text before and after the cursor in the field you dictate into, so the dictation continues the sentence and names come out spelled as they are there. Password fields are never read, and the text is not kept.")
+        var text = String(localized: "Continues your sentence and spells names as they are there. Password fields are never read, and the text isn't kept.")
         if !model.dictationPermissions.accessibilityGranted {
             text += " " + String(localized: "Needs Accessibility permission.")
         }
@@ -232,9 +248,9 @@ struct DictationPane: View {
     }
 
     private var spokenPunctuationDescription: String {
-        var text = String(localized: "Turns “new line”, “comma” or “question mark” into the punctuation mark, in English, Italian, Spanish, French and German. Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.")
+        var text = String(localized: "“Comma” or “new line” becomes the mark itself, in English, Italian, Spanish, French and German.")
         if !VoiceCommands.supports(language: model.settings.selectedLanguage) {
-            text += " " + String(localized: "Set the dictation language to one of these to use it: with automatic detection the words stay as spoken.")
+            text += " " + String(localized: "Choose one of these as the language to use it.")
         }
         return text
     }
@@ -290,6 +306,24 @@ struct DictationPermissionsSection: View {
                 },
                 actionLabel: String(localized: "Allow…")
             )
+        }
+    }
+}
+
+private extension DictationMode {
+    var title: LocalizedStringKey {
+        switch self {
+        case .pushToTalk: "Hold to talk"
+        case .toggle: "Press to start and stop"
+        case .hybrid: "Hold or press"
+        }
+    }
+
+    var note: LocalizedStringKey {
+        switch self {
+        case .pushToTalk: "Hold it while you speak. The text goes in when you let go."
+        case .toggle: "Press it to start, and again to insert the text."
+        case .hybrid: "Hold it while you speak, or press it once to start and again to insert the text."
         }
     }
 }

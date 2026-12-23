@@ -44,7 +44,7 @@ struct WorkflowRow: View {
                             Button {
                                 isAddingRule = true
                             } label: {
-                                Label("Add URL Rule", systemImage: "plus.circle")
+                                Label("Add a Website", systemImage: "plus.circle")
                                     .font(DS.Font.secondary)
                             }
                             .buttonStyle(.borderless)
@@ -96,7 +96,7 @@ struct WorkflowRow: View {
 
     private var promptPicker: some View {
         Picker("Cleanup prompt", selection: promptBinding) {
-            Text("Default prompt").tag("")
+            Text("Default style").tag("")
             Text("Fits the app").tag(DictationModePreset.fitsAppID)
             Text("Voice").tag(DictationModePreset.voiceID)
             ForEach(Prompt.dictationBuiltIns + model.cachedDictationUserPrompts) { prompt in
@@ -105,7 +105,8 @@ struct WorkflowRow: View {
         }
         .labelsHidden()
         .pickerStyle(.menu)
-        .frame(width: 170)
+        .frame(maxWidth: 190, alignment: .trailing)
+        .help("Cleanup style")
         .axLeaf("Workflow.Picker.Prompt")
     }
 
@@ -125,7 +126,8 @@ struct WorkflowRow: View {
         }
         .labelsHidden()
         .pickerStyle(.menu)
-        .frame(width: 120, alignment: .trailing)
+        .fixedSize()
+        .help("How the text goes in: pasted, or typed letter by letter for apps that don't take a paste")
         .axLeaf("Workflow.Picker.Insertion")
     }
 
@@ -137,7 +139,8 @@ struct WorkflowRow: View {
         }
         .labelsHidden()
         .pickerStyle(.menu)
-        .frame(width: 120, alignment: .trailing)
+        .fixedSize()
+        .help("Whether Parola presses Return after the text")
         .axLeaf("Workflow.Picker.Send")
     }
 

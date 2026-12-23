@@ -28,7 +28,7 @@ struct LanguageOverridePicker: View {
         }
         .labelsHidden()
         .pickerStyle(.menu)
-        .frame(width: 130)
+        .frame(minWidth: 110, maxWidth: 150, alignment: .trailing)
         .axLeaf(leaf)
         .popover(isPresented: $choosingOther, arrowEdge: .bottom) {
             LanguageSearchList(

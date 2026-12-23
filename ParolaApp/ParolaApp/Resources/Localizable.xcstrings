@@ -8409,60 +8409,89 @@
         }
       }
     },
-    "Turns “new line”, “comma” or “question mark” into the punctuation mark, in English, Italian, Spanish, French and German. Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.": {
+    "Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Macht aus „neue Zeile“, „Komma“ oder „Fragezeichen“ das Satzzeichen, auf Englisch, Italienisch, Spanisch, Französisch und Deutsch. Solange nichts geändert wird, ist es bei den bereinigenden Stilen aktiv und bei „Stimme“ aus; „Zurücksetzen“ stellt das wieder her."
+            "value": "Bis du es änderst, ist es bei den Stilen, die bereinigen, an und bei „Stimme“ aus; „Zurücksetzen“ stellt das wieder her."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Convierte “nueva línea”, “coma” o “signo de interrogación” en el signo de puntuación, en inglés, italiano, español, francés y alemán. Mientras no lo cambies, está activado en los estilos que limpian y desactivado en Voz; Restablecer lo deja de nuevo así."
+            "value": "Hasta que lo cambies, está activado en los estilos que limpian y desactivado en Voz; al restablecer vuelve a ser así."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transforme « à la ligne », « virgule » ou « point d'interrogation » en signe de ponctuation, en anglais, italien, espagnol, français et allemand. Tant que vous ne le modifiez pas, ce réglage est activé pour les styles qui nettoient et désactivé pour Voix ; Réinitialiser rétablit ce comportement."
+            "value": "Tant que vous n'y touchez pas, l'option est activée pour les styles qui nettoient et désactivée pour Voix ; la réinitialisation y revient."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trasforma “a capo”, “virgola” o “punto interrogativo” nel segno di punteggiatura, in inglese, italiano, spagnolo, francese e tedesco. Finché non la cambi, è attiva per gli stili che puliscono e spenta per Voce; Ripristina la riporta così."
+            "value": "Finché non lo cambi, è attivo per gli stili che puliscono e disattivato per Voce; ripristinando torna così."
           }
         }
       }
     },
-    "Set the dictation language to one of these to use it: with automatic detection the words stay as spoken.": {
+    "“Comma” or “new line” becomes the mark itself, in English, Italian, Spanish, French and German.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zum Verwenden die Diktatsprache auf eine dieser Sprachen stellen: Bei automatischer Erkennung bleiben die Wörter, wie sie gesprochen wurden."
+            "value": "Aus „Komma“ oder „neue Zeile“ wird das Zeichen selbst, auf Deutsch, Englisch, Italienisch, Spanisch und Französisch."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pon el idioma del dictado en uno de estos para usarlo: con la detección automática, las palabras se quedan tal como se dicen."
+            "value": "“Coma” o “nueva línea” se convierte en el signo, en español, inglés, italiano, francés y alemán."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Réglez la langue de dictée sur l'une de ces langues pour l'utiliser : avec la détection automatique, les mots restent tels que prononcés."
+            "value": "« Virgule » ou « à la ligne » devient le signe lui-même, en français, anglais, italien, espagnol et allemand."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Imposta la lingua della dettatura su una di queste per usarla: con il rilevamento automatico le parole restano come le hai dette."
+            "value": "“Virgola” o “a capo” diventa il segno vero e proprio, in italiano, inglese, spagnolo, francese e tedesco."
+          }
+        }
+      }
+    },
+    "Choose one of these as the language to use it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle dafür eine dieser Sprachen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para usarla, elige uno de estos idiomas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour l'utiliser, choisissez l'une de ces langues."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per usarla, scegli una di queste lingue."
           }
         }
       }
@@ -19927,31 +19956,31 @@
         }
       }
     },
-    "Add URL Rule": {
+    "Add a Website": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL-Regel hinzufügen"
+            "value": "Website hinzufügen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añadir regla de URL"
+            "value": "Añadir un sitio web"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajouter une règle d'URL"
+            "value": "Ajouter un site web"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aggiungi regola URL"
+            "value": "Aggiungi un sito"
           }
         }
       }
@@ -20188,31 +20217,31 @@
         }
       }
     },
-    "Adds the current clipboard string. Disable when the clipboard might hold sensitive data.": {
+    "What you copied last. Leave it off if you copy passwords or other private things.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fügt den aktuellen Text der Zwischenablage hinzu. Deaktivieren, wenn die Zwischenablage vertrauliche Daten enthalten kann."
+            "value": "Was du zuletzt kopiert hast. Lass es aus, wenn du Passwörter oder anderes Privates kopierst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade el texto actual del portapapeles. Desactívalo si el portapapeles puede contener datos sensibles."
+            "value": "Lo último que copiaste. Déjalo desactivado si copias contraseñas u otras cosas privadas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute le contenu actuel du presse-papiers. Désactivez-le si le presse-papiers peut contenir des données sensibles."
+            "value": "Ce que vous avez copié en dernier. Laissez désactivé si vous copiez des mots de passe ou d'autres éléments privés."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aggiunge il contenuto attuale degli appunti. Disattiva se gli appunti possono contenere dati sensibili."
+            "value": "L'ultima cosa che hai copiato. Lascialo spento se copi password o altre cose private."
           }
         }
       }
@@ -21469,31 +21498,31 @@
         }
       }
     },
-    "Turns on the dictation shortcut so you can dictate into any app. A mic icon in the menu bar also starts and stops it.": {
+    "Speak into any app with the shortcut, or from the microphone in the menu bar.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schaltet den Kurzbefehl für Diktat ein, damit du in jede App diktieren kannst. Auch ein Mikrofonsymbol in der Menüleiste startet und stoppt das Diktat."
+            "value": "Sprich in jede App, mit dem Kurzbefehl oder über das Mikrofon in der Menüleiste."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activa el atajo de dictado para que puedas dictar en cualquier app. El icono del micrófono en la barra de menús también inicia y detiene el dictado."
+            "value": "Habla en cualquier app con el atajo o desde el micrófono de la barra de menús."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active le raccourci de dictée pour que vous puissiez dicter dans n'importe quelle app. Une icône de micro dans la barre des menus démarre et arrête aussi la dictée."
+            "value": "Parlez dans n'importe quelle app avec le raccourci, ou depuis le micro de la barre des menus."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attiva la scorciatoia per la dettatura, così puoi dettare in qualsiasi app. Anche l'icona del microfono nella barra dei menu avvia e ferma la dettatura."
+            "value": "Detta in qualsiasi app con la scorciatoia, o dal microfono nella barra dei menu."
           }
         }
       }
@@ -28075,6 +28104,35 @@
         }
       }
     },
+    "The text": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Text"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El texto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le texte"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il testo"
+          }
+        }
+      }
+    },
     "Cleanup style": {
       "extractionState": "manual",
       "localizations": {
@@ -28772,31 +28830,31 @@
         }
       }
     },
-    "Click to record a key combination, or one key on its own: Fn, right ⌘ or right ⌥.": {
+    "Click, then press the keys. One key alone works too: Fn, right ⌘ or right ⌥.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klicken, um eine Tastenkombination aufzunehmen, oder eine einzelne Taste: Fn, rechte ⌘ oder rechte ⌥."
+            "value": "Klicken, dann Tasten drücken. Auch eine allein geht: Fn, rechte ⌘ oder ⌥."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Haz clic para grabar una combinación de teclas, o una sola tecla: Fn, ⌘ derecho u ⌥ derecho."
+            "value": "Haz clic y pulsa las teclas. También vale una sola: Fn, ⌘ derecha u ⌥ derecha."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cliquez pour enregistrer une combinaison de touches, ou une seule touche : Fn, ⌘ droite ou ⌥ droite."
+            "value": "Cliquez, puis appuyez sur les touches. Une seule suffit aussi : Fn, ⌘ droite ou ⌥ droite."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clicca per registrare una combinazione di tasti, oppure un tasto da solo: Fn, ⌘ destro o ⌥ destro."
+            "value": "Fai clic, poi premi i tasti. Va bene anche uno solo: Fn, ⌘ destro o ⌥ destro."
           }
         }
       }
@@ -29206,60 +29264,60 @@
         }
       }
     },
-    "Context (optional)": {
+    "What the AI may read to spell names right": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kontext (optional)"
+            "value": "Was die KI lesen darf, um Namen richtig zu schreiben"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contexto (opcional)"
+            "value": "Lo que la IA puede leer para escribir bien los nombres"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contexte (facultatif)"
+            "value": "Ce que l'IA peut lire pour bien écrire les noms"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contesto (opzionale)"
+            "value": "Cosa può leggere l'AI per scrivere bene i nomi"
           }
         }
       }
     },
-    "Context reaches the cleanup model only when a style other than Voice runs, to help spell proper nouns and technical terms. Text around the cursor is on by default; the others are off.": {
+    "The style Voice sends none of this to an AI. If your cleanup runs on an online service, selected text, the clipboard and the screen go to it when they are on.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Kontext geht nur an das Bereinigungsmodell, wenn ein anderer Stil als „Stimme“ läuft, damit Eigennamen und Fachbegriffe richtig geschrieben werden. Text um den Cursor ist standardmäßig an, die anderen sind aus."
+            "value": "Der Stil „Stimme“ sendet nichts davon an eine KI. Läuft deine Bereinigung über einen Onlinedienst, gehen ausgewählter Text, Zwischenablage und Bildschirm dorthin, wenn sie an sind."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El contexto solo llega al modelo de limpieza cuando se usa un estilo distinto de Voz, para escribir bien nombres propios y términos técnicos. El texto alrededor del cursor está activado de forma predeterminada; los demás, desactivados."
+            "value": "El estilo Voz no envía nada de esto a una IA. Si tu limpieza se hace en un servicio en línea, recibe el texto seleccionado, el portapapeles y la pantalla cuando están activados."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le contexte n'est transmis au modèle de nettoyage qu'avec un style autre que Voix, pour bien écrire les noms propres et les termes techniques. Le texte autour du curseur est activé par défaut ; les autres options sont désactivées."
+            "value": "Le style Voix n'envoie rien de tout cela à une IA. Si votre nettoyage passe par un service en ligne, il reçoit le texte sélectionné, le presse-papiers et l'écran quand ils sont activés."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il contesto arriva al modello di pulizia solo con uno stile diverso da Voice, per scrivere bene nomi propri e termini tecnici. Il testo intorno al cursore è attivo di default, gli altri no."
+            "value": "Lo stile Voce non manda nulla di tutto questo a un'AI. Se la pulizia passa da un servizio online, riceve testo selezionato, appunti e schermo quando sono attivi."
           }
         }
       }
@@ -31407,31 +31465,31 @@
         }
       }
     },
-    "Default prompt": {
+    "Default style": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Standardprompt"
+            "value": "Standardstil"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prompt predeterminado"
+            "value": "Estilo predeterminado"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prompt par défaut"
+            "value": "Style par défaut"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prompt predefinito"
+            "value": "Stile predefinito"
           }
         }
       }
@@ -33182,6 +33240,64 @@
         }
       }
     },
+    "Starting and stopping": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starten und stoppen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezar y parar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrer et arrêter"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvio e arresto"
+          }
+        }
+      }
+    },
+    "How the shortcut works": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So funktioniert der Kurzbefehl"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo funciona el atajo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fonctionnement du raccourci"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come funziona la scorciatoia"
+          }
+        }
+      }
+    },
     "Dictation shortcut": {
       "extractionState": "manual",
       "localizations": {
@@ -33211,31 +33327,31 @@
         }
       }
     },
-    "Use a faster model for dictation and keep the most accurate one for files. “Same as transcription” follows the default model.": {
+    "Use a faster model for dictation and keep the most accurate one for files.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein schnelleres Modell fürs Diktat verwenden und das genaueste für Dateien behalten. „Wie Transkription“ folgt dem Standardmodell."
+            "value": "Nimm für Diktate ein schnelleres Modell und behalte das genaueste für Dateien."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa un modelo más rápido para el dictado y deja el más preciso para los archivos. “Igual que la transcripción” sigue el modelo predeterminado."
+            "value": "Usa un modelo más rápido para dictar y deja el más preciso para los archivos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilisez un modèle plus rapide pour la dictée et gardez le plus précis pour les fichiers. « Comme la transcription » suit le modèle par défaut."
+            "value": "Utilisez un modèle plus rapide pour la dictée et gardez le plus précis pour les fichiers."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa un modello più veloce per la dettatura e tieni il più accurato per i file. «Come la trascrizione» segue il modello predefinito."
+            "value": "Usa un modello più veloce per dettare e tieni il più preciso per i file."
           }
         }
       }
@@ -34755,31 +34871,31 @@
         }
       }
     },
-    "Drops “scratch that”, “wait, no”, and collapses “, I mean,” hedges.": {
+    "Leaves out what you take back with “scratch that” or “wait, no”.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernt „scratch that“, „wait, no“ und kürzt Einschübe wie „, I mean,“."
+            "value": "Lässt weg, was du mit „scratch that“ oder „wait, no“ zurücknimmst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina “scratch that” y “wait, no”, y quita coletillas como “, I mean,”."
+            "value": "Omite lo que corriges con “scratch that” o “wait, no”."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprime « scratch that », « wait, no » et retire les hésitations comme « , I mean, »."
+            "value": "Écarte ce que vous reprenez avec « scratch that » ou « wait, no »."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rimuove “scratch that”, “wait, no” e collassa esitazioni come “, I mean,”."
+            "value": "Lascia fuori quello che correggi con “scratch that” o “wait, no”."
           }
         }
       }
@@ -38959,31 +39075,31 @@
         }
       }
     },
-    "HUD opacity": {
+    "Indicator opacity": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "HUD-Deckkraft"
+            "value": "Deckkraft der Anzeige"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opacidad del HUD"
+            "value": "Opacidad del indicador"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opacité du HUD"
+            "value": "Opacité de l'indicateur"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opacità HUD"
+            "value": "Opacità dell'indicatore"
           }
         }
       }
@@ -39928,31 +40044,31 @@
         }
       }
     },
-    "Hybrid": {
+    "Hold or press": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hybrid"
+            "value": "Halten oder drücken"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Híbrido"
+            "value": "Mantener o pulsar"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hybride"
+            "value": "Maintenir ou appuyer"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ibrido"
+            "value": "Tieni premuto o premi"
           }
         }
       }
@@ -40528,31 +40644,31 @@
         }
       }
     },
-    "Include screen content (OCR)": {
+    "Include what's on screen": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bildschirminhalt einbeziehen (OCR)"
+            "value": "Bildschirminhalt einbeziehen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Incluir contenido de la pantalla (OCR)"
+            "value": "Incluir lo que hay en pantalla"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inclure le contenu de l'écran (OCR)"
+            "value": "Inclure ce qui est à l'écran"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Includi contenuto dello schermo (OCR)"
+            "value": "Includi quello che c'è sullo schermo"
           }
         }
       }
@@ -40814,6 +40930,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Di' qualcosa: le barre si muovono quando Parola ti sente."
+          }
+        }
+      }
+    },
+    "Whether Parola presses Return after the text": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ob Parola nach dem Text den Zeilenschalter drückt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si Parola pulsa Retorno después del texto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si Parola appuie sur Retour après le texte"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se Parola preme A capo dopo il testo"
           }
         }
       }
@@ -41191,6 +41336,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il tuo nome"
+          }
+        }
+      }
+    },
+    "How the text goes in: pasted, or typed letter by letter for apps that don't take a paste": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie der Text eingefügt wird: eingesetzt oder Buchstabe für Buchstabe getippt, für Apps, die kein Einsetzen annehmen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo entra el texto: pegado, o escrito letra a letra en las apps que no admiten pegar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment le texte s'insère : collé, ou tapé lettre par lettre dans les apps qui n'acceptent pas le collage"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come entra il testo: incollato, o scritto lettera per lettera nelle app che non accettano di incollare"
           }
         }
       }
@@ -45910,35 +46084,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Minimo"
-          }
-        }
-      }
-    },
-    "Mode": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modus"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mode"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modalità"
           }
         }
       }
@@ -53299,35 +53444,6 @@
         }
       }
     },
-    "Paste delay": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verzögerung beim Einsetzen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retardo al pegar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Délai de collage"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ritardo paste"
-          }
-        }
-      }
-    },
     "Path copied": {
       "extractionState": "manual",
       "localizations": {
@@ -53353,6 +53469,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Percorso copiato"
+          }
+        }
+      }
+    },
+    "Wait before pasting": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vor dem Einsetzen warten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperar antes de pegar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attendre avant de coller"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attendi prima di incollare"
           }
         }
       }
@@ -53734,31 +53879,60 @@
         }
       }
     },
-    "Per-app workflows": {
+    "Different settings for some apps": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Workflows pro App"
+            "value": "Andere Einstellungen für manche Apps"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flujos por app"
+            "value": "Ajustes distintos para algunas apps"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flux par app"
+            "value": "D'autres réglages pour certaines apps"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Workflow per app"
+            "value": "Impostazioni diverse per alcune app"
+          }
+        }
+      }
+    },
+    "Apps and websites": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps und Websites"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps y sitios web"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps et sites web"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App e siti web"
           }
         }
       }
@@ -55370,31 +55544,147 @@
         }
       }
     },
-    "Push to talk": {
+    "Press to start and stop": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gedrückt halten"
+            "value": "Zum Starten und Stoppen drücken"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mantener pulsado"
+            "value": "Pulsar para empezar y parar"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maintenir"
+            "value": "Appuyer pour démarrer et arrêter"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Push to talk"
+            "value": "Premi per avviare e fermare"
+          }
+        }
+      }
+    },
+    "Hold it while you speak. The text goes in when you let go.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halte ihn beim Sprechen gedrückt. Beim Loslassen wird der Text eingefügt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantenlo pulsado mientras hablas. El texto se inserta al soltarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenez-le pendant que vous parlez. Le texte s'insère quand vous relâchez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienila premuta mentre parli. Il testo entra quando la lasci."
+          }
+        }
+      }
+    },
+    "Press it to start, and again to insert the text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drücke ihn zum Starten und noch einmal, um den Text einzufügen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Púlsalo para empezar y otra vez para insertar el texto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuyez pour démarrer, puis de nouveau pour insérer le texte."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premila per iniziare e di nuovo per inserire il testo."
+          }
+        }
+      }
+    },
+    "Hold it while you speak, or press it once to start and again to insert the text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halte ihn beim Sprechen gedrückt, oder drücke ihn einmal zum Starten und noch einmal, um den Text einzufügen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantenlo pulsado mientras hablas, o púlsalo una vez para empezar y otra para insertar el texto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenez-le pendant que vous parlez, ou appuyez une fois pour démarrer et une autre pour insérer le texte."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienila premuta mentre parli, oppure premila una volta per iniziare e di nuovo per inserire il testo."
+          }
+        }
+      }
+    },
+    "Hold to talk": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Sprechen halten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantener pulsado para hablar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenir pour parler"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tieni premuto per parlare"
           }
         }
       }
@@ -55923,31 +56213,31 @@
         }
       }
     },
-    "Reads on-screen text in the frontmost window via OCR. Slower, requires Screen Recording permission, and the window content is sent to the cleanup model.": {
+    "The text in the front window. Slower, and needs the Screen Recording permission.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liest per OCR den Text im vordersten Fenster. Langsamer, erfordert die Berechtigung „Bildschirmaufnahme“, und der Fensterinhalt geht an das Bereinigungsmodell."
+            "value": "Der Text im vordersten Fenster. Langsamer, und braucht die Berechtigung „Bildschirmaufnahme“."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lee con OCR el texto en pantalla de la ventana en primer plano. Es más lento, requiere el permiso de Grabación de pantalla y el contenido de la ventana se envía al modelo de limpieza."
+            "value": "El texto de la ventana frontal. Es más lento y necesita el permiso de Grabación de pantalla."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lit le texte affiché dans la fenêtre au premier plan par OCR. Plus lent, nécessite l'autorisation Enregistrement de l'écran, et le contenu de la fenêtre est envoyé au modèle de nettoyage."
+            "value": "Le texte de la fenêtre au premier plan. Plus lent, et nécessite l'autorisation Enregistrement de l'écran."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legge il testo a schermo nella finestra in primo piano tramite OCR. Più lento, richiede il permesso di Registrazione dello schermo, e il contenuto della finestra viene inviato al modello di pulizia."
+            "value": "Il testo della finestra in primo piano. Più lento, e serve il permesso Registrazione schermo."
           }
         }
       }
@@ -61096,31 +61386,31 @@
         }
       }
     },
-    "Sends the highlighted text in the frontmost app to the cleanup model so proper nouns spell right. Requires Accessibility permission.": {
+    "The text you have highlighted. Needs the Accessibility permission.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sendet den markierten Text der vordersten App an das Bereinigungsmodell, damit Eigennamen richtig geschrieben werden. Erfordert die Berechtigung „Bedienungshilfen“."
+            "value": "Der Text, den du markiert hast. Braucht die Berechtigung „Bedienungshilfen“."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envía el texto resaltado de la app en primer plano al modelo de limpieza para que los nombres propios se escriban bien. Requiere el permiso de Accesibilidad."
+            "value": "El texto que tienes resaltado. Necesita el permiso de Accesibilidad."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envoie le texte surligné dans l'app au premier plan au modèle de nettoyage pour que les noms propres soient bien écrits. Nécessite l'autorisation Accessibilité."
+            "value": "Le texte que vous avez surligné. Nécessite l'autorisation Accessibilité."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invia il testo evidenziato nell'app in primo piano al modello di pulizia, così i nomi propri vengono scritti correttamente. Richiede il permesso di Accessibilità."
+            "value": "Il testo che hai evidenziato. Serve il permesso Accessibilità."
           }
         }
       }
@@ -79257,60 +79547,60 @@
         }
       }
     },
-    "Voice inserts the transcript as spoken; the other styles rewrite it with the on-device model.": {
+    "“Voice” keeps your words as spoken. The others let the AI rewrite them.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "„Stimme“ fügt das Transkript wie gesprochen ein, die anderen Stile schreiben es mit dem Modell auf dem Gerät um."
+            "value": "„Stimme“ lässt deine Worte, wie du sie sagst. Die anderen lassen sie von der KI umschreiben."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voz inserta la transcripción tal como se dijo; los demás estilos la reescriben con el modelo del dispositivo."
+            "value": "“Voz” deja tus palabras como las dices. Los demás hacen que la IA las reescriba."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Voix » insère la transcription telle que prononcée ; les autres styles la réécrivent avec le modèle local."
+            "value": "« Voix » garde vos mots tels quels. Les autres les font réécrire par l'IA."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voce inserisce la trascrizione così come l'hai detta; gli altri stili la riscrivono con il modello sul dispositivo."
+            "value": "“Voce” lascia le parole come le dici. Gli altri le fanno riscrivere all'AI."
           }
         }
       }
     },
-    "Wait this long after dictation ends before pasting. Useful when the target app needs a beat to refocus.": {
+    "Raise it if an app misses the beginning of the text.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "So lange nach dem Diktat warten, bevor eingesetzt wird. Nützlich, wenn die Ziel-App kurz braucht, um wieder aktiv zu werden."
+            "value": "Erhöhe es, wenn in einer App der Anfang des Textes fehlt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Espera este tiempo tras terminar el dictado antes de pegar. Útil cuando la app de destino necesita un momento para recuperar el foco."
+            "value": "Auméntalo si a una app le falta el principio del texto."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Délai après la fin de la dictée avant le collage. Utile quand l'app de destination a besoin d'un instant pour reprendre le focus."
+            "value": "Augmentez si une app perd le début du texte."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aspetta questo intervallo dopo la fine della dettatura prima di incollare. Utile quando l'app di destinazione ha bisogno di un attimo per riprendere il focus."
+            "value": "Aumentala se in un'app manca l'inizio del testo."
           }
         }
       }
@@ -84337,31 +84627,31 @@
         }
       }
     },
-    "When the frontmost app matches, dictation uses these overrides. Prompt cleans up the text after transcription; language hints the engine before it. In supported browsers, a URL rule wins over the app's row, and each field left at “Same as app” follows the app's row.": {
+    "Used while you dictate into that app. In a browser, a rule for a website comes before the app's row.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn die vorderste App passt, verwendet das Diktat diese Abweichungen. Der Prompt bereinigt den Text nach der Transkription, die Sprache gibt der Engine vorher einen Hinweis. In unterstützten Browsern hat eine URL-Regel Vorrang vor der App-Zeile, und jedes Feld auf „Wie App“ folgt der App-Zeile."
+            "value": "Gilt, wenn du in diese App diktierst. Im Browser geht die Regel für eine Website der Zeile der App vor."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuando coincide la app en primer plano, el dictado usa estos ajustes. El prompt limpia el texto tras la transcripción; el idioma orienta al motor antes. En los navegadores compatibles, una regla de URL tiene prioridad sobre la fila de la app, y cada campo que se deja en “Igual que la app” sigue la fila de la app."
+            "value": "Se usan cuando dictas en esa app. En un navegador, la regla de un sitio web va antes que la fila de la app."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand l'app au premier plan correspond, la dictée utilise ces réglages. Le prompt nettoie le texte après la transcription ; la langue oriente le moteur avant. Dans les navigateurs pris en charge, une règle d'URL l'emporte sur la ligne de l'app, et chaque champ laissé sur « Comme l'app » suit la ligne de l'app."
+            "value": "S'applique quand vous dictez dans cette app. Dans un navigateur, la règle d'un site web passe avant la ligne de l'app."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando l'app in primo piano corrisponde, la dettatura usa queste regole. Il prompt pulisce il testo dopo la trascrizione; la lingua orienta il motore prima. Nei browser supportati, una regola URL ha la precedenza sulla riga dell'app, e ogni campo lasciato su «Come l'app» segue la riga dell'app."
+            "value": "Valgono quando detti in quell'app. Nel browser, la regola di un sito viene prima della riga dell'app."
           }
         }
       }
@@ -90173,6 +90463,35 @@
         }
       }
     },
+    "Model and language": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell und Sprache"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo e idioma"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle et langue"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modello e lingua"
+          }
+        }
+      }
+    },
     "Use the keyboard's language": {
       "extractionState": "manual",
       "localizations": {
@@ -90202,31 +90521,60 @@
         }
       }
     },
-    "Dictation uses the language of the keyboard layout you're typing with. A language set for the app or website still wins.": {
+    "A language set for the app or website still wins.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Diktat verwendet die Sprache des aktuellen Tastaturlayouts. Eine für die App oder Website festgelegte Sprache hat weiterhin Vorrang."
+            "value": "Eine für die App oder Website festgelegte Sprache hat Vorrang."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El dictado usa el idioma de la distribución de teclado con la que escribes. Un idioma elegido para la app o el sitio web sigue teniendo prioridad."
+            "value": "Un idioma definido para la app o el sitio web tiene prioridad."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La dictée utilise la langue de la disposition de clavier avec laquelle vous écrivez. Une langue choisie pour l'app ou le site l'emporte toujours."
+            "value": "Une langue définie pour l'app ou le site web reste prioritaire."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La dettatura usa la lingua del layout di tastiera con cui scrivi. Una lingua scelta per l'app o per il sito ha comunque la precedenza."
+            "value": "Una lingua impostata per l'app o il sito ha la precedenza."
+          }
+        }
+      }
+    },
+    "Listens in the language of the keyboard layout you're typing with.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hört in der Sprache der Tastaturbelegung zu, mit der du gerade schreibst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escucha en el idioma de la distribución de teclado con la que escribes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écoute dans la langue de la disposition du clavier que vous utilisez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ascolta nella lingua del layout di tastiera con cui scrivi."
           }
         }
       }
@@ -90260,31 +90608,31 @@
         }
       }
     },
-    "Plays a sound when dictation starts and when it inserts the text. A different one plays if something goes wrong.": {
+    "When dictation starts, when the text goes in, and when something goes wrong.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spielt einen Ton ab, wenn das Diktat startet und wenn es den Text einfügt. Bei einem Fehler ertönt ein anderer."
+            "value": "Wenn das Diktat startet, wenn der Text eingefügt wird und wenn etwas schiefgeht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reproduce un sonido cuando empieza el dictado y cuando inserta el texto. Si algo falla, suena otro distinto."
+            "value": "Cuando empieza el dictado, cuando se inserta el texto y cuando algo falla."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Émet un son au début de la dictée et quand le texte est inséré. Un son différent signale un problème."
+            "value": "Quand la dictée démarre, quand le texte s'insère et en cas de problème."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riproduce un suono quando la dettatura inizia e quando inserisce il testo. Se qualcosa va storto, ne riproduce uno diverso."
+            "value": "Quando la dettatura inizia, quando il testo entra e quando qualcosa va storto."
           }
         }
       }
@@ -91063,31 +91411,31 @@
         }
       }
     },
-    "Fades the HUD's background. The words and the level bars stay solid.": {
+    "Fades the background only. The words and the level bars stay solid.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Blendet den Hintergrund des HUD ab. Wörter und Pegelbalken bleiben deckend."
+            "value": "Blendet nur den Hintergrund ab. Wörter und Pegelbalken bleiben deckend."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atenúa el fondo del HUD. Las palabras y las barras de nivel siguen opacas."
+            "value": "Atenúa solo el fondo. Las palabras y las barras de nivel se quedan opacas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atténue le fond du HUD. Les mots et les barres de niveau restent opaques."
+            "value": "Estompe seulement le fond. Les mots et les barres de niveau restent opaques."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attenua lo sfondo dell'HUD. Le parole e le barre del livello restano piene."
+            "value": "Sfuma solo lo sfondo. Le parole e le barre del livello restano piene."
           }
         }
       }
@@ -108993,89 +109341,89 @@
         }
       }
     },
-    "Presses Return once the text is in, to send a message or run a command.": {
+    "Sends the message or runs the command each time.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drückt den Zeilenschalter, sobald der Text eingefügt ist, um eine Nachricht zu senden oder einen Befehl auszuführen."
+            "value": "Sendet jedes Mal die Nachricht oder führt den Befehl aus."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pulsa Retorno cuando el texto ya está insertado, para enviar un mensaje o ejecutar un comando."
+            "value": "Envía el mensaje o ejecuta el comando cada vez."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appuie sur Retour une fois le texte inséré, pour envoyer un message ou lancer une commande."
+            "value": "Envoie le message ou exécute la commande à chaque fois."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preme A capo quando il testo è inserito, per inviare un messaggio o eseguire un comando."
+            "value": "Invia il messaggio o esegue il comando ogni volta."
           }
         }
       }
     },
-    "End word sends": {
+    "Send by saying “send”": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schlusswort sendet"
+            "value": "Mit „senden“ abschicken"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Palabra final para enviar"
+            "value": "Enviar diciendo “enviar”"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mot final pour envoyer"
+            "value": "Envoyer en disant « envoyer »"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola finale per inviare"
+            "value": "Invia dicendo “invia”"
           }
         }
       }
     },
-    "End a dictation with “send” to press Return after the text. The word is left out. It also works with “invia”, “enviar”, “envoyer” and “senden”.": {
+    "End a dictation with “send”, “invia”, “enviar”, “envoyer” or “senden” and Parola presses Return.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beende das Diktat mit „senden“, um nach dem Text den Zeilenschalter zu drücken. Das Wort wird nicht eingefügt. Es geht auch mit „send“, „invia“, „enviar“ und „envoyer“."
+            "value": "Beende ein Diktat mit „senden“, „send“, „invia“, „enviar“ oder „envoyer“, und Parola drückt den Zeilenschalter."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Termina el dictado con «enviar» para pulsar Retorno tras el texto. La palabra no se inserta. También funciona con «send», «invia», «envoyer» y «senden»."
+            "value": "Termina un dictado con “enviar”, “send”, “invia”, “envoyer” o “senden” y Parola pulsa Retorno."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terminez la dictée par « envoyer » pour appuyer sur Retour après le texte. Le mot n’est pas inséré. Fonctionne aussi avec « send », « invia », « enviar » et « senden »."
+            "value": "Terminez une dictée par « envoyer », « send », « invia », « enviar » ou « senden », et Parola appuie sur Retour."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Termina la dettatura con “invia” per premere A capo dopo il testo. La parola non viene inserita. Funziona anche con “send”, “enviar”, “envoyer” e “senden”."
+            "value": "Finisci una dettatura con “invia”, “send”, “enviar”, “envoyer” o “senden” e Parola preme A capo."
           }
         }
       }
@@ -109254,60 +109602,60 @@
         }
       }
     },
-    "Your cleanup runs on an online service. Turn this on to send it the text around the cursor too; off, only the speech model on this Mac uses it.": {
+    "Your cleanup runs on an online service. Off, the text around the cursor stays on this Mac.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Bereinigung läuft über einen Onlinedienst. Schalte dies ein, um ihm auch den Text um den Cursor zu senden; ist es aus, nutzt ihn nur das Sprachmodell auf diesem Mac."
+            "value": "Deine Bereinigung läuft über einen Onlinedienst. Wenn aus, bleibt der Text um den Cursor auf diesem Mac."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La limpieza usa un servicio en línea. Actívalo para enviarle también el texto alrededor del cursor; si está desactivado, solo lo usa el modelo de voz de este Mac."
+            "value": "Tu limpieza se hace en un servicio en línea. Si está desactivado, el texto alrededor del cursor se queda en este Mac."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le nettoyage passe par un service en ligne. Activez cette option pour lui envoyer aussi le texte autour du curseur ; sinon, seul le modèle vocal de ce Mac l'utilise."
+            "value": "Votre nettoyage passe par un service en ligne. Désactivé, le texte autour du curseur reste sur ce Mac."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La pulizia usa un servizio online. Attivalo per inviargli anche il testo intorno al cursore; se è spento, lo usa solo il modello vocale su questo Mac."
+            "value": "La pulizia passa da un servizio online. Se disattivato, il testo intorno al cursore resta su questo Mac."
           }
         }
       }
     },
-    "Reads the text before and after the cursor in the field you dictate into, so the dictation continues the sentence and names come out spelled as they are there. Password fields are never read, and the text is not kept.": {
+    "Continues your sentence and spells names as they are there. Password fields are never read, and the text isn't kept.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liest den Text vor und nach dem Cursor im Feld, in das du diktierst, damit das Diktat den Satz fortsetzt und Namen so geschrieben werden wie dort. Passwortfelder werden nie gelesen, und der Text wird nicht gespeichert."
+            "value": "Führt deinen Satz fort und schreibt Namen wie dort. Passwortfelder werden nie gelesen, und der Text wird nicht gespeichert."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lee el texto antes y después del cursor en el campo donde dictas, para que el dictado continúe la frase y los nombres salgan escritos como allí. Los campos de contraseña nunca se leen y el texto no se guarda."
+            "value": "Continúa tu frase y escribe los nombres como están ahí. Los campos de contraseña nunca se leen y el texto no se guarda."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lit le texte avant et après le curseur dans le champ où vous dictez, pour que la dictée continue la phrase et que les noms s'écrivent comme dans ce champ. Les champs de mot de passe ne sont jamais lus et le texte n'est pas conservé."
+            "value": "Continue votre phrase et écrit les noms comme ils y sont. Les champs de mot de passe ne sont jamais lus, et le texte n'est pas conservé."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legge il testo prima e dopo il cursore nel campo in cui detti, così la dettatura continua la frase e i nomi sono scritti come lì. I campi password non vengono mai letti e il testo non viene conservato."
+            "value": "Continua la frase e scrive i nomi come sono lì. I campi password non vengono mai letti e il testo non viene conservato."
           }
         }
       }
