@@ -131,7 +131,7 @@ private struct SettingsRouteMeta {
         .translation: SettingsRouteMeta(titleKey: "Translation", summaryKey: "How Parola translates a transcript, and how it shows the result.", symbol: DS.Symbol.translation, scope: .translation),
         .readAloud: SettingsRouteMeta(titleKey: "Settings.Route.ReadAloud", summaryKey: "The voice Parola reads with, one for each language.", symbol: DS.Symbol.readAloud, scope: .readAloud),
         .people: SettingsRouteMeta(titleKey: "People", summaryKey: "The speakers you name, the color each one wears, and where they show up.", symbol: DS.Symbol.people, scope: .people),
-        .ignoredSegments: SettingsRouteMeta(titleKey: "Ignored Segments", summaryKey: "Segments dropped from a transcript when the text matches a pattern.", symbol: "line.3.horizontal.decrease", scope: .ignoredSegments),
+        .ignoredSegments: SettingsRouteMeta(titleKey: "Ignored Segments", summaryKey: "Segments dropped from a transcript when the text matches a phrase in the list.", symbol: "line.3.horizontal.decrease", scope: .ignoredSegments),
         .exportFormats: SettingsRouteMeta(titleKey: "Export Presets", summaryKey: "The named exports Parola can write, and what each one puts in the file.", symbol: DS.Symbol.export, scope: .exportFormats),
         .batchExport: SettingsRouteMeta(titleKey: "Batch Export", summaryKey: "What happens to files exported from a batch run.", symbol: DS.Symbol.queue, scope: .batchExport),
         .autoExport: SettingsRouteMeta(titleKey: "Auto-Export", summaryKey: "Rules that write a transcript to disk as soon as it's ready.", symbol: "doc.badge.gearshape", scope: .autoExport),

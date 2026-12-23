@@ -190,7 +190,7 @@ struct ResetPaneButton: View {
                         Button("Cancel", role: .cancel) {}
                     } message: {
                         if scope == .ignoredSegments {
-                            Text("Replaces your patterns with the suggested phrases.")
+                            Text("Replaces your phrases with the suggested ones.")
                         } else if scope.sharesKeysWithAnotherPane(features: model.features) {
                             Text("Clears the saved settings on this pane, including any of them shown on another pane too.")
                         } else {
