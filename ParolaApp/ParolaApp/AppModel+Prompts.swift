@@ -123,6 +123,8 @@ extension AppModel {
 
     /// The items name the speakers as `asked` did, so they take the names given since.
     private func landActionItems(_ found: [ActionItem], of asked: Transcript, for entryID: LibraryEntry.ID?, askedAt artifacts: Int) async {
+        var notSaved: (any Error)?
+        defer { if let notSaved, let entryID { noteNotSaved(notSaved, of: entryID) } }
         if let entryID {
             let shown = isOnScreen(entryID, askedAt: artifacts) ? transcript : nil
             do {
@@ -133,6 +135,7 @@ extension AppModel {
                 }
             } catch {
                 ParolaLog.error(.library, "action items could not be saved to the library", [.error: .error(error)])
+                notSaved = error
             }
         }
         guard isOnScreen(entryID, askedAt: artifacts) else { return }
@@ -157,8 +160,12 @@ extension AppModel {
             registerAIResultsUndo(String(localized: "Clear Action Items"), fields: [.actionItems], before: before)
         }
         guard let entryID = selectedEntryID else { return }
-        Task { [library] in
-            try? await library.setActionItems(nil, for: entryID)
+        Task { [weak self, library] in
+            do {
+                try await library.setActionItems(nil, for: entryID)
+            } catch {
+                self?.noteNotSaved(error, of: entryID)
+            }
         }
     }
 
@@ -208,8 +215,12 @@ extension AppModel {
     /// Chapters keep a place of their own, so an entry without a summary keeps them; a summary gets a copy, where exports read them.
     func persistChapters(_ chapters: [Chapter]) {
         guard installChapters(chapters), let entryID = selectedEntryID else { return }
-        Task { [library] in
-            try? await library.setChapters(chapters, for: entryID)
+        Task { [weak self, library] in
+            do {
+                try await library.setChapters(chapters, for: entryID)
+            } catch {
+                self?.noteNotSaved(error, of: entryID)
+            }
         }
     }
 
@@ -263,11 +274,14 @@ extension AppModel {
     }
 
     private func landChapters(_ chapters: [Chapter], for entryID: LibraryEntry.ID?, askedAt artifacts: Int) async {
+        var notSaved: (any Error)?
+        defer { if let notSaved, let entryID { noteNotSaved(notSaved, of: entryID) } }
         if let entryID {
             do {
                 try await library.setChapters(chapters, for: entryID)
             } catch {
                 ParolaLog.error(.library, "chapters could not be saved to the library", [.error: .error(error)])
+                notSaved = error
             }
         }
         guard isOnScreen(entryID, askedAt: artifacts) else { return }

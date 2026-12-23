@@ -11,8 +11,12 @@ extension AppModel {
             transcript.clearStaleAfterTrim(.chat)
             self.transcript = transcript
         }
-        Task { [library] in
-            try? await library.setChatHistory(history, for: entryID)
+        Task { [weak self, library] in
+            do {
+                try await library.setChatHistory(history, for: entryID)
+            } catch {
+                self?.noteNotSaved(error, of: entryID)
+            }
         }
     }
 
@@ -22,7 +26,11 @@ extension AppModel {
         guard let entryID else { return }
         showChat(turn, in: entryID)
         Task { [weak self, library] in
-            _ = try? await library.mutateTranscript(for: entryID, reindex: false) { $0.addChat(turn) }
+            do {
+                try await library.mutateTranscript(for: entryID, reindex: false) { $0.addChat(turn) }
+            } catch {
+                self?.noteNotSaved(error, of: entryID)
+            }
             self?.showChat(turn, in: entryID)
         }
     }

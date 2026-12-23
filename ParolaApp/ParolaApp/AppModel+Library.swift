@@ -578,6 +578,55 @@ extension AppModel {
         exportNotice = ExportNotice(message: "\(action): \(FailureText.message(for: error))", failures: [], folder: nil, tone: .failure)
     }
 
+    /// Words, a summary or a chat on screen that the library couldn't take: the strip stays, with a Retry, until a save takes them.
+    /// An entry deleted or trimmed meanwhile has nothing left to save them to.
+    func noteNotSaved(_ error: any Error, of entryID: LibraryEntry.ID, retry: UnsavedTranscript? = nil) {
+        switch error as? LibraryStore.LibraryError {
+        case .inTrash, .staleContent: return
+        case .notFound, .notInTrash, nil: break
+        }
+        guard let entry = libraryEntry(id: entryID) else { return }
+        let covered = exportNotice?.unsavedEntryID == entryID ? nil : exportNotice
+        let onScreen = entryID == selectedEntryID ? transcript : nil
+        exportNotice = .notSaved(
+            LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles), error, of: entryID,
+            retry: retry ?? onScreen.map { UnsavedTranscript(id: entryID, transcript: $0, content: loadedContent(of: entryID)) }
+        )
+        keepCovered(covered, take: nil)
+    }
+
+    func noteSaved(_ entryID: LibraryEntry.ID) {
+        if exportNotice?.unsavedEntryID == entryID { exportNotice = nil }
+    }
+
+    /// The transcript on screen goes as it is now; one left since goes as it was then.
+    func saveAgain(_ unsaved: UnsavedTranscript) {
+        let id = unsaved.id
+        guard selectedEntryID != id else {
+            persistCurrentTranscriptIfLoaded()
+            return
+        }
+        Task { [weak self, library] in
+            let stored = try? await library.load(id).document.transcript
+            self?.write(stored.map(unsaved.keepingResults) ?? unsaved)
+        }
+    }
+
+    /// Saves a transcript that is leaving the screen, or has left it.
+    func write(_ unsaved: UnsavedTranscript) {
+        let id = unsaved.id
+        Task { [weak self, library] in
+            do {
+                try await library.updateTranscript(
+                    unsaved.transcript, for: id, favorites: unsaved.favorites, notes: unsaved.notes, expectingContent: unsaved.content
+                )
+                self?.noteSaved(id)
+            } catch {
+                self?.noteNotSaved(error, of: id, retry: unsaved)
+            }
+        }
+    }
+
     func clearLoadedEntry() {
         pendingTranscriptSaveTask?.cancel()
         pendingTranscriptSaveTask = nil

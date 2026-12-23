@@ -7130,12 +7130,16 @@ final class AppModel {
             } catch {
                 await MainActor.run { [weak self] in
                     if pending.reindex { self?.pendingSaveTextChanged = true }
-                    if pending.maps != nil { self?.warn(FailureText.message(for: error), title: .libraryNotSaved) }
+                    if pending.maps != nil {
+                        self?.warn(FailureText.message(for: error), title: .libraryNotSaved)
+                    } else if self?.exportNotice?.unsavedEntryID != id {
+                        self?.noteNotSaved(error, of: id)
+                    }
                 }
                 return
             }
             await MainActor.run { [weak self] in
-                self?.transcriptSaved(carrying: pending.maps)
+                self?.transcriptSaved(id, carrying: pending.maps)
                 if self?.pendingTranscriptSaveGeneration == generation {
                     self?.pendingTranscriptSaveTask = nil
                 }
@@ -7144,7 +7148,8 @@ final class AppModel {
     }
 
     /// A write has returned: a maps slot it carried empties unless a later edit refilled it, and the library is listed once if it carried maps or the list sorts by the `updatedAt` it moved.
-    private func transcriptSaved(carrying carried: PendingSaveMaps?) {
+    private func transcriptSaved(_ id: LibraryEntry.ID, carrying carried: PendingSaveMaps?) {
+        noteSaved(id)
         if let carried, pendingSaveMaps == carried { pendingSaveMaps = nil }
         if carried != nil || settings.librarySortOrder == .lastEdited { refreshLibrary() }
     }
@@ -7166,18 +7171,20 @@ final class AppModel {
                 transcript, for: id, reindex: reindex, favorites: maps?.favorites, notes: maps?.notes,
                 expectingContent: loadedContent(of: id)
             )
-            transcriptSaved(carrying: maps)
+            transcriptSaved(id, carrying: maps)
             return true
         } catch {
-            if maps != nil { warn(FailureText.message(for: error), title: .libraryNotSaved) }
+            if maps != nil {
+                warn(FailureText.message(for: error), title: .libraryNotSaved)
+            } else {
+                noteNotSaved(error, of: id, retry: UnsavedTranscript(id: id, transcript: transcript, content: loadedContent(of: id)))
+            }
             return false
         }
     }
 
     /// Synchronously cancels a pending save and returns the snapshot to write, with the stars and notes it carries.
-    func cancelAndDrainPendingTranscriptSave() -> (
-        id: LibraryEntry.ID, transcript: Transcript, favorites: Set<Int>?, notes: [Int: String]?, content: ContentStamp?
-    )? {
+    func cancelAndDrainPendingTranscriptSave() -> UnsavedTranscript? {
         let hadEdit = pendingTranscriptSaveTask != nil
         pendingTranscriptSaveTask?.cancel()
         pendingTranscriptSaveTask = nil
@@ -7186,7 +7193,9 @@ final class AppModel {
         pendingSaveMaps = nil
         guard hadEdit, let id = selectedEntryID, let transcript else { return nil }
         let carried = maps?.entryID == id ? maps : nil
-        return (id, transcript, carried?.favorites, carried?.notes, loadedContent(of: id))
+        return UnsavedTranscript(
+            id: id, transcript: transcript, favorites: carried?.favorites, notes: carried?.notes, content: loadedContent(of: id)
+        )
     }
 
     // MARK: - Find & replace
@@ -7228,14 +7237,7 @@ final class AppModel {
             // the debounced save pairs the stale entry id with this document's transcript.
             loadEntryGeneration &+= 1
             let pending = cancelAndDrainPendingTranscriptSave()
-            if let pending {
-                Task { [library] in
-                    try? await library.updateTranscript(
-                        pending.transcript, for: pending.id, favorites: pending.favorites, notes: pending.notes,
-                        expectingContent: pending.content
-                    )
-                }
-            }
+            if let pending { write(pending) }
             selectedEntryID = nil
             sourceFileURL = doc.audioURL
             installStoredTranscript(doc.transcript)

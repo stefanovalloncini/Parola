@@ -249,11 +249,7 @@ extension AppModel {
                 return
             }
         }
-        if edited, let jobCopy {
-            Task { [library] in
-                try? await library.updateTranscript(jobCopy, for: entryID)
-            }
-        }
+        if edited, let jobCopy { write(UnsavedTranscript(id: entryID, transcript: jobCopy, content: nil)) }
     }
 
     private func resumeBatch(pendingJobs: [BatchJob]) {
@@ -628,14 +624,7 @@ extension AppModel {
         let audio = job.url.isWebLink ? linkQueue.audio(of: job.id) : job.url
         if let audio { installPlayer(for: audio) } else { tearDownPlayer() }
         adoptLoadedMediaDuration()
-        if let pending {
-            Task { [library] in
-                try? await library.updateTranscript(
-                    pending.transcript, for: pending.id, favorites: pending.favorites, notes: pending.notes,
-                    expectingContent: pending.content
-                )
-            }
-        }
+        if let pending { write(pending) }
     }
 
     func clearBatch() {

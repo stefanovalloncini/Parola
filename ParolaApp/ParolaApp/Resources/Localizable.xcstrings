@@ -105497,6 +105497,35 @@
         }
       }
     },
+    "Changes to “%@” aren't saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderungen an „%@“ sind nicht gesichert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios en “%@” no están guardados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les modifications de « %@ » ne sont pas enregistrées"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modifiche a “%@” non sono salvate"
+          }
+        }
+      }
+    },
     "Opens the folder": {
       "extractionState": "manual",
       "localizations": {

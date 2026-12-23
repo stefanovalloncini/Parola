@@ -59,6 +59,9 @@ extension AppModel {
     /// A chapter list the transcript already has is kept: a summary's chapters only fill an empty one, and Regenerate Chapters replaces it.
     /// The tasks name the speakers as `asked` did, so they take the names given since.
     private func landSummary(_ summary: Summary, of asked: Transcript, for entryID: LibraryEntry.ID?, askedAt artifacts: Int) async {
+        var notSaved: (any Error)?
+        // Last, so that its Retry holds what this puts on screen.
+        defer { if let notSaved, let entryID { noteNotSaved(notSaved, of: entryID) } }
         if let entryID {
             // The open transcript can hold a rename its save hasn't written yet.
             let shown = isOnScreen(entryID, askedAt: artifacts) ? transcript : nil
@@ -69,6 +72,7 @@ extension AppModel {
                 queueSummaryExport(saved.summary ?? summary, of: entryID)
             } catch {
                 ParolaLog.error(.library, "summary could not be saved to the library", [.error: .error(error)])
+                notSaved = error
             }
         }
         guard isOnScreen(entryID, askedAt: artifacts) else { return }
@@ -76,7 +80,7 @@ extension AppModel {
         let renames = transcript?.speakerRenames(since: asked) ?? [:]
         transcript?.install(summary: summary.renamingOwners(renames), keepingChapters: true)
         adoptSavedChapters()
-        if appIsActive() { announce(String(localized: "Summary ready.")) }
+        if notSaved == nil, appIsActive() { announce(String(localized: "Summary ready.")) }
         guard let before else { return }
         let replacedSummary = before.summary.map { !$0.text.isEmpty } ?? false
         let replacedChapters = !(before.chapters ?? []).isEmpty && before.chapters != transcript?.chapters
@@ -151,8 +155,12 @@ extension AppModel {
         summaryError = nil
         if let entryID = selectedEntryID {
             let chapters = transcript?.chapters
-            Task { [library] in
-                try? await library.setSummary(nil, chapters: chapters, for: entryID)
+            Task { [weak self, library] in
+                do {
+                    try await library.setSummary(nil, chapters: chapters, for: entryID)
+                } catch {
+                    self?.noteNotSaved(error, of: entryID)
+                }
             }
         }
     }
