@@ -14,6 +14,7 @@ struct SheetButtonsTests {
         "Views/BurnStyleSheet",
         "Views/DuplicateImportSheet",
         "Views/Export/ExportSheet",
+        "Views/Library/AudioRetentionSheet",
         "Views/People/ManagePeopleSheet",
         "Views/PromptOutputSheet",
         "Views/Settings/AIServiceEditor",

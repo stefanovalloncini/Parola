@@ -112,7 +112,42 @@ struct EntryAudioDeletionTests {
         #expect(try names(in: entry.bundleURL) == ["manifest.json", "transcript.json"])
     }
 
+    @Test("an entry brought in from elsewhere counts as added when this library took it in, whatever date it carries")
+    func addedWhenTheLibraryTookItIn() async throws {
+        let (elsewhere, _) = try makeLibrary()
+        let (store, _) = try makeLibrary()
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let old = try await elsewhere.add(transcript: transcribed(), audioSource: audio)
+        let madeOn = Date(timeIntervalSince1970: 1_600_000_000)
+        try ParolaDocument.updateManifest(at: old.bundleURL) { $0.createdAt = madeOn }
+
+        let before = Date().addingTimeInterval(-2)
+        let adopted = try await store.adopt(parolaBundle: old.bundleURL)
+
+        #expect(adopted.createdAt == madeOn)
+        #expect(adopted.addedAt >= before)
+        #expect(LibraryEntry.date(inID: "20261223T044500-0a1b") == Date(timeIntervalSince1970: 1_798_001_100))
+        #expect(LibraryEntry.date(inID: "an entry named by hand") == nil)
+    }
+
     #if os(macOS)
+    @Test("media another reader has open shows as open, and as closed once it is done")
+    func openMediaShows() async throws {
+        let (store, _) = try makeLibrary()
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let entry = try await store.add(transcript: transcribed(), audioSource: audio)
+        let reader = try FileHandle(forReadingFrom: entry.bundleURL.appendingPathComponent("audio.m4a"))
+
+        let whileRead = LibraryStore.mediaIsOpen(in: entry.bundleURL)
+        try reader.close()
+        let afterwards = LibraryStore.mediaIsOpen(in: entry.bundleURL)
+
+        #expect(whileRead)
+        #expect(!afterwards)
+    }
+
     @Test("a copy to play that finishes after its entry's audio was deleted is not kept in the entry")
     func lateCopyIsNotKept() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("parola-late-copy-\(UUID().uuidString)", isDirectory: true)
