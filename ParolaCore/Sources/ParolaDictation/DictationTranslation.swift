@@ -23,6 +23,8 @@ public struct DictationTranslation: Sendable {
     /// The languages the person is likely to speak, for a take whose language nothing else tells.
     public let likely: [String]
     public let pair: @Sendable (_ source: String) async -> Pair
+    /// Words that stay as they are written wherever they are said, such as names.
+    public var kept: [String] = []
     /// The words without what was said to Parola, such as a send word at the end; nil when nothing else was said.
     public var withoutOrders: @Sendable (String) -> String?
 

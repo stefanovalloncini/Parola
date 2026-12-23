@@ -184,6 +184,20 @@ struct MarkedSnippets: Sendable {
         MarkedSnippets(text: words, texts: texts, holdsClipboard: holdsClipboard, holdsSelection: holdsSelection)
     }
 
+    /// A mark for each of `kept` that `text` holds too, so a step that rewrites the text leaves those as they are.
+    static func marking(_ kept: [String], in text: String) -> MarkedSnippets {
+        var words = text
+        var texts: [String: String] = [:]
+        // A mark holds digits only, so a word without letters could match inside one.
+        for word in kept.sorted(by: { $0.count > $1.count }) where words.contains(word) && word.contains(where: \.isLetter) {
+            guard let rule = ReplacementRule(find: word, replace: "", match: .literalWord, caseSensitive: true).compiled(), rule.hasMatch(in: words),
+                  let mark = (1...).lazy.map({ "{{\($0)}}" }).first(where: { !words.contains($0) }) else { continue }
+            words = rule.apply(to: words, replacement: mark)
+            texts[mark] = word
+        }
+        return MarkedSnippets(text: words, texts: texts)
+    }
+
     /// The words with every mark taken out.
     static func withoutMarks(_ text: String) -> String {
         text.replacing(mark, with: " ")
