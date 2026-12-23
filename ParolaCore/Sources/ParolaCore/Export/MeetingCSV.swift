@@ -71,6 +71,26 @@ public struct MeetingRecord: Sendable {
         )
     }
 
+    /// The hidden copy of the row, and the mask that goes on numbering the people of the next one.
+    public func hidingPersonalData(
+        with finder: PersonalDataFinder, after earlier: PersonalDataMask?
+    ) async -> (record: MeetingRecord, count: PersonalDataCount, mask: PersonalDataMask) {
+        let content = PersonalDataContent(
+            transcript: transcript, title: title, shortSummary: summary, labels: labels, takeNotes: takeNotes, segmentNotes: notes
+        )
+        let search = await finder.search(content, after: earlier)
+        let mask = search.mask()
+        let hidden = mask.hiding(content)
+        var out = self
+        out.transcript = hidden.transcript
+        out.title = hidden.title ?? ""
+        out.summary = hidden.shortSummary
+        out.labels = hidden.labels
+        out.takeNotes = hidden.takeNotes
+        out.notes = hidden.segmentNotes
+        return (out, search.count(), mask)
+    }
+
     /// Id, title and date together: two files that both number their rows 1, 2, 3 don't read as the same meetings.
     public var importKey: String {
         day.map { MeetingCSV.importKey(id: id, title: title, date: $0) } ?? momentKey

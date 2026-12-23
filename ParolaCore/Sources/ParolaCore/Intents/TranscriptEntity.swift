@@ -125,18 +125,27 @@ public enum TranscriptEntityLookup {
     }
 
     public static func text(of id: String, in source: Source) async throws -> String {
-        try await loaded(id, in: source).document.transcript.text
+        let transcript = try await loaded(id, in: source).document.transcript
+        return await outgoing(PersonalDataContent(transcript: transcript)).transcript.text
+    }
+
+    /// The hidden copy while the app hides personal data in what leaves it.
+    private static func outgoing(_ content: PersonalDataContent) async -> PersonalDataContent {
+        guard let finder = await MainActor.run(body: { IntentPerformers.personalDataFinder?() }) else { return content }
+        return await finder.search(content).mask().hiding(content)
     }
 
     public static func storedSummary(of id: String, in source: Source) async throws -> String? {
-        let text = try await loaded(id, in: source).document.transcript.summary?.page()
+        let transcript = try await loaded(id, in: source).document.transcript
+        let text = await outgoing(PersonalDataContent(transcript: transcript)).transcript.summary?.page()
         guard let text, !text.isEmpty else { return nil }
         return text
     }
 
     public static func summary(of id: String, in source: Source) async throws -> String {
         let loaded = try await loaded(id, in: source)
-        guard let text = loaded.document.transcript.summary?.page(), !text.isEmpty else {
+        let content = PersonalDataContent(transcript: loaded.document.transcript)
+        guard let text = await outgoing(content).transcript.summary?.page(), !text.isEmpty else {
             throw ParolaIntentError.noSummary(title: loaded.entry.title)
         }
         return text
@@ -144,7 +153,10 @@ public enum TranscriptEntityLookup {
 
     public static func exportable(_ id: String, in source: Source) async throws -> (title: String, transcript: Transcript, takeNotes: [TakeNote]) {
         let loaded = try await loaded(id, in: source)
-        return (loaded.entry.title, loaded.document.transcript, loaded.entry.takeNotes)
+        let content = await outgoing(PersonalDataContent(
+            transcript: loaded.document.transcript, title: loaded.entry.title, takeNotes: loaded.entry.takeNotes
+        ))
+        return (content.title ?? "", content.transcript, content.takeNotes)
     }
 
     /// Adds `text` on a new line of the note on the line spoken at `seconds`, or on the last line when nil, and returns that line's id.

@@ -14,6 +14,9 @@ public enum IntentPerformers {
     /// The export options the app saved for a format, so a Shortcut's file matches an export from the app.
     public static var exportSpec: (@MainActor (ExportFormat) -> ExportSpec)?
 
+    /// What looks for personal data in the text a Shortcut is handed; nil, or a hook that answers nil, hands it over as it is.
+    public static var personalDataFinder: (@MainActor () -> PersonalDataFinder?)?
+
     /// The app's own store, so intents read what the app holds instead of a second reader.
     public nonisolated static let library = OSAllocatedUnfairLock<LibraryStore?>(initialState: nil)
 

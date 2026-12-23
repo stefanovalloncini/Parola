@@ -20,6 +20,8 @@ A 2xx answer counts as delivered. These answers will not change on a second try,
 
 `parola` is the schema version. Within a version, fields are added and never changed or removed.
 
+With Hide personal data on in Settings, every field below is written from the hidden copy: `[NAME 1]`, `[PHONE]` and the like stand in the place of the words.
+
 ```json
 {
   "parola": 1,

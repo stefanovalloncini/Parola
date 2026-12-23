@@ -80,6 +80,16 @@ public struct ExportJob: Sendable, Hashable {
         self.createsDirectory = createsDirectory
     }
 
+    /// The job of the hidden copy. The mark on the file it writes names the source, so it carries a digest of that name instead.
+    func hiding(with mask: PersonalDataMask) -> ExportJob {
+        var job = self
+        job.baseName = SidecarSource(fileExtension: "", folder: directory, baseName: mask.hiding(name: baseName), owner: "").baseName
+        job.spec.options.documentTitle = spec.options.documentTitle.map(mask.hiding(name:))
+        job.spec.options.takeNotes = mask.hiding(spec.options.takeNotes)
+        job.owner = SHA256.hash(data: Data("hidden:\(owner)".utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+        return job
+    }
+
     func target(number: Int) -> URL {
         let base = number == 1 ? baseName : "\(baseName) (\(number))"
         return directory.appendingPathComponent(base + nameTail).appendingPathExtension(spec.format.fileExtension)
@@ -209,8 +219,20 @@ public enum SidecarExportPlanner {
 
 /// Renders export jobs off the caller's actor and writes them on GCD, logging every failure.
 public enum ExportRunner {
+    /// With a finder, what is written is the hidden copy: the text, its heading and the files' names.
     @concurrent
-    public static func run(_ jobs: [ExportJob], transcript: Transcript) async -> [ExportJobResult] {
+    public static func run(
+        _ jobs: [ExportJob], transcript: Transcript, hidingWith finder: PersonalDataFinder? = nil
+    ) async -> [ExportJobResult] {
+        guard let finder, !jobs.isEmpty else { return await writeAll(jobs, transcript: transcript) }
+        let names = Set(jobs.flatMap { [$0.baseName, $0.spec.options.documentTitle].compactMap { $0 } }).sorted()
+        let content = PersonalDataContent(transcript: transcript, labels: names, takeNotes: jobs.first?.spec.options.takeNotes ?? [])
+        let mask = await finder.search(content).mask()
+        return await writeAll(jobs.map { $0.hiding(with: mask) }, transcript: mask.hiding(transcript))
+    }
+
+    @concurrent
+    private static func writeAll(_ jobs: [ExportJob], transcript: Transcript) async -> [ExportJobResult] {
         var groups: [SourceKey: [Int]] = [:]
         var order: [SourceKey] = []
         for (index, job) in jobs.enumerated() {

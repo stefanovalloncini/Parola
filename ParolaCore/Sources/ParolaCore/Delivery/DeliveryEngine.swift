@@ -75,16 +75,19 @@ public struct QueuedDelivery: Codable, Sendable, Equatable {
     public var unreachableChecks: Int
     /// What the destination asked to be handed back on the next attempt, such as the page a failed send had begun.
     public var resume: String?
+    /// The send was asked for with personal data hidden, so every later attempt hides it whatever the setting says by then.
+    public var hidesPersonalData: Bool
 
     public var isWaitingForDestination: Bool { unreachableChecks > 0 }
 
-    public init(entryID: LibraryEntry.ID, destinationID: UUID, attempt: Int, nextAttemptAt: Date, unreachableChecks: Int = 0, resume: String? = nil) {
+    public init(entryID: LibraryEntry.ID, destinationID: UUID, attempt: Int, nextAttemptAt: Date, unreachableChecks: Int = 0, resume: String? = nil, hidesPersonalData: Bool = false) {
         self.entryID = entryID
         self.destinationID = destinationID
         self.attempt = attempt
         self.nextAttemptAt = nextAttemptAt
         self.unreachableChecks = unreachableChecks
         self.resume = resume
+        self.hidesPersonalData = hidesPersonalData
     }
 
     public init(from decoder: any Decoder) throws {
@@ -95,6 +98,18 @@ public struct QueuedDelivery: Codable, Sendable, Equatable {
         nextAttemptAt = try c.decode(Date.self, forKey: .nextAttemptAt)
         unreachableChecks = try c.decodeIfPresent(Int.self, forKey: .unreachableChecks) ?? 0
         resume = try c.decodeIfPresent(String.self, forKey: .resume)
+        hidesPersonalData = try c.decodeIfPresent(Bool.self, forKey: .hidesPersonalData) ?? false
+    }
+}
+
+/// How a delivery hides personal data: whether the person wants it now, and what makes the hidden copy.
+public struct DeliveryHiding: Sendable {
+    let isOn: @Sendable () async -> Bool
+    let copy: @Sendable (DeliveryPayload) async throws -> DeliveryPayload
+
+    public init(isOn: @escaping @Sendable () async -> Bool, copy: @escaping @Sendable (DeliveryPayload) async throws -> DeliveryPayload) {
+        self.isOn = isOn
+        self.copy = copy
     }
 }
 
@@ -254,6 +269,7 @@ public actor DeliveryEngine {
     private let store: DeliveryQueueStore
     private let clock: any Clock<Duration>
     private let recordReceipt: @Sendable (DeliveryReceipt, LibraryEntry.ID) async -> Void
+    private let hiding: DeliveryHiding?
 
     private var queue: [QueuedDelivery]
     private var log: DeliveryLog
@@ -266,6 +282,7 @@ public actor DeliveryEngine {
         payload: @escaping @Sendable (LibraryEntry.ID) async throws -> DeliveryPayload,
         store: DeliveryQueueStore,
         clock: any Clock<Duration>,
+        hiding: DeliveryHiding? = nil,
         recordReceipt: @escaping @Sendable (DeliveryReceipt, LibraryEntry.ID) async -> Void = { _, _ in }
     ) {
         self.destinationsProvider = destinations
@@ -273,6 +290,7 @@ public actor DeliveryEngine {
         self.store = store
         self.clock = clock
         self.recordReceipt = recordReceipt
+        self.hiding = hiding
         self.queue = store.loadQueue()
         self.log = store.loadLog()
         Task { await self.resumeQueue() }
@@ -301,6 +319,7 @@ public actor DeliveryEngine {
             return skip(.notEnabled, entryID: entryID, destinationID: destinationID, name: destination.name)
         }
         let key = QueueKey(entryID: entryID, destinationID: destinationID)
+        let hides = await hidesPersonalData(key)
         do {
             try await destination.checkReachable()
         } catch {
@@ -310,11 +329,11 @@ public actor DeliveryEngine {
                     entryID: entryID, destinationID: destinationID, name: destination.name
                 )
             }
-            return waitForDestination(key, destination: destination, error: error)
+            return waitForDestination(key, destination: destination, error: error, hides: hides)
         }
         do {
-            let payload = try await payloadProvider(entryID)
-            return await attempt(payload: payload, destination: destination)
+            let payload = try await payload(of: entryID, hides: hides)
+            return await attempt(payload: payload, destination: destination, hides: hides)
         } catch {
             if error is DeliveryPayloadError { dequeue(QueueKey(entryID: entryID, destinationID: destinationID)) }
             return skip(
@@ -338,9 +357,10 @@ public actor DeliveryEngine {
                 destination.isEnabled && (destinationIDs.map { $0.contains(destination.id) } ?? destination.autoSend)
             }
         guard !candidates.isEmpty else { return [] }
+        let hides = await hiding?.isOn() ?? false
         let payload: DeliveryPayload
         do {
-            payload = try await payloadProvider(entryID)
+            payload = try await self.payload(of: entryID, hides: hides)
         } catch {
             let detail = DeliverySkipReason.payloadUnavailable(error.localizedDescription).message
             for destination in candidates {
@@ -353,7 +373,7 @@ public actor DeliveryEngine {
         await withTaskGroup(of: (Int, DeliveryAttempt).self) { group in
             for (index, destination) in accepted.enumerated() {
                 group.addTask {
-                    let outcome = await self.attempt(payload: payload, destination: destination)
+                    let outcome = await self.attempt(payload: payload, destination: destination, hides: hides)
                     let attempt = DeliveryAttempt(
                         destinationID: destination.id, destinationName: destination.name, outcome: outcome
                     )
@@ -364,6 +384,20 @@ public actor DeliveryEngine {
             for await result in group { attempts.append(result) }
         }
         return attempts.sorted { $0.0 < $1.0 }.map(\.1)
+    }
+
+    /// The setting as it is now, or as it was when a send still waiting was asked for.
+    private func hidesPersonalData(_ key: QueueKey) async -> Bool {
+        if queued(key)?.hidesPersonalData == true { return true }
+        return await hiding?.isOn() ?? false
+    }
+
+    /// Throws rather than hand back the words when a copy that must hide them can't be made.
+    private func payload(of entryID: LibraryEntry.ID, hides: Bool) async throws -> DeliveryPayload {
+        let payload = try await payloadProvider(entryID)
+        guard hides else { return payload }
+        guard let hiding else { throw ParolaError.ioError("Personal data can't be hidden here.") }
+        return try await hiding.copy(payload)
     }
 
     // MARK: - Queue
@@ -430,7 +464,7 @@ public actor DeliveryEngine {
         timers[QueueKey(entryID: entryID, destinationID: destinationID)]
     }
 
-    private func attempt(payload: DeliveryPayload, destination: any DeliveryDestination) async -> DeliveryOutcome {
+    private func attempt(payload: DeliveryPayload, destination: any DeliveryDestination, hides: Bool) async -> DeliveryOutcome {
         let key = QueueKey(entryID: payload.entryID, destinationID: destination.id)
         guard inFlight.insert(key).inserted else {
             return skip(
@@ -460,7 +494,7 @@ public actor DeliveryEngine {
                 append(.dropped, entryID: key.entryID, destination: destination, attempt: attemptsSoFar + 1, detail: reason)
                 return .skipped(reason: .payloadUnavailable(reason))
             }
-            return failed(key, destination: destination, attempt: attemptsSoFar + 1, error: error)
+            return failed(key, destination: destination, attempt: attemptsSoFar + 1, error: error, hides: hides)
         }
     }
 
@@ -468,10 +502,11 @@ public actor DeliveryEngine {
         _ key: QueueKey,
         destination: any DeliveryDestination,
         attempt: Int,
-        error: any Error
+        error: any Error,
+        hides: Bool
     ) -> DeliveryOutcome {
         if case DeliveryError.vaultUnavailable = error {
-            return waitForDestination(key, destination: destination, error: error)
+            return waitForDestination(key, destination: destination, error: error, hides: hides)
         }
         let deliveryError = error as? DeliveryError
         if let deliveryError, deliveryError.isPermanent {
@@ -498,7 +533,7 @@ public actor DeliveryEngine {
         enqueue(
             QueuedDelivery(
                 entryID: key.entryID, destinationID: key.destinationID,
-                attempt: attempt, nextAttemptAt: nextAt, resume: resume
+                attempt: attempt, nextAttemptAt: nextAt, resume: resume, hidesPersonalData: hides
             )
         )
         append(
@@ -553,25 +588,26 @@ public actor DeliveryEngine {
             deferDueDeliveries(to: destination, after: key, error: error)
             return
         }
+        let hides = await hidesPersonalData(key)
         guard isQueued(key) else { return }
         do {
-            let payload = try await payloadProvider(key.entryID)
+            let payload = try await payload(of: key.entryID, hides: hides)
             guard isQueued(key) else { return }
-            _ = await attempt(payload: payload, destination: destination)
+            _ = await attempt(payload: payload, destination: destination, hides: hides)
         } catch let error as DeliveryPayloadError {
             let attempts = queueAttempt(key)
             dequeue(key)
             append(.dropped, entryID: key.entryID, destination: destination, attempt: attempts, detail: error.localizedDescription)
         } catch {
-            _ = failed(key, destination: destination, attempt: queueAttempt(key) + 1, error: error)
+            _ = failed(key, destination: destination, attempt: queueAttempt(key) + 1, error: error, hides: hides)
         }
     }
 
     /// Out of reach is not an attempt: the delivery keeps its count and backs off on a clock of its own.
     private func waitForDestination(
-        _ key: QueueKey, destination: any DeliveryDestination, error: any Error
+        _ key: QueueKey, destination: any DeliveryDestination, error: any Error, hides: Bool
     ) -> DeliveryOutcome {
-        let current = queue.first { $0.entryID == key.entryID && $0.destinationID == key.destinationID }
+        let current = queued(key)
         let attempts = current?.attempt ?? 0
         let checks = (current?.unreachableChecks ?? 0) + 1
         guard checks <= Self.maxUnreachableChecks else {
@@ -584,7 +620,7 @@ public actor DeliveryEngine {
         enqueue(
             QueuedDelivery(
                 entryID: key.entryID, destinationID: key.destinationID,
-                attempt: attempts, nextAttemptAt: nextAt, unreachableChecks: checks, resume: current?.resume
+                attempt: attempts, nextAttemptAt: nextAt, unreachableChecks: checks, resume: current?.resume, hidesPersonalData: hides
             )
         )
         append(.queued, entryID: key.entryID, destination: destination, attempt: attempts, detail: error.localizedDescription)
@@ -601,13 +637,15 @@ public actor DeliveryEngine {
             .map { QueueKey(entryID: $0.entryID, destinationID: $0.destinationID) }
             .filter { !inFlight.contains($0) }
         for dueKey in due {
-            _ = waitForDestination(dueKey, destination: destination, error: error)
+            _ = waitForDestination(dueKey, destination: destination, error: error, hides: queued(dueKey)?.hidesPersonalData ?? false)
         }
     }
 
-    private func isQueued(_ key: QueueKey) -> Bool {
-        queue.contains { $0.entryID == key.entryID && $0.destinationID == key.destinationID }
+    private func queued(_ key: QueueKey) -> QueuedDelivery? {
+        queue.first { $0.entryID == key.entryID && $0.destinationID == key.destinationID }
     }
+
+    private func isQueued(_ key: QueueKey) -> Bool { queued(key) != nil }
 
     private func queueAttempt(_ key: QueueKey) -> Int {
         queue.first { $0.entryID == key.entryID && $0.destinationID == key.destinationID }?.attempt ?? 0
