@@ -122,7 +122,7 @@ struct TranscriptDetails: View {
             }
             if let entry, let due = model.audioRemoval.audioRemovalDue(of: entry.id) {
                 InfoRow(icon: "hourglass", label: "Audio", value: String(localized: "Will be deleted on \(AppFormat.dateAndTime(due))"), wraps: true)
-                Button("Keep Audio") { model.audioRemoval.keepAudio(of: entry.id) }
+                Button("Keep Audio") { model.audioRemoval.setKeepsAudio(true, for: [entry.id]) }
                     .sheetButton()
                     .controlSize(.small)
                     .help("Keeps this transcript's audio, so it can still be played and transcribed again")

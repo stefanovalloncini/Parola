@@ -9,7 +9,7 @@ enum LibraryRowItem: Hashable {
     case export, exportFormats, exportAudio, share, sendTo
     case transcribeAgain, generateCards
     case askAbout, runPrompt
-    case trimAudio, deleteAudio, delete
+    case trimAudio, keepAudio, deleteAudio, delete
 
     /// The menu's groups for these entries, with a divider between two.
     @MainActor
@@ -23,7 +23,8 @@ enum LibraryRowItem: Hashable {
         if model.delivery.destinationsEnabled { send.append(.sendTo) }
         let linked = one && AppModel.sourceLink(of: entries[0]) != nil
         let open: [LibraryRowItem] = one ? [.open, .openInNewWindow, .reveal] + (linked ? [.copySourceLink] : []) : [.reveal]
-        let audio: [LibraryRowItem] = one ? [.trimAudio, .deleteAudio, .delete] : [.deleteAudio, .delete]
+        let keep: [LibraryRowItem] = model.audioRemoval.offersKeepAudio(for: entries) ? [.keepAudio] : []
+        let audio: [LibraryRowItem] = (one ? [.trimAudio] : []) + keep + [.deleteAudio, .delete]
         return [open, organise, send, redoItems(model: model), askItems(model: model), audio].filter { !$0.isEmpty }
     }
 
@@ -67,6 +68,7 @@ enum LibraryRowItem: Hashable {
         case .askAbout: entries.count == 1 ? String(localized: "Ask About This…") : String(localized: "Ask About These…")
         case .runPrompt: String(localized: "Run Prompt")
         case .trimAudio: String(localized: "Trim Audio…")
+        case .keepAudio: LibraryRowsTarget.keepsAudio(entries) ? String(localized: "Keep Audio") : String(localized: "Stop Keeping Audio")
         case .deleteAudio: String(localized: "Delete Audio…")
         case .delete: entries.count == 1 ? String(localized: "Delete") : RecentlyDeletedCopy.deleteSelection(entries.count)
         }
@@ -94,6 +96,7 @@ enum LibraryRowItem: Hashable {
         case .askAbout: "bubble.left.and.text.bubble.right"
         case .runPrompt: "text.bubble"
         case .trimAudio: "scissors"
+        case .keepAudio: LibraryRowsTarget.keepsAudio(entries) ? "speaker.wave.2" : "speaker"
         case .deleteAudio: "speaker.slash"
         case .delete: "trash"
         }
@@ -136,6 +139,7 @@ struct LibraryRowActions {
         case .generateCards: model.generateCardMetadata(for: ids)
         case .askAbout: model.askAboutEntries(ids)
         case .trimAudio: if let id = ids.first { model.openTrimSheet(for: id) }
+        case .keepAudio: model.audioRemoval.setKeepsAudio(LibraryRowsTarget.keepsAudio(entries), for: entries.filter(AppModel.hasStoredAudio).map(\.id))
         case .deleteAudio: Task { await model.askToDeleteAudio(ofEntries: ids) }
         case .delete: delete(Set(ids))
         case .share: shareFromAccessibility()
