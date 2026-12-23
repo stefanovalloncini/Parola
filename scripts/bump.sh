@@ -77,7 +77,7 @@ fi
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
-if ! command -v xcodegen >/dev/null 2>&1; then
+if [ "$DRY_RUN" -eq 0 ] && ! command -v xcodegen >/dev/null 2>&1; then
   echo "✘ xcodegen not found. Install with: brew install xcodegen"
   exit 1
 fi
