@@ -31,6 +31,7 @@ The changes you are most likely to notice:
 - The dictation overlay, the notch pill and the dot follow the window you work in to another display. A place you dragged one to is kept on each display.
 - When the dictation model doesn't speak your language, Settings ▸ Dictation offers up to two that do, installed ones first.
 - The minimal dictation dot says “Nothing heard” in words instead of an empty circle, and the overlay no longer dims the first line you say.
+- Ask by voice: record a shortcut in Settings ▸ Shortcuts and ask aloud. The answer shows in the dictation pill, from your library or about the text you selected, and Insert, Copy and Ask More are under it. Nothing is typed unless you press Insert.
 
 ### Transcripts and dictation
 - Corrections and Find & Replace are one list now, in Settings ▸ Words. Each entry applies to dictation, to transcripts or to both, shows how many times it changed text, and can be starred so the speech model hears it first. Existing corrections and rules move over on their own.
@@ -54,6 +55,7 @@ The changes you are most likely to notice:
 - An answer in Arabic or Hebrew hangs its lists, quotes and tables from the right.
 - A chat reply keeps coming when you leave the page or open another transcript.
 - When an AI service refuses its key or can't be reached, the message has a button to AI Settings, and a summary that failed always has one.
+- Add to Reminders… under a transcript's action items adds the ones you choose to a list in Apple Reminders, with the day when the text names one. Yours are already checked, and a task added before isn't added twice.
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
@@ -125,6 +127,8 @@ The changes you are most likely to notice:
 - Speakers shows how long each person talks, and Merge Into… puts two speakers under one name. Keep Separate takes a merge back until you tap Apply.
 - When the model you picked doesn't know your language, Settings offers up to two that do, the ones on the device first.
 - Ignored Segments calls its entries phrases, as on the Mac.
+- Settings ▸ About links the privacy policy and lists the licenses of what the app uses.
+- Speech models stay out of the iCloud backup, and the introduction says how big a model is when it downloads later.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
@@ -187,6 +191,7 @@ The changes you are most likely to notice:
 - The sidebar's icons sit in one column, so the Meetings icon no longer runs into its label, and the people's circles line up with them.
 - Statistics has one choice for the whole page: Week, Month, Year or All. The figures, the chart, the kinds, the models and the records all follow it.
 - Quick Search shows a film strip beside a video and a link beside a web video, as the Library does.
+- Delete audio after, in Settings ▸ General, deletes a recording's audio 30, 90 or 365 days after it was added and keeps the transcript. It is off by default, counts for recordings transcribed from this version on, lists what would go and asks first. Pinned recordings, ones with favorites, ones you choose Keep Audio for and ones Parola can't be sure it transcribed in full keep theirs.
 
 ### General
 - On the Mac, the introduction is one moment instead of five pages: the mark rises, its bars become a timeline, and a voice is written down as it speaks. Get Started opens the Library.
@@ -221,6 +226,7 @@ The changes you are most likely to notice:
 - The bridge's `setAIServices` asks you first when a program adds an online service or changes where one sends your audio or transcripts, and names the host. Renaming, reordering and removing services asks nothing.
 - New MCP tools rename a library entry, set or clear its labels, move it to a folder, add a line to its notes, and list, add and remove words. Each call changes one entry or word through the running app, and none deletes a recording.
 - Settings ▸ MCP & Automation shows the settings block for the program you pick. Codex gets its own; the one shown before didn't work there.
+- Settings ▸ MCP & Automation connects Claude Code, Cursor and Codex to Parola with one button, and removes them again. Parola keeps a copy of the program's settings file before each change.
 
 ### Improved
 - When a speech model or the speaker detection fails, Parola says what you can do, such as downloading the model again, closing some apps or picking another model, in your language. The message used to end in a library's English error text. The command line still prints that text after the plain sentence.
@@ -309,6 +315,8 @@ The changes you are most likely to notice:
 - Long titles no longer stretch the menu bar menu.
 - A file dropped on the window while another is being transcribed says that it starts when that one ends. It used to wait without a word.
 - Near the end of a long file, the progress no longer switches back and forth between the percent and "Finishing…".
+- When a speech model fails on a piece of a recording, or a file ends early, the transcript says that part of the audio is missing. It used to be left out without a word.
+- Keep Audio is remembered after you quit Parola.
 
 ## 1.0.0 — 2026-12-05
 
