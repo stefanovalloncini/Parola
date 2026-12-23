@@ -234,6 +234,8 @@ struct BootstrapSideEffectTests {
         struct Refused: LocalizedError { var errorDescription: String? { "Not allowed" } }
         let service = LaunchAtLogin(status: { false }, write: { _ in throw Refused() })
 
-        #expect(service.set(true) == (false, "Not allowed"))
+        let answer = service.set(true)
+        #expect(!answer.isOn)
+        #expect(answer.error?.contains("Login Items") == true)
     }
 }

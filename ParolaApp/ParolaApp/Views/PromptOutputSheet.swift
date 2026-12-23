@@ -32,7 +32,7 @@ struct PromptOutputSheet: View {
             } actions: {
                 if failure.opensSettings {
                     OpenAISettingsButton(leaf: "PromptOutput.Button.OpenAISettings")
-                        .buttonStyle(DSPillButtonStyle(kind: .secondary))
+                        .sheetSecondaryAction()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
