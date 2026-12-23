@@ -56,9 +56,7 @@ public struct PersonalDataFinder: Sendable {
                     names.add(name, from: .heard, tied: Set(after))
                 }
                 guard unanswered.contains(index), !isGerman, !field.isName, !chain.isLowercase else { continue }
-                for (name, opening) in PersonalDataNames.capitalized(in: chain.text, words: chain.words) {
-                    names.add(name, from: .heard, tied: Set([opening].compactMap { $0 }))
-                }
+                names.addCapitalized(in: chain.text, words: chain.words)
             }
             let starts = heard.filter(\.opensSentence).flatMap { PersonalDataNames.words(of: PersonalDataText($0.name)).prefix(1).map(\.folded) }
             names.settle(with: chains.filter { !$0.isName }.map(\.words), namedAtStart: Set(starts))
