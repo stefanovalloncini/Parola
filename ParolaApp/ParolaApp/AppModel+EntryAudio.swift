@@ -127,7 +127,7 @@ extension AppModel {
         } catch {
             ParolaLog.error(.library, "the audio was not deleted", [.error: .error(error)])
             refreshLibrary()
-            return Self.audioDeletionFailure(error)
+            return AudioDeletionFailure.message(for: error)
         }
         landLibraryEntry(entry)
         audioRemoval.forgetAudioRemoval(of: id)
@@ -139,20 +139,5 @@ extension AppModel {
         }
         entryWindows.existingSession(for: id)?.reload()
         return nil
-    }
-
-    nonisolated static func audioDeletionFailure(_ error: any Error, bundle: Bundle = .main) -> String {
-        switch error as? LibraryStore.AudioDeletionRefusal {
-        case .inRecentlyDeleted:
-            String(localized: "This transcript is in Recently Deleted.", bundle: bundle)
-        case .noAudio:
-            String(localized: "This transcript came in without its audio.", bundle: bundle)
-        case .noWords:
-            String(localized: "This recording has no transcribed words yet, so its audio is all it holds.", bundle: bundle)
-        case .transcriptUnreadable:
-            String(localized: "Parola couldn't read this transcript, so the audio was kept.", bundle: bundle)
-        case nil:
-            String(localized: "The audio wasn't deleted. \(FailureText.message(for: error))", bundle: bundle)
-        }
     }
 }
