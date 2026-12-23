@@ -95,10 +95,15 @@ folders.
   take files only, not a folder of them.
 - A folder that doesn't exist stops the server at launch, with a message on
   stderr.
-- Links to web pages, the library and Parola's own folders are not affected:
-  `save` still copies a recording into the library, the tools that
-  [change an entry or a word](#changing-an-entry-or-a-word) still do, and
-  `parola_screenshot` still writes to Parola's cache.
+- The tools that [change an entry or a word](#changing-an-entry-or-a-word) are
+  off. Add `--allow-edits` to turn them on; it does nothing without `--allow`.
+- Deleting an entry or a model and changing a setting stay off with
+  `--allow-edits` too, also under the older `parola_app_*` names, which are still
+  callable though `tools/list` leaves them out. `parola_select_model` still picks
+  the app's model.
+- Links to web pages and Parola's own folders are not affected, and new
+  recordings still reach the library: `save` copies one in, and
+  `parola_screenshot` writes to Parola's cache.
 
 Without `--allow` the tools take any path. `parola-mcp` doesn't have the option
 and refuses to start with it; use `parola mcp`.
@@ -186,7 +191,9 @@ first time it is needed.
 
 These go through the running app, which holds the library and the Words list, so
 its window shows the change at once and nothing a person is typing is lost. They
-stay inside Parola, so they don't ask first.
+stay inside Parola, so they don't ask first. With
+[`--allow`](#keeping-the-server-inside-chosen-folders) they are off unless the
+server also has `--allow-edits`; `parola_list_words` works either way.
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -194,7 +201,7 @@ stay inside Parola, so they don't ask first.
 | `parola_set_entry_labels` | `id`, `labels`, `keepExisting` | Leaves the entry with exactly these labels; `[]` clears them. With `keepExisting: true` they are added to the ones it has. The reply has `previousLabels`. |
 | `parola_move_entry` | `id`, `folder` | Files the entry in an existing folder, given as a path such as `Clients/Acme`; `""` takes it out of its folder. The reply has `previousFolder`. |
 | `parola_add_entry_note` | `id`, `text`, `time` | Adds one line to the entry's notes, at `time` in whole seconds from the start (0 when left out). The lines already there stay. |
-| `parola_add_word` | `heard`, `written`, `appliesTo` | Adds a word, for `dictation`, `transcripts` or `both` (the default). One already there is left as it is, with `added: false`. |
+| `parola_add_word` | `heard`, `written`, `appliesTo` | Adds a word, for `dictation`, `transcripts` or `both` (the default). One already there, switched on and used everywhere you ask, is left as it is, with `added: false`. |
 | `parola_remove_word` | `id` | Removes the word `parola_list_words` gives that id. The reply has it as it was. |
 
 Each call changes one entry or one word, and none deletes a recording. In Parola,
@@ -203,10 +210,13 @@ nothing, when:
 
 - no entry or word has that `id` (`NOT_FOUND`);
 - the entry is in Recently Deleted, or its audio is being trimmed (`PRECONDITION`);
-- the heard text is in Words already with another written form (`PRECONDITION`):
-  remove that word first;
-- the folder doesn't exist, the text is blank or has a line break, or `time` is
-  past the end of the recording (`INVALID_ARGS`).
+- the heard text is in Words already with another written form, switched off or
+  used in fewer places (`PRECONDITION`): the message has its id, so remove it
+  first;
+- the folder doesn't exist, `time` is past the end of the recording, or a text is
+  blank, has a line break or a control character, or is too long: 200 characters
+  for a title, a label or either side of a word, 2,000 for a note
+  (`INVALID_ARGS`).
 
 ## parola_search_library
 
@@ -225,7 +235,7 @@ nothing, when:
 | `lang:it` | Recordings in that language. |
 | `after:2026-10-01`, `before:2026-10-31` | Recordings made on or after, or on or before, that day. Relative values count back from today: `7d`, `2w`, `3m`, `1y`. |
 
-An unknown `key:value`, or a token with an empty or unreadable value, is searched as plain text. The `folder` argument adds a `folder:` token to the query. `person:` reads the people directory the server was started with.
+An unknown `key:value`, or a token with an empty or unreadable value, is searched as plain text. The `folder` argument keeps to exactly the folder at that path and its subfolders, where a `folder:` token also matches others of that name. `person:` reads the people directory the server was started with.
 
 ## parola_transcribe
 

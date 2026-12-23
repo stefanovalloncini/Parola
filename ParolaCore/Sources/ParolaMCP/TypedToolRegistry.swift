@@ -76,6 +76,8 @@ public struct TypedTool: Sendable {
     public let additionalProperties: Bool
     /// Sent when a call leaves `timeoutMs` out, so the client's socket is sized from the wait the app runs.
     public let defaultTimeoutMs: Int?
+    /// What the tool changes in place, as in "the library". Under `--allow` it runs only with `--allow-edits`.
+    public let edits: String?
 
     public init(
         name: String,
@@ -85,7 +87,8 @@ public struct TypedTool: Sendable {
         properties: [Property],
         required: [String] = [],
         additionalProperties: Bool = false,
-        defaultTimeoutMs: Int? = nil
+        defaultTimeoutMs: Int? = nil,
+        edits: String? = nil
     ) {
         self.name = name
         self.bridgeCmd = bridgeCmd
@@ -95,6 +98,7 @@ public struct TypedTool: Sendable {
         self.required = required
         self.additionalProperties = additionalProperties
         self.defaultTimeoutMs = defaultTimeoutMs
+        self.edits = edits
     }
 
     public var mcpTool: MCPTool {
@@ -112,6 +116,7 @@ public struct TypedTool: Sendable {
     public func invoke(
         args: [String: Any], bridge: any BridgeProtocol, allowed: AllowedFolders? = nil
     ) async throws -> MCPToolCallResult {
+        if let edits { try allowed?.requireEdits(for: name, of: edits) }
         let keys = Set(argKeys)
         var filtered = args.filter { keys.contains($0.key) }
         if let allowed { try confine(&filtered, to: allowed) }
@@ -119,8 +124,11 @@ public struct TypedTool: Sendable {
             filtered["timeoutMs"] = defaultTimeoutMs
         }
         let argsData = (try? JSONSerialization.data(withJSONObject: filtered)) ?? Data("{}".utf8)
-        let text = try await bridge.call(bridgeCmd, argsJSON: argsData)
-        return MCPToolCallResult(text: text)
+        do {
+            return MCPToolCallResult(text: try await bridge.call(bridgeCmd, argsJSON: argsData))
+        } catch let failure as BridgeClient.BridgeFailure {
+            throw failure.suggestingUpdate
+        }
     }
 
     /// Puts the checked path in place of the one given, so the app opens what was checked.
@@ -194,7 +202,8 @@ public enum TypedToolRegistry {
             annotations: .writes(replaces: true),
             description: "Give a library entry a new title in the running app. The reply has the title it had before.",
             properties: [entryID, .string("title", description: "The new title, on one line.")],
-            required: ["id", "title"]
+            required: ["id", "title"],
+            edits: "the library"
         ),
         TypedTool(
             name: "parola_set_entry_labels",
@@ -206,7 +215,8 @@ public enum TypedToolRegistry {
                 .stringArray("labels", description: "The labels, such as Work or Interview."),
                 .bool("keepExisting", description: "Keep the labels the entry has and add these. Defaults to false."),
             ],
-            required: ["id", "labels"]
+            required: ["id", "labels"],
+            edits: "the library"
         ),
         TypedTool(
             name: "parola_move_entry",
@@ -217,7 +227,8 @@ public enum TypedToolRegistry {
                 entryID,
                 .string("folder", description: "An existing library folder, as a path such as Clients/Acme, or an empty string for none. Folders are made in the Parola app; an unknown path is an error that lists them."),
             ],
-            required: ["id", "folder"]
+            required: ["id", "folder"],
+            edits: "the library"
         ),
         TypedTool(
             name: "parola_add_entry_note",
@@ -229,7 +240,8 @@ public enum TypedToolRegistry {
                 .string("text", description: "The note, on one line."),
                 .int("time", description: "The moment it is about, in whole seconds from the start of the recording. Defaults to 0."),
             ],
-            required: ["id", "text"]
+            required: ["id", "text"],
+            edits: "the library"
         ),
         TypedTool(
             name: "parola_add_word",
@@ -241,7 +253,8 @@ public enum TypedToolRegistry {
                 .string("written", description: "What it writes instead, such as Postgres."),
                 .string("appliesTo", enum: ["dictation", "transcripts", "both"], description: "Where the entry runs. Defaults to both."),
             ],
-            required: ["heard", "written"]
+            required: ["heard", "written"],
+            edits: "the Words list"
         ),
         TypedTool(
             name: "parola_remove_word",
@@ -249,7 +262,8 @@ public enum TypedToolRegistry {
             annotations: .writes(replaces: true),
             description: "Remove one entry from the running app's Words list. The reply has the entry as it was.",
             properties: [.string("id", description: "The entry's id, as parola_list_words returns it.")],
-            required: ["id"]
+            required: ["id"],
+            edits: "the Words list"
         ),
         TypedTool(
             name: "parola_start_batch",
