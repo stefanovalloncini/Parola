@@ -55,6 +55,10 @@ extension AppModel {
         (selectedEntryID == id && playback.isPlaying) || entryWindows.existingSession(for: id)?.playback.isPlaying == true
     }
 
+    func entryIsOpen(_ id: LibraryEntry.ID) -> Bool {
+        selectedEntryID == id || entryWindows.existingSession(for: id) != nil
+    }
+
     /// Why Delete Audio can't run on this entry now, or nil when it can. Playing is no reason: the delete stops it first.
     func audioDeletionBlocker(for id: LibraryEntry.ID) -> String? {
         guard let entry = libraryEntry(id: id) else { return String(localized: "That transcript isn't in the library.") }
@@ -125,7 +129,7 @@ extension AppModel {
             return Self.audioDeletionFailure(error)
         }
         landLibraryEntry(entry)
-        audioRemoval.forgetAudioRemoval(of: id)
+        audioRemoval.audioWasRemoved(from: id)
         libraryBundleSizes[id] = 0
         await library.deleteAudioOfReplacedCopies(of: id)
         if selectedEntryID == id {

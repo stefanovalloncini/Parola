@@ -1351,6 +1351,7 @@ final class AppModel {
         isReloadingSettings = true
         readPersistedSettings()
         if !settings.removesTranscribedAudio { audioRemoval.cancelAudioRemovals() }
+        audioRemoval.audioRetentionReloaded()
         loadAutoExportRules()
         loadAIServices()
         delivery.loadDestinations()
@@ -2710,6 +2711,7 @@ final class AppModel {
         if pendingRecovery == nil { startRestoredArrivals() }
         settleInterruptedTrims()
         audioRemoval.loadPendingAudioRemovals()
+        audioRemoval.loadAudioRetention()
         sweepInflightRecordings()
         Task { _ = try? await OffMain.io(qos: .utility) { ReceivedFiles.sweep() } }
         if Self.sweepsConversationScratch(bootstrap) { Task { await sweepConversationScratch() } }
@@ -2783,6 +2785,7 @@ final class AppModel {
             }
             pruneVoicesAtLaunch()
             audioRemoval.startAudioRemovalSweeps()
+            audioRemoval.startOldAudioLooks()
         }
         if sideEffects.contains(.modelsPathSync),
            let override = UserDefaults.standard.string(forKey: ModelStore.storageOverrideKey),

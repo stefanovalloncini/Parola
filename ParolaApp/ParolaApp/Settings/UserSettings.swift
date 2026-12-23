@@ -203,6 +203,8 @@ final class UserSettings {
         self.duplicateImportPolicyRaw = defaults.string(.duplicateImportPolicy)
         self.severalFilesPolicyRaw = defaults.string(.severalFilesPolicy)
         self.removesTranscribedAudio = defaults.bool(.removesTranscribedAudio)
+        let retention = defaults.int(.audioRetentionDays)
+        self.audioRetentionDays = AudioRetention.dayChoices.contains(retention) ? retention : SettingKey.audioRetentionDays.defaultInt
         self.recordingCountInSeconds = defaults.int(.recordingCountInSeconds)
         self.recordingStopActionRaw = defaults.string(.recordingStopAction)
         self.autoMuteWhileRecording = defaults.bool(.autoMuteWhileRecording)
@@ -448,6 +450,10 @@ final class UserSettings {
     /// On: a new transcript's audio is deleted a day after it lands. Its switch sets it through `setRemovesTranscribedAudio(_:)`, which asks first.
     var removesTranscribedAudio: Bool = SettingKey.removesTranscribedAudio.defaultBool {
         didSet { defaults.set(removesTranscribedAudio, for: .removesTranscribedAudio) }
+    }
+    /// The days after which a recording's audio is deleted, 0 for never. Nothing goes by this number alone: `AudioRemovalController.audioRetentionDays` holds the days the person agreed to.
+    var audioRetentionDays: Int = SettingKey.audioRetentionDays.defaultInt {
+        didSet { defaults.set(audioRetentionDays, for: .audioRetentionDays) }
     }
     var openEntriesInNewWindow: Bool = SettingKey.openEntriesInNewWindow.defaultBool {
         didSet { defaults.set(openEntriesInNewWindow, for: .openEntriesInNewWindow) }
