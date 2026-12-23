@@ -49,11 +49,9 @@ struct DictationModelRow: View {
         let runs = ModelCatalog.dictationModel(
             picked: model.dictationPickedModel, language: language, isInstalled: { installed.contains($0) }
         ).model
-        guard ModelCatalog.staticCapabilities(forID: runs)?.supportedLanguages.allows(language) == false else { return [] }
-        let speaking = ModelCatalog.dictationVariants(
-            language: language, isInstalled: { installed.contains($0) }, memory: model.physicalMemoryBytes
+        return ModelCatalog.dictationVariants(
+            insteadOf: runs, language: language, isInstalled: { installed.contains($0) }, memory: model.physicalMemoryBytes
         )
-        return Array((speaking.filter { installed.contains($0.id) } + speaking.filter { !installed.contains($0.id) }).prefix(2))
     }
 
     private var installedGroups: [(ModelCategory, [ModelVariant])] {

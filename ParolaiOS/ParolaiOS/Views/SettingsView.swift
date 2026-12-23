@@ -81,6 +81,15 @@ struct SettingsSheet: View {
                     }
                 }
             }
+            ForEach(modelsForTheLanguage) { variant in
+                Button { settings.modelName = variant.id } label: {
+                    LabeledContent {
+                        if !isInstalled(variant.id) { Text(AppFormat.byteSize(variant.sizeBytes)) }
+                    } label: {
+                        Text("Use \(variant.displayName)").foregroundStyle(DS.Color.accentInk)
+                    }
+                }
+            }
             if supportsTranslate {
                 Toggle("settings.translate", isOn: $settings.translate)
             }
@@ -93,6 +102,8 @@ struct SettingsSheet: View {
             }
             if isEnglishOnlyModel {
                 Text("This model is English-only. Pick a multilingual model to transcribe other languages.")
+            } else if let language = settings.language, !capabilities.supportedLanguages.allows(language) {
+                Text("\(AppModel.modelLabel(settings.modelName)) can't transcribe \(LanguageDisplay.midSentenceName(for: language) ?? language). Pick another model.")
             } else {
                 Text("settings.wordTimestamps.footer")
             }
@@ -284,8 +295,21 @@ struct SettingsSheet: View {
 
     /// The model recordings run on when the picked one can't.
     private var recordingModel: String? {
-        let id = model.settings.takeModel { id in model.availableModels.contains { $0.name == id && $0.isInstalled } }
+        let id = model.settings.takeModel(isInstalled: isInstalled)
         return id == model.settings.modelName ? nil : id
+    }
+
+    /// Models that know the chosen language when the picked one doesn't; an English-only model keeps the choice made before it.
+    private var modelsForTheLanguage: [ModelVariant] {
+        guard let language = model.settings.language else { return [] }
+        return ModelCatalog.dictationVariants(
+            insteadOf: model.settings.modelName, language: language, isInstalled: isInstalled, memory: ProcessInfo.processInfo.physicalMemory
+        )
+        .filter { variant in model.availableModels.contains { $0.name == variant.id } }
+    }
+
+    private func isInstalled(_ id: String) -> Bool {
+        model.availableModels.contains { $0.name == id && $0.isInstalled }
     }
 
     private var supportsTranslate: Bool { capabilities.supportsTranslate }

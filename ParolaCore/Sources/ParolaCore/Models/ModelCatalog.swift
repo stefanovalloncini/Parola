@@ -507,6 +507,19 @@ public enum ModelCatalog {
         }
     }
 
+    /// Up to two models that can dictate in `language` when `model` doesn't know it, installed ones first; none when it does.
+    public static func dictationVariants(
+        insteadOf model: String,
+        language: String,
+        configuration: ManagedConfiguration = .shared,
+        isInstalled: (String) -> Bool,
+        memory: UInt64? = nil
+    ) -> [ModelVariant] {
+        guard staticCapabilities(forID: model)?.supportedLanguages.allows(language) == false else { return [] }
+        let speaking = dictationVariants(language: language, configuration: configuration, isInstalled: isInstalled, memory: memory)
+        return Array((speaking.filter { isInstalled($0.id) } + speaking.filter { !isInstalled($0.id) }).prefix(2))
+    }
+
     public static func groupedForPicker(
         configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) },

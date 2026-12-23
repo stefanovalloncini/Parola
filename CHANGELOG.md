@@ -121,6 +121,7 @@ The changes you are most likely to notice:
 - Copy, in the menu of a long press on a message in Chat, takes the whole message, with its headings, lists and tables as Markdown.
 - Rename Speaker… in a line's menu names that speaker in all their turns or in that turn only.
 - Speakers shows how long each person talks, and Merge Into… puts two speakers under one name. Keep Separate takes a merge back until you tap Apply.
+- When the model you picked doesn't know your language, Settings offers up to two that do, the ones on the device first.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
