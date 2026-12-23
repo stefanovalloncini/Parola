@@ -25,6 +25,32 @@ swift build          # .build/debug/parola, .build/debug/parola-mcp
 
 ## Setup
 
+### From Settings
+
+Settings ▸ MCP & Automation connects Claude Code, Cursor and Codex for you. Pick
+the program and click Connect. Start the program again if it was open.
+
+| Program | How the entry gets there | File |
+|---|---|---|
+| Claude Code | `claude mcp add --scope user`, so it works in every project | `~/.claude.json` |
+| Cursor | Parola edits the file and changes nothing but its own entry | `~/.cursor/mcp.json` |
+| Codex | `codex mcp add` | `~/.codex/config.toml` |
+
+- Before each change Parola puts a copy of the file beside it, named like
+  `mcp.json.parola-20261223-101500-000`, and keeps the last three. A copy holds
+  whatever the file held, keys included, and has the same permissions.
+- Remove takes the entry out again and leaves the rest.
+- If there is already a `parola` entry that starts something else, or that has
+  options such as `--allow`, Settings shows it and offers Replace. Parola never
+  replaces or removes it on its own.
+- A `~/.cursor/mcp.json` that is a link, or that Parola can't read as JSON, is
+  left alone. Comments and trailing commas are fine.
+- `claude` and `codex` are looked for in `~/.local/bin`, Homebrew's folders and the
+  usual npm ones. If yours is somewhere else, or you set `CLAUDE_CONFIG_DIR` or
+  `CODEX_HOME` in your shell, use the commands below.
+
+No MCP tool and no bridge command can connect or remove a program.
+
 ### Claude Code
 
 ```sh
@@ -64,6 +90,23 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 The path must be absolute. A GUI app doesn't inherit the `PATH` from your
 shell, so a bare `parola` won't resolve. Restart Claude Desktop after saving.
+
+### Cursor
+
+Add this to `~/.cursor/mcp.json`, or to `.cursor/mcp.json` in one project, and
+restart Cursor:
+
+```json
+{
+  "mcpServers": {
+    "parola": {
+      "type": "stdio",
+      "command": "/Applications/Parola.app/Contents/Helpers/parola",
+      "args": ["mcp"]
+    }
+  }
+}
+```
 
 ### Codex
 
