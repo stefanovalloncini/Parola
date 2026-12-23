@@ -55,6 +55,17 @@ struct LibraryQuestionTests {
         #expect(first?.text.contains("the budget for spring") == true)
     }
 
+    @Test("two answers another model wrote to the same question are both remembered")
+    func keepsEachAnswerWrittenElsewhere() async {
+        let session = LibraryQuestionSession(
+            scope: .all, source: FakeSource(documents: []), budget: budget, makeModel: { _ in MockLanguageModel(scriptedResponses: []) }
+        )
+        for text in ["One thing.", "Another."] {
+            await session.keep(LibraryAnswer(question: "What does this mean?", text: text, passages: []))
+        }
+        #expect(await session.answers.map(\.text) == ["One thing.", "Another."])
+    }
+
     @Test("an answer's [n] map back to the passage's recording and the time its first line starts")
     func citationsMapBack() async throws {
         let documents = [

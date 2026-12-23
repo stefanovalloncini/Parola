@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import ParolaCore
 @testable import ParolaDictation
@@ -107,6 +108,39 @@ struct DictationCoordinatorTests {
         await #expect(coord.state == .idle)
         let inserted = await inserter.inserted
         #expect(inserted == ["hello world"])
+    }
+
+    @Test("a take that hands its words over is never inserted or reported, and a quit drops one still recording")
+    func handedOverTake() async {
+        let recorder = MockRecorder(outcome: .text(" a question "))
+        let inserter = MockInserter()
+        let heard = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let reports = OSAllocatedUnfairLock(initialState: 0)
+        let coord = DictationCoordinator(
+            hotkey: MockHotkey(), recorder: recorder, inserter: inserter,
+            configurationProvider: {
+                DictationPipelineConfiguration(
+                    postProcessor: PassThroughPostProcessor(),
+                    handover: { _ in
+                        DictationHandover(words: { words in heard.withLock { $0.append(words) } }, missed: { _, _ in })
+                    }
+                )
+            },
+            onTakeFinished: { _ in reports.withLock { $0 += 1 } }
+        )
+        await coord.startMonitoring()
+        await coord.handle(.press)
+        await coord.handle(.release)
+        await coord.drain()
+        #expect(heard.withLock { $0 } == ["a question"])
+
+        await coord.handle(.press)
+        await coord.dropHandedOverTakes()
+        await coord.stopMonitoring()
+        #expect(heard.withLock { $0 } == ["a question"])
+        #expect(await recorder.discardCalls == 1)
+        #expect(await inserter.inserted.isEmpty)
+        #expect(reports.withLock { $0 } == 0)
     }
 
     @Test("press while listening is ignored")
