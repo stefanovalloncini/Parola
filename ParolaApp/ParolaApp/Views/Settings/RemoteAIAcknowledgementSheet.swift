@@ -12,18 +12,20 @@ struct RemoteAIAcknowledgementSheet: View {
             title: "Transcripts leave this Mac",
             onClose: onCancel
         ) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(explanation)
-                    .font(DS.Font.body)
-                    .foregroundStyle(DS.Color.primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Apple Intelligence stays on this Mac. You can switch back to it at any time.")
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+                    Text(explanation)
+                        .font(DS.Font.body)
+                        .foregroundStyle(DS.Color.primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Apple Intelligence stays on this Mac. You can switch back to it at any time.")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(DS.Spacing.regular)
                 if let model { personalData(model) }
             }
-            .padding(DS.Spacing.regular)
         } footer: {
             HStack {
                 Spacer()
@@ -42,16 +44,19 @@ struct RemoteAIAcknowledgementSheet: View {
     }
 
     private func personalData(_ model: AppModel) -> some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-            OnlinePersonalDataToggle(
-                leaf: "AIServices.Toggle.HidePersonalData", settings: model.settings, isManaged: PersonalDataHider(model).isOnlineManaged
-            )
-            .toggleStyle(.checkbox)
-            Text("Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Some can be missed. The audio of a file transcribed online goes out as it is, with every voice; your vocabulary stays here.")
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
+        SettingsForm {
+            Section {
+                OnlinePersonalDataToggle(
+                    leaf: "AIServices.Toggle.HidePersonalData", settings: model.settings, isManaged: PersonalDataHider(model).isOnlineManaged
+                )
+            } footer: {
+                Text("Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Some can be missed. The audio of a file transcribed online goes out as it is, with every voice; your vocabulary stays here.")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
+        .sheetFormUnderList()
     }
 
     private var explanation: String {
