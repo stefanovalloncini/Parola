@@ -219,16 +219,12 @@ struct TranscriptDetailView: View {
         }
         .environment(\.speakerSlots, DS.speakerSlots(labels: speakers))
         .safeAreaInset(edge: .top) {
-            if model.coordinator.transcribingEntryID == loaded.entry.id, !Self.isUntranscribed(loaded.document) {
-                HStack(spacing: DS.Spacing.regular) {
-                    ProgressView().controlSize(.small)
-                    Text("Transcribing…").font(.subheadline)
-                    Button("Cancel") { model.coordinator.cancelFileTranscription() }
-                        .font(.subheadline.weight(.medium))
+            if let running = model.runningPrompt, running.entryID == entryID {
+                WorkCapsule(stop: { model.stopPrompt() }) { Text("Working on “\(running.name)”…") }
+            } else if model.coordinator.transcribingEntryID == loaded.entry.id, !Self.isUntranscribed(loaded.document) {
+                WorkCapsule(stop: { model.coordinator.cancelFileTranscription() }) {
+                    RunWords(phase: model.coordinator.phase, progress: model.coordinator.progress)
                 }
-                .padding(.horizontal, DS.Spacing.medium)
-                .padding(.vertical, DS.Spacing.regular)
-                .glassEffect(.regular, in: .capsule)
             }
         }
         .safeAreaBar(edge: .bottom) {
@@ -303,7 +299,7 @@ struct TranscriptDetailView: View {
                     model.generateYouTubeChapters(for: loaded.document.transcript, of: entryID)
                 }
             } label: {
-                if model.isRunningPrompt {
+                if let running = model.runningPrompt, running.entryID != entryID {
                     ProgressView().controlSize(.small)
                 } else {
                     Image(systemName: "sparkles")
@@ -786,6 +782,26 @@ private struct FindBar: View {
 
     private var counter: String {
         find.matchIDs.isEmpty ? String(localized: "No matches") : String(localized: "\(find.currentMatchIndex + 1) of \(find.matchIDs.count)")
+    }
+}
+
+/// Work on the page under it, with a way to end it.
+private struct WorkCapsule<Words: View>: View {
+    let stop: () -> Void
+    @ViewBuilder let words: Words
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.regular) {
+            ProgressView().controlSize(.small)
+            words.font(.subheadline).monospacedDigit()
+            Button("Stop", action: stop)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(DS.Color.accentInk)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, DS.Spacing.medium)
+        .padding(.vertical, DS.Spacing.regular)
+        .glassEffect(.regular, in: .capsule)
     }
 }
 
