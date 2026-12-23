@@ -144,13 +144,14 @@ extension AppModel {
         for rerun in waiting where rerun.choices != nil { runDeferredRerun(rerun) }
     }
 
-    func landBatchRerun(_ job: BatchJob, _ rerun: BatchRerun, transcript: Transcript) async {
+    func landBatchRerun(_ job: BatchJob, _ rerun: BatchRerun, transcript: Transcript, transcribed: Bool) async {
         let loaded = try? await library.load(rerun.entryID)
         var landed = transcript
         if let page = loaded?.document.transcript.sourceURL, !page.isFileURL { landed.sourceURL = page }
         var landing = loaded.map { RunLanding.rerun(of: $0, transcript: landed, library: library.libraryURL) }
             ?? RunLanding.rerun(of: rerun.entryID, transcript: landed)
         landing.batchJobID = job.id
+        landing.noteTranscribedAgain(transcribed)
         land(landing)
     }
 

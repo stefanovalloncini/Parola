@@ -164,14 +164,17 @@ extension AppModel {
                 throw ParolaError.ioError(String(localized: "This transcript came in without its audio."))
             }
             let source = loaded.entry.manifest.source
+            let options = currentOptions(for: source)
             let transcript = try await transcribeTakeAudio(
-                url: audio, engineFile: &engineFile, source: source, options: currentOptions(for: source), handlers: TranscribeHandlers()
+                url: audio, engineFile: &engineFile, source: source, options: options, handlers: TranscribeHandlers()
             )
             try Task.checkCancellation()
             guard takesAfterRecording.isRunning(id, generation: generation) else { return }
             takesAfterRecording.finish(id, generation: generation)
             if libraryEntry(id: id) != nil {
-                _ = try? await land(.retriedTake(of: loaded, transcript: transcript, audio: audio)).value
+                var landing = RunLanding.retriedTake(of: loaded, transcript: transcript, audio: audio)
+                landing.noteTranscribedAgain(options.task == .transcribe)
+                _ = try? await land(landing).value
             }
         } catch {
             guard !Task.isCancelled, takesAfterRecording.isRunning(id, generation: generation) else { return }

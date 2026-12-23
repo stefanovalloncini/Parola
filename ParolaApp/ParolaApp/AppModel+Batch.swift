@@ -106,7 +106,7 @@ extension AppModel {
             let transcribed = batchJobsTranscribing.remove(id) != nil
             if let job = batchJobs.first(where: { $0.id == id }) {
                 if let rerun = batchReruns[id] {
-                    await landBatchRerun(job, rerun, transcript: processed)
+                    await landBatchRerun(job, rerun, transcript: processed, transcribed: transcribed)
                 } else if job.tracks != nil {
                     let landing = RunLanding.batchJob(
                         job, transcript: processed, title: batchConversations[id]?.title, transcribed: transcribed
