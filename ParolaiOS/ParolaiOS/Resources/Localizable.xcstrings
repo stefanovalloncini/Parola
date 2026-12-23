@@ -135,7 +135,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ a mis trop de temps à répondre. La note y est peut-être déjà ; Parola ne la renverra donc pas de lui-même."
+            "value": "%@ a mis trop de temps à répondre. La note y est peut-être déjà ; Parola ne la renverra donc pas de lui-même."
           }
         },
         "it": {
@@ -3051,7 +3051,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ ne peut pas transcrire cette langue : %@. Choisissez un autre modèle."
+            "value": "%@ ne peut pas transcrire cette langue : %@. Choisissez un autre modèle."
           }
         },
         "it": {
@@ -3080,7 +3080,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ ne peut pas transcrire cette langue : %@. Choisissez un modèle qui le peut, comme %@."
+            "value": "%@ ne peut pas transcrire cette langue : %@. Choisissez un modèle qui le peut, comme %@."
           }
         },
         "it": {
@@ -5282,7 +5282,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'audio, mis en mots."
+            "value": "L'audio, en toutes lettres."
           }
         },
         "it": {
@@ -9408,7 +9408,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Absent de la transcription : %@"
+            "value": "Absent de la transcription : %@"
           }
         },
         "it": {
@@ -14358,7 +14358,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola s'est fermée de façon inattendue la dernière fois. Envoyer le rapport pour aider à corriger le problème ?"
+            "value": "Parola s'est fermé de façon inattendue la dernière fois. Envoyer le rapport pour aider à corriger le problème ?"
           }
         },
         "it": {
@@ -15373,7 +15373,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La batterie est faible : la transcription ne continuera pas en arrière-plan. Gardez Parola ouverte jusqu'à la fin."
+            "value": "La batterie est faible : la transcription ne continuera pas en arrière-plan. Gardez Parola ouvert jusqu'à la fin."
           }
         },
         "it": {
@@ -15402,7 +15402,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La transcription ne peut pas continuer en arrière-plan. Gardez Parola ouverte jusqu'à la fin."
+            "value": "La transcription ne peut pas continuer en arrière-plan. Gardez Parola ouvert jusqu'à la fin."
           }
         },
         "it": {
@@ -15750,7 +15750,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS n'envoie aucun son du microphone à Parola. Si Parola est déjà activée dans Réglages → Confidentialité et sécurité → Microphone, désactivez-la puis réactivez-la."
+            "value": "iOS n'envoie aucun son du microphone à Parola. Si Parola est déjà activé dans Réglages → Confidentialité et sécurité → Microphone, désactivez-le puis réactivez-le."
           }
         },
         "it": {
@@ -15779,7 +15779,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Son message : « %@ »"
+            "value": "Son message : « %@ »"
           }
         },
         "it": {
@@ -18527,7 +18527,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ a répondu par une redirection de %@ vers %@. Parola n'envoie pas d'audio à un hôte que vous n'avez pas choisi ; le fichier n'a donc pas de transcription."
+            "value": "%@ a répondu par une redirection de %@ vers %@. Parola n'envoie pas d'audio à un hôte que vous n'avez pas choisi ; le fichier n'a donc pas de transcription."
           }
         },
         "it": {
@@ -18556,7 +18556,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ a mis trop de temps à répondre ; le fichier n'a donc pas de transcription."
+            "value": "%@ a mis trop de temps à répondre ; le fichier n'a donc pas de transcription."
           }
         },
         "it": {
@@ -19513,7 +19513,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Favoris"
+            "value": "Avec étoile"
           }
         },
         "it": {
@@ -19571,7 +19571,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dernière utilisation : %@"
+            "value": "Dernière utilisation : %@"
           }
         },
         "it": {
@@ -19803,7 +19803,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les entrées s'appliquent de haut en bas, au texte dicté, aux transcriptions ou aux deux. Celles de la dictée et celles marquées d'une étoile vont aussi au modèle vocal comme vocabulaire, pour qu'il entende mieux ces mots. Utilisée compte combien de fois une entrée a modifié le texte."
+            "value": "Les entrées s'appliquent de haut en bas, au texte dicté, aux transcriptions ou aux deux. Celles de la dictée et celles marquées d'une étoile vont aussi au modèle vocal comme vocabulaire, pour qu'il entende mieux ces mots. « Utilisée » compte combien de fois une entrée a modifié le texte."
           }
         },
         "it": {
@@ -19832,7 +19832,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les entrées s'appliquent de haut en bas à vos transcriptions. Utilisée compte combien de fois une entrée a modifié le texte."
+            "value": "Les entrées s'appliquent de haut en bas à vos transcriptions. « Utilisée » compte combien de fois une entrée a modifié le texte."
           }
         },
         "it": {
@@ -20070,7 +20070,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Note : %@"
+            "value": "Note : %@"
           }
         },
         "it": {
@@ -24372,7 +24372,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le nouveau texte remplace celui-ci, y compris vos modifications et les noms des intervenants. Les notes des lignes, les étoiles, le résumé et le chat sont conservés."
+            "value": "Le nouveau texte remplace celui-ci, y compris vos modifications et les noms des intervenants. Les notes des lignes, les étoiles, le résumé et la discussion sont conservés."
           }
         },
         "it": {
@@ -24401,7 +24401,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une partie de « %@ » a été enregistrée avant que le modèle soit prêt ; ses mots manquent. Transcrire à nouveau les ajoute et remplace vos modifications."
+            "value": "Une partie de « %@ » a été enregistrée avant que le modèle soit prêt ; ses mots manquent. « Transcrire à nouveau » les ajoute et remplace vos modifications."
           }
         },
         "it": {
