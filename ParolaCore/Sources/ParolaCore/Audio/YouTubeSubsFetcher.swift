@@ -70,6 +70,7 @@ public enum YouTubeSubsFetcher {
             "--sub-format", "vtt",
             "--sub-langs", subtitleLanguages(preferLanguage),
             "--no-playlist",
+            "--playlist-items", "1",
             "--no-warnings",
             "--print", YtDlpLine.metadataTemplate,
             "-o", outputTemplate,

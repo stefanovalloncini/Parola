@@ -202,7 +202,7 @@ enum YtDlpRunner {
                     let budget = limits.processing(mediaSeconds: state.mediaSeconds)
                     state.deadline = now + budget
                     state.expiry = .wallClock(seconds: Self.wholeSeconds(budget))
-                case .file:
+                case .file, .item:
                     break
                 }
             }

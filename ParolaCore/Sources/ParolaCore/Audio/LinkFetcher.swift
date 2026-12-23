@@ -1,10 +1,18 @@
 #if os(macOS)
 import Foundation
 
-/// Fetches what a link points at: its audio for transcribing, or the captions it already has.
+/// Fetches what a link points at: its audio for transcribing, the captions it already has, or a playlist's list of videos.
 public protocol LinkFetcher: Sendable {
     func fetchAudio(url: URL, progress: @escaping @Sendable (LinkFetchEvent) -> Void) async throws -> FetchedMedia
     func fetchCaptions(url: URL, language: String?) async throws -> FetchedCaptions
+    /// The playlist's videos in its order; downloads nothing.
+    func listPlaylist(url: URL) async throws -> LinkPlaylist
+}
+
+public extension LinkFetcher {
+    func listPlaylist(url: URL) async throws -> LinkPlaylist {
+        throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: .unsupportedLink, site: LinkDownloadFailure.site(for: url)))
+    }
 }
 
 /// Fetches through yt-dlp: the user's own copy if it runs, else Parola's.
@@ -24,6 +32,11 @@ public struct YtDlpLinkFetcher: LinkFetcher {
     public func fetchCaptions(url: URL, language: String?) async throws -> FetchedCaptions {
         try features.require(.youtube)
         return try await YouTubeSubsFetcher.fetchWithTitle(url: url, preferLanguage: language, locator: locator)
+    }
+
+    public func listPlaylist(url: URL) async throws -> LinkPlaylist {
+        try features.require(.youtube)
+        return try await LinkPlaylist.list(url: url, tool: await locator.locateWorking())
     }
 }
 
@@ -53,6 +66,10 @@ public struct WebLinkFetcher: LinkFetcher {
             throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: .noCaptions, site: LinkDownloadFailure.site(for: url)))
         }
         return try await ytDlp.fetchCaptions(url: url, language: language)
+    }
+
+    public func listPlaylist(url: URL) async throws -> LinkPlaylist {
+        try await ytDlp.listPlaylist(url: url)
     }
 }
 
