@@ -59,10 +59,11 @@ Run the `ParolaApp` scheme. [CONTRIBUTING.md](CONTRIBUTING.md) covers the tests,
 
 ## Documentation
 
+- **[The guide](docs/guide/README.md)**: how to use Parola, one task per page
 - [The `parola` command](docs/cli.md), [MCP server](docs/mcp.md), [`parola://` links](docs/links.md), [webhooks](docs/webhooks.md)
 - [Speech engines](docs/engines.md) and [how accurate they are](docs/accuracy.md)
 - [Deployment in an organization](docs/deployment.md)
-- For contributors: [architecture](docs/architecture.md), [adding a feature](docs/adding-a-feature.md), [test bridge](docs/test-bridge.md), [versioning](docs/versioning.md), [releasing](RELEASING.md)
+- For contributors: [all the documents](docs/README.md), [architecture](docs/architecture.md), [adding a feature](docs/adding-a-feature.md), [test bridge](docs/test-bridge.md), [versioning](docs/versioning.md), [releasing](RELEASING.md)
 
 Questions go to Discussions and faults to Issues; [SUPPORT.md](SUPPORT.md) says more. Report security problems privately, as [SECURITY.md](SECURITY.md) describes. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
