@@ -333,6 +333,7 @@ The changes you are most likely to notice:
 - Cancelling a transcription no longer stops a model download.
 - Ollama models that run online count as an online service, so Parola asks before it sends them text.
 - The names of the ways the dictation shortcut works follow the interface language.
+- Parola no longer crashes in small windows on macOS 27.0, or hangs there when a recording is stopped right after it starts.
 
 ## 1.0.0 — 2026-12-05
 
