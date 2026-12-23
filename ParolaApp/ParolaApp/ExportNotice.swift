@@ -195,6 +195,8 @@ struct UnsavedTranscript: Equatable {
     var favorites: Set<Int>?
     var notes: [Int: String]?
     let content: ContentStamp?
+    /// The `derivedArtifactsGeneration` of the page it was on: that page still holds it, and holds what was changed since.
+    var install: Int?
 
     /// The same words, with what was written about the transcript since they were left.
     func keepingResults(of stored: Transcript) -> UnsavedTranscript {
