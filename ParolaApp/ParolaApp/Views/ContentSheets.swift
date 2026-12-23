@@ -9,6 +9,7 @@ struct ContentSheetsModifier: ViewModifier {
         @Bindable var model = model
         @Bindable var burn = model.burn
         @Bindable var peopleController = model.peopleController
+        @Bindable var eventLinker = model.calendarMeetings.eventLinker
         return content
             .sheet(isPresented: $model.youtubeSheetOpen) { YouTubeURLSheet() }
             .sheet(item: $model.conversationDraft) { _ in MultiTrackSheet() }
@@ -38,6 +39,7 @@ struct ContentSheetsModifier: ViewModifier {
             }
             .sheet(isPresented: $peopleController.showingPeopleSheet) { ManagePeopleSheet() }
             .sheet(isPresented: $model.exportSheetOpen) { ExportSheet() }
+            .sheet(item: $eventLinker.ask) { _ in CalendarEventSheet() }
             .sheet(isPresented: $burn.burnSheetOpen) { BurnStyleSheet() }
             .sheet(item: $model.entryTrims.sheet) { request in
                 TrimSheet(request: request)

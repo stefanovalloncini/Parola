@@ -179,6 +179,8 @@ final class CalendarMeetings {
 
     /// A test launch never reaches the real calendar.
     @ObservationIgnored var calendar: any MeetingCalendar
+    /// Link to Calendar Event…, for a recording already in the library.
+    @ObservationIgnored let eventLinker = CalendarEventLinker()
     /// Why a calendar switch went back off; shown under the switches until one is turned on again.
     var accessNote: String?
     private(set) var upcoming: [UpcomingMeeting] = []
@@ -273,9 +275,21 @@ final class CalendarMeetings {
         }
     }
 
+    /// Whether any of the switches lets Parola read the calendar.
+    var readsCalendar: Bool {
+        settings.meetingTitlesFromCalendar || settings.meetingSpeakersFromCalendar || settings.upcomingMeetingsFromCalendar
+    }
+
+    /// Opens the sheet with the events around an entry's recording.
+    @discardableResult
+    func askForEvent(of entry: LibraryEntry) -> Task<Void, Never>? {
+        let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
+        return eventLinker.open(for: entry.id, shownTitle: title, calendar: calendar)
+    }
+
     /// A switch left on after access was taken back says so in the pane; it never asks from here.
     func noteLostAccess() {
-        guard settings.meetingTitlesFromCalendar || settings.meetingSpeakersFromCalendar || settings.upcomingMeetingsFromCalendar else { return }
+        guard readsCalendar else { return }
         accessNote = calendar.access() == .refused ? AppModel.calendarAccessOffMessage() : nil
     }
 

@@ -128,6 +128,7 @@ The changes you are most likely to notice:
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
 - Upcoming meetings from the calendar: with the switch on in Settings ▸ Record Meetings, the Library lists today's next three meetings that have a call link or guests, or tomorrow's first once today has none left. Each gets a Record button ten minutes before it starts, and Parola asks to record it when it starts. If the meeting's call starts at the same time, you get one prompt, not two. Off by default.
+- Link to Calendar Event…, in a transcript's menu and a Library row's, gives a recording the title of an event around the time it was made, and offers the event's guests as names for the speakers. A title you typed stays unless you tick to replace it. It shows once a calendar switch is on in Settings ▸ Record Meetings.
 - Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
 - Mute your microphone during a recording from the pill, the Stage, the menu bar item or the Recording menu. The recording goes on and keeps silence where you were muted; in a meeting only your side goes quiet.
 - The recording pill has an Add Marker button beside Pause.
