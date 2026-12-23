@@ -1,0 +1,110 @@
+---
+import { guideHome, type GuideGroup } from "../../data/guide";
+import { localeOf, translator } from "../../i18n";
+
+interface Props {
+  groups: GuideGroup[];
+  current: string;
+}
+
+const { groups, current } = Astro.props;
+const locale = localeOf(Astro.currentLocale);
+const t = translator(locale);
+const home = await guideHome(locale);
+---
+
+<nav aria-label={t({ en: "Guide", it: "Guida" })}>
+  <a class="back" href={home.href}>
+    {t({ en: "All pages of the guide", it: "Tutte le pagine della guida" })}
+  </a>
+  <div class="list">
+    {groups.map(({ title, pages }) => (
+      <div>
+        <p>{title}</p>
+        <ul>
+          {pages.map((page) => (
+            <li>
+              <a
+                href={page.href}
+                hreflang={page.translated ? undefined : "en"}
+                aria-current={page.slug === current ? "page" : undefined}
+              >
+                {page.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </div>
+</nav>
+
+<style>
+  nav {
+    position: sticky;
+    top: calc(var(--header-height) + 24px);
+    max-height: calc(100svh - var(--header-height) - 48px);
+    overflow-y: auto;
+    margin-left: -6px;
+    scrollbar-width: thin;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  .back {
+    display: none;
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .list {
+    display: grid;
+    gap: 22px;
+    padding: 6px 0 6px 6px;
+  }
+
+  p {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  ul {
+    margin-top: 5px;
+  }
+
+  li a {
+    display: block;
+    padding-block: 5px;
+    transition: color 0.2s;
+  }
+
+  li a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  [aria-current] {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  @media (max-width: 860px) {
+    nav {
+      position: static;
+      margin-left: 0;
+      max-height: none;
+    }
+
+    .back {
+      display: inline-block;
+      padding-block: 10px;
+    }
+
+    .list {
+      display: none;
+    }
+  }
+</style>

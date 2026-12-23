@@ -1,7 +1,12 @@
 ---
+import { guideHome } from "../data/guide";
 import { getHref, links, released } from "../data/links";
 import { localeOf, pathFor, switchPath, translator } from "../i18n";
 import BrandIcon from "./BrandIcon.astro";
+
+interface Props {
+  translated: boolean;
+}
 
 const locale = localeOf(Astro.currentLocale);
 const t = translator(locale);
@@ -9,6 +14,10 @@ const home = pathFor(locale, "/");
 const onHome = Astro.url.pathname === home;
 const anchor = (id: string) => (onHome ? `#${id}` : `${home}#${id}`);
 const other = locale === "it" ? "en" : "it";
+const path = Astro.url.pathname;
+const switchTo = switchPath(other, Astro.props.translated ? path : "/");
+const guide = await guideHome(locale);
+const inGuide = path.startsWith(guide.href);
 ---
 
 <header class="site-header on-field" data-header>
@@ -19,11 +28,17 @@ const other = locale === "it" ? "en" : "it";
     </a>
     <nav class="nav" aria-label={t({ en: "Sections", it: "Sezioni" })}>
       <a href={anchor("features")}>{t({ en: "Features", it: "Funzioni" })}</a>
+      <a href={guide.href} hreflang={guide.locale} aria-current={inGuide ? "true" : undefined}>
+        {t({ en: "Guide", it: "Guida" })}
+      </a>
       <a href={anchor("privacy")}>Privacy</a>
       <a href={anchor("faq")}>{t({ en: "Questions", it: "Domande" })}</a>
     </nav>
     <div class="actions">
-      <a class="lang" href={switchPath(other, Astro.url.pathname)} hreflang={other} lang={other}>
+      <a class="guide" href={guide.href} hreflang={guide.locale}>
+        {t({ en: "Guide", it: "Guida" })}
+      </a>
+      <a class="lang" href={switchTo} hreflang={other} lang={other}>
         <span class="long">{other === "it" ? "Italiano" : "English"}</span>
         <span class="short">{other === "it" ? "IT" : "EN"}</span>
       </a>
@@ -88,6 +103,7 @@ const other = locale === "it" ? "en" : "it";
 
   .nav a,
   .github,
+  .guide,
   .lang {
     font-size: 15px;
     color: var(--ink-body);
@@ -96,6 +112,7 @@ const other = locale === "it" ? "en" : "it";
 
   .nav a:hover,
   .github:hover,
+  .guide:hover,
   .lang:hover {
     color: var(--ink);
   }
@@ -107,7 +124,8 @@ const other = locale === "it" ? "en" : "it";
     gap: 22px;
   }
 
-  .short {
+  .short,
+  .guide {
     display: none;
   }
 
@@ -124,6 +142,19 @@ const other = locale === "it" ? "en" : "it";
 
     .header-inner {
       grid-template-columns: 1fr auto;
+    }
+  }
+
+  /* The words of the header fill a narrower phone; the footer has the link there. */
+  @media (min-width: 380px) and (max-width: 860px) {
+    .guide:lang(en) {
+      display: inline;
+    }
+  }
+
+  @media (min-width: 430px) and (max-width: 860px) {
+    .guide:lang(it) {
+      display: inline;
     }
   }
 </style>

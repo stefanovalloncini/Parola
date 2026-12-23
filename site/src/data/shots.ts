@@ -41,3 +41,9 @@ export function shotsFor(locale: Locale): Record<ShotName, Shot> {
     Shot
   >;
 }
+
+/** A capture by its name, for a page that names it itself, such as `library` or `it/library`. */
+export function shotNamed(name: string): Shot | undefined {
+  const light = find(`${name}-light`);
+  return light && { light, dark: find(`${name}-dark`) };
+}

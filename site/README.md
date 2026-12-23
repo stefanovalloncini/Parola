@@ -33,6 +33,20 @@ the build and the Playwright tests.
 - `pnpm og` renders `public/og.png` and `public/og-it.png` from `/og-card` and `/it/og-card`
   while `pnpm dev` is running.
 
+## The guide
+
+`/guide/` is made from the Markdown files in `docs/guide/`, so a page reads the same on GitHub.
+
+- `docs/guide/README.md` is the list of pages. Its headings and links are the menu beside each page and the order of
+  "Next". A page it doesn't list stops the build.
+- A link to another file of the repository leads to GitHub, one to another page of the guide stays on the website. A link
+  to a file or a heading that isn't there stops the build.
+- A picture is a capture from `src/assets/shots/`, linked as `../../site/src/assets/shots/<view>-light.png` with a text
+  that says what is on it. The website shows the dark one with it when there is one. Captures are at 2x, so one of a
+  sheet or a panel is drawn at its own size.
+- An Italian page goes in `docs/guide/it/` under the same file name, with `docs/guide/it/README.md` as its list. It gets
+  its address under `/it/guide/` by itself, and pages that aren't translated yet stay linked in English.
+
 ## Languages
 
 English is served at `/` and Italian at `/it/`. Components pick their strings with

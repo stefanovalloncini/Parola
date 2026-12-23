@@ -1,0 +1,204 @@
+---
+import type { GuidePageData } from "../../data/guide";
+import type { Shot } from "../../data/shots";
+import { translator } from "../../i18n";
+import ThemedPicture from "../ThemedPicture.astro";
+
+interface Props {
+  page: GuidePageData;
+}
+
+const { page } = Astro.props;
+const { next } = page;
+const t = translator(Astro.currentLocale);
+const isPhone = ({ light }: Shot) => light.height > light.width;
+---
+
+<article>
+  <div class="text">
+    {page.parts.map((part) =>
+      typeof part === "string" ? (
+        <Fragment set:html={part} />
+      ) : (
+        <div
+          class:list={["shot", { phone: isPhone(part.shot) }]}
+          style={`max-width: ${isPhone(part.shot) ? 264 : part.shot.light.width / 2}px`}
+        >
+          <ThemedPicture
+            light={part.shot.light}
+            dark={part.shot.dark}
+            alt={part.alt}
+            widths={[390, 760, 1080, 1520]}
+            sizes={isPhone(part.shot) ? "264px" : "(max-width: 860px) calc(100vw - 32px), 760px"}
+          />
+        </div>
+      ),
+    )}
+  </div>
+  <footer>
+    {next && (
+      <p>
+        {t({ en: "Next:", it: "Poi:" })}{" "}
+        <a href={next.href} hreflang={next.translated ? undefined : "en"}>
+          {next.title}
+        </a>
+      </p>
+    )}
+    <a href={page.edit}>{t({ en: "Edit this page", it: "Modifica questa pagina" })}</a>
+  </footer>
+</article>
+
+<style>
+  article {
+    max-width: 760px;
+  }
+
+  .text > :global(:is(p, ul, ol, h2, h3)) {
+    max-width: 38em;
+  }
+
+  .text :global(h1) {
+    font-family: var(--font-display);
+    font-weight: 650;
+    font-size: clamp(30px, 2vw + 12px, 44px);
+    line-height: 1.08;
+    letter-spacing: -0.024em;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  .text :global(h1 + *) {
+    margin-top: 18px;
+  }
+
+  .text :global(h2) {
+    margin-top: 44px;
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.018em;
+    color: var(--ink);
+  }
+
+  .text :global(h2 + *) {
+    margin-top: 12px;
+  }
+
+  .text :global(:is(p, ul, ol, .table, pre) + :is(p, ul, ol, .table, pre)) {
+    margin-top: 14px;
+  }
+
+  .text :global(:is(ul, ol)) {
+    display: grid;
+    gap: 8px;
+    padding-left: 1.4em;
+  }
+
+  .text :global(ul) {
+    list-style: disc;
+  }
+
+  .text :global(ol) {
+    list-style: decimal;
+  }
+
+  .text :global(li::marker) {
+    color: var(--muted);
+  }
+
+  .text :global(strong) {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  article :global(a) {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .text :global(:not(pre) > code) {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--panel);
+    color: var(--ink);
+    font: 400 0.86em/1.5 var(--font-mono);
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .text :global(pre) {
+    margin: 0;
+    padding: 14px 18px;
+    overflow-x: auto;
+    border-radius: 12px;
+    background: var(--code);
+    color: var(--cream);
+    font: 400 13.5px/1.7 var(--font-mono);
+    letter-spacing: 0;
+  }
+
+  .text :global(pre code) {
+    font: inherit;
+  }
+
+  .text :global(.table) {
+    overflow-x: auto;
+  }
+
+  .text :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  .text :global(th) {
+    padding: 0 20px 7px 0;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .text :global(td) {
+    padding: 9px 20px 9px 0;
+    border-top: 1px solid var(--hairline);
+    vertical-align: top;
+  }
+
+  /* Two columns stand in the same place in every table of a page. */
+  .text :global(th:first-child:nth-last-child(2)) {
+    width: 58%;
+  }
+
+  .text :global(:is(th, td):last-child) {
+    padding-right: 0;
+  }
+
+  .shot {
+    margin-block: 28px 32px;
+  }
+
+  .shot :global(img) {
+    width: 100%;
+    border-radius: var(--radius-window);
+    box-shadow: var(--shot-shadow);
+  }
+
+  .phone :global(img) {
+    border-radius: 38px;
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px 32px;
+    margin-top: 56px;
+    padding-top: 18px;
+    border-top: 1px solid var(--hairline);
+    font-size: 16px;
+  }
+</style>
