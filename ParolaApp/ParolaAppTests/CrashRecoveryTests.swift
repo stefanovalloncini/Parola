@@ -116,7 +116,8 @@ extension TranscriberMockSuites {
 
                 let finished = await waitUntil { model.phase == .ready }
                 #expect(finished)
-                #expect(!recoveryFileExists(model))
+                let cleared = await waitUntil { !self.recoveryFileExists(model) }
+                #expect(cleared, "the checkpoint goes once the entry is saved")
             }
         }
 
@@ -458,7 +459,8 @@ extension TranscriberMockSuites {
                 let finished = await waitUntil { model.phase == .ready }
                 #expect(finished)
                 #expect(model.transcript?.text == "ripresa")
-                #expect(!recoveryFileExists(model))
+                let cleared = await waitUntil { !self.recoveryFileExists(model) }
+                #expect(cleared, "the checkpoint goes once the entry is saved")
             }
         }
 
