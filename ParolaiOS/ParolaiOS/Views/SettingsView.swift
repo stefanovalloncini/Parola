@@ -256,6 +256,7 @@ struct SettingsSheet: View {
             LabeledContent("Version", value: appVersion)
             LabeledContent("Engine", value: activeModelLabel)
             LabeledContent("Models on device", value: modelsSummary)
+            Link("Privacy Policy", destination: SupportLinks.privacy)
             NavigationLink("Acknowledgements") {
                 AcknowledgementsView()
                     .navigationTitle("Acknowledgements")
