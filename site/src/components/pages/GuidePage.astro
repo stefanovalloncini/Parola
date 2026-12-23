@@ -1,0 +1,47 @@
+---
+import { isTranslated, type GuidePageData } from "../../data/guide";
+import Base from "../../layouts/Base.astro";
+import GuideArticle from "../guide/GuideArticle.astro";
+import GuideContents from "../guide/GuideContents.astro";
+import GuideNav from "../guide/GuideNav.astro";
+
+interface Props {
+  page: GuidePageData;
+}
+
+const { page } = Astro.props;
+const isContents = page.next === page.groups[0]?.pages[0];
+---
+
+<Base
+  title={`${page.title} – Parola`}
+  description={page.description}
+  translated={await isTranslated(page.slug)}
+>
+  {isContents ? (
+    <GuideContents page={page} />
+  ) : (
+    <div class="container guide">
+      <GuideNav groups={page.groups} current={page.slug} />
+      <GuideArticle page={page} />
+    </div>
+  )}
+</Base>
+
+<style>
+  .guide {
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr);
+    gap: 72px;
+    align-items: start;
+    padding-block: clamp(32px, 4.4vw, 56px) clamp(72px, 8vw, 112px);
+  }
+
+  @media (max-width: 860px) {
+    .guide {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+      padding-top: 24px;
+    }
+  }
+</style>

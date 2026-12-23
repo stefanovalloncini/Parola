@@ -1,12 +1,18 @@
 ---
+import { guideHome } from "../data/guide";
 import { links } from "../data/links";
 import { localeOf, pathFor, switchPath, translator } from "../i18n";
+
+interface Props {
+  translated: boolean;
+}
 
 const locale = localeOf(Astro.currentLocale);
 const t = translator(locale);
 const other = locale === "it" ? "en" : "it";
 const path = Astro.url.pathname;
-const switchTo = switchPath(other, path);
+const switchTo = switchPath(other, Astro.props.translated ? path : "/");
+const guide = await guideHome(locale);
 const year = new Date().getFullYear();
 ---
 
@@ -28,6 +34,9 @@ const year = new Date().getFullYear();
       <p>&copy; {year} Stefano Valloncini</p>
     </div>
     <nav class="footer-links" aria-label={t({ en: "Footer", it: "Piè di pagina" })}>
+      <a href={guide.href} hreflang={guide.locale}>
+        {t({ en: "Guide", it: guide.locale === "it" ? "Guida" : "Guida (in inglese)" })}
+      </a>
       <a href={links.repository}>GitHub</a>
       <a href={links.changelog}>{t({ en: "What’s new", it: "Novità" })}</a>
       <a href={links.releases}>{t({ en: "Releases", it: "Versioni" })}</a>

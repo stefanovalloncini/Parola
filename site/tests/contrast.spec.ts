@@ -179,7 +179,15 @@ function background(shot: Shot, box: Box): Rgb | undefined {
 
 test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
 
-for (const path of ["/", "/it/"]) {
+const pages = [
+  { path: "/", texts: 70 },
+  { path: "/it/", texts: 70 },
+  { path: "/guide/", texts: 40 },
+  { path: "/guide/first-transcript/", texts: 60 },
+  { path: "/guide/automation/", texts: 60 },
+];
+
+for (const { path, texts } of pages) {
   test(`${path} text stands out from what is painted behind it`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto(path);
@@ -210,7 +218,7 @@ for (const path of ["/", "/it/"]) {
         }
       }
     }
-    expect(measured.size).toBeGreaterThan(70);
+    expect(measured.size).toBeGreaterThan(texts);
     expect(failures).toEqual([]);
   });
 }

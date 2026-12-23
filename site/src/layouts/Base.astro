@@ -9,9 +9,11 @@ interface Props {
   title: string;
   description: string;
   indexed?: boolean;
+  /** False for a page that has no twin in the other language. */
+  translated?: boolean;
 }
 
-const { title, description, indexed = true } = Astro.props;
+const { title, description, indexed = true, translated = true } = Astro.props;
 const hidden = !indexed || process.env.NOINDEX === "1";
 const locale = localeOf(Astro.currentLocale);
 const t = translator(locale);
@@ -37,10 +39,11 @@ const ogImage = absolute(locale === "it" ? "/og-it.png" : "/og.png");
     {hidden && <meta name="robots" content="noindex" />}
     {canonical && <link rel="canonical" href={canonical} />}
     {canonical &&
+      translated &&
       locales.map((other) => (
         <link rel="alternate" hreflang={other} href={absolute(pathFor(other, path))} />
       ))}
-    {canonical && (
+    {canonical && translated && (
       <link rel="alternate" hreflang="x-default" href={absolute(pathFor("en", path))} />
     )}
     <meta property="og:locale" content={locale === "it" ? "it_IT" : "en_US"} />
@@ -59,12 +62,12 @@ const ogImage = absolute(locale === "it" ? "/og-it.png" : "/og.png");
     <a class="skip" href="#main">
       {t({ en: "Skip to content", it: "Vai al contenuto" })}
     </a>
-    <Header />
+    <Header translated={translated} />
     <main id="main">
       <slot />
     </main>
     <slot name="end" />
-    <Footer />
+    <Footer translated={translated} />
   </body>
 </html>
 

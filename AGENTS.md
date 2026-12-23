@@ -11,7 +11,7 @@ Before you add a feature or a setting, read [docs/adding-a-feature.md](docs/addi
 | `ParolaCore/` | `scripts/check.sh --quick` |
 | One area of the Mac app | `scripts/check.sh --only project,app --suites "FirstTests SecondTests"` |
 | `ParolaiOS/`, `Shared/` or the package | `scripts/check.sh --ios` before the pull request |
-| `site/` | `pnpm gate` in `site/` |
+| `site/` or `docs/guide/` | `pnpm gate` in `site/` |
 | Anything else, before a pull request | `scripts/check.sh` (15 minutes or more) |
 
 - On a pull request GitHub runs the core suite, the bench's tests and the website's checks. The Mac app and iPhone suites run only on your Mac.

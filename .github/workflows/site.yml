@@ -2,9 +2,9 @@ name: site
 
 on:
   push:
-    paths: ['site/**']
+    paths: ['site/**', 'docs/guide/**']
   pull_request:
-    paths: ['site/**']
+    paths: ['site/**', 'docs/guide/**']
   workflow_dispatch:
 
 permissions:

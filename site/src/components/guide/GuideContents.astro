@@ -1,0 +1,81 @@
+---
+import type { GuidePageData } from "../../data/guide";
+
+interface Props {
+  page: GuidePageData;
+}
+
+const { page } = Astro.props;
+---
+
+<div class="container contents">
+  <h1 class="t-title">{page.title}</h1>
+  <p class="t-lead">{page.description}</p>
+  {page.groups.map(({ title, pages }) => (
+    <section class="split">
+      <h2>{title}</h2>
+      <ul class="ruled">
+        {pages.map(({ href, title: name, note, translated }) => (
+          <li>
+            <a href={href} hreflang={translated ? undefined : "en"}>
+              <span class="name">{name}</span>
+              <span class="note">{note}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</div>
+
+<style>
+  .contents {
+    padding-block: clamp(40px, 5.6vw, 72px) clamp(72px, 8vw, 112px);
+  }
+
+  .t-lead {
+    max-width: 36em;
+    margin-top: 16px;
+  }
+
+  section {
+    margin-top: clamp(40px, 4.6vw, 60px);
+  }
+
+  h2 {
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.018em;
+    color: var(--ink);
+  }
+
+  a {
+    display: grid;
+    gap: 2px;
+    padding-block: 13px;
+  }
+
+  .name {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  a:hover .name {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .note {
+    font-size: 16px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 860px) {
+    .split {
+      gap: 14px;
+    }
+  }
+</style>

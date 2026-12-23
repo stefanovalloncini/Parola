@@ -31,6 +31,7 @@ export default defineConfig({
     defaultLocale: "en",
     routing: { prefixDefaultLocale: false },
   },
+  markdown: { syntaxHighlight: false },
   vite: {
     server: { fs: { allow: [repoRoot] } },
   },
