@@ -22,6 +22,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case severalFilesPolicy
     case showTips
     case removesTranscribedAudio
+    case audioRetentionDays
     case showTitlesInWidgets
 
     // MARK: - Customization
@@ -314,6 +315,7 @@ extension SettingKey {
             .string(SeveralFilesPolicy.addToQueue.rawValue, .pane(.general)) { $0.settings.severalFilesPolicy = try $1.settingChoice(SeveralFilesPolicy.self) }
         case .showTips: .bool(true, .pane(.general))
         case .removesTranscribedAudio: .bool(false, .pane(.general))
+        case .audioRetentionDays: .int(0, .pane(.general))
         case .showTitlesInWidgets: .bool(true, .pane(.general))
 
         case .appTheme: .string("system", .pane(.customization)) { $0.settings.appTheme = try $1.settingString(oneOf: ["system", "light", "dark"]) }
@@ -640,8 +642,8 @@ extension SettingKey {
     /// Settings that name this Mac's hardware: a backup restored on another Mac would point at a device it doesn't have.
     static let thisMacOnly: Set<SettingKey> = [.inputDeviceUID, .inputDeviceOrder]
 
-    /// Settings that delete what people keep: only their switch in Settings turns them on, after its question, so no backup carries them and the bridge can't write them.
-    static let onlyItsSwitchTurnsOn: Set<SettingKey> = [.removesTranscribedAudio]
+    /// Settings that delete what people keep: only their control in Settings turns them on, after its question, so no backup carries them and the bridge can't write them.
+    static let onlyItsSwitchTurnsOn: Set<SettingKey> = [.removesTranscribedAudio, .audioRetentionDays]
 
     /// The keys a pane's Reset leaves alone: the lists people make.
     static let paneResetSurvivors: Set<String> = Set(allCases.filter(\.descriptor.survivesPaneReset).map(\.rawValue))

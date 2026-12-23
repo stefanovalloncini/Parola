@@ -536,6 +536,8 @@ extension AppModel {
                 await countFailedMix(of: record, entry: loaded.entry)
                 return false
             }
+            // Its side isn't in the words already there: from here on the audio is its only copy.
+            if !loaded.document.transcript.segments.isEmpty { await audioRemoval.setKeepsAudio(true, for: [entryID]).value }
             do {
                 try await library.replaceAudio(of: entryID, with: scratch)
             } catch {
