@@ -35,11 +35,15 @@ public struct StatedFacts: Sendable {
         /// It helps to match but is never missed itself: "one", "half", what a speaker took back.
         var isLoose = false
         var isWritten = false
+        /// The same in digits, for a number or a time said in words.
+        var digits: String?
     }
 
+    private let text: String
     let claims: [Claim]
     let readings: Set<Reading>
-    let readsWords: Bool
+    /// Whether the text's number words could be read, and not only its digits.
+    public let readsWords: Bool
     /// The text's letters and digits alone, as written and without the words for a dot or an at sign, to tell an address someone spelled
     /// out from one made up.
     private let letters: [String]
@@ -49,18 +53,20 @@ public struct StatedFacts: Sendable {
         let spoken = language.flatMap { SpokenNumbers.Language(rawValue: String($0.lowercased().prefix(2))) }
         var reader = FactReader(text: text, language: spoken)
         reader.read()
+        self.text = text
         claims = reader.claims
         readings = reader.readings
         readsWords = spoken != nil
         letters = Self.letters(of: text)
     }
 
-    /// The language of `text` when it is clearly one of the five.
-    public static func language(of text: String) -> String? {
+    /// The language `text` is in: its own where that is clear, since the one set for a take can be another, else `expected`.
+    public static func language(of text: String, expecting expected: String? = nil) -> String? {
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(text)
-        guard let (language, probability) = recognizer.languageHypotheses(withMaximum: 1).first, probability >= 0.6 else { return nil }
-        return SpokenNumbers.Language(rawValue: language.rawValue)?.rawValue
+        guard let (language, probability) = recognizer.languageHypotheses(withMaximum: 1).first else { return expected }
+        let isClear = expected == nil ? probability >= 0.6 : probability >= 0.95 && text.filter(\.isLetter).count >= 20
+        return isClear ? String(language.rawValue.prefix(2)) : expected
     }
 
     /// What this text states and `reply` doesn't, each once.
@@ -71,6 +77,17 @@ public struct StatedFacts: Sendable {
     /// What `reply` states and this text doesn't. Numbers count only when the words of both could be read.
     public func added(by reply: StatedFacts) -> [StatedFact] {
         reply.unmatched(in: self, comparesWords: readsWords && reply.readsWords).filter { readsWords && reply.readsWords || $0.kind == .address }
+    }
+
+    /// The text with every number and time that `reply` lost written in digits, which a translator copies where it gets words wrong; nil when that changes nothing.
+    public func writingInDigits(lostIn reply: StatedFacts) -> String? {
+        let lost = Set(lost(in: reply).map(\.text))
+        var written = text
+        for claim in claims.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
+            guard let digits = claim.digits, lost.contains(claim.fact.text) else { continue }
+            written.replaceSubrange(claim.range, with: digits)
+        }
+        return written == text ? nil : written
     }
 
     private func unmatched(in other: StatedFacts, comparesWords: Bool) -> [StatedFact] {
@@ -85,11 +102,14 @@ public struct StatedFacts: Sendable {
     private func holds(_ reading: Reading) -> Bool {
         if readings.contains(reading) { return true }
         guard case .address(let address) = reading else { return false }
-        let wanted = Self.folded(address).filter { $0.isLetter || $0.isNumber }
-        return letters.contains { $0.contains(wanted) }
+        return Self.letters(of: address).contains { wanted in letters.contains { $0.contains(wanted) } }
     }
 
-    static func folded(_ text: String) -> String {
+    /// The kinds of facts the text states.
+    public var kinds: Set<StatedFact.Kind> { Set(claims.filter { !$0.isLoose }.map(\.fact.kind)) }
+
+    /// `text` in lowercase and without accents.
+    package static func folded(_ text: String) -> String {
         text.lowercased().replacingOccurrences(of: "ß", with: "ss").folding(options: .diacriticInsensitive, locale: nil)
     }
 
@@ -162,6 +182,25 @@ struct FactReader {
         pattern: #"[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+|(?:https?://|www\.)[^\s<>"“”«»]+|(?<![\p{L}\p{N}@.])[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|edu|gov|info|app|dev|io|eu|it|es|fr|de|uk|ch|at|be|nl|us|ai)(?![\p{L}\p{N}])(?:/[^\s<>"“”«»]*)?"#
     )
 
+    private static let dots = "dot|punto|punkt|point"
+    private static let ats = "at|chiocciola|arroba|arobase|klammeraffe"
+    /// "Anna punto rossi chiocciola example punto com", "example dot com".
+    private static let spelledAddress = try! NSRegularExpression(
+        pattern: #"(?<![\p{L}\p{N}])(?:[\p{L}\p{N}_-]+ (?:(?:"# + dots + #"|underscore|dash|trattino|guion|tiret|minus) [\p{L}\p{N}_-]+ )*(?:"# + ats
+            + #") [\p{L}\p{N}-]+(?: (?:"# + dots + #") [\p{L}\p{N}-]+)+|[\p{L}\p{N}-]+ (?:"# + dots + #") (?:com|org|net|eu|io|app))(?![\p{L}\p{N}])"#,
+        options: .caseInsensitive
+    )
+
+    private static func addresses(in text: String) -> ArraySlice<(range: Range<String.Index>, address: String)> {
+        let whole = NSRange(text.startIndex..., in: text)
+        let written = address.matches(in: text, range: whole).compactMap { Range($0.range, in: text) }.map { range in
+            let address = text[range].reversed().drop { ".,;:!?)…'\"/".contains($0) }.reversed()
+            return (range: range.lowerBound..<text.index(range.lowerBound, offsetBy: address.count), address: canonical(String(address)))
+        }
+        let spelled = spelledAddress.matches(in: text, range: whole).compactMap { Range($0.range, in: text) }.map { (range: $0, address: String(text[$0])) }
+        return (written + spelled).sorted { $0.range.lowerBound < $1.range.lowerBound }[...]
+    }
+
     private static func tokens(of text: String) -> [Token] {
         var tokens: [Token] = []
         var end = text.startIndex
@@ -169,16 +208,14 @@ struct FactReader {
             tokens.append(Token(kind: kind, text: written, range: range, gap: text[end..<range.lowerBound]))
             end = range.upperBound
         }
-        var addresses = address.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range, in: text) }[...]
+        var addresses = addresses(in: text)
         var index = text.startIndex
         while index < text.endIndex {
-            if let next = addresses.first, next.lowerBound <= index {
+            if let next = addresses.first, next.range.lowerBound <= index {
                 addresses.removeFirst()
-                guard next.lowerBound == index else { continue }
-                let written = text[next].reversed().drop { ".,;:!?)…'\"/".contains($0) }.reversed()
-                let trimmed = next.lowerBound..<text.index(next.lowerBound, offsetBy: written.count)
-                add(.address, trimmed, canonical(String(written)))
-                index = trimmed.upperBound
+                guard next.range.lowerBound == index else { continue }
+                add(.address, next.range, next.address)
+                index = next.range.upperBound
                 continue
             }
             let character = text[index]
@@ -242,7 +279,11 @@ struct FactReader {
         case .digits, .word:
             break
         }
-        if let used = percent(at: index) ?? time(at: index) ?? partOfHour(at: index) ?? digitTwice(at: index) { return used }
+        if let used = percent(at: index) {
+            claim(.unit, index..<index + used, ways: [[.unit("%")]], isLoose: follows(index) && claims.last?.isLoose == true)
+            return used
+        }
+        if let used = time(at: index) ?? part(at: index) ?? digitTwice(at: index) { return used }
         if token.kind == .digits { return literal(at: index) }
         if let number = number(at: index) { return self.number(number, at: index) }
         if let weekday = spoken?.weekday(token.text) {
@@ -275,19 +316,22 @@ struct FactReader {
         return claims.count - 1
     }
 
+    /// Whether the last claim ends right before `index`.
+    private func follows(_ index: Int) -> Bool {
+        joined(index) && index > 0 && claims.last?.range.upperBound == tokens[index - 1].range.upperBound
+    }
+
     private mutating func unit(_ word: String, at index: Int) {
         guard let unit = SpokenNumbers.unit(word) else { return }
         // "The euro is up": only beside a number does it say what an amount is in.
-        let isAmount = joined(index) && index > 0 && claims.last?.range.upperBound == tokens[index - 1].range.upperBound
+        let isAmount = follows(index) && claims.last?.isLoose == false
             || joined(index + 1) && (tokens[index + 1].kind == .digits || spoken?.word(words[index + 1]) != nil)
         claim(.unit, index..<index + 1, ways: [[.unit(unit.name)]], isLoose: unit.isLoose || !isAmount)
     }
 
     /// "per cento" and its likes, where the second word is a number of its own.
-    private mutating func percent(at index: Int) -> Int? {
-        guard ["per", "por", "pour"].contains(words[index]), isWord(index + 1, "cent", "cento", "ciento", "cien") else { return nil }
-        claim(.unit, index..<index + 2, ways: [[.unit("%")]])
-        return 2
+    private func percent(at index: Int) -> Int? {
+        isWord(index, "per", "por", "pour") && isWord(index + 1, "cent", "cento", "ciento", "cien") ? 2 : nil
     }
 
     // MARK: - Numbers
@@ -296,6 +340,21 @@ struct FactReader {
 
     /// A whole number in digits or words, with what multiplies it: 7, "twenty-five", "2,5 Millionen", 15k.
     private func number(at index: Int) -> Number? {
+        guard let whole = wholeNumber(at: index) else { return nil }
+        guard whole.value.isWhole, isWord(index + whole.count, "point", "virgola", "coma", "virgule", "komma") else { return whole }
+        // "Two point five", "tre virgola quattordici", "one point two million".
+        var decimals = "", next = index + whole.count + 1, step = 1.0
+        while step == 1, joined(next), let part = wholeNumber(at: next), part.value.isWhole {
+            if tokens[next].kind == .word, let last = spoken?.word(words[next + part.count - 1]), last.isMultiplier { step = last.value }
+            guard part.value / step < 100 else { return whole }
+            if part.count > 1 || step == 1 { decimals += String(Int(part.value / step)) }
+            next += part.count
+        }
+        guard !decimals.isEmpty, let value = Double("\(Int(whole.value)).\(decimals)") else { return whole }
+        return (value * step, next - index, false)
+    }
+
+    private func wholeNumber(at index: Int) -> Number? {
         guard index < tokens.count else { return nil }
         if tokens[index].kind == .word { return spoken?.number(in: words, at: index, joined: { joined($0) && tokens[$0].kind == .word }) }
         guard tokens[index].kind == .digits, let value = Double(tokens[index].text.replacingOccurrences(of: ",", with: ".")) else { return nil }
@@ -322,8 +381,20 @@ struct FactReader {
         } else if isLoose, value > 1, followsClockWord(index) || SpokenNumbers.unit(index + count < words.count ? words[index + count] : "") != nil {
             isLoose = false
         }
-        let id = claim(.number, index..<index + count, ways: ways(of: value, at: index, count: count), isLoose: isLoose)
+        var ways = ways(of: value, at: index, count: count)
+        // Two weeks, said as fifteen days.
+        if value == 15, isWord(index + count, "jours", "dias", "giorni") { ways += [[.number(14)], [.number(2)]] }
+        // "Twenty-four seven", "quattro chiacchiere", "due parole".
+        if value == 24, language == .en, isWord(index + count, "seven") {
+            (count, isLoose) = (count + 1, true)
+            ways.append([.number(7)])
+        }
+        if value < 5, language == .it, isWord(index + count, "chiacchiere", "parole", "passi", "righe") { isLoose = true }
+        // "A hundred percent my fault".
+        if value == 100, tokens[index].kind == .word, percent(at: index + count) != nil || isWord(index + count, "percent", "prozent") { isLoose = true }
+        let id = claim(.number, index..<index + count, ways: ways, isLoose: isLoose)
         if value.isWhole { pieces.append(Piece(digits: String(Int(value)), claim: id, range: claims[id].range)) }
+        if value.isWhole { claims[id].digits = String(Int(value)) } else { claims[id].digits = String(value).replacingOccurrences(of: ".", with: language == .en ? "." : ",") }
         amount(value, claim: id, at: index)
         return count
     }
@@ -345,6 +416,8 @@ struct FactReader {
         if value.isWhole, (1...24).contains(value), value <= 12 || followsClockWord(index) || isWord(index + count, "uhr", "h", "heures", "horas", "ore", "hours") {
             ways.append([.time(Int(value) % 12 * 60)])
         }
+        // "Nel cinquantadue" is a year.
+        if value.isWhole, (10...99).contains(value) { ways += [[.number(1900 + value)], [.number(2000 + value)]] }
         return ways
     }
 
@@ -497,6 +570,8 @@ struct FactReader {
         var count: Int
         /// The numbers in it, when the same words could be two numbers: "ten to eight", "dieci e venti".
         var parts: [String] = []
+        /// Whether it can only be a time, as "from ten to eight" isn't.
+        var isCertain = true
     }
 
     private mutating func time(at index: Int) -> Int? {
@@ -507,17 +582,25 @@ struct FactReader {
         // "Due ore e mezza" is two and a half, or a hundred and fifty minutes.
         if clock.minute == 30 { ways += [[.number(length / 60)], [.number(length)]] }
         let id = claim(.time, index..<index + clock.count, ways: ways, also: length > 60 ? [.number(length)] : [])
+        if clock.isCertain || index > 0 && Self.atWords.contains(words[index - 1]) {
+            let hour = clock.minute < 0 ? (clock.hour + 23) % 24 : clock.hour, minute = (clock.minute + 60) % 60
+            claims[id].digits = "\(hour):\(minute < 10 ? "0" : "")\(minute)"
+        }
         for part in clock.parts { pieces.append(Piece(digits: part, claim: id, range: claims[id].range)) }
         hours.insert(((clock.hour + (clock.minute < 0 ? -1 : 0)) % 12 + 12) % 12)
         hours.insert(clock.hour % 12)
         return clock.count
     }
 
+    /// After these two numbers are a time.
+    private static let atWords: Set<String> = ["at", "alle", "le", "las", "a", "um"]
+
     /// An hour, with the word for it when one follows: "sette", "sept heures", "mezzogiorno".
     private func hour(at index: Int, opens: Bool = false) -> (value: Int, count: Int, saysHour: Bool)? {
         guard opens || joined(index) else { return nil }
         if let name = Self.namedHours[words[index]], index == 0 || words[index - 1] != "apres" { return (name, 1, true) }
-        guard let number = number(at: index), number.value.isWhole, (0...24).contains(number.value), tokens[index].text.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
+        guard let number = number(at: index), number.value.isWhole, (0...24).contains(number.value),
+              language != .en || !number.isLoose || number.value < 2, tokens[index].text.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
         let next = index + number.count
         let says = isWord(next, "ora", "ore", "hora", "horas", "heure", "heures", "h", "uhr") || (language == .en && isWord(next, "hour", "hours"))
         return (Int(number.value), number.count + (says ? 1 : 0), says)
@@ -529,7 +612,7 @@ struct FactReader {
     ]
 
     private func minutes(at index: Int) -> (value: Int, count: Int)? {
-        guard joined(index), let number = number(at: index), number.value.isWhole, (1...59).contains(number.value),
+        guard joined(index), let number = number(at: index), number.value.isWhole, !number.isLoose || number.value == 1, (1...59).contains(number.value),
               tokens[index].text.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
         return (Int(number.value), number.count)
     }
@@ -553,7 +636,7 @@ struct FactReader {
            hour.saysHour || tokens[index].kind == .word || tokens[next].kind == .word || tokens[next].text.count == 2 {
             return Clock(
                 hour: hour.value, minute: minute.value, count: hour.count + minute.count,
-                parts: hour.saysHour ? [] : [digits(at: index, hour.value), digits(at: next, minute.value)]
+                parts: hour.saysHour && words[index + hour.count - 1] == "uhr" ? [] : [digits(at: index, hour.value), digits(at: next, minute.value)], isCertain: hour.saysHour
             )
         }
         if hour.saysHour { return Clock(hour: hour.value, minute: 0, count: hour.count, parts: isNamed ? [] : [digits(at: index, hour.value)]) }
@@ -569,7 +652,7 @@ struct FactReader {
             let isPast = past.contains(words[next])
             return Clock(
                 hour: hour.value, minute: isPast ? minute : -minute, count: next + 1 + hour.count - index,
-                parts: parts ? [String(minute), String(hour.value)] : []
+                parts: parts ? [String(minute), String(hour.value)] : [], isCertain: !parts
             )
         }
         switch words[index] {
@@ -595,7 +678,7 @@ struct FactReader {
                 return Clock(hour: hour.value - 1, minute: 30 + signed, count: next + 2 + hour.count - index)
             }
             guard let hour = hourAfter(next + 1) else { return nil }
-            return Clock(hour: hour.value, minute: signed, count: next + 1 + hour.count - index, parts: parts ? [String(minute), String(hour.value)] : [])
+            return Clock(hour: hour.value, minute: signed, count: next + 1 + hour.count - index, parts: parts ? [String(minute), String(hour.value)] : [], isCertain: !parts)
         }
         switch words[index] {
         case "halb": return hourAfter(index + 1).map { Clock(hour: $0.value - 1, minute: 30, count: 1 + $0.count) }
@@ -619,14 +702,17 @@ struct FactReader {
         let isLess = words[link] == less
         var next = link + 1
         func clock(_ minute: Int, _ used: Int, parts: Bool = false) -> Clock {
-            Clock(hour: hour.value, minute: isLess ? -minute : minute, count: next + used - index, parts: parts ? [String(hour.value), String(minute)] : [])
+            Clock(
+                hour: hour.value, minute: isLess ? -minute : minute, count: next + used - index,
+                parts: parts ? [String(hour.value), String(minute)] : [], isCertain: isLess || !parts || hour.saysHour
+            )
         }
         guard joined(next) else { return nil }
         if !isLess, half.contains(words[next]) { return clock(30, 1) }
         if ["tre", "tres", "trois"].contains(words[next]), joined(next + 1), ["quarti", "cuartos", "quarts"].contains(words[next + 1]) { return clock(45, 2) }
         if articles.contains(words[next]), joined(next + 1), quarter.contains(words[next + 1]) { next += 1 }
         if quarter.contains(words[next]) { return clock(15, 1) }
-        return minutes(at: next).map { clock($0.value, $0.count, parts: !hour.saysHour) }
+        return minutes(at: next).map { clock($0.value, $0.count, parts: true) }
     }
 
     /// "Un quarto alle otto", "diez para las ocho".
@@ -637,31 +723,39 @@ struct FactReader {
         guard joined(next), links.contains(words[next]) else { return nil }
         next += isWord(next + 1, "las", "la") ? 2 : 1
         guard let hour = hour(at: next) else { return nil }
-        return Clock(hour: hour.value, minute: -minute.value, count: next + hour.count - index, parts: isQuarter ? [] : [String(minute.value), String(hour.value)])
+        return Clock(hour: hour.value, minute: -minute.value, count: next + hour.count - index, parts: isQuarter ? [] : [String(minute.value), String(hour.value)], isCertain: isQuarter)
     }
 
-    /// Half an hour, a quarter of an hour, an hour and a half, half a million: they match the minutes or the number, and are never missed.
-    private mutating func partOfHour(at index: Int) -> Int? {
+    /// Halves, thirds and quarters, of an hour or of anything: they match the minutes, the share or the number, and are never missed.
+    private mutating func part(at index: Int) -> Int? {
         let nouns: Set = ["hour", "ora", "hora", "heure", "stunde"]
-        func noun(within limit: Int) -> Bool {
+        func isPartOfHour(within limit: Int) -> Bool {
             (index + 1...index + limit).contains { joined($0) && nouns.contains(words[$0]) }
         }
         func loose(_ values: [Double]) -> Int {
-            claim(.number, index..<index + 1, ways: values.map { [.number($0)] }, isLoose: true)
+            claim(.number, index..<index + 1, ways: values.map { [.number($0)] }, also: [.unit("%")], isLoose: true)
             return 1
         }
         switch words[index] {
-        case "half", "mezz", "mezza", "mezzo", "media", "medio", "demi", "halbe", "halben":
-            if noun(within: 2) { return loose([30, 0.5]) }
+        case "half", "mezz", "mezza", "mezzo", "media", "medio", "demi", "demie", "halb", "halbe", "halben", "halbes":
+            if isPartOfHour(within: 2) { return loose([30, 0.5]) }
             for next in index + 1...index + 2 where joined(next) {
-                if let word = spoken?.word(words[next]), word.isMultiplier { return loose([word.value / 2]) + next - index }
+                if let word = spoken?.word(words[next]), word.value >= 10 { return loose([word.value / 2]) + next - index }
             }
-            return nil
-        case "quarter", "quarters", "quarto", "quarti", "cuarto", "cuartos", "quart", "quarts": return noun(within: 3) ? loose([15, 45]) : nil
+            // "Two days and a half", "kilo y medio".
+            var values = [0.5, 1.5, 50]
+            if let last = claims.indices.last(where: { !claims[$0].isLoose }), claims[last].fact.kind == .number, case .number(let value)? = claims[last].ways.first?.first, value.isWhole,
+               text[claims[last].range.upperBound..<tokens[index].range.lowerBound].count <= 24 {
+                claims[last].ways.append([.number(value + 0.5)])
+                values.append(value + 0.5)
+            }
+            return loose(values)
         case "viertelstunde": return loose([15])
         case "dreiviertelstunde": return loose([45])
-        case "hour": return isHalf(at: index + 1, after: 1) ? loose([1.5, 90, 30]) + 3 : nil
-        default: return nil
+        case "hour": return isHalf(at: index + 1, after: 1) ? loose([1.5, 90, 30]) + 3 : loose([1])
+        default:
+            guard let share = spoken?.share(words[index]) else { return nil }
+            return loose([share, 1, (100 / share).rounded(), 100 / share, (200 / share).rounded(), 75] + (share == 4 && isPartOfHour(within: 3) ? [15, 45] : []))
         }
     }
 

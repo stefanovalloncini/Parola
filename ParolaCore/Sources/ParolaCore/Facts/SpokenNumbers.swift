@@ -157,6 +157,7 @@ struct SpokenNumbers: Sendable {
     /// German writes a number as one word too, units first: hundertneunundzwanzig. `zwanzigsten` and `dreimal` count as well.
     private func german(_ word: String) -> Word? {
         if let value = germanCardinal(word[...]) { return Word(value: Double(value)) }
+        if let age = word.range(of: "jahrig") { return germanCardinal(word[..<age.lowerBound]).map { Word(value: Double($0)) } }
         for ending in ["einhalb", "mal"] where word.hasSuffix(ending) {
             guard let value = germanCardinal(word.dropLast(ending.count)) else { continue }
             return Word(value: Double(value) + (ending == "einhalb" ? 0.5 : 0), isLoose: value == 1)
@@ -218,7 +219,11 @@ struct SpokenNumbers: Sendable {
                 "thirteenth": 13, "fourteenth": 14, "fifteenth": 15, "sixteenth": 16, "seventeenth": 17, "eighteenth": 18, "nineteenth": 19,
                 "twentieth": 20, "thirtieth": 30, "fortieth": 40, "fiftieth": 50,
             ],
-            loose: ["zero": 0, "one": 1, "once": 1, "first": 1, "second": 2, "third": 3, "both": 2, "couple": 2, "pair": 2, "dozen": 12, "fortnight": 14],
+            loose: [
+                "zero": 0, "one": 1, "once": 1, "first": 1, "second": 2, "third": 3, "both": 2, "couple": 2, "pair": 2, "dozen": 12, "fortnight": 14,
+                "firstly": 1, "secondly": 2, "thirdly": 3, "twenties": 20, "thirties": 30, "forties": 40, "fifties": 50, "sixties": 60,
+                "seventies": 70, "eighties": 80, "nineties": 90,
+            ],
             multipliers: ["hundred": 100, "thousand": 1000, "million": 1_000_000, "billion": 1_000_000_000]
         ),
         .it: table(
@@ -243,7 +248,7 @@ struct SpokenNumbers: Sendable {
                 "trescientos": 300, "trescientas": 300, "cuatrocientos": 400, "cuatrocientas": 400, "quinientos": 500, "quinientas": 500,
                 "seiscientos": 600, "seiscientas": 600, "setecientos": 700, "setecientas": 700, "ochocientos": 800, "ochocientas": 800,
                 "novecientos": 900, "novecientas": 900, "tercero": 3, "tercer": 3, "tercera": 3, "quinto": 5, "quinta": 5, "sexto": 6, "sexta": 6,
-                "septimo": 7, "septima": 7, "octavo": 8, "octava": 8, "noveno": 9, "novena": 9, "decimo": 10, "decima": 10,
+                "septimo": 7, "septima": 7, "octavo": 8, "octava": 8, "noveno": 9, "novena": 9, "decimo": 10, "decima": 10, "undecimo": 11, "duodecimo": 12, "vigesimo": 20,
             ],
             loose: [
                 "cero": 0, "un": 1, "uno": 1, "una": 1, "primero": 1, "primer": 1, "primera": 1, "segundo": 2, "segunda": 2, "ambos": 2, "ambas": 2,
@@ -268,10 +273,21 @@ struct SpokenNumbers: Sendable {
             loose: [
                 "null": 0, "ein": 1, "eins": 1, "eine": 1, "einen": 1, "einem": 1, "einer": 1, "eines": 1, "einmal": 1, "erste": 1, "ersten": 1,
                 "erster": 1, "erstes": 1, "zweite": 2, "zweiten": 2, "zweiter": 2, "zweites": 2, "beide": 2, "beiden": 2, "beides": 2, "beider": 2,
-                "achte": 8, "achten": 8, "dutzend": 12,
+                "achte": 8, "achten": 8, "dutzend": 12, "erstens": 1, "zweitens": 2, "drittens": 3, "viertens": 4,
             ],
             multipliers: ["hundert": 100, "tausend": 1000, "million": 1_000_000, "millionen": 1_000_000, "milliarde": 1_000_000_000, "milliarden": 1_000_000_000]
         ),
+    ]
+
+    /// The denominator a word such as "thirds" or "Drittel" stands for.
+    func share(_ word: String) -> Double? { Self.shares[language]?[word] }
+
+    private static let shares: [Language: [String: Double]] = [
+        .en: ["thirds": 3, "quarter": 4, "quarters": 4, "fifths": 5, "tenths": 10],
+        .it: ["terzi": 3, "quarto": 4, "quarti": 4, "quinti": 5, "decimi": 10],
+        .es: ["tercio": 3, "tercios": 3, "cuarto": 4, "cuartos": 4, "quintos": 5],
+        .fr: ["tiers": 3, "quart": 4, "quarts": 4, "cinquiemes": 5],
+        .de: ["drittel": 3, "viertel": 4, "funftel": 5, "zehntel": 10],
     ]
 
     // MARK: - Days, months and what an amount is in
