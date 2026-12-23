@@ -113,6 +113,10 @@ struct LanguageModelSelectionTests {
         @Sendable func choice(_ model: String, port: Int = 11434) -> LanguageModelProviderChoice {
             .ollama(endpoint: URL(string: "http://127.0.0.1:\(port)")!, model: model)
         }
+        @Sendable func refused(_ request: @Sendable () async throws -> Void) async -> Bool {
+            do { try await request() } catch { return error is OllamaError }
+            return false
+        }
         for name in ["gpt-oss:120b-cloud", "glm-4.6:cloud", "GLM-4.6:Cloud"] {
             #expect(choice(name).isRemote, "\(name)")
             #expect(LanguageModelProviderChoice.custom(baseURL: URL(string: "http://localhost:11434/v1")!, model: name).isRemote, "\(name)")
@@ -133,11 +137,14 @@ struct LanguageModelSelectionTests {
             #expect(!choice("here", port: port).isRemote)
             #expect(choice("mine", port: port).isRemote)
             #expect(LanguageModelProviderChoice.custom(baseURL: endpoint.appending(path: "v1"), model: "mine").isRemote)
-            await #expect(throws: OllamaError.self) { try await OllamaCatalog.confirmRunsHere("mine", at: endpoint, session: session) }
-            await #expect(throws: OllamaError.self) { try await OllamaCatalog.confirmRunsHere("gone", at: endpoint, session: session) }
-            await #expect(throws: OllamaError.self) {
+            let mineRefused = await refused { try await OllamaCatalog.confirmRunsHere("mine", at: endpoint, session: session) }
+            #expect(mineRefused)
+            let goneRefused = await refused { try await OllamaCatalog.confirmRunsHere("gone", at: endpoint, session: session) }
+            #expect(goneRefused)
+            let behindRefused = await refused {
                 try await OllamaCatalog.refuseOnlineModel("mine", behind: endpoint.appending(path: "v1"), session: session)
             }
+            #expect(behindRefused)
             #expect(StubURLProtocol.lastURL()?.path == "/api/tags")
         }
     }
