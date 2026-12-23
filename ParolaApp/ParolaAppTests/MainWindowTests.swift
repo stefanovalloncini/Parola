@@ -214,7 +214,7 @@ struct MainWindowTests {
         let italian = try #require(Bundle(path: path))
         let keys = [
             "Final Cut Pro project with the transcript as captions.",
-            "Tab-separated rows, same columns as CSV.",
+            "The same rows as CSV, with tabs between the columns.",
             "Voice",
             "Message",
             "Email",

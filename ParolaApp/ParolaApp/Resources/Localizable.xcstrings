@@ -21382,31 +21382,31 @@
         }
       }
     },
-    "Applied to SRT and VTT exports and to the subtitle length warnings in the transcript view.": {
+    "For subtitle files, and for the warning about long lines in a transcript.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gilt für SRT- und VTT-Exporte und die Warnungen zur Untertitellänge in der Transkriptansicht."
+            "value": "Für Untertiteldateien und für den Hinweis auf lange Zeilen im Transkript."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se aplica a las exportaciones SRT y VTT y a los avisos de longitud de subtítulos en la transcripción."
+            "value": "Para los archivos de subtítulos y para el aviso de líneas largas en una transcripción."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "S'applique aux exportations SRT et VTT et aux alertes de longueur des sous-titres dans la transcription."
+            "value": "Pour les fichiers de sous-titres et pour l'alerte sur les lignes trop longues d'une transcription."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applicata agli export SRT e VTT e agli avvisi sulla lunghezza dei sottotitoli nella trascrizione."
+            "value": "Per i file dei sottotitoli e per l'avviso sulle righe lunghe in una trascrizione."
           }
         }
       }
@@ -29062,31 +29062,31 @@
         }
       }
     },
-    "Color scheme used by the HTML export.": {
+    "The colors of an exported web page.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Farbschema für den HTML-Export."
+            "value": "Die Farben einer exportierten Webseite."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Combinación de colores de la exportación HTML."
+            "value": "Los colores de una página web exportada."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jeu de couleurs utilisé par l'exportation HTML."
+            "value": "Les couleurs d'une page web exportée."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schema di colori usato dall'export HTML."
+            "value": "I colori di una pagina web esportata."
           }
         }
       }
@@ -36681,31 +36681,31 @@
         }
       }
     },
-    "Export options": {
+    "Copying, and exporting several at once": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exportoptionen"
+            "value": "Kopieren und mehrere auf einmal exportieren"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opciones de exportación"
+            "value": "Copiar y exportar varias a la vez"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Options d'exportation"
+            "value": "Copier, et exporter plusieurs à la fois"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opzioni di export"
+            "value": "Copiare ed esportarne diverse insieme"
           }
         }
       }
@@ -38344,31 +38344,31 @@
         }
       }
     },
-    "Full transcript data: segments, timings, words, speakers.": {
+    "All the transcript's data in one file, for developers.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alle Transkriptdaten: Segmente, Zeiten, Wörter, Sprecher."
+            "value": "Alle Daten des Transkripts in einer Datei, für Entwickler."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todos los datos de la transcripción: segmentos, tiempos, palabras, hablantes."
+            "value": "Todos los datos de la transcripción en un archivo, para desarrolladores."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toutes les données de la transcription : segments, temps, mots, intervenants."
+            "value": "Toutes les données de la transcription dans un fichier, pour les développeurs."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tutti i dati della trascrizione: segmenti, timing, parole, speaker."
+            "value": "Tutti i dati della trascrizione in un file, per chi sviluppa."
           }
         }
       }
@@ -45097,31 +45097,31 @@
         }
       }
     },
-    "Markdown paragraphs. Start-time prefixes optional at export.": {
+    "Text with simple formatting, for notes apps.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Markdown-Absätze. Startzeiten als Präfix beim Export optional."
+            "value": "Text mit einfacher Formatierung, für Notiz-Apps."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Párrafos en Markdown. Prefijos con el tiempo de inicio opcionales al exportar."
+            "value": "Texto con formato sencillo, para apps de notas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paragraphes Markdown. Heure de début en préfixe, en option à l'exportation."
+            "value": "Du texte avec une mise en forme simple, pour les apps de notes."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paragrafi Markdown. Prefissi con il tempo di inizio opzionali all'export."
+            "value": "Testo con una formattazione semplice, per le app di note."
           }
         }
       }
@@ -50744,31 +50744,31 @@
         }
       }
     },
-    "One JSON segment per line, for scripts and pipelines.": {
+    "The same data, one line for each segment, for scripts.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein JSON-Segment pro Zeile, für Skripte und Pipelines."
+            "value": "Dieselben Daten, eine Zeile pro Segment, für Skripte."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un segmento JSON por línea, para scripts y pipelines."
+            "value": "Los mismos datos, una línea por segmento, para scripts."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un segment JSON par ligne, pour les scripts et les pipelines."
+            "value": "Les mêmes données, une ligne par segment, pour les scripts."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un segmento JSON per riga, per script e pipeline."
+            "value": "Gli stessi dati, una riga per segmento, per gli script."
           }
         }
       }
@@ -53297,31 +53297,31 @@
         }
       }
     },
-    "Parola writes these presets beside every file a batch transcribes.": {
+    "Written beside each file when you transcribe several at once.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola schreibt diese Vorgaben neben jede Datei, die ein Stapel transkribiert."
+            "value": "Werden neben jede Datei geschrieben, wenn du mehrere auf einmal transkribierst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola escribe estos preajustes junto a cada archivo que transcribe un lote."
+            "value": "Se escriben junto a cada archivo cuando transcribes varios a la vez."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola écrit ces préréglages à côté de chaque fichier transcrit par lot."
+            "value": "Écrits à côté de chaque fichier quand vous en transcrivez plusieurs à la fois."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola scrive questi preset accanto a ogni file trascritto in batch."
+            "value": "Scritti accanto a ogni file quando ne trascrivi diversi insieme."
           }
         }
       }
@@ -54372,31 +54372,31 @@
         }
       }
     },
-    "Plain text. Line timestamps optional at export.": {
+    "Plain text.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reiner Text. Zeitstempel pro Zeile beim Export optional."
+            "value": "Reiner Text."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Texto sin formato. Marcas de tiempo por línea opcionales al exportar."
+            "value": "Texto sin formato."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Texte brut. Horodatage par ligne en option à l'exportation."
+            "value": "Texte brut."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Testo semplice. Timestamp di riga opzionali all'export."
+            "value": "Testo semplice."
           }
         }
       }
@@ -54784,60 +54784,60 @@
         }
       }
     },
-    "Prefix each Markdown paragraph with its start time.": {
+    "Each paragraph starts with its time.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jedem Markdown-Absatz seine Startzeit voranstellen."
+            "value": "Jeder Absatz beginnt mit seiner Zeit."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Antepone a cada párrafo de Markdown su tiempo de inicio."
+            "value": "Cada párrafo empieza con su tiempo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute l'heure de début devant chaque paragraphe Markdown."
+            "value": "Chaque paragraphe commence par son temps."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Antepone a ogni paragrafo Markdown il suo tempo di inizio."
+            "value": "Ogni paragrafo comincia con il suo tempo."
           }
         }
       }
     },
-    "Prefix each TXT line with its start time.": {
+    "Each line starts with its time.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jeder TXT-Zeile ihre Startzeit voranstellen."
+            "value": "Jede Zeile beginnt mit ihrer Zeit."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Antepone a cada línea TXT su tiempo de inicio."
+            "value": "Cada línea empieza con su tiempo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute l'heure de début devant chaque ligne TXT."
+            "value": "Chaque ligne commence par son temps."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Antepone a ogni riga TXT il suo tempo di inizio."
+            "value": "Ogni riga comincia con il suo tempo."
           }
         }
       }
@@ -55074,31 +55074,31 @@
         }
       }
     },
-    "Presets are what the Export As menu, the auto-export rules and the batch runs write. Add one from the Export sheet with Save as Preset.": {
+    "The Export As menu, Auto-Export and the Queue write these. To add one, choose Save as Preset in the Export sheet.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vorgaben bestimmen, was das Menü „Exportieren als“, die Regeln für automatischen Export und Stapelläufe schreiben. Neue Vorgaben im Exportfenster mit „Als Vorgabe sichern“ hinzufügen."
+            "value": "Das Menü „Exportieren als“, der automatische Export und die Warteschlange schreiben diese. Neue legst du im Exportfenster mit „Als Vorgabe sichern“ an."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los preajustes son lo que escriben el menú Exportar como, las reglas de exportación automática y los lotes. Añade uno desde el panel Exportar con Guardar como preajuste."
+            "value": "Los usan el menú Exportar como, la exportación automática y la cola. Para añadir uno, elige Guardar como preajuste en la hoja de exportación."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les préréglages sont ce qu'écrivent le menu Exporter au format, les règles d'exportation automatique et les lots. Ajoutez-en un depuis la fenêtre Exporter avec Enregistrer comme préréglage."
+            "value": "Le menu Exporter au format, l'exportation automatique et la file d'attente les écrivent. Pour en ajouter un, choisissez Enregistrer comme préréglage dans la fenêtre d'exportation."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I preset sono ciò che scrivono il menu Esporta come, le regole di esportazione automatica e i batch. Aggiungine uno dal pannello Esporta con Salva come preset."
+            "value": "Li scrivono il menu Esporta come, l'esportazione automatica e la coda. Per aggiungerne uno, scegli Salva come preset nel pannello Esporta."
           }
         }
       }
@@ -66015,31 +66015,31 @@
         }
       }
     },
-    "SubRip subtitles with numbered, timed cues.": {
+    "Subtitles that nearly every video app reads.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "SubRip-Untertitel mit nummerierten Einträgen samt Zeiten."
+            "value": "Untertitel, die fast jede Video-App liest."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subtítulos SubRip con entradas numeradas y temporizadas."
+            "value": "Subtítulos que lee casi cualquier app de vídeo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sous-titres SubRip avec des répliques numérotées et minutées."
+            "value": "Des sous-titres que presque toutes les apps vidéo lisent."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sottotitoli SubRip con battute numerate e temporizzate."
+            "value": "Sottotitoli che quasi ogni app video sa leggere."
           }
         }
       }
@@ -68477,31 +68477,31 @@
         }
       }
     },
-    "Tab-separated rows, same columns as CSV.": {
+    "The same rows as CSV, with tabs between the columns.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tabulatorgetrennte Zeilen, gleiche Spalten wie CSV."
+            "value": "Dieselben Zeilen wie CSV, mit Tabulatoren zwischen den Spalten."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filas separadas por tabuladores, con las mismas columnas que el CSV."
+            "value": "Las mismas filas que CSV, con tabuladores entre las columnas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lignes séparées par des tabulations, mêmes colonnes que le CSV."
+            "value": "Les mêmes lignes que le CSV, avec des tabulations entre les colonnes."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Righe separate da tabulazioni, stesse colonne del CSV."
+            "value": "Le stesse righe del CSV, con tabulazioni tra le colonne."
           }
         }
       }
@@ -72823,31 +72823,31 @@
         }
       }
     },
-    "These apply to the Transcript menu's copy commands, the library's bulk export and the subtitle warnings. Presets keep their own settings.": {
+    "A preset keeps its own settings.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gilt für die Kopierbefehle im Menü „Transkript“, den Sammelexport der Mediathek und die Untertitelwarnungen. Vorgaben behalten ihre eigenen Einstellungen."
+            "value": "Eine Vorgabe behält ihre eigenen Einstellungen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se aplican a los comandos de copia del menú Transcripción, a la exportación en bloque de la biblioteca y a los avisos de subtítulos. Los preajustes conservan sus propios ajustes."
+            "value": "Un preajuste conserva sus propios ajustes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ces réglages s'appliquent aux commandes de copie du menu Transcription, à l'exportation groupée de la bibliothèque et aux alertes des sous-titres. Les préréglages gardent leurs propres réglages."
+            "value": "Un préréglage garde ses propres réglages."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Valgono per i comandi di copia del menu Trascrizione, per l'esportazione in blocco della libreria e per gli avvisi sui sottotitoli. I preset mantengono le proprie impostazioni."
+            "value": "Un preset mantiene le proprie impostazioni."
           }
         }
       }
@@ -74417,31 +74417,31 @@
         }
       }
     },
-    "Captions timed in hours, minutes, seconds and frames.": {
+    "Captions for Avid, timed to the frame.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Untertitel mit Zeiten in Stunden, Minuten, Sekunden und Frames."
+            "value": "Untertitel für Avid, auf das Bild genau."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subtítulos con tiempos en horas, minutos, segundos y fotogramas."
+            "value": "Subtítulos para Avid, exactos al fotograma."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sous-titres minutés en heures, minutes, secondes et images."
+            "value": "Des sous-titres pour Avid, calés à l'image près."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sottotitoli con i tempi in ore, minuti, secondi e fotogrammi."
+            "value": "Sottotitoli per Avid, precisi al fotogramma."
           }
         }
       }
@@ -74765,31 +74765,31 @@
         }
       }
     },
-    "To start a batch, open several files at once or drop a folder on the Parola window.": {
+    "To transcribe several files, open them together or drop a folder on Parola's window.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für einen Stapel mehrere Dateien gleichzeitig öffnen oder einen Ordner auf das Parola-Fenster ziehen."
+            "value": "Um mehrere Dateien zu transkribieren, öffne sie zusammen oder zieh einen Ordner auf das Parola-Fenster."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para iniciar un lote, abre varios archivos a la vez o suelta una carpeta en la ventana de Parola."
+            "value": "Para transcribir varios archivos, ábrelos juntos o suelta una carpeta en la ventana de Parola."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour lancer un lot, ouvrez plusieurs fichiers à la fois ou déposez un dossier sur la fenêtre de Parola."
+            "value": "Pour transcrire plusieurs fichiers, ouvrez-les ensemble ou déposez un dossier sur la fenêtre de Parola."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Per avviare un batch, apri più file insieme o trascina una cartella sulla finestra di Parola."
+            "value": "Per trascrivere più file, aprili insieme o trascina una cartella sulla finestra di Parola."
           }
         }
       }
@@ -79930,31 +79930,31 @@
         }
       }
     },
-    "WebVTT subtitles for web players.": {
+    "Subtitles for videos on web pages.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "WebVTT-Untertitel für Webplayer."
+            "value": "Untertitel für Videos auf Webseiten."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subtítulos WebVTT para reproductores web."
+            "value": "Subtítulos para vídeos en páginas web."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sous-titres WebVTT pour les lecteurs web."
+            "value": "Des sous-titres pour les vidéos des pages web."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sottotitoli WebVTT per i player web."
+            "value": "Sottotitoli per i video nelle pagine web."
           }
         }
       }
@@ -91585,31 +91585,31 @@
         }
       }
     },
-    "Pick presets in the Queue too. Parola writes them as each transcription finishes.": {
+    "You can pick the presets there too.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vorgaben lassen sich auch in der Warteschlange wählen. Parola schreibt sie, sobald eine Transkription fertig ist."
+            "value": "Dort lassen sich die Vorgaben auch wählen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "También puedes elegir preajustes en la cola. Parola los escribe a medida que termina cada transcripción."
+            "value": "Allí también puedes elegir los preajustes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vous pouvez aussi choisir les préréglages dans la file d'attente. Parola les écrit à la fin de chaque transcription."
+            "value": "Vous pouvez aussi y choisir les préréglages."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Puoi scegliere i preset anche nella coda. Parola li scrive man mano che ogni trascrizione finisce."
+            "value": "Puoi scegliere i preset anche lì."
           }
         }
       }
