@@ -92,6 +92,10 @@ struct PaletteRow: Identifiable, Equatable {
     var shortcut: [String] = []
     var symbol: String
     var isEnabled = true
+
+    var spokenLabel: String {
+        [kind.spokenName, title, subtitle, trailing].compactMap { $0 }.joined(separator: ", ")
+    }
     let action: PaletteAction
 
     /// The label the row stands for, which draws its dot in place of the symbol.
