@@ -77,7 +77,7 @@ struct MCPPostProcessTests {
         let registry = EngineRegistry()
         let response = MockTranscriberResponse(
             segments: [
-                TranscriptSegmentSeed(start: 0, end: 1, text: "We ship on Friday."),
+                TranscriptSegmentSeed(start: 0, end: 59, text: String(repeating: "We ship on Friday. ", count: 20)),
                 TranscriptSegmentSeed(start: 60, end: 61, text: "Then we plan the next release."),
             ],
             language: "en",
