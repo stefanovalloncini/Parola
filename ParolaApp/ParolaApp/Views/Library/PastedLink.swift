@@ -6,7 +6,7 @@ import ParolaCore
 enum PastedLink {
     static func url(from text: String) -> URL? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !trimmed.contains(where: \.isWhitespace),
+        guard !trimmed.isEmpty, trimmed.utf8.count <= LinkList.longestAddress, !trimmed.contains(where: \.isWhitespace),
               let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(),
               scheme == "https" || scheme == "http", url.host() != nil,
               url.isYtDlpSupported || url.isDirectMediaLink else { return nil }
@@ -21,12 +21,10 @@ enum PastedLink {
         return list.links
     }
 
-    /// The URL items, else the text, the way a paste takes them.
+    /// Each item's URL, or its text when it has none, all read once.
     static func links(on pasteboard: NSPasteboard) -> [URL] {
-        let items = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL] ?? []
-        let named = links(from: items.map(\.absoluteString).joined(separator: "\n"))
-        if !named.isEmpty { return named }
-        return pasteboard.string(forType: .string).map(links(from:)) ?? []
+        let items = pasteboard.readObjects(forClasses: [NSURL.self, NSString.self]) ?? []
+        return links(from: items.compactMap { ($0 as? URL)?.absoluteString ?? $0 as? String }.joined(separator: "\n"))
     }
 
     private static func canFetch(_ url: URL) -> Bool {

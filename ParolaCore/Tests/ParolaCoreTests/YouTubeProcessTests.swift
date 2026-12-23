@@ -428,13 +428,14 @@ final class YouTubeAudioDownloadTests {
         #expect(arguments.last == Self.link.absoluteString)
     }
 
-    @Test("a playlist lists its videos in order, without the ones nobody can open, and downloads nothing")
+    @Test("a playlist lists its videos in order, each once and without the ones nobody can open, and downloads nothing")
     func playlist() async throws {
         let page = try #require(URL(string: "https://www.youtube.com/playlist?list=PL1"))
         let fake = try fakeYtDlp("""
         echo '[PAROLA_ITEM] {"url": "https://www.youtube.com/watch?v=a1", "title": "First", "playlist_title": "Talks"}'
         echo '[PAROLA_ITEM] {"url": "https://www.youtube.com/watch?v=b2", "title": "[Private video]", "playlist_title": "Talks"}'
         echo '[PAROLA_ITEM] {"url": "https://www.youtube.com/watch?v=c3", "title": "Third", "playlist_title": "Talks"}'
+        echo '[PAROLA_ITEM] {"url": "https://www.youtube.com/watch?v=a1", "title": "First", "playlist_title": "Talks"}'
         echo 'ERROR: [youtube] d4: Video unavailable' >&2
         exit 1
         """, in: scratch)
@@ -454,6 +455,8 @@ final class YouTubeAudioDownloadTests {
             #expect(url.isYouTubeChannel)
             #expect(throws: ParolaError.self) { try YouTubeAudioSource(url: url, features: .all, tool: nil, limits: tight()) }
         }
+        let live = try #require(URL(string: "https://www.youtube.com/@someone/live"))
+        #expect(!live.isYouTubeChannel, "the video the channel streams now")
         let inList = try #require(URL(string: "https://www.youtube.com/watch?v=a1&list=PL1"))
         #expect(!inList.isYouTubePlaylist && !inList.isYouTubeChannel)
         let list = try #require(URL(string: "https://www.youtube.com/playlist?list=PL1"))

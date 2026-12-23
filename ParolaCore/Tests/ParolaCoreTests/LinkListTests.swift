@@ -28,6 +28,28 @@ struct LinkListTests {
         #expect(addresses("https://a.com/x?u=1,2&t=30s") == ["https://a.com/x?u=1,2&t=30s"])
     }
 
+    @Test("an address ends at a quote or an angle bracket, and one that is all the text keeps its last character")
+    func wholeAddress() {
+        #expect(addresses("<a href=\"https://youtu.be/a1\">Talk</a>") == ["https://youtu.be/a1"])
+        #expect(addresses("see `https://youtu.be/a1` or https://youtu.be/b2\u{200B}") == ["https://youtu.be/a1", "https://youtu.be/b2"])
+        #expect(addresses(" https://en.wikipedia.org/wiki/Apple_Inc.\n") == ["https://en.wikipedia.org/wiki/Apple_Inc."])
+        #expect(addresses("https://youtu.be/a1\u{200B}") == ["https://youtu.be/a1"])
+    }
+
+    @Test("a megabyte without a space is read at once, and a link before it is still found", arguments: ["h", "あ", ")", "https://"])
+    func longTextIsQuick(filler: String) {
+        let long = String(repeating: filler, count: 1_200_000 / filler.utf8.count)
+        var alone = LinkList()
+        var after = LinkList()
+        let took = ContinuousClock().measure {
+            alone = LinkList(long)
+            after = LinkList("https://youtu.be/a1 " + long)
+        }
+        #expect(took < .seconds(10))
+        #expect(alone.links.isEmpty)
+        #expect(after.links.map(\.absoluteString) == ["https://youtu.be/a1"])
+    }
+
     @Test("two spellings of one page count once, and the first is kept")
     func duplicates() {
         let list = LinkList("https://youtu.be/a1\nhttps://www.youtube.com/watch?v=a1&si=xyz\nhttps://youtu.be/b2\nhttps://youtu.be/b2")
