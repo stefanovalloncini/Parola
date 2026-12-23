@@ -92,9 +92,4 @@ struct BatchJobBuckets: Equatable {
     var hasInFlight: Bool {
         byStatus[.pending] != nil || byStatus[.transcribing] != nil
     }
-
-    /// Nothing but the running job, so there is nothing a clear could take away.
-    var holdsOnlyRunningJobs: Bool {
-        byStatus.keys.allSatisfy { $0 == .transcribing }
-    }
 }

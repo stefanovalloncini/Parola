@@ -34,14 +34,14 @@ struct IntakeSettingsTests {
 
     @Test("the button reads model · language, then each option that changes the transcript")
     func summary() {
-        #expect(IntakeSummary.text(model: "Whisper Turbo", language: "Auto", translates: false, identifiesSpeakers: false)
-            == "Whisper Turbo · Auto")
-        #expect(IntakeSummary.text(model: "Whisper Turbo", language: "Auto", translates: true, identifiesSpeakers: false)
-            == "Whisper Turbo · Auto · Translate")
-        #expect(IntakeSummary.text(model: "Whisper Turbo", language: "Italian", translates: false, identifiesSpeakers: true)
-            == "Whisper Turbo · Italian · Speakers")
-        #expect(IntakeSummary.text(model: "Whisper Turbo", language: "Auto", translates: true, identifiesSpeakers: true)
-            == "Whisper Turbo · Auto · Translate · Speakers")
+        #expect(IntakeSummary.parts(model: "Whisper Turbo", language: "Auto", translates: false, identifiesSpeakers: false)
+            == ["Whisper Turbo", "Auto"])
+        #expect(IntakeSummary.parts(model: "Whisper Turbo", language: "Auto", translates: true, identifiesSpeakers: false)
+            == ["Whisper Turbo", "Auto", "Translate"])
+        #expect(IntakeSummary.parts(model: "Whisper Turbo", language: "Italian", translates: false, identifiesSpeakers: true)
+            == ["Whisper Turbo", "Italian", "Speakers"])
+        #expect(IntakeSummary.parts(model: "Whisper Turbo", language: "Auto", translates: true, identifiesSpeakers: true)
+            == ["Whisper Turbo", "Auto", "Translate", "Speakers"])
     }
 
     @Test("the options read in Italian with words of their own, not the shared Translate and Speakers")
@@ -49,8 +49,8 @@ struct IntakeSettingsTests {
         let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
         let italian = try #require(Bundle(path: path))
         #expect(
-            IntakeSummary.text(model: "Whisper Turbo", language: "Auto", translates: true, identifiesSpeakers: true, bundle: italian)
-                == "Whisper Turbo · Auto · Traduzione · Speaker"
+            IntakeSummary.parts(model: "Whisper Turbo", language: "Auto", translates: true, identifiesSpeakers: true, bundle: italian)
+                == ["Whisper Turbo", "Auto", "Traduzione", "Speaker"]
         )
         #expect(String(localized: "Translate", bundle: italian) == "Traduci")
         #expect(String(localized: "Speakers", bundle: italian) == "Persone")
@@ -81,11 +81,11 @@ struct IntakeSettingsTests {
         model.settings.selectedModel = "openai_whisper-large-v3_turbo"
         model.settings.translate = true
         model.settings.diarize = true
-        #expect(IntakeSummary.text(for: model) == "Whisper Turbo · Auto · Translate · Speakers")
+        #expect(IntakeSummary.parts(for: model) == ["Whisper Turbo", "Auto", "Translate", "Speakers"])
 
         model.settings.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
-        #expect(!IntakeSummary.text(for: model).contains("Translate"), "Parakeet can't translate, so the run won't")
-        #expect(IntakeSummary.text(for: model).hasSuffix(" · Speakers"))
+        #expect(!IntakeSummary.parts(for: model).contains("Translate"), "Parakeet can't translate, so the run won't")
+        #expect(IntakeSummary.parts(for: model).last == "Speakers")
     }
 
     @Test("the popover explains an English-only model, on Auto and with a language it can't transcribe")

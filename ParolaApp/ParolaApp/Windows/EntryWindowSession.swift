@@ -62,8 +62,6 @@ final class EntryWindowSession {
     private(set) var speakerAssignments: [String: UUID] = [:]
     private(set) var flags: [EntryFlag] = []
 
-    var translations: [Int: String] { document?.transcript.translation?.segments ?? [:] }
-
     var translationLanguage: String? { document?.transcript.translation?.targetLanguage }
 
     private(set) var speakers: [String] = []

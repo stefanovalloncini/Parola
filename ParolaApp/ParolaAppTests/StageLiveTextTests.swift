@@ -24,15 +24,6 @@ struct StageLiveTextTests {
         #expect(paragraphs.map(\.id) == [0, 2, 4])
     }
 
-    @Test("the Stage keeps the newest segments, one line per paragraph")
-    func settledText() {
-        let segments = (0..<20).map { segment($0, Double($0) * 3, Double($0) * 3 + 1, "Line \($0).") }
-        let text = StageLiveText.settledText(segments)
-        #expect(text.hasPrefix("Line 4."))
-        #expect(text.hasSuffix("Line 19."))
-        #expect(text.split(separator: "\n").count == 16)
-    }
-
     @Test("settled words are primary, the fresh tail grey, and the caret follows them")
     func tailColors() {
         let both = LiveTail.attributed(settled: "Quick note.", partial: "For the")

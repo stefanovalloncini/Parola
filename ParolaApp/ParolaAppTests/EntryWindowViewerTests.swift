@@ -173,7 +173,7 @@ struct EntryWindowViewerTests {
         let session = await EntryWindowTestSupport.openSession(model, entry)
 
         #expect(session.favorites == [1])
-        #expect(session.translations == [0: "alfa"])
+        #expect(session.transcript?.translation?.segments == [0: "alfa"])
         #expect(session.transcript?.segments.map(\.text) == ["alpha", "beta"])
     }
 

@@ -38,7 +38,6 @@ struct SpeakerBand: View, Equatable {
 
     @Environment(AppModel.self) private var model
 
-    static let seam = SpeakerBandGeometry.seam
     /// How far a filtered-out speaker's colour goes toward the band behind it; opaque, so Reduce Transparency changes nothing.
     static let dimming = 0.72
 

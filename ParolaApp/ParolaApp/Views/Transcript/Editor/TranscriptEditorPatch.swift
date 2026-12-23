@@ -69,18 +69,6 @@ enum TranscriptEditorPatch {
         }
     }
 
-    nonisolated static func mapped(_ location: Int, through hunks: [Hunk], oldStarts: [Int], newStarts: [Int]) -> Int {
-        var shift = 0
-        for hunk in hunks {
-            let oldLow = oldStarts[hunk.old.lowerBound]
-            let oldHigh = oldStarts[hunk.old.upperBound]
-            if location < oldLow || (location == oldLow && !hunk.old.isEmpty) { break }
-            if location < oldHigh { return newStarts[hunk.new.lowerBound] }
-            shift = newStarts[hunk.new.upperBound] - oldHigh
-        }
-        return location + shift
-    }
-
     struct Anchor: Equatable, Sendable {
         enum After: Equatable, Sendable { case word, space, newline }
 

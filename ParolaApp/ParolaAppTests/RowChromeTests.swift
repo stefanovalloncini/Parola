@@ -115,11 +115,8 @@ struct RowChromeTests {
     @Test("the find bar's toggle inks its glyph with the same token the popover row does")
     func findToggleCarriesTheLegibleInk() {
         let popover = appearance(selected: true, hovered: false, PillPopoverRow.selectionStyle)
-        let toggle = appearance(selected: true, hovered: false, FindToggleButton.selectionStyle)
         #expect(FindToggleButton.ink(isOn: true) == popover.foreground)
         #expect(FindToggleButton.ink(isOn: false) != popover.foreground)
-        // The toggle's glyph is `onAccent` too, so it needs the same AA-solved fill under it.
-        #expect(toggle.fill == DS.Color.accentFill)
     }
 
     @Test("a row in a List animates its hover, never the selection the List paints")

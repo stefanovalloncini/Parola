@@ -63,14 +63,12 @@ struct BatchProgressTests {
         #expect(buckets.rows(.transcribing).map(\.displayName) == ["d"])
         #expect(buckets.rows(.failed).isEmpty)
         #expect(buckets.hasFinished)
-        #expect(!buckets.holdsOnlyRunningJobs)
     }
 
     @Test("a queue of running and waiting jobs has nothing finished to clear")
     func bucketsWithoutFinishedJobs() {
         #expect(!BatchJobBuckets([Self.makeJob("a", .pending)]).hasFinished)
-        #expect(BatchJobBuckets([Self.makeJob("a", .transcribing)]).holdsOnlyRunningJobs)
-        #expect(BatchJobBuckets().holdsOnlyRunningJobs)
+        #expect(!BatchJobBuckets([Self.makeJob("a", .transcribing)]).hasFinished)
         #expect(BatchJobBuckets([Self.makeJob("a", .cancelled)]).hasFinished)
     }
 }

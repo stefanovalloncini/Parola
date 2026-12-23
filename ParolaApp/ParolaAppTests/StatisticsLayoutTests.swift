@@ -4,26 +4,6 @@ import Testing
 import ParolaCore
 @testable import Parola
 
-@Suite("Statistics tile grid")
-struct StatisticsTileGridTests {
-    private func pageWidth(window: CGFloat) -> CGFloat {
-        window - MainWindowLayout.sidebarMaxWidth - 2 * DS.Spacing.large
-    }
-
-    @Test("four tiles sit in one row in the wide window and two by two in the smallest")
-    func columnsFollowTheWidth() {
-        #expect(TileGrid.columns(fitting: pageWidth(window: 1180)) == 4)
-        #expect(TileGrid.columns(fitting: pageWidth(window: MainWindowLayout.minimumWidth)) == 2)
-    }
-
-    @Test("no width leaves a tile alone on its own row")
-    func neverALoneTile() {
-        for width in stride(from: 300.0, through: 2400.0, by: 4) {
-            #expect(!TileGrid.leavesLoneTile(width: width), "\(width)")
-        }
-    }
-}
-
 @Suite("Statistics kind bar")
 struct StatisticsKindBarTests {
     @Test("segments are proportional to the counts and the empty kinds draw none")

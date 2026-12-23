@@ -115,14 +115,6 @@ struct TranscriptEditorStyle: Equatable, @unchecked Sendable {
 }
 
 enum TranscriptEditorDocument {
-    nonisolated static func paragraphs(
-        segments: [TranscriptSegment],
-        options: TranscriptParagraphBuilder.Options,
-        chapterOpenings: [TranscriptSegment.ID: [Chapter.ID]] = [:]
-    ) -> [TranscriptEditorParagraph] {
-        layout(segments: segments, options: options, chapterOpenings: chapterOpenings).paragraphs
-    }
-
     nonisolated static func layout(
         segments: [TranscriptSegment],
         options: TranscriptParagraphBuilder.Options,
@@ -274,20 +266,6 @@ enum TranscriptEditorDocument {
         starts.reserveCapacity(paragraphs.count + 1)
         for paragraph in paragraphs { starts.append(starts[starts.count - 1] + paragraph.length) }
         return starts
-    }
-
-    nonisolated static func segmentRanges(_ paragraphs: [TranscriptEditorParagraph]) -> [TranscriptSegment.ID: NSRange] {
-        var ranges: [TranscriptSegment.ID: NSRange] = [:]
-        var location = 0
-        for paragraph in paragraphs {
-            for (index, piece) in paragraph.pieces.enumerated() {
-                let length = (index > 0 ? 1 : 0) + piece.text.utf16.count
-                ranges[piece.id] = NSRange(location: location, length: length)
-                location += length
-            }
-            location += 1
-        }
-        return ranges
     }
 
     nonisolated static func runs(of text: NSAttributedString, in range: NSRange? = nil) -> [TranscriptTextRun] {

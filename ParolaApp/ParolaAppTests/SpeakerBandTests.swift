@@ -194,7 +194,7 @@ struct SpeakerBandTests {
         let spans = [SpeakerSpan(speaker: "Anna", start: 0, end: 50), SpeakerSpan(speaker: "Bruno", start: 50, end: 100)]
         let edges = SpeakerBand.edges(spans, duration: 100, width: 214, inset: 7)
         #expect(edges.count == 2)
-        #expect(edges[1].lowerBound - edges[0].upperBound >= SpeakerBand.seam - 1e-9)
+        #expect(edges[1].lowerBound - edges[0].upperBound >= SpeakerBandGeometry.seam - 1e-9)
         #expect(edges[0].lowerBound == 7)
         #expect(edges[1].upperBound == 207)
         let narrow = [SpeakerSpan(speaker: "Anna", start: 0, end: 1), SpeakerSpan(speaker: "Bruno", start: 1, end: 2)]
