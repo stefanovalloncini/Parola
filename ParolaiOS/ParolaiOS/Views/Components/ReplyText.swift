@@ -6,6 +6,7 @@ struct ReplyText: View {
     let text: String
     let blocks: [ChatMarkdown.Block]
     var fillsWidth = true
+    var isSelectable = true
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 17
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -21,6 +22,7 @@ struct ReplyText: View {
             line: Color(uiColor: .separator),
             well: Color(uiColor: .tertiarySystemFill),
             fillsWidth: fillsWidth,
+            isSelectable: isSelectable,
             deepestIndent: typeSize.isAccessibilitySize ? 1 : 5,
             columnEms: 5,
             widestColumn: 240
