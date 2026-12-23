@@ -8,6 +8,8 @@ protocol BurnHost: AnyObject {
     var transcript: Transcript? { get }
     // MARK: - Runs
     func cancelAndTrack(_ task: inout Task<Void, Never>?)
+    func runFinished(_ run: FinishedRun?, hasNotice: Bool)
+    func tellOutOfSight(_ run: FinishedRun)
     // MARK: - Export
     func exportSpec(for format: ExportFormat, includeTimestamps: Bool?) -> ExportSpec
 }
@@ -97,6 +99,7 @@ final class BurnController {
                     Task { @MainActor in self?.updateBurn(job.id, to: .running(progress: fraction)) }
                 }
                 self.updateBurn(job.id, to: .finished)
+                self.host?.runFinished(.video(name: outputURL.lastPathComponent, failure: nil), hasNotice: false)
             } catch is CancellationError {
                 try? FileManager.default.removeItem(at: outputURL)
                 if self.burnJob?.id == job.id { self.burnJob = nil }
@@ -106,6 +109,7 @@ final class BurnController {
                     [.elapsed: .duration(startedAt.duration(to: .now)), .error: .error(error)]
                 )
                 self.updateBurn(job.id, to: .failed(message: Self.burnFailureMessage(for: error)))
+                self.host?.tellOutOfSight(.video(name: outputURL.lastPathComponent, failure: FailureText.message(for: error)))
             }
             if !Task.isCancelled { self.burnTask = nil }
         }

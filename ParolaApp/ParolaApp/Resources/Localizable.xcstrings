@@ -12683,6 +12683,35 @@
         }
       }
     },
+    "Queue paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warteschlange pausiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cola en pausa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File d'attente en pause"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coda in pausa"
+          }
+        }
+      }
+    },
     "Queue.Section.Cancelled": {
       "comment": "The Queue page group of files that were stopped; a job's own status keeps the plain \"Canceled\".",
       "extractionState": "manual",
@@ -104226,6 +104255,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Impossibile aggiungere a Promemoria. Non è stato aggiunto nulla, quindi puoi riprovare."
+          }
+        }
+      }
+    },
+    "Couldn't burn subtitles into %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untertitel konnten nicht in %@ eingebrannt werden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se han podido incrustar los subtítulos en %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d'incruster les sous-titres dans %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile imprimere i sottotitoli in %@"
           }
         }
       }
