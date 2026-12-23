@@ -572,13 +572,16 @@ final class AudioRemovalController {
         }
         guard gap >= AudioRetention.day else { return }
         await host?.awaitTrimSettling()
-        let counted = await countedRecordings(at: now)
-        let due = AudioRetention.due(counted, after: days, by: now)
+        var counted = await countedRecordings(at: now)
+        var due = AudioRetention.due(counted, after: days, by: now)
         let foreseen = AudioRetention.due(record.countedFrom, after: days, by: record.lookedAt.addingTimeInterval(AudioRetention.foresight))
         if !due.isEmpty, gap > AudioRetention.longestQuietGap || due.count > foreseen.count + AudioRetention.unforeseenLimit {
             guard await !askAboutOldAudio(days: days, origin: .look) else { return }
+            // None of them could be listed, so none goes: their days start anew.
+            for id in due { counted[id] = nil }
+            due = []
         }
-        guard audioRetentionDays == days, retentionAsk == nil else { return }
+        guard audioRetentionDays == days, retentionAsk == nil, retentionListing == nil else { return }
         do {
             try adoptRetentionRecord(AudioRetentionRecord(agreedDays: days, lookedAt: now, countedFrom: counted))
         } catch {
@@ -592,8 +595,12 @@ final class AudioRemovalController {
     private func askAboutOldAudio(days: Int, origin: AudioRetentionAsk.Origin) async -> Bool {
         await host?.awaitTrimSettling()
         let askedAt = standIns.now()
-        let counted = await countedRecordings(at: askedAt)
-        let recordings = await oldRecordings(AudioRetention.due(counted, after: days, by: askedAt))
+        var counted = await countedRecordings(at: askedAt)
+        let due = AudioRetention.due(counted, after: days, by: askedAt)
+        let recordings = await oldRecordings(due)
+        // Audio the sheet doesn't list never goes on its yes: its days start anew.
+        let listed = Set(recordings.map(\.id))
+        for id in due where !listed.contains(id) { counted[id] = nil }
         guard host != nil, !Task.isCancelled else { return false }
         if origin == .look {
             guard !recordings.isEmpty, settings.audioRetentionDays == days, retentionAsk == nil, retentionListing == nil else { return false }
