@@ -3636,6 +3636,7 @@ final class AppModel {
             actions: retry.map { [ExportNotice.Action(title: String(localized: "Retry"), handler: .retryRun($0))] } ?? []
         )
         keepCovered(covered, take: nil)
+        tellOutOfSight(.runFailed(name: name, reason: detail))
     }
 
     /// The live text lays out up to 2000 characters each time it changes, so it changes a few times a second at most.
@@ -4097,6 +4098,9 @@ final class AppModel {
                 if !failure.isWorthRetrying { failedLink = nil }
                 failedLinkDownload = failure
                 linkTools.noteYtDlp(from: failure)
+            }
+            if let name = failedSourceName ?? link?.address {
+                tellOutOfSight(.runFailed(name: name, reason: Self.errorDetail(from: Self.transcriptionFailureMessage(for: error))))
             }
         }
     }

@@ -9,6 +9,12 @@ enum FinishedRun: Equatable, Sendable {
     case watchedFolders(files: Int, seconds: Double)
     /// A recording whose audio is saved but whose words failed.
     case failed(id: String, title: String)
+    /// A file, a link or an entry being transcribed again that came to nothing, with the reason.
+    case runFailed(name: String, reason: String)
+    /// The queue stopped with files still waiting, for a reason that isn't theirs.
+    case queueHeld(reason: String)
+    /// Subtitles burned into a video, or why they aren't.
+    case video(name: String, failure: String?)
     /// A press of the dictation key that couldn't start a take, with the reason; it opens Settings › Dictation.
     case dictationKeyRefused(message: String)
     /// New files a watched folder holds in the queue without transcribing them; Transcribe lets them run.
@@ -21,6 +27,8 @@ enum FinishedRun: Equatable, Sendable {
         case entry(String)
         case queue
         case library
+        /// Whatever the window shows: the failure or the toast is already on it.
+        case window
         case dictationSettings
         case modelSettings
 
@@ -29,6 +37,7 @@ enum FinishedRun: Equatable, Sendable {
             case .entry(let id): "entry:\(id)"
             case .queue: "queue"
             case .library: "library"
+            case .window: "window"
             case .dictationSettings: "settings.dictation"
             case .modelSettings: "settings.localModels"
             }
@@ -38,6 +47,7 @@ enum FinishedRun: Equatable, Sendable {
             switch rawValue {
             case "queue": self = .queue
             case "library": self = .library
+            case "window": self = .window
             case "settings.dictation": self = .dictationSettings
             case "settings.localModels": self = .modelSettings
             default:
@@ -50,7 +60,8 @@ enum FinishedRun: Equatable, Sendable {
     var target: Target {
         switch self {
         case .entry(let id, _, _, _), .failed(let id, _): .entry(id)
-        case .batch, .filesWaiting: .queue
+        case .batch, .filesWaiting, .queueHeld: .queue
+        case .runFailed, .video: .window
         case .watchedFolders: .library
         case .dictationKeyRefused: .dictationSettings
         case .modelReady: .modelSettings
@@ -60,7 +71,7 @@ enum FinishedRun: Equatable, Sendable {
     /// A batch is the run people walk away from, so it tells whatever its length; the rest must reach the minimum.
     func reachesMinimum(minutes: Int) -> Bool {
         switch self {
-        case .batch, .failed, .dictationKeyRefused, .filesWaiting, .modelReady: true
+        case .batch, .failed, .runFailed, .queueHeld, .video, .dictationKeyRefused, .filesWaiting, .modelReady: true
         case .entry(_, _, let seconds, _), .watchedFolders(_, let seconds): seconds >= Double(minutes) * 60
         }
     }
@@ -175,6 +186,8 @@ final class FinishedNotifier: NSObject {
                 model.openSettings(route: .dictation)
             case .modelSettings?:
                 model.openSettings(route: .localModels)
+            case .window?:
+                break
             case .library?, nil:
                 model.goHome()
             }
@@ -202,6 +215,19 @@ final class FinishedNotifier: NSObject {
             content.body = String(localized: "The audio is saved.", bundle: bundle)
             content.categoryIdentifier = failedCategoryID
             content.sound = .default
+        case .runFailed(let name, let reason):
+            content.title = String(localized: "Couldn't transcribe “\(name)”", bundle: bundle)
+            content.body = reason
+            content.sound = .default
+        case .queueHeld(let reason):
+            content.title = String(localized: "Queue paused", bundle: bundle)
+            content.body = reason
+            content.sound = .default
+        case .video(let name, let failure):
+            content.title = failure == nil
+                ? String(localized: "Subtitles burned into \(name)", bundle: bundle)
+                : String(localized: "Couldn't burn subtitles into \(name)", bundle: bundle)
+            content.body = failure ?? ""
         case .dictationKeyRefused(let message):
             content.title = String(localized: "Dictation didn't start", bundle: bundle)
             content.body = message

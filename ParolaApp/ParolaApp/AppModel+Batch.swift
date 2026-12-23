@@ -183,6 +183,7 @@ extension AppModel {
         batchRunOutcomes[id] = nil
         stopBatchRun()
         postFailureNotice(message)
+        tellOutOfSight(.queueHeld(reason: message))
     }
 
     /// Every way a run ends short of its .finished: the refresh and the phase that event would have settled happen here.

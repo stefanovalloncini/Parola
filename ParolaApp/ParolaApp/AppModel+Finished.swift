@@ -17,6 +17,12 @@ extension AppModel {
         finishedNotifier?.post(run)
     }
 
+    /// Work that stopped while Parola was in the background: the window says it, and so does a notification.
+    func tellOutOfSight(_ run: FinishedRun) {
+        guard settings.notifyWhenFinished, !appIsActive() else { return }
+        finishedNotifier?.post(run)
+    }
+
     /// The seconds of audio an entry's run covered: the entry's own length, else the transcript's.
     func runSeconds(of entry: LibraryEntry, transcript: Transcript) -> Double {
         entry.durationSeconds ?? transcript.durationSeconds ?? 0
