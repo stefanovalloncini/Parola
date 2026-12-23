@@ -35,8 +35,8 @@ struct TranscriptInspector: View {
     private var referenceRows: some View {
         InspectorWell {
             DisclosureGroup(isExpanded: $detailsExpanded) {
+                InspectorHairline()
                 TranscriptDetails(facts: facts)
-                    .inspectorDisclosureContent()
             } label: {
                 SectionCaption("Details", tint: DS.Color.primaryText)
             }

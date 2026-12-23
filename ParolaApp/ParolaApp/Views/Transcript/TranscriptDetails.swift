@@ -64,33 +64,100 @@ struct TranscriptDetails: View {
     var body: some View {
         // Built once per pass: the two menu rows below both read it.
         let variants = model.transcribeAgainModels
-        return VStack(alignment: .leading, spacing: DS.Spacing.small) {
-            InfoRow(icon: "clock", label: "Audio duration", value: durationLabel, numeric: true)
-            InfoRow(icon: "calendar", label: "Created", value: dateLabel(entry?.createdAt))
-            if let entry {
-                InfoMenuRow(
-                    icon: "folder",
-                    label: "Folder",
-                    value: model.folderPathName(of: entry) ?? String(localized: "None"),
-                    help: model.folderPathName(of: entry),
-                    isEnabled: true,
-                    leaf: "Info.Menu.Folder"
-                ) {
-                    EntryFolderMenuItems(model: model, entries: [entry])
-                }
-                if let source = TranscriptTitleBlock.source(entry.sourceLink) {
-                    sourceRow(source, entryID: entry.id)
-                }
+        return InspectorRows {
+            entryRows
+            transcriptionRows(variants: variants)
+            countRows
+            actions
+        }
+        .onChange(of: model.cardMetadataNoteOnScreen) { _, note in
+            if let note { AccessibilityNotification.Announcement(note.text).post() }
+        }
+        .task(id: model.sourceFileURL) { audioTracks = await model.audioTracksOfOpenEntry() }
+    }
+
+    @ViewBuilder
+    private var entryRows: some View {
+        InfoRow(label: "Audio duration", value: durationLabel, numeric: true)
+        InfoRow(label: "Created", value: dateLabel(entry?.createdAt))
+        InfoRow(label: "Updated", value: dateLabel(entry?.updatedAt))
+        if let entry {
+            InfoMenuRow(
+                label: "Folder",
+                value: model.folderPathName(of: entry) ?? String(localized: "None"),
+                help: model.folderPathName(of: entry),
+                isEnabled: true,
+                leaf: "Info.Menu.Folder"
+            ) {
+                EntryFolderMenuItems(model: model, entries: [entry])
             }
-            if let updated = entry?.updatedAt {
-                InfoRow(icon: "calendar.badge.clock", label: "Updated", value: dateLabel(updated))
+            if let source = TranscriptTitleBlock.source(entry.sourceLink) {
+                sourceRow(source, entryID: entry.id)
             }
-            if let aiTitle = entry?.aiTitle {
-                InfoRow(icon: "sparkles", label: "AI title", value: aiTitle, wraps: true)
+        }
+        InfoRow(label: "AI title", value: entry?.aiTitle, wraps: true)
+        InfoRow(label: "AI summary", value: entry?.shortSummary, wraps: true)
+        if let deleted = entry?.audioDeletedAt {
+            InfoRow(label: "Audio", value: String(localized: "Deleted on \(AppFormat.day(deleted))"))
+        }
+        if let entry, let due = model.audioRemoval.audioRemovalDue(of: entry.id, transcript: model.transcript) {
+            VStack(alignment: .leading, spacing: 0) {
+                InfoRow(label: "Audio", value: String(localized: "Will be deleted on \(AppFormat.dateAndTime(due))"), wraps: true)
+                Button("Keep Audio") { model.audioRemoval.setKeepsAudio(true, for: [entry.id]) }
+                    .sheetButton()
+                    .controlSize(.small)
+                    .help("Keeps this transcript's audio, so it can still be played and transcribed again")
+                    .axLeaf("Info.Button.KeepAudio")
+                    .padding(.horizontal, DS.Spacing.regular)
+                    .padding(.bottom, DS.Spacing.small)
             }
-            if let summary = entry?.shortSummary {
-                InfoRow(icon: DS.Symbol.summary, label: "AI summary", value: summary, wraps: true)
-            }
+        }
+    }
+
+    @ViewBuilder
+    private func transcriptionRows(variants: [ModelVariant]) -> some View {
+        languageRow(variants: variants)
+        if let modelName = model.transcript?.modelName {
+            modelRow(current: modelName, variants: variants)
+        }
+        if !audioTracks.isEmpty {
+            audioTrackRow
+        }
+        if speakerCount > 0, let speakerModel = model.transcript?.speakerModelName {
+            InfoRow(label: "Speaker model", value: AppModel.speakerModelLabel(speakerModel))
+        }
+        if let caveat = facts.timingCaveat {
+            InfoRow(label: "Timing", value: Self.timingLabel(caveat))
+        }
+        InfoRow(
+            label: "Transcribed in", value: transcribedIn(brief: true), spokenValue: transcribedIn(brief: false),
+            numeric: true, wraps: true
+        )
+        if let translation = model.transcript?.translation {
+            translationRow(translation)
+        }
+    }
+
+    @ViewBuilder
+    private var countRows: some View {
+        InfoRow(label: "Characters", value: AppFormat.integer(facts.text.charCount), numeric: true)
+        InfoRow(label: "Words", value: AppFormat.integer(facts.text.wordCount), numeric: true)
+        InfoRow(label: "Sentences", value: AppFormat.integer(facts.text.sentenceCount), numeric: true)
+        InfoRow(label: "Reading time", value: readingTimeLabel, numeric: true)
+        if speakerCount > 0 {
+            InfoRow(label: "Speakers", value: AppFormat.integer(speakerCount), numeric: true)
+        }
+        if facts.text.fillerCount > 0 {
+            InfoRow(label: "Filler words", value: AppFormat.integer(facts.text.fillerCount), numeric: true)
+        }
+        if !model.favoriteSegmentIDs.isEmpty {
+            InfoRow(label: "Favorites", value: AppFormat.integer(model.favoriteSegmentIDs.count), numeric: true)
+        }
+    }
+
+    /// What redoes the facts above, with what the last try came to.
+    private var actions: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.small) {
             if model.features.isEnabled(.ai), model.transcript != nil, entry != nil {
                 regenerateButton
                 if let note = model.cardMetadataNoteOnScreen {
@@ -103,54 +170,6 @@ struct TranscriptDetails: View {
                         .axLeaf("Info.Text.CardFailure")
                 }
             }
-
-            Divider()
-                .padding(.vertical, DS.Spacing.tight)
-
-            languageRow(variants: variants)
-            if let modelName = model.transcript?.modelName {
-                modelRow(current: modelName, variants: variants)
-            }
-            if let caveat = facts.timingCaveat {
-                InfoRow(icon: "timer", label: "Timing", value: Self.timingLabel(caveat))
-            }
-            if !audioTracks.isEmpty {
-                audioTrackRow
-            }
-            if let deleted = entry?.audioDeletedAt {
-                InfoRow(icon: "speaker.slash", label: "Audio", value: String(localized: "Deleted on \(AppFormat.day(deleted))"))
-            }
-            if let entry, let due = model.audioRemoval.audioRemovalDue(of: entry.id, transcript: model.transcript) {
-                InfoRow(icon: "hourglass", label: "Audio", value: String(localized: "Will be deleted on \(AppFormat.dateAndTime(due))"), wraps: true)
-                Button("Keep Audio") { model.audioRemoval.setKeepsAudio(true, for: [entry.id]) }
-                    .sheetButton()
-                    .controlSize(.small)
-                    .help("Keeps this transcript's audio, so it can still be played and transcribed again")
-                    .axLeaf("Info.Button.KeepAudio")
-            }
-            if speakerCount > 0, let speakerModel = model.transcript?.speakerModelName {
-                InfoRow(icon: "person.wave.2", label: "Speaker model", value: AppModel.speakerModelLabel(speakerModel))
-            }
-            InfoRow(icon: "character", label: "Characters", value: AppFormat.integer(facts.text.charCount), numeric: true)
-            InfoRow(icon: "text.word.spacing", label: "Words", value: AppFormat.integer(facts.text.wordCount), numeric: true)
-            InfoRow(icon: "text.alignleft", label: "Sentences", value: AppFormat.integer(facts.text.sentenceCount), numeric: true)
-            InfoRow(icon: "book", label: "Reading time", value: readingTimeLabel, numeric: true)
-            InfoRow(
-                icon: "stopwatch", label: "Transcribed in", value: transcribedIn(brief: true), spokenValue: transcribedIn(brief: false),
-                numeric: true, wraps: true
-            )
-            if speakerCount > 0 {
-                InfoRow(icon: DS.Symbol.people, label: "Speakers", value: AppFormat.integer(speakerCount), numeric: true)
-            }
-            if facts.text.fillerCount > 0 {
-                InfoRow(icon: "exclamationmark.bubble", label: "Filler words", value: AppFormat.integer(facts.text.fillerCount), numeric: true)
-            }
-            if !model.favoriteSegmentIDs.isEmpty {
-                InfoRow(icon: "star", label: "Favorites", value: AppFormat.integer(model.favoriteSegmentIDs.count), numeric: true)
-            }
-            if let translation = model.transcript?.translation {
-                translationRow(translation)
-            }
             Button(model.transcribeAgainTitle) { model.askToTranscribeAgain() }
                 .sheetButton()
                 .controlSize(.small)
@@ -158,10 +177,7 @@ struct TranscriptDetails: View {
                 .help(model.retranscribeUnavailableReason ?? String(localized: "Runs the same model and language again, with your current Settings"))
                 .axLeaf("Info.Button.TranscribeAgain")
         }
-        .onChange(of: model.cardMetadataNoteOnScreen) { _, note in
-            if let note { AccessibilityNotification.Announcement(note.text).post() }
-        }
-        .task(id: model.sourceFileURL) { audioTracks = await model.audioTracksOfOpenEntry() }
+        .inspectorRow(vertical: DS.Spacing.small)
     }
 
     static func timingLabel(_ caveat: TranscriptTimingCaveat, bundle: Bundle = .main) -> String {
@@ -202,7 +218,6 @@ struct TranscriptDetails: View {
     /// The site a link transcription came from; the menu opens the page or copies its address.
     private func sourceRow(_ source: (host: String, url: URL), entryID: LibraryEntry.ID) -> some View {
         InfoMenuRow(
-            icon: "link",
             label: "Source",
             value: source.host,
             help: source.url.absoluteString,
@@ -216,7 +231,6 @@ struct TranscriptDetails: View {
 
     private func languageRow(variants: [ModelVariant]) -> some View {
         InfoMenuRow(
-            icon: "globe",
             label: "Language",
             value: languageLabel,
             help: model.retranscribeUnavailableReason,
@@ -229,7 +243,6 @@ struct TranscriptDetails: View {
 
     private func modelRow(current: String, variants: [ModelVariant]) -> some View {
         InfoMenuRow(
-            icon: DS.Symbol.speechModel,
             label: "Model",
             value: AppModel.modelLabel(current),
             help: model.retranscribeUnavailableReason,
@@ -243,7 +256,6 @@ struct TranscriptDetails: View {
     /// Shown only for a file with several audio tracks; picking one transcribes that track again.
     private var audioTrackRow: some View {
         InfoMenuRow(
-            icon: "waveform",
             label: "Audio track",
             value: model.audioTrackValue(among: audioTracks),
             help: model.retranscribeUnavailableReason,
@@ -257,7 +269,6 @@ struct TranscriptDetails: View {
     /// The language it was translated to; the menu translates it again or drops it, as Transcript ▸ Translate To does.
     private func translationRow(_ translation: TranscriptTranslation) -> some View {
         InfoMenuRow(
-            icon: DS.Symbol.translation,
             label: "Translated to",
             value: LanguageDisplay.name(for: translation.targetLanguage) ?? translation.targetLanguage,
             help: nil,
@@ -325,7 +336,6 @@ struct TranscriptInsights: View {
 
 /// An InfoRow whose value is a menu: picking another one runs the entry's audio again.
 struct InfoMenuRow<Content: View>: View {
-    let icon: String
     let label: LocalizedStringKey
     let value: String
     let help: String?
@@ -335,11 +345,6 @@ struct InfoMenuRow<Content: View>: View {
 
     var body: some View {
         HStack(spacing: DS.Spacing.small) {
-            Image(systemName: icon)
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
-                .frame(width: 16)
-                .accessibilityHidden(true)
             Text(label)
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.secondaryText)
@@ -354,11 +359,11 @@ struct InfoMenuRow<Content: View>: View {
                 .help(help ?? "")
                 .axLeaf(leaf)
         }
+        .inspectorRow(vertical: DS.Spacing.tight)
     }
 }
 
 struct InfoRow: View {
-    let icon: String
     let label: LocalizedStringKey
     let value: String?
     /// The value in full words, for the tooltip and VoiceOver, when the row shows it shortened.
@@ -372,10 +377,6 @@ struct InfoRow: View {
         // A fact the document does not carry is left out: an em dash reads as a placeholder nobody designed.
         if let value, !value.isEmpty {
             HStack(spacing: DS.Spacing.small) {
-                Image(systemName: icon)
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .frame(width: 16)
                 Text(label)
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
@@ -388,6 +389,7 @@ struct InfoRow: View {
                     .truncationMode(wraps ? .tail : .middle)
                     .fixedSize(horizontal: false, vertical: wraps)
             }
+            .inspectorRow()
             .modifier(SpokenInFull(label: label, value: spokenValue))
         }
     }
