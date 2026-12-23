@@ -1,77 +1,98 @@
 ---
+import { links } from "../../data/links";
 import { translator } from "../../i18n";
 
 const t = translator(Astro.currentLocale);
 
+const whisperKit = { href: links.whisperKit, label: "WhisperKit" };
+const fluidAudio = { href: links.fluidAudio, label: "FluidAudio" };
 const copy = t({
   en: {
     title: "Speech models",
-    lead: "Parola starts with Apple Speech. You can download the others and switch between them.",
+    model: "model",
+    lead: "Parola is written in Swift. It starts with Apple Speech, and you can download the others.",
     models: [
       {
         name: "Apple Speech",
         text: "Built into macOS and ready as soon as you open Parola.",
         size: "No download",
+        made: undefined,
       },
       {
         name: "Parakeet Ultra",
         text: "The fastest, in 25 European languages.",
         size: "632 MB",
+        made: { engine: fluidAudio, license: "Apache 2.0", model: "CC BY 4.0" },
       },
       {
         name: "Whisper Large v3 Turbo",
         text: "Nearly a hundred languages. It can translate speech into English.",
         size: "1.6 GB",
+        made: { engine: whisperKit, license: "MIT", model: "MIT" },
       },
       {
         name: "Cohere Transcribe 2.0 Nano",
         text: "The fewest mistakes in our tests. 14 languages, for files and finished recordings.",
         size: "585 MB",
+        made: { engine: fluidAudio, license: "Apache 2.0", model: "Apache 2.0" },
       },
     ],
   },
   it: {
     title: "Modelli vocali",
-    lead: "Parola parte con Apple Speech. Puoi scaricare gli altri e passare dall’uno all’altro.",
+    model: "modello",
+    lead: "Parola è scritta in Swift. Parte con Apple Speech, e puoi scaricare gli altri.",
     models: [
       {
         name: "Apple Speech",
         text: "Integrato in macOS e pronto appena apri Parola.",
         size: "Nessun download",
+        made: undefined,
       },
       {
         name: "Parakeet Ultra",
         text: "Il più veloce, in 25 lingue europee.",
         size: "632 MB",
+        made: { engine: fluidAudio, license: "Apache 2.0", model: "CC BY 4.0" },
       },
       {
         name: "Whisper Large v3 Turbo",
         text: "Quasi cento lingue. Può tradurre il parlato in inglese.",
         size: "1,6 GB",
+        made: { engine: whisperKit, license: "MIT", model: "MIT" },
       },
       {
         name: "Cohere Transcribe 2.0 Nano",
         text: "Il minor numero di errori nelle nostre prove. 14 lingue, per file e registrazioni finite.",
         size: "585 MB",
+        made: { engine: fluidAudio, license: "Apache 2.0", model: "Apache 2.0" },
       },
     ],
   },
 });
 ---
 
-<section class="container split section" aria-labelledby="models-title">
+<section class="container models" aria-labelledby="models-title">
   <div>
     <h2 id="models-title" class="t-section">
       {copy.title}
     </h2>
     <p class="lead">{copy.lead}</p>
   </div>
-  <ul class="ruled">
-    {copy.models.map(({ name, text, size }) => (
+  <ul>
+    {copy.models.map(({ name, text, size, made }) => (
       <li>
         <div>
           <h3>{name}</h3>
           <p>{text}</p>
+          {made && (
+            <p class="made">
+              <a class="link" href={made.engine.href}>
+                {made.engine.label}
+              </a>
+              , {made.license} · {copy.model} {made.model}
+            </p>
+          )}
         </div>
         <span class="size">{size}</span>
       </li>
@@ -80,15 +101,27 @@ const copy = t({
 </section>
 
 <style>
+  .models {
+    padding-top: 56px;
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 clamp(40px, 6vw, 80px);
+    margin-top: 22px;
+  }
+
   .lead {
-    margin-top: 14px;
+    margin-top: 10px;
   }
 
   li {
     display: flex;
     justify-content: space-between;
     gap: 4px 24px;
-    padding-block: 18px;
+    padding-block: 15px;
+    border-top: 1px solid var(--hairline);
   }
 
   h3 {
@@ -103,11 +136,22 @@ const copy = t({
     color: var(--ink-body);
   }
 
+  li .made {
+    font-size: 15px;
+    color: var(--muted);
+  }
+
   .size {
     flex: none;
     font-size: 16px;
     font-variant-numeric: tabular-nums;
     color: var(--muted);
+  }
+
+  @media (max-width: 860px) {
+    ul {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   @media (max-width: 560px) {
