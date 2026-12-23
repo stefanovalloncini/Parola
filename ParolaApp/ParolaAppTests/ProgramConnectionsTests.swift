@@ -19,6 +19,8 @@ struct ProgramConnectionsTests {
         }
         let sandbox = try #require(AppBootstrap.test(from: ["Parola", "--test-mode", "--cache-dir=/tmp/parola-sandbox"]))
         #expect(sandbox.programHome?.path == "/tmp/parola-sandbox/Home")
+        #expect(ProgramConnections.make(for: sandbox, server: Self.server) != nil)
+        #expect(ProgramConnections.make(for: sandbox, server: "/Volumes/Parola/Parola.app/Contents/Helpers/parola-mcp") == nil)
     }
 
     @Test("no bridge command and no MCP tool can connect or remove a program")
@@ -53,8 +55,38 @@ struct ProgramConnectionsTests {
         #expect(!programs.wasChanged(.cursor))
 
         await programs.connect(.cursor)?.value
-        #expect(programs.status(of: .cursor) == .known(.connected))
+        #expect(programs.status(of: .cursor) == .known(.connected(hasTimeLimit: false)))
         #expect(programs.wasChanged(.cursor))
         #expect(programs.changing == nil)
+    }
+
+    @Test("an entry that Replace may have lost stays on show when the command lands late, until the next press")
+    func lostEntryStaysOnShow() async throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "parola-programs-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let script = home.appending(path: ".local/bin/claude")
+        try FileManager.default.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\nexec sleep 30\n".utf8).write(to: script)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        let file = home.appending(path: MCPProgram.claudeCode.settingsPath)
+        try Data(#"{"mcpServers": {"parola": {"command": "node"}}}"#.utf8).write(to: file)
+        let connector = ProgramConnector(places: .confined(to: home), server: Self.server, budget: .seconds(1))
+        let programs = ProgramConnections(connector: connector)
+        await programs.refresh(.claudeCode)?.value
+
+        await programs.connect(.claudeCode)?.value
+        let failure = programs.failure(of: .claudeCode)
+        guard case .oldEntryMayBeGone? = failure else {
+            Issue.record("the failure doesn't say that the old entry may be gone")
+            return
+        }
+
+        try Data(#"{"mcpServers": {}}"#.utf8).write(to: file)
+        await programs.refresh(.claudeCode)?.value
+        #expect(programs.status(of: .claudeCode) == .known(.notConnected))
+        #expect(programs.failure(of: .claudeCode) == failure)
+
+        await programs.connect(.claudeCode)?.value
+        #expect(programs.failure(of: .claudeCode) == .timedOut)
     }
 }

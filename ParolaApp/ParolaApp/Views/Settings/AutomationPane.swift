@@ -26,8 +26,11 @@ struct AutomationPane: View {
     static let resolvedBinaryPath: String? = bundledBinaryPath() ?? developmentBinaryPath()
 
     private static func bundledBinaryPath() -> String? {
-        let bundled = Bundle.main.bundleURL.appending(path: "Contents/Helpers/parola-mcp").path
-        return FileManager.default.isExecutableFile(atPath: bundled) ? bundled : nil
+        let running = Bundle.main.bundleURL
+        let helper = "Contents/Helpers/parola-mcp"
+        guard FileManager.default.isExecutableFile(atPath: running.appending(path: helper).path) else { return nil }
+        // macOS can run a downloaded app from a temporary path, which is no use to another program.
+        return (Translocation.originalURL(of: running) ?? running).appending(path: helper).path
     }
 
     private static func developmentBinaryPath() -> String? {
@@ -125,7 +128,7 @@ struct AutomationPane: View {
                         .axLeaf("Automation.Picker.Program")
                     }
                     if let programs {
-                        ProgramConnectionRow(programs: programs, program: program)
+                        ProgramConnectionRow(programs: programs, program: program, bridgeIsOn: model.automationBridgeRunning)
                     }
                     LabeledContent {
                         Button("Copy Snippet") { copy(snippet, as: .snippet) }

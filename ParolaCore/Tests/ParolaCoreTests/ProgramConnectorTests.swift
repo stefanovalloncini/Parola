@@ -107,7 +107,7 @@ struct ProgramConnectorTests {
             .replacingOccurrences(of: web, with: web + ",")
             .replacingOccurrences(of: "// last one", with: "// last one" + entry)
         #expect(home.text() == expected)
-        #expect(try await home.connector.connection(to: .cursor) == .connected)
+        #expect(try await home.connector.connection(to: .cursor) == .connected(hasTimeLimit: false))
 
         for copy in home.copies() { try FileManager.default.removeItem(at: copy) }
         try await home.connector.disconnect(.cursor)
@@ -116,7 +116,7 @@ struct ProgramConnectorTests {
     }
 
     @Test("connect, then remove, gives back the very bytes", arguments: [
-        "{}", "{ }\n", "{\n}\n", #"{"mcpServers": {}}"#, #"{"mcpServers":{"a":{"command":"b"}}}"#,
+        "", "{}", "{ }\n", "{\n}\n", #"{"mcpServers": {}}"#, #"{"mcpServers":{"a":{"command":"b"}}}"#,
         "{\n\t\"mcpServers\": {\n\t}\n}", "{\r\n  \"mcpServers\": {\r\n    \"a\": {} // one\r\n  }\r\n}\r\n",
         "{\n  \"mcpServers\": {\n    // none yet\n  }\n}\n", "{\n  \"mcpServers\": {\n    \"a\": {},\n  },\n}\n",
         "{\n  \"mcpServers\": {\"a\": {}}\n}\n", "{\n  \"other\": true\n}\n",
@@ -125,7 +125,7 @@ struct ProgramConnectorTests {
         let home = try Home()
         try home.write(before)
         try await home.connector.connect(.cursor)
-        #expect(try await home.connector.connection(to: .cursor) == .connected)
+        #expect(try await home.connector.connection(to: .cursor) == .connected(hasTimeLimit: false))
         try await home.connector.disconnect(.cursor)
         #expect(home.text() == before)
     }
@@ -166,7 +166,7 @@ struct ProgramConnectorTests {
     }
 
     @Test("a file that can't be read for certain stays as it is, with no copy made", arguments: [
-        #"{"mcpServers": {"a": {}"#, #"{"mcpServers": []}"#, #"{"mcpServers": {}, "mcpServers": {}}"#, "[]", "", "{,}", "{} {}",
+        #"{"mcpServers": {"a": {}"#, #"{"mcpServers": []}"#, #"{"mcpServers": {}, "mcpServers": {}}"#, "[]", "{,}", "{} {}",
         #"{"mcpServers": {"parola": {}, "parola": {}}}"#, "{\"a\": 1 /* open", "{\"a\": \"open}",
     ])
     func leavesABrokenFile(_ broken: String) async throws {
@@ -209,12 +209,12 @@ struct ProgramConnectorTests {
         #expect(home.text() == before)
 
         try await home.connector.connect(.cursor, replacing: shown)
-        #expect(try await home.connector.connection(to: .cursor) == .connected)
+        #expect(try await home.connector.connection(to: .cursor) == .connected(hasTimeLimit: false))
         #expect(home.copiedTexts() == [before])
         #expect(home.text()?.contains("\"b\": {}") == true)
     }
 
-    @Test("each change is copied first, the last three copies stay, and permissions carry over")
+    @Test("each change is copied first and the last three copies stay; the file keeps its mode, and only its owner can read a copy")
     func keepsCopies() async throws {
         let home = try Home()
         let mine = home.file(.cursor).deletingLastPathComponent().appending(path: "mcp.json.parola-mine")
@@ -222,19 +222,47 @@ struct ProgramConnectorTests {
         var written: [String] = []
         for round in 0..<5 {
             let text = "{\"round\": \(round)}"
-            try home.write(text, permissions: 0o640)
+            try home.write(text, permissions: 0o644)
             try await home.connector.connect(.cursor)
             written.append(text)
             #expect(home.copiedTexts().first == text)
         }
         #expect(home.copiedTexts() == Array(written.suffix(3).reversed()))
-        for file in home.copies() + [home.file(.cursor)] {
-            let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
-            #expect(mode == 0o640)
-        }
+        #expect(try mode(of: home.file(.cursor)) == 0o644)
+        for copy in home.copies() { #expect(try mode(of: copy) == 0o600) }
         #expect(try String(contentsOf: mine, encoding: .utf8) == "mine")
         let names = try FileManager.default.contentsOfDirectory(atPath: home.file(.cursor).deletingLastPathComponent().path)
         #expect(names.count == 5, "a staged file was left behind: \(names)")
+    }
+
+    private func mode(of file: URL) throws -> Int? {
+        try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
+    }
+
+    @Test("a copy with someone else's entry is never among those cleared away")
+    func keepsWhatReplaceTookOut() async throws {
+        let home = try Home()
+        let foreign = #"{"mcpServers": {"parola": {"command": "node", "env": {"KEY": "1"}}}}"#
+        try home.write(foreign)
+        try await home.connector.connect(.cursor, replacing: MCPServerEntry(command: "node", hasExtras: true))
+        for round in 0..<5 {
+            try home.write("{\"round\": \(round)}")
+            try await home.connector.connect(.cursor)
+        }
+        #expect(home.copiedTexts().last == foreign)
+        #expect(home.copiedTexts().count == 4)
+    }
+
+    @Test("a staged file left by a change that was cut off goes at the next one, and nothing with another name does")
+    func clearsWhatItLeftBehind() async throws {
+        let home = try Home()
+        let folder = home.file(.cursor).deletingLastPathComponent()
+        let left = folder.appending(path: ".mcp.json.parola-\(UUID().uuidString)")
+        let theirs = folder.appending(path: ".mcp.json.parola-notes")
+        for file in [left, theirs] { try Data("x".utf8).write(to: file) }
+        try await home.connector.connect(.cursor)
+        #expect(!FileManager.default.fileExists(atPath: left.path))
+        #expect(FileManager.default.fileExists(atPath: theirs.path))
     }
 
     @Test("a file that changed after it was read is not written over")
@@ -271,7 +299,7 @@ struct ProgramConnectorTests {
         #expect(try await home.connector.connection(to: .claudeCode) == .notConnected)
 
         try await home.connector.connect(.claudeCode)
-        #expect(try await home.connector.connection(to: .claudeCode) == .connected)
+        #expect(try await home.connector.connection(to: .claudeCode) == .connected(hasTimeLimit: false))
         #expect(home.copiedTexts(.claudeCode) == [before])
         try await home.connector.disconnect(.claudeCode)
         #expect(home.calls() == [
@@ -289,9 +317,27 @@ struct ProgramConnectorTests {
         #expect(await home.disconnectFailure(.claudeCode) == .changed)
         #expect(home.calls().isEmpty)
         try await home.connector.connect(.claudeCode, replacing: MCPServerEntry(command: "node"))
-        #expect(try await home.connector.connection(to: .claudeCode) == .connected)
+        #expect(try await home.connector.connection(to: .claudeCode) == .connected(hasTimeLimit: false))
         let verbs = home.calls().map { String($0.prefix(10)) }
         #expect(verbs == ["mcp remove", "mcp add --"])
+    }
+
+    @Test("once Replace has begun to take an entry out, whatever goes wrong says it may be gone and where the copy is", arguments: [
+        #"[ "$2" = add ] || printf '{"mcpServers":{}}' > "$HOME/.claude.json""#,
+        #"printf 'not json' > "$HOME/.claude.json""#,
+        "exec sleep 30",
+    ])
+    func replaceGoesWrong(_ body: String) async throws {
+        let home = try Home(budget: body.hasPrefix("exec sleep") ? .seconds(1) : .seconds(20))
+        try home.install("claude", body)
+        let before = #"{"mcpServers":{"parola":{"command":"node","args":["--allow","/a"]}}}"#
+        try home.write(before, for: .claudeCode)
+        let shown = MCPServerEntry(command: "node", arguments: ["--allow", "/a"])
+        guard case .oldEntryMayBeGone(let copy)? = await home.connectFailure(.claudeCode, replacing: shown) else {
+            Issue.record("the failure doesn't say that the old entry may be gone")
+            return
+        }
+        #expect(try String(contentsOf: copy, encoding: .utf8) == before)
     }
 
     @Test("a command that says it worked and changed nothing is a failure, and so is one that never answers")
@@ -306,7 +352,8 @@ struct ProgramConnectorTests {
 
     private static let codex = #"""
     case "$2" in
-    get) if [ -f "$HOME/entry" ]; then cat "$HOME/entry"; else echo "Error: No MCP server named 'parola' found." >&2; exit 1; fi ;;
+    get) if [ -f "$HOME/broken" ]; then echo "Error: no home" >&2; exit 1; fi
+        if [ -f "$HOME/entry" ]; then cat "$HOME/entry"; else echo "Error: No MCP server named 'parola' found." >&2; exit 1; fi ;;
     add) printf '{"name":"parola","enabled":true,"transport":{"type":"stdio","command":"%s","args":[],"env":null,"env_vars":[],"cwd":null}}' "$5" > "$HOME/entry" ;;
     remove) rm "$HOME/entry" ;;
     esac
@@ -319,12 +366,38 @@ struct ProgramConnectorTests {
         try home.write("# mine\nmodel = \"x\"\n", for: .codex)
         #expect(try await home.connector.connection(to: .codex) == .notConnected)
         try await home.connector.connect(.codex)
-        #expect(try await home.connector.connection(to: .codex) == .connected)
+        #expect(try await home.connector.connection(to: .codex) == .connected(hasTimeLimit: false))
         #expect(home.copiedTexts(.codex) == ["# mine\nmodel = \"x\"\n"])
         try await home.connector.disconnect(.codex)
         #expect(try await home.connector.connection(to: .codex) == .notConnected)
         let changes = home.calls().filter { !$0.hasPrefix("mcp get") }
         #expect(changes == ["mcp add parola -- \(Self.server)", "mcp remove parola"])
+    }
+
+    private static let limited = ProgramConnection.other(MCPServerEntry(command: server, hasExtras: true))
+    private static let codexEntries: [(String, ProgramConnection)] = [
+        (#""enabled":true,"enabled_tools":null,"disabled_tools":null,"startup_timeout_sec":null,"tool_timeout_sec":null"#, .connected(hasTimeLimit: false)),
+        (#""enabled":true,"enabled_tools":null,"tool_timeout_sec":3600.0"#, .connected(hasTimeLimit: true)),
+        (#""enabled":false"#, limited),
+        (#""enabled":true,"enabled_tools":[]"#, limited),
+        (#""enabled":true,"disabled_tools":["parola_transcribe"]"#, limited),
+        (#""enabled":true,"startup_timeout_sec":5.0"#, limited),
+    ]
+
+    @Test("a Codex entry that is switched off or limited isn't taken for Parola's own; a time limit is, and is told apart", arguments: codexEntries)
+    func codexSwitchAndLimits(_ beside: String, _ expected: ProgramConnection) async throws {
+        let home = try Home()
+        try home.install("codex", Self.codex)
+        let entry = #"{"name":"parola",\#(beside),"transport":{"type":"stdio","command":"\#(Self.server)","args":[],"env":null}}"#
+        try Data(entry.utf8).write(to: home.url.appending(path: "entry"))
+        #expect(try await home.connector.connection(to: .codex) == expected)
+    }
+
+    @Test("a change that can't be read back isn't said to have left the file alone")
+    func codexChangeNotReadBack() async throws {
+        let home = try Home()
+        try home.install("codex", Self.codex.replacingOccurrences(of: "add) ", with: "add) touch \"$HOME/broken\"; "))
+        #expect(await home.connectFailure(.codex) == .refused)
     }
 
     @Test("Codex, whose add writes over an entry, is never asked to add while a foreign one or a broken file is there")
@@ -337,7 +410,7 @@ struct ProgramConnectorTests {
         #expect(try await home.connector.connection(to: .codex) == .other(shown))
         #expect(await home.connectFailure(.codex) == .changed)
         try home.install("codex", "echo 'Error: config.toml:3: expected a value' >&2; exit 1")
-        #expect(await home.connectFailure(.codex) == .unreadable)
+        #expect(await home.connectFailure(.codex) == .unanswered)
         #expect(home.calls().allSatisfy { $0.hasPrefix("mcp get") })
     }
 }

@@ -9,7 +9,8 @@ public struct ProgramPlaces: Sendable {
 
     /// A whole Mac: `home`, and the folders all its accounts share.
     public static func mac(home: URL) -> ProgramPlaces {
-        let onPath = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
+        // A relative entry would mean a different folder, and a different program, wherever Parola was started from.
+        let onPath = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
         return ProgramPlaces(
             home: home,
             sharedCommandFolders: ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"] + onPath,

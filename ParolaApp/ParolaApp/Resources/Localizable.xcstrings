@@ -33148,35 +33148,6 @@
         }
       }
     },
-    "%@, with more settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, mit weiteren Einstellungen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, con más ajustes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, avec d'autres réglages"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, con altre impostazioni"
-          }
-        }
-      }
-    },
     "%@ already has a different parola entry: %@. Replace swaps it for Parola's own and keeps a copy of the file.": {
       "extractionState": "manual",
       "localizations": {
@@ -33202,35 +33173,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ contiene già un'altra voce parola: %2$@. Sostituisci mette al suo posto quella di Parola e conserva una copia del file."
-          }
-        }
-      }
-    },
-    "Parola can't read %@, so it left the file alone. Correct the file, or paste the block below by hand.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parola kann %@ nicht lesen und hat die Datei nicht angerührt. Berichtige sie oder füge den Block unten von Hand ein."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parola no puede leer %@, así que no ha tocado el archivo. Corrígelo o pega a mano el bloque de abajo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parola ne peut pas lire %@ et n'a pas touché au fichier. Corrigez-le ou collez le bloc ci-dessous à la main."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parola non riesce a leggere %@, quindi non ha toccato il file. Correggilo oppure incolla a mano il blocco qui sotto."
           }
         }
       }
@@ -33351,31 +33293,292 @@
         }
       }
     },
-    "%@ didn't make the change. Try again, or paste the block below by hand.": {
+    "%@, with settings of its own": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ hat die Änderung nicht übernommen. Versuche es erneut oder füge den Block unten von Hand ein."
+            "value": "%@, mit eigenen Einstellungen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ no ha hecho el cambio. Vuelve a intentarlo o pega a mano el bloque de abajo."
+            "value": "%@, con ajustes propios"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ n'a pas fait la modification. Réessayez ou collez le bloc ci-dessous à la main."
+            "value": "%@, avec ses propres réglages"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ non ha fatto la modifica. Riprova oppure incolla a mano il blocco qui sotto."
+            "value": "%@, con impostazioni proprie"
+          }
+        }
+      }
+    },
+    "Parola can't read %@. Correct the file, or paste the block below by hand.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola kann %@ nicht lesen. Berichtige die Datei oder füge den Block unten von Hand ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no puede leer %@. Corrige el archivo o pega a mano el bloque de abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ne peut pas lire %@. Corrigez le fichier ou collez le bloc ci-dessous à la main."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non riesce a leggere %@. Correggi il file oppure incolla a mano il blocco qui sotto."
+          }
+        }
+      }
+    },
+    "Parola couldn't confirm the change in %@. Try again, or paste the block below by hand.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte die Änderung in %@ nicht bestätigen. Versuche es erneut oder füge den Block unten von Hand ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido confirmar el cambio en %@. Vuelve a intentarlo o pega a mano el bloque de abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu confirmer la modification dans %@. Réessayez ou collez le bloc ci-dessous à la main."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a confermare la modifica in %@. Riprova oppure incolla a mano il blocco qui sotto."
+          }
+        }
+      }
+    },
+    "%@ couldn't read its settings. Open it to see why, or paste the block below by hand.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ konnte seine Einstellungen nicht lesen. Öffne es, um den Grund zu sehen, oder füge den Block unten von Hand ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no ha podido leer sus ajustes. Ábrelo para ver el motivo o pega a mano el bloque de abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'a pas pu lire ses réglages. Ouvrez-le pour en voir la raison ou collez le bloc ci-dessous à la main."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è riuscito a leggere le sue impostazioni. Aprilo per vedere il motivo oppure incolla a mano il blocco qui sotto."
+          }
+        }
+      }
+    },
+    "The old parola entry in %@ may be gone. The file as it was is in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der alte Eintrag parola in %1$@ ist vielleicht weg. Die Datei, wie sie war, liegt in %2$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que la entrada parola anterior de %1$@ ya no esté. El archivo tal como era está en %2$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'ancienne entrée parola de %1$@ a peut-être disparu. Le fichier tel qu'il était se trouve dans %2$@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vecchia voce parola di %1$@ potrebbe non esserci più. Il file com'era si trova in %2$@."
+          }
+        }
+      }
+    },
+    "Reveal the copy of the settings file in Finder": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopie der Einstellungsdatei im Finder zeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar en Finder la copia del archivo de ajustes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher la copie du fichier de réglages dans le Finder"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra nel Finder la copia del file di impostazioni"
+          }
+        }
+      }
+    },
+    "Replace also removes its limit to chosen folders.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersetzen hebt auch seine Beschränkung auf ausgewählte Ordner auf."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reemplazar también quita su límite a las carpetas elegidas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacer supprime aussi sa limite aux dossiers choisis."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisci toglie anche il suo limite alle cartelle scelte."
+          }
+        }
+      }
+    },
+    "While the bridge is on, it can also change and delete entries and change settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solange die Bridge an ist, kann es auch Einträge ändern und löschen und Einstellungen ändern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mientras el bridge esté activado, también puede cambiar y eliminar entradas y cambiar ajustes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tant que le bridge est activé, il peut aussi modifier et supprimer des entrées et changer des réglages."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finché il bridge è attivo, può anche modificare ed eliminare voci e cambiare impostazioni."
+          }
+        }
+      }
+    },
+    "Remove also takes out the time limit you set.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernen löscht auch das Zeitlimit, das du gesetzt hast."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar elimina también el límite de tiempo que has puesto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer supprime aussi la limite de temps que vous avez fixée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi toglie anche il limite di tempo che hai impostato."
+          }
+        }
+      }
+    },
+    "Codex stops a tool after 60 seconds. For long recordings, set a higher tool_timeout_sec under [mcp_servers.parola] in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex bricht ein Werkzeug nach 60 Sekunden ab. Für lange Aufnahmen unter [mcp_servers.parola] in %@ ein höheres tool_timeout_sec setzen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex detiene una herramienta a los 60 segundos. Para grabaciones largas, pon un tool_timeout_sec más alto en [mcp_servers.parola], en %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex arrête un outil au bout de 60 secondes. Pour les longs enregistrements, fixez un tool_timeout_sec plus élevé sous [mcp_servers.parola] dans %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex ferma uno strumento dopo 60 secondi. Per le registrazioni lunghe, imposta un tool_timeout_sec più alto sotto [mcp_servers.parola] in %@."
           }
         }
       }

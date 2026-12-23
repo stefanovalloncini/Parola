@@ -6,11 +6,17 @@ import SwiftUI
 struct ProgramConnectionRow: View {
     let programs: ProgramConnections
     let program: MCPProgram
+    let bridgeIsOn: Bool
 
     var body: some View {
         SettingRow(titleVerbatim: title, descriptionVerbatim: note) {
             HStack(spacing: 8) {
                 if programs.changing == program { DSSpinner() }
+                if case .oldEntryMayBeGone(let copy)? = programs.failure(of: program) {
+                    Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([copy]) }
+                        .help("Reveal the copy of the settings file in Finder")
+                        .axLeaf("Automation.Button.ShowProgramCopy")
+                }
                 button
                     .disabled(programs.changing != nil)
             }
@@ -59,27 +65,46 @@ struct ProgramConnectionRow: View {
     }
 
     private var note: String? {
-        if let failure = programs.failure(of: program) { return text(for: failure) }
-        switch programs.status(of: program) {
+        let status = programs.status(of: program)
+        let main = programs.failure(of: program).map(explanation(of:)) ?? text(for: status)
+        // It has to be read before Replace is pressed, so it stands beside a failure too.
+        guard case .known(.other(let entry)) = status, entry.isLimitedToFolders, let main else { return main }
+        return main + " " + String(localized: "Replace also removes its limit to chosen folders.")
+    }
+
+    private func text(for status: ProgramConnections.Status) -> String? {
+        switch status {
         case .checking:
             return nil
         case .failed(let failure):
-            return text(for: failure)
+            return explanation(of: failure)
         case .known(.notFound):
             return String(localized: "Parola didn't find \(program.name). You can still paste the block below by hand.")
         case .known(.notConnected):
             let offer = String(localized: "Connect adds Parola to \(file) and keeps a copy of the file. \(program.name) can then transcribe files and read your transcripts.")
-            return offer + startAgain
-        case .known(.connected):
-            return String(localized: "\(program.name) can transcribe files and read your transcripts.") + startAgain
+            return offer + bridgeNote + startAgain
+        case .known(.connected(let hasTimeLimit)):
+            let use = String(localized: "\(program.name) can transcribe files and read your transcripts.")
+            return use + bridgeNote + startAgain + timeLimit(isSet: hasTimeLimit)
         case .known(.other(let entry)):
-            let started = entry.hasExtras ? String(localized: "\(shortened(entry)), with more settings") : shortened(entry)
+            let started = entry.hasExtras ? String(localized: "\(shortened(entry)), with settings of its own") : shortened(entry)
             return String(localized: "\(file) already has a different parola entry: \(started). Replace swaps it for Parola's own and keeps a copy of the file.")
         }
     }
 
+    private var bridgeNote: String {
+        bridgeIsOn ? " " + String(localized: "While the bridge is on, it can also change and delete entries and change settings.") : ""
+    }
+
     private var startAgain: String {
         programs.wasChanged(program) ? " " + String(localized: "Start \(program.name) again if it's open.") : ""
+    }
+
+    private func timeLimit(isSet: Bool) -> String {
+        guard program == .codex else { return "" }
+        return "\n" + (isSet
+            ? String(localized: "Remove also takes out the time limit you set.")
+            : String(localized: "Codex stops a tool after 60 seconds. For long recordings, set a higher tool_timeout_sec under [mcp_servers.parola] in \(file)."))
     }
 
     private var file: String { "~/" + program.settingsPath }
@@ -88,10 +113,10 @@ struct ProgramConnectionRow: View {
         entry.summary.count > 120 ? String(entry.summary.prefix(119)) + "…" : entry.summary
     }
 
-    private func text(for failure: ProgramConnectionFailure) -> String {
+    private func explanation(of failure: ProgramConnectionFailure) -> String {
         switch failure {
         case .unreadable:
-            String(localized: "Parola can't read \(file), so it left the file alone. Correct the file, or paste the block below by hand.")
+            String(localized: "Parola can't read \(file). Correct the file, or paste the block below by hand.")
         case .link:
             String(localized: "\(file) is a link to another file, so Parola left it alone. Paste the block below by hand.")
         case .changed:
@@ -100,8 +125,12 @@ struct ProgramConnectionRow: View {
             String(localized: "Parola couldn't write \(file). Check that the file isn't locked and the disk isn't full, then try again.")
         case .timedOut:
             String(localized: "\(program.name) didn't answer within 10 seconds. Quit it, then try again.")
+        case .unanswered:
+            String(localized: "\(program.name) couldn't read its settings. Open it to see why, or paste the block below by hand.")
         case .refused:
-            String(localized: "\(program.name) didn't make the change. Try again, or paste the block below by hand.")
+            String(localized: "Parola couldn't confirm the change in \(program.name). Try again, or paste the block below by hand.")
+        case .oldEntryMayBeGone(let copy):
+            String(localized: "The old parola entry in \(file) may be gone. The file as it was is in \(CommandLineWrapper.displayPath(copy)).")
         }
     }
 }
