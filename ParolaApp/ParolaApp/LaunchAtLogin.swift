@@ -1,4 +1,5 @@
 import Foundation
+import ParolaCore
 import ServiceManagement
 
 /// Open at login. Only a launch that owns the `.launchAtLogin` side effect reaches SMAppService; a sandbox or a test host keeps the switch in memory, so it never registers its own copy of the app.
@@ -39,7 +40,8 @@ final class LaunchAtLogin {
             try write(enabled)
             return (enabled, nil)
         } catch {
-            return (status(), error.localizedDescription)
+            ParolaLog.error(.settings, "open at login was not changed", [.error: .error(error)])
+            return (status(), String(localized: "macOS didn't let Parola change this. Change it in System Settings → General → Login Items & Extensions."))
         }
     }
 }

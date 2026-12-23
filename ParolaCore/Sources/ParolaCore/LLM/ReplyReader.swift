@@ -31,7 +31,7 @@ struct ReplyPiece: Equatable, Sendable {
 
     /// The error a server put in `payload`, in its own words when they can be read.
     static func streamError(in payload: Data) -> ReplyPiece {
-        .streamError(ServerErrorBody.message(in: String(decoding: payload, as: UTF8.self)) ?? "stream error")
+        .streamError(ServerErrorBody.message(in: String(decoding: payload, as: UTF8.self)) ?? FixedFailureText.streamError)
     }
 }
 

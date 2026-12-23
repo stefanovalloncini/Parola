@@ -1,4 +1,5 @@
 import Foundation
+import ParolaCore
 
 struct SettingsTransferFailure: Identifiable {
     enum Operation {
@@ -25,7 +26,9 @@ enum SettingsExportService {
             try data.write(to: url, options: .atomic)
             return nil
         } catch {
-            return SettingsTransferFailure(operation: .export, message: error.localizedDescription)
+            ParolaLog.error(.settings, "settings were not exported", [.error: .error(error)])
+            return SettingsTransferFailure(operation: .export, message: FailureText.known(error)
+                ?? String(localized: "Parola couldn't save the file. Choose another folder and try again."))
         }
     }
 
@@ -38,13 +41,15 @@ enum SettingsExportService {
         ).first else { return nil }
         do {
             let data = try Data(contentsOf: url)
-            guard let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                throw NSError(domain: "ParolaSettings", code: -1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Not a valid settings file.")])
+            guard let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                return SettingsTransferFailure(operation: .restore, message: String(localized: "That isn't a Parola settings file. Choose one saved with Export…"))
             }
             apply(payload, defaults: defaults)
             return nil
         } catch {
-            return SettingsTransferFailure(operation: .restore, message: error.localizedDescription)
+            ParolaLog.error(.settings, "a settings file could not be read", [.error: .error(error)])
+            return SettingsTransferFailure(operation: .restore, message: FailureText.known(error)
+                ?? String(localized: "Parola couldn't read the file. Copy it to this Mac and try again."))
         }
     }
 

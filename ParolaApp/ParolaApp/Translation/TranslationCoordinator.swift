@@ -396,9 +396,15 @@ final class TranslationCoordinator {
     }
 
     static func message(for error: any Error) -> String {
-        if case TranslationError.unsupportedLanguagePairing = error {
+        switch error {
+        case TranslationError.unsupportedLanguagePairing, TranslationError.unsupportedTargetLanguage:
             return String(localized: "This Mac can't translate into that language.")
+        case TranslationError.unsupportedSourceLanguage:
+            return String(localized: "This Mac can't translate from that language.")
+        default:
+            if let known = FailureText.known(error) { return known }
+            ParolaLog.error(.library, "a translation failed", [.error: .error(error)])
+            return String(localized: "The translation didn't finish. Try again. If it keeps failing, check the languages in System Settings → General → Language & Region → Translation Languages.")
         }
-        return FailureText.message(for: error)
     }
 }
