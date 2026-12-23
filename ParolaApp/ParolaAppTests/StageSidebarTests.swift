@@ -1,9 +1,15 @@
+import AppKit
 import Foundation
 import SwiftUI
 import Testing
 @testable import Parola
 import ParolaCore
 import ParolaTestSupport
+
+@MainActor
+private final class KeyboardAtFold {
+    var wasInSidebar: Bool?
+}
 
 @MainActor
 @Suite("Stage sidebar")
@@ -165,6 +171,27 @@ struct StageSidebarTests {
         model.detailColumnResizes = false
         #expect(model.route == .statistics)
         model.endTestTake()
+    }
+
+    @Test("a take takes the keyboard off the sidebar before folding it")
+    func keyboardLeavesBeforeTheFold() async throws {
+        let model = makeRecordingModel("stage-keyboard")
+        model.libraryLoaded = true
+        let hosted = HostedWindow(ContentView().environment(model), toolbar: true, fullSizeContent: true)
+        defer { hosted.close() }
+        func lists(in view: NSView) -> [NSView] { (view is NSTableView ? [view] : []) + view.subviews.flatMap(lists) }
+        let list = try #require(lists(in: hosted.host).first(where: SidebarKeyboard.isInSidebar))
+        #expect(hosted.window.makeFirstResponder(list))
+
+        let seen = KeyboardAtFold()
+        withObservationTracking { _ = model.mainSidebar.visibility } onChange: {
+            MainActor.assumeIsolated { seen.wasInSidebar = hosted.window.firstResponder === list }
+        }
+        model.installTestTake(source: .microphone)
+        defer { model.endTestTake() }
+        let folded = await waitUntil { model.mainSidebar.visibility == .detailOnly }
+        #expect(folded)
+        #expect(seen.wasInSidebar == false)
     }
 
     @Test("the sidebar folds once the Stage is on screen, not on a timer from the take's start, and returns when the take ends")

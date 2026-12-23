@@ -103,9 +103,25 @@ struct StageSidebarFold: ViewModifier {
             let animation = reduceMotion ? nil : DS.Motion.sidebarCollapse
             Task { @MainActor in
                 guard SidebarCollapsePolicy.holds(in: model) else { return }
+                SidebarKeyboard.letGo(in: model.mainWindow)
                 model.mainSidebar.hold(true, animation: animation)
             }
         }
+    }
+}
+
+/// Takes the keyboard off the sidebar before it hides. AppKit looks for another view to give it to as a sidebar hides, and on macOS 27.0 SwiftUI never ends that search when a take lands meanwhile.
+@MainActor
+enum SidebarKeyboard {
+    static func letGo(in window: NSWindow?) {
+        guard let window, let view = window.firstResponder as? NSView, isInSidebar(view) else { return }
+        window.makeFirstResponder(nil)
+    }
+
+    /// The outermost split view is the window's own, its first column the sidebar; an inspector's sits inside the other.
+    static func isInSidebar(_ view: NSView) -> Bool {
+        let splits = sequence(first: view, next: \.superview).compactMap { $0 as? NSSplitView }
+        return splits.last?.arrangedSubviews.first.map(view.isDescendant(of:)) == true
     }
 }
 
