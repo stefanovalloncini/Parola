@@ -9792,35 +9792,6 @@
         }
       }
     },
-    "%@ (default)": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (Standard)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (predeterminado)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (par défaut)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (predefinito)"
-          }
-        }
-      }
-    },
     "Delete Segments": {
       "extractionState": "manual",
       "localizations": {
@@ -10881,35 +10852,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ non è configurato correttamente. %@"
-          }
-        }
-      }
-    },
-    "%@ just launched": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ wurde gerade gestartet"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ se acaba de abrir"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ vient de démarrer"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ è stato appena avviato"
           }
         }
       }
@@ -15963,35 +15905,6 @@
         }
       }
     },
-    "Record it? It lands in your library as a Meeting.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aufnehmen? Die Aufnahme landet als Meeting in der Mediathek."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Grabarla? Irá a tu biblioteca como reunión."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'enregistrer ? Il arrivera dans votre bibliothèque, dans Réunions."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registrarla? Finirà in libreria, tra le Riunioni."
-          }
-        }
-      }
-    },
     "Record it with Parola?": {
       "extractionState": "manual",
       "localizations": {
@@ -16313,35 +16226,6 @@
         }
       }
     },
-    "00:03": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "00:03"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "00:03"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "00:03"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "00:03"
-          }
-        }
-      }
-    },
     "1 already in your library": {
       "extractionState": "manual",
       "localizations": {
@@ -16483,35 +16367,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 ora rimasta"
-          }
-        }
-      }
-    },
-    "1 item": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 Objekt"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 elemento"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 élément"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 elemento"
           }
         }
       }
@@ -19376,35 +19231,6 @@
         }
       }
     },
-    "Add note": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notiz hinzufügen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir nota"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter une note"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aggiungi nota"
-          }
-        }
-      }
-    },
     "Add to Queue": {
       "extractionState": "manual",
       "localizations": {
@@ -20280,35 +20106,6 @@
         }
       }
     },
-    "An appcast URL hasn't been configured yet, so checks won't run.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Es ist noch keine Appcast-URL eingerichtet, daher findet keine Suche statt."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no hay ninguna URL de appcast configurada, así que no se buscarán actualizaciones."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucune URL d'appcast n'est encore configurée ; les vérifications ne s'exécuteront donc pas."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun URL di appcast configurato, quindi i controlli non partiranno."
-          }
-        }
-      }
-    },
     "Any Time": {
       "extractionState": "manual",
       "localizations": {
@@ -21064,35 +20861,6 @@
         }
       }
     },
-    "Asks Whisper for word-level timestamps. More accurate karaoke, but slower.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fordert von Whisper Zeitstempel pro Wort an. Genaueres Karaoke, aber langsamer."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pide a Whisper marcas de tiempo por palabra. Karaoke más preciso, pero más lento."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demande à Whisper l'horodatage de chaque mot. Karaoké plus précis, mais plus lent."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chiede a Whisper i timestamp parola per parola. Karaoke più preciso ma più lento."
-          }
-        }
-      }
-    },
     "Assign": {
       "extractionState": "manual",
       "localizations": {
@@ -21668,35 +21436,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Auto"
-          }
-        }
-      }
-    },
-    "Auto picks the language from the audio. Override when the audio is in a known language.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„Auto“ erkennt die Sprache am Audio. Bei bekannter Sprache diese direkt festlegen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto detecta el idioma a partir del audio. Cámbialo cuando sepas el idioma del audio."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto détecte la langue à partir de l'audio. Imposez-la quand la langue de l'audio est connue."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto rileva la lingua dall'audio. Forza la scelta quando conosci la lingua."
           }
         }
       }
@@ -22804,35 +22543,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trascrizione in batch"
-          }
-        }
-      }
-    },
-    "Batch — %@ files": {
-      "extractionState": "stale",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stapel – %@ Dateien"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lote — %@ archivos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lot — %@ fichiers"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Batch — %@ file"
           }
         }
       }
@@ -26560,35 +26270,6 @@
         }
       }
     },
-    "Change…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ändern …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambiar…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modifier…"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambia…"
-          }
-        }
-      }
-    },
     "Chapter Options": {
       "extractionState": "manual",
       "localizations": {
@@ -28308,35 +27989,6 @@
         }
       }
     },
-    "Cloud LLM": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cloud-LLM"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LLM en la nube"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LLM en ligne"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LLM cloud"
-          }
-        }
-      }
-    },
     "Cloud LLMs are disabled by your organization.": {
       "extractionState": "manual",
       "localizations": {
@@ -29321,35 +28973,6 @@
         }
       }
     },
-    "Copy segment with timestamp": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segment mit Zeitstempel kopieren"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiar segmento con marca de tiempo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copier le segment avec l'horodatage"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copia il segmento con il timestamp"
-          }
-        }
-      }
-    },
     "Copy to Clipboard": {
       "extractionState": "manual",
       "localizations": {
@@ -29404,35 +29027,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copia con timestamp"
-          }
-        }
-      }
-    },
-    "Corrections": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Korrekturen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Correcciones"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corrections"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Correzioni"
           }
         }
       }
@@ -32018,37 +31612,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Eliminati per primi"
-          }
-        }
-      }
-    },
-    "Deleted transcripts appear here for %@ days.": {
-      "comment": "A description of the contents of the \"Recently Deleted\" section of the trash.",
-      "extractionState": "stale",
-      "isCommentAutoGenerated": true,
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gelöschte Transkripte erscheinen hier %@ Tage lang."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las transcripciones eliminadas aparecen aquí durante %@ días."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les transcriptions supprimées restent ici %@ jours."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le trascrizioni cancellate restano qui per %@ giorni."
           }
         }
       }
@@ -36604,64 +36167,6 @@
         }
       }
     },
-    "Filter by sender": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nach Absender filtern"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtrar por remitente"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtrer par expéditeur"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtra per mittente"
-          }
-        }
-      }
-    },
-    "Filter chat (⌘F)": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chat filtern (⌘F)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtrar chat (⌘F)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtrer la discussion (⌘F)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtra chat (⌘F)"
-          }
-        }
-      }
-    },
     "Filter messages": {
       "extractionState": "manual",
       "localizations": {
@@ -36687,41 +36192,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filtra messaggi"
-          }
-        }
-      }
-    },
-    "Filters": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filters"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtros"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtres"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtri"
           }
         }
       }
@@ -37134,35 +36604,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trova…"
-          }
-        }
-      }
-    },
-    "Fine-tune the cleanup tone.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ton der Bereinigung feinjustieren."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajusta el tono de la limpieza."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustez le ton du nettoyage."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calibra il tono della pulizia."
           }
         }
       }
@@ -40165,35 +39606,6 @@
         }
       }
     },
-    "In Progress": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In Bearbeitung"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En curso"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En cours"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In corso"
-          }
-        }
-      }
-    },
     "In progress": {
       "extractionState": "manual",
       "localizations": {
@@ -41310,37 +40722,6 @@
         }
       }
     },
-    "Items are removed for good after %@ days.": {
-      "comment": "A footer in the Recently Deleted view that explains that items are removed for good after a certain number of days.",
-      "extractionState": "stale",
-      "isCommentAutoGenerated": true,
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einträge werden nach %@ Tagen endgültig entfernt."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los elementos se borran para siempre tras %@ días."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les éléments sont supprimés définitivement après %@ jours."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gli elementi sono cancellati definitivamente dopo %@ giorni."
-          }
-        }
-      }
-    },
     "Its %lld transcripts stay in your Library.": {
       "extractionState": "manual",
       "localizations": {
@@ -41428,35 +40809,6 @@
         }
       }
     },
-    "JSON (.json)": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JSON (.json)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JSON (.json)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JSON (.json)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JSON (.json)"
-          }
-        }
-      }
-    },
     "JSON Lines": {
       "extractionState": "manual",
       "localizations": {
@@ -41482,35 +40834,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "JSON Lines"
-          }
-        }
-      }
-    },
-    "JSON Lines (.jsonl)": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JSON Lines (.jsonl)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JSON Lines (.jsonl)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JSON Lines (.jsonl)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JSON Lines (.jsonl)"
           }
         }
       }
@@ -43200,64 +42523,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ultimo anno"
-          }
-        }
-      }
-    },
-    "Last opened: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zuletzt geöffnet: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Última apertura: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dernière ouverture : %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ultima apertura: %@"
-          }
-        }
-      }
-    },
-    "Launches Parola in the background when you sign in.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Startet Parola bei der Anmeldung im Hintergrund."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre Parola en segundo plano al iniciar sesión."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lance Parola en arrière-plan quand vous ouvrez une session."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avvia Parola in background quando accedi al Mac."
           }
         }
       }
@@ -46110,35 +45375,6 @@
         }
       }
     },
-    "Models pane — see Unit 5b": {
-      "extractionState": "stale",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bereich „Modelle“ – siehe Unit 5b"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Panel de modelos — ver Unit 5b"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sous-fenêtre Modèles — voir Unit 5b"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pannello modelli — vedi Unit 5b"
-          }
-        }
-      }
-    },
     "Mono": {
       "extractionState": "manual",
       "localizations": {
@@ -47601,35 +46837,6 @@
         }
       }
     },
-    "No Messages": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Nachrichten"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sin mensajes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun message"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun messaggio"
-          }
-        }
-      }
-    },
     "No Output": {
       "extractionState": "manual",
       "localizations": {
@@ -48322,36 +47529,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessun modello corrisponde"
-          }
-        }
-      }
-    },
-    "No models on disk yet. Pick one from Recommended below.": {
-      "comment": "A message displayed when there are no downloaded models.",
-      "isCommentAutoGenerated": true,
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noch keine Modelle auf der Festplatte. Unten eines aus „Empfohlen“ auswählen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no hay modelos en el disco. Elige uno de los recomendados de abajo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun modèle sur le disque. Choisissez-en un parmi les modèles recommandés ci-dessous."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun modello sul disco. Scegline uno dai consigliati qui sotto."
           }
         }
       }
@@ -51285,64 +50462,6 @@
         }
       }
     },
-    "Open or Drop File": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datei öffnen oder ablegen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir o soltar archivo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrir ou déposer un fichier"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri o trascina un file"
-          }
-        }
-      }
-    },
-    "Open the batch transcription page.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Seite für Stapeltranskription öffnen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre la página de transcripción por lotes."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrir la page de transcription par lot."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri la pagina di trascrizione batch."
-          }
-        }
-      }
-    },
     "Open the one I have": {
       "extractionState": "manual",
       "localizations": {
@@ -53194,35 +52313,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copia di Parola"
-          }
-        }
-      }
-    },
-    "Past Deadline": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frist abgelaufen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fecha límite pasada"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Échéance dépassée"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oltre la scadenza"
           }
         }
       }
@@ -55533,35 +54623,6 @@
         }
       }
     },
-    "Quick context: how the dictated text should land.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kurzer Kontext: wie der diktierte Text ankommen soll."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contexto rápido: cómo debe quedar el texto dictado."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contexte rapide : comment le texte dicté doit être inséré."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contesto rapido: come dovrebbe atterrare il testo dettato."
-          }
-        }
-      }
-    },
     "Quit Parola": {
       "extractionState": "manual",
       "localizations": {
@@ -56614,40 +55675,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Registrazione da %@"
-          }
-        }
-      }
-    },
-    "Recording from %@, %@": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aufnahme von %1$@, %2$@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "Recording from %1$@, %2$@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grabando desde %1$@, %2$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrement depuis %1$@, %2$@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registrazione da %@, %@"
           }
         }
       }
@@ -57872,35 +56899,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rinomina cartella"
-          }
-        }
-      }
-    },
-    "Rename Folder…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordner umbenennen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Renombrar carpeta…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Renommer le dossier…"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rinomina cartella…"
           }
         }
       }
@@ -60418,35 +59416,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cerca nella chat (⌘F)"
-          }
-        }
-      }
-    },
-    "Search corrections…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Korrekturen suchen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buscar correcciones…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rechercher des corrections…"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cerca correzioni…"
           }
         }
       }
@@ -66283,35 +65252,6 @@
         }
       }
     },
-    "System default": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Systemstandard"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Predeterminado del sistema"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Par défaut du système"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Predefinito di sistema"
-          }
-        }
-      }
-    },
     "Test Again": {
       "extractionState": "manual",
       "localizations": {
@@ -70921,35 +69861,6 @@
         }
       }
     },
-    "The dictation and recording shortcuts that work from any app.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Kurzbefehle für Diktat und Aufnahme, die in jeder App funktionieren."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los atajos de dictado y grabación que funcionan desde cualquier app."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les raccourcis de dictée et d'enregistrement qui fonctionnent depuis n'importe quelle app."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le scorciatoie per dettatura e registrazione che funzionano da qualsiasi app."
-          }
-        }
-      }
-    },
     "The download didn't finish within %lld seconds.": {
       "extractionState": "manual",
       "localizations": {
@@ -74830,35 +73741,6 @@
         }
       }
     },
-    "Transcribe from a YouTube URL.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Von einer YouTube-URL transkribieren."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcribe desde una URL de YouTube."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrire depuis une URL YouTube."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascrivi da un URL YouTube."
-          }
-        }
-      }
-    },
     "Transcribe it again": {
       "extractionState": "manual",
       "localizations": {
@@ -78388,40 +77270,6 @@
         }
       }
     },
-    "Version %@ (%@)": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version %1$@ (%2$@)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "Version %1$@ (%2$@)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Versión %1$@ (%2$@)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version %1$@ (%2$@)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Versione %@ (%@)"
-          }
-        }
-      }
-    },
     "View": {
       "extractionState": "manual",
       "localizations": {
@@ -78772,35 +77620,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Video web — %@"
-          }
-        }
-      }
-    },
-    "WebVTT (.vtt)": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "WebVTT (.vtt)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "WebVTT (.vtt)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "WebVTT (.vtt)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "WebVTT (.vtt)"
           }
         }
       }
@@ -85606,35 +84425,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trascrivi un link da YouTube o da un altro sito."
-          }
-        }
-      }
-    },
-    "Opens the Batch page.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffnet die Seite „Stapel“."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre la página Lote."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvre la page Lot."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apre la pagina Batch."
           }
         }
       }
@@ -106046,229 +104836,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossibile riprodurre l'audio della dettatura."
-          }
-        }
-      }
-    },
-    "Add several corrections at once, one per line." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mehrere Korrekturen auf einmal hinzufügen, eine pro Zeile."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añade varias correcciones a la vez, una por línea."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajoutez plusieurs corrections à la fois, une par ligne."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiungi più correzioni insieme, una per riga."
-          }
-        }
-      }
-    },
-    "One correction per line, as heard → written. A tab, a comma, = or -> between the two also works." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eine Korrektur pro Zeile, als gehört → geschrieben. Dazwischen geht auch ein Tabulator, ein Komma, = oder ->."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una corrección por línea, como oído → escrito. También sirve un tabulador, una coma, = o -> entre las dos partes."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une correction par ligne, sous la forme entendu → écrit. Une tabulation, une virgule, = ou -> entre les deux fonctionne aussi."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una correzione per riga, come sentito → scritto. Tra i due va bene anche una tabulazione, una virgola, = o ->."
-          }
-        }
-      }
-    },
-    "Add Corrections" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Korrekturen hinzufügen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir correcciones"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter des corrections"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiungi correzioni"
-          }
-        }
-      }
-    },
-    "Corrections added: %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hinzugefügte Korrekturen: %lld"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Correcciones añadidas: %lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corrections ajoutées : %lld"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Correzioni aggiunte: %lld"
-          }
-        }
-      }
-    },
-    "%lld corrections to add" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Korrektur hinzuzufügen"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Korrekturen hinzuzufügen"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld correction to add"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld corrections to add"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld correcciones para añadir"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld corrección para añadir"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld correcciones para añadir"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld corrections à ajouter"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld correction à ajouter"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld corrections à ajouter"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld correzione da aggiungere"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld correzioni da aggiungere"
-                }
-              }
-            }
           }
         }
       }
