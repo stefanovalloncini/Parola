@@ -61,10 +61,10 @@ struct SettingsPaneNotesTests {
 
     @Test("MCP & Automation: buttons sit at the trailing edge of their rows, and the snippet is plain text in its box")
     func automationBlocksAreRows() throws {
-        let found = elements(AutomationPane(), model: makeModel())
+        let tool = "/Applications/Parola.app/Contents/Helpers/parola-mcp"
+        let found = elements(AutomationPane(binaryPath: tool), model: makeModel())
         expectRow(note: "Paste this into .mcp.json", button: "Automation.Button.CopySnippet", in: found)
-        let path = try #require(found.first { $0.words.contains { $0.hasSuffix("parola-mcp") && $0.hasPrefix("/") } },
-                                "this build should find parola-mcp")
+        let path = try #require(found.first { $0.words.contains(tool) })
         let reveal = try #require(leaf("Automation.Button.RevealMcpBinary", in: found))
         #expect(path.frame.maxX <= reveal.frame.minX)
         #expect(reveal.frame.maxY > path.frame.minY)
