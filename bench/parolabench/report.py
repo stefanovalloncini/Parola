@@ -181,7 +181,34 @@ def not_run(result, spec_files):
     return lines
 
 
-def write(results, sets, out_path):
+def newer(path):
+    """The models added after the two sets were measured, from a run of their own that kept no result per file."""
+    with open(path, encoding="utf-8") as f:
+        n = json.load(f)
+    models = n["models"]
+    best = {m: "%.1f%%" % w for m, w in zip(models, n["rows"][0]["wer"])}
+    new = models[1:]
+    pace = n["speed"]
+    lines = ["## %s" % " and ".join(new), "",
+             "These two were added after the sets above were measured, and have a run of their own: %d files, %d minutes, "
+             "%s words. The files are the full set's recordings without `cs-it-en` and `en-ami-ES2004d`, with five minutes "
+             "of the meeting once more by themselves. An earlier script made the copies with noise, so compare the models "
+             "inside this table and not with the one above." % (n["files"], n["minutes"], format(n["words"], ",")), "",
+             "Measured on %s with a debug build of the `parola` CLI on %s; %s on %s." % (
+                 n["measured"], n["machine"], models[0], n["reference"]), "",
+             "| | " + " | ".join(models) + " |", "|---|" + "---:|" * len(models)]
+    lines += ["| %s | %s |" % (r["name"], " | ".join("%.1f%%" % w for w in r["wer"])) for r in n["rows"]]
+    lines += ["", "%s got %s of all the words wrong, %s %s and %s %s. The first two are too close to call: %s is ahead on "
+              "the Italian files and with the microphone far away, %s by a hair on the English ones." % (
+                  new[0], best[new[0]], new[1], best[new[1]], models[0], best[models[0]], new[0], new[1]), "",
+              "Speed was measured on %s with the command that comes with FluidAudio, on %d of the files: %s." % (
+                  pace["measured"], pace["files"], ", ".join("%s %d×" % (m, pace[m]) for m in reversed(new))), "",
+              "Apple Speech and Whisper Large v3 were not run beside them. `bench.py run full` measures every installed "
+              "model on the same files.", ""]
+    return lines
+
+
+def write(results, sets, out_path, newer_path=None):
     quick, full = results.get("quick"), results.get("full")
     lines = ["# Accuracy", "",
              "How many words Parola gets wrong on public recordings with known transcripts, per model, on one Mac. "
@@ -223,6 +250,8 @@ def write(results, sets, out_path):
         lines += ["In the meetings most dropped stretches sit where two or three people talk at once: a transcript "
                   "keeps one voice there, and the words of the others count as left out. The models lose largely the "
                   "same stretches.", ""]
+    if newer_path and os.path.exists(newer_path):
+        lines += newer(newer_path)
     lines += [
         "## What is measured", "",
         "- **WER**: substitutions, deletions and insertions over the number of words in the true text, pooled over "

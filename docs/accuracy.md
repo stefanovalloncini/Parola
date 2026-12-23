@@ -146,6 +146,50 @@ What went wrong beyond word errors, per file (the details are in `bench/results/
 
 In the meetings most dropped stretches sit where two or three people talk at once: a transcript keeps one voice there, and the words of the others count as left out. The models lose largely the same stretches.
 
+## Cohere Transcribe 2.0 Nano and Parakeet TDT Ultra
+
+These two were added after the sets above were measured, and have a run of their own: 31 files, 184 minutes, 22,931 words. The files are the full set's recordings without `cs-it-en` and `en-ami-ES2004d`, with five minutes of the meeting once more by themselves. An earlier script made the copies with noise, so compare the models inside this table and not with the one above.
+
+Measured on 2026-12-15 with a debug build of the `parola` CLI on Apple M5, 16 GB, macOS 27.3; Whisper Large v3 Turbo on 2026-12-10.
+
+| | Whisper Large v3 Turbo | Cohere Transcribe 2.0 Nano | Parakeet TDT Ultra |
+|---|---:|---:|---:|
+| All 31 files | 9.6% | 7.4% | 7.6% |
+| English, 18 files | 9.5% | 7.6% | 7.5% |
+| Italian, 13 files | 9.9% | 6.9% | 8.0% |
+| English, read, 4 files (LibriSpeech test-other) | 2.8% | 3.2% | 2.8% |
+| Italian, read, 3 files (FLEURS) | 2.1% | 1.8% | 2.1% |
+| English, 50 minutes with four long silences | 3.2% | 2.5% | 2.7% |
+| English meeting, 30 minutes (AMI, headset mix) | 17.5% | 12.5% | 12.9% |
+| English meeting, 5 minutes of the same | 18.8% | 14.5% | 14.1% |
+| English en-ls-1: quiet noise floor | 4.0% | 4.4% | 4.2% |
+| English en-ls-1: babble, 10 dB | 8.1% | 7.9% | 5.6% |
+| English en-ls-1: babble, 0 dB | 53.0% | 49.3% | 42.6% |
+| English en-ls-1: cafeteria | 7.3% | 9.6% | 7.3% |
+| English en-ls-1: street traffic | 5.6% | 5.8% | 4.8% |
+| English en-ls-1: room reverb | 5.8% | 4.6% | 4.6% |
+| English en-ls-1: far microphone | 24.8% | 12.7% | 18.6% |
+| English en-ls-1: music bed | 5.8% | 4.6% | 4.8% |
+| English en-ls-1: telephone band | 4.2% | 4.4% | 5.0% |
+| English en-ls-1: clipping | 5.0% | 5.0% | 5.0% |
+| English en-ls-1: very quiet | 4.4% | 5.4% | 4.2% |
+| Italian it-fl-1: quiet noise floor | 2.0% | 1.1% | 2.0% |
+| Italian it-fl-1: babble, 10 dB | 3.9% | 4.5% | 6.2% |
+| Italian it-fl-1: babble, 0 dB | 82.4% | 64.7% | 64.4% |
+| Italian it-fl-1: cafeteria | 3.6% | 2.0% | 2.8% |
+| Italian it-fl-1: room reverb | 3.1% | 0.8% | 2.2% |
+| Italian it-fl-1: far microphone | 20.7% | 7.0% | 10.9% |
+| Italian it-fl-1: music bed | 2.5% | 0.8% | 2.8% |
+| Italian it-fl-1: telephone band | 2.0% | 1.4% | 2.2% |
+| Italian it-fl-1: clipping | 2.0% | 1.4% | 2.2% |
+| Italian it-fl-1: very quiet | 1.4% | 1.4% | 2.2% |
+
+Cohere Transcribe 2.0 Nano got 7.4% of all the words wrong, Parakeet TDT Ultra 7.6% and Whisper Large v3 Turbo 9.6%. The first two are too close to call: Cohere Transcribe 2.0 Nano is ahead on the Italian files and with the microphone far away, Parakeet TDT Ultra by a hair on the English ones.
+
+Speed was measured on 2026-12-14 with the command that comes with FluidAudio, on 30 of the files: Parakeet TDT Ultra 141×, Cohere Transcribe 2.0 Nano 50×.
+
+Apple Speech and Whisper Large v3 were not run beside them. `bench.py run full` measures every installed model on the same files.
+
 ## What is measured
 
 - **WER**: substitutions, deletions and insertions over the number of words in the true text, pooled over the files of a row (all their errors over all their words). Both texts are normalised the same way first: lower case, accents and punctuation removed, numbers written as digits ("twenty five" and "25" match, as do "ventitré" and "23"), British and American spellings merged, filler words (uh, um, ehm) and sound tags such as [music] dropped. Each language has its own normaliser (`bench/parolabench/normalise.py`).

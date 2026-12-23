@@ -30,9 +30,9 @@ To see whether it's better, try it on a recording you know: **Transcript ▸ Tra
 
 On clean speech the good models are close. In [our measurements](../accuracy.md), on people reading aloud in English, Apple Speech got 3.8% of the words wrong and Whisper Turbo 2.8%.
 
-They come apart on hard recordings. When Italian and English took turns, Apple Speech got 19% wrong and Turbo 2.3%. On an English recording made far from the microphone, no model got fewer than 23% wrong; with the same voice close up, Turbo got 4%. If you can put the microphone closer, do that before you change models.
+They come apart on hard recordings. When Italian and English took turns, Apple Speech got 19% wrong and Turbo 2.3%. On an English recording made far from the microphone, Turbo got 25% wrong, Parakeet Ultra 19% and Cohere 13%. With the same voice close up, Turbo got 4%. So if you can put the microphone closer, do that before you change models.
 
-The two newest models, Parakeet Ultra and Cohere, aren't in those tables yet.
+Over all the files where we ran the three side by side, Cohere got 7.4% wrong, Ultra 7.6% and Turbo 9.6%. Cohere is ahead on Italian. On clean English, Turbo and Ultra are a little better.
 
 Every model also makes things up now and then, mostly over silence or music: a "Thanks for watching!" that nobody said. **Add Suggested Phrases** in Settings ▸ Transcription ▸ Ignored Phrases takes the usual ones out of new transcripts.
 
