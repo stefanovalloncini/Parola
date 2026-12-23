@@ -404,13 +404,16 @@ extension AppModel {
         }
         var selection = LanguageModelSelection()
         selection[task] = choice
-        return try await LanguageModelFactory.make(
+        // Chat hands its transcript over in the instructions, so they are hidden like any other text.
+        let exchange = choice.isRemote ? PersonalDataHider(self).onlineExchange() : nil
+        let model = try await LanguageModelFactory.make(
             for: task,
             selection: selection,
-            instructions: instructions,
+            instructions: await exchange?.instructions(instructions ?? LanguageModelFactory.defaultInstructions) ?? instructions,
             keyStore: keyStore ?? apiKeyStore,
             managed: managedConfiguration
         )
+        return exchange.map { PersonalDataHidingModel(base: model, exchange: $0) } ?? model
     }
 
     /// What an open chat was built with. Any change rebuilds it, so it never keeps a model, key or remote
@@ -422,7 +425,8 @@ extension AppModel {
             model: resolvedLanguageModelChoice(for: .chat),
             remoteAllowed: allowsRemoteAIServices,
             servicesRevision: aiServicesRevision,
-            contentID: selectedEntryID.flatMap { libraryEntry(id: $0)?.manifest.contentID }
+            contentID: selectedEntryID.flatMap { libraryEntry(id: $0)?.manifest.contentID },
+            hidden: PersonalDataHider(self).onlineRules
         )
     }
 
@@ -433,7 +437,8 @@ extension AppModel {
             hasTranscript: false,
             model: resolvedLanguageModelChoice(for: .libraryQuestions),
             remoteAllowed: allowsRemoteAIServices,
-            servicesRevision: aiServicesRevision
+            servicesRevision: aiServicesRevision,
+            hidden: PersonalDataHider(self).onlineRules
         )
     }
 

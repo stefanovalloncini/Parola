@@ -5,6 +5,7 @@ struct RemoteAIAcknowledgementSheet: View {
     let serviceName: String
     let onAccept: () -> Void
     let onCancel: () -> Void
+    @Environment(AppModel.self) private var model: AppModel?
 
     var body: some View {
         SheetFrame(
@@ -20,6 +21,7 @@ struct RemoteAIAcknowledgementSheet: View {
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+                if let model { personalData(model) }
             }
             .padding(DS.Spacing.regular)
         } footer: {
@@ -35,8 +37,21 @@ struct RemoteAIAcknowledgementSheet: View {
                     .axLeaf("AIServices.Button.Acknowledge")
             }
         }
-        .sheetSize(width: 480, minHeight: 200, maxHeight: 300)
+        .sheetSize(width: 480, minHeight: 200, maxHeight: 380)
         .footerHasCancel()
+    }
+
+    private func personalData(_ model: AppModel) -> some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            OnlinePersonalDataToggle(
+                leaf: "AIServices.Toggle.HidePersonalData", settings: model.settings, isManaged: PersonalDataHider(model).isOnlineManaged
+            )
+            .toggleStyle(.checkbox)
+            Text("Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Names and addresses can be missed.")
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var explanation: String {
