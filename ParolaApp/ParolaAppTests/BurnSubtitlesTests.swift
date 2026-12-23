@@ -248,7 +248,7 @@ struct BurnSubtitlesTests {
         let italian = try #require(Bundle(path: path))
         #expect(String(localized: "BurnStyle.Outline", bundle: italian) == "Contorno")
         #expect(String(localized: "BurnStyle.Outline") == "Outline")
-        #expect(String(localized: "Outline", bundle: italian) == "Outline")
+        #expect(String(localized: "Outline", bundle: italian) == "Struttura")
     }
 
     @Test("dismissing the save panel abandons the burn without starting a job")

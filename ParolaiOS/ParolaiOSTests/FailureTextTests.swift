@@ -62,7 +62,7 @@ struct FailureTextTests {
         #expect(FailureText.message(for: LanguageModelFactory.Failure.notAvailable(FixedFailureText.appleIntelligenceUnavailable), bundle: it)
             == "Apple Intelligence non è disponibile al momento.")
         #expect(FailureText.message(for: SummaryService.FailureReason.modelError(LanguageModelFactory.Failure.notAvailable(FixedFailureText.appleIntelligenceOff)), bundle: it)
-            == "Riepilogo non riuscito: Apple Intelligence è disattivata. Attivala in Impostazioni per usare questa funzione.")
+            == "Riassunto non riuscito: Apple Intelligence è disattivata. Attivala in Impostazioni per usare questa funzione.")
         #expect(FailureText.message(for: TranscriptChatSession.FailureReason.modelError(OllamaError.unreachable(address: "127.0.0.1:11434")), bundle: it)
             == "Chat non riuscita: Ollama non risponde all'indirizzo 127.0.0.1:11434.")
         #expect(FailureText.message(for: LibraryStore.LibraryError.inTrash("x"), bundle: it)
