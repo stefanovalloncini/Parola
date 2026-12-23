@@ -1656,7 +1656,8 @@ public actor LibrarySearchIndex {
         return words
     }
 
-    private static func tokenize(_ text: String) -> [String] {
+    /// The words of `text` as the index splits them, in lowercase; a lone character is none.
+    static func tokenize(_ text: String) -> [String] {
         var tokens: [String] = []
         enumerateTokens(in: text) { token, _ in tokens.append(token) }
         return tokens

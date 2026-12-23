@@ -251,6 +251,39 @@ struct LibraryQuestionTests {
         await store.flush()
     }
 
+    @Test("a question in Chinese or Japanese finds its recording in the whole library", arguments: [
+        ("关于春天的预算我们决定了什么？", "今天我们把春天的预算定下来了。", "他们喜欢新的办公室。"),
+        ("春の予算について何を決めましたか？", "春の予算は十万円に決まりました。", "新しい事務所はとても静かです。"),
+    ])
+    func questionsWithoutSpaces(question: String, line: String, other: String) async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-ask-script-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = LibraryStore(libraryURL: url, extraIndexer: nil)
+        func add(_ text: String) async throws -> LibraryEntry {
+            let transcript = Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 5, text: text)], language: "zh", modelName: "stub")
+            return try await store.add(transcript: transcript, audioSource: nil, title: "A")
+        }
+        let entry = try await add(line)
+        _ = try await add(other)
+        let session = LibraryQuestionSession(
+            scope: .all, source: LibraryStoreQuestionSource(store: store) { LibraryFolderTree(folders: []) }, budget: budget,
+            makeModel: { _ in MockLanguageModel(scriptedResponses: ["[1]"]) }
+        )
+
+        let answer = try await session.ask(question)
+        #expect(answer.passages.map(\.entryID) == [entry.id])
+        #expect(answer.passages.first?.text == line)
+        await store.flush()
+    }
+
+    @Test("English and Italian questions split at spaces and signs, apostrophes too")
+    func questionsWithSpaces() {
+        #expect(LibraryPassages.terms(of: "What did we decide about ACME's Q3-2026 launch budget?") == ["decide", "acme", "2026", "launch", "budget"])
+        #expect(LibraryPassages.terms(of: "Cos'abbiamo deciso sull'ufficio dell'agenzia?") == ["cos", "deciso", "sull", "ufficio", "dell", "agenzia"])
+        #expect(LibraryPassages.score("L'ufficio dell'agenzia è pronto", terms: ["ufficio", "agenzi", "nuovo"]) == 2)
+    }
+
     @Test("a long recording read in parts is read from start to end, and the answer says so")
     func longRecordingIsReadThroughout() async throws {
         let long = Self.document("a", (0..<600).map { "line \($0) of a long meeting about many things" })
