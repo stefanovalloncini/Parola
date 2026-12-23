@@ -66,10 +66,7 @@ public struct DeliveryPayload: Codable, Sendable, Equatable {
     /// The payload for a library entry. The Markdown comes from the standard `.md` export with
     /// speaker labels on, so a note reads the way an exported transcript does.
     public init(entry: LibraryEntry, document: ParolaDocument) throws {
-        var spec = ExportSpec.standard(for: .md)
-        spec.options.speakers = true
-        spec.options.documentTitle = entry.title
-        let markdown = try Exporters.exporter(for: spec).renderText(document.transcript)
+        let markdown = try Self.markdown(of: document.transcript, title: entry.title)
         self.init(
             entryID: entry.id,
             title: entry.title,
@@ -90,6 +87,37 @@ public struct DeliveryPayload: Codable, Sendable, Equatable {
             takeNotes: entry.takeNotes.tidied(),
             markdown: markdown
         )
+    }
+
+    private static func markdown(of transcript: Transcript, title: String) throws -> String {
+        var spec = ExportSpec.standard(for: .md)
+        spec.options.speakers = true
+        spec.options.documentTitle = title
+        return try Exporters.exporter(for: spec).renderText(transcript)
+    }
+
+    /// The hidden copy of the payload and how much is hidden in it. Every field that can carry words goes through the search, and the Markdown
+    /// is written again from the hidden transcript.
+    public func hidingPersonalData(with finder: PersonalDataFinder) async throws -> (payload: DeliveryPayload, count: PersonalDataCount) {
+        var carried = transcript
+        carried.summary = summary ?? transcript.summary
+        let content = PersonalDataContent(
+            transcript: carried, title: title, aiTitle: aiTitle, shortSummary: shortSummary, labels: labels, takeNotes: takeNotes ?? []
+        )
+        let search = await finder.search(content)
+        let hidden = search.mask().hiding(content)
+        var out = self
+        out.transcript = hidden.transcript
+        out.title = hidden.title ?? ""
+        out.aiTitle = hidden.aiTitle
+        out.shortSummary = hidden.shortSummary
+        out.summary = hidden.transcript.summary
+        out.labels = hidden.labels
+        out.takeNotes = hidden.takeNotes.isEmpty ? nil : hidden.takeNotes
+        out.speakers = hidden.transcript.uniqueSpeakers
+        out.sourceURL = hidden.transcript.sourceURL
+        out.markdown = try Self.markdown(of: hidden.transcript, title: out.title)
+        return (out, search.count())
     }
 
     /// The starred segments, in transcript order.

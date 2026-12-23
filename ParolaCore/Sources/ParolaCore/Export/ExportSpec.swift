@@ -232,6 +232,8 @@ public struct ExportOptions: Sendable, Codable, Hashable {
     public var documentTitle: String?
     /// The lines written about the recording, which a Markdown export lists after the transcript. Never saved.
     public var takeNotes: [TakeNote] = []
+    /// The findings the person looked at and left as they are, for an export with personal data hidden. Never saved.
+    public var leavesFindings: Set<PersonalDataFinding.ID> = []
 
     private enum CodingKeys: String, CodingKey {
         case timestamps, endTimestamps, milliseconds, speakers, captionLength, htmlTheme, grouping, content, favoritesOnly
@@ -375,6 +377,39 @@ public struct ExportSpec: Sendable, Codable, Hashable {
             translation.segments = translation.segments.filter { favorites.contains($0.key) }
             out.translation = translation
         }
+        return out
+    }
+
+    /// The hidden copy of what this export writes, with its own title and notes, and what was found in it.
+    public func hidingPersonalData(
+        in transcript: Transcript, with finder: PersonalDataFinder
+    ) async -> (spec: ExportSpec, transcript: Transcript, search: PersonalDataSearch) {
+        let written = carried(transcript)
+        let search = await finder.search(PersonalDataContent(
+            transcript: written, title: options.documentTitle, takeNotes: format == .md && !options.favoritesOnly ? options.takeNotes : []
+        ))
+        let (spec, hidden) = hiding(written, with: search.mask(leaving: options.leavesFindings))
+        return (spec, hidden, search)
+    }
+
+    /// The same copy from a search made before, so a preview needn't look again when a finding is left or hidden.
+    public func hiding(_ transcript: Transcript, with mask: PersonalDataMask) -> (spec: ExportSpec, transcript: Transcript) {
+        var spec = self
+        spec.options.documentTitle = options.documentTitle.map(mask.hiding(name:))
+        spec.options.takeNotes = mask.hiding(options.takeNotes)
+        return (spec, mask.hiding(carried(transcript)))
+    }
+
+    /// The transcript without what this format leaves out, so a review lists only what goes out.
+    private func carried(_ transcript: Transcript) -> Transcript {
+        var out = transcript
+        out.chatHistory = nil
+        out.actionItems = nil
+        out.otherTranslations = nil
+        if resolvedContent == .original { out.translation = nil }
+        guard format != .json else { return out }
+        out.chapters = format == .md || format == .fcpxml ? transcript.chapterList : []
+        out.summary = nil
         return out
     }
 
