@@ -241,7 +241,8 @@ struct ChatBubble: View {
     var body: some View {
         let isUser = message.role == .user
         let blocks = isUser ? [] : ChatMarkdown.blocks(shown)
-        Group {
+        let cutNote = message.cutOff == true ? FailureText.message(for: ReplyCutOff()) : nil
+        VStack(alignment: .leading, spacing: DS.Spacing.small) {
             if shown.isEmpty {
                 Text("No response")
                     .italic()
@@ -252,6 +253,11 @@ struct ChatBubble: View {
             } else {
                 ReplyText(text: shown, blocks: blocks, fillsWidth: false)
             }
+            if let cutNote {
+                Text(verbatim: cutNote)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, DS.Spacing.regular)
         .padding(.vertical, 9)
@@ -260,7 +266,7 @@ struct ChatBubble: View {
         .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
         .padding(isUser ? .leading : .trailing, typeSize.isAccessibilitySize ? DS.Spacing.large : 88)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(spokenLabel(blocks))
+        .accessibilityLabel(spokenLabel(blocks, cutNote: cutNote))
     }
 
     static var thinking: some View {
@@ -275,10 +281,10 @@ struct ChatBubble: View {
 
     private var shown: String { Self.displayText(message.text) }
 
-    private func spokenLabel(_ blocks: [ChatMarkdown.Block]) -> Text {
+    private func spokenLabel(_ blocks: [ChatMarkdown.Block], cutNote: String?) -> Text {
         if message.role == .user { return Text("\(String(localized: "You")): \(shown)") }
         let words = shown.isEmpty ? String(localized: "No response") : ChatMarkdown.spoken(blocks)
-        return Text("\(String(localized: "Assistant")): \(words)")
+        return Text("\(String(localized: "Assistant")): \([words, cutNote].compactMap(\.self).joined(separator: "\n"))")
     }
 
     static func displayText(_ text: String) -> String {
