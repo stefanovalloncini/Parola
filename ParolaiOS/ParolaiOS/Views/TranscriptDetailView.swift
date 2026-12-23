@@ -15,6 +15,8 @@ struct TranscriptDetailView: View {
     @State private var loadError: String?
     @State private var showingChat: Bool = false
     @State private var showingSpeakers: Bool = false
+    /// The line whose speaker is being named.
+    @State private var namingLine: TranscriptSegment?
     @State private var showingLabels = false
     @State private var isFinding = false
     @State private var query: String = ""
@@ -72,6 +74,14 @@ struct TranscriptDetailView: View {
                         .environment(model)
                         .presentationDetents([.medium, .large])
                         .failureAlert(.quietSheet)
+                    }
+                    .sheet(item: $namingLine) { line in
+                        if let speaker = line.speaker {
+                            NameSpeakerSheet(entryID: loaded.entry.id, transcript: loaded.document.transcript, line: line, speaker: speaker) { show($0) }
+                                .environment(model)
+                                .presentationDetents([.medium, .large])
+                                .failureAlert(.quietSheet)
+                        }
                     }
                     .sheet(isPresented: $showingLabels) {
                         LabelsSheet(entry: loaded.entry)
@@ -248,7 +258,7 @@ struct TranscriptDetailView: View {
             measure: measure,
             titleVisible: $titleVisible,
             onToggleFavorite: toggleFavorite,
-            onRenameSpeaker: { showingSpeakers = true },
+            onRenameSpeaker: { if $0.speaker == nil { showingSpeakers = true } else { namingLine = $0 } },
             onIgnorePhrase: { ignoringPhrase = $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         )
     }
@@ -670,7 +680,7 @@ private struct TranscriptScrollView<Header: View>: View {
     let measure: CGFloat?
     @Binding var titleVisible: Bool
     let onToggleFavorite: (Int) -> Void
-    let onRenameSpeaker: () -> Void
+    let onRenameSpeaker: (TranscriptSegment) -> Void
     let onIgnorePhrase: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -722,7 +732,7 @@ private struct TranscriptScrollView<Header: View>: View {
                                     isFavorite: favorites.contains(segment.id),
                                     note: notes[String(segment.id)],
                                     onToggleFavorite: { onToggleFavorite(segment.id) },
-                                    onRenameSpeaker: onRenameSpeaker,
+                                    onRenameSpeaker: { onRenameSpeaker(segment) },
                                     onIgnorePhrase: { onIgnorePhrase(segment.text) }
                                 )
                                 .id(segment.id)

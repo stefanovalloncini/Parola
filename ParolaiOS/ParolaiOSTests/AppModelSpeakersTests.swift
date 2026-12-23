@@ -132,4 +132,32 @@ struct AppModelSpeakersTests {
         let loaded = try await model.library.load(entry.id)
         #expect(loaded.document.transcript.uniqueSpeakers.sorted() == ["Alice", "Bob"])
     }
+
+    @Test("naming one turn leaves the speaker's other turns alone, and a line that changed since is not touched")
+    func namesOneTurn() async throws {
+        let (model, _) = try makeModel()
+        let page = twoSpeakerTranscript()
+        let entry = try await model.library.add(transcript: page, audioSource: nil)
+
+        let named = await model.nameTurn(at: page.segments[2], "Alice", on: page, entryID: entry.id)
+        #expect(named.segments.map(\.speaker) == ["SPEAKER_00", "SPEAKER_01", "Alice"])
+
+        let again = await model.nameTurn(at: page.segments[2], "Bob", on: page, entryID: entry.id)
+        #expect(again == page && model.lastError != nil)
+        #expect(try await model.library.load(entry.id).document.transcript == named)
+    }
+
+    @Test("a speaker merged into one without a name makes no person of the label")
+    func mergeMintsNobody() async throws {
+        let (model, _) = try makeModel()
+        let entry = try await model.library.add(transcript: twoSpeakerTranscript(), audioSource: nil)
+        let before = await model.peopleStore.people.map(\.name)
+        var drafts = SpeakerNameDrafts()
+        drafts.merge("SPEAKER_01", into: "SPEAKER_00")
+
+        let merged = await model.applySpeakerRenames(drafts.renames, on: twoSpeakerTranscript(), entryID: entry.id)
+
+        #expect(merged.uniqueSpeakers == ["SPEAKER_00"])
+        #expect(await model.peopleStore.people.map(\.name) == before)
+    }
 }

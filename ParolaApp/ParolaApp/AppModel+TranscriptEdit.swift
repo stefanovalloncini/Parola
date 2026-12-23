@@ -214,19 +214,12 @@ extension AppModel {
         toSegmentIDs ids: Set<TranscriptSegment.ID>,
         recording person: Person? = nil
     ) -> String? {
-        guard var t = transcript else { return nil }
-        let indices = t.segments.indices.filter { ids.contains(t.segments[$0].id) }
-        guard !indices.isEmpty else { return nil }
+        guard let transcript else { return nil }
+        let previous = transcript.segments.filter { ids.contains($0.id) }.map(\.speaker)
+        guard !previous.isEmpty else { return nil }
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let speaker = (trimmed?.isEmpty ?? true) ? nil : trimmed
-        let previous = indices.map { t.segments[$0].speaker }
-        for idx in indices {
-            t.segments[idx].speaker = speaker
-            if var words = t.segments[idx].words, words.contains(where: { $0.speaker != nil }) {
-                for j in words.indices { words[j].speaker = speaker }
-                t.segments[idx].words = words
-            }
-        }
+        let t = transcript.assigningSpeaker(speaker, toSegments: ids)
         var assignment: SpeakerAssignmentEdit?
         if let speaker, let person, peopleController.speakerAssignments[speaker] != person.id {
             assignment = SpeakerAssignmentEdit(assign: [speaker: person.id])
