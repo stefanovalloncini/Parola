@@ -82,7 +82,11 @@ struct StatTile: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(DS.Library.statTilePadding)
-        .wellBackground()
+        .background {
+            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
+                .fill(DS.Palette.surface)
+                .strokeBorder(DS.Palette.divider, lineWidth: 1)
+        }
         // The ideal width is what `ViewThatFits` measures; the text inside scales down rather than widening the tile.
         .frame(minWidth: TileGrid.tileMinimum, idealWidth: TileGrid.tileMinimum, maxWidth: .infinity)
         .accessibilityElement(children: .combine)
