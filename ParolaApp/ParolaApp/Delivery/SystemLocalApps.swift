@@ -16,7 +16,8 @@ struct SystemLocalApps: LocalAppLauncher {
         do {
             _ = try await NSWorkspace.shared.open(url, configuration: configuration)
         } catch {
-            throw LocalAppFailure.failed(app: app, reason: error.localizedDescription)
+            ParolaLog.error(.export, "an app on this Mac did not open a note's link", [.error: .error(error)])
+            throw LocalAppFailure.failed(app: app, reason: FailureText.known(error) ?? "")
         }
     }
 

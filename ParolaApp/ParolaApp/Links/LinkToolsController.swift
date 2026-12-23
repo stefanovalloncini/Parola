@@ -299,7 +299,7 @@ final class LinkToolsController {
             } catch let error as LinkToolsFailure {
                 failure = error
             } catch {
-                failure = .cannotSave(detail: error.localizedDescription)
+                failure = .cannotSave(detail: FailureText.message(for: error))
             }
             await self?.finish(activity, failure: failure)
         }
@@ -347,7 +347,7 @@ final class LinkToolsController {
             } catch let error as LinkToolsFailure {
                 failure = error
             } catch {
-                failure = .cannotSave(detail: error.localizedDescription)
+                failure = .cannotSave(detail: FailureText.message(for: error))
             }
             guard let self else { return }
             self.checking = false

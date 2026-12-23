@@ -202,7 +202,7 @@ struct AutomationPane: View {
             try change(wrapper)
             wrapperFailure = nil
         } catch {
-            wrapperFailure = String(localized: "Parola couldn't change the command. \(error.localizedDescription)")
+            wrapperFailure = String(localized: "Parola couldn't change the command. \(FailureText.message(for: error))")
         }
         refreshWrapper()
     }
