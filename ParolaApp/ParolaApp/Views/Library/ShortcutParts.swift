@@ -5,13 +5,6 @@ import ParolaCore
 /// Where a shortcut list is drawn; Hide Shortcuts hides the place it was chosen in.
 enum ShortcutPlace {
     case sidebar, libraryPage
-
-    var axPrefix: String {
-        switch self {
-        case .sidebar: "Sidebar"
-        case .libraryPage: "Library"
-        }
-    }
 }
 
 extension LibraryShortcut {

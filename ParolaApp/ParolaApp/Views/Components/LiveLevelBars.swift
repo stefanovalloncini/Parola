@@ -18,11 +18,6 @@ struct LiveLevelBars: View {
     nonisolated static let reduceMotionStep: TimeInterval = 0.25
 
     struct Style: Equatable {
-        enum Alignment: Equatable {
-            case center
-            case bottom
-        }
-
         let barCount: Int
         let barWidth: CGFloat
         let gap: CGFloat
@@ -30,16 +25,15 @@ struct LiveLevelBars: View {
         /// How tall a bar stands with nothing to hear.
         let idle: CGFloat
         let height: CGFloat
-        let alignment: Alignment
         /// A hairline along the middle that silence reads as, under the bars.
         var restLine = false
 
         var width: CGFloat { CGFloat(barCount) * (barWidth + gap) - gap }
 
         /// The toolbar capsule's last two seconds, standing on the box's middle over a rest line.
-        static let capsule = Style(barCount: 20, barWidth: 2, gap: 1, cornerRadius: 1, idle: 1, height: 16, alignment: .center, restLine: true)
+        static let capsule = Style(barCount: 20, barWidth: 2, gap: 1, cornerRadius: 1, idle: 1, height: 16, restLine: true)
         /// The recording pill's last fourteen levels, the floating family's meter: 2 pt bars, 1.5 pt apart, over a rest line.
-        static let pill = Style(barCount: 14, barWidth: 2, gap: 1.5, cornerRadius: 1, idle: 1, height: 16, alignment: .center, restLine: true)
+        static let pill = Style(barCount: 14, barWidth: 2, gap: 1.5, cornerRadius: 1, idle: 1, height: 16, restLine: true)
 
         /// The rest line's rectangle, across the whole width at the bars' middle.
         var restRect: CGRect {
@@ -56,7 +50,7 @@ struct LiveLevelBars: View {
             var path = Path()
             for (index, level) in levels.enumerated() {
                 let barHeight = LevelBars.height(for: level, idle: idle, max: height)
-                let y = alignment == .center ? (height - barHeight) / 2 : height - barHeight
+                let y = (height - barHeight) / 2
                 let rect = CGRect(x: CGFloat(index) * (barWidth + gap), y: y, width: barWidth, height: barHeight)
                 path.addRoundedRect(in: rect, cornerSize: CGSize(width: cornerRadius, height: cornerRadius), style: .continuous)
             }

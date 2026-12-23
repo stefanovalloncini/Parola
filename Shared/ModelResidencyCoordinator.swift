@@ -124,10 +124,6 @@ final class ModelResidencyCoordinator {
         await streaming.setIdleTimeout(timeout)
     }
 
-    func setStreamingComputeUnits(_ units: LiveComputeUnits) async {
-        await streaming.setComputeUnits(units)
-    }
-
     /// Hands the choice to the live model cache, in the order the choices were made.
     func applyStreamingComputeUnits(_ units: LiveComputeUnits) {
         let previous = computeUnitsApplied

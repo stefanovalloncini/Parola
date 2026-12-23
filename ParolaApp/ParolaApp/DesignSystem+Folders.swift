@@ -66,10 +66,6 @@ enum FolderSymbol {
 extension LibraryFolder {
     var tint: LibraryTint? { LibraryTint(stored: color) }
     var symbolName: String { FolderSymbol.resolved(symbol) }
-
-    var badge: LibraryFolderBadge {
-        LibraryFolderBadge(id: id, name: name, path: name, color: color, symbol: symbol)
-    }
 }
 
 extension LibraryFolderBadge {

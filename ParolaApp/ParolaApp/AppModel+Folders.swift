@@ -77,12 +77,6 @@ extension AppModel {
 
     var folderPage: LibraryFolder? { folderFilter.flatMap { libraryFolders.folder(id: $0) } }
 
-    /// The folder the page lists the transcripts of, nil when the page isn't a folder's; its subfolders show as cards.
-    var folderScope: Set<UUID>? {
-        guard let id = folderFilter, libraryFolders.contains(id) else { return nil }
-        return [id]
-    }
-
     /// The Library's folder shelf, in order: pinned first, then by last use.
     var folderShelf: [LibraryFolder] { libraryFolders.shelf(summaries: folderSummaries) }
 

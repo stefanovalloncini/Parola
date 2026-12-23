@@ -12,10 +12,11 @@ struct TypeScaleTests {
         return host.fittingSize.height
     }
 
+    private func reading(serif: Bool) -> Font { DS.Font.transcript(step: TranscriptTextStep(0), serif: serif) }
+
     @Test("the tiers step down in the order the scale declares")
     func tiersDescend() {
         let ladder: [Font] = [
-            DS.Font.hero,
             DS.Font.display,
             DS.Font.title,
             DS.Font.sheetTitle,
@@ -29,7 +30,7 @@ struct TypeScaleTests {
         }
         #expect(height(DS.Font.bodyStrong) == height(DS.Font.body))
         // The reading tier has its own rhythm, so it steps down within itself, not against chrome.
-        #expect(height(DS.Font.transcript) > height(DS.Font.transcriptCompact))
+        #expect(height(reading(serif: false)) > height(DS.Font.transcriptCompact))
         #expect(height(DS.Font.transcriptCompact) > height(DS.Font.body))
     }
 
@@ -48,10 +49,8 @@ struct TypeScaleTests {
     @Test("the three display tiers are bold and the page title below them is not")
     func displayTiersAreBold() {
         #expect(measured(DS.Font.wordmark) == measured(.system(size: 56, weight: .bold)))
-        #expect(measured(DS.Font.hero) == measured(.system(size: 40, weight: .bold)))
         #expect(measured(DS.Font.display) == measured(.system(size: 28, weight: .bold)))
         #expect(measured(DS.Font.title) == measured(.system(size: 22, weight: .semibold)))
-        #expect(measured(DS.Font.hero) != measured(.system(size: 40, weight: .semibold)))
         #expect(measured(DS.Font.display) != measured(.system(size: 28, weight: .semibold)))
     }
 
@@ -63,8 +62,8 @@ struct TypeScaleTests {
 
     @Test("the reading tier is SF like the chrome around it")
     func readingTierIsSF() {
-        #expect(measured(DS.Font.transcript) == measured(.system(size: 17)))
-        #expect(measured(DS.Font.transcript) != measured(.system(size: 17, design: .serif)))
+        #expect(measured(reading(serif: false)) == measured(.system(size: 17)))
+        #expect(measured(reading(serif: false)) != measured(.system(size: 17, design: .serif)))
         #expect(measured(DS.Font.transcriptCompact) == measured(.system(size: 15)))
         #expect(measured(DS.Font.excerpt) == measured(.system(size: 14)))
         #expect(measured(DS.Font.excerpt) != measured(.system(size: 14, design: .serif)))
@@ -73,8 +72,7 @@ struct TypeScaleTests {
 
     @Test("the serif option moves only the transcript tiers to New York")
     func serifOptionIsNewYork() {
-        #expect(measured(DS.Font.transcript(serif: true)) == measured(.system(size: 17, design: .serif)))
-        #expect(measured(DS.Font.transcript(serif: false)) == measured(DS.Font.transcript))
+        #expect(measured(reading(serif: true)) == measured(.system(size: 17, design: .serif)))
         #expect(measured(DS.Font.transcriptCompact(serif: true)) == measured(.system(size: 15, design: .serif)))
         #expect(measured(DS.Font.transcriptCompact(serif: false)) == measured(DS.Font.transcriptCompact))
     }

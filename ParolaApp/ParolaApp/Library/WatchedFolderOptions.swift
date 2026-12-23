@@ -49,8 +49,6 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
         sends.map { $0 ? Set(destinationIDs) : [] }
     }
 
-    var isDefault: Bool { self == .default }
-
     func writesSummary(setting: Bool) -> Bool { exportsSummary ?? setting }
 
     var exportsFiles: Bool { !exportPresetIDs.isEmpty }

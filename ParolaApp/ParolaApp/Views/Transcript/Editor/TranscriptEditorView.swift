@@ -848,14 +848,6 @@ final class TranscriptEditorController: NSObject {
 
     // MARK: - Reading back
 
-    func runs(touching range: NSRange) -> [TranscriptTextRun] {
-        guard let storage, storage.length > 0 else { return [] }
-        let string = storage.string as NSString
-        let clamped = NSRange(location: min(range.location, storage.length), length: 0)
-        let whole = string.paragraphRange(for: NSUnionRange(clamped, NSRange(location: min(NSMaxRange(range), storage.length), length: 0)))
-        return TranscriptEditorDocument.runs(of: storage, in: whole)
-    }
-
     func turnText(containing id: TranscriptSegment.ID) -> String {
         guard let index = pieceParagraph[id], index < paragraphs.count else { return "" }
         let paragraph = paragraphs[index]

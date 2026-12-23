@@ -6,7 +6,6 @@ struct SegmentSelection: Equatable {
     private(set) var anchor: Int?
 
     var isEmpty: Bool { ids.isEmpty }
-    var count: Int { ids.count }
 
     mutating func toggle(_ id: Int) {
         if ids.remove(id) == nil { ids.insert(id) }

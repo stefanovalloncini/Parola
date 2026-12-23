@@ -15,13 +15,6 @@ enum TranscriptTextSize: CaseIterable, Sendable {
         case .extraLarge: 2
         }
     }
-
-    var points: CGFloat { TranscriptTextStep(step).points }
-    var leading: CGFloat { TranscriptTextStep(step).leading }
-
-    static func named(for step: Int) -> TranscriptTextSize? {
-        allCases.first { $0.step == step }
-    }
 }
 
 /// How far View ▸ Bigger and Smaller have moved the reading size from today's 17 pt, along the reading ramp.
