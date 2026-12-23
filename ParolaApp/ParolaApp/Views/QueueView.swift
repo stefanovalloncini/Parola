@@ -226,16 +226,18 @@ struct QueueView: View {
                 createFolder: { model.askForNewFolder(.queueDefault) }
             )
         } label: {
-            Label(
-                model.queueDefaultFolder.flatMap { model.libraryFolders.folder(id: $0)?.name } ?? String(localized: "Library"),
-                systemImage: "folder"
-            )
+            Label(saveToName, systemImage: "folder")
         }
         .labelStyle(.titleAndIcon)
         .filterChip()
         .help("Save to")
         .accessibilityLabel("Save to")
+        .accessibilityValue(Text(verbatim: saveToName))
         .axLeaf("Toolbar.Menu.SaveTo")
+    }
+
+    private var saveToName: String {
+        model.queueDefaultFolder.flatMap { model.libraryFolders.folder(id: $0)?.name } ?? String(localized: "Library")
     }
 
     private var clearFinishedChip: some View {
@@ -271,6 +273,7 @@ struct QueueView: View {
         .filterChip()
         .help("Sort")
         .accessibilityLabel("Sort")
+        .accessibilityValue(sortOption == .queueOrder ? Text(verbatim: "") : Text(LocalizedStringKey(sortOption.rawValue)))
         .axLeaf("Toolbar.Menu.Sort")
     }
 

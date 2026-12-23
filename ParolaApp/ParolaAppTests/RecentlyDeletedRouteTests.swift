@@ -46,6 +46,10 @@ struct RecentlyDeletedRouteTests {
         )
     }
 
+    private func reads(_ text: String, in page: HostedWindow) -> Bool {
+        HostedAccessibility.words(in: page.host).contains { $0.contains(text) }
+    }
+
     @Test("a row names its language against the library's usual one, and follows it when it changes")
     func rowsFollowTheUsualLanguage() async {
         let model = makeModel()
@@ -58,13 +62,12 @@ struct RecentlyDeletedRouteTests {
         let italian = LanguageDisplay.name(for: "it") ?? "IT"
         // The row rebuilds once its preview loads, so the library changes only after that.
         let precondition = await waitUntil {
-            let words = HostedAccessibility.words(in: page.host)
-            return words.contains(italian) && words.contains("No transcript text.")
+            reads(italian, in: page) && reads("No transcript text.", in: page)
         }
         #expect(precondition, "the row never named Italian before the change")
 
         model.libraryEntries = ["a", "b", "c"].map { entry($0, language: "it") }
-        let dropped = await waitUntil { !HostedAccessibility.words(in: page.host).contains(italian) }
+        let dropped = await waitUntil { !reads(italian, in: page) }
         #expect(dropped, "Italian is the usual language now, so the row stops naming it")
     }
 
@@ -79,7 +82,7 @@ struct RecentlyDeletedRouteTests {
         let page = HostedWindow(ContentRoutes().environment(model))
         defer { page.close() }
         let spoken = try #require(LibraryRowFormat.spokenDuration(4_320))
-        let heard = await waitUntil { HostedAccessibility.words(in: page.host).contains(spoken) }
+        let heard = await waitUntil { reads(spoken, in: page) }
         #expect(heard, "\(spoken) was never read")
     }
 
