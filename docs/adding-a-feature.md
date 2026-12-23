@@ -61,10 +61,6 @@ If the feature plugs into `Transcriber`, `LanguageModel`, or `AudioSource`, the 
 - Automation command — integration test in `AutomationCommand<Area>Tests.swift` that dispatches the command through a test-mode bridge and verifies the resulting state slice.
 - Logging — capture with a `CapturingDiagnosticsSink` inside `ParolaLog.withSink(sink) { }`, not `ParolaLog.install`. The scope follows the task tree, so a record emitted from a `Task.detached` or a GCD hop goes to the installed sink instead: a test that asserts on one of those installs the sink itself and takes `.logFacade`.
 
-## Coverage check
-
-`scripts/check-feature-coverage.sh` compares UI elements, `.axLeaf` identifiers, and the command catalog. If a `docs/agent-coverage.md` table mapping leaf ids to commands exists, it checks that too; the repo has none yet, so that part is skipped. It runs strict by default and exits non-zero on any miss; pass `--soft` to log warnings without failing (the optional `.githooks/pre-commit` invocation uses that).
-
 ## Adding a setting
 
 Every persisted setting is a case of `SettingKey` in `ParolaApp/ParolaApp/Settings/SettingKey.swift`; its value lives on `UserSettings` beside it, reached as `model.settings`.
