@@ -8,9 +8,9 @@ import ParolaTestSupport
 @Suite("Bootstrap side-effect sets + launch flag parsing")
 struct BootstrapSideEffectTests {
 
-    @Test(".all contains all 29 cases")
-    func allHasTwentyNineCases() {
-        #expect(BootstrapSideEffect.all.count == 29)
+    @Test(".all contains all 30 cases")
+    func allHasThirtyCases() {
+        #expect(BootstrapSideEffect.all.count == 30)
         let expected: Set<BootstrapSideEffect> = [
             .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
             .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .takeHotkeys,
@@ -18,7 +18,7 @@ struct BootstrapSideEffectTests {
             .libraryPurgeOnLaunch, .dictationHistorySweep, .refreshYtDlp, .liveCaptionsTranslateRestore,
             .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
             .capturePermissionChecks, .readAloudSystem, .spotlight, .callYield, .microphonePreview, .desktopWidgets,
-            .engineHelper,
+            .engineHelper, .reminders,
         ]
         #expect(BootstrapSideEffect.all == expected)
     }
