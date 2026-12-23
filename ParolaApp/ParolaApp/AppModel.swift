@@ -637,8 +637,6 @@ final class AppModel {
     private(set) var recordingCountdown: Int?
     /// The Stage has a take on it, by the rule its page draws by: the sidebar row, Show Recording and `showStage()` all go by this. Mirrored so the sidebar redraws only when it flips.
     private(set) var stageHoldsTake = false
-    /// The Stage on screen with a take has no room for the page's notices and toasts; they wait for the page after it.
-    var noticesWaitForStage: Bool { route == .recording && stageHoldsTake }
     @ObservationIgnored private(set) var countdownTask: Task<Void, Never>?
 
     /// A take that ended, or is in the library now, leaves nothing on its Stage.

@@ -192,6 +192,9 @@ extension AppModel {
         exportNotice = nil
     }
 
+    /// The Stage on screen with a take has no room for the page's notices and toasts; they wait for the page after it.
+    var noticesWaitForStage: Bool { route == .recording && stageHoldsTake }
+
     /// Raises a notice over the one that is up, which comes back after it if it still waits for the person.
     func show(_ notice: ExportNotice) {
         let covered = exportNotice
