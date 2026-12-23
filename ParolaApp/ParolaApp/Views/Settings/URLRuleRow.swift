@@ -63,7 +63,8 @@ struct URLRuleRow: View {
             Picker("Cleanup prompt", selection: promptBinding) {
                 Text("Same as app").tag("")
                 Text("Fits the app").tag(DictationModePreset.fitsAppID)
-                ForEach(Prompt.dictationBuiltIns) { prompt in
+                Text("Voice").tag(DictationModePreset.voiceID)
+                ForEach(Prompt.dictationBuiltIns + model.cachedDictationUserPrompts) { prompt in
                     Text(verbatim: prompt.displayName()).tag(prompt.id.uuidString)
                 }
             }
@@ -118,11 +119,7 @@ struct URLRuleRow: View {
 
     private var promptBinding: Binding<String> {
         Binding(
-            get: {
-                rule.promptID.flatMap { id in
-                    id == DictationModePreset.fitsAppID || Prompt.dictationBuiltIns.contains { $0.id.uuidString == id } ? id : nil
-                } ?? ""
-            },
+            get: { rule.promptID.flatMap { model.isDictationStyle($0) ? $0 : nil } ?? "" },
             set: { newValue in
                 model.updateDictationURLRule(for: app.bundleID, at: index) {
                     $0.promptID = newValue.isEmpty ? nil : newValue
