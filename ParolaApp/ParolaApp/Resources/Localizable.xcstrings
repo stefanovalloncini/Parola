@@ -18399,35 +18399,6 @@
         }
       }
     },
-    "Add Pattern": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muster hinzufügen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir patrón"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter un motif"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aggiungi pattern"
-          }
-        }
-      }
-    },
     "Add People": {
       "extractionState": "manual",
       "localizations": {
@@ -18453,6 +18424,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aggiungi persone"
+          }
+        }
+      }
+    },
+    "Add Phrase": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phrase hinzufügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir frase"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une phrase"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi frase"
           }
         }
       }
@@ -46392,6 +46392,35 @@
         }
       }
     },
+    "For example, “uh”, when that is all a segment says.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Beispiel „äh“, wenn ein Segment sonst nichts enthält."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, “eh”, cuando es lo único que dice un segmento."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par exemple « euh », quand un segment ne dit rien d'autre."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per esempio “ehm”, quando un segmento non dice altro."
+          }
+        }
+      }
+    },
     "No deadline": {
       "extractionState": "manual",
       "localizations": {
@@ -46742,34 +46771,6 @@
         }
       }
     },
-    "No patterns yet": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noch keine Muster"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no hay patrones"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun motif"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ancora nessun pattern"
-          }
-        }
-      }
-    },
     "No people yet": {
       "extractionState": "manual",
       "localizations": {
@@ -46824,6 +46825,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ancora nessuna persona: scrivi un nome qui sotto."
+          }
+        }
+      }
+    },
+    "No phrases yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Phrasen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no hay frases"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune phrase pour l'instant"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora nessuna frase"
           }
         }
       }
@@ -55884,35 +55914,6 @@
         }
       }
     },
-    "Remove Pattern": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muster entfernen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quitar patrón"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retirer le motif"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rimuovi pattern"
-          }
-        }
-      }
-    },
     "Remove Rule": {
       "extractionState": "manual",
       "localizations": {
@@ -58847,31 +58848,31 @@
         }
       }
     },
-    "Search patterns…": {
+    "Search phrases…": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muster suchen …"
+            "value": "Phrasen suchen …"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar patrones…"
+            "value": "Buscar frases…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rechercher des motifs…"
+            "value": "Rechercher des phrases…"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cerca pattern…"
+            "value": "Cerca frasi…"
           }
         }
       }
@@ -74273,6 +74274,35 @@
         }
       }
     },
+    "Remove Phrase": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phrase entfernen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar frase"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer la phrase"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi frase"
+          }
+        }
+      }
+    },
     "Choose a photo for %@": {
       "extractionState": "manual",
       "localizations": {
@@ -80970,31 +81000,31 @@
         }
       }
     },
-    "A segment is removed when its entire text equals a pattern, ignoring case and punctuation around it. Speech models sometimes invent phrases like “Thanks for watching!” or “[Music]” over silence or music; the suggested phrases catch those. Applies to new transcriptions; saved transcripts don't change.": {
+    "A segment is removed when its entire text equals a phrase in this list, ignoring case and punctuation around it. Speech models sometimes invent phrases like “Thanks for watching!” or “[Music]” over silence or music; the suggested phrases catch those. Applies to new transcriptions; saved transcripts don't change.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Segment wird entfernt, wenn sein gesamter Text einem Muster entspricht, ohne Rücksicht auf Groß-/Kleinschreibung und Satzzeichen am Rand. Sprachmodelle erfinden über Stille oder Musik manchmal Sätze wie „Danke fürs Zuschauen!“ oder „[Music]“; die vorgeschlagenen Phrasen fangen diese ab. Gilt für neue Transkriptionen; gesicherte Transkripte bleiben unverändert."
+            "value": "Ein Segment wird entfernt, wenn sein gesamter Text einer Phrase in dieser Liste entspricht, ohne Rücksicht auf Groß-/Kleinschreibung und Satzzeichen am Rand. Sprachmodelle erfinden über Stille oder Musik manchmal Sätze wie „Danke fürs Zuschauen!“ oder „[Music]“; die vorgeschlagenen Phrasen fangen diese ab. Gilt für neue Transkriptionen; gesicherte Transkripte bleiben unverändert."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un segmento se elimina cuando todo su texto es igual a un patrón, sin contar mayúsculas ni la puntuación de los bordes. Con silencio o música, los modelos de voz a veces se inventan frases como “¡Gracias por ver el vídeo!” o “[Music]”; las frases sugeridas las detectan. Se aplica a las transcripciones nuevas; las guardadas no cambian."
+            "value": "Un segmento se elimina cuando todo su texto es igual a una frase de esta lista, sin contar mayúsculas ni la puntuación de los bordes. Con silencio o música, los modelos de voz a veces se inventan frases como “¡Gracias por ver el vídeo!” o “[Music]”; las frases sugeridas las detectan. Se aplica a las transcripciones nuevas; las guardadas no cambian."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un segment est retiré quand tout son texte est identique à un motif, sans tenir compte de la casse ni de la ponctuation autour. Les modèles de transcription inventent parfois des phrases comme « Merci d'avoir regardé ! » ou « [Music] » sur un silence ou de la musique ; les phrases suggérées les éliminent. S'applique aux nouvelles transcriptions ; les transcriptions enregistrées ne changent pas."
+            "value": "Un segment est retiré quand tout son texte est identique à une phrase de cette liste, sans tenir compte de la casse ni de la ponctuation autour. Les modèles de transcription inventent parfois des phrases comme « Merci d'avoir regardé ! » ou « [Music] » sur un silence ou de la musique ; les phrases suggérées les éliminent. S'applique aux nouvelles transcriptions ; les transcriptions enregistrées ne changent pas."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un segmento viene rimosso quando tutto il suo testo è uguale a un pattern, ignorando maiuscole e punteggiatura ai bordi. Durante il silenzio o la musica i modelli di trascrizione a volte inventano frasi come “Grazie per la visione!” o “[Music]”: le frasi suggerite le tolgono. Vale per le nuove trascrizioni; quelle salvate non cambiano."
+            "value": "Un segmento viene rimosso quando tutto il suo testo è uguale a una frase di questo elenco, ignorando maiuscole e punteggiatura ai bordi. Durante il silenzio o la musica i modelli di trascrizione a volte inventano frasi come “Grazie per la visione!” o “[Music]”: le frasi suggerite le tolgono. Vale per le nuove trascrizioni; quelle salvate non cambiano."
           }
         }
       }

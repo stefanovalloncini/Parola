@@ -64,7 +64,7 @@ struct RuleListPanesTests {
             switch self {
             case .snippets: String(localized: "Remove Snippet")
             case .words: String(localized: "Remove Word")
-            case .ignoredSegments: String(localized: "Remove Pattern")
+            case .ignoredSegments: String(localized: "Remove Phrase")
             case .autoExport: String(localized: "Remove Rule")
             case .watchedFolders: String(localized: "Remove Folder")
             case .sendTo: String(localized: "Remove Destination")

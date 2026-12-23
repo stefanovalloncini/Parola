@@ -39,13 +39,13 @@ struct IgnoredSegmentsPane: View {
 
             Section {
                 if model.ruleLists.ignoredSegmentRules.isEmpty {
-                    InlineEmptyText("No patterns yet")
+                    InlineEmptyText("No phrases yet", example: "For example, “uh”, when that is all a segment says.")
                 } else if displayed.isEmpty {
                     InlineEmptyText("No matches")
                 } else {
                     RuleListRows(
                         displayed, selection: $selection, leaf: "IgnoredSegments.Row", label: \.pattern,
-                        removeLabel: "Remove Pattern", onRemove: remove
+                        removeLabel: "Remove Phrase", onRemove: remove
                     ) { rule in
                         if let binding = binding(for: rule.id) {
                             IgnoredRuleRow(rule: binding)
@@ -53,17 +53,17 @@ struct IgnoredSegmentsPane: View {
                     }
                 }
                 RuleListBar(
-                    leafPrefix: "IgnoredSegments", addLabel: "Add Pattern", removeLabel: "Remove Pattern",
+                    leafPrefix: "IgnoredSegments", addLabel: "Add Phrase", removeLabel: "Remove Phrase",
                     canRemove: displayed.contains { $0.id == selection },
                     onAdd: add, onRemove: removeSelected
                 )
             } header: {
                 if query.showsToolbar(ruleCount: model.ruleLists.ignoredSegmentRules.count) {
-                    RuleListToolbar(query: $query, placeholder: "Search patterns…", leafPrefix: "IgnoredSegments")
+                    RuleListToolbar(query: $query, placeholder: "Search phrases…", leafPrefix: "IgnoredSegments")
                 }
             }
 
-            SettingHelper(text: "A segment is removed when its entire text equals a pattern, ignoring case and punctuation around it. Speech models sometimes invent phrases like “Thanks for watching!” or “[Music]” over silence or music; the suggested phrases catch those. Applies to new transcriptions; saved transcripts don't change.")
+            SettingHelper(text: "A segment is removed when its entire text equals a phrase in this list, ignoring case and punctuation around it. Speech models sometimes invent phrases like “Thanks for watching!” or “[Music]” over silence or music; the suggested phrases catch those. Applies to new transcriptions; saved transcripts don't change.")
             ResetPaneButton(scope: .ignoredSegments)
         }
         .sheet(item: $pastedList) { list in
@@ -97,7 +97,7 @@ struct IgnoredSegmentsPane: View {
     }
 
     private func remove(_ id: IgnoredSegmentRule.ID) {
-        model.ruleLists.removeRule(id, from: \.ignoredSegmentRules, undoManager: undoManager, actionName: String(localized: "Remove Pattern"))
+        model.ruleLists.removeRule(id, from: \.ignoredSegmentRules, undoManager: undoManager, actionName: String(localized: "Remove Phrase"))
         if selection == id { selection = nil }
     }
 
