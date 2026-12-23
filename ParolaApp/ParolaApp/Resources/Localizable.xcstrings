@@ -34523,6 +34523,35 @@
         }
       }
     },
+    "Another program is downloading %@. Stop it there, or wait until it is done.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein anderes Programm lädt gerade %@. Stoppe es dort oder warte, bis es fertig ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otro programa está descargando %@. Detenlo allí o espera a que termine."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un autre programme télécharge %@. Arrêtez-le là-bas ou attendez qu'il ait terminé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un altro programma sta scaricando %@. Fermalo lì o aspetta che finisca."
+          }
+        }
+      }
+    },
     "Another program just changed %@, so Parola left it alone. Try again.": {
       "extractionState": "manual",
       "localizations": {

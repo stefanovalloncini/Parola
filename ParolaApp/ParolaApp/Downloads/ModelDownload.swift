@@ -125,7 +125,7 @@ final class ModelDownload {
     /// The downloads that ended without their model, or that an earlier launch left unfinished, in the catalog's order.
     var stoppedIDs: [String] {
         ModelCatalog.all.map(\.id).filter { id in
-            guard lane.download(id) == nil, !needsRepair(id) || failures[id] != nil else { return false }
+            guard lane.download(id) == nil, incomplete[id]?.isComing != true, !needsRepair(id) || failures[id] != nil else { return false }
             return failures[id] != nil || incomplete[id] != nil
         }
     }
