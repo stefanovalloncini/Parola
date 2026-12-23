@@ -27,13 +27,42 @@ struct MicrophonePane: View {
                     MicrophoneAccessRow { resetMicrophone() }
                 }
                 MicrophoneOrderRows(devices: devices)
-                SettingRow("Live preview",
-                           description: "Input level from the selected device, so you can check it before recording.") {
+                SettingRow("Input level", description: "Say something: the bars move when Parola hears you.") {
                     LevelMeterReading(meter: previewMeter) { VUMeter(level: $0) }
                         .frame(width: 220, height: 18)
                 }
-                SettingRow("Auto-stop after",
-                           description: "Stops a microphone or system-audio recording once this many minutes pass.") {
+            } footer: {
+                if let startError {
+                    MicErrorBanner(message: startError, status: micStatus, reset: startErrorReset)
+                }
+            }
+
+            SettingsSection("While recording") {
+                SettingRow("Countdown",
+                           description: "Counts down in Parola's window before recording starts. Esc cancels.") {
+                    Picker("", selection: $settings.recordingCountInSeconds) {
+                        Text("Off").tag(0)
+                        Text("3 seconds").tag(3)
+                        Text("5 seconds").tag(5)
+                        Text("10 seconds").tag(10)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 140, alignment: .trailing)
+                    .axLeaf("Microphone.Picker.CountIn")
+                }
+                SettingRow("Mute your Mac's sound while recording",
+                           description: "So what your Mac plays stays out of the transcript. The sound comes back afterward.") {
+                    Toggle("", isOn: $settings.autoMuteWhileRecording).labelsHidden()
+                        .axLeaf("Microphone.Toggle.AutoMute")
+                }
+                SettingRow("Pause music and videos",
+                           description: "They play on when the recording stops.") {
+                    Toggle("", isOn: $settings.autoPauseMediaWhileRecording).labelsHidden()
+                        .axLeaf("Microphone.Toggle.AutoPauseMedia")
+                }
+                SettingRow("Stop by itself after",
+                           description: "Ends a recording you forgot about.") {
                     Picker("", selection: $settings.recordingMaxMinutes) {
                         Text("Never").tag(0)
                         Text("5 min").tag(5)
@@ -47,21 +76,8 @@ struct MicrophonePane: View {
                     .frame(width: 140, alignment: .trailing)
                     .axLeaf("Microphone.Picker.AutoStop")
                 }
-                SettingRow("Count-in",
-                           description: "Counts down in the main window before recording starts. Press Esc to cancel.") {
-                    Picker("", selection: $settings.recordingCountInSeconds) {
-                        Text("Off").tag(0)
-                        Text("3 seconds").tag(3)
-                        Text("5 seconds").tag(5)
-                        Text("10 seconds").tag(10)
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 140, alignment: .trailing)
-                    .axLeaf("Microphone.Picker.CountIn")
-                }
                 SettingRow("When a recording stops",
-                           description: "“Save the audio only” skips the transcript. Apple Shortcuts and MCP always transcribe.") {
+                           description: "“Save the audio only” leaves the transcript for later.") {
                     Picker("", selection: $settings.recordingStopAction) {
                         ForEach(RecordingStopAction.allCases) { action in
                             Text(action.label).tag(action)
@@ -72,25 +88,9 @@ struct MicrophonePane: View {
                     .frame(width: 180, alignment: .trailing)
                     .axLeaf("Microphone.Picker.WhenRecordingStops")
                 }
-            } footer: {
-                if let startError {
-                    MicErrorBanner(message: startError, status: micStatus, reset: startErrorReset)
-                }
+                .help("A recording started from Apple Shortcuts or a connected program is always transcribed.")
             }
-
-            SettingsSection("While recording") {
-                SettingRow("Mute your Mac's sound while recording",
-                           description: "So playback doesn't end up in the transcript. The sound comes back when the recording stops.") {
-                    Toggle("", isOn: $settings.autoMuteWhileRecording).labelsHidden()
-                        .axLeaf("Microphone.Toggle.AutoMute")
-                }
-                SettingRow("Pause Music, Spotify, YouTube",
-                           description: "Sends a pause command to whatever app is playing media when a mic recording starts, and resumes when it stops. System-audio recordings never pause media.") {
-                    Toggle("", isOn: $settings.autoPauseMediaWhileRecording).labelsHidden()
-                        .axLeaf("Microphone.Toggle.AutoPauseMedia")
-                }
-            }
-            SettingHelper(text: "Both apply to dictation too. A system audio recording never mutes your Mac.")
+            SettingHelper(text: "Muting and pausing go for dictation too, and never for a recording of your Mac's own sound.")
 
             if RecordControl.primarySource(features: model.features) != nil {
                 RecordingControlsSection(pane: "Microphone")
@@ -184,7 +184,7 @@ struct MicrophoneOrderRows: View {
 
     var body: some View {
         SettingRow("Microphones",
-                   description: "Recordings, dictation and live captions use the first microphone in the list that is connected, or the system default when none is.") {
+                   description: "Parola uses the first one in the list that is connected, or your Mac's own choice.") {
             Menu("Add Microphone") {
                 ForEach(addable) { device in
                     Button(device.name) { model.addInputDevice(device) }
@@ -372,12 +372,12 @@ struct RecordingControlsSection: View {
                     .axLeaf("\(pane).Toggle.ShowRecordingStatusItem")
             }
             SettingRow("Show a floating recording pill when Parola is in the background",
-                       descriptionVerbatim: String(localized: "The time and a Stop button float over other apps. Drag the pill wherever you like.")
-                           + " " + String(localized: "During a recording with a live transcript, it opens as the Live Transcript panel.")) {
+                       description: "The time and a Stop button float over other apps. Drag the pill wherever you like.") {
                 Toggle("", isOn: $settings.showRecordingPill).labelsHidden()
                     .accessibilityLabel("Show a floating recording pill when Parola is in the background")
                     .axLeaf("\(pane).Toggle.ShowRecordingPill")
             }
+            .help("During a recording with a live transcript, it opens as the Live Transcript panel.")
             MarkerLabelRows(pane: pane)
         }
     }
@@ -390,11 +390,12 @@ struct MarkerLabelRows: View {
 
     var body: some View {
         SettingRow("Marker labels",
-                   description: "While recording, hold or Control-click the marker button to pick one. The Recording menu and the menu bar item list them too. Up to 6, each up to 24 characters.") {
+                   description: "Names for the moments you mark. While recording, hold the marker button to pick one.") {
             Button("Add Label") { model.addMarkerLabel() }
                 .disabled(!model.canAddMarkerLabel)
                 .axLeaf("\(pane).Button.AddMarkerLabel")
         }
+        .help("The Recording menu and the menu bar item list them too. Up to 6, each up to 24 characters.")
         ForEach(Array(model.settings.markerLabels.indices), id: \.self) { index in
             LabeledContent {
                 HStack(spacing: DS.Spacing.small) {
