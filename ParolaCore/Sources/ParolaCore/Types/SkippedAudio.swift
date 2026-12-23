@@ -28,4 +28,14 @@ final class LostAudio: Sendable {
         guard seconds > 0 else { return }
         lost.withLock { $0 = SkippedAudio.joined($0, SkippedAudio(seconds: seconds, places: 1)) }
     }
+
+    /// Seconds: a compressed file's length can be an estimate, out by less than this.
+    static let lengthSlack = 1.0
+
+    /// A damaged file can read as ended before its end, with no error: the audio between what was `read` and its `length` was never heard.
+    func noteShortRead(_ read: Double, of length: Double?) {
+        guard let length, length - read > Self.lengthSlack else { return }
+        ParolaLog.error(.models, "a file read as ended before its end", [.offset: .seconds(read), .audioSeconds: .seconds(length)])
+        add(seconds: length - read)
+    }
 }

@@ -33,6 +33,25 @@ struct CohereWindowsTests {
         #expect(fixed.allSatisfy { $0.start >= 0 && $0.end <= 31.0 && $0.end >= $0.start })
     }
 
+    @Test("a window that filled the decoder lost what follows its last word; one with no times lost all of it")
+    func filledWindowsLoseTheirEnd() {
+        let filled = CohereWindows.Decoded(range: 320_000..<640_000, text: "Hello there", timings: [timing("Hello", 0.10, 0.42), timing("there", 0.50, 12.5)])
+        let untimed = CohereWindows.Decoded(range: 320_000..<640_000, text: "Hello there", timings: [])
+        #expect(CohereWindows.lostEnd(of: filled) == 7.5)
+        #expect(CohereWindows.lostEnd(of: untimed) == 20)
+    }
+
+    @Test("a file that reads as ended before its end is counted as lost; one within a second of its length isn't")
+    func shortReadsAreCounted() {
+        let short = LostAudio(), whole = LostAudio()
+        short.noteShortRead(100, of: 130)
+        whole.noteShortRead(119.5, of: 120)
+        whole.noteShortRead(100, of: nil)
+        #expect(short.skipped == SkippedAudio(seconds: 30, places: 1))
+        #expect(whole.skipped == nil)
+        #expect(SkippedAudio.joined(short.skipped, SkippedAudio(seconds: 2, places: 3)) == SkippedAudio(seconds: 32, places: 4))
+    }
+
     @Test("a chunk's word times move by its start, rounded to FluidAudio's 10 ms grid")
     func chunkTimesMoveByItsStart() {
         let chunk = CohereWindows.Decoded(

@@ -213,6 +213,10 @@ actor AppleSpeechTranscriber: Transcriber {
             analyzedThrough: run.analyzedThrough,
             lastResultEnd: run.segments.map(\.end).max()
         )
+        let lost = LostAudio()
+        if Self.unreportedTail(duration: durationSeconds, lastResultEnd: run.segments.map(\.end).max()) != nil, let through = run.analyzedThrough {
+            lost.noteShortRead(through, of: durationSeconds)
+        }
         let resolvedLanguage = locale.language.languageCode?.identifier
             ?? options.language
             ?? "en"
@@ -225,7 +229,8 @@ actor AppleSpeechTranscriber: Transcriber {
             languageDetection: resolution.detection(
                 afterRun: run.confidence,
                 isEmpty: run.segments.isEmpty
-            )
+            ),
+            skippedAudio: lost.skipped
         )
         #else
         throw ParolaError.unsupportedForEngine("Apple Speech framework not available in this build.")

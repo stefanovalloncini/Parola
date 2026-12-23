@@ -14,8 +14,11 @@ enum HelperAudio {
     static let spareDiskBytes = 100_000_000.0
 
     /// Writes the copy into `folder` and returns it. A file that doesn't decode fails as an engine's read would, so the
-    /// session's own recovery for damaged audio still runs.
-    static func copy(of url: URL, into folder: URL, progress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
+    /// session's own recovery for damaged audio still runs. One that ends early without failing is noted in `lost`: the copy is
+    /// whole to the engine that reads it.
+    static func copy(
+        of url: URL, into folder: URL, lost: LostAudio? = nil, progress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> URL {
         let output = folder.appendingPathComponent(UUID().uuidString).appendingPathExtension("caf")
         let header = await BoundedFileRead.run(deadline: FileReadDeadline.header) { FileAudioSource(url: url).synchronousDuration() }
         let duration: Double? = if case .done(let seconds) = header { seconds } else { nil }
@@ -35,7 +38,9 @@ enum HelperAudio {
         }
         do {
             try Task.checkCancellation()
-            guard try written.get() > 0 else { throw ParolaError.audioLoadFailed(url, underlying: "the decoder returned no samples") }
+            let frames = try written.get()
+            guard frames > 0 else { throw ParolaError.audioLoadFailed(url, underlying: "the decoder returned no samples") }
+            lost?.noteShortRead(Double(frames) / sampleRate, of: duration)
         } catch {
             discard(output)
             if isCancellation(error) || error is ParolaError { throw error }

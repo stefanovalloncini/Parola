@@ -86,13 +86,15 @@ actor CohereTranscriber: Transcriber {
         let startedAt = ContinuousClock.now
         let chunks: [CohereWindows.Decoded]
         let duration: Double
+        let lost = LostAudio()
         do {
             let audio = try Self.decodedAudio(from: url)
             defer { audio.cleanup() }
             duration = Double(audio.sampleCount) / Double(CohereWindows.sampleRate)
+            lost.noteShortRead(duration, of: FileAudioSource(url: url).synchronousDuration())
             let ranges = try CohereWindows.plan(sampleCount: audio.sampleCount) { try Self.samples(of: audio, from: $0, count: $1) }
             handlers.onStage?(.transcribing)
-            chunks = try await decode(ranges, of: audio, models: models, language: language, handlers: handlers)
+            chunks = try await decode(ranges, of: audio, models: models, language: language, handlers: handlers, lost: lost)
         } catch {
             if isCancellation(error) { throw CancellationError() }
             var fields: [LogField: LogValue] = [
@@ -120,7 +122,8 @@ actor CohereTranscriber: Transcriber {
             language: resolved.language,
             modelName: modelName,
             sourceURL: url,
-            languageDetection: resolved.detection
+            languageDetection: resolved.detection,
+            skippedAudio: lost.skipped
         )
     }
 
@@ -146,13 +149,14 @@ actor CohereTranscriber: Transcriber {
         of audio: some AudioSampleSource,
         models: CoherePipeline.LoadedModels,
         language: CohereAsrConfig.Language?,
-        handlers: TranscribeHandlers
+        handlers: TranscribeHandlers,
+        lost: LostAudio
     ) async throws -> [CohereWindows.Decoded] {
         var partial = StreamingPartialBuilder()
         var decoded: [CohereWindows.Decoded] = []
         for range in ranges where range.count >= CohereWindows.shortestChunkSamples {
             let samples = try Self.samples(of: audio, from: range.lowerBound, count: range.count)
-            for chunk in try await decode(samples, at: range, models: models, language: language) {
+            for chunk in try await decode(samples, at: range, models: models, language: language, lost: lost) {
                 decoded.append(chunk)
                 partial.add(seek: chunk.range.lowerBound, text: chunk.text)
                 if !chunk.text.isEmpty { handlers.onLines?([LiveLine(start: chunk.timeOffset, text: chunk.text)]) }
@@ -168,24 +172,29 @@ actor CohereTranscriber: Transcriber {
         _ samples: [Float],
         at range: Range<Int>,
         models: CoherePipeline.LoadedModels,
-        language: CohereAsrConfig.Language?
+        language: CohereAsrConfig.Language?,
+        lost: LostAudio
     ) async throws -> [CohereWindows.Decoded] {
         let whole = try await decodeOnce(samples, at: range, models: models, language: language)
         guard whole.filled else { return [whole.chunk] }
         guard let cut = CohereWindows.halfway(in: samples) else {
-            Self.logLostEnd(of: range)
+            Self.noteLostEnd(of: whole.chunk, in: lost)
             return [whole.chunk]
         }
         let middle = range.lowerBound + cut
         let head = try await decodeOnce(Array(samples[..<cut]), at: range.lowerBound..<middle, models: models, language: language)
         let tail = try await decodeOnce(Array(samples[cut...]), at: middle..<range.upperBound, models: models, language: language)
-        for half in [head, tail] where half.filled { Self.logLostEnd(of: half.chunk.range) }
+        for half in [head, tail] where half.filled { Self.noteLostEnd(of: half.chunk, in: lost) }
         return [head.chunk, tail.chunk]
     }
 
-    private static func logLostEnd(of range: Range<Int>) {
-        let at = Double(range.lowerBound) / Double(CohereWindows.sampleRate)
-        ParolaLog.notice(.engineCohere, "a window filled the decoder and lost its end", [.audioSeconds: .seconds(at)])
+    private static func noteLostEnd(of chunk: CohereWindows.Decoded, in lost: LostAudio) {
+        let seconds = CohereWindows.lostEnd(of: chunk)
+        ParolaLog.notice(
+            .engineCohere, "a window filled the decoder and lost its end",
+            [.offset: .seconds(chunk.end - seconds), .audioSeconds: .seconds(seconds)]
+        )
+        lost.add(seconds: seconds)
     }
 
     private func decodeOnce(

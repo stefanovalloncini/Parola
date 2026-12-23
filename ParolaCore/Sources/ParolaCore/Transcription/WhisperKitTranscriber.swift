@@ -215,6 +215,7 @@ actor WhisperKitTranscriber: Transcriber {
         // WhisperKit predates Sendable; its own async calls already run this kit off the actor.
         nonisolated(unsafe) let decoder = kit
         let lost = LostAudio()
+        lost.noteShortRead(Double(samples.count) / Double(WhisperKit.sampleRate), of: duration)
         let decoded = await LanguageHearingKit.$windows.withValue(windows) {
             await StreamingTranscriptionSession.withLiveComputePolicy {
                 await CallYield.shared.during {
