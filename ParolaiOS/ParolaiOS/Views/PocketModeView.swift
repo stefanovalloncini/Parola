@@ -19,13 +19,13 @@ struct PocketModeView: View {
                     Text(ClockTime.string(elapsed()))
                         .font(.system(size: 44, weight: .light, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(Color.white.opacity(0.35))
+                        .foregroundStyle(Color.white.opacity(0.45))
                         .accessibilityLabel(Text("Recording time"))
                         .accessibilityValue(Text(ClockTime.string(elapsed())))
                 }
                 Text(isPaused ? "Paused" : "Recording")
                     .font(.footnote)
-                    .foregroundStyle(Color.white.opacity(0.3))
+                    .foregroundStyle(Color.white.opacity(0.55))
                     .padding(.top, DS.Spacing.snug)
                 Spacer()
                 HoldButton(seconds: Self.holdSeconds, ring: AnyShape(Circle().rotation(.degrees(-90))), reduceMotion: reduceMotion, action: stop) {
@@ -40,13 +40,13 @@ struct PocketModeView: View {
                 .accessibilityAction(named: Text("Stop and transcribe"), stop)
                 Text("Hold to stop")
                     .font(.footnote)
-                    .foregroundStyle(Color.white.opacity(0.3))
+                    .foregroundStyle(Color.white.opacity(0.55))
                     .padding(.top, DS.Spacing.regular)
                 Spacer()
                 HoldButton(seconds: Self.holdSeconds, ring: AnyShape(Capsule()), reduceMotion: reduceMotion, action: leave) {
                     Text("Hold to leave pocket mode")
                         .font(.footnote)
-                        .foregroundStyle(Color.white.opacity(0.35))
+                        .foregroundStyle(Color.white.opacity(0.55))
                         .padding(.horizontal, DS.Spacing.large)
                         .padding(.vertical, DS.Spacing.regular)
                 }
@@ -55,6 +55,7 @@ struct PocketModeView: View {
                 .padding(.bottom, DS.Spacing.large)
             }
         }
+        .multilineTextAlignment(.center)
         .background { TwoFingerDoubleTap(action: leave) }
         .accessibilityAction(.escape, leave)
         .statusBarHidden()
