@@ -4,11 +4,7 @@ import os
 
 /// ffmpeg, for the downloads macOS can't read on its own and the files its decoder gives up on partway.
 enum FFmpegTool {
-    enum Ending: Equatable, Sendable {
-        case exited(Int32)
-        case timedOut
-        case failedToStart
-    }
+    typealias Ending = ToolProcess.Ending
 
     private static let verified = OSAllocatedUnfairLock(initialState: Set<String>())
 
@@ -73,54 +69,9 @@ enum FFmpegTool {
     private static func run(
         _ path: String, _ arguments: [String], budget: Duration, clock: any Clock<Duration>
     ) async throws -> Ending {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
-        process.environment = YouTubeProcess.augmentedEnvironment()
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        let exit: ExitSignal
-        do {
-            exit = try YouTubeProcess.start(process)
-        } catch {
-            return .failedToStart
-        }
-
-        enum Race { case exited, outOfTime, cancelled }
-        let race = await withTaskGroup(of: Race.self) { group in
-            group.addTask {
-                await exit.wait()
-                return .exited
-            }
-            group.addTask {
-                do {
-                    try await clock.sleep(for: budget)
-                    return .outOfTime
-                } catch {
-                    return .cancelled
-                }
-            }
-            let first = await group.next() ?? .exited
-            // The group waits for the exit watcher, so the process has to be ended before the body returns.
-            if first != .exited { terminate(process, exit: exit) }
-            group.cancelAll()
-            return first
-        }
-        switch race {
-        case .exited: return .exited(process.terminationStatus)
-        case .outOfTime: return .timedOut
-        case .cancelled: throw CancellationError()
-        }
-    }
-
-    private static func terminate(_ process: Process, exit: ExitSignal) {
-        guard process.isRunning else { return }
-        process.terminate()
-        let pid = process.processIdentifier
-        DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(5)) {
-            if !exit.hasExited { kill(pid, SIGKILL) }
-        }
+        try await ToolProcess.run(
+            path, arguments, environment: YouTubeProcess.augmentedEnvironment(), budget: budget, clock: clock
+        ).ending
     }
 }
 #endif
