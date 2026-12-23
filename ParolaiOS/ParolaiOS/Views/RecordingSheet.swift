@@ -439,11 +439,11 @@ struct RecordingSheet: View {
     private var modeButtons: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: DS.Spacing.xlarge) {
-                pocketModeButton
+                if hasPocketMode { pocketModeButton }
                 notesButton
             }
             VStack(spacing: 0) {
-                pocketModeButton
+                if hasPocketMode { pocketModeButton }
                 notesButton
             }
         }
@@ -451,6 +451,8 @@ struct RecordingSheet: View {
         // The words being said need the room more.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
+
+    private var hasPocketMode: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     private var pocketModeButton: some View {
         Button { showingPocketMode = true } label: {
