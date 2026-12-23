@@ -6,8 +6,10 @@ enum MainWindowLayout {
 
     static let sidebarMinWidth: CGFloat = 220
     static let sidebarIdealWidth: CGFloat = 240
-    static let sidebarMaxWidth: CGFloat = 320
+    static let sidebarMaxWidth: CGFloat = 310
 
+    /// What a page beside an inspector asks of the split view. macOS 27.0 counts the sidebar twice there and hangs or crashes when the window is narrower than the sum: https://developer.apple.com/forums/thread/836901
+    static let pageFloor: CGFloat = 0
     static let transcriptMinWidth: CGFloat = 280
     static let inspectorWidth: CGFloat = 300
     static let dividerWidth: CGFloat = 1
