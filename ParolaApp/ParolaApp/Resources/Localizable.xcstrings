@@ -107128,7 +107128,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ antwortet. Passagen aus den Aufnahmen, die jede Frage liest, werden an diesen Dienst gesendet."
+            "value": "%@ antwortet. Passagen aus den Aufnahmen, die für jede Frage gelesen werden, gehen an diesen Dienst."
           }
         },
         "es": {
@@ -107186,7 +107186,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passagen aus den Aufnahmen, die jede Frage liest, werden an %@ gesendet."
+            "value": "Passagen aus den Aufnahmen, die für jede Frage gelesen werden, gehen an %@."
           }
         },
         "es": {
@@ -107470,31 +107470,31 @@
         }
       }
     },
-    "Questions across your recordings. Another service gets the passages each question finds.": {
+    "Questions across your recordings. Another service gets passages from the recordings each question reads.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fragen zu mehreren Aufnahmen. Ein anderer Dienst erhält die Passagen, die jede Frage findet."
+            "value": "Fragen zu mehreren Aufnahmen. Ein anderer Dienst erhält Passagen aus den Aufnahmen, die für jede Frage gelesen werden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preguntas sobre varias grabaciones. Otro servicio recibe los pasajes que encuentra cada pregunta."
+            "value": "Preguntas sobre varias grabaciones. Otro servicio recibe pasajes de las grabaciones que se leen para cada pregunta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questions sur plusieurs enregistrements. Un autre service reçoit les passages trouvés pour chaque question."
+            "value": "Questions sur plusieurs enregistrements. Un autre service reçoit des passages des enregistrements consultés pour chaque question."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Domande su più registrazioni. Un altro servizio riceve i passaggi trovati per ogni domanda."
+            "value": "Domande su più registrazioni. Un altro servizio riceve passaggi delle registrazioni lette per ogni domanda."
           }
         }
       }
