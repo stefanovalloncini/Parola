@@ -188,7 +188,7 @@ struct FileDiagnosticsSinkTests {
         let keys = try #require(object["fields"] as? [String: String]).keys
         #expect(keys.sorted() == [
             "analyzed", "attempt", "audioSeconds", "bytes", "cancelled", "completed", "count", "device", "elapsed",
-            "energy", "engine", "entry", "error", "failed", "feature", "floor", "format", "job",
+            "energy", "engine", "entry", "error", "failed", "floor", "format", "job",
             "language", "mode", "model", "offset", "rotations", "running", "stage",
         ])
     }
