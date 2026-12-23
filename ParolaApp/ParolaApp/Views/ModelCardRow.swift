@@ -8,40 +8,49 @@ struct ModelCardRow: View {
         case active
         case installed
         case available
-        case downloading(progress: Double)
+        /// The one Parola suggests, with why.
+        case suggested(String)
+        /// Its files are here but it can't run until a few come down again.
+        case needsRepair(IncompleteModel.Reason)
     }
 
     let variant: ModelVariant
     let kind: Kind
     var actualSizeBytes: Int64? = nil
+    /// What an installed model is used for, how fast it was here, and when it last wrote.
+    var facts: [String] = []
     var isDeleting: Bool = false
-    var downloadDisabled: Bool = false
     let primaryAction: () -> Void
     var deleteAction: (() -> Void)? = nil
-    var cancelAction: (() -> Void)? = nil
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            iconTile
+            ModelEngineIcon(engineID: variant.engineID)
             VStack(alignment: .leading, spacing: 3) {
-                Text(variant.displayName)
-                    .font(DS.Font.bodyStrong)
-                Text(meta)
+                HStack(spacing: DS.Spacing.snug) {
+                    Text(variant.displayName)
+                        .font(DS.Font.bodyStrong)
+                    ForEach(chips) { chip in
+                        ModelTagChip(label: chip.label, fill: chip.fill, text: chip.text)
+                    }
+                }
+                Text(verbatim: meta)
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
-                if let memoryNote {
-                    Label(memoryNote, systemImage: "exclamationmark.triangle.fill")
+                    .fixedSize(horizontal: false, vertical: true)
+                if !facts.isEmpty {
+                    Text(verbatim: facts.joined(separator: " · "))
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .axLeaf("Card.Text.Facts")
+                }
+                ForEach([repairNote, memoryNote, roomNote].compactMap { $0 }, id: \.self) { note in
+                    Label(note, systemImage: "exclamationmark.triangle.fill")
                         .font(DS.Font.secondary)
                         .foregroundStyle(DS.Color.warningText)
-                        .axLeaf("Card.Text.MemoryNote")
-                }
-                if !chips.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(chips) { chip in
-                            ModelTagChip(label: chip.label, fill: chip.fill, text: chip.text)
-                        }
-                    }
-                    .padding(.top, DS.Spacing.hair)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .axLeaf("Card.Text.Note")
                 }
             }
             Spacer(minLength: 12)
@@ -68,13 +77,9 @@ struct ModelCardRow: View {
 
     private var canDelete: Bool {
         switch kind {
-        case .installed: return !isDeleting
-        case .active, .available, .downloading: return false
+        case .installed, .needsRepair: return !isDeleting
+        case .active, .available, .suggested: return false
         }
-    }
-
-    private var iconTile: some View {
-        ModelEngineIcon(engineID: variant.engineID)
     }
 
     @ViewBuilder
@@ -96,67 +101,83 @@ struct ModelCardRow: View {
                     .axLeaf("Card.Label.Default")
             case .installed:
                 HStack(spacing: 6) {
-                    if let deleteAction {
-                        Button(action: deleteAction) {
-                            Image(systemName: "trash")
-                        }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .help(isAdded ? String(localized: "Move this model's folder to the Trash") : String(localized: "Delete this model from disk"))
-                        .accessibilityLabel(isAdded ? String(localized: "Remove \(variant.displayName)") : String(localized: "Delete \(variant.displayName)"))
-                        .accessibilityIdentifier("model.\(variant.id).delete")
-                        .axLeaf("Card.Button.Delete")
-                    }
+                    deleteButton
                     Button(action: primaryAction) {
                         Text("Use as Default")
                     }
                     .accessibilityIdentifier("model.\(variant.id).activate")
                     .axLeaf("Card.Button.Activate")
                 }
-            case .available:
-                Button(action: primaryAction) {
-                    Label("Download", systemImage: "arrow.down")
-                }
-                .disabled(downloadDisabled)
-                .help(downloadDisabled ? "Another model is downloading. Wait or cancel it first." : "")
-                .accessibilityIdentifier("model.\(variant.id).download")
-                .axLeaf("Card.Button.Download")
-            case .downloading(let progress):
-                HStack(spacing: 8) {
-                    DSProgressBar(value: progress)
-                        .frame(width: 80)
-                    Text(progressPercent(progress))
-                        .font(DS.Font.secondaryDigits)
-                        .foregroundStyle(DS.Color.secondaryText)
-                    if let cancelAction {
-                        Button(action: cancelAction) {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(DS.Color.secondaryText)
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Cancel this download")
-                        .accessibilityLabel("Cancel download of \(variant.displayName)")
-                        .axLeaf("Card.Button.CancelDownload")
+            case .needsRepair(let reason):
+                HStack(spacing: 6) {
+                    deleteButton
+                    Button(action: primaryAction) {
+                        reason == .outdated ? Text("Update") : Text("Repair")
                     }
+                    .help("Downloads only the files that are missing or have changed")
+                    .axLeaf("Card.Button.Repair")
                 }
+            case .available:
+                downloadButton
+            case .suggested:
+                downloadButton.buttonStyle(.borderedProminent)
             }
         }
     }
 
-    private var meta: String {
-        let sizeBytes = actualSizeBytes.map { Int($0) } ?? Int(variant.sizeBytes)
-        guard sizeBytes > 0 else { return engineLabel }
-        return "\(engineLabel) · \(AppFormat.byteSize(sizeBytes))"
+    @ViewBuilder
+    private var deleteButton: some View {
+        if let deleteAction {
+            Button(action: deleteAction) {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(DS.Color.secondaryText)
+            .help(isAdded ? String(localized: "Move this model's folder to the Trash") : String(localized: "Delete this model from disk"))
+            .accessibilityLabel(isAdded ? String(localized: "Remove \(variant.displayName)") : String(localized: "Delete \(variant.displayName)"))
+            .accessibilityIdentifier("model.\(variant.id).delete")
+            .axLeaf("Card.Button.Delete")
+        }
     }
 
-    private var engineLabel: String {
-        variant.engineID.displayName
+    private var downloadButton: some View {
+        Button(action: primaryAction) {
+            Label("Download", systemImage: "arrow.down")
+        }
+        .help("Downloads \(variant.displayName) and keeps it on this Mac")
+        .accessibilityLabel("Download \(variant.displayName)")
+        .accessibilityIdentifier("model.\(variant.id).download")
+        .axLeaf("Card.Button.Download")
+    }
+
+    private var meta: String {
+        let sizeBytes = actualSizeBytes ?? variant.sizeBytes
+        let size = sizeBytes > 0 ? AppFormat.byteSize(sizeBytes) : nil
+        switch kind {
+        case .suggested(let why): return [why, size].compactMap { $0 }.joined(separator: "\n")
+        case .available: return [variant.localizedTagline, size].compactMap { $0 }.joined(separator: " · ")
+        case .active, .installed, .needsRepair:
+            guard let size else { return variant.localizedTagline }
+            return "\(variant.engineID.displayName) · \(size)"
+        }
+    }
+
+    private var repairNote: String? {
+        guard case .needsRepair(let reason) = kind else { return nil }
+        return DownloadText.repairNote(reason)
     }
 
     private var memoryNote: String? {
         guard let floor = variant.minimumMemoryBytes, model.physicalMemoryBytes < UInt64(floor) else { return nil }
         let has = AppFormat.memorySize(Int64(model.physicalMemoryBytes))
         return String(localized: "Needs \(AppFormat.memorySize(floor)) of memory. This Mac has \(has), so it may run slowly.")
+    }
+
+    private var roomNote: String? {
+        switch kind {
+        case .available, .suggested: DownloadText.roomNote(bytes: variant.sizeBytes, free: model.modelsDiskSpace?.freeBytes)
+        case .active, .installed, .needsRepair: nil
+        }
     }
 
     private var chips: [ModelTagChip.Chip] {
@@ -174,11 +195,6 @@ struct ModelCardRow: View {
             result.append(.init(label: String(localized: "Added"), tokens: DS.Color.neutralChip))
         }
         return result
-    }
-
-    private func progressPercent(_ value: Double) -> String {
-        let clamped = max(0, min(1, value))
-        return AppFormat.percent(clamped)
     }
 }
 

@@ -15,10 +15,11 @@ struct SettingsNativeControlsTests {
     nonisolated static let localModelsFiles = [
         "Views/ModelsSettingsPane",
         "Views/ModelCardRow",
-        "Views/Settings/Models/DownloadedRow",
+        "Views/Settings/Models/ComingRow",
+        "Views/Settings/Models/DownloadedEmpty",
         "Views/Settings/Models/EarlierDownloadRow",
+        "Views/Settings/Models/ModelFamily",
         "Views/Settings/Models/OrphansRow",
-        "Views/Settings/Models/RecommendedRow",
         "Views/Settings/Models/StorageRow",
         "Views/Settings/Models/UsageRow",
     ]
@@ -79,7 +80,7 @@ struct SettingsNativeControlsTests {
         let search = try #require(leaf("Models.TextField.Search"))
         let filter = try #require(leaf("Models.Picker.Filter"), "the filter isn't a native picker")
         let sort = try #require(leaf("ModelsSettings.Menu.Sort"))
-        let titles = [String(localized: "On This Mac"), String(localized: "Recommended models")]
+        let titles = [String(localized: "On This Mac"), String(localized: "More models")]
         let headings = found.filter { element in element.words.contains { titles.contains($0) } }
         let first = try #require(headings.max { $0.frame.maxY < $1.frame.maxY }, "no list heading")
         #expect(abs(search.frame.midY - filter.frame.midY) < 8, "the filter sits on its own line")
@@ -141,7 +142,7 @@ struct SettingsNativeControlsTests {
         #expect(searchField()?.stringValue == "large", "the field reads \(searchField()?.stringValue ?? "nothing")")
 
         await type("qq")
-        let unmatched = await waitUntil { !shows(String(localized: "Recommended models")) }
+        let unmatched = await waitUntil { !shows(String(localized: "More models")) }
         #expect(unmatched, "“largeqq” still matches a model")
         let afterNothing = editedField()
         #expect(afterNothing != nil && afterNothing === searchField(), "the keyboard left the search field: \(String(describing: hosted.window.firstResponder))")
@@ -150,7 +151,7 @@ struct SettingsNativeControlsTests {
             await settle(for: .milliseconds(60))
         }
         #expect(searchField()?.stringValue == "large", "Backspace didn't reach the field: \(searchField()?.stringValue ?? "nothing")")
-        let back = await waitUntil { shows(String(localized: "Recommended models")) }
+        let back = await waitUntil { shows(String(localized: "More models")) }
         #expect(back)
     }
 
