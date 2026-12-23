@@ -49,7 +49,7 @@ struct TrimSheet: View {
             content: { contentBody },
             footer: { footerBody }
         )
-        .sheetSize(width: width, minHeight: 360, maxHeight: 720)
+        .sheetSize(width: width, minHeight: 360, maxHeight: 760)
         .footerHasCancel()
         .task(id: request.id) { await load() }
         .task(id: request.id) { refusal = await model.trimSheetRefusal(for: request.entryID) }
@@ -79,29 +79,35 @@ struct TrimSheet: View {
                 .padding(DS.Spacing.regular)
                 .axLeaf("TrimAudio.Text.Refusal")
         } else if let loaded {
-            VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                if loaded.frames != nil {
-                    PlayerSurface(player: preview.player)
-                        .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                        .background(.black)
-                        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: Self.pictureHeight)
-                        .accessibilityLabel("Picture at the selected edge")
-                        .axLeaf("TrimAudio.Picture")
-                }
-                TrimStrip(
-                    draft: $draft, selected: $selected, peaks: loaded.peaks,
-                    flags: loaded.flags.map(\.time), chapters: loaded.transcript.chapterList.map(\.start)
-                )
-                .disabled(isRunning)
-                context
-                playRow
-                TrimTimeFields(draft: $draft, selected: $selected)
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+                    if loaded.frames != nil {
+                        PlayerSurface(player: preview.player)
+                            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                            .background(.black)
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: Self.pictureHeight)
+                            .accessibilityLabel("Picture at the selected edge")
+                            .axLeaf("TrimAudio.Picture")
+                    }
+                    TrimStrip(
+                        draft: $draft, selected: $selected, peaks: loaded.peaks,
+                        flags: loaded.flags.map(\.time), chapters: loaded.transcript.chapterList.map(\.start)
+                    )
                     .disabled(isRunning)
+                    context
+                    playRow
+                }
+                .padding([.horizontal, .top], DS.Spacing.regular)
+                SettingsForm {
+                    SettingsSection { TrimTimeRows(draft: $draft, selected: $selected) }
+                }
+                .sheetForm()
+                .disabled(isRunning)
                 impactLines(loaded)
+                    .padding([.horizontal, .bottom], DS.Spacing.regular)
             }
-            .padding(DS.Spacing.regular)
         } else if let failure {
             Text(verbatim: failure)
                 .font(DS.Font.body)
@@ -148,20 +154,14 @@ struct TrimSheet: View {
             .axLeaf("TrimAudio.Button.Play")
             Button("Play Result") { playResult() }
                 .axLeaf("TrimAudio.Button.PlayResult")
-            Spacer(minLength: DS.Spacing.small)
-            Button("Trim to Speech") { draft.trimToSpeech() }
-                .disabled(draft.words.isEmpty || isRunning)
-                .help("Keep from half a second before the first word to half a second after the last")
-                .axLeaf("TrimAudio.Button.TrimToSpeech")
         }
-        .buttonStyle(DSPillButtonStyle(kind: .quiet, size: .compact))
+        .sheetButton()
         .disabled(loaded == nil || isRunning)
     }
 
     @ViewBuilder
     private func impactLines(_ loaded: Loaded) -> some View {
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-            Divider().padding(.bottom, DS.Spacing.tight)
             if let plan = draft.plan(sampleRate: Self.planRate) {
                 let impact = TrimImpact(plan: plan, transcript: loaded.transcript, flags: loaded.flags, takeNotes: loaded.takeNotes)
                 Text(verbatim: TrimSheetCopy.impact(impact))
@@ -325,27 +325,17 @@ struct TrimSheet: View {
     }
 }
 
-/// Start, End and a From–To pair for each cut, typed as `m:ss.s` or `h:mm:ss.s`. A typed time doesn't snap.
-struct TrimTimeFields: View {
+/// Start, End and a From–To pair for each cut, typed as `m:ss.s` or `h:mm:ss.s`, and what sets them. A typed time doesn't snap.
+struct TrimTimeRows: View {
     @Binding var draft: TrimDraft
     @Binding var selected: TrimDraft.Edge
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.small) {
-            HStack(spacing: DS.Spacing.medium) {
-                labelled("Start", edge: .start)
-                labelled("End", edge: .end)
-                Spacer(minLength: 0)
-            }
-            ForEach(Array(draft.cuts.enumerated()), id: \.element.id) { index, cut in
+        SettingRow("Start") { TrimTimeField(draft: $draft, selected: $selected, edge: .start) }
+        SettingRow("End") { TrimTimeField(draft: $draft, selected: $selected, edge: .end) }
+        ForEach(Array(draft.cuts.enumerated()), id: \.element.id) { index, cut in
+            SettingRow("Cut \(index + 1)") {
                 HStack(spacing: DS.Spacing.small) {
-                    Text("Cut \(index + 1)")
-                        .font(DS.Font.body)
-                        .frame(minWidth: 44, alignment: .leading)
-                    TrimTimeField(draft: $draft, selected: $selected, edge: .cutFrom(cut.id))
-                    Text(verbatim: "–")
-                        .foregroundStyle(DS.Color.secondaryText)
-                    TrimTimeField(draft: $draft, selected: $selected, edge: .cutTo(cut.id))
                     Button {
                         draft.removeCut(cut.id)
                         selected = .start
@@ -356,26 +346,26 @@ struct TrimTimeFields: View {
                     .help("Keep this part")
                     .accessibilityLabel("Keep this part")
                     .axLeaf("TrimAudio.Button.KeepPart")
-                    Spacer(minLength: 0)
+                    TrimTimeField(draft: $draft, selected: $selected, edge: .cutFrom(cut.id))
+                    Text(verbatim: "–")
+                    TrimTimeField(draft: $draft, selected: $selected, edge: .cutTo(cut.id))
                 }
             }
+        }
+        HStack(spacing: DS.Spacing.small) {
             Button("Add Cut", systemImage: "plus") {
                 let id = draft.addCut()
                 selected = .cutFrom(id)
             }
-            .buttonStyle(DSPillButtonStyle(kind: .quiet, size: .compact))
             .disabled(draft.end - draft.start < 1)
             .axLeaf("TrimAudio.Button.AddCut")
+            Spacer(minLength: 0)
+            Button("Trim to Speech") { draft.trimToSpeech() }
+                .disabled(draft.words.isEmpty)
+                .help("Keep from half a second before the first word to half a second after the last")
+                .axLeaf("TrimAudio.Button.TrimToSpeech")
         }
-    }
-
-    private func labelled(_ title: LocalizedStringKey, edge: TrimDraft.Edge) -> some View {
-        HStack(spacing: DS.Spacing.small) {
-            Text(title)
-                .font(DS.Font.body)
-                .frame(minWidth: 44, alignment: .leading)
-            TrimTimeField(draft: $draft, selected: $selected, edge: edge)
-        }
+        .sheetButton()
     }
 }
 
