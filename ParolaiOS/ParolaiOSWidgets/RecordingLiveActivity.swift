@@ -154,30 +154,41 @@ private struct RecordingButtons: View {
 
     var body: some View {
         if state.phase == .starting || state.phase == .recording || state.phase == .paused {
-            HStack(spacing: 12) {
+            ViewThatFits(in: .horizontal) {
+                buttons(spacing: 12)
+                buttons(spacing: 8).font(.footnote.weight(.medium))
+                buttons(spacing: 8).font(.footnote.weight(.medium)).labelStyle(.titleOnly)
+                buttons(spacing: 12).labelStyle(.iconOnly)
+            }
+        }
+    }
+
+    private func buttons(spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            Group {
                 if state.phase == .paused {
                     Button(intent: ResumeTakeIntent()) {
                         Label { Text("Resume", tableName: "RecordingActivity") } icon: { Image(systemName: "play.fill") }
                     }
-                    .buttonStyle(.bordered)
                 } else if state.phase == .recording {
                     Button(intent: PauseTakeIntent()) {
                         Label { Text("Pause", tableName: "RecordingActivity") } icon: { Image(systemName: "pause.fill") }
                     }
-                    .buttonStyle(.bordered)
                 }
                 if state.phase != .starting {
                     Button(intent: MarkMomentIntent()) {
                         Label { Text("Mark", tableName: "RecordingActivity") } icon: { Image(systemName: "flag.fill") }
                     }
-                    .buttonStyle(.bordered)
                 }
-                Button(intent: StopTakeIntent()) {
-                    Label { Text("Stop", tableName: "RecordingActivity") } icon: { Image(systemName: "stop.fill") }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
             }
+            .buttonStyle(.bordered)
+            .tint(.primary)
+            Button(intent: StopTakeIntent()) {
+                Label { Text("Stop", tableName: "RecordingActivity") } icon: { Image(systemName: "stop.fill") }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
         }
+        .lineLimit(1)
     }
 }
