@@ -24789,6 +24789,35 @@
         }
       }
     },
+    "The audio is kept. You can leave this page while the last words are written.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Audio bleibt erhalten. Du kannst diese Seite verlassen, während die letzten Wörter geschrieben werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El audio se conserva. Puedes salir de esta página mientras se escriben las últimas palabras."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio est conservé. Vous pouvez quitter cette page pendant que les derniers mots s'écrivent."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio è conservato. Puoi lasciare questa pagina mentre vengono scritte le ultime parole."
+          }
+        }
+      }
+    },
     "This model can't record. Recordings use %@.": {
       "extractionState": "manual",
       "localizations": {

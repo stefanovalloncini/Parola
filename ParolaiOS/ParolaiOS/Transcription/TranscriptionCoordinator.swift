@@ -1012,6 +1012,9 @@ final class TranscriptionCoordinator {
         postTakeNotice?(note)
     }
 
+    /// False once the take's file stopped taking writes, so that nothing says its audio is whole.
+    var keepsAudio: Bool { takeFileFailure == nil }
+
     var isRecordingSessionActive: Bool { streamingSession != nil }
 
     func stopRecording() {
