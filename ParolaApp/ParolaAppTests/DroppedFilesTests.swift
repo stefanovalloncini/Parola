@@ -257,7 +257,8 @@ struct DroppedFilesPlanTests {
 
     @Test("a link zone appears only when the YouTube feature is on")
     func linkNeedsFeature() {
-        #expect(plan(.links(count: 1)) == .transcribeLink)
+        #expect(plan(.links(count: 1)) == .transcribeLinks(count: 1))
+        #expect(plan(.links(count: 3)) == .transcribeLinks(count: 3))
         #expect(plan(.links(count: 1), youtube: false) == .none)
     }
 
