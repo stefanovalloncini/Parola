@@ -18,7 +18,9 @@ public enum ParolaCoreBootstrap {
             factory: { store in WhisperKitTranscriber(modelStore: store) },
             downloader: { variant, store, progress in
                 if let source = ModelStore.whisperKitSource(named: variant) {
-                    return try await store.fetchFiles(of: source, model: variant, progress: progress)
+                    let folder = try await store.fetchFiles(of: source, model: variant, progress: progress)
+                    await store.fetchTokenizer(forWhisperAt: folder)
+                    return folder
                 }
                 return try await WhisperKitTranscriber.download(
                     variant: variant,

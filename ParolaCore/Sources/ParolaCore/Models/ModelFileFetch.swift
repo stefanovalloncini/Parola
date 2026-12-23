@@ -40,6 +40,21 @@ extension ModelStore {
         return destination
     }
 
+    /// WhisperKit fetches a missing tokenizer by itself as the model loads, unseen, and can't on a device that is offline by then.
+    /// It still can when this fails, so the model that has just landed isn't lost over it.
+    func fetchTokenizer(forWhisperAt folder: URL, urlSession: URLSession = .shared) async {
+        guard !AddedModelCheck.missingTokenizerFiles(in: folder, tokenizerCache: tokenizerCacheDirectory).isEmpty,
+              let repo = AddedModelCheck.tokenizerRepo(forModelAt: folder) else { return }
+        do {
+            try await HuggingFaceDownloader.snapshot(
+                repo: repo, subpath: nil, include: AddedModelCheck.tokenizerFiles,
+                destination: tokenizerCacheDirectory.appendingPathComponent(repo, isDirectory: true), urlSession: urlSession, progress: nil
+            )
+        } catch {
+            ParolaLog.notice(.models, "a Whisper tokenizer didn't come with its model", [.error: .error(error)])
+        }
+    }
+
     /// FluidAudio then finds every file. It never downloads one itself, so a failure here fails the download.
     func prefetchParakeetFiles(of variant: String, progress: (@Sendable (Double) -> Void)?) async throws {
         guard let source = ModelCatalog.variant(id: variant)?.downloadSource,

@@ -391,6 +391,7 @@ The changes you are most likely to notice:
 - In a meeting, your microphone stays in step with the other side after a pause.
 - When the disk is full, Parola no longer says a recording was saved to the library when it wasn't. It says the recording is kept and offers it at the next launch.
 - Parola makes its models folder again when you delete it in the Finder. It used to say that the disk isn't connected until the next launch.
+- A Whisper model brings its tokenizer along, so its first transcription works offline too.
 
 ## 1.0.0 — 2026-12-05
 

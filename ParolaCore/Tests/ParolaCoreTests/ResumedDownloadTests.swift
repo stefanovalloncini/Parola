@@ -300,6 +300,30 @@ struct ResumedDownloadTests {
         #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
 
+    @Test("a Whisper model brings the tokenizer it needs to where WhisperKit looks, and only once")
+    func tokenizerComesWithTheModel() async throws {
+        let (store, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let folder = store.installedURL(for: "openai_whisper-tiny")
+        for (bundle, output, shape) in [("TextDecoder", "logits", "[1, 1, 51865]"), ("AudioEncoder", "encoder_output_embeds", "[1, 384, 1, 1500]")] {
+            let url = folder.appendingPathComponent("\(bundle).mlmodelc")
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            try Data(#"[{"outputSchema":[{"name":"\#(output)","shape":"\#(shape)"}]}]"#.utf8).write(to: url.appendingPathComponent("metadata.json"))
+        }
+        let hub = HubStub { request in
+            guard let path = request.url?.path else { return .status(400) }
+            guard path.hasPrefix("/api/models/") else { return .ok("{}") }
+            let names = AddedModelCheck.tokenizerFiles + ["pytorch_model.bin"]
+            return .ok("[" + names.map { #"{"type":"file","path":"\#($0)","size":2}"# }.joined(separator: ",") + "]")
+        }
+        await store.fetchTokenizer(forWhisperAt: folder, urlSession: hub.makeSession())
+        #expect(AddedModelCheck.missingTokenizerFiles(in: folder, tokenizerCache: store.tokenizerCacheDirectory).isEmpty)
+        #expect(hub.requests.allSatisfy { !$0.path.hasSuffix(".bin") && $0.path.contains("openai/whisper-tiny") })
+        let asked = hub.requests.count
+        await store.fetchTokenizer(forWhisperAt: folder, urlSession: hub.makeSession())
+        #expect(hub.requests.count == asked)
+    }
+
     @Test("a models folder on a disk that is away is said, and nothing is fetched")
     func folderOnADiskThatIsAway() async throws {
         let store = ModelStore(modelsDirectory: URL(fileURLWithPath: "/dev/null/parola-models"), managedConfiguration: ManagedConfiguration(plistOverride: [:]))
