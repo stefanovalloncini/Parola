@@ -227,10 +227,6 @@ public actor FolderWatcher {
         self.onNewMediaFile = onNewMediaFile
     }
 
-    public init(folderURL: URL, onNewMediaFile: @escaping @Sendable (URL) -> Void) {
-        self.init(folderURL: folderURL, options: Options(), onNewMediaFile: onNewMediaFile)
-    }
-
     /// Without a baseline every file already in the folder counts as seen, as when a folder is first
     /// added. With one, files the baseline doesn't account for arrive once they settle, except those inside
     /// subfolders when the baseline was made without looking there and this watcher does. Ends in

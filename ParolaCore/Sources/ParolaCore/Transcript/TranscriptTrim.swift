@@ -246,10 +246,4 @@ public struct TrimImpact: Sendable, Equatable {
         chapters = chapterList.count - TranscriptTrim.chapters(chapterList, plan: plan).count
         staleParts = result.touchedSpeech ? transcript.writtenParts : []
     }
-
-    public init(plan: TrimPlan, document: ParolaDocument) {
-        self.init(
-            plan: plan, transcript: document.transcript, flags: document.manifest.flags ?? [], takeNotes: document.manifest.takeNotes ?? []
-        )
-    }
 }

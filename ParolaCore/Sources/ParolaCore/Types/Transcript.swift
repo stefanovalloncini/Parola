@@ -28,8 +28,6 @@ public struct WordTiming: Codable, Hashable, Sendable, Identifiable {
         self.speaker = speaker
         self.estimated = estimated
     }
-
-    public var duration: Double { end - start }
 }
 
 public struct TranscriptSegment: Codable, Hashable, Sendable, Identifiable {

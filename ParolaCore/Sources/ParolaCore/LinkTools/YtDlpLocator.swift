@@ -44,9 +44,6 @@ public struct YtDlpTool: Sendable, Equatable {
         }
         return environment
     }
-
-    /// Where a child of this tool looks for ffmpeg.
-    var searchPath: String { environment["PATH"] ?? "" }
 }
 
 /// Where yt-dlp is: the one lookup the downloads, the CLI and Settings share.

@@ -53,8 +53,6 @@ actor SpeakerLabelerModels {
         _ = try? residentModels()
     }
 
-    func ensureLoaded() throws { _ = try residentModels() }
-
     func endTake() {
         guard takes > 0 else { return }
         takes -= 1

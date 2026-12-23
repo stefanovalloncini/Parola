@@ -268,7 +268,6 @@ public struct MCPProgressParams: Encodable, Sendable {
 
 public enum RPCErrorCode {
     public static let parseError = -32700
-    public static let invalidRequest = -32600
     public static let methodNotFound = -32601
     public static let invalidParams = -32602
     public static let internalError = -32603

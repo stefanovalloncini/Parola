@@ -186,8 +186,6 @@ struct SideLevels {
     struct Builder {
         private var sides: TrackLevels.Builder
 
-        var windowFrames: Int { sides.windowFrames }
-
         init(sampleRate: Double) {
             sides = TrackLevels.Builder(sampleRate: sampleRate, tracks: 2)
         }

@@ -60,8 +60,4 @@ public struct VoicePackToken: LogSafe {
     public init(_ pack: VoicePack) {
         logToken = pack.id
     }
-
-    public init(packID: String) {
-        logToken = VoiceCatalog.pack(id: packID)?.id ?? "unrecognized"
-    }
 }
