@@ -132,6 +132,8 @@ enum DictationHUDPlacement {
 
     /// An answer's card at its tallest: eight lines drawn as a list, with the question, the buttons and the margins.
     static let answerTallestHeight: CGFloat = 300
+    /// The question over one line.
+    static let answerShortestHeight: CGFloat = 72
     private static let answerGap: CGFloat = 8
 
     /// Where an answer's card may grow. It is picked once for the card at its tallest, so the words neither push it across the caret nor over the recording pill.
@@ -202,7 +204,7 @@ enum DictationHUDPlacement {
         let cardWidth = cardWidth(for: context.style)
         if context.failedMessageVisible {
             // The minimal dot borrows the near-field card: alone it can't say why.
-            let usual: CGFloat = context.style == .overlay ? 84 : 96
+            let usual: CGFloat = context.answers ? answerShortestHeight : context.style == .overlay ? 84 : 96
             return NSSize(width: cardWidth, height: max(usual, context.outcomeHeight + 2 * DS.Spacing.tight))
         }
         switch context.style {
