@@ -5,8 +5,8 @@ import ParolaCore
 struct Library: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "library",
-        abstract: "Inspect and maintain the local Parola library.",
-        subcommands: [Verify.self, Stats.self, Folders.self, Marks.self]
+        abstract: "Search, read and check the local Parola library.",
+        subcommands: [Search.self, Show.self, Export.self, Verify.self, Stats.self, Folders.self, Marks.self]
     )
 
     struct Stats: AsyncParsableCommand {
