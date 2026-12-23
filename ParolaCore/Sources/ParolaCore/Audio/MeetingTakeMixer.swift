@@ -10,6 +10,10 @@ public enum MeetingTakeMixer {
     /// stretched to end with it; one shorter still stopped early, and one longer ran past, and both are only lined up.
     public static let driftTolerance = 0.0002
 
+    /// How far apart the tracks' ends have to be from where the clock says before a microphone is paced to the Mac audio:
+    /// more than the last buffers and a pause leave.
+    static let driftNoticed: TimeInterval = 0.1
+
     /// How far a microphone may run past the Mac audio and still be cut where the Mac audio ends: about how much longer it
     /// records while Stop winds the Mac capture down. A longer run means the Mac capture stopped early, so your side is kept whole.
     public static let stopOverrunLimit: TimeInterval = 2
@@ -19,10 +23,12 @@ public enum MeetingTakeMixer {
     /// `macStart` and `micStart` say when each file's first sample was captured, which lines the two up; a microphone
     /// that stopped before the take did is never stretched, and `trimsMicOverrun` drops what it heard after the Mac
     /// audio ended, as at Stop, up to `stopOverrunLimit`; past that the Mac side gets silence to the end of yours.
+    /// `micRanOn`, when known, says how long the microphone recorded after the Mac audio ended, less than zero when it
+    /// ended first: a file that ends elsewhere ran on a faster or a slower clock, and is paced to the Mac audio's.
     /// The stereo file is 16-bit; the mono mix is Float32.
     public static func mix(
         mac: URL, mic: URL, macStart: Date, micStart: Date, into stereo: URL, mono: URL?, micStoppedEarly: Bool = false,
-        trimsMicOverrun: Bool = false
+        trimsMicOverrun: Bool = false, micRanOn: TimeInterval? = nil
     ) throws {
         let macFile = try AVAudioFile(forReading: mac)
         let micFile = try AVAudioFile(forReading: mic)
@@ -34,7 +40,8 @@ public enum MeetingTakeMixer {
             micRate: micFile.processingFormat.sampleRate,
             offset: micStart.timeIntervalSince(macStart),
             tolerance: micStoppedEarly ? 0 : driftTolerance,
-            trimsOverrun: trimsMicOverrun
+            trimsOverrun: trimsMicOverrun,
+            ranOn: micRanOn
         )
         let gate = try mono.flatMap { _ in MicGate(levels: try levels(mac: mac, mic: mic, plan: plan, rate: rate)) }
         var left = try MonoFileReader(file: macFile)
@@ -170,7 +177,10 @@ struct MixPlan {
         micFirstSourceFrame + (Double(frame) - micFirstOutputFrame) * micFramesPerOutputFrame
     }
 
-    init(macFrames: Int, rate: Double, micFrames: Int, micRate: Double, offset: TimeInterval, tolerance: Double, trimsOverrun: Bool) {
+    init(
+        macFrames: Int, rate: Double, micFrames: Int, micRate: Double, offset: TimeInterval, tolerance: Double, trimsOverrun: Bool,
+        ranOn: TimeInterval? = nil
+    ) {
         self.micFrames = micFrames
         let natural = micRate / rate
         let start = max(0, offset * rate)
@@ -186,15 +196,17 @@ struct MixPlan {
         let naturalEnd = start + usable / natural
         let span = Double(macFrames) - start
         let shortfall = Double(macFrames) - naturalEnd
-        if span > 0, shortfall > 0, shortfall / span < tolerance {
-            micFramesPerOutputFrame = usable / span
-            outputFrames = macFrames
-        } else {
-            micFramesPerOutputFrame = natural
-            let micEnd = Int(naturalEnd.rounded(.up))
-            let trims = trimsOverrun && Double(micEnd - macFrames) <= MeetingTakeMixer.stopOverrunLimit * rate
-            outputFrames = trims ? macFrames : max(macFrames, micEnd)
+        var micEnd = naturalEnd
+        if let end = ranOn.map({ Double(macFrames) + $0 * rate }), end > start,
+           abs(naturalEnd - end) >= MeetingTakeMixer.driftNoticed * rate, abs(naturalEnd - end) / (end - start) < tolerance {
+            micEnd = end
+        } else if span > 0, shortfall > 0, shortfall / span < tolerance {
+            micEnd = Double(macFrames)
         }
+        micFramesPerOutputFrame = micEnd == naturalEnd ? natural : usable / (micEnd - start)
+        let lastFrame = Int(micEnd.rounded(.up))
+        let trims = trimsOverrun && Double(lastFrame - macFrames) <= MeetingTakeMixer.stopOverrunLimit * rate
+        outputFrames = trims ? macFrames : max(macFrames, lastFrame)
     }
 }
 
