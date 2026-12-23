@@ -118,7 +118,6 @@ struct RecentTile: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: LibraryRowFormat.spokenLabel(for: row, detail: [row.excerpt ?? ""])))
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { select() }
             .modifier(LibraryRowAccessibility(
                 model: model, entry: row.entry, menuEntries: { menuEntries(in: model) }, rename: rename, delete: delete
             ))

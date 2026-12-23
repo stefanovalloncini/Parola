@@ -454,7 +454,8 @@ struct LibraryListRow: View, Equatable {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: LibraryRowFormat.spokenLabel(for: row, detail: spokenDetail)))
             .modifier(LibraryRowAccessibility(
-                model: model, entry: entry, menuEntries: { menuEntries(entry) }, rename: rename, delete: delete
+                model: model, entry: entry, menuEntries: { menuEntries(entry) }, rename: rename, delete: delete,
+                openHit: spokenHits
             ))
             .contentShape(Rectangle())
             .draggable(containerItemID: entry.id)
@@ -476,6 +477,15 @@ struct LibraryListRow: View, Equatable {
     }
 
     private var isHovered: Bool { hover?.flag(for: row.id).isOn ?? false }
+
+    private var spokenHits: ((LibrarySearchHit) -> Void)? {
+        if case .match = detail { return { openHit($0) } }
+        return nil
+    }
+
+    private func openHit(_ hit: LibrarySearchHit) {
+        model?.openSearchHit(row.id, hit: hit, inNewWindow: NSEvent.modifierFlags.contains(.option))
+    }
 
     @ViewBuilder
     private var rowContent: some View {
@@ -504,9 +514,7 @@ struct LibraryListRow: View, Equatable {
                 hidesDivider: nextIsSelected,
                 titleAccessory: AnyView(menuSlot),
                 titleQuery: query,
-                openHit: { hit in
-                    model?.openSearchHit(row.id, hit: hit, inNewWindow: NSEvent.modifierFlags.contains(.option))
-                },
+                openHit: openHit,
                 loadAllHits: { model?.loadAllSearchHits(for: row.id) }
             )
             .onHover { inside in
