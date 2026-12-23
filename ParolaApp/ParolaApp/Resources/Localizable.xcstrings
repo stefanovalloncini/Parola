@@ -146,6 +146,35 @@
         }
       }
     },
+    "Ask anything about your recordings. The answer comes from what was said in them, with a link to each line.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frag alles zu deinen Aufnahmen. Die Antwort kommt aus dem, was darin gesagt wurde, mit einem Link zu jeder Zeile."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta lo que quieras sobre tus grabaciones. La respuesta sale de lo que se dijo en ellas, con un enlace a cada línea."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posez toutes vos questions sur vos enregistrements. La réponse vient de ce qui y a été dit, avec un lien vers chaque ligne."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiedi quello che vuoi sulle tue registrazioni. La risposta viene da quello che è stato detto, con un link a ogni riga."
+          }
+        }
+      }
+    },
     "chapters": {
       "extractionState": "manual",
       "localizations": {
@@ -229,6 +258,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "preferiti"
+          }
+        }
+      }
+    },
+    "Hello! What would you like to know from your recordings?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hallo! Was möchtest du aus deinen Aufnahmen wissen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¡Hola! ¿Qué quieres saber de tus grabaciones?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bonjour ! Que voulez-vous savoir de vos enregistrements ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ciao! Cosa vuoi sapere dalle tue registrazioni?"
           }
         }
       }
@@ -6578,6 +6636,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Questa registrazione non ha ancora parole trascritte, quindi il suo audio è tutto ciò che contiene."
+          }
+        }
+      }
+    },
+    "You're welcome!": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gern geschehen!"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¡De nada!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je vous en prie !"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prego!"
           }
         }
       }

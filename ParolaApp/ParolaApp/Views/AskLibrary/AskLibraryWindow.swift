@@ -157,33 +157,7 @@ struct AskLibraryWindow: View {
     }
 
     private var suggestionRows: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-            ForEach(Array(ask.suggestions.enumerated()), id: \.element.id) { index, suggestion in
-                Button {
-                    ask.pick(suggestion)
-                    fieldFocused = true
-                } label: {
-                    HStack(spacing: DS.Spacing.small) {
-                        Image(systemName: suggestion.symbol)
-                            .font(DS.Font.secondary)
-                            .foregroundStyle(DS.Color.secondaryText)
-                            .frame(width: 20)
-                            .accessibilityHidden(true)
-                        Text(verbatim: suggestion.question)
-                            .font(DS.Font.body)
-                            .foregroundStyle(DS.Color.primaryText)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    .padding(.horizontal, DS.Spacing.small)
-                    .padding(.vertical, DS.Spacing.snug)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(QuietButtonStyle(reach: .zero))
-                .help("Put this question in the field")
-                .axLeaf("Button.Suggestion.\(index)")
-            }
-        }
+        AskSuggestionRows(ask: ask) { fieldFocused = true }
     }
 
     // MARK: - The field
@@ -329,5 +303,41 @@ private struct WidthCap: Layout {
 
     private func capped(_ proposal: ProposedViewSize) -> ProposedViewSize {
         ProposedViewSize(width: min(proposal.width ?? width, width), height: proposal.height)
+    }
+}
+
+/// The suggested questions; a click puts one in the field.
+struct AskSuggestionRows: View {
+    let ask: AskLibraryModel
+    let onPick: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+            ForEach(Array(ask.suggestions.enumerated()), id: \.element.id) { index, suggestion in
+                Button {
+                    ask.pick(suggestion)
+                    onPick()
+                } label: {
+                    HStack(spacing: DS.Spacing.small) {
+                        Image(systemName: suggestion.symbol)
+                            .font(DS.Font.secondary)
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .frame(width: 20)
+                            .accessibilityHidden(true)
+                        Text(verbatim: suggestion.question)
+                            .font(DS.Font.body)
+                            .foregroundStyle(DS.Color.primaryText)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .padding(.horizontal, DS.Spacing.small)
+                    .padding(.vertical, DS.Spacing.snug)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(QuietButtonStyle(reach: .zero))
+                .help("Put this question in the field")
+                .axLeaf("Button.Suggestion.\(index)")
+            }
+        }
     }
 }

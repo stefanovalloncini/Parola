@@ -14,6 +14,8 @@ final class AskLibraryModel {
         var scopeName: String?
         /// Asked by voice about text selected in another app: no recording was read.
         var isAboutSelection = false
+        /// It asked nothing, so no recording was read and no model ran.
+        var smallTalk: SmallTalk?
         var answer: LibraryAnswer?
         var failure: AIFailure?
     }
@@ -152,8 +154,29 @@ final class AskLibraryModel {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isRunning else { return }
         draft = ""
+        if let smallTalk = SmallTalk(text) {
+            reply(to: smallTalk, text)
+            return
+        }
         let isSuggested = picked?.question == text && picked?.scope == scope
         send(Question(shown: text, text: text, reading: isSuggested ? .everyRecording : .matches))
+    }
+
+    @discardableResult
+    private func reply(to smallTalk: SmallTalk, _ text: String) -> Turn.ID {
+        refreshSuggestions()
+        let turn = Turn(question: text, scope: scope, scopeName: app?.askScopeName(scope), smallTalk: smallTalk)
+        turns.append(turn)
+        return turn.id
+    }
+
+    /// What Parola says when nothing was asked.
+    static func words(for smallTalk: SmallTalk, bundle: Bundle = .main) -> String {
+        switch smallTalk {
+        case .greeting: String(localized: "Hello! What would you like to know from your recordings?", bundle: bundle)
+        case .thanks: String(localized: "You're welcome!", bundle: bundle)
+        case .help: String(localized: "Ask anything about your recordings. The answer comes from what was said in them, with a link to each line.", bundle: bundle)
+        }
     }
 
     /// The prompt's answer, after ending one still on its way.
@@ -168,6 +191,7 @@ final class AskLibraryModel {
     /// A question asked by voice, over the whole library. The window's scope and field stay as they are.
     func askAloud(_ text: String) -> Begun? {
         guard let app else { return nil }
+        if let smallTalk = SmallTalk(text) { return (reply(to: smallTalk, text), Task {}) }
         let turn = Turn(question: text, scopeName: app.askScopeName(.all))
         let question = Question(shown: text, text: text, isTyped: false)
         return start(question, as: turn, in: currentSession(app), scope: .all, under: app.askLibrarySessionKey).map { (turn.id, $0) }

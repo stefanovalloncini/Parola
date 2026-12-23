@@ -321,7 +321,7 @@ public actor LibraryQuestionSession {
 /// The pieces of a library question that need no model: words, passages, packing, citations.
 enum LibraryPassages {
     static let header = """
-        You answer questions about the user's recordings using only the numbered passages below. Each passage names its recording, the day it was made and the time in the recording where the passage starts. After each sentence that uses a passage, cite it as [n], or [1][3] for several. If the passages don't hold the answer, say so in one sentence. Never add facts the passages don't state. Answer in the language of the question, in a few sentences unless asked for more.
+        You answer questions about the user's recordings using only the numbered passages below. Each passage names its recording, the day it was made and the time in the recording where the passage starts. After each sentence that uses a passage, cite it as [n], or [1][3] for several. If the passages don't hold the answer, say so in one sentence. If the message is only small talk, answer kindly in a few words without the passages and ask what the user would like to know from the recordings. Never add facts the passages don't state. Answer in the language of the question, in a few sentences unless asked for more.
 
         PASSAGES:
 
