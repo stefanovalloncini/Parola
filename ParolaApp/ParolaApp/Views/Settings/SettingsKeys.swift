@@ -33,9 +33,9 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .general: return "General"
-        case .customization: return "Customization"
+        case .customization: return "Appearance"
         case .watchedFolders: return "Watched Folders"
-        case .recordMeetings: return "Record Meetings"
+        case .recordMeetings: return "Meetings"
         case .shortcuts: return "Shortcuts"
         case .microphone: return "Microphone"
         case .liveCaptions: return "Live Captions"
@@ -46,7 +46,7 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .readAloud: return "Read Aloud"
         case .people: return "People"
         case .transcriptionDefaults: return "Transcription Defaults"
-        case .ignoredSegments: return "Ignored Segments"
+        case .ignoredSegments: return "Ignored Phrases"
         case .exportFormats: return "Export Presets"
         case .batchExport: return "Batch Export"
         case .autoExport: return "Auto-Export"
@@ -63,9 +63,9 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
     var localizedLabel: String {
         switch self {
         case .general: return String(localized: "General")
-        case .customization: return String(localized: "Customization")
+        case .customization: return String(localized: "Appearance")
         case .watchedFolders: return String(localized: "Watched Folders")
-        case .recordMeetings: return String(localized: "Record Meetings")
+        case .recordMeetings: return String(localized: "Meetings")
         case .shortcuts: return String(localized: "Shortcuts")
         case .microphone: return String(localized: "Microphone")
         case .liveCaptions: return String(localized: "Live Captions")
@@ -76,7 +76,7 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .readAloud: return String(localized: "Settings.Route.ReadAloud")
         case .people: return String(localized: "People")
         case .transcriptionDefaults: return String(localized: "Transcription Defaults")
-        case .ignoredSegments: return String(localized: "Ignored Segments")
+        case .ignoredSegments: return String(localized: "Ignored Phrases")
         case .exportFormats: return String(localized: "Export Presets")
         case .batchExport: return String(localized: "Batch Export")
         case .autoExport: return String(localized: "Auto-Export")
@@ -94,9 +94,9 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
     var searchKeywords: [String] {
         switch self {
         case .general: return ["karaoke", "highlight", "streaming", "instructions", "prompt", "menu bar", "dock", "hide", "sound", "duplicate", "already transcribed", "login", "launch", "startup", "title", "window", "new window", "notification", "notify", "notifica", "avviso", "delete audio", "keep audio", "retention", "transcript only", "disk space", "elimina audio", "solo trascrizione", "widget", "desktop", "scrivania"]
-        case .customization: return ["appearance", "theme", "light", "dark", "monospaced", "accent", "color", "slate", "terracotta", "sea", "sage", "indigo", "custom colors", "palette"]
+        case .customization: return ["customization", "personalizzazione", "appearance", "theme", "light", "dark", "monospaced", "accent", "color", "slate", "terracotta", "sea", "sage", "indigo", "custom colors", "palette"]
         case .watchedFolders: return ["watch", "folder", "auto", "drop"]
-        case .recordMeetings: return ["zoom", "teams", "meet", "webex", "slack", "meeting", "call", "browser", "detect", "auto-record", "auto-stop", "automatically", "finish", "system audio", "permission", "screen recording", "consent", "microphone", "my voice", "calendar", "event", "calendario", "evento"]
+        case .recordMeetings: return ["record meetings", "registra riunioni", "zoom", "teams", "meet", "webex", "slack", "meeting", "call", "browser", "detect", "auto-record", "auto-stop", "automatically", "finish", "system audio", "permission", "screen recording", "consent", "microphone", "my voice", "calendar", "event", "calendario", "evento"]
         case .shortcuts: return ["hotkey", "shortcut", "key combo", "mic recording", "dictation key", "translate", "traduci", "global", "keyboard", "accessibility", "buttons", "tiles", "sidebar", "library page", "record zoom", "scorciatoie", "pulsanti", "barra laterale", "live captions", "scratchpad", "sottotitoli"]
         case .microphone: return ["mic", "input device", "vu", "level", "preview", "count-in", "mute", "pause media", "music", "spotify", "auto-stop", "when a recording stops", "transcribe later", "audio only", "save audio", "trascrivi dopo", "solo audio"] + Self.recordingControlsKeywords
         case .liveCaptions: return ["captions", "translate", "live", "appearance", "style", "size", "opacity", "cinema", "aspetto", "stile", "dimensione", "opacità"]
@@ -107,7 +107,7 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .readAloud: return ["voice", "speak", "speech", "text to speech", "tts", "listen", "read aloud", "premium", "enhanced", "voce", "leggi", "lettura ad alta voce", "sintesi vocale", "voices", "voci", "supertonic", "pocket", "personal voice", "voce personale", "download"]
         case .people: return ["people", "person", "speaker", "diarize", "identify speakers", "name", "colour", "color", "merge"]
         case .transcriptionDefaults: return ["default", "model", "language", "engine", "whisper", "vocabulary", "jargon", "names", "speakers", "detect speakers", "diarize", "word timestamps", "hesitations", "um", "uh", "filler", "apple speech", "playback"]
-        case .ignoredSegments: return ["filler", "uh", "um", "ignore", "skip", "music", "subscribe", "suggested", "hallucination", "thanks for watching", "applause", "musica", "iscriviti", "suggerite", "frasi", "allucinazioni", "riempitivi"]
+        case .ignoredSegments: return ["ignored segments", "segmenti ignorati", "filler", "uh", "um", "ignore", "skip", "music", "subscribe", "suggested", "hallucination", "thanks for watching", "applause", "musica", "iscriviti", "suggerite", "frasi", "allucinazioni", "riempitivi"]
         case .exportFormats: return ["preset", "format", "export formats", "txt", "srt", "vtt", "csv", "tsv", "docx", "pdf", "markdown", "html", "json", "jsonl", "fcpxml", "final cut", "lrc", "lyrics", "dote", "avid", "timecode", "subtitles", "line length", "qc", "timestamps", "html theme"]
         case .batchExport: return ["batch", "multiple files", "drag drop", "queue", "folder", "preset"]
         case .autoExport: return ["auto export", "rule", "preset", "folder", "parola document"]

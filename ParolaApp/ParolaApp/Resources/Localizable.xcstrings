@@ -16543,31 +16543,31 @@
         }
       }
     },
-    "Recording meeting audio, and what Parola does when a call starts.": {
+    "Recording calls, and what Parola does when one starts.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aufnahme von Meeting-Audio und was Parola tut, wenn ein Anruf beginnt."
+            "value": "Anrufe aufnehmen und was Parola tut, wenn einer beginnt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grabación del audio de reuniones y lo que hace Parola cuando empieza una llamada."
+            "value": "Grabar llamadas y lo que hace Parola cuando empieza una."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'enregistrement de l'audio des réunions, et ce que fait Parola quand un appel commence."
+            "value": "L'enregistrement des appels, et ce que fait Parola quand l'un d'eux commence."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La registrazione dell'audio delle riunioni e cosa fa Parola quando inizia una chiamata."
+            "value": "Registrare le chiamate e cosa fa Parola quando ne inizia una."
           }
         }
       }
@@ -20802,31 +20802,31 @@
         }
       }
     },
-    "Appearance, theme colors and timestamp font.": {
+    "Light or dark, the colors, and how a transcript looks.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erscheinungsbild, Designfarben und Schrift der Zeitstempel."
+            "value": "Hell oder dunkel, die Farben und wie ein Transkript aussieht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aspecto, colores del tema y tipo de letra de las marcas de tiempo."
+            "value": "Claro u oscuro, los colores y el aspecto de una transcripción."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apparence, couleurs du thème et police de l'horodatage."
+            "value": "Clair ou sombre, les couleurs et l'aspect d'une transcription."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aspetto, colori del tema e carattere dei timestamp."
+            "value": "Chiaro o scuro, i colori e l'aspetto di una trascrizione."
           }
         }
       }
@@ -22982,31 +22982,31 @@
         }
       }
     },
-    "Backup, restore and reset for your settings, and the diagnostics log.": {
+    "Save, restore or reset your settings, and get a log when something goes wrong.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Backup, Wiederherstellung und Zurücksetzen der Einstellungen sowie das Diagnoseprotokoll."
+            "value": "Einstellungen sichern, wiederherstellen oder zurücksetzen, und ein Protokoll, wenn etwas schiefgeht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copia de seguridad, restauración y restablecimiento de los ajustes, y el registro de diagnóstico."
+            "value": "Guarda, recupera o restablece tus ajustes, y obtén un registro cuando algo falle."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sauvegarde, restauration et réinitialisation de vos réglages, et le journal de diagnostic."
+            "value": "Enregistrez, restaurez ou réinitialisez vos réglages, et obtenez un journal en cas de problème."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Backup, ripristino e azzeramento delle impostazioni, e il registro di diagnostica."
+            "value": "Salva, recupera o azzera le impostazioni, e un registro per quando qualcosa va storto."
           }
         }
       }
@@ -31002,41 +31002,6 @@
         }
       }
     },
-    "Customization": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anpassung"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Customization"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Personalización"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Personnalisation"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Personalizzazione"
-          }
-        }
-      }
-    },
     "Dark": {
       "localizations": {
         "de": {
@@ -37739,35 +37704,6 @@
         }
       }
     },
-    "Folders Parola watches, so anything dropped in is transcribed on its own.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordner, die Parola überwacht: Alles, was dort landet, wird automatisch transkribiert."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Carpetas que Parola vigila, para que todo lo que sueltes en ellas se transcriba solo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les dossiers que Parola surveille : tout ce qui y est déposé est transcrit tout seul."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le cartelle monitorate da Parola: quello che ci finisce dentro viene trascritto da solo."
-          }
-        }
-      }
-    },
     "Follows the system unless you pick light or dark.": {
       "extractionState": "manual",
       "localizations": {
@@ -37793,6 +37729,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Segue il sistema, a meno che tu non scelga chiaro o scuro."
+          }
+        }
+      }
+    },
+    "Put a recording in one of these folders and Parola transcribes it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leg eine Aufnahme in einen dieser Ordner, und Parola transkribiert sie."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pon una grabación en una de estas carpetas y Parola la transcribe."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettez un enregistrement dans l'un de ces dossiers et Parola le transcrit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metti una registrazione in una di queste cartelle e Parola la trascrive."
           }
         }
       }
@@ -39644,60 +39609,60 @@
         }
       }
     },
-    "How Parola checks for new versions.": {
+    "New versions of Parola, and when to install them.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wie Parola nach neuen Versionen sucht."
+            "value": "Neue Versionen von Parola und wann sie installiert werden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cómo busca Parola versiones nuevas."
+            "value": "Las versiones nuevas de Parola y cuándo instalarlas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comment Parola recherche les nouvelles versions."
+            "value": "Les nouvelles versions de Parola, et quand les installer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Come Parola controlla se ci sono nuove versioni."
+            "value": "Le nuove versioni di Parola e quando installarle."
           }
         }
       }
     },
-    "How Parola starts up, plus defaults that apply to every transcript.": {
+    "How Parola starts, and what goes for every transcript.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wie Parola startet, dazu Standards für jedes Transkript."
+            "value": "Wie Parola startet und was für jedes Transkript gilt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cómo se inicia Parola, y valores predeterminados para todas las transcripciones."
+            "value": "Cómo se inicia Parola y lo que vale para todas las transcripciones."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le démarrage de Parola, et les valeurs par défaut de chaque transcription."
+            "value": "Le démarrage de Parola, et ce qui vaut pour chaque transcription."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Come si avvia Parola e le impostazioni predefinite di ogni trascrizione."
+            "value": "Come si avvia Parola e cosa vale per ogni trascrizione."
           }
         }
       }
@@ -39934,31 +39899,31 @@
         }
       }
     },
-    "Ignored Segments": {
+    "Ignored Phrases": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ignorierte Segmente"
+            "value": "Ignorierte Phrasen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segmentos ignorados"
+            "value": "Frases ignoradas"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segments ignorés"
+            "value": "Phrases ignorées"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segmenti ignorati"
+            "value": "Frasi ignorate"
           }
         }
       }
@@ -56143,35 +56108,6 @@
         }
       }
     },
-    "Record Meetings": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meetings aufnehmen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grabar reuniones"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer les réunions"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registra riunioni"
-          }
-        }
-      }
-    },
     "Record Mic": {
       "extractionState": "manual",
       "localizations": {
@@ -58845,31 +58781,31 @@
         }
       }
     },
-    "Rules that write a transcript to disk as soon as it's ready.": {
+    "Saves a transcript as a file as soon as it's ready.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Regeln, die ein Transkript auf die Festplatte schreiben, sobald es fertig ist."
+            "value": "Sichert ein Transkript als Datei, sobald es fertig ist."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reglas que guardan una transcripción en el disco en cuanto está lista."
+            "value": "Guarda una transcripción como archivo en cuanto está lista."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Des règles qui écrivent une transcription sur le disque dès qu'elle est prête."
+            "value": "Enregistre une transcription sous forme de fichier dès qu'elle est prête."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le regole che salvano la trascrizione su disco appena è pronta."
+            "value": "Salva una trascrizione in un file appena è pronta."
           }
         }
       }
@@ -60638,31 +60574,31 @@
         }
       }
     },
-    "Segments dropped from a transcript when the text matches a phrase in the list.": {
+    "Phrases Parola leaves out when they are all that a line says.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segmente, die aus einem Transkript entfernt werden, wenn der Text einer Phrase in der Liste entspricht."
+            "value": "Phrasen, die Parola weglässt, wenn eine Zeile sonst nichts enthält."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segmentos que se quitan de una transcripción cuando el texto coincide con una frase de la lista."
+            "value": "Frases que Parola omite cuando son lo único que dice una línea."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les segments retirés d'une transcription quand leur texte correspond à une phrase de la liste."
+            "value": "Les phrases que Parola écarte quand une ligne ne dit rien d'autre."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I segmenti eliminati dalla trascrizione quando il testo corrisponde a una frase dell'elenco."
+            "value": "Frasi che Parola tralascia quando sono l'unica cosa in una riga."
           }
         }
       }
@@ -61406,42 +61342,6 @@
         }
       }
     },
-    "Settings.Group.Automation": {
-      "comment": "A group header in the Settings sidebar.",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatisierung"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automation"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatización"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatisation"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automazione"
-          }
-        }
-      }
-    },
     "Settings.Group.Capture": {
       "comment": "A group header in the Settings sidebar.",
       "extractionState": "manual",
@@ -61449,31 +61349,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erfassung"
+            "value": "Aufnahme"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Capture"
+            "value": "Recording"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captura"
+            "value": "Grabación"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Capture"
+            "value": "Enregistrement"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acquisizione"
+            "value": "Registrazione"
           }
         }
       }
@@ -61557,31 +61457,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quellen"
+            "value": "Dateien und Links"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sources"
+            "value": "Files and links"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fuentes"
+            "value": "Archivos y enlaces"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sources"
+            "value": "Fichiers et liens"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sorgenti"
+            "value": "File e link"
           }
         }
       }
@@ -61593,31 +61493,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Support"
+            "value": "Weiteres"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Support"
+            "value": "More"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Soporte"
+            "value": "Más"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Assistance"
+            "value": "Autres"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supporto"
+            "value": "Altro"
           }
         }
       }
@@ -61774,31 +61674,31 @@
         }
       }
     },
-    "Short triggers that expand into longer text while you dictate.": {
+    "Say a few words while you dictate, and Parola writes a longer text.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kurze Auslöser, die beim Diktieren zu längerem Text werden."
+            "value": "Sag beim Diktieren ein paar Wörter, und Parola schreibt einen längeren Text."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abreviaturas que se convierten en un texto más largo mientras dictas."
+            "value": "Di unas pocas palabras al dictar y Parola escribe un texto más largo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Des déclencheurs courts qui deviennent un texte plus long pendant la dictée."
+            "value": "Dites quelques mots en dictant, et Parola écrit un texte plus long."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abbreviazioni che diventano testo più lungo mentre detti."
+            "value": "Di' poche parole mentre detti e Parola scrive un testo più lungo."
           }
         }
       }
@@ -70759,31 +70659,31 @@
         }
       }
     },
-    "The MCP server other apps and agents use to drive Parola.": {
+    "For people who want Claude Code, Codex or a script to use Parola.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der MCP-Server, über den andere Apps und Agenten Parola steuern."
+            "value": "Für alle, die Parola mit Claude Code, Codex oder einem Skript verwenden möchten."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El servidor MCP que usan otras apps y agentes para controlar Parola."
+            "value": "Para quien quiera usar Parola desde Claude Code, Codex o un script."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le serveur MCP que d'autres apps et agents utilisent pour piloter Parola."
+            "value": "Pour utiliser Parola depuis Claude Code, Codex ou un script."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il server MCP con cui altre app e agenti pilotano Parola."
+            "value": "Per chi vuole usare Parola da Claude Code, Codex o uno script."
           }
         }
       }
@@ -71107,35 +71007,6 @@
         }
       }
     },
-    "The hotkey that turns speech into text in any app.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Taste, die in jeder App Sprache in Text verwandelt."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El atajo que convierte la voz en texto en cualquier app."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le raccourci qui transforme la parole en texte dans n'importe quelle app."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il tasto che trasforma la voce in testo in qualsiasi app."
-          }
-        }
-      }
-    },
     "The menu bar item carries quick actions and recent transcripts. Without the Dock icon Parola stays out of ⌘-Tab.": {
       "extractionState": "manual",
       "localizations": {
@@ -71161,6 +71032,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "La voce nella barra dei menu contiene azioni rapide e trascrizioni recenti. Senza icona nel Dock, Parola resta fuori da ⌘-Tab."
+          }
+        }
+      }
+    },
+    "Speak, and Parola types it in the app you're using.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du sprichst, und Parola schreibt es in die App, die du gerade verwendest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habla y Parola lo escribe en la app que estés usando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parlez, et Parola l'écrit dans l'app que vous utilisez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu parli e Parola scrive nell'app che stai usando."
           }
         }
       }
@@ -71252,31 +71152,31 @@
         }
       }
     },
-    "The model and language new transcriptions start with.": {
+    "The model, the language and the cleanup for new transcripts.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modell und Sprache, mit denen neue Transkriptionen starten."
+            "value": "Modell, Sprache und Bereinigung für neue Transkripte."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El modelo y el idioma con los que empiezan las transcripciones nuevas."
+            "value": "El modelo, el idioma y la limpieza de las transcripciones nuevas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le modèle et la langue avec lesquels démarre chaque nouvelle transcription."
+            "value": "Le modèle, la langue et le nettoyage des nouvelles transcriptions."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il modello e la lingua con cui parte ogni nuova trascrizione."
+            "value": "Il modello, la lingua e la pulizia delle nuove trascrizioni."
           }
         }
       }
@@ -71339,31 +71239,31 @@
         }
       }
     },
-    "The named exports Parola can write, and what each one puts in the file.": {
+    "The files Parola can write, each under a name you choose.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die benannten Exporte, die Parola schreiben kann, und was jeder davon in die Datei schreibt."
+            "value": "Die Dateien, die Parola schreiben kann, jede unter einem Namen deiner Wahl."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las exportaciones con nombre que Parola puede escribir y lo que pone cada una en el archivo."
+            "value": "Los archivos que Parola puede escribir, cada uno con el nombre que elijas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les exportations nommées que Parola peut écrire, et ce que chacune met dans le fichier."
+            "value": "Les fichiers que Parola peut écrire, chacun sous le nom de votre choix."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le esportazioni con nome che Parola può scrivere, e cosa mette ciascuna nel file."
+            "value": "I file che Parola può scrivere, ciascuno con il nome che scegli tu."
           }
         }
       }
@@ -71467,31 +71367,31 @@
         }
       }
     },
-    "The prompt library behind dictation cleanup and the Transcript menu.": {
+    "What you can ask the AI to do with a text, and your own requests.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Prompt-Sammlung hinter der Diktatbereinigung und dem Menü „Transkript“."
+            "value": "Was die KI mit einem Text tun kann, dazu deine eigenen Anweisungen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La biblioteca de prompts detrás de la limpieza del dictado y del menú Transcripción."
+            "value": "Lo que puedes pedir a la IA que haga con un texto, y tus propias peticiones."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La bibliothèque de prompts derrière le nettoyage de la dictée et le menu Transcription."
+            "value": "Ce que vous pouvez demander à l'IA de faire d'un texte, et vos propres demandes."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La libreria di prompt dietro la pulizia della dettatura e il menu Trascrizione."
+            "value": "Cosa puoi chiedere all'AI di fare con un testo, e le tue richieste."
           }
         }
       }
@@ -71757,31 +71657,31 @@
         }
       }
     },
-    "The speakers you name, the color each one wears, and where they show up.": {
+    "The people you name in transcripts, their colors and their voices.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Benannte Sprecher, ihre Farben und wo sie erscheinen."
+            "value": "Die Personen, die du in Transkripten benennst, ihre Farben und ihre Stimmen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los hablantes a los que pones nombre, el color de cada uno y dónde aparecen."
+            "value": "Las personas a las que pones nombre en las transcripciones, sus colores y sus voces."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les intervenants que vous nommez, la couleur de chacun et l'endroit où ils apparaissent."
+            "value": "Les personnes que vous nommez dans les transcriptions, leurs couleurs et leurs voix."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gli speaker a cui dai un nome, il colore di ciascuno e dove compaiono."
+            "value": "Le persone a cui dai un nome nelle trascrizioni, i loro colori e le loro voci."
           }
         }
       }
@@ -72076,31 +71976,31 @@
         }
       }
     },
-    "The tools Parola uses to download the audio of a link.": {
+    "What Parola needs to transcribe a video or another link.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Werkzeuge, mit denen Parola das Audio eines Links herunterlädt."
+            "value": "Was Parola braucht, um ein Video oder einen anderen Link zu transkribieren."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las herramientas que usa Parola para descargar el audio de un enlace."
+            "value": "Lo que Parola necesita para transcribir un vídeo u otro enlace."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les outils que Parola utilise pour télécharger l'audio d'un lien."
+            "value": "Ce dont Parola a besoin pour transcrire une vidéo ou un autre lien."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gli strumenti che Parola usa per scaricare l'audio di un link."
+            "value": "Cosa serve a Parola per trascrivere un video o un altro link."
           }
         }
       }
@@ -79566,31 +79466,31 @@
         }
       }
     },
-    "What happens to files exported from a batch run.": {
+    "The files Parola writes when you transcribe several at once.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Was mit Dateien aus einem Stapellauf passiert."
+            "value": "Die Dateien, die Parola schreibt, wenn du mehrere auf einmal transkribierst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qué pasa con los archivos exportados de un lote."
+            "value": "Los archivos que Parola escribe cuando transcribes varios a la vez."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce qu'il advient des fichiers exportés par un lot."
+            "value": "Les fichiers que Parola écrit quand vous en transcrivez plusieurs à la fois."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cosa succede ai file esportati da un lotto."
+            "value": "I file che Parola scrive quando ne trascrivi diversi insieme."
           }
         }
       }
@@ -79826,31 +79726,31 @@
         }
       }
     },
-    "Where a finished transcript is sent, starting with a folder in your Obsidian vault.": {
+    "Sends a transcript to Apple Notes, Notion, Obsidian and others.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wohin ein fertiges Transkript gesendet wird, etwa in einen Ordner im Obsidian-Vault."
+            "value": "Sendet ein Transkript an Apple Notizen, Notion, Obsidian und andere."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adónde se envía una transcripción terminada, empezando por una carpeta de tu bóveda de Obsidian."
+            "value": "Envía una transcripción a Notas de Apple, Notion, Obsidian y otras apps."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Où va une transcription terminée, à commencer par un dossier de votre coffre Obsidian."
+            "value": "Envoie une transcription vers Notes d'Apple, Notion, Obsidian et d'autres apps."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dove finisce una trascrizione pronta, a partire da una cartella del tuo vault Obsidian."
+            "value": "Invia una trascrizione a Note di Apple, Notion, Obsidian e altre app."
           }
         }
       }
@@ -79913,60 +79813,60 @@
         }
       }
     },
-    "Which input Parola records from, and what happens while recording.": {
+    "Which microphone Parola uses, and what happens while it records.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Von welchem Eingang Parola aufnimmt und was während der Aufnahme passiert."
+            "value": "Welches Mikrofon Parola verwendet und was während der Aufnahme passiert."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desde qué entrada graba Parola y qué pasa durante la grabación."
+            "value": "Qué micrófono usa Parola y qué pasa mientras graba."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'entrée depuis laquelle Parola enregistre, et ce qui se passe pendant l'enregistrement."
+            "value": "Le microphone que Parola utilise, et ce qui se passe pendant l'enregistrement."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Da quale ingresso registra Parola e cosa succede durante la registrazione."
+            "value": "Quale microfono usa Parola e cosa succede mentre registra."
           }
         }
       }
     },
-    "Which model answers each AI task: Apple Intelligence on this Mac, or a service you configure.": {
+    "Which AI writes your summaries, answers and translations.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Welches Modell jede KI-Aufgabe übernimmt: Apple Intelligence auf diesem Mac oder ein selbst eingerichteter Dienst."
+            "value": "Welche KI deine Zusammenfassungen, Antworten und Übersetzungen schreibt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qué modelo responde a cada tarea de IA: Apple Intelligence en este Mac o un servicio que configures."
+            "value": "Qué IA escribe tus resúmenes, respuestas y traducciones."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le modèle qui répond à chaque tâche d'IA : Apple Intelligence sur ce Mac, ou un service que vous configurez."
+            "value": "L'IA qui écrit vos résumés, vos réponses et vos traductions."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quale modello risponde per ogni funzione AI: Apple Intelligence su questo Mac, o un servizio che configuri tu."
+            "value": "Quale AI scrive i tuoi riassunti, le risposte e le traduzioni."
           }
         }
       }
@@ -86603,35 +86503,6 @@
         }
       }
     },
-    "Buttons for recording and tools, and keys that work from any app.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tasten für Aufnahme und Werkzeuge sowie Kurzbefehle, die in jeder App funktionieren."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Botones para grabar y para herramientas, y teclas que funcionan desde cualquier app."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Des boutons pour l'enregistrement et les outils, et des touches qui fonctionnent depuis n'importe quelle app."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pulsanti per registrare e per gli strumenti, e tasti che funzionano da qualsiasi app."
-          }
-        }
-      }
-    },
     "Shortcut buttons": {
       "extractionState": "manual",
       "localizations": {
@@ -86657,6 +86528,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pulsanti scorciatoia"
+          }
+        }
+      }
+    },
+    "Keys that work in any app, and the buttons in Parola's window.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasten, die in jeder App funktionieren, und die Schaltflächen im Parola-Fenster."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teclas que funcionan en cualquier app y los botones de la ventana de Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des touches qui fonctionnent dans toutes les apps, et les boutons de la fenêtre de Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasti che funzionano in qualsiasi app e i pulsanti nella finestra di Parola."
           }
         }
       }
@@ -111297,31 +111197,31 @@
         }
       }
     },
-    "Words Parola replaces as you dictate, in transcripts, or both, and the ones the speech model hears first.": {
+    "Names and terms Parola gets wrong, and how to write them.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wörter, die Parola beim Diktieren, in Transkripten oder in beidem ersetzt, und die, die das Sprachmodell zuerst hört."
+            "value": "Namen und Begriffe, die Parola falsch versteht, und wie sie geschrieben werden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las palabras que Parola reemplaza mientras dictas, en las transcripciones o en ambos, y las que el modelo de voz oye primero."
+            "value": "Nombres y términos en los que Parola se equivoca, y cómo se escriben."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les mots que Parola remplace pendant la dictée, dans les transcriptions ou les deux, et ceux que le modèle vocal entend en premier."
+            "value": "Les noms et les termes que Parola comprend mal, et la façon de les écrire."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le parole che Parola sostituisce mentre detti, nelle trascrizioni o in entrambi, e quelle che il modello vocale sente per prime."
+            "value": "Nomi e termini che Parola sbaglia, e come si scrivono."
           }
         }
       }

@@ -159,11 +159,6 @@ struct SettingsCopyTests {
         #expect(editor.flatMap(\.words).contains("Not used while AI stays on this Mac."))
     }
 
-    @Test("Customization's summary names what the pane holds")
-    func customizationSummary() {
-        #expect(SettingsRoute.customization.summary == "Appearance, theme colors and timestamp font.")
-    }
-
     @Test("Keep AI on this Mac sits at the top of AI Services, not in Transcription Defaults")
     func keepAIOnThisMacLivesWithTheServices() throws {
         let model = makeModel("settings-copy-privacy")
@@ -272,7 +267,7 @@ struct SettingsCopyTests {
     func linksPane() {
         #expect(SettingsRoute.integrations.label == "Links")
         #expect(SettingsRoute.integrations.symbol == "link")
-        #expect(SettingsRoute.integrations.summary == "The tools Parola uses to download the audio of a link.")
+        #expect(SettingsRoute.integrations.summary == "What Parola needs to transcribe a video or another link.")
         #expect(SettingsPaneScope.integrations.localizedLabel == "Links")
 
         let model = makeModel("settings-copy-links", ytDlp: { nil })

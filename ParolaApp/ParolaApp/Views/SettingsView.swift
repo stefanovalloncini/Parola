@@ -116,32 +116,32 @@ private struct SettingsRouteMeta {
     let scope: SettingsPaneScope?
 
     static let table: [SettingsRoute: SettingsRouteMeta] = [
-        .general: SettingsRouteMeta(titleKey: "General", summaryKey: "How Parola starts up, plus defaults that apply to every transcript.", symbol: "gearshape", scope: .general),
-        .customization: SettingsRouteMeta(titleKey: "Customization", summaryKey: "Appearance, theme colors and timestamp font.", symbol: "paintpalette", scope: .customization),
-        .watchedFolders: SettingsRouteMeta(titleKey: "Watched Folders", summaryKey: "Folders Parola watches, so anything dropped in is transcribed on its own.", symbol: "folder.badge.gearshape", scope: .watchedFolders),
-        .recordMeetings: SettingsRouteMeta(titleKey: "Record Meetings", summaryKey: "Recording meeting audio, and what Parola does when a call starts.", symbol: DS.categorySymbol(for: .meeting), scope: .recordMeetings),
-        .shortcuts: SettingsRouteMeta(titleKey: "Shortcuts", summaryKey: "Buttons for recording and tools, and keys that work from any app.", symbol: DS.Symbol.keyboardShortcuts, scope: .shortcuts),
-        .microphone: SettingsRouteMeta(titleKey: "Microphone", summaryKey: "Which input Parola records from, and what happens while recording.", symbol: DS.Symbol.microphone, scope: .microphone),
+        .general: SettingsRouteMeta(titleKey: "General", summaryKey: "How Parola starts, and what goes for every transcript.", symbol: "gearshape", scope: .general),
+        .customization: SettingsRouteMeta(titleKey: "Appearance", summaryKey: "Light or dark, the colors, and how a transcript looks.", symbol: "paintpalette", scope: .customization),
+        .watchedFolders: SettingsRouteMeta(titleKey: "Watched Folders", summaryKey: "Put a recording in one of these folders and Parola transcribes it.", symbol: "folder.badge.gearshape", scope: .watchedFolders),
+        .recordMeetings: SettingsRouteMeta(titleKey: "Meetings", summaryKey: "Recording calls, and what Parola does when one starts.", symbol: DS.categorySymbol(for: .meeting), scope: .recordMeetings),
+        .shortcuts: SettingsRouteMeta(titleKey: "Shortcuts", summaryKey: "Keys that work in any app, and the buttons in Parola's window.", symbol: DS.Symbol.keyboardShortcuts, scope: .shortcuts),
+        .microphone: SettingsRouteMeta(titleKey: "Microphone", summaryKey: "Which microphone Parola uses, and what happens while it records.", symbol: DS.Symbol.microphone, scope: .microphone),
         .liveCaptions: SettingsRouteMeta(titleKey: "Live Captions", summaryKey: "Captions of what you say or what your Mac plays, in a floating window.", symbol: "captions.bubble", scope: .liveCaptions),
-        .dictation: SettingsRouteMeta(titleKey: "Dictation", summaryKey: "The hotkey that turns speech into text in any app.", symbol: DS.categorySymbol(for: .dictation), scope: .dictation),
-        .snippets: SettingsRouteMeta(titleKey: "Snippets", summaryKey: "Short triggers that expand into longer text while you dictate.", symbol: "text.append", scope: .snippets),
-        .words: SettingsRouteMeta(titleKey: "Words", summaryKey: "Words Parola replaces as you dictate, in transcripts, or both, and the ones the speech model hears first.", symbol: "text.badge.checkmark", scope: .words),
+        .dictation: SettingsRouteMeta(titleKey: "Dictation", summaryKey: "Speak, and Parola types it in the app you're using.", symbol: DS.categorySymbol(for: .dictation), scope: .dictation),
+        .snippets: SettingsRouteMeta(titleKey: "Snippets", summaryKey: "Say a few words while you dictate, and Parola writes a longer text.", symbol: "text.append", scope: .snippets),
+        .words: SettingsRouteMeta(titleKey: "Words", summaryKey: "Names and terms Parola gets wrong, and how to write them.", symbol: "text.badge.checkmark", scope: .words),
         .localModels: SettingsRouteMeta(titleKey: "Local Models", summaryKey: "Speech models on this Mac, and the space they take up.", symbol: DS.Symbol.speechModel, scope: nil),
-        .transcriptionDefaults: SettingsRouteMeta(titleKey: "Transcription Defaults", summaryKey: "The model and language new transcriptions start with.", symbol: DS.categorySymbol(for: .transcription), scope: .transcriptionDefaults),
+        .transcriptionDefaults: SettingsRouteMeta(titleKey: "Transcription Defaults", summaryKey: "The model, the language and the cleanup for new transcripts.", symbol: DS.categorySymbol(for: .transcription), scope: .transcriptionDefaults),
         .translation: SettingsRouteMeta(titleKey: "Translation", summaryKey: "How Parola translates a transcript, and how it shows the result.", symbol: DS.Symbol.translation, scope: .translation),
         .readAloud: SettingsRouteMeta(titleKey: "Settings.Route.ReadAloud", summaryKey: "The voice Parola reads with, one for each language.", symbol: DS.Symbol.readAloud, scope: .readAloud),
-        .people: SettingsRouteMeta(titleKey: "People", summaryKey: "The speakers you name, the color each one wears, and where they show up.", symbol: DS.Symbol.people, scope: .people),
-        .ignoredSegments: SettingsRouteMeta(titleKey: "Ignored Segments", summaryKey: "Segments dropped from a transcript when the text matches a phrase in the list.", symbol: "line.3.horizontal.decrease", scope: .ignoredSegments),
-        .exportFormats: SettingsRouteMeta(titleKey: "Export Presets", summaryKey: "The named exports Parola can write, and what each one puts in the file.", symbol: DS.Symbol.export, scope: .exportFormats),
-        .batchExport: SettingsRouteMeta(titleKey: "Batch Export", summaryKey: "What happens to files exported from a batch run.", symbol: DS.Symbol.queue, scope: .batchExport),
-        .autoExport: SettingsRouteMeta(titleKey: "Auto-Export", summaryKey: "Rules that write a transcript to disk as soon as it's ready.", symbol: "doc.badge.gearshape", scope: .autoExport),
-        .sendTo: SettingsRouteMeta(titleKey: "Send To", summaryKey: "Where a finished transcript is sent, starting with a folder in your Obsidian vault.", symbol: "paperplane", scope: .sendTo),
-        .integrations: SettingsRouteMeta(titleKey: "Links", summaryKey: "The tools Parola uses to download the audio of a link.", symbol: "link", scope: .integrations),
-        .aiServices: SettingsRouteMeta(titleKey: "AI Services", summaryKey: "Which model answers each AI task: Apple Intelligence on this Mac, or a service you configure.", symbol: "sparkles", scope: .aiServices),
-        .prompts: SettingsRouteMeta(titleKey: "Prompts", summaryKey: "The prompt library behind dictation cleanup and the Transcript menu.", symbol: "text.book.closed", scope: .prompts),
-        .automation: SettingsRouteMeta(titleKey: "MCP & Automation", summaryKey: "The MCP server other apps and agents use to drive Parola.", symbol: "bolt", scope: .automation),
-        .updates: SettingsRouteMeta(titleKey: "Updates", summaryKey: "How Parola checks for new versions.", symbol: DS.Symbol.update, scope: .updates),
-        .advanced: SettingsRouteMeta(titleKey: "Advanced", summaryKey: "Backup, restore and reset for your settings, and the diagnostics log.", symbol: "wrench.and.screwdriver", scope: .advanced)
+        .people: SettingsRouteMeta(titleKey: "People", summaryKey: "The people you name in transcripts, their colors and their voices.", symbol: DS.Symbol.people, scope: .people),
+        .ignoredSegments: SettingsRouteMeta(titleKey: "Ignored Phrases", summaryKey: "Phrases Parola leaves out when they are all that a line says.", symbol: "line.3.horizontal.decrease", scope: .ignoredSegments),
+        .exportFormats: SettingsRouteMeta(titleKey: "Export Presets", summaryKey: "The files Parola can write, each under a name you choose.", symbol: DS.Symbol.export, scope: .exportFormats),
+        .batchExport: SettingsRouteMeta(titleKey: "Batch Export", summaryKey: "The files Parola writes when you transcribe several at once.", symbol: DS.Symbol.queue, scope: .batchExport),
+        .autoExport: SettingsRouteMeta(titleKey: "Auto-Export", summaryKey: "Saves a transcript as a file as soon as it's ready.", symbol: "doc.badge.gearshape", scope: .autoExport),
+        .sendTo: SettingsRouteMeta(titleKey: "Send To", summaryKey: "Sends a transcript to Apple Notes, Notion, Obsidian and others.", symbol: "paperplane", scope: .sendTo),
+        .integrations: SettingsRouteMeta(titleKey: "Links", summaryKey: "What Parola needs to transcribe a video or another link.", symbol: "link", scope: .integrations),
+        .aiServices: SettingsRouteMeta(titleKey: "AI Services", summaryKey: "Which AI writes your summaries, answers and translations.", symbol: "sparkles", scope: .aiServices),
+        .prompts: SettingsRouteMeta(titleKey: "Prompts", summaryKey: "What you can ask the AI to do with a text, and your own requests.", symbol: "text.book.closed", scope: .prompts),
+        .automation: SettingsRouteMeta(titleKey: "MCP & Automation", summaryKey: "For people who want Claude Code, Codex or a script to use Parola.", symbol: "bolt", scope: .automation),
+        .updates: SettingsRouteMeta(titleKey: "Updates", summaryKey: "New versions of Parola, and when to install them.", symbol: DS.Symbol.update, scope: .updates),
+        .advanced: SettingsRouteMeta(titleKey: "Advanced", summaryKey: "Save, restore or reset your settings, and get a log when something goes wrong.", symbol: "wrench.and.screwdriver", scope: .advanced)
     ]
 }
 
@@ -163,8 +163,7 @@ enum SettingsSidebarCatalog {
             SidebarGroup(id: "transcription", titleKey: "Settings.Group.Transcription", routes: [.localModels, .transcriptionDefaults, .translation, .readAloud, .people, .ignoredSegments]),
             SidebarGroup(id: "export", titleKey: "Settings.Group.Export", routes: [.exportFormats, .batchExport, .autoExport, .sendTo]),
             SidebarGroup(id: "ai", titleKey: "Settings.Group.AI", routes: [.aiServices, .prompts]),
-            SidebarGroup(id: "automation", titleKey: "Settings.Group.Automation", routes: [.automation]),
-            SidebarGroup(id: "end", titleKey: "Settings.Group.Support", routes: [.advanced])
+            SidebarGroup(id: "end", titleKey: "Settings.Group.Support", routes: [.automation, .advanced])
         ]
     }
 

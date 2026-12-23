@@ -333,7 +333,6 @@ enum DS {
         case "transcription": return .teal
         case "export": return .green
         case "ai": return .purple
-        case "automation": return .cyan
         default: return .gray
         }
     }
