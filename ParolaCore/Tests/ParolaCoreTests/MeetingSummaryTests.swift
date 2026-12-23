@@ -97,13 +97,20 @@ struct MeetingSummaryTests {
         #endif
     }
 
-    @Test("a greeting gets no chapters, whatever the model writes")
+    @Test("a greeting gets no chapters and no task the model made up, and a short note keeps its own")
     func greetingHasNoChapters() async throws {
-        let model = MockLanguageModel(scriptedResponses: ["SUMMARY:\nTwo people check that they hear each other.\n\nCHAPTERS:\n00:00  Greeting\n"])
+        let model = MockLanguageModel(scriptedResponses: ["SUMMARY:\nTwo people check that they hear each other.\n\nCHAPTERS:\n00:00  Greeting\n\nACTION ITEMS:\n- None\n- Confirm the quality of the audio\n"])
         let service = SummaryService(budget: TokenBudget(tokens: 3500), features: FeatureSet(enabled: [.ai])) { _ in model }
         let summary = try await service.summarise(transcript([("Laura", "Hello, can you hear me?"), ("Luca", "Yes, I can.")]))
         #expect(summary.text == "Two people check that they hear each other.")
         #expect(summary.chapters.isEmpty)
+        #expect(summary.actionItems.isEmpty)
+
+        let note = SummaryService(budget: TokenBudget(tokens: 3500), features: FeatureSet(enabled: [.ai])) { _ in
+            MockLanguageModel(scriptedResponses: ["SUMMARY:\nA note.\n\nACTION ITEMS:\n- Phone the dentist on Monday\n"])
+        }
+        let kept = try await note.summarise(transcript([("Laura", "Note to self, call the dentist on Monday to move the appointment.")]))
+        #expect(kept.actionItems == ["Phone the dentist on Monday"])
     }
 
     @Test("Automatic is Meeting only for a recorded meeting where more than one person speaks")

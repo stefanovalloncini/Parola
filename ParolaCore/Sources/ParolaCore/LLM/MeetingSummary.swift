@@ -249,8 +249,8 @@ enum MeetingSummary {
         private let text: String
         /// What each speaker said that "someone" should do. Asking is not taking it on, and a model often reads it so.
         private let left: [(speaker: String, words: Set<String>)]
-        /// Notes in another language than the transcript name a date in words it doesn't have.
-        private let checksDates: Bool
+        /// Notes in another language than the transcript name things in words it doesn't have.
+        private let sharesLanguage: Bool
 
         init(_ transcript: Transcript, notesIn language: String?) {
             var speakers: [String: String] = [:]
@@ -272,7 +272,7 @@ enum MeetingSummary {
             self.words = words
             text = Self.folded(transcript.segments.map(\.text).joined(separator: " "))
             self.left = left
-            checksDates = language != nil && language == TextLanguageGuess.dominantLanguage(of: transcript.segments)
+            sharesLanguage = language != nil && language == TextLanguageGuess.dominantLanguage(of: transcript.segments)
         }
 
         func owner(_ name: String?, of task: String) -> String? {
@@ -285,8 +285,16 @@ enum MeetingSummary {
 
         func date(_ date: String?) -> String? {
             guard let date = MeetingSummary.said(date) else { return nil }
-            guard checksDates, !text.contains(Self.folded(date)) else { return date }
+            guard sharesLanguage, !text.contains(Self.folded(date)) else { return date }
             return Self.words(in: date).contains { ($0.count > 3 || $0.contains(where: \.isNumber)) && words.contains($0) } ? date : nil
+        }
+
+        /// Whether a task is made of words the recording has: from a sound check a model makes "Confirm that the audio is clear".
+        func speaks(of task: String) -> Bool {
+            let named = Self.words(in: task).filter { $0.count > 3 }.map { $0.prefix(4) }
+            guard sharesLanguage, task.contains(" "), !named.isEmpty else { return true }
+            let said = Set(words.map { $0.prefix(4) })
+            return named.filter(said.contains).count * 2 >= named.count
         }
 
         private static let anybody: Set<String> = [
