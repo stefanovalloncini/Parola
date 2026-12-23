@@ -24,6 +24,8 @@ enum DictationHUDPlacement {
         var downloading = false
         var nothingHeard = false
         var notch: NSRect?
+        /// The height an outcome's text and button need inside the panel; a long reason takes more than the card's usual height.
+        var outcomeHeight: CGFloat = 0
     }
 
     /// The camera housing's rectangle in screen coordinates, from the screen's top safe-area inset and the two menu-bar areas either side of it; nil on a screen without one.
@@ -126,18 +128,19 @@ enum DictationHUDPlacement {
 
     private static func size(for context: Context) -> NSSize {
         let cardWidth = cardWidth(for: context.style)
+        if context.failedMessageVisible {
+            // The minimal dot borrows the near-field card: alone it can't say why.
+            let usual: CGFloat = context.style == .overlay ? 84 : 96
+            return NSSize(width: cardWidth, height: max(usual, context.outcomeHeight + 2 * DS.Spacing.tight))
+        }
         switch context.style {
         case .nearField, .notch, .hidden:
-            let expanded = context.hasPartial || context.failedMessageVisible
-            if expanded { return NSSize(width: cardWidth, height: 96) }
+            if context.hasPartial { return NSSize(width: cardWidth, height: 96) }
             return NSSize(width: context.downloading ? 308 : 200, height: 44)
         case .overlay:
-            if context.failedMessageVisible { return NSSize(width: cardWidth, height: 84) }
             let compactWidth: CGFloat = context.listeningCompact ? 336 : 268
             return NSSize(width: context.hasPartial ? cardWidth : compactWidth, height: context.hasPartial ? overlayTallestHeight : 64)
         case .minimal:
-            // A failure borrows the near-field card: a lone dot can't say why.
-            if context.failedMessageVisible { return NSSize(width: cardWidth, height: 96) }
             // "Nothing heard" needs the near-field capsule's room.
             return NSSize(width: context.nothingHeard ? 200 : 44, height: 44)
         }

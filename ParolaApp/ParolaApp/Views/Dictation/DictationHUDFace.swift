@@ -55,6 +55,8 @@ struct DictationHUDFace: View {
     var onUndo: (() -> Void)?
     var onDownloadAgain: (() -> Void)?
     var onShowMenu: (() -> Void)?
+    /// How tall an outcome's row came out, for the panel to grow with a long reason; 0 once it is gone.
+    var onOutcomeHeight: ((CGFloat) -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
@@ -251,54 +253,59 @@ struct DictationHUDFace: View {
                     .font(.system(size: 15))
                     .foregroundStyle(DS.Color.warningText)
             }
-            Text(verbatim: label)
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(isUncleaned ? AnyShapeStyle(DS.Color.warningText) : AnyShapeStyle(.primary))
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            if case .learned = phase, let onUndo {
-                Button("Undo", action: onUndo)
-                    .buttonStyle(.quiet)
-                    .font(DS.Font.caption.weight(.semibold))
-                    .foregroundStyle(DS.Color.accentInk)
-                    .axLeaf("HUD.Button.UndoLearned")
-            } else if let onCopyOriginal {
-                Button("Copy Original", action: onCopyOriginal)
-                    .buttonStyle(.quiet)
-                    .font(DS.Font.caption.weight(.semibold))
-                    .foregroundStyle(DS.Color.accentInk)
-                    .axLeaf("HUD.Button.CopyOriginal")
-            } else if let onDownloadAgain {
-                Button("Download Again", action: onDownloadAgain)
-                    .buttonStyle(.quiet)
-                    .font(DS.Font.caption.weight(.semibold))
-                    .foregroundStyle(DS.Color.accentInk)
-                    .axLeaf("HUD.Button.DownloadAgain")
-            } else if let onTryAgain {
-                Button("Try Again", action: onTryAgain)
-                    .buttonStyle(.quiet)
-                    .font(DS.Font.caption.weight(.semibold))
-                    .foregroundStyle(DS.Color.accentInk)
-                    .axLeaf("HUD.Button.TryAgain")
-            } else if let onShowHistory {
-                Button("Show in History", action: onShowHistory)
-                    .buttonStyle(.quiet)
-                    .font(DS.Font.caption.weight(.semibold))
-                    .foregroundStyle(DS.Color.accentInk)
-                    .axLeaf("HUD.Button.ShowInHistory")
-            } else if let onCopy {
-                Button("Copy", action: onCopy)
-                    .buttonStyle(.quiet)
-                    .font(DS.Font.caption.weight(.semibold))
-                    .foregroundStyle(DS.Color.accentInk)
-                    .axLeaf("HUD.Button.Copy")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: DS.Spacing.regular) {
+                    outcomeText.lineLimit(1)
+                    Spacer(minLength: 0)
+                    outcomeButton
+                }
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                    outcomeText.lineLimit(6)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    outcomeButton
+                }
             }
             control
         }
         .padding(.horizontal, isOverlay ? DS.Spacing.medium : DS.Spacing.regular)
+        .padding(.vertical, DS.Spacing.regular)
         .frame(width: cardWidth)
-        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: outcomeEdge)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onOutcomeHeight?($0) }
+        .onDisappear { onOutcomeHeight?(0) }
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: outcomeEdge)
+    }
+
+    private var outcomeText: some View {
+        Text(verbatim: label)
+            .font(DS.Font.bodyStrong)
+            .foregroundStyle(isUncleaned ? AnyShapeStyle(DS.Color.warningText) : AnyShapeStyle(.primary))
+    }
+
+    @ViewBuilder
+    private var outcomeButton: some View {
+        if case .learned = phase, let onUndo {
+            quietButton("Undo", id: "HUD.Button.UndoLearned", action: onUndo)
+        } else if let onCopyOriginal {
+            quietButton("Copy Original", id: "HUD.Button.CopyOriginal", action: onCopyOriginal)
+        } else if let onDownloadAgain {
+            quietButton("Download Again", id: "HUD.Button.DownloadAgain", action: onDownloadAgain)
+        } else if let onTryAgain {
+            quietButton("Try Again", id: "HUD.Button.TryAgain", action: onTryAgain)
+        } else if let onShowHistory {
+            quietButton("Show in History", id: "HUD.Button.ShowInHistory", action: onShowHistory)
+        } else if let onCopy {
+            quietButton("Copy", id: "HUD.Button.Copy", action: onCopy)
+        }
+    }
+
+    private func quietButton(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.quiet)
+            .font(DS.Font.caption.weight(.semibold))
+            .foregroundStyle(DS.Color.accentInk)
+            .axLeaf(id)
     }
 
     // MARK: - Indicator, label and clock
