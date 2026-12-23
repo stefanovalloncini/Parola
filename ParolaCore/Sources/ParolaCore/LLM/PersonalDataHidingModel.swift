@@ -24,14 +24,20 @@ public final class PersonalDataExchange: Sendable {
     /// No placeholder a reply writes is longer, brackets and escapes included.
     let longestPlaceholder: Int
 
-    public convenience init(rules: PersonalDataRules, people: [String] = []) {
-        self.init(finder: PersonalDataFinder(rules: rules, people: people), rules: rules)
+    /// `transcript` is what a search of the whole transcript found, when the exchange is about one: it goes out in parts, and one part can
+    /// say who another part names.
+    public convenience init(rules: PersonalDataRules, people: [String] = [], after transcript: PersonalDataMask? = nil) {
+        self.init(finder: PersonalDataFinder(rules: rules, people: people), rules: rules, after: transcript)
     }
 
-    init(finder: PersonalDataFinder, rules: PersonalDataRules) {
+    init(finder: PersonalDataFinder, rules: PersonalDataRules, after transcript: PersonalDataMask? = nil) {
         self.finder = finder
         labels = rules.placeholders
-        let all = PersonalDataKind.allCases.map { (label: rules.placeholders.label($0), kind: $0) }
+        ledger.withLock { $0.seen = transcript }
+        // A model that answers in another language may translate the label too.
+        let all = PersonalDataKind.allCases.flatMap { kind in
+            ([rules.placeholders.label(kind)] + (Self.translatedLabels[kind] ?? [])).map { (label: $0, kind: kind) }
+        }
         kindsByLabel = Dictionary(all.map { (Self.plain($0.label), $0.kind) }, uniquingKeysWith: { first, _ in first })
         longestPlaceholder = (all.map(\.label.count).max() ?? 0) + 24
         // A model drops an accent or a hyphen as easily as it changes the case.
@@ -39,13 +45,24 @@ public final class PersonalDataExchange: Sendable {
             .map { $0.split { !$0.isLetter && !$0.isNumber }.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: #"[^\p{L}\p{N}\n]{0,3}"#) }
             .joined(separator: "|")
         let number = #"[\s_#:\-]{0,3}(\d{1,5})([a-z]{0,2})(?![\p{L}\p{N}])"#
-        bracketed = PersonalDataPattern(#"\\?[\[【]\s*("# + anyLabel + ")" + number + #"(['’]?s?)\s*(?:\\?[\]】])?"#)
+        bracketed = PersonalDataPattern(
+            #"\\?[\[【]\s*("# + anyLabel + ")" + number + #"(['’]?s?)((?:\s*[/,&+]\s*\d{1,5}[a-z]{0,2}(?![\p{L}\p{N}]))*)\s*(?:\\?[\]】])?"#
+        )
         // Without its brackets only the exact words count, or "Name 1": "phone 2" and "card 1" are ordinary English.
-        let exact = (all.map(\.label) + [rules.placeholders.label(.name).capitalized]).map { NSRegularExpression.escapedPattern(for: $0) }
+        let exact = (PersonalDataKind.allCases.map(rules.placeholders.label) + [rules.placeholders.label(.name).capitalized]).map { NSRegularExpression.escapedPattern(for: $0) }
         bare = PersonalDataPattern(
-            #"(?<![\p{L}\p{N}])("# + exact.joined(separator: "|") + ")" + number + #"()\s*(?:\\?[\]】])?"#, caseSensitive: true
+            #"(?<![\p{L}\p{N}])("# + exact.joined(separator: "|") + ")" + number + #"()()\s*(?:\\?[\]】])?"#, caseSensitive: true
         )
     }
+
+    /// The labels of a placeholder in the app's five languages.
+    private static let translatedLabels: [PersonalDataKind: [String]] = [
+        .name: ["NAME", "NOMBRE", "NOM", "NOME"], .phone: ["PHONE", "TELEFON", "TELÉFONO", "TÉLÉPHONE", "TELEFONO"],
+        .email: ["E-MAIL", "CORREO"], .address: ["ADDRESS", "ADRESSE", "DIRECCIÓN", "INDIRIZZO"],
+        .card: ["CARD", "KARTE", "TARJETA", "CARTE", "CARTA"], .iban: ["IBAN"],
+        .idNumber: ["ID NUMBER", "ID-NUMMER", "NÚMERO DE IDENTIDAD", "NUMÉRO D’IDENTITÉ", "CODICE PERSONALE"],
+        .word: ["HIDDEN", "VERBORGEN", "OCULTO", "MASQUÉ", "NASCOSTO"],
+    ]
 
     private static func plain(_ label: String) -> String {
         PersonalDataNames.folded(label).filter { $0.isLetter || $0.isNumber }
@@ -64,12 +81,14 @@ public final class PersonalDataExchange: Sendable {
 
     /// The texts with a placeholder for everything found in them, the same one as before for words seen before.
     public func hiding(_ texts: [String]) async -> [String] {
-        let mask = await finder.search(PersonalDataContent(texts: texts), after: ledger.withLock { $0.seen }).mask()
+        var content = PersonalDataContent(texts: texts)
+        content.isPrompt = true
+        let mask = await finder.search(content, after: ledger.withLock { $0.seen }).mask()
         return ledger.withLock { ledger in
             ledger.seen = mask
             for text in texts { reserve(in: text, &ledger) }
             return texts.map { text in
-                let chain = PersonalDataChain([text])
+                let chain = PersonalDataChain([text], isPrompt: true)
                 return chain.replacing(mask.matches(in: chain)) { match, words in placeholder(for: match, words: words, &ledger) }[0]
             }
         }
@@ -107,16 +126,19 @@ public final class PersonalDataExchange: Sendable {
         var number: Int
         var letter: String
         var ending: String
+        /// The other numbers in the same brackets, as in [NAME 1/2].
+        var others: String
         var key: String { PersonalDataExchange.key(kind, number, letter) }
     }
 
     private func occurrences(in text: PersonalDataText, of pattern: PersonalDataPattern) -> [Occurrence] {
         pattern.matches(in: text).compactMap { match in
             guard let range = Range(match.range), let label = Range(match.range(at: 1)), let digits = Range(match.range(at: 2)),
-                  let letter = Range(match.range(at: 3)), let ending = Range(match.range(at: 4)),
+                  let letter = Range(match.range(at: 3)), let ending = Range(match.range(at: 4)), let others = Range(match.range(at: 5)),
                   let kind = kindsByLabel[Self.plain(text.substring(label))], let number = Int(text.substring(digits)) else { return nil }
             return Occurrence(
-                range: range, kind: kind, number: number, letter: text.substring(letter).lowercased(), ending: text.substring(ending)
+                range: range, kind: kind, number: number, letter: text.substring(letter).lowercased(), ending: text.substring(ending),
+                others: text.substring(others)
             )
         }
     }
@@ -139,10 +161,23 @@ public final class PersonalDataExchange: Sendable {
             guard let original = words[one.key] ?? words[Self.key(one.kind, one.number, "")] else { continue }
             let trailing = text.substring(one.range).reversed().prefix { $0.isWhitespace }
             result.replaceCharacters(
-                in: NSRange(location: one.range.lowerBound, length: one.range.count), with: original + one.ending + String(trailing.reversed())
+                in: NSRange(location: one.range.lowerBound, length: one.range.count), with: original + one.ending + Self.restoring(one.others, of: one.kind, from: words) + String(trailing.reversed())
             )
         }
         return (result as String, cut)
+    }
+
+    private static let otherNumber = PersonalDataPattern(#"(\d{1,5})([a-z]{0,2})"#)
+
+    private static func restoring(_ others: String, of kind: PersonalDataKind, from words: [String: String]) -> String {
+        let result = NSMutableString(string: others)
+        for match in otherNumber.matches(in: PersonalDataText(others)).reversed() {
+            guard let number = Int((others as NSString).substring(with: match.range(at: 1))) else { continue }
+            let letter = (others as NSString).substring(with: match.range(at: 2)).lowercased()
+            guard let original = words[key(kind, number, letter)] ?? words[key(kind, number, "")] else { continue }
+            result.replaceCharacters(in: match.range, with: original)
+        }
+        return result as String
     }
 
     /// Gives the words back in a reply that arrives in pieces, which can cut a placeholder anywhere: the end of what has come waits until

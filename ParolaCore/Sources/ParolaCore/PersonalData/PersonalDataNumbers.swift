@@ -3,11 +3,82 @@ import Foundation
 /// Finds the numbers that say who someone is: phones, payment cards, IBANs and tax or identity numbers. Digits read out in
 /// groups or one by one, with spaces, dots, dashes, pauses or a line break between them, are one number.
 struct PersonalDataNumbers {
+    /// The text without its asides, every other character where it was.
     let text: PersonalDataText
+    private let asides: [Range<Int>]
+
+    init(text: PersonalDataText) {
+        asides = Self.asides(in: text)
+        guard !asides.isEmpty else {
+            self.text = text
+            return
+        }
+        let blanked = NSMutableString(string: text.string)
+        for aside in asides {
+            blanked.replaceCharacters(in: NSRange(aside), with: String(repeating: Self.blank, count: aside.count))
+        }
+        self.text = PersonalDataText(blanked as String)
+    }
 
     func matches() -> [PersonalDataMatch] {
         let codes = ibans() + fiscalCodes() + corsicanNumbers()
-        return codes + runs(outside: codes.map(\.range)).flatMap { matches(in: $0) }
+        return (codes + runs(outside: codes.map(\.range)).flatMap { matches(in: $0) }).flatMap(parts(of:))
+    }
+
+    // MARK: - What the other person says meanwhile
+
+    /// A line separator: white space to every pattern, and in no transcript.
+    private static let blank: Character = "\u{2028}"
+    private static let line = PersonalDataPattern(#"[^\n]+"#)
+    private static let digit = PersonalDataPattern(#"\p{Nd}"#)
+    private static let word = PersonalDataPattern(#"\p{L}[\p{L}'’\-]*"#)
+
+    /// The lines of a few words between two lines with digits, such as the "Ok." of whoever writes the number down.
+    private static func asides(in text: PersonalDataText) -> [Range<Int>] {
+        guard text.string.utf8.contains(UInt8(ascii: "\n")) else { return [] }
+        var asides: [Range<Int>] = []
+        var waiting: [Range<Int>] = []
+        var followsDigits = false
+        for range in line.ranges(in: text) {
+            let said = text.substring(range)
+            guard range.count <= 24, !digit.isFound(in: said) else {
+                let hasDigits = digit.isFound(in: said) || groupPattern.isFound(in: said)
+                if hasDigits, followsDigits { asides += waiting }
+                waiting = []
+                followsDigits = hasDigits
+                continue
+            }
+            let words = word.ranges(in: PersonalDataText(said)).map { PersonalDataText(said).substring($0).lowercased() }
+            if !words.isEmpty, words.allSatisfy({ digitWords[$0] != nil }) {
+                if followsDigits { asides += waiting }
+                waiting = []
+                followsDigits = true
+            } else if words.count <= 4, waiting.count < 3 {
+                waiting.append(range)
+            } else {
+                waiting = []
+                followsDigits = groupPattern.isFound(in: said)
+            }
+        }
+        return asides
+    }
+
+    /// A number read out around an aside, without the aside.
+    private func parts(of match: PersonalDataMatch) -> [PersonalDataMatch] {
+        let inside = asides.filter { $0.overlaps(match.range) }
+        guard !inside.isEmpty else { return [match] }
+        var parts: [PersonalDataMatch] = []
+        var start = match.range.lowerBound
+        for end in inside.map(\.lowerBound) + [match.range.upperBound] {
+            let said = text.substring(start..<max(start, end))
+            let takesUp = parts.isEmpty ? nil : Self.takingUpAtStart.ranges(in: PersonalDataText(said)).first
+            let lead = takesUp?.upperBound ?? said.prefix(while: \.isWhitespace).utf16.count, trail = String(said.reversed().prefix(while: \.isWhitespace)).utf16.count
+            if lead + trail < said.utf16.count {
+                parts.append(PersonalDataMatch(range: (start + lead)..<(end - trail), kind: match.kind, key: match.key, continues: !parts.isEmpty))
+            }
+            start = inside.first { $0.lowerBound == end }?.upperBound ?? end
+        }
+        return parts
     }
 
     /// The numbers `known` recognizes by their digits, whatever the words around them say.
@@ -16,7 +87,7 @@ struct PersonalDataNumbers {
             matches(in: run) { window in
                 known(window.digits).map { PersonalDataMatch(range: window.start..<window.end, kind: $0.kind, key: $0.key) }
             }
-        }
+        }.flatMap(parts(of:))
     }
 
     /// Nine digits tell two phone numbers apart and leave out what is dialled only from another country.
@@ -57,14 +128,37 @@ struct PersonalDataNumbers {
         "nine": "9", "nove": "9", "nueve": "9", "neuf": "9", "neun": "9",
     ]
 
-    private static let groupPattern = PersonalDataPattern(
-        #"\p{Nd}+|(?<![\p{L}\p{N}])(?:"# + digitWords.keys.sorted { $0.count > $1.count }.joined(separator: "|") + #")(?![\p{L}\p{N}])"#
-    )
+    private static let groupPattern: PersonalDataPattern = {
+        let words = digitWords.keys.sorted { $0.count > $1.count }.joined(separator: "|")
+        return PersonalDataPattern(
+            #"\p{Nd}+|(?<![\p{L}\p{N}])(?:"# + words + #")(?![\p{L}\p{N}])"#
+                + #"|(?<![\p{L}\p{N}])(?:"# + repeats.keys.joined(separator: "|") + #")[\s\-]+(?:\p{Nd}|"# + words + #")(?![\p{L}\p{N}])"#
+        )
+    }()
+    /// "Double oh", "doppio zero".
+    private static let repeats = ["double": 2, "triple": 3, "doppio": 2, "doppia": 2, "triplo": 3, "doble": 2, "doppel": 2, "doppelt": 2]
     /// What a pause between two groups can be: spaces, light punctuation, a hesitation.
     private static let gapPattern = PersonalDataPattern(
         #"^(?:[\s.,\-–—/()…·]*(?:(?:uh|uhm|erm|ehm|eh|ähm|äh|euh|hmm|mmm|mh)[\s.,\-–—…]+)?|\s?[,…]\s?um[,…]\s?)$"#
     )
     private static let plusPattern = PersonalDataPattern(#"(?:\+|(?<![\p{L}\p{N}])(?:plus|più|más)\s)[\s(]{0,2}$"#)
+
+    /// What stands between two groups, without an aside and the "and then" that takes the number up again after it.
+    private func pause(_ range: Range<Int>) -> String {
+        let written = text.substring(range)
+        guard written.contains(Self.blank) else { return written }
+        let gap = written.filter { $0 != Self.blank }
+        return Self.takingUp.lastStart(in: gap).map { String(gap.utf16.prefix($0)) ?? gap } ?? gap
+    }
+
+    private func pauseLength(_ range: Range<Int>) -> Int {
+        guard range.count > 14, range.count <= 80 else { return range.count }
+        return asides.reduce(range.count) { $1.overlaps(range) ? $0 - $1.count : $0 }
+    }
+
+    private static let takingUpWords = #"(?:(?:e|poi|and|then|y|luego|et|puis|und|dann)[\s,]+)+"#
+    private static let takingUp = PersonalDataPattern(#"(?<!\p{L})"# + takingUpWords + "$")
+    private static let takingUpAtStart = PersonalDataPattern(#"^\s*"# + takingUpWords)
 
     private func runs(outside codes: [Range<Int>]) -> [Run] {
         var runs: [Run] = []
@@ -75,14 +169,15 @@ struct PersonalDataNumbers {
                 continue
             }
             let written = text.substring(range)
-            let word = Self.digitWords[written.lowercased()]
+            let word = Self.spoken(written)
             let group = Group(
                 range: range, digits: word ?? Self.digits(of: written), isWord: word != nil,
                 touchesBefore: text.before(range.lowerBound, 1).contains(where: \.isLetter),
                 touchesAfter: text.after(range.upperBound, 1).contains(where: \.isLetter)
             )
-            if let before = last, !runs.isEmpty, !before.touchesAfter, !group.touchesBefore, range.lowerBound - before.range.upperBound <= 14 {
-                let gap = text.substring(before.range.upperBound..<range.lowerBound)
+            if let before = last, !runs.isEmpty, !before.touchesAfter, !group.touchesBefore,
+               pauseLength(before.range.upperBound..<range.lowerBound) <= 14 {
+                let gap = pause(before.range.upperBound..<range.lowerBound)
                 if gap.contains("+") == false, Self.gapPattern.isFound(in: gap) {
                     runs[runs.count - 1].groups.append(group)
                     runs[runs.count - 1].gaps.append(gap)
@@ -99,6 +194,13 @@ struct PersonalDataNumbers {
             last = group
         }
         return runs
+    }
+
+    /// The digits a word stands for, twice over in "double seven"; nil for digits written as such.
+    private static func spoken(_ written: String) -> String? {
+        let words = written.lowercased().split { $0.isWhitespace || $0 == "-" }.map(String.init)
+        guard let last = words.last, let digit = digitWords[last] ?? (words.count > 1 ? digits(of: last) : nil) else { return nil }
+        return String(repeating: digit, count: words.count > 1 ? repeats[words[0]] ?? 1 : 1)
     }
 
     private static func digits(of written: String) -> String {
@@ -185,7 +287,7 @@ struct PersonalDataNumbers {
 
     /// `count` letters and digits from `start`, across gaps of light punctuation; nil when the text runs into something else first.
     private func gathered(from start: Int, count: Int, widestGap: Int) -> (range: Range<Int>, characters: String, endsWhole: Bool)? {
-        let ahead = text.after(start, count * (widestGap + 1))
+        let ahead = text.after(start, count * (widestGap + 1) + asides.reduce(0) { $0 + $1.count })
         var characters = ""
         var end = start
         var offset = start
@@ -201,7 +303,7 @@ struct PersonalDataNumbers {
                 characters.append(character)
                 gap = 0
                 end = offset + character.utf16.count
-            } else {
+            } else if character != Self.blank {
                 gap += 1
                 guard gap <= widestGap, character.isWhitespace || ".,-–—/".contains(character) else { return nil }
             }
@@ -214,7 +316,7 @@ struct PersonalDataNumbers {
     /// Italy's codice fiscale: six letters, two digits, a letter, two digits, a letter, three digits and a check letter. A letter can
     /// stand for a digit where two people would share a code.
     private static let fiscalCode: PersonalDataPattern = {
-        let gap = #"[\s.,\-]{0,3}"#
+        let gap = #"[\s.,\-]{0,3}(?:\x{2028}+\s)?"#
         let digit = "[0-9LMNPQRSTUV]"
         let places = Array(repeating: "[A-Z]", count: 6) + [digit, digit, "[ABCDEHLMPRST]", digit, digit, "[A-Z]", digit, digit, digit, "[A-Z]"]
         return PersonalDataPattern(#"(?<![\p{L}\p{N}])"# + places.joined(separator: gap) + #"(?![\p{L}\p{N}])"#)

@@ -26,6 +26,8 @@ struct PersonalDataMatch: Sendable, Equatable {
     var kind: PersonalDataKind
     /// What makes two stretches one finding: the digits of a number, the letters of an address, the person.
     var key: String
+    /// The rest of the number before it, on the other side of what someone said meanwhile.
+    var continues = false
 
     var id: String { "\(kind.rawValue):\(key)" }
 
@@ -39,7 +41,7 @@ struct PersonalDataMatch: Sendable, Equatable {
             }
             let range = last.range.lowerBound..<max(last.range.upperBound, match.range.upperBound)
             let kept = match.kind.rank < last.kind.rank ? match : last
-            out[out.count - 1] = PersonalDataMatch(range: range, kind: kept.kind, key: kept.key)
+            out[out.count - 1] = PersonalDataMatch(range: range, kind: kept.kind, key: kept.key, continues: last.id == match.id ? last.continues || match.continues : last.continues && match.continues)
         }
         return out
     }

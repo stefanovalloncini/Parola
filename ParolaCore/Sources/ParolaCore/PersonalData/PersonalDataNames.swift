@@ -9,6 +9,8 @@ struct PersonalDataNames: Sendable {
         /// Without case or accents.
         var folded: String
         var isCapitalized: Bool
+        /// False in a script without capitals, such as Arabic, where a missing one says nothing.
+        var isCased: Bool
         var opensSentence: Bool
     }
 
@@ -31,6 +33,8 @@ struct PersonalDataNames: Sendable {
     }
 
     private(set) var people: [Person] = []
+    /// Where in ``people`` each written name is.
+    private var byForm: [[String]: Int] = [:]
     /// Every word of every name.
     private var known: Set<String> = []
     private var byFirstWord: [String: [Int]] = [:]
@@ -38,8 +42,12 @@ struct PersonalDataNames: Sendable {
     private var single: [String: (key: String, source: Source)] = [:]
     /// Names in a script without spaces, found as they are written.
     private var unspaced: [(text: String, key: String)] = []
-    /// Words the text also writes in lower case: at the start of a sentence they may be no name.
+    /// Words a text with capitals also writes without one: at the start of a sentence they may be no name.
     private var ordinary: Set<String> = []
+    /// Whole names as an address or a hashtag writes them: giuliaferri, ferrigiulia.
+    private var joined: [String: String] = [:]
+    /// An initial and a surname as a handle writes them, which can be a word anywhere else: price for Paul Rice.
+    private var handles: [String: String] = [:]
 
     // MARK: - Words
 
@@ -53,7 +61,8 @@ struct PersonalDataNames: Sendable {
         func close(at end: Int) {
             guard !current.isEmpty else { return }
             words.append(Word(
-                range: start..<end, folded: folded(current), isCapitalized: current.first?.isUppercase == true, opensSentence: opensSentence
+                range: start..<end, folded: folded(current), isCapitalized: current.first?.isUppercase == true,
+                isCased: current.first?.isCased == true, opensSentence: opensSentence
             ))
             opensSentence = false
             current = ""
@@ -81,8 +90,11 @@ struct PersonalDataNames: Sendable {
     /// Adds two to four words in a row with a capital, which in a language that keeps capitals for names is one: a person's, a company's or a
     /// place's. Only for a language whose names can't be looked up. "Ciao Marta" adds nothing once Marta is known.
     mutating func addCapitalized(in text: PersonalDataText, words: [Word]) {
-        for (name, opening) in Self.capitalized(in: text, words: words) {
-            let new = Set(Self.words(of: PersonalDataText(name)).map(\.folded)).subtracting(known)
+        // A word with a capital inside a sentence too is no mere opening.
+        let inside = Set(words.filter { $0.isCapitalized && !$0.opensSentence }.map(\.folded))
+        for (name, first) in Self.capitalized(in: text, words: words) {
+            let opening = first.flatMap { inside.contains($0) ? nil : $0 }
+            let new = Set(Self.words(of: PersonalDataText(name)).map(\.folded)).subtracting(known).subtracting(PersonalDataFirstNames.openers)
             if !new.isSubset(of: [opening].compactMap { $0 }) { add(name, from: .heard, tied: Set([opening].compactMap { $0 })) }
         }
     }
@@ -93,7 +105,7 @@ struct PersonalDataNames: Sendable {
         while index < words.count {
             var last = index
             while words[index].isCapitalized, words[index].folded.count > 1, last + 1 < words.count, last - index < 3, words[last + 1].isCapitalized,
-                  !words[last + 1].opensSentence, words[last + 1].folded.count > 1,
+                  !words[last + 1].opensSentence, words[last + 1].folded.count > 1, !PersonalDataFirstNames.openers.contains(words[last + 1].folded),
                   text.substring(words[last].range.upperBound..<words[last + 1].range.lowerBound).allSatisfy({ $0.isWhitespace || $0 == "-" }) {
                 last += 1
             }
@@ -118,13 +130,25 @@ struct PersonalDataNames: Sendable {
     /// Parts that join a name and say nobody's.
     private static let particles: Set<String> = [
         "de", "di", "da", "do", "dos", "das", "del", "della", "dello", "dei", "degli", "la", "le", "lo", "las", "los", "el", "al", "du", "des",
-        "von", "van", "der", "den", "dem", "ter", "ten", "zu", "zum", "zur", "bin", "ibn", "ben", "abu", "san", "santa", "saint", "und", "and",
+        "von", "van", "der", "den", "dem", "ter", "ten", "zu", "zum", "zur", "bin", "ibn", "abu", "san", "santa", "saint", "und", "and",
         "the", "of", "mr", "mrs", "ms", "miss", "dr", "prof", "sig", "dott", "ing", "avv", "herr", "frau", "sr", "sra", "jr",
     ]
 
-    /// The words a name can be known by on its own.
-    private static func parts(of form: [String]) -> [String] {
-        form.count == 1 ? form : form.filter { $0.count > 2 && !particles.contains($0) }
+    /// Particles that are first names too: Al Moreno, Van Tran.
+    private static let namesToo: Set<String> = ["al", "lo", "van"]
+
+    /// The words a name can be known by on its own. Of a speaker or someone in the directory a first name counts however short it is.
+    private static func parts(of form: [String], source: Source) -> [String] {
+        guard form.count > 1 else { return form }
+        return form.enumerated().filter { position, word in
+            if particles.contains(word) { return source != .heard && position == 0 && namesToo.contains(word) }
+            return word.count > (source == .heard ? 2 : 1)
+        }.map(\.element)
+    }
+
+    /// Whether a part of a name is as likely a word, as the Lo of Lo Presti and the surname Ho are in Italian.
+    private static func isDoubtful(_ part: String, of form: [String]) -> Bool {
+        form.count > 1 && (part == "lo" || (part.count <= 2 && part != form[0]))
     }
 
     /// `tied` are the words of the name that may be nobody's: they are hidden with the rest of it and never alone.
@@ -137,10 +161,11 @@ struct PersonalDataNames: Sendable {
             if text.count > 1, !unspaced.contains(where: { $0.text == text }) { unspaced.append((text, text)) }
             return
         }
-        let form = Self.words(of: PersonalDataText(written), splitsCamelCase: name.contains("@")).map(\.folded)
-        guard form.contains(where: { $0.count > 1 && !Self.particles.contains($0) }) else { return }
+        var form = Self.words(of: PersonalDataText(written), splitsCamelCase: name.contains("@")).map(\.folded)
+        while source == .heard, form.count > 1, PersonalDataFirstNames.openers.contains(form[0]) { form.removeFirst() }
+        guard form.contains(where: { $0.count > 1 && (source != .heard || !Self.particles.contains($0)) }) else { return }
         known.formUnion(form)
-        if let index = people.firstIndex(where: { $0.forms.contains(form) }) {
+        if let index = byForm[form] {
             people[index].source = min(people[index].source, source)
             return
         }
@@ -148,11 +173,16 @@ struct PersonalDataNames: Sendable {
             if people[person].forms.contains(where: { form.allSatisfy($0.contains) }) { return }
             if people[person].forms.count == 1 {
                 people[person].forms.append(form)
+                byForm[form] = person
                 return
             }
         }
+        byForm[form] = people.count
+        // Sun-hee Bae is Sun-hee too, whose halves are words of their own.
+        let hyphenated = written.split(whereSeparator: \.isWhitespace).filter { $0.contains("-") }
+            .map { Self.words(of: PersonalDataText(String($0))).map(\.folded) }.filter { $0.count > 1 && $0.count < form.count }
         people.append(Person(
-            key: form.joined(separator: " "), source: source, forms: [form], tied: tied
+            key: form.joined(separator: " "), source: source, forms: [form] + hyphenated, tied: tied
         ))
     }
 
@@ -166,32 +196,44 @@ struct PersonalDataNames: Sendable {
         return matching.count == 1 ? matching[0] : nil
     }
 
-    private static func isUnspaced(_ scalar: Unicode.Scalar) -> Bool {
+    static func isUnspaced(_ scalar: Unicode.Scalar) -> Bool {
         (0x3040...0x30FF).contains(scalar.value) || (0x3400...0x9FFF).contains(scalar.value) || (0xAC00...0xD7AF).contains(scalar.value)
             || (0x0E00...0x0E7F).contains(scalar.value) || (0x20000...0x323AF).contains(scalar.value)
     }
 
     /// Reads the texts once more to decide who a first name alone stands for: a speaker before anyone else, then someone whose
     /// whole name the texts hold, then the one person known by it. Two people it fits equally share a number of its own.
-    mutating func settle(with texts: [[Word]], namedAtStart: Set<String>) {
+    mutating func settle(with texts: [PersonalDataChain], namedAtStart: Set<String>) {
         byFirstWord = [:]
         for (index, person) in people.enumerated() {
             for form in person.forms { byFirstWord[form[0], default: []].append(index) }
         }
         var lowercase: Set<String> = []
         var present: Set<Int> = []
-        for words in texts {
+        for text in texts {
+            let words = text.words
             for (position, word) in words.enumerated() {
-                if !word.isCapitalized { lowercase.insert(word.folded) }
+                if !word.isCapitalized, word.isCased, !text.ignoresCase, !text.isPrompt { lowercase.insert(word.folded) }
                 for index in byFirstWord[word.folded] ?? [] {
                     for form in people[index].forms where form.count > 1 && Self.reads(form, in: words, at: position) { present.insert(index) }
                 }
             }
         }
-        ordinary = lowercase.subtracting(namedAtStart)
+        ordinary = ordinary.union(lowercase).subtracting(namedAtStart)
         var owners: [String: [Int]] = [:]
+        var doubtful: Set<String> = []
+        joined = [:]
+        handles = [:]
         for (index, person) in people.enumerated() {
-            for part in Set(person.forms.flatMap(Self.parts)).subtracting(person.tied) { owners[part, default: []].append(index) }
+            for form in person.forms {
+                for part in Self.parts(of: form, source: person.source) where !person.tied.contains(part) {
+                    if owners[part]?.last != index { owners[part, default: []].append(index) }
+                    if Self.isDoubtful(part, of: form) { doubtful.insert(part) }
+                }
+                guard form.count > 1, let first = form.first, let last = form.last else { continue }
+                for whole in [form.joined(), last + form.dropLast().joined()] where whole.count > 5 && joined[whole] == nil { joined[whole] = person.key }
+                if last.count > 3 { handles[String(first.prefix(1)) + last] = person.key }
+            }
         }
         single = owners.reduce(into: [:]) { result, entry in
             let (part, indices) = entry
@@ -199,7 +241,7 @@ struct PersonalDataNames: Sendable {
             let named = indices.filter(present.contains)
             let choice = [speakers, named, indices].first { !$0.isEmpty } ?? []
             let source = indices.map { people[$0].source }.min() ?? .heard
-            result[part] = (choice.count == 1 ? people[choice[0]].key : part, source)
+            result[part] = (choice.count == 1 ? people[choice[0]].key : part, doubtful.contains(part) ? max(source, .directory) : source)
         }
     }
 
@@ -214,13 +256,13 @@ struct PersonalDataNames: Sendable {
 
     // MARK: - Finding them
 
-    /// The names in a text. `ignoresCase` is for a title or a file name, where a name is often in lower case, and for a transcript
-    /// written without capitals.
-    func matches(in text: PersonalDataText, words: [Word], ignoresCase: Bool) -> [PersonalDataMatch] {
+    /// The names in a chain, whose ``PersonalDataChain/ignoresCase`` says whether one in lower case counts.
+    func matches(in chain: PersonalDataChain) -> [PersonalDataMatch] {
+        let text = chain.text, words = chain.words
         var found: [(range: Range<Int>, key: String, last: Int)] = []
         var position = 0
         while position < words.count {
-            guard let hit = name(in: words, at: position, ignoresCase: ignoresCase) else {
+            guard let hit = name(in: chain, at: position) else {
                 position += 1
                 continue
             }
@@ -232,7 +274,8 @@ struct PersonalDataNames: Sendable {
         return names + unspacedNames(in: text)
     }
 
-    private func name(in words: [Word], at position: Int, ignoresCase: Bool) -> (key: String, count: Int)? {
+    private func name(in chain: PersonalDataChain, at position: Int) -> (key: String, count: Int)? {
+        let words = chain.words
         let word = words[position]
         var whole: (key: String, count: Int)?
         for index in byFirstWord[word.folded] ?? [] {
@@ -241,16 +284,38 @@ struct PersonalDataNames: Sendable {
             }
         }
         if let whole { return whole }
-        guard let owner = single[word.folded] ?? possessive(word.folded),
-              word.isCapitalized || ignoresCase || PersonalDataFirstNames.isOnlyAName(word.folded) else { return nil }
-        // "Rose" opens a sentence as a flower as easily as a person; a speaker's own name is hidden either way.
-        if owner.source != .speaker, word.opensSentence, ordinary.contains(word.folded), !ignoresCase { return nil }
+        if let key = joined[word.folded] ?? handle(word, in: chain.text) { return (key, 1) }
+        guard let owner = single[word.folded] ?? possessive(word.folded) else { return nil }
+        guard word.isCapitalized || !word.isCased || PersonalDataFirstNames.isOnlyAName(word.folded) || readsAsName(word, of: owner.source, in: chain) else {
+            return nil
+        }
+        // "Rose" opens a sentence as a flower as easily as a person, and "Rose, …" calls one; a speaker's own name is hidden either way.
+        if owner.source != .speaker, word.isCapitalized, word.opensSentence, ordinary.contains(word.folded), !chain.ignoresCase,
+           chain.text.after(word.range.upperBound, 1) != "," { return nil }
         return (owner.key, 1)
+    }
+
+    /// Whether a known name in lower case is one in this text, and not the word it is spelled like.
+    private func readsAsName(_ word: Word, of source: Source, in chain: PersonalDataChain) -> Bool {
+        guard chain.ignoresCase else { return false }
+        if chain.isName { return true }
+        guard !PersonalDataFirstNames.isShortWord(word.folded, in: chain.language) else { return false }
+        let isAlsoWord = PersonalDataFirstNames.alsoWords.contains(word.folded)
+        if source == .speaker, chain.isTyped || chain.isPrompt { return true }
+        if source == .directory, chain.isPrompt { return !isAlsoWord }
+        return !ordinary.contains(word.folded) && (source == .speaker || !isAlsoWord)
+    }
+
+    private func handle(_ word: Word, in text: PersonalDataText) -> String? {
+        guard let key = handles[word.folded] else { return nil }
+        let isHandle = text.before(word.range.lowerBound, 1).contains { "@/#_".contains($0) }
+            || text.after(word.range.upperBound, 1).contains { $0 == "_" || $0.isNumber }
+        return isHandle ? key : nil
     }
 
     /// "Giulias Auto": German adds the s without an apostrophe.
     private func possessive(_ word: String) -> (key: String, source: Source)? {
-        guard word.count > 4, word.hasSuffix("s") else { return nil }
+        guard word.count > 3, word.hasSuffix("s") else { return nil }
         return single[String(word.dropLast())]
     }
 
@@ -262,13 +327,21 @@ struct PersonalDataNames: Sendable {
         if let before = found.last, before.key == key, first - before.last <= 2 {
             let between = text.substring(before.range.upperBound..<range.lowerBound)
             let isMiddleName = first - before.last == 1 || words[before.last + 1].isCapitalized
-            if isMiddleName, between.allSatisfy({ $0.isLetter || $0.isWhitespace || "-'’.".contains($0) }), !between.contains(". ") {
+            // "Ciao Giulia" and "Giulia arriva" are two lines about her, with a full stop between them or not.
+            let isRepeated = words[first..<(first + count)].contains { again in
+                words[...before.last].reversed().prefix { $0.range.lowerBound >= before.range.lowerBound }.contains { $0.folded == again.folded }
+            }
+            if isMiddleName, !isRepeated, between.allSatisfy({ $0.isLetter || $0.isWhitespace || "-'’.".contains($0) }),
+               !Self.sentenceEnd.isFound(in: between) {
                 found[found.count - 1] = (before.range.lowerBound..<range.upperBound, key, first + count - 1)
                 return
             }
         }
         found.append((range, key, first + count - 1))
     }
+
+    /// A full stop with a space or a line break after it, unless it follows an initial.
+    private static let sentenceEnd = PersonalDataPattern(#"(?:^|[^\p{L}.]|\p{L}{2})\.\s"#)
 
     private static let opening = PersonalDataPattern(#"(?<![\p{L}\p{N}])(?:(?:\p{Lu}\.\s?){1,3}|(?:D|O|L|Dell|Dall)['’])$"#, caseSensitive: true)
 

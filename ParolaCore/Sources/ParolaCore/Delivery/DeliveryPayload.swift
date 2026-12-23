@@ -22,6 +22,8 @@ public struct DeliveryPayload: Codable, Sendable, Equatable {
     /// The lines written about the recording, earliest first; nil when there are none. A destination sends them only with its Notes switch on, and `markdown` leaves them out.
     public var takeNotes: [TakeNote]?
     public var markdown: String
+    /// Personal data was hidden in the title, so another recording's can read the same.
+    public private(set) var titleIsHidden: Bool?
 
     public init(
         entryID: LibraryEntry.ID,
@@ -109,6 +111,7 @@ public struct DeliveryPayload: Codable, Sendable, Equatable {
         var out = self
         out.transcript = hidden.transcript
         out.title = hidden.title ?? ""
+        out.titleIsHidden = out.title != title
         out.aiTitle = hidden.aiTitle
         out.shortSummary = hidden.shortSummary
         out.summary = hidden.transcript.summary

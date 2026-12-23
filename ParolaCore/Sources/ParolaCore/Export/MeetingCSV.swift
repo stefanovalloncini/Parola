@@ -82,6 +82,7 @@ public struct MeetingRecord: Sendable {
         let mask = search.mask()
         let hidden = mask.hiding(content)
         var out = self
+        if !MeetingCSV.isEntryID(id) { out.id = mask.hiding(name: id) }
         out.transcript = hidden.transcript
         out.title = hidden.title ?? ""
         out.summary = hidden.shortSummary

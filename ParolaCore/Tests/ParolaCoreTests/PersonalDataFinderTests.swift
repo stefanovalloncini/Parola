@@ -124,6 +124,118 @@ struct PersonalDataFinderTests {
     @Test("e-mail and street addresses are hidden", arguments: written)
     func hidesAddresses(_ example: Example) async { await check(example) }
 
+    /// A task or a sentence opens with a word that has its capital from there alone.
+    static let openedByAWord: [Example] = [
+        Example(language: "en", text: "Call Marta Ferri on 212 555 0147.|Send Okonkwo the slides.|Ask Marta about it.", hidden: ["Marta", "Ferri", "0147"], left: ["Call [NAME", "Send ", "Ask [NAME", "about it"]),
+        Example(language: "it", text: "Chiama Marta Ferri lunedì.|Manda Marta dal notaio.|Avvisa Ferri.", hidden: ["Marta", "Ferri"], left: ["Chiama [NAME", "Manda [NAME", "Avvisa [NAME"]),
+        Example(language: "es", text: "Llama a Marta Etxeberria.|Avisa Marta Etxeberria mañana.|Hola Marta.", hidden: ["Marta", "Etxeberria"], left: ["Llama a [NAME", "Avisa [NAME", "Hola [NAME"]),
+        Example(language: "fr", text: "Appelle Camille Lefèvre demain.|Relance Vasseur.|Merci Camille.", hidden: ["Camille", "Lefèvre", "Vasseur"], left: ["Appelle [NAME", "Relance [NAME", "Merci [NAME"]),
+        Example(language: "de", text: "Ruf Sabine Krüger an.|Schick Sabine die Folien.|Frag Krüger.", hidden: ["Sabine", "Krüger"], left: ["Ruf [NAME", "Schick [NAME", "Frag [NAME", "die Folien"]),
+    ]
+
+    @Test("the verb a task opens with is no part of the name after it", arguments: openedByAWord)
+    func leavesTheVerb(_ example: Example) async { await check(example) }
+
+    static let readOutInParts: [Example] = [
+        Example(language: "it", text: "Il mio numero è 347 55|Ok.|50 123, grazie.", hidden: ["347", "50 123"], left: ["Il mio numero è [PHONE]|Ok.|", "grazie"]),
+        Example(language: "it", text: "Il mio numero è 347 55|Sì, scrivo.|e poi 50 123.", hidden: ["347", "50 123"], left: ["|Sì, scrivo.|e poi [PHONE]"]),
+        Example(language: "en", text: "It's 020 7946|Yes.|0958, extension 12.", hidden: ["7946", "0958"], left: ["|Yes.|", "extension 12"]),
+        Example(language: "it", text: "Segna: 333 555|Aspetta un attimo.|Dimmi.|01 99.", hidden: ["333", "01 99"], left: ["|Aspetta un attimo.|Dimmi.|"]),
+        Example(language: "en", text: "The card is 4242 4242|Mm-hm.|4242 4242.", hidden: ["4242"], left: ["|Mm-hm.|"]),
+        Example(language: "it", text: "L'IBAN è IT60 X054 2811|Ok.|1010 0000 0123 456.", hidden: ["X054", "1010", "456"], left: ["|Ok.|"]),
+        Example(language: "it", text: "Il codice fiscale è RSSMRA85T10|Ok.|A562S, corretto?", hidden: ["RSSMRA", "A562S"], left: ["|Ok.|", "corretto?"]),
+        Example(language: "de", text: "Meine Nummer ist null eins sieben eins|Ja.|drei neun zwei null null eins zwei.", hidden: ["sieben", "neun"], left: ["|Ja.|"]),
+        Example(language: "en", text: "Reach me on oh double seven double oh nine four six oh nine five eight.", hidden: ["double", "nine five"], left: ["Reach me on"]),
+        Example(language: "en", text: "We sold 600 in May|Okay.|and 750 in June, 2024|Great.|was better.", left: ["600 in May|Okay.|and 750 in June, 2024|Great.|was better"]),
+    ]
+
+    @Test("a number read out while the other person says ok is hidden whole, and the ok stays", arguments: readOutInParts)
+    func hidesAroundAnAside(_ example: Example) async { await check(example) }
+
+    @Test("a speaker's first name is hidden however short it is, and the word it is spelled like stays", arguments: [
+        ("Ben", "en", "Thanks, Ben. Then Ben left.", ["Ben"], [String]()),
+        ("Bo Andersson", "en", "Morning, Bo. Bo Andersson is here.", ["Bo", "Andersson"], ["Morning, "]),
+        ("Ed Miller", "en", "Fine Ed, we edited it.", ["Ed,", "Miller"], ["Fine ", "we edited it"]),
+        ("Al Moreno", "en", "Is Al coming? Al said so.", ["Al "], ["coming?"]),
+        ("Van Tran", "en", "Ask Van about the van.", ["Van"], ["Ask ", "about the van"]),
+        ("Sun-hee Bae", "en", "Sun-hee is out. The sun is out.", ["Sun-hee"], ["The sun is out."]),
+        ("Jan Weber", "de", "Jans Auto steht dort.", ["Jans"], ["Auto steht dort."]),
+        ("أحمد منصور", "ar", "شكرا أحمد على الحضور.", ["أحمد"], ["شكرا"]),
+        ("Lo", "en", "Lo will call.", ["Lo "], ["will call"]),
+        ("Ben Carter", "it", "Un lavoro ben fatto. Ben Carter arriva.", ["Ben", "Carter"], ["ben fatto", "arriva"]),
+        ("Lo Presti", "it", "Lo so. Presti lo sa, e lo dice Lo Presti.", ["Presti"], ["Lo so.", " lo sa"]),
+        ("Al Moreno", "it", "Al mare non vado. Moreno va al lago.", ["Moreno"], ["va al lago"]),
+    ])
+    func shortNames(speaker: String, language: String, text: String, hidden: [String], left: [String]) async {
+        let transcript = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: text, speaker: speaker)], language: language, modelName: ""
+        )
+        let copy = await Self.finder().search(PersonalDataContent(transcript: transcript)).mask().hiding(transcript).segments[0]
+        #expect(copy.speaker == "[NAME 1]")
+        for words in hidden { #expect(!copy.text.contains(words), "\(copy.text)") }
+        for words in left { #expect(copy.text.contains(words), "\(copy.text)") }
+    }
+
+    @Test("two sentences about one person stay two, with a full stop at the line's end or without one")
+    func sentencesStayApart() async {
+        let transcript = Transcript(
+            segments: ["Ciao Giulia.", "Giulia arriva domani", "con Giulia", "Giulia lo sa. John F. Kennedy no."].enumerated().map {
+                TranscriptSegment(id: $0.offset, start: Double($0.offset), end: Double($0.offset) + 1, text: $0.element, speaker: "Giulia Ferri")
+            },
+            language: "it", modelName: ""
+        )
+        let hidden = await Self.finder().search(PersonalDataContent(transcript: transcript)).mask().hiding(transcript)
+        #expect(hidden.segments.map(\.text) == ["Ciao [NAME 1].", "[NAME 1] arriva domani", "con [NAME 1]", "[NAME 1] lo sa. [NAME 2] no."])
+    }
+
+    @Test("a known name in lower case or written as one word is hidden where a person types it", arguments: [
+        "cosa ha detto ferretti?", "Cosa ha detto ferretti a Marco?", "richiamare ferretti", "https://linkedin.com/in/giuliaferretti", "@giuliaferretti_",
+        "#GiuliaFerretti", "gferretti92",
+    ])
+    func typedNames(_ note: String) async {
+        let content = PersonalDataContent(
+            transcript: Transcript(
+                segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "Buongiorno.", speaker: "Giulia Ferretti")], language: "it", modelName: ""
+            ),
+            title: "giuliaferretti", takeNotes: [TakeNote(time: 1, text: note)]
+        )
+        let hidden = await Self.finder().search(content).mask().hiding(content)
+        #expect(!hidden.takeNotes[0].text.lowercased().contains("ferretti"), "\(hidden.takeNotes[0].text)")
+        #expect(hidden.title == "[NAME 1]")
+    }
+
+    @Test("a part copied alone is hidden with what the whole transcript says")
+    func aPartAlone() async {
+        var transcript = Transcript(
+            segments: ["Mi chiamo Dario Pautasso, il numero è 45 50 19 28.", "Il cellulare è 347 55", "50 123, chiamami."].enumerated().map {
+                TranscriptSegment(id: $0.offset, start: Double($0.offset), end: Double($0.offset) + 1, text: $0.element)
+            },
+            language: "it", modelName: ""
+        )
+        transcript.summary = Summary(text: "Pautasso risponde al 45501928.")
+        let finder = Self.finder()
+        let whole = await finder.search(PersonalDataContent(transcript: transcript)).mask()
+        for (part, left) in [("Pautasso risponde al 45501928.", "[NAME 1] risponde al [PHONE]."), ("50 123, chiamami.", "[PHONE], chiamami.")] {
+            let hidden = await finder.search(PersonalDataContent(texts: [part]), after: whole).mask().hiding(part)
+            #expect(hidden == left)
+        }
+    }
+
+    @Test("a word that is also someone's surname stays a word, in the transcript and in a line of it copied alone")
+    func surnamesThatAreWords() async {
+        let transcript = Transcript(
+            segments: [
+                TranscriptSegment(id: 0, start: 0, end: 1, text: "Allora Conti, i conti di Milano non tornano, e il price è alto per Roma.", speaker: "Anna Conti"),
+                TranscriptSegment(id: 1, start: 1, end: 2, text: "Ne parlo con Paul.", speaker: "Paul Rice"),
+            ],
+            language: "it", modelName: ""
+        )
+        let whole = await Self.finder().search(PersonalDataContent(transcript: transcript)).mask()
+        #expect(whole.hiding(transcript).segments[0].text == "Allora [NAME 1], i conti di Milano non tornano, e il price è alto per Roma.")
+        let line = await Self.finder().search(PersonalDataContent(texts: ["i conti non tornano"]), after: whole).mask()
+        #expect(line.hiding("i conti non tornano") == "i conti non tornano")
+    }
+
     static let names: [Example] = [
         Example(language: "it", text: "Buongiorno, sono Giulia Ferri. Marco Bianchi arriva dopo, poi Giulia lo chiama.", hidden: ["Giulia", "Ferri", "Marco", "Bianchi"], left: ["arriva dopo"]),
         Example(language: "en", text: "This is Laura Bennett. Dr. Okonkwo will join, and Laura sends the notes in May.", hidden: ["Laura", "Bennett", "Okonkwo"], left: ["will join", "in May"]),
@@ -131,6 +243,10 @@ struct PersonalDataFinderTests {
         Example(language: "es", text: "Itxaro Goikoetxea no pudo venir. Gracias.", hidden: ["Itxaro", "Goikoetxea"], left: ["no pudo venir. Gracias."]),
         Example(language: "fr", text: "Je m'appelle Camille Lefèvre. Julien Moreau arrive, dit Camille.", hidden: ["Camille", "Lefèvre", "Julien", "Moreau"], left: ["arrive"]),
         Example(language: "de", text: "Hier ist Sabine Krüger. Herr Weber kommt später, sagt Sabine.", hidden: ["Sabine", "Krüger", "Weber"], left: ["kommt später"]),
+        Example(language: "de", text: "Frag Sabine Montag, ob sie am Montag kann.", hidden: ["Sabine"], left: ["am Montag kann"]),
+        Example(language: "de", text: "Evas Auto. Eva kommt.", hidden: ["Eva"], left: ["Auto", "kommt"]),
+        Example(language: "en", text: "my name is tobias renner and you can call me", hidden: ["tobias", "renner"], left: ["and you can call me"]),
+        Example(language: "es", text: "John F. Kennedy vino en mayo.", hidden: ["John", "Kennedy"], left: ["vino en mayo"]),
     ]
 
     @Test("names are hidden without the system's help when they are common, introduced or titled", arguments: names)
@@ -226,6 +342,31 @@ struct PersonalDataFinderTests {
             .mask().hiding(transcript)
         #expect(hidden.segments.map(\.text) == ["This is [HIDDEN]", "not the falconer."])
         #expect(hidden.sourceURL?.path == "/[HIDDEN].m4a")
+    }
+
+    @Test("a word of the person's own is hidden in the forms it takes, as one finding", arguments: [
+        "StudioAurora", "studioaurora.it", "Studio.Aurora", "Falcons", "studioaurora_falcon2", "ProjectFalcon", "Falcon's",
+    ])
+    func formsOfOwnWords(_ written: String) async {
+        let search = await Self.finder(kinds: [], words: ["Studio Aurora", "Falcon"]).search(PersonalDataContent(texts: [written, "falconry"]))
+        let hidden = search.mask().hiding(written).lowercased()
+        #expect(!hidden.contains("aurora") && !hidden.contains("falcon"), "\(hidden)")
+        #expect(search.mask().hiding("falconry") == "falconry")
+        #expect(Set(search.findings.map(\.id)).isSubset(of: ["word:studioaurora", "word:falcon"]))
+    }
+
+    @Test("a name edited out of a line isn't left in the words it was heard with, and a link with a joined name goes")
+    func editedLines() async {
+        let transcript = Transcript(
+            segments: [TranscriptSegment(
+                id: 0, start: 0, end: 1, text: "Ask someone else.", speaker: "Laura Bennett",
+                words: ["Ask", "Quillfeather", "else."].map { WordTiming(id: $0, word: $0, start: 0, end: 1, probability: 1) }
+            )],
+            language: "en", modelName: "", sourceURL: URL(string: "https://video.example/@laurabennett/12")
+        )
+        let hidden = await Self.finder().search(PersonalDataContent(transcript: transcript)).mask().hiding(transcript)
+        #expect(hidden.segments[0].words == nil)
+        #expect(hidden.sourceURL == nil)
     }
 
     @Test("a finding left as it is stays, and everything else is still hidden")

@@ -109,4 +109,19 @@ enum PersonalDataWriting {
     static func introducedNames(in text: PersonalDataText) -> [Range<Int>] {
         introductions.flatMap { $0.ranges(in: text, group: 1) }
     }
+
+    private static let plainIntroduction = PersonalDataPattern(
+        edge + #"(?:my name is|my name['’]s|mi chiamo|il mio nome è|me llamo|mi nombre es|je m['’]appelle|mon nom est|ich hei(?:ß|ss)e|mein name ist)\s+(\p{L}[\p{L}'’\-]+)(?:\s+(\p{L}[\p{L}'’\-]+))?"#
+    )
+
+    /// The same in a text without capitals, where only the introduction says that a name follows: one word, or two when the second is no
+    /// word a sentence goes on with.
+    static func introducedNamesWithoutCapitals(in text: PersonalDataText) -> [String] {
+        plainIntroduction.matches(in: text).compactMap { match in
+            guard let first = Range(match.range(at: 1)) else { return nil }
+            let name = text.substring(first)
+            guard let second = Range(match.range(at: 2)), !PersonalDataFirstNames.goesOn(text.substring(second)) else { return name }
+            return name + " " + text.substring(second)
+        }
+    }
 }

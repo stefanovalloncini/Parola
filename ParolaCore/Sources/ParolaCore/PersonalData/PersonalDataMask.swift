@@ -7,6 +7,8 @@ struct PersonalDataSeen: Sendable {
     /// Streets and e-mail addresses as they were written.
     var phrases: [String: (kind: PersonalDataKind, key: String)] = [:]
     fileprivate var phrasePattern: PersonalDataPattern?
+    /// The transcript is written without capitals, so its lines are read that way wherever they are quoted.
+    var isLowercase = false
 }
 
 /// Makes the hidden copy: the same content with a placeholder for everything a search found, and for anything of the same kind it sees on
@@ -24,26 +26,52 @@ public struct PersonalDataMask: Sendable {
         self.names = names
         seen = earlier?.seen ?? PersonalDataSeen()
         numbers = earlier?.numbers ?? [:]
-        let words = rules.words.map(Self.pattern(for:)).filter { !$0.isEmpty }.sorted { $0.count > $1.count }
-        always = words.isEmpty
-            ? nil : PersonalDataPattern(#"(?<![\p{L}\p{N}])(?:"# + words.joined(separator: "|") + #")(?![\p{L}\p{N}])"#)
+        let words = rules.words.sorted { $0.count > $1.count }.map(Self.ownWord).filter { !$0.isEmpty }
+        always = words.isEmpty ? nil : PersonalDataPattern(words.joined(separator: "|"))
     }
 
-    /// The person's own words, whatever stands between them: a space, a line break, or the dash of a file name.
-    private static func pattern(for words: String) -> String {
-        words.split { $0.isWhitespace || $0 == "_" }.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: #"[\s_\-]{1,3}"#)
+    /// Words as they were written, whatever stands between them: a space, a line break, or the dash of a file name.
+    private static func pattern(for words: String, between: String = #"[\s_\-]{1,3}"#) -> String {
+        words.split { $0.isWhitespace || $0 == "_" }.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: between)
+    }
+
+    /// One of the person's own words with the forms it takes: written as one word, inside a capitalized one, with an s or a number after it.
+    private static func ownWord(_ words: String) -> String {
+        let pattern = pattern(for: words, between: #"[\s_.\-]{0,3}"#)
+        guard let first = words.first(where: { !$0.isWhitespace }), let last = words.last(where: { !$0.isWhitespace }) else { return "" }
+        // A script without spaces has no edge to look for.
+        if words.unicodeScalars.contains(where: PersonalDataNames.isUnspaced) { return pattern }
+        let before = first.isLetter ? #"(?:(?<!\p{L})|(?-i:(?<=\p{Ll})(?=\p{Lu})))"# : #"(?<![\p{L}\p{N}])"#
+        let after = last.isLetter ? #"(?:['’]?s)?(?:(?!\p{L})|(?-i:(?<=\p{Ll})(?=\p{Lu})))"# : #"(?![\p{L}\p{N}])"#
+        return before + pattern + after
+    }
+
+    /// The word of the person's list that `written` is a form of, so that all its forms are one finding.
+    private func ownWord(of written: String) -> String {
+        func plain(_ text: String) -> String { PersonalDataNames.folded(text).filter { $0.isLetter || $0.isNumber } }
+        let form = plain(written)
+        return rules.words.map(plain).filter { !$0.isEmpty && form.hasPrefix($0) }.max { $0.count < $1.count } ?? form
     }
 
     // MARK: - Finding
 
     /// Remembers the numbers, streets and addresses of a text for the ones read after it.
-    mutating func learn(from chain: PersonalDataChain) {
-        for match in written(in: chain.text) {
+    mutating func learn(from chain: PersonalDataChain, isTranscript: Bool = false) {
+        if isTranscript, chain.ignoresCase, chain.words.count >= 20 { seen.isLowercase = true }
+        let found = written(in: chain.text)
+        let split = Set(found.filter(\.continues).map(\.id))
+        for match in found {
             switch match.kind {
             case .phone, .card, .idNumber, .iban:
-                let digits = Self.digits(chain.text.substring(match.range))
+                let said = chain.text.substring(match.range)
+                let digits = Self.digits(said)
                 if digits.count >= 6 { seen.numbers[digits] = match }
-                if match.kind == .phone, match.key.count >= 6 { seen.numbers[match.key] = match }
+                if match.key.count >= 6, match.key.allSatisfy(\.isNumber) { seen.numbers[match.key] = match }
+                let lines = said.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters)) }
+                // Half a number is still telling where it stands alone, as in the copy of one turn.
+                if lines.count > 1 || split.contains(match.id) {
+                    for part in lines where Self.isTelling(part) { seen.phrases[part] = (match.kind, match.key) }
+                }
             case .email:
                 seen.phrases[chain.text.substring(match.range)] = (.email, match.key)
             case .address:
@@ -61,9 +89,16 @@ public struct PersonalDataMask: Sendable {
     }
 
     private mutating func rebuildPhrases() {
-        let phrases = seen.phrases.keys.map(Self.pattern(for:)).filter { !$0.isEmpty }.sorted { $0.count > $1.count }
+        let phrases = seen.phrases.keys.map { Self.pattern(for: $0) }.filter { !$0.isEmpty }.sorted { $0.count > $1.count }
         seen.phrasePattern = phrases.isEmpty
             ? nil : PersonalDataPattern(#"(?<![\p{L}\p{N}])(?:"# + phrases.joined(separator: "|") + #")(?![\p{L}\p{N}])"#)
+    }
+
+    /// Whether part of a number says enough on its own: four digits or more that are no year.
+    private static func isTelling(_ part: String) -> Bool {
+        let digits = digits(part)
+        guard !digits.isEmpty else { return part.split(whereSeparator: \.isWhitespace).count >= 4 }
+        return digits.count >= 4 && !(part.count == 4 && ("1800"..."2199").contains(digits))
     }
 
     private static func digits(_ written: String) -> String { written.compactMap { $0.wholeNumberValue.map(String.init) }.joined() }
@@ -78,14 +113,35 @@ public struct PersonalDataMask: Sendable {
         let text = chain.text
         var found = written(in: text) + seenAgain(in: text)
         if rules.kinds.contains(.name) {
-            found += names.matches(in: text, words: chain.words, ignoresCase: chain.isName || chain.isLowercase)
+            found += names.matches(in: chain)
+            if !chain.ignoresCase { found += quotedNames(in: chain) }
         }
         if let always {
             found += always.ranges(in: text).map {
-                PersonalDataMatch(range: $0, kind: .word, key: PersonalDataNames.folded(text.substring($0)))
+                PersonalDataMatch(range: $0, kind: .word, key: ownWord(of: text.substring($0)))
             }
         }
         return PersonalDataMatch.merged(found.filter { rules.hides($0.kind) && !(dropsKept && kept.contains($0.id)) })
+    }
+
+    /// A title in one of the numbered passages Ask Library sends.
+    private static let title = PersonalDataPattern(#"(?:^|\n)\[\d+\] ([^\n]+) — "#)
+    private static let line = PersonalDataPattern(#"(?:^|\n)(?:[^\n]{0,80}?:\s+)?([^\n]+)"#)
+
+    /// The names in lower case in what a text with capitals quotes: a title, or a line of a transcript that has none.
+    private func quotedNames(in chain: PersonalDataChain) -> [PersonalDataMatch] {
+        guard seen.isLowercase || chain.isPrompt else { return [] }
+        let titles = chain.isPrompt ? Self.title.ranges(in: chain.text, group: 1) : []
+        let all = Self.line.ranges(in: chain.text, group: 1)
+        var lines = all.filter { !chain.text.substring($0).contains(where: \.isUppercase) }
+        if !seen.isLowercase, lines.count * 5 < all.count * 3 { lines = [] }
+        return (titles.map { ($0, true) } + lines.map { ($0, false) }).flatMap { range, isName in
+            names.matches(in: PersonalDataChain([chain.text.substring(range)], isName: isName)).map { match in
+                var match = match
+                match.range = (match.range.lowerBound + range.lowerBound)..<(match.range.upperBound + range.lowerBound)
+                return match
+            }
+        }
     }
 
     private func seenAgain(in text: PersonalDataText) -> [PersonalDataMatch] {
@@ -134,8 +190,8 @@ public struct PersonalDataMask: Sendable {
     // MARK: - The hidden copy
 
     /// `texts` with everything found replaced, read as one text.
-    func hiding(_ texts: [String], isName: Bool = false) -> [String] {
-        let chain = PersonalDataChain(texts, isName: isName)
+    func hiding(_ texts: [String], isName: Bool = false, isTyped: Bool = false) -> [String] {
+        let chain = PersonalDataChain(texts, isName: isName, isTyped: isTyped)
         return chain.replacing(matches(in: chain, dropsKept: true)) { match, _ in placeholder(kind: match.kind, key: match.key) }
     }
 
@@ -159,13 +215,13 @@ public struct PersonalDataMask: Sendable {
         out.shortSummary = content.shortSummary.map { hiding($0) }
         out.labels = content.labels.map(hiding(name:))
         out.takeNotes = hiding(content.takeNotes)
-        out.segmentNotes = content.segmentNotes.mapValues { hiding($0) }
+        out.segmentNotes = content.segmentNotes.mapValues { hiding([$0], isTyped: true)[0] }
         out.texts = content.texts.map { hiding($0) }
         return out
     }
 
     public func hiding(_ notes: [TakeNote]) -> [TakeNote] {
-        notes.map { TakeNote(id: $0.id, time: $0.time, text: hiding($0.text)) }
+        notes.map { TakeNote(id: $0.id, time: $0.time, text: hiding([$0.text], isTyped: true)[0]) }
     }
 
     /// The hidden copy of a transcript, with everything in it that could name someone: speakers, word timings, translations, summary,
@@ -182,7 +238,7 @@ public struct PersonalDataMask: Sendable {
             let segment = transcript.segments[index]
             out.segments[index].text = texts[index]
             out.segments[index].speaker = segment.speaker.map { speakers[$0] ?? $0 }
-            out.segments[index].words = texts[index] == segment.text && words[index] == heard[index]
+            out.segments[index].words = texts[index] == segment.text && words[index] == heard[index] && Self.letters(heard[index]) == Self.letters(segment.text)
                 ? segment.words?.map { word in
                     var word = word
                     word.speaker = word.speaker.map { speakers[$0] ?? $0 }
@@ -210,6 +266,9 @@ public struct PersonalDataMask: Sendable {
         out.sourceURL = transcript.sourceURL.flatMap(hiding(source:))
         return out
     }
+
+    /// An edited line keeps the words it was heard with, and a name corrected in it may be one nobody else knows.
+    private static func letters(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
 
     public func hiding(_ summary: Summary) -> Summary {
         var out = summary

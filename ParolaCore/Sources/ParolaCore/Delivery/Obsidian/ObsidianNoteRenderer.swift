@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Which keys a note's YAML frontmatter carries.
@@ -137,7 +138,8 @@ public enum ObsidianNoteRenderer {
     public static func filename(
         template: String,
         payload: DeliveryPayload,
-        timeZone: TimeZone = .current
+        timeZone: TimeZone = .current,
+        replacesNotes: Bool = false
     ) -> String {
         let pattern = template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "{title}" : template
         let filled = pattern
@@ -145,7 +147,11 @@ public enum ObsidianNoteRenderer {
             .replacingOccurrences(of: "{date}", with: DeliveryDateFormat.day(payload.createdAt, timeZone: timeZone))
             .replacingOccurrences(of: "{time}", with: DeliveryDateFormat.time(payload.createdAt, timeZone: timeZone))
             .replacingOccurrences(of: "{category}", with: payload.category.rawValue)
-        return sanitisedFilename(filled)
+        guard replacesNotes, payload.titleIsHidden == true else { return sanitisedFilename(filled) }
+        // Two hidden titles can be the same, and one note would replace the other. The mark is the recording's own, so its next send replaces it.
+        let mark = SHA256.hash(data: Data(payload.entryID.utf8)).prefix(2).map { String(format: "%02x", $0) }.joined()
+        let day = DeliveryDateFormat.day(payload.createdAt, timeZone: timeZone)
+        return sanitisedFilename([filled, filled.contains(day) ? nil : day, mark].compactMap { $0 }.joined(separator: " "))
     }
 
     /// The tokens a filename template understands, in the order the editor lists them.
