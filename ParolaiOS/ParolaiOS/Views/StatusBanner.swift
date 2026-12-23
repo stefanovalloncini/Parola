@@ -33,18 +33,23 @@ struct StatusBanner: View {
     let phase: TranscriptionCoordinator.Phase
     var name: String?
     var dismiss: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let text = StatusBannerCopy.text(for: phase, name: name) {
             VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                HStack(spacing: DS.Spacing.regular) {
+                let stacks = typeSize.isAccessibilitySize && StatusBannerCopy.isError(for: phase)
+                let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: DS.Spacing.regular))
+                layout {
                     if StatusBannerCopy.isError(for: phase) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                     } else if progress == nil {
                         ProgressView().controlSize(.small)
                     }
-                    Text(text).font(.subheadline)
-                    Spacer(minLength: 0)
+                    Text(text)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !stacks { Spacer(minLength: 0) }
                     if StatusBannerCopy.isError(for: phase), let dismiss {
                         Button("Dismiss", action: dismiss)
                             .font(.subheadline.weight(.medium))
@@ -55,6 +60,7 @@ struct StatusBanner: View {
                     ProgressView(value: progress).tint(DS.Color.accentFill)
                 }
             }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityElement(children: .combine)
             .padding(.horizontal, DS.Spacing.medium)
             .padding(.vertical, DS.Spacing.regular)
