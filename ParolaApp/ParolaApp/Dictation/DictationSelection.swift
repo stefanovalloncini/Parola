@@ -60,7 +60,9 @@ struct SelectionCopier: Sendable {
         if await Self.waitForChange(on: name, from: before, for: wait) {
             return await MainActor.run {
                 let pasteboard = NSPasteboard(name: name)
-                let text = pasteboard.string(forType: .string)
+                // A password manager answers ⌘C with the password of the item picked in its list.
+                let isConcealed = pasteboard.types?.contains(PasteboardSnapshot.concealedType) == true
+                let text = isConcealed ? nil : pasteboard.string(forType: .string)
                 prior.restore(to: pasteboard)
                 return text.flatMap { $0.isEmpty ? nil : $0 }
             }

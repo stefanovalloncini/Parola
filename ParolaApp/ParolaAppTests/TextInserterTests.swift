@@ -134,6 +134,21 @@ struct TextInserterTests {
     }
 
     @MainActor
+    @Test("a password that ⌘C brings is never read as the selection, and the clipboard comes back")
+    func copyFallbackLeavesPasswordsAlone() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        var copier = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {
+            pasteboard.clearContents()
+            pasteboard.setString("hunter2", forType: .string)
+            pasteboard.setString("", forType: PasteboardSnapshot.concealedType)
+        })
+        copier.modifiersDown = { false }
+        #expect(await copier.copySelection() == nil)
+        #expect(pasteboard.string(forType: .string) == "earlier clip")
+    }
+
+    @MainActor
     @Test("an edit copies with ⌘C only when Accessibility can't tell, and never reads a secure field")
     func editSelectionReaderOrder() async {
         let pasteboard = makePasteboard()
