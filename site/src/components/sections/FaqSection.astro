@@ -1,66 +1,53 @@
 ---
 import { faq } from "../../data/faq";
 import { translator } from "../../i18n";
-import Lines from "../Lines.astro";
 
 const t = translator(Astro.currentLocale);
 const questions = t(faq);
-const title = t({ en: ["Questions,", "answered."], it: ["Domande", "e risposte."] });
+const title = t({ en: "Questions", it: "Domande" });
 ---
 
-<section class="faq section" id="faq" aria-labelledby="faq-title">
-  <div class="narrow">
-    <div class="section-head">
-      <h2 id="faq-title" class="t-section minor" data-words>
-        <Lines lines={title} />
-      </h2>
-    </div>
-    <div class="list">
-      {questions.map(({ question, answer }) => (
-        <details>
-          <summary>{question}</summary>
-          {answer.map((block) =>
-            "code" in block ? (
-              <pre><code>{block.code}</code></pre>
-            ) : (
-              <p>
-                {block.text.map((part) =>
-                  typeof part === "string" ? part : <a href={part.href}>{part.label}</a>,
-                )}
-              </p>
-            ),
-          )}
-        </details>
-      ))}
-    </div>
+<section class="container split section" id="faq" aria-labelledby="faq-title">
+  <h2 id="faq-title" class="t-section">
+    {title}
+  </h2>
+  <div class="ruled">
+    {questions.map(({ question, answer }) => (
+      <details>
+        <summary>{question}</summary>
+        {answer.map((block) =>
+          "code" in block ? (
+            <pre><code>{block.code}</code></pre>
+          ) : (
+            <p>
+              {block.text.map((part) =>
+                typeof part === "string" ? (
+                  part
+                ) : (
+                  <a class="link" href={part.href}>
+                    {part.label}
+                  </a>
+                ),
+              )}
+            </p>
+          ),
+        )}
+      </details>
+    ))}
   </div>
 </section>
 
 <style>
-  .list {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-
   details {
-    border-radius: 14px;
-    background: var(--mist);
     interpolate-size: allow-keywords;
-    transition: background-color 0.2s var(--ease-out);
-  }
-
-  details:hover {
-    background: var(--mist-deep);
   }
 
   summary {
     position: relative;
     display: block;
-    padding: 20px 64px 20px 28px;
-    font-size: 18px;
-    font-weight: 550;
-    letter-spacing: -0.012em;
+    padding: 18px 40px 18px 0;
+    font-weight: 600;
+    line-height: 1.4;
     color: var(--ink);
     cursor: pointer;
     list-style: none;
@@ -70,26 +57,26 @@ const title = t({ en: ["Questions,", "answered."], it: ["Domande", "e risposte."
     display: none;
   }
 
-  summary:focus-visible {
-    border-radius: 14px;
-    outline-offset: -3px;
-  }
-
   summary::before,
   summary::after {
     content: "";
     position: absolute;
-    right: 28px;
+    right: 4px;
     top: 50%;
-    width: 16px;
+    width: 14px;
     height: 2px;
     border-radius: 2px;
-    background: var(--sage-deep);
+    background: var(--muted);
     transition: rotate 0.3s var(--ease-out);
   }
 
   summary::after {
     rotate: 90deg;
+  }
+
+  summary:hover::before,
+  summary:hover::after {
+    background: var(--ink);
   }
 
   details[open] summary::after {
@@ -98,9 +85,8 @@ const title = t({ en: ["Questions,", "answered."], it: ["Domande", "e risposte."
 
   details p,
   details pre {
-    padding: 0 28px;
-    max-width: 44em;
-    color: var(--ink-body);
+    max-width: 40em;
+    margin: 0;
   }
 
   details p:last-child,
@@ -114,26 +100,15 @@ const title = t({ en: ["Questions,", "answered."], it: ["Domande", "e risposte."
     margin-top: 12px;
   }
 
-  pre {
-    overflow-x: auto;
-  }
-
   code {
     display: inline-block;
     padding: 10px 14px;
-    border-radius: 10px;
-    background: var(--paper);
-    box-shadow: inset 0 0 0 1px var(--hairline);
+    border-radius: 8px;
+    background: var(--panel);
     font-family: var(--font-mono);
     font-size: 14px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-  }
-
-  details a {
-    color: var(--sage-deep);
-    text-decoration: underline;
-    text-underline-offset: 3px;
   }
 
   @media (prefers-reduced-motion: no-preference) {

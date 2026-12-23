@@ -1,49 +1,19 @@
 :root {
   --field: #547258;
-  --forest: #2a4031;
   --cream: #fcf2e6;
-  --field-ink: var(--cream);
-  --field-soft: var(--cream);
-  --gold: #efc375;
-  --nib: #e8b861;
 
   --ink: #142019;
   --ink-body: #36413a;
   --muted: #5d6960;
-  --hairline: rgb(20 32 25 / 0.1);
+  --hairline: rgb(20 32 25 / 0.12);
   --paper: #ffffff;
-  --paper-clear: rgb(255 255 255 / 0);
   --panel: #eef2ec;
-  --panel-deep: #e3e9e1;
   --marker: rgb(239 195 117 / 0.55);
-
-  --mist: var(--panel);
-  --mist-deep: var(--panel-deep);
-  --sage: var(--field);
-  --sage-deep: #3f6048;
-  --sage-soft: #a9c2a6;
-  --sage-tint: rgb(84 114 88 / 0.14);
-  --accent-fill: var(--field);
+  --link: #3f6048;
   --on-ink: #ffffff;
-  --slate: #54739e;
-  --record: #e5484d;
-
-  --band-ink-body: rgb(252 242 230 / 0.86);
-  --band-muted: rgb(252 242 230 / 0.74);
-  --band-hairline: rgb(252 242 230 / 0.16);
 
   --shot-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.22), 0 28px 60px -22px rgb(18 36 24 / 0.34);
   --tile-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.08);
-
-  --mac-window: #fbfbfa;
-  --mac-sheet: #ffffff;
-  --mac-ink: #1d201e;
-  --mac-edge: 15 26 20;
-  --mac-edge-neutral: 0 0 0;
-  --mac-control: rgb(0 0 0 / 0.07);
-  --mac-track: rgb(15 26 20 / 0.08);
-  --mac-accent-ink: #54739e;
-  --scene-tint: var(--panel);
 
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Segoe UI", Roboto,
@@ -51,20 +21,17 @@
   --font-display:
     -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Variable", "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  --font-serif: "Newsreader", "Iowan Old Style", Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 
   --container: 1120px;
   --narrow: 808px;
   --gutter: 24px;
-  --header-height: 72px;
+  --header-height: 64px;
 
   --radius-window: 12px;
-  --radius-card: 22px;
   --radius-control: 999px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 @media (max-width: 720px) {
@@ -74,45 +41,20 @@
   }
 }
 
-[data-theme="dark"] {
-  --ink: var(--cream);
-  --ink-body: var(--band-ink-body);
-  --muted: var(--band-muted);
-  --hairline: var(--band-hairline);
-  --sage-deep: var(--cream);
-  --on-ink: #22362a;
-  color: var(--ink-body);
-}
-
 @media (prefers-color-scheme: dark) {
   :root:not([data-scheme="light"]) {
     --field: #3c5643;
-    --forest: #1c2c21;
-    --field-soft: rgb(252 242 230 / 0.84);
     --ink: var(--cream);
     --ink-body: rgb(252 242 230 / 0.84);
     --muted: rgb(252 242 230 / 0.62);
-    --hairline: rgb(252 242 230 / 0.1);
+    --hairline: rgb(252 242 230 / 0.13);
     --paper: #0e1511;
-    --paper-clear: rgb(14 21 17 / 0);
     --panel: #151f19;
-    --panel-deep: #1c2821;
     --marker: rgb(239 195 117 / 0.3);
-    --sage-deep: #b8d2b3;
-    --sage-tint: rgb(169 194 166 / 0.14);
+    --link: #b8d2b3;
     --on-ink: #142019;
-    --band-muted: rgb(252 242 230 / 0.7);
 
     --shot-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.14), 0 28px 60px -22px rgb(0 0 0 / 0.55);
     --tile-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
-
-    --mac-window: #202222;
-    --mac-sheet: #232624;
-    --mac-ink: #eceeed;
-    --mac-edge: 255 255 255;
-    --mac-edge-neutral: 255 255 255;
-    --mac-control: rgb(255 255 255 / 0.1);
-    --mac-track: rgb(255 255 255 / 0.1);
-    --mac-accent-ink: #9fb8d6;
   }
 }

@@ -58,43 +58,29 @@ test("the header keeps its blur in the production build", async ({ page }) => {
   expect(filter).not.toBe("none");
 });
 
-test("the header sits on the sage hero, turns paper on scroll and takes a band's color", async ({
-  page,
-}) => {
+test("the header sits on the page and gets a hairline once it scrolls", async ({ page }) => {
   await page.goto("/");
   const header = page.locator("[data-header]");
-  const channels = (color: string) => (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
-  const background = () => header.evaluate((element) => getComputedStyle(element).backgroundColor);
-  const field = await page
-    .locator("[data-hero]")
-    .evaluate((hero) => getComputedStyle(hero).backgroundColor);
-  expect(await background()).toBe(field);
-
-  for (const y of [300, 1500, 2600]) {
-    await page.evaluate((top) => window.scrollTo(0, top), y);
-    await page.waitForTimeout(150);
-    await expect(header).toHaveAttribute("data-scrolled", "");
-    await expect(header).not.toHaveAttribute("data-over-dark", "");
-  }
-  const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(channels(await background())).toEqual(channels(paper));
-
-  await page.locator("#privacy").evaluate((band) => {
-    window.scrollTo({
-      top: band.getBoundingClientRect().top + window.scrollY + 200,
-      behavior: "instant",
+  const channels = (color: string) =>
+    (color.match(/[\d.]+/g) ?? [])
+      .slice(0, 3)
+      .map((value) => Math.round(Number(value) * (color.startsWith("color(srgb") ? 255 : 1)));
+  const style = () =>
+    header.evaluate((element) => {
+      const { backgroundColor, boxShadow } = getComputedStyle(element);
+      return { backgroundColor, boxShadow };
     });
-  });
-  await expect(header).toHaveAttribute("data-over-dark", "");
-  const forest = await page
-    .locator("#privacy")
-    .evaluate((band) => getComputedStyle(band).backgroundColor);
-  await expect
-    .poll(async () => {
-      const [a, b] = [channels(await background()), channels(forest)];
-      return Math.max(...a.map((value, i) => Math.abs(value - (b[i] ?? 0))));
-    })
-    .toBeLessThan(12);
+  const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(await style()).toEqual({ backgroundColor: paper, boxShadow: "none" });
+
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 300; y < height; y += 1000) {
+    await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
+    await expect(header).toHaveAttribute("data-scrolled", "");
+    const now = await style();
+    expect(channels(now.backgroundColor), `header at ${y}px`).toEqual(channels(paper));
+    expect(now.boxShadow).not.toBe("none");
+  }
 });
 
 test("the page loads nothing from other servers", async ({ page, baseURL }) => {
@@ -121,6 +107,18 @@ for (const home of homes) {
       const response = await request.get(href);
       expect(response.status(), href).toBe(200);
     }
+  });
+
+  test(`links down the page on ${home} have somewhere to go`, async ({ page }) => {
+    await page.goto(home);
+    const lost = await page
+      .locator("a[href^='#']")
+      .evaluateAll((anchors) =>
+        anchors
+          .map((anchor) => anchor.getAttribute("href") ?? "")
+          .filter((href) => !document.getElementById(href.slice(1))),
+      );
+    expect(lost).toEqual([]);
   });
 }
 

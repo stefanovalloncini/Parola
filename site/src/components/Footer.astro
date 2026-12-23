@@ -1,7 +1,6 @@
 ---
 import { links } from "../data/links";
 import { localeOf, pathFor, switchPath, translator } from "../i18n";
-import NibWave from "./NibWave.astro";
 
 const locale = localeOf(Astro.currentLocale);
 const t = translator(locale);
@@ -11,23 +10,26 @@ const switchTo = switchPath(other, path);
 const year = new Date().getFullYear();
 ---
 
-<footer class="site-footer" data-theme="dark" data-band="field">
-  <div class="container footer-top">
+<footer class="site-footer">
+  <div class="container inner">
     <div class="maker">
-      <NibWave kind="mark" class="mark" />
       <p>
-        {t({ en: "Made by Stefano Valloncini.", it: "Creato da Stefano Valloncini." })}
-        <br />
-        <span>
-          {t({
-            en: "Parola is free software under the GPL-3.0 license.",
-            it: "Parola è software libero con licenza GPL-3.0.",
-          })}
-        </span>
+        {t({
+          en: "Parola is free software under the GPL-3.0 license.",
+          it: "Parola è software libero con licenza GPL-3.0.",
+        })}
       </p>
+      <p>
+        {t({
+          en: "This website sets no cookies and loads nothing from other servers.",
+          it: "Questo sito non usa cookie e non carica nulla da altri server.",
+        })}
+      </p>
+      <p>&copy; {year} Stefano Valloncini</p>
     </div>
     <nav class="footer-links" aria-label={t({ en: "Footer", it: "Piè di pagina" })}>
       <a href={links.repository}>GitHub</a>
+      <a href={links.changelog}>{t({ en: "What’s new", it: "Novità" })}</a>
       <a href={links.releases}>{t({ en: "Releases", it: "Versioni" })}</a>
       <a href={pathFor(locale, "/privacy/")}>Privacy</a>
       <a href={links.feedback}>Feedback</a>
@@ -36,75 +38,42 @@ const year = new Date().getFullYear();
       </a>
     </nav>
   </div>
-  <div class="container footer-bottom">
-    <p>
-      {t({
-        en: "This website sets no cookies and loads nothing from other servers.",
-        it: "Questo sito non usa cookie e non carica nulla da altri server.",
-      })}
-    </p>
-    <p>&copy; {year} Stefano Valloncini</p>
-  </div>
 </footer>
 
 <style>
   .site-footer {
+    padding-block: 40px 56px;
     border-top: 1px solid var(--hairline);
-    padding-block: 44px 36px;
     font-size: 15px;
+    color: var(--muted);
   }
 
-  .maker :global(.mark) {
-    height: 36px;
-    width: auto;
-    color: var(--cream);
-  }
-
-  .footer-top {
+  .inner {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
-    gap: 24px;
-    padding-bottom: 28px;
-    border-bottom: 0.5px solid var(--hairline);
+    gap: 24px 48px;
   }
 
   .maker {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    color: var(--ink);
-    line-height: 1.35;
-  }
-
-  .maker span {
-    color: var(--muted);
+    display: grid;
+    gap: 6px;
   }
 
   .footer-links {
     display: flex;
     flex-wrap: wrap;
+    align-items: start;
     gap: 0 24px;
+    margin-top: -11px;
   }
 
   .footer-links a {
     padding-block: 11px;
-    color: var(--muted);
     transition: color 0.2s;
   }
 
   .footer-links a:hover {
     color: var(--ink);
-  }
-
-  .footer-bottom {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px 24px;
-    padding-top: 20px;
-    font-size: 13px;
-    color: var(--muted);
   }
 </style>

@@ -1,111 +1,82 @@
 ---
+import { Image } from "astro:assets";
+import icon from "../../../../ParolaApp/ParolaApp/Resources/Assets.xcassets/AppIcon.appiconset/icon_512x512.png";
 import { requirements } from "../../data/links";
-import { shotsFor } from "../../data/shots";
 import { localeOf, translator } from "../../i18n";
 import DownloadButtons from "../DownloadButtons.astro";
-import Horizon from "./Horizon.astro";
-import ThemedPicture from "../ThemedPicture.astro";
 
 const locale = localeOf(Astro.currentLocale);
 const t = translator(locale);
-const shot = shotsFor(locale).transcript;
-const copy = t({
-  en: {
-    title: "Audio, written down.",
-    lead: "Parola turns recordings, meetings and dictation into text on your Mac. Free and open source.",
-    alt: "Parola showing the transcript of a weekly product sync, each line under its speaker’s name, with the summary, chapters and action items on the side.",
-  },
-  it: {
-    title: "Audio, per iscritto.",
-    lead: "Parola trasforma registrazioni, riunioni e dettature in testo sul tuo Mac. Gratis e open source.",
-    alt: "Parola con la trascrizione di una riunione di condominio, ogni riga sotto il nome di chi parla, con riassunto, capitoli e azioni a lato.",
-  },
+const lead = t({
+  en: "A free and open source app that turns recordings, meetings and dictation into text on your Mac.",
+  it: "Un’app gratuita e open source che trasforma registrazioni, riunioni e dettature in testo sul tuo Mac.",
 });
 ---
 
-<section class="hero" data-theme="dark" data-band="field" data-hero aria-labelledby="hero-title">
-  <div class="container copy">
-    <h1 id="hero-title">{copy.title}</h1>
-    <p class="lead">{copy.lead}</p>
+<section class="hero container" data-hero aria-labelledby="hero-title">
+  <div class="icon">
+    <Image src={icon} alt="" width={160} densities={[1, 2]} loading="eager" />
+  </div>
+  <div class="copy">
+    <h1 id="hero-title">Parola</h1>
+    <p class="lead">{lead}</p>
     <DownloadButtons />
     <p class="req">{requirements[locale]}</p>
   </div>
-  <Horizon class="line" />
-  <div class="container shot" data-hero-shot>
-    <ThemedPicture
-      light={shot.light}
-      dark={shot.dark}
-      widths={[720, 1040, 1440, 2080]}
-      sizes="(max-width: 1088px) calc(100vw - 48px), 1040px"
-      alt={copy.alt}
-      loading="eager"
-      fetchpriority="high"
-    />
-  </div>
 </section>
-<div class="after" aria-hidden="true"></div>
 
 <style>
   .hero {
-    --overlap: clamp(96px, 24vw, 260px);
-    position: relative;
-    display: flow-root;
-    color: var(--cream);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 36px;
+    padding-top: clamp(40px, 5.4vw, 76px);
   }
 
-  .copy {
-    display: grid;
-    justify-items: center;
-    padding-top: clamp(48px, 7vw, 88px);
-    text-align: center;
+  .icon {
+    --size: 128px;
+    width: var(--size);
+    height: var(--size);
+  }
+
+  /* The icon file has a clear margin of a tenth on every side. */
+  .icon :global(img) {
+    width: calc(var(--size) * 1.243);
+    max-width: none;
+    margin: calc(var(--size) * -0.1215);
   }
 
   h1 {
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: clamp(50px, 9.4vw, 116px);
-    line-height: 0.96;
-    letter-spacing: -0.045em;
-    color: var(--cream);
-    text-wrap: balance;
+    font-size: clamp(44px, 4.6vw, 60px);
+    line-height: 1;
+    letter-spacing: -0.034em;
+    color: var(--ink);
   }
 
   .lead {
-    max-width: 34ch;
-    margin: 26px auto 34px;
-    font-size: clamp(19px, 2vw, 23px);
-    line-height: 1.35;
-    color: var(--field-soft);
-    text-wrap: balance;
+    max-width: 31em;
+    margin: 16px 0 28px;
+    font-size: clamp(19px, 1.6vw, 22px);
+    line-height: 1.4;
+    color: var(--ink-body);
   }
 
   .req {
-    margin-top: 16px;
-    font-size: 14px;
-    color: var(--field-soft);
+    margin-top: 18px;
+    font-size: 15px;
+    color: var(--muted);
   }
 
-  .hero :global(.line) {
-    margin-top: clamp(44px, 6vw, 72px);
-    height: clamp(120px, 15vw, 210px);
-  }
+  @media (max-width: 720px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+    }
 
-  .shot {
-    position: relative;
-    z-index: 1;
-    margin-top: clamp(28px, 4vw, 40px);
-    margin-bottom: calc(-1 * var(--overlap));
-  }
-
-  .shot :global(img) {
-    width: 100%;
-    max-width: 1040px;
-    margin-inline: auto;
-    border-radius: var(--radius-window);
-    box-shadow: var(--shot-shadow);
-  }
-
-  .after {
-    height: clamp(96px, 24vw, 260px);
+    .icon {
+      --size: 88px;
+    }
   }
 </style>

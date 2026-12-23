@@ -1,18 +1,15 @@
 ---
 import { localeOf, pathFor, translator } from "../../i18n";
-import Lines from "../Lines.astro";
 
 const locale = localeOf(Astro.currentLocale);
 const t = translator(locale);
 const copy = t({
   en: {
-    title: ["Your words stay", "on your Mac."],
     text: "Transcription runs on your Mac, with the Wi‑Fi on or off. Audio leaves it only if you pick an online service to transcribe files with.",
     account: "There’s no account and there are no analytics.",
     more: "Everything Parola connects to",
   },
   it: {
-    title: ["Le tue parole restano", "sul tuo Mac."],
     text: "La trascrizione gira sul tuo Mac, con il Wi‑Fi acceso o spento. L’audio esce solo se scegli un servizio online per trascrivere i file.",
     account: "Non servono account e non ci sono statistiche d’uso.",
     more: "Tutto ciò a cui Parola si collega",
@@ -20,55 +17,26 @@ const copy = t({
 });
 ---
 
-<section
-  class="privacy section"
-  id="privacy"
-  data-theme="dark"
-  data-band="forest"
-  aria-labelledby="privacy-title"
->
-  <div class="container grid">
-    <h2 id="privacy-title" class="t-section minor" data-words>
-      <Lines lines={copy.title} />
-    </h2>
-    <div class="text">
-      <p>{copy.text}</p>
-      <p>
-        {copy.account} <a href={pathFor(locale, "/privacy/")}>{copy.more}</a>.
-      </p>
-    </div>
+<section class="container split section" id="privacy" aria-labelledby="privacy-title">
+  <h2 id="privacy-title" class="t-section">
+    Privacy
+  </h2>
+  <div class="text">
+    <p>{copy.text}</p>
+    <p>
+      {copy.account}{" "}
+      <a class="link" href={pathFor(locale, "/privacy/")}>
+        {copy.more}
+      </a>
+      .
+    </p>
   </div>
 </section>
 
 <style>
-  .privacy {
-    color: var(--ink-body);
-  }
-
-  .grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 64px;
-    align-items: center;
-  }
-
   .text {
     display: grid;
-    gap: 16px;
-    max-width: 44ch;
-    font-size: 18px;
-    line-height: 1.45;
-  }
-
-  a {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  @media (max-width: 820px) {
-    .grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 24px;
-    }
+    gap: 14px;
+    max-width: 38em;
   }
 </style>

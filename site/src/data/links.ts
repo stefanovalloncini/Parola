@@ -19,8 +19,8 @@ export const links = {
 } as const;
 
 export const requirements: Record<Locale, string> = {
-  en: "macOS 26 on a Mac with Apple Silicon",
-  it: "macOS 26 su un Mac con Apple Silicon",
+  en: `Needs macOS 26 on a Mac with Apple Silicon.${released ? "" : " There is no release to download yet."}`,
+  it: `Richiede macOS 26 su un Mac con Apple Silicon.${released ? "" : " Non c’è ancora una versione da scaricare."}`,
 };
 
 export const cli = "/Applications/Parola.app/Contents/Helpers/parola";

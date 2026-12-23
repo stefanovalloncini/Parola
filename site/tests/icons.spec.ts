@@ -22,7 +22,7 @@ async function changedShare(before: Buffer, after: Buffer): Promise<number> {
 const marks = ["intelligence", "qwen", "ollama", "openai", "anthropic"];
 
 for (const path of ["/", "/it/"]) {
-  test(`${path} draws every icon tile and brand mark`, async ({ page }) => {
+  test(`${path} draws every brand mark`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
     const tiles = await page.locator("[data-tile]").evaluateAll((elements) =>
@@ -37,32 +37,29 @@ for (const path of ["/", "/it/"]) {
         };
       }),
     );
-    expect(tiles.length).toBeGreaterThan(8);
-    expect(marks.filter((mark) => !tiles.some((tile) => tile.name === mark))).toEqual([]);
+    expect(tiles.map((tile) => tile.name)).toEqual(marks);
     const blank = tiles.filter((tile) => tile.box === 0 || tile.drawn === 0);
     expect(blank.map((tile) => tile.name)).toEqual([]);
   });
 }
 
-test("every brand mark and the sage glyph tile paint something", async ({ page }) => {
+test("every brand mark paints something", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const count = await page.evaluate((names) => {
     const tiles = [...document.querySelectorAll<HTMLElement>("[data-tile]")];
-    const glyphTile = tiles.find((tile) => !tile.classList.contains("mark"));
     const shelf = document.createElement("div");
     shelf.id = "paint-check";
     shelf.style.cssText =
-      "position:fixed;top:0;left:0;z-index:2147483647;display:flex;gap:8px;padding:8px;background:#fff;--u:1px;--unit:1px";
-    const picks = [
-      ...names.map((name) => tiles.find((tile) => tile.dataset.tile === name)),
-      glyphTile,
-    ];
-    for (const tile of picks) if (tile) shelf.append(tile.cloneNode(true));
+      "position:fixed;top:0;left:0;z-index:2147483647;display:flex;gap:8px;padding:8px;background:#fff";
+    for (const name of names) {
+      const tile = tiles.find((candidate) => candidate.dataset.tile === name);
+      if (tile) shelf.append(tile.cloneNode(true));
+    }
     document.body.append(shelf);
     return shelf.children.length;
   }, marks);
-  expect(count).toBe(marks.length + 1);
+  expect(count).toBe(marks.length);
   const shelf = page.locator("#paint-check > [data-tile]");
   for (let i = 0; i < count; i++) {
     const tile = shelf.nth(i);

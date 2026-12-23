@@ -1,101 +1,31 @@
 ---
 import { links, released } from "../data/links";
 import { translator } from "../i18n";
-import WaveGlyph from "./WaveGlyph.astro";
 
-interface Props {
-  stacked?: boolean;
-}
-
-const { stacked = false } = Astro.props;
 const t = translator(Astro.currentLocale);
 ---
 
-<div class:list={["buttons", { stacked }]}>
-  <a class="primary" href={released ? links.download : links.buildFromSource}>
+<div class="buttons">
+  <a class="button primary" href={released ? links.download : links.buildFromSource}>
     {released
       ? t({ en: "Download for Mac", it: "Scarica per Mac" })
       : t({ en: "Build from source", it: "Compila dal sorgente" })}
-    <WaveGlyph />
   </a>
-  <a class="secondary" href={links.repository}>
+  <a class="button" href={links.repository}>
     {t({ en: "View on GitHub", it: "Vedi su GitHub" })}
   </a>
-  {!released && (
-    <p class="note">
-      {t({
-        en: "The first release isn’t out yet.",
-        it: "La prima versione non è ancora uscita.",
-      })}
-    </p>
-  )}
 </div>
 
 <style>
   .buttons {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     gap: 12px;
   }
 
-  .stacked {
-    display: grid;
-  }
-
-  .primary,
-  .secondary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    height: 48px;
-    padding-inline: 24px;
-    border-radius: var(--radius-control);
-    font-size: 16px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    transition:
-      transform 0.2s var(--ease-out),
-      box-shadow 0.2s var(--ease-out);
-  }
-
-  .primary {
-    background: var(--cream);
-    color: #22362a;
-  }
-
-  .primary :global(.wave-glyph) {
-    color: var(--field);
-  }
-
-  .secondary {
-    color: var(--cream);
-    box-shadow: inset 0 0 0 1.5px rgb(252 242 230 / 0.5);
-  }
-
-  .note {
-    flex-basis: 100%;
-    margin: 0;
-    color: var(--cream);
-    font-size: 15px;
-    text-align: center;
-  }
-
-  .secondary:hover {
-    box-shadow: inset 0 0 0 1.5px var(--cream);
-  }
-
-  .primary:hover,
-  .secondary:hover {
-    transform: translateY(-1px);
-  }
-
-  @media (max-width: 520px) {
+  @media (max-width: 420px) {
     .buttons {
       display: grid;
-      width: min(100%, 340px);
-      margin-inline: auto;
     }
   }
 </style>
