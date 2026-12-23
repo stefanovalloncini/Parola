@@ -137,11 +137,6 @@ enum HostedAccessibility {
         withAssistiveApp { walk(root) }
     }
 
-    /// Only the controls AppKit draws for SwiftUI, which answer with no assistive app asking: a bordered menu, a picker.
-    static func appKitElements(in root: NSObject) -> [Element] {
-        walk(root)
-    }
-
     static func words(in root: NSObject) -> [String] {
         elements(in: root).flatMap(\.words)
     }

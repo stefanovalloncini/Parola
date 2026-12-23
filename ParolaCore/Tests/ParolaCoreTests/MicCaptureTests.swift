@@ -133,7 +133,6 @@ final class FakeMicHardware: @unchecked Sendable {
 
     func setHasInput(_ value: Bool) { lock.withLock { input = value } }
     func setFormats(_ value: [AVAudioFormat]) { lock.withLock { formats = value } }
-    func setNames(_ value: [String]) { lock.withLock { names = value } }
     func failNextStarts(_ count: Int) { lock.withLock { failingStarts = count } }
     func dieNextStarts(_ count: Int) { lock.withLock { dyingStarts = count } }
     func hangStops(on gate: DispatchSemaphore) { lock.withLock { stopHang = gate } }

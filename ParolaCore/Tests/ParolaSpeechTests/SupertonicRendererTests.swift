@@ -14,8 +14,8 @@ struct SupertonicRendererTests {
             let voice: String
         }
 
-        private let state = OSAllocatedUnfairLock<(calls: [Call], running: Int, peak: Int, unloads: Int)>(
-            initialState: ([], 0, 0, 0)
+        private let state = OSAllocatedUnfairLock<(calls: [Call], running: Int, peak: Int)>(
+            initialState: ([], 0, 0)
         )
         let started = Awaitable(0)
         let gate: (@Sendable (Int) async -> Void)?
@@ -26,7 +26,6 @@ struct SupertonicRendererTests {
 
         var calls: [Call] { state.withLock { $0.calls } }
         var peakConcurrent: Int { state.withLock { $0.peak } }
-        var unloads: Int { state.withLock { $0.unloads } }
 
         func synthesize(text: String, language: String, voice: String) async throws -> [Float] {
             let index = state.withLock { state -> Int in
@@ -41,9 +40,7 @@ struct SupertonicRendererTests {
             return [Float](repeating: Float(index), count: 4)
         }
 
-        func unload() async {
-            state.withLock { $0.unloads += 1 }
-        }
+        func unload() async {}
     }
 
     /// Waits on a task the render's cancellation doesn't reach, so a cancelled render still sits in the model call like the real one.

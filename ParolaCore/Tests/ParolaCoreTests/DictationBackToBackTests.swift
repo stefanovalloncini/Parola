@@ -26,11 +26,6 @@ private actor Gate {
         for holder in waiting { holder.resume() }
     }
 
-    func release() {
-        guard !holders.isEmpty else { return }
-        holders.removeFirst().resume()
-    }
-
     func waitEntered(_ count: Int = 1) async {
         guard entered < count else { return }
         await withCheckedContinuation { enterWaiters.append((count, $0)) }
