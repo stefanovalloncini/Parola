@@ -242,6 +242,25 @@ struct MeetingSummaryTests {
         #expect(renamed.summary?.actionItems == ["Luca: ask Luca", "Anna: call Laura", "Luca B: wait", "Ask Laura: is it done?"])
     }
 
+    @Test("the names given while a summary was written are read from the lines each speaker said")
+    func renamesSinceAnEarlierState() {
+        let asked = planning
+        #expect(asked.renamingSpeakers(["Laura": "Luca", "Luca": "Anna"]).speakerRenames(since: asked) == ["Laura": "Luca", "Luca": "Anna"])
+        #expect(asked.assigningSpeaker("Anna", toSegments: [0]).speakerRenames(since: asked).isEmpty, "one turn given to another")
+        #expect(asked.assigningSpeaker(nil, toSegments: [1, 3]).speakerRenames(since: asked).isEmpty, "a cleared name")
+
+        var retranscribed = asked.renamingSpeakers(["Luca": "Anna"])
+        retranscribed.segments.reverse()
+        for index in retranscribed.segments.indices {
+            retranscribed.segments[index].start += 0.4
+            retranscribed.segments[index] = TranscriptSegment(
+                id: index, start: retranscribed.segments[index].start, end: retranscribed.segments[index].end,
+                text: retranscribed.segments[index].text, speaker: retranscribed.segments[index].speaker
+            )
+        }
+        #expect(retranscribed.speakerRenames(since: asked) == ["Luca": "Anna"], "other lines under the same ids")
+    }
+
     @Test("Automatic is Meeting only for a recorded meeting where more than one person speaks")
     func automaticSettles() {
         let automatic = SummaryOptions(style: .automatic)

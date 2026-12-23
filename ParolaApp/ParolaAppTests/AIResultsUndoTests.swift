@@ -142,6 +142,34 @@ struct AIResultsUndoTests {
         #expect(restored)
     }
 
+    @Test("a speaker named while the summary is written owns their tasks on screen and on disk, and undoing the name takes it back")
+    func renameDuringASummary() async throws {
+        let asked = Transcript(
+            segments: [
+                TranscriptSegment(id: 0, start: 0, end: 2, text: "who sends the notes", speaker: "Speaker 1"),
+                TranscriptSegment(id: 1, start: 2, end: 4, text: "I will", speaker: "Speaker 2"),
+            ],
+            language: "en",
+            modelName: "stub"
+        )
+        let id = try await open(asked)
+        let (written, finish) = AsyncStream<Void>.makeStream()
+        model.summariseOperation = { _, _ in
+            for await _ in written { break }
+            return Summary(text: "recap", actionItems: ["Speaker 2: send the notes"])
+        }
+        model.summariseTranscript()
+        model.peopleController.applySpeakerRenames(["Speaker 2": "Alice"])
+        finish.yield()
+        let landed = await waitUntil { !model.isSummarising && model.transcript?.summary?.text == "recap" }
+        #expect(landed)
+        #expect(model.transcript?.summary?.actionItems == ["Alice: send the notes"])
+        #expect(await stored(id)?.summary?.actionItems == ["Alice: send the notes"])
+
+        undo.undo()
+        #expect(model.transcript?.summary?.actionItems == ["Speaker 2: send the notes"])
+    }
+
     @Test("a summary keeps the chapters the user made, on screen and on disk, and only fills an empty list")
     func summaryKeepsHandMadeChapters() async throws {
         var seed = Self.seed()

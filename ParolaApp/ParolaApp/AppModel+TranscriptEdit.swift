@@ -21,6 +21,7 @@ extension AppModel {
         // Read before the edit lands: the inverse has to restore what the map held a moment ago.
         let inverseAssignments = assignments.map { $0.inverse(of: peopleController.speakerAssignments) }
         transcript = new
+        if new.actionItems != old.actionItems { actionItems = new.actionItems ?? [] }
         let mapsChanged = resolvedFavorites.new != resolvedFavorites.old || resolvedNotes.new != resolvedNotes.old
         if mapsChanged { patchEntryMaps(favorites: resolvedFavorites.new, notes: resolvedNotes.new) }
         persistCurrentTranscriptIfLoaded(
@@ -45,14 +46,18 @@ extension AppModel {
         assignments: SpeakerAssignmentEdit?
     ) {
         let entryID = selectedEntryID
-        let (translationsAfterEdit, tasksAfterEdit) = (edited.translations, edited.summary?.actionItems)
+        let translationsAfterEdit = edited.translations
+        let (tasksAfterEdit, itemsAfterEdit) = (edited.summary?.actionItems, edited.actionItems)
         // From the undo closure's perspective this edit's `new` favorites are current; `old` is the restore target.
         let inverseFavorites = (old: favorites.new, new: favorites.old)
         let inverseNotes = (old: notes.new, new: notes.old)
         registerUndoStep(actionName: actionName) { model in
             guard model.selectedEntryID == entryID, let live = model.transcript else { return }
             model.applyTranscriptEdit(
-                old.restoring(generatedIn: live, translationsAfterEdit: translationsAfterEdit, tasksAfterEdit: tasksAfterEdit),
+                old.restoring(
+                    generatedIn: live, translationsAfterEdit: translationsAfterEdit,
+                    tasksAfterEdit: tasksAfterEdit, itemsAfterEdit: itemsAfterEdit
+                ),
                 actionName: actionName, textChanged: textChanged, favorites: inverseFavorites,
                 notes: inverseNotes, assignments: assignments
             )
@@ -328,18 +333,25 @@ extension AppModel {
 
 extension Transcript {
     /// What undo and redo put back: this snapshot's segments, with the AI results, chat and translations made since.
-    /// The summary's tasks go back too, while they are still the ones the edit left: a rename changes who they open with.
+    /// The summary's tasks and the action items go back too, while they are still the ones the edit left: a rename changes whose they are.
+    /// Later ones only take the names put back.
     func restoring(
-        generatedIn live: Transcript, translationsAfterEdit: [TranscriptTranslation], tasksAfterEdit: [String]? = nil
+        generatedIn live: Transcript, translationsAfterEdit: [TranscriptTranslation],
+        tasksAfterEdit: [String]? = nil, itemsAfterEdit: [ActionItem]? = nil
     ) -> Transcript {
         var restored = self
-        restored.summary = live.summary
+        let renames = speakerRenames(since: live)
+        restored.summary = live.summary?.renamingOwners(renames)
         if let tasks = summary?.actionItems, let tasksAfterEdit, live.summary?.actionItems == tasksAfterEdit {
             restored.summary?.actionItems = tasks
         }
         restored.chapters = live.chapters
         restored.chatHistory = live.chatHistory
-        restored.actionItems = live.actionItems
+        if let itemsAfterEdit, live.actionItems == itemsAfterEdit {
+            restored.actionItems = actionItems
+        } else {
+            restored.actionItems = live.actionItems?.map { $0.renamingAssignee(renames) }
+        }
         restored.staleAfterTrim = live.staleAfterTrim
         if live.translations != translationsAfterEdit {
             restored.translation = live.translation
