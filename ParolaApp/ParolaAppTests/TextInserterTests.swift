@@ -185,6 +185,24 @@ struct TextInserterTests {
     }
 
     @MainActor
+    @Test("a question takes neither a copied file nor a whole copied line for a selection")
+    func questionIgnoresWhatNobodySelected() {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        func looksSelected(_ text: String) -> Bool {
+            pasteboard.clearContents()
+            pasteboard.setString(text, forType: .string)
+            return SelectionCopier.looksSelected(pasteboard)
+        }
+        #expect(!looksSelected("let budget = 10\n"))
+        #expect(looksSelected("budget"))
+        #expect(looksSelected("one line\nand another\n"))
+        pasteboard.clearContents()
+        pasteboard.writeObjects([URL(fileURLWithPath: "/tmp/report.pdf") as NSURL])
+        #expect(!SelectionCopier.looksSelected(pasteboard))
+    }
+
+    @MainActor
     @Test("a copy that comes too late reads as unreadable, never as nothing selected, and the clipboard is still put back")
     func lateCopyIsUnreadableAndRestored() async {
         let pasteboard = makePasteboard()
