@@ -29,6 +29,14 @@ struct AutomationArgs: Sendable {
         throw AutomationError.invalidArgs(field: key, reason: "must be a string")
     }
 
+    /// Text that has to fit on one line, without the space around it.
+    func line(_ key: String) throws -> String {
+        let text = try string(key).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw AutomationError.invalidArgs(field: key, reason: "must not be blank") }
+        guard !text.contains(where: \.isNewline) else { throw AutomationError.invalidArgs(field: key, reason: "must be one line") }
+        return text
+    }
+
     func optionalString(_ key: String) throws -> String? {
         guard let v = values[key] else { return nil }
         switch v {

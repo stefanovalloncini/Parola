@@ -332,18 +332,20 @@ extension AppModel {
         }
     }
 
-    func renameEntry(_ id: LibraryEntry.ID, to newName: String) {
+    @discardableResult
+    func renameEntry(_ id: LibraryEntry.ID, to newName: String) -> Task<Void, Never>? {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return nil }
         let old = libraryEntry(id: id).map { EntryTitle(title: $0.manifest.title, source: $0.manifest.titleSource) }
-        applyTitle(EntryTitle(title: trimmed, source: .user), replacing: old, for: id)
+        return applyTitle(EntryTitle(title: trimmed, source: .user), replacing: old, for: id)
     }
 
-    private func applyTitle(_ new: EntryTitle, replacing old: EntryTitle?, for id: LibraryEntry.ID) {
+    @discardableResult
+    private func applyTitle(_ new: EntryTitle, replacing old: EntryTitle?, for id: LibraryEntry.ID) -> Task<Void, Never> {
         if let old, old != new {
             registerUndoStep(actionName: String(localized: "Rename")) { $0.applyTitle(old, replacing: new, for: id) }
         }
-        Task { [weak self] in
+        return Task { [weak self] in
             guard let self else { return }
             do {
                 try await library.restoreTitle(new.title, source: new.source, for: id)

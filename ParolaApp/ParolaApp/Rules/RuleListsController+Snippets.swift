@@ -15,6 +15,17 @@ extension RuleListsController {
         defaults.writeJSON(snippets, for: .snippets)
     }
 
+    func addSnippet(trigger: String, replacement: String) -> Snippet {
+        let snippet = Snippet(trigger: trigger, replacement: replacement)
+        snippets.append(snippet)
+        return snippet
+    }
+
+    /// The snippet it took out, or nil when the list has none with that id.
+    func removeSnippet(_ id: Snippet.ID) -> Snippet? {
+        snippets.firstIndex { $0.id == id }.map { snippets.remove(at: $0) }
+    }
+
     func exportSnippetsToFile() async {
         guard let host else { return }
         guard let url = await filePicker.chooseSaveDestination(suggestedName: "parola-snippets.json", allowedTypes: [.json]) else { return }

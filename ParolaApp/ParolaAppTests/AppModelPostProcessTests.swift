@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import Parola
 import ParolaCore
+import ParolaDictation
 import ParolaTestSupport
 
 @MainActor
@@ -24,6 +25,7 @@ struct AppModelPostProcessTests {
         #expect(SettingKey.ignoredSegmentRules.rawValue == TranscriptRules.ignoredSegmentRulesKey)
         #expect(SettingKey.findReplaceRules.rawValue == TranscriptRules.findReplaceRulesKey)
         #expect(SettingKey.wordRules.rawValue == TranscriptRules.wordRulesKey)
+        #expect(SettingKey.snippets.rawValue == Snippet.defaultsKey)
         #expect(SettingKey.removeHesitations.rawValue == TranscriptRules.removeHesitationsKey)
     }
 
