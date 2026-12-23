@@ -191,7 +191,7 @@ struct ModelsSettingsPane: View {
                 .axLeaf("LocalModels.Picker.KeepLoaded")
             }
             SettingRow("Run live text and dictation on",
-                       description: "The Neural Engine uses the least power. The GPU can be quicker on some Macs, and CPU only leaves both free. Takes effect the next time live text or dictation starts.") {
+                       description: "The Neural Engine uses the least power. The GPU can be quicker on some Macs.") {
                 Picker("", selection: $settings.liveComputeUnits) {
                     ForEach(LiveComputeUnits.allCases, id: \.self) { choice in
                         Text(choice.label).tag(choice)
@@ -202,6 +202,7 @@ struct ModelsSettingsPane: View {
                 .fixedSize()
                 .axLeaf("LocalModels.Picker.LiveComputeUnits")
             }
+            .help("CPU only leaves both free. A change counts the next time live text or dictation starts.")
         } header: {
             Text("Storage and speed")
         }
