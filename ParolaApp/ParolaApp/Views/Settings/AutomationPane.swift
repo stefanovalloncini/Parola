@@ -24,6 +24,11 @@ struct AutomationPane: View {
 
     // Probed once per launch; the fallback copy below tells you to relaunch after building parola-mcp.
     static let resolvedBinaryPath: String? = bundledBinaryPath() ?? developmentBinaryPath()
+    private let binaryPath: String?
+
+    init(binaryPath: String? = Self.resolvedBinaryPath) {
+        self.binaryPath = binaryPath
+    }
 
     private static func bundledBinaryPath() -> String? {
         let running = Bundle.main.bundleURL
@@ -52,7 +57,7 @@ struct AutomationPane: View {
     var body: some View {
         @Bindable var settings = model.settings
         return SettingsForm {
-            if let path = Self.resolvedBinaryPath {
+            if let path = binaryPath {
                 Section {
                     SettingRow("Program") {
                         Picker("", selection: $program) {
