@@ -15,7 +15,7 @@ struct SettingsSidebarCatalogTests {
         #expect(first.map(\.routes) == second.map(\.routes))
     }
 
-    @Test("App and Support wear grey, every other group a colour of its own")
+    @Test("App and More wear grey, every other group a colour of its own")
     func everyGroupHasATint() {
         let ids = SettingsSidebarCatalog.all.map(\.id)
         let coloured = ids.filter { $0 != "start" && $0 != "end" }

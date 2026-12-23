@@ -52,7 +52,7 @@ struct VideoCaptionOptionsTests {
         #expect(!CaptionCues.hasSeveralSpeakers(one))
     }
 
-    @Test("size and speaker names are kept under their settings keys, with Medium and off as the defaults, in Customization")
+    @Test("size and speaker names are kept under their settings keys, with Medium and off as the defaults, in Appearance")
     func remembered() {
         #expect(VideoCaptionsSetting.sizeKey == "videoCaptionSize")
         #expect(VideoCaptionsSetting.speakerNamesKey == "videoCaptionSpeakerNames")
