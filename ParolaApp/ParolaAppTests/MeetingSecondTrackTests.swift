@@ -227,6 +227,21 @@ extension TranscriberMockSuites {
             FileManager.default.fileExists(atPath: file.path)
         }
 
+        @Test("a Mac side that sends nothing for a while is remembered as one that skipped; a pause's stale reading is not a skip")
+        func macSkipIsRemembered() {
+            var track = MicTrack(takeID: 1)
+            let start = ContinuousClock.now
+            for tick in 0..<5 { track.look(atMac: start + .milliseconds(100 * tick)) }
+            for _ in 0..<2 { track.look(atMac: start + .milliseconds(400)) }
+            track.look(atMac: start + .seconds(20))
+            #expect(!track.macSkipped)
+
+            for _ in 0..<3 { track.look(atMac: start + .seconds(20)) }
+            #expect(track.macSkipped)
+            track.look(atMac: start + .seconds(21))
+            #expect(track.macSkipped, "sound that comes back doesn't bring the lost time back")
+        }
+
         // MARK: - Recording the microphone beside the Mac audio
 
         @Test("a meeting take records your microphone beside the Mac audio, and its checkpoint names both")

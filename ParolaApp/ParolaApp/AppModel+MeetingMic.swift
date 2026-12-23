@@ -18,6 +18,17 @@ struct MicTrack {
     var quietTicks = 0
     /// Its file stopped taking writes: the input may still be heard, but nothing more of it is kept.
     var lostFile = false
+    private var macQuietTicks = 0
+    /// The Mac audio sent nothing for a while in the middle of the take. Its file may lack that time, so where the two files
+    /// end no longer says how the microphone's clock ran.
+    private(set) var macSkipped = false
+
+    /// One look at the Mac audio's last reading; three in a row with nothing new are a skip, one or two follow any resume.
+    mutating func look(atMac reading: ContinuousClock.Instant?) {
+        macQuietTicks = reading != nil && reading == lastMacReading ? macQuietTicks + 1 : 0
+        if macQuietTicks >= 3 { macSkipped = true }
+        lastMacReading = reading
+    }
 }
 
 /// Where a meeting's microphone track stands, for the "You" meter.
@@ -219,7 +230,7 @@ extension AppModel {
                 if micTrackStalled(&track, take: take.id, heard: micReading != nil) { return peak }
             }
             track.lastMicReading = micReading
-            track.lastMacReading = macReading
+            track.look(atMac: macReading)
         }
         micTrack = track
         return track.lostFile ? nil : peak
@@ -367,7 +378,7 @@ extension AppModel {
         switch finish {
         case .finished(let file)?:
             var stopped = StoppedMicTrack(file: file, offset: track.offset ?? 0, stoppedEarly: track.stoppedEarly)
-            if let mac = macMeter?.endedAt, let mic = capture.levelMeter.endedAt { stopped.ranOn = mac.duration(to: mic) / .seconds(1) }
+            if !track.macSkipped, let mac = macMeter?.endedAt, let mic = capture.levelMeter.endedAt { stopped.ranOn = mac.duration(to: mic) / .seconds(1) }
             return stopped
         case .cutShort(let file)?:
             return StoppedMicTrack(file: file, offset: track.offset ?? 0, stoppedEarly: true)
