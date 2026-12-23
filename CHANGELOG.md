@@ -37,7 +37,7 @@ The changes you are most likely to notice:
 
 ### AI
 - Ask Library (⌘⇧A, or the Library toolbar) answers questions across your recordings: the whole library, a folder, a person, recent days, or the rows you pick with Ask About These…. Each answer cites its sources as [1], [2], and a click opens the recording at that line. The plus in the field runs a saved prompt over anything narrower than the whole library. Answers come from Apple Intelligence on this Mac unless you pick another service for Library questions in Settings ▸ AI Services.
-- An Ask Library answer appears as it is written and can be stopped partway. Under it are the recordings it cites, once each, and a button to copy it. Changing the recordings to ask about keeps the conversation.
+- An Ask Library answer appears as it is written and can be stopped partway. Under it are the recordings it cites, once each, and a button to copy it. A line says when it read only parts of them. Changing the recordings to ask about keeps the conversation.
 - Before the first question, Ask Library offers three about your last meeting, a person you record often or a folder. Clicking one puts it in the field.
 - A question typed in Chat and not sent yet is still there when you come back to that transcript.
 - Catch Me Up, a sparkle in the live transcript panel and an item in the Stage's Live transcript menu, sums up a meeting still being recorded in a few bullet points. It answers on the same model as Ask Library.
