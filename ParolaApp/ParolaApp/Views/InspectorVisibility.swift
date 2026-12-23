@@ -73,11 +73,12 @@ enum QueueInspectorVisibility {
 }
 
 extension AppModel {
-    /// Whether a frame in the main window's coordinates ends inside it. While an inspector column slides in or out, the pages
+    /// Whether a frame in the main window's coordinates is a page as the window shows it. While an inspector column slides in or out, the pages
     /// beside it are laid out up to its width past the window's edge, and that width would read as a wide window.
+    /// Before each new size macOS 27.0 lays them out at their narrowest, a few points high, which would fold the inspector and the toolbar's items away and back.
     func fitsMainWindow(_ frame: CGRect) -> Bool {
         guard let content = mainWindow?.contentView else { return true }
-        return frame.maxX <= content.bounds.width + 0.5
+        return frame.maxX <= content.bounds.width + 0.5 && frame.height >= content.bounds.height / 2
     }
 
     var infoColumnShown: Bool {
