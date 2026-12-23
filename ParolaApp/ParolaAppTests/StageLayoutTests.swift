@@ -3,6 +3,7 @@ import SwiftUI
 import Testing
 @testable import Parola
 import ParolaCore
+import ParolaTestSupport
 
 @Suite("Stage layout")
 struct StageLayoutTests {
