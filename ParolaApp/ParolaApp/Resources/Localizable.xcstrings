@@ -57355,6 +57355,35 @@
         }
       }
     },
+    "For people who write regular expressions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für alle, die reguläre Ausdrücke schreiben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para quienes escriben expresiones regulares."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour ceux qui écrivent des expressions régulières."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per chi scrive espressioni regolari."
+          }
+        }
+      }
+    },
     "Regex": {
       "extractionState": "manual",
       "localizations": {
@@ -82332,6 +82361,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "h"
+          }
+        }
+      }
+    },
+    "Heard": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gehört"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oído"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entendu"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sentito"
+          }
+        }
+      }
+    },
+    "How many times an entry changed text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie oft ein Eintrag Text geändert hat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuántas veces una entrada cambió el texto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combien de fois une entrée a changé le texte."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quante volte una voce ha cambiato il testo."
           }
         }
       }
@@ -111052,31 +111139,31 @@
         }
       }
     },
-    "When off, dictated text goes in without the word list. Transcripts still use it, and each entry keeps its own switch.": {
+    "Off, only transcripts use the list.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn aus, wird diktierter Text ohne die Wortliste eingefügt. Transkripte verwenden sie weiter, und jeder Eintrag behält seinen eigenen Schalter."
+            "value": "Wenn aus, verwenden nur Transkripte die Liste."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si está desactivado, el texto dictado entra sin la lista de palabras. Las transcripciones siguen usándola y cada entrada conserva su propio interruptor."
+            "value": "Si está desactivado, solo las transcripciones usan la lista."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Désactivé, le texte dicté est inséré sans la liste de mots. Les transcriptions l'utilisent toujours et chaque entrée garde son propre interrupteur."
+            "value": "Désactivé, seules les transcriptions utilisent la liste."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se disattivato, il testo dettato entra senza l'elenco di parole. Le trascrizioni continuano a usarlo e ogni voce mantiene il suo interruttore."
+            "value": "Se disattivato, solo le trascrizioni usano l'elenco."
           }
         }
       }
@@ -111284,60 +111371,60 @@
         }
       }
     },
-    "Entries run top to bottom, on dictated text, on transcripts or on both. Dictation entries and starred ones also go to the speech model as vocabulary, so it hears those words right more often. Used counts how many times an entry changed text.": {
+    "Parola hears the left one and writes the right one, from the top down. Entries for dictation and starred ones also help the speech model hear the word.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einträge gelten von oben nach unten, für diktierten Text, für Transkripte oder für beides. Diktiereinträge und markierte Einträge gehen außerdem als Vokabular an das Sprachmodell, damit es diese Wörter öfter richtig hört. Verwendet zählt, wie oft ein Eintrag Text geändert hat."
+            "value": "Parola hört das linke Wort und schreibt das rechte, von oben nach unten. Einträge für Diktate und solche mit Stern helfen auch dem Sprachmodell, das Wort zu hören."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las entradas se aplican de arriba abajo, al texto dictado, a las transcripciones o a ambos. Las de dictado y las marcadas con estrella también van al modelo de voz como vocabulario, para que oiga mejor esas palabras. Usada cuenta cuántas veces una entrada cambió el texto."
+            "value": "Parola oye la de la izquierda y escribe la de la derecha, de arriba abajo. Las entradas para el dictado y las que tienen estrella también ayudan al modelo de voz a oír la palabra."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les entrées s'appliquent de haut en bas, au texte dicté, aux transcriptions ou aux deux. Celles de la dictée et celles marquées d'une étoile vont aussi au modèle vocal comme vocabulaire, pour qu'il entende mieux ces mots. Utilisée compte combien de fois une entrée a modifié le texte."
+            "value": "Parola entend celui de gauche et écrit celui de droite, de haut en bas. Les entrées pour la dictée et celles avec une étoile aident aussi le modèle vocal à entendre le mot."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le voci si applicano dall'alto in basso, al testo dettato, alle trascrizioni o a entrambi. Quelle per la dettatura e quelle con la stella vanno anche al modello vocale come vocabolario, così sente meglio quelle parole. Usata conta quante volte una voce ha cambiato il testo."
+            "value": "Parola sente quella a sinistra e scrive quella a destra, dall'alto in basso. Le voci per la dettatura e quelle con la stella aiutano anche il modello vocale a sentire la parola."
           }
         }
       }
     },
-    "Entries run top to bottom on each new transcript. Used counts how many times an entry changed text.": {
+    "Parola hears the left one and writes the right one in each new transcript, from the top down.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einträge gelten von oben nach unten für jedes neue Transkript. Verwendet zählt, wie oft ein Eintrag Text geändert hat."
+            "value": "Parola hört das linke Wort und schreibt das rechte in jedes neue Transkript, von oben nach unten."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las entradas se aplican de arriba abajo a cada transcripción nueva. Usada cuenta cuántas veces una entrada cambió el texto."
+            "value": "Parola oye la de la izquierda y escribe la de la derecha en cada transcripción nueva, de arriba abajo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les entrées s'appliquent de haut en bas à chaque nouvelle transcription. Utilisée compte combien de fois une entrée a modifié le texte."
+            "value": "Parola entend celui de gauche et écrit celui de droite dans chaque nouvelle transcription, de haut en bas."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le voci si applicano dall'alto in basso a ogni nuova trascrizione. Usata conta quante volte una voce ha cambiato il testo."
+            "value": "Parola sente quella a sinistra e scrive quella a destra in ogni nuova trascrizione, dall'alto in basso."
           }
         }
       }
@@ -111657,6 +111744,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usa questa voce"
+          }
+        }
+      }
+    },
+    "Written": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschrieben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escrito"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrit"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scritto"
           }
         }
       }
@@ -112061,31 +112177,31 @@
         }
       }
     },
-    "When you change a misheard word right after dictating it, the pair joins the list as Learned. A notice offers Undo.": {
+    "When you correct a word right after dictating it, the pair joins this list. A notice offers Undo.": {
       "extractionState": "manual",
       "localizations": {
-        "it": {
+        "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando correggi una parola capita male subito dopo averla dettata, la coppia entra nell'elenco come Imparata. Un avviso offre Annulla."
+            "value": "Verbesserst du ein Wort direkt nach dem Diktieren, kommt das Paar in diese Liste. Ein Hinweis bietet Widerrufen an."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuando cambias una palabra mal oída justo después de dictarla, el par entra en la lista como Aprendida. Un aviso ofrece Deshacer."
+            "value": "Cuando corriges una palabra justo después de dictarla, el par entra en esta lista. Un aviso ofrece Deshacer."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand vous corrigez un mot mal entendu juste après l'avoir dicté, la paire rejoint la liste comme Appris. Un avis propose Annuler."
+            "value": "Quand vous corrigez un mot juste après l'avoir dicté, la paire rejoint cette liste. Un message propose Annuler."
           }
         },
-        "de": {
+        "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn du ein falsch verstandenes Wort direkt nach dem Diktieren änderst, kommt das Paar als Gelernt in die Liste. Ein Hinweis bietet Widerrufen an."
+            "value": "Quando correggi una parola subito dopo averla dettata, la coppia entra in questo elenco. Un avviso offre Annulla."
           }
         }
       }

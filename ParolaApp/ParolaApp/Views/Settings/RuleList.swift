@@ -182,7 +182,7 @@ private struct SelectsRuleRowOnFocus: ViewModifier {
     }
 }
 
-/// The foot of an editable list, inside its box: + and − at the leading edge, a ⋯ menu at the trailing one.
+/// The foot of an editable list, inside its box: + and − at the leading edge, then what else adds to the list, a ⋯ menu at the trailing one.
 struct RuleListBar<AddItems: View, MoreItems: View>: View {
     private let leafPrefix: String
     private let addLabel: LocalizedStringKey
@@ -193,10 +193,11 @@ struct RuleListBar<AddItems: View, MoreItems: View>: View {
     private let onRemove: () -> Void
     private let moreItems: MoreItems
     private let hasMore: Bool
+    private let accessory: AnyView?
 
     private init(
         leafPrefix: String, addLabel: LocalizedStringKey, removeLabel: LocalizedStringKey, canRemove: Bool,
-        onAdd: (() -> Void)?, addItems: AddItems, onRemove: @escaping () -> Void, moreItems: MoreItems, hasMore: Bool
+        onAdd: (() -> Void)?, addItems: AddItems, onRemove: @escaping () -> Void, moreItems: MoreItems, hasMore: Bool, accessory: AnyView? = nil
     ) {
         self.leafPrefix = leafPrefix
         self.addLabel = addLabel
@@ -207,6 +208,7 @@ struct RuleListBar<AddItems: View, MoreItems: View>: View {
         self.onRemove = onRemove
         self.moreItems = moreItems
         self.hasMore = hasMore
+        self.accessory = accessory
     }
 
     var body: some View {
@@ -221,6 +223,10 @@ struct RuleListBar<AddItems: View, MoreItems: View>: View {
             .help(removeLabel)
             .accessibilityLabel(Text(removeLabel))
             .axLeaf("\(leafPrefix).Button.Remove")
+            if let accessory {
+                accessory
+                    .padding(.leading, DS.Spacing.small)
+            }
             Spacer(minLength: 0)
             if hasMore {
                 Menu {
@@ -272,11 +278,11 @@ struct RuleListBar<AddItems: View, MoreItems: View>: View {
 extension RuleListBar where AddItems == EmptyView, MoreItems == EmptyView {
     init(
         leafPrefix: String, addLabel: LocalizedStringKey, removeLabel: LocalizedStringKey, canRemove: Bool,
-        onAdd: @escaping () -> Void, onRemove: @escaping () -> Void
+        onAdd: @escaping () -> Void, onRemove: @escaping () -> Void, accessory: AnyView? = nil
     ) {
         self.init(
             leafPrefix: leafPrefix, addLabel: addLabel, removeLabel: removeLabel, canRemove: canRemove,
-            onAdd: onAdd, addItems: EmptyView(), onRemove: onRemove, moreItems: EmptyView(), hasMore: false
+            onAdd: onAdd, addItems: EmptyView(), onRemove: onRemove, moreItems: EmptyView(), hasMore: false, accessory: accessory
         )
     }
 }
@@ -284,11 +290,11 @@ extension RuleListBar where AddItems == EmptyView, MoreItems == EmptyView {
 extension RuleListBar where AddItems == EmptyView {
     init(
         leafPrefix: String, addLabel: LocalizedStringKey, removeLabel: LocalizedStringKey, canRemove: Bool,
-        onAdd: @escaping () -> Void, onRemove: @escaping () -> Void, @ViewBuilder more: () -> MoreItems
+        onAdd: @escaping () -> Void, onRemove: @escaping () -> Void, accessory: AnyView? = nil, @ViewBuilder more: () -> MoreItems
     ) {
         self.init(
             leafPrefix: leafPrefix, addLabel: addLabel, removeLabel: removeLabel, canRemove: canRemove,
-            onAdd: onAdd, addItems: EmptyView(), onRemove: onRemove, moreItems: more(), hasMore: true
+            onAdd: onAdd, addItems: EmptyView(), onRemove: onRemove, moreItems: more(), hasMore: true, accessory: accessory
         )
     }
 }

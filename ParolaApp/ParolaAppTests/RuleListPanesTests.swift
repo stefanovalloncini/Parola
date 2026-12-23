@@ -548,8 +548,8 @@ struct RuleListPanesTests {
 
     @Test("Words' note speaks of dictation and the speech model only while dictation is on, and the other one is translated")
     func wordsNoteFollowsDictation() throws {
-        let withDictation = "Entries run top to bottom, on dictated text, on transcripts or on both. Dictation entries and starred ones also go to the speech model as vocabulary, so it hears those words right more often. Used counts how many times an entry changed text."
-        let without = "Entries run top to bottom on each new transcript. Used counts how many times an entry changed text."
+        let withDictation = "Parola hears the left one and writes the right one, from the top down. Entries for dictation and starred ones also help the speech model hear the word."
+        let without = "Parola hears the left one and writes the right one in each new transcript, from the top down."
         #expect(WordsPane.note(dictation: true) == LocalizedStringKey(withDictation))
         #expect(WordsPane.note(dictation: false) == LocalizedStringKey(without))
         for language in ["it", "es", "fr", "de"] {
