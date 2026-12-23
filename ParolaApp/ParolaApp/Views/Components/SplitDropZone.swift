@@ -143,7 +143,8 @@ struct DropOverlay: ViewModifier {
                 ZStack {
                     if model.dropZonePlan != .none || model.dropShowsUnsupported {
                         DropCards(
-                            plan: model.dropZonePlan, unsupported: model.dropShowsUnsupported, highlight: model.dropHighlight, mix: mix,
+                            plan: model.dropZonePlan, payload: model.dropDragPayload, unsupported: model.dropShowsUnsupported,
+                            highlight: model.dropHighlight, mix: mix,
                             folderName: model.windowIntakeFolder.flatMap { model.libraryFolders.folder(id: $0)?.name }
                         )
                             .transition(.opacity)
@@ -157,6 +158,7 @@ struct DropOverlay: ViewModifier {
 
 private struct DropCards: View {
     let plan: DroppedFiles.ZonePlan
+    let payload: DroppedFiles.Kind?
     let unsupported: Bool
     let highlight: AppModel.DropHalf?
     let mix: String?
@@ -246,7 +248,7 @@ private struct DropCards: View {
     }
 
     private var countLabel: LocalizedStringKey? {
-        if case .transcribeLinks(let count) = plan { return count == 1 ? "1 link" : "\(count) links" }
+        if case .links(let count) = payload { return count == 1 ? "1 link" : "\(count) links" }
         guard let count else { return nil }
         return count == 1 ? "1 file" : "\(count) files"
     }
