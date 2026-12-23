@@ -300,6 +300,5 @@ cat <<EOF
 
 Next:
   git push --follow-tags origin main
-  ./scripts/release.sh --ship        # builds, notarizes, updates appcast.xml
-  gh release create v$NEW dist/Parola-$NEW.dmg appcast.xml --generate-notes
+  ./scripts/release.sh --ship        # builds, notarizes, updates appcast.xml, prints the publishing commands
 EOF
