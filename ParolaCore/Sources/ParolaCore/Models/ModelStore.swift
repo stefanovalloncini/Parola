@@ -198,9 +198,10 @@ public final class ModelStore: Sendable {
 
     public var directory: URL { modelsDirectory }
 
-    /// Whether the models folder is out of reach. A missing folder is made with the store, so one that still isn't there is on a disk that is away.
+    /// Whether the models folder is out of reach. One that can be made again was deleted, and is; the rest are on a disk that is away.
     public var folderIsAway: Bool {
         !FileManager.default.fileExists(atPath: modelsDirectory.path)
+            && (try? FileManager.default.createDirectory(at: modelsDirectory, withIntermediateDirectories: true)) == nil
     }
 
     /// Free room on the models folder's volume. It counts purgeable space, which takes tens of milliseconds, so keep it off the main thread.
@@ -721,8 +722,7 @@ public final class ModelStore: Sendable {
     }
 
     func checkFolderIsHere(for variant: String) throws {
-        guard folderIsAway,
-              (try? FileManager.default.createDirectory(at: modelsDirectory, withIntermediateDirectories: true)) == nil else { return }
+        guard folderIsAway else { return }
         ParolaLog.notice(.models, "download refused: the models folder is out of reach")
         throw ParolaError.modelDownloadFailed(variant, underlying: FixedFailureText.modelsFolderAway)
     }
