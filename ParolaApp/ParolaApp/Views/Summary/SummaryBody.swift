@@ -10,7 +10,7 @@ struct SummaryBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !summaryText.isEmpty {
-                MarkdownText(text: summaryText, style: .reading(textStep, serif: serif))
+                MarkdownText(text: summaryText, style: style)
                     .foregroundStyle(DS.Color.primaryText)
             }
             if !summary.chapters.isEmpty {
@@ -22,6 +22,8 @@ struct SummaryBody: View {
         }
     }
 
+    private var style: MarkdownStyle { .reading(textStep, serif: serif) }
+
     private var summaryText: String {
         summary.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -32,10 +34,10 @@ struct SummaryBody: View {
 
     private func sectionHeading(_ title: LocalizedStringKey) -> some View {
         Text(title)
-            .font(DS.Font.heading)
+            .font(style.heading(level: 2))
             .foregroundStyle(DS.Color.primaryText)
-            .padding(.top, DS.Spacing.xlarge - DS.Spacing.tight)
-            .padding(.bottom, DS.Spacing.small)
+            .padding(.top, style.gapOverHeading)
+            .padding(.bottom, style.gapUnderHeading)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -46,6 +48,7 @@ struct SummaryBody: View {
             ForEach(Array(summary.chapters.enumerated()), id: \.element.id) { index, chapter in
                 SummaryChapterRow(
                     chapter: chapter,
+                    style: style,
                     isCurrent: index == playing,
                     showsHairline: index < summary.chapters.count - 1
                 )
@@ -64,31 +67,19 @@ struct SummaryBody: View {
     private var actionItemsSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             sectionHeading("Action Items")
-            VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                ForEach(Array(summary.actionItems.enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        Text(verbatim: "•")
-                            .foregroundStyle(DS.Color.secondaryText)
-                            .frame(width: 14, alignment: .leading)
-                        itemText(item)
-                    }
-                }
-            }
+            MarkdownView(blocks: [.list(summary.actionItems.map(listItem))], style: style)
+                .foregroundStyle(DS.Color.primaryText)
         }
     }
 
-    private func itemText(_ line: String) -> some View {
+    private func listItem(_ line: String) -> MarkdownListItem<AttributedString> {
         let parts = OverviewActionItems.split(line)
-        var text = AttributedString(parts.task)
+        var words = AttributedString(parts.task)
         if let name = parts.assignee {
             var lead = AttributedString(name + ": ")
-            lead.font = .system(size: 15, weight: .semibold)
-            text = lead + text
+            lead.font = style.strong
+            words = lead + words
         }
-        return Text(text)
-            .font(.system(size: 15))
-            .foregroundStyle(DS.Color.primaryText)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
+        return MarkdownListItem(marker: .bullet, level: 0, words: words)
     }
 }

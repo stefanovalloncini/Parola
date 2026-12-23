@@ -29,7 +29,7 @@ struct SummaryRow: View {
     }
 
     private var meta: String {
-        let words = summary.text.split { $0.isWhitespace || $0.isNewline }.count
+        let words = ReadingScriptBuilder.strippingMarkdown(summary.text).split { $0.isWhitespace || $0.isNewline }.count
         let count = String(localized: "\(words) words")
         return summary.provider.isEmpty ? count : "\(summary.provider) · \(count)"
     }

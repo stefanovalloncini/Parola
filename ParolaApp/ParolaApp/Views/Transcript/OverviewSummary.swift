@@ -8,10 +8,18 @@ struct OverviewSummary: View {
     static let excerptLines = 4
 
     private var summaryText: String? {
-        guard let text = model.transcript?.summary?.text.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
-            return nil
-        }
-        return text
+        guard let text = model.transcript?.summary?.text else { return nil }
+        let excerpt = Self.excerpt(of: text)
+        return excerpt.isEmpty ? nil : excerpt
+    }
+
+    /// The opening words as plain lines, without Markdown marks and the blank lines between blocks.
+    static func excerpt(of text: String) -> String {
+        ReadingScriptBuilder.strippingMarkdown(text)
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
     }
 
     var body: some View {
