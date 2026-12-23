@@ -84,7 +84,7 @@ public extension Prompt {
         Prompt(
             id: professionalToneID,
             name: "Professional tone",
-            instructions: "Rewrite the text below in clear, polite, complete sentences, in the language it is in. Keep the meaning, every condition, every \"not\" and who does what; don't add anything. Start a new paragraph only where the subject changes. \(copiesFigures)",
+            instructions: "Rewrite the text below in clear, polite, complete sentences, in the language it is in; don't add anything. Start a new paragraph only where the subject changes. \(copiesFacts)",
             isBuiltIn: true,
             version: 1
         ),
