@@ -32,7 +32,7 @@ enum JobListLayout {
 
     static func matching(_ jobs: [BatchJob], query: String) -> [BatchJob] {
         guard !query.isEmpty else { return jobs }
-        return jobs.filter { $0.url.lastPathComponent.localizedCaseInsensitiveContains(query) }
+        return jobs.filter { $0.listName.localizedCaseInsensitiveContains(query) }
     }
 
     /// Jobs append oldest-first, so the queue's own order is the order they were added, and the order they run.
@@ -43,9 +43,9 @@ enum JobListLayout {
         case .newestFirst:
             return jobs.reversed()
         case .nameAscending:
-            return jobs.sorted { $0.url.lastPathComponent.localizedCaseInsensitiveCompare($1.url.lastPathComponent) == .orderedAscending }
+            return jobs.sorted { $0.listName.localizedCaseInsensitiveCompare($1.listName) == .orderedAscending }
         case .nameDescending:
-            return jobs.sorted { $0.url.lastPathComponent.localizedCaseInsensitiveCompare($1.url.lastPathComponent) == .orderedDescending }
+            return jobs.sorted { $0.listName.localizedCaseInsensitiveCompare($1.listName) == .orderedDescending }
         case .largestFirst:
             return jobs.sorted { (sizes[$0.url] ?? 0) > (sizes[$1.url] ?? 0) }
         }

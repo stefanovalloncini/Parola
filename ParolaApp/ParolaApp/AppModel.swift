@@ -2599,6 +2599,7 @@ final class AppModel {
         self.filePicker = bootstrap.filePicker
         let linkTools = LinkToolsController.make(for: bootstrap, features: resolvedFeatures)
         self.linkTools = linkTools
+        self.linkQueue = LinkQueue(features: resolvedFeatures)
         self.linkFetcher = bootstrap.linkFetcher ?? linkTools.makeFetcher()
         self.mode = bootstrap.mode
         self.clock = bootstrap.clock
@@ -2663,6 +2664,7 @@ final class AppModel {
         peopleController.nameSuggester.connect(to: self)
         calendarMeetings.connect(to: self)
         labels.connect(to: self)
+        linkQueue.connect(to: self)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.
@@ -3758,7 +3760,7 @@ final class AppModel {
     // MARK: - YouTube URL
 
     var youtubeSheetOpen: Bool = false
-    var linkSheetPrefill: URL?
+    @ObservationIgnored let linkQueue: LinkQueue
     /// The clipboard a link sheet opened from a menu looks at; tests hand in a private one.
     @ObservationIgnored var linkPasteboard: NSPasteboard = .general
     var youtubeURLError: String?
@@ -3768,13 +3770,13 @@ final class AppModel {
     /// Every way into the link sheet comes through here: ⌘V's link, else one already on the clipboard, never a stale one.
     func openLinkSheet(prefill: URL?) {
         guard features.isEnabled(.youtube) else { return }
-        linkSheetPrefill = prefill ?? PastedLink.url(on: linkPasteboard)
-        youtubeSheetOpen = true
+        openLinkSheet(links: prefill.map { [$0] } ?? PastedLink.links(on: linkPasteboard))
     }
 
-    func takeLinkSheetPrefill() -> URL? {
-        defer { linkSheetPrefill = nil }
-        return linkSheetPrefill
+    func openLinkSheet(links: [URL]) {
+        guard features.isEnabled(.youtube) else { return }
+        linkQueue.prefill = links
+        youtubeSheetOpen = true
     }
 
     /// What became of a handed-over link: a run started, the link waits for the current work to end, or it was refused.

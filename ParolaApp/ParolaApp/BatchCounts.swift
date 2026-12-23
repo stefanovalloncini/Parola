@@ -53,9 +53,12 @@ enum QueueCount {
 
 extension BatchJob {
     /// Same jobs, same order, same statuses: all the queue's mirrors and its saved snapshot are built from.
+    /// What the Queue sorts and searches by: a file's whole name, or what a link's row is called.
+    var listName: String { url.isWebLink ? displayName : url.lastPathComponent }
+
     static func sameQueueShape(_ lhs: [BatchJob], _ rhs: [BatchJob]) -> Bool {
         lhs.count == rhs.count
-            && zip(lhs, rhs).allSatisfy { $0.id == $1.id && $0.status == $1.status && $0.url == $1.url }
+            && zip(lhs, rhs).allSatisfy { $0.id == $1.id && $0.status == $1.status && $0.url == $1.url && $0.title == $1.title }
     }
 }
 
@@ -70,7 +73,7 @@ struct BatchJobBuckets: Equatable {
             let shown = BatchJob(
                 id: job.id, url: job.url, status: job.status, error: job.error,
                 segmentCount: job.segmentCount ?? job.transcript?.segments.count, folderID: job.folderID, tracks: job.tracks,
-                model: job.model
+                model: job.model, title: job.title
             )
             allRows.append(shown)
             byStatus[job.status, default: []].append(shown)

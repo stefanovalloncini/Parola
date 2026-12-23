@@ -21,6 +21,9 @@ enum BatchJobStatus {
         switch status {
         case .pending:
             return String(localized: "Queued")
+        case .transcribing where check == .download:
+            guard progress >= 0.01 else { return String(localized: "Downloading audio…") }
+            return String(localized: "Downloading audio · \(AppFormat.percent(progress))")
         case .transcribing where check == .signOffs:
             guard progress >= 0.01 else { return String(localized: "Checking the endings…") }
             return String(localized: "Checking the endings · \(AppFormat.percent(progress))")
@@ -114,6 +117,7 @@ enum JobRowMetrics {
 struct JobRow: View, Equatable {
     let id: BatchJob.ID
     let url: URL
+    let name: String
     let status: BatchJob.Status
     let error: String?
     let segmentCount: Int
@@ -146,6 +150,7 @@ struct JobRow: View, Equatable {
     ) {
         self.id = job.id
         self.url = job.url
+        self.name = job.displayName
         self.status = job.status
         self.error = job.error
         self.segmentCount = job.segmentCount ?? job.transcript?.segments.count ?? 0
@@ -161,7 +166,7 @@ struct JobRow: View, Equatable {
     }
 
     nonisolated static func == (lhs: JobRow, rhs: JobRow) -> Bool {
-        lhs.id == rhs.id && lhs.url == rhs.url && lhs.status == rhs.status && lhs.error == rhs.error
+        lhs.id == rhs.id && lhs.url == rhs.url && lhs.name == rhs.name && lhs.status == rhs.status && lhs.error == rhs.error
             && lhs.segmentCount == rhs.segmentCount && lhs.isSelected == rhs.isSelected && lhs.cancel == rhs.cancel
             && lhs.folderID == rhs.folderID && lhs.exports == rhs.exports && lhs.trackCount == rhs.trackCount
             && lhs.modelID == rhs.modelID && lhs.serviceName == rhs.serviceName && lhs.serviceHelp == rhs.serviceHelp && lhs.choices == rhs.choices
@@ -177,7 +182,7 @@ struct JobRow: View, Equatable {
         DS.onAccent(isSelected: isSelected, prominence: backgroundProminence)
     }
 
-    private var title: String { model?.batchReruns[id]?.title ?? url.deletingPathExtension().lastPathComponent }
+    private var title: String { model?.batchReruns[id]?.title ?? name }
 
     /// The list tracks the one row the pointer is on, so a row scrolled or moved from under a still pointer lets go; alone, a row tracks itself.
     private var isHovering: Bool {
@@ -195,14 +200,14 @@ struct JobRow: View, Equatable {
 
     var body: some View {
         HStack(spacing: DS.Spacing.regular) {
-            EntryTile(kind: EntrySourceKind(url: url), onAccent: onAccent)
+            EntryTile(kind: url.isWebLink ? .web : EntrySourceKind(url: url), onAccent: onAccent)
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: title)
                     .font(DS.Font.heading)
                     .foregroundStyle(onAccent ? DS.Color.onAccent : DS.Color.primaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .help(url.lastPathComponent)
+                    .help(url.isWebLink ? url.absoluteString : url.lastPathComponent)
                 statusLine
             }
             .frame(maxWidth: .infinity, alignment: .leading)

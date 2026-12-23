@@ -382,12 +382,12 @@ struct QueueRowMenu: View {
         MenuActionGroups(groups: Self.groups(model: model, ids: ids, cancelAll: cancelAll))
     }
 
-    /// A finished file's exports when it has any, the file itself when not: the exports sit beside it either way.
+    /// A finished file's exports when it has any, the file itself when not: the exports sit beside it either way. A link has no file to show.
     static func revealed(_ done: [BatchJob], exports: [BatchJob.ID: BatchJobExports]) -> [URL] {
         done.flatMap { job in
             let written = exports[job.id]?.written ?? []
             return written.isEmpty ? job.tracks?.map(\.url) ?? [job.url] : written
-        }
+        }.filter(\.isFileURL)
     }
 
     /// The menu's items for the jobs, which VoiceOver lists as a row's actions too.
@@ -403,9 +403,10 @@ struct QueueRowMenu: View {
                 model.openBatchJobTranscript(job.id)
             })
         }
-        if !done.isEmpty {
+        let revealed = revealed(done, exports: model.batchExports)
+        if !revealed.isEmpty {
             items.append(MenuActionItem(id: "reveal", title: Text("Reveal in Finder"), leaf: "Row.ContextMenuItem.RevealInFinder") {
-                NSWorkspace.shared.activateFileViewerSelecting(revealed(done, exports: model.batchExports))
+                NSWorkspace.shared.activateFileViewerSelecting(revealed)
             })
         }
         if !retryable.isEmpty {

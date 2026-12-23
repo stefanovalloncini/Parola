@@ -8,9 +8,11 @@ import ParolaCore
 final class BatchJobProgress {
     fileprivate(set) var fraction: Double = 0
     fileprivate(set) var stage: TranscribeStage?
+    fileprivate(set) var isDownloading = false
 
     var check: BatchJobCheck? {
-        switch stage {
+        if isDownloading { return .download }
+        return switch stage {
         case .checkingSignOffs: .signOffs
         case .checkingLanguages: .languages
         case .mixingTracks: .mixing
@@ -64,6 +66,25 @@ final class BatchProgressBoard {
         }
     }
 
+    /// A link's job downloads first, on a bar of its own that its transcription starts over.
+    func downloadBegan(_ id: BatchJob.ID) {
+        let box = box(for: id)
+        box.fraction = 0
+        box.isDownloading = true
+    }
+
+    func downloading(_ id: BatchJob.ID, fraction: Double) {
+        let box = box(for: id)
+        guard box.isDownloading, fraction > box.fraction else { return }
+        box.fraction = fraction
+    }
+
+    func downloadEnded(_ id: BatchJob.ID) {
+        let box = box(for: id)
+        box.isDownloading = false
+        box.fraction = 0
+    }
+
     func start(_ id: BatchJob.ID) {
         clocks[id] = JobClock(startedAt: now())
     }
@@ -94,9 +115,10 @@ final class BatchProgressBoard {
 
     func reset(_ id: BatchJob.ID) {
         clocks[id] = nil
-        guard let box = boxes[id], box.fraction != 0 || box.stage != nil else { return }
+        guard let box = boxes[id], box.fraction != 0 || box.stage != nil || box.isDownloading else { return }
         box.fraction = 0
         box.stage = nil
+        box.isDownloading = false
     }
 
     func retain(_ ids: Set<BatchJob.ID>) {
@@ -113,8 +135,9 @@ struct BatchJobTiming: Equatable {
     var took: TimeInterval?
 }
 
-/// A pass after the decode with a bar of its own.
+/// A step before or after the decode with a bar of its own.
 enum BatchJobCheck: Sendable {
+    case download
     case signOffs
     case languages
     case mixing
