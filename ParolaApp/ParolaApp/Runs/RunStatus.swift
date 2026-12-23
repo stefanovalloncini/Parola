@@ -4,9 +4,8 @@ import ParolaCore
 /// What the line under a running file's name says: the step, how far along it is, and what is left.
 struct RunStatus: Equatable {
     var step: String
+    /// Nil while there is nothing to count.
     var fraction: Double?
-    /// Nothing to count: a light crosses the words instead.
-    var isWaiting: Bool { fraction == nil }
 
     /// `finishing` stands for a wait at the end that outlasts the run's own pace.
     static func of(

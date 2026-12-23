@@ -13,16 +13,17 @@ struct LivePassLine: View {
                     .font(DS.Font.secondary)
                     .monospacedDigit()
                     .foregroundStyle(DS.Color.secondaryText)
-                switch state {
-                case .failed:
-                    Button("Transcribe Again") { model.transcribeAgainFromPassLine() }
-                        .buttonStyle(.link)
-                        .font(DS.Font.secondary)
-                case .waiting, .running, .checkingSignOffs, .checkingLanguages:
-                    Button("Stop") { model.dropLivePass(for: entryID) }
-                        .buttonStyle(.link)
-                        .font(DS.Font.secondary)
+                Group {
+                    switch state {
+                    case .failed:
+                        Button("Transcribe Again") { model.transcribeAgainFromPassLine() }
+                    case .waiting, .running, .checkingSignOffs, .checkingLanguages:
+                        Button("Stop") { model.dropLivePass(for: entryID) }
+                    }
                 }
+                .buttonStyle(FilterChipStyle(showsChevron: false))
+                .fixedSize()
+                .padding(.vertical, -DS.Spacing.tight)
             }
             .padding(.bottom, DS.Spacing.small)
             .axLeaf("Transcript.Label.LivePass")
