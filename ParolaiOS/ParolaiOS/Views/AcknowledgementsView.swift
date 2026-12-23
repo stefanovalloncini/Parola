@@ -7,7 +7,8 @@ struct AcknowledgementsView: View {
               let text = try? String(contentsOf: url, encoding: .utf8) else {
             return String(localized: "The acknowledgements file is missing from this build.")
         }
-        return text
+        // The file's rules are wider than the page and would wrap.
+        return text.replacing(#/(?m)^-{10,}$/#, with: "———")
     }()
 
     var body: some View {
