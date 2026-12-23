@@ -3,7 +3,7 @@
 Bug reports and pull requests are welcome. For anything larger than a small fix, open an issue first so we can agree on the approach before you write the code.
 
 - Questions and ideas go to Discussions. [SUPPORT.md](SUPPORT.md) says where each kind of request belongs.
-- For a bug, use the bug report form and attach a diagnostics report: Help → Export Diagnostics… in the app, or `parola diagnostics` in a terminal. It holds no transcript text, file names or paths.
+- For a bug, use the bug report form and attach a diagnostics report: Help → Export Diagnostics… in the app, or `parola diagnostics` in a terminal. It holds no transcript text or file names. After a crash, the one from the app also has macOS's crash reports, which hold file paths and your Mac's model.
 - Security problems go through private reporting, never a public issue. See [SECURITY.md](SECURITY.md).
 - Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 

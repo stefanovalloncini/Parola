@@ -302,7 +302,7 @@ nothing, when:
 
 `query` is a string of words, quoted phrases and tokens, the same one Parola's search field takes.
 
-- **Words.** Every word outside quotes must appear in the title or the transcript, and a word matches any word that starts with it. Case and accents don't matter: `perche` finds `perché`. When no recording holds every word, the ones holding some of them come back, and the reply says so.
+- **Words.** Every word outside quotes must appear in the title, the transcript, the summary, the notes or the speakers' names, and a word matches any word that starts with it. Case and accents don't matter: `perche` finds `perché`. When no recording holds every word, the ones holding some of them come back, and the reply says so.
 - **Phrases.** Words in double quotes, such as `"weekly sync"`, must appear together, in order, in the title or the transcript.
 - **Tokens.** A token narrows the search. Token names are English; a value with spaces goes in quotes, as in `person:"Anna Moretti"`. A prefix is enough for `person`, `folder` and `label`, and a prefix that fits several people means any of them.
 
