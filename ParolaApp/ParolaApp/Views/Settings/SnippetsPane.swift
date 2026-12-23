@@ -132,15 +132,22 @@ private struct SnippetRow: View {
     }
 
     private var insertMenu: some View {
-        Menu("Insert") { variables }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .buttonStyle(.quiet)
-            .fixedSize()
-            .foregroundStyle(DS.Color.secondaryText)
-            .help("Insert text that is filled in as you dictate, such as the date")
-            .accessibilityRepresentation { Menu("Insert") { variables } }
-            .axLeaf("Snippets.Menu.Insert")
+        Menu { variables } label: {
+            HStack(spacing: DS.Spacing.tight) {
+                Text("Insert")
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.quiet)
+        .fixedSize()
+        .foregroundStyle(DS.Color.secondaryText)
+        .help("Insert text that is filled in as you dictate, such as the date")
+        .accessibilityRepresentation { Menu("Insert") { variables } }
+        .axLeaf("Snippets.Menu.Insert")
     }
 
     private var variables: some View {
