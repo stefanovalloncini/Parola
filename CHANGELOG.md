@@ -122,6 +122,7 @@ The changes you are most likely to notice:
 - Rename Speaker… in a line's menu names that speaker in all their turns or in that turn only.
 - Speakers shows how long each person talks, and Merge Into… puts two speakers under one name. Keep Separate takes a merge back until you tap Apply.
 - When the model you picked doesn't know your language, Settings offers up to two that do, the ones on the device first.
+- Ignored Segments calls its entries phrases, as on the Mac.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
