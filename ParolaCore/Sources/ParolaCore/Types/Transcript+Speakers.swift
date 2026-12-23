@@ -27,7 +27,7 @@ public extension Transcript {
         renamingSpeakers([from: newName])
     }
 
-    /// Returns a copy with every speaker rewritten through `map` in one pass. Each label is looked
+    /// Returns a copy with every speaker, and every owner the summary's tasks open with, rewritten through `map` in one pass. Each label is looked
     /// up once against what it was, so `["A": "B", "B": "C"]` cannot chain A into C.
     func renamingSpeakers(_ map: [String: String]) -> Transcript {
         var targets: [String: String] = [:]
@@ -51,6 +51,11 @@ public extension Transcript {
                 }
                 if changed { copy.segments[i].words = words }
             }
+        }
+        copy.summary?.actionItems = (summary?.actionItems ?? []).map { item in
+            // The owner a task opens with: "Speaker 2: send the notes".
+            guard let colon = item.firstRange(of: ": "), let target = targets[String(item[..<colon.lowerBound])] else { return item }
+            return target + item[colon.lowerBound...]
         }
         return copy
     }

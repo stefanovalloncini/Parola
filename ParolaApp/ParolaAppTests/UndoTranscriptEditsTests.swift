@@ -162,6 +162,23 @@ struct UndoTranscriptEditsTests {
         #expect(model.transcript?.segments[2].speaker == "Speaker 1")
     }
 
+    @Test("a speaker rename takes the summary's tasks along, and one undo puts both back")
+    func speakerRenameRenamesOwners() {
+        let tasks = ["Speaker 1: send the notes", "Speaker 10: wait", "Ask Speaker 1: is it done?"]
+        model.transcript?.summary = Summary(text: "A call.", actionItems: tasks)
+
+        model.peopleController.applySpeakerRenames(["Speaker 1": "Alice"])
+        #expect(model.transcript?.summary?.actionItems == ["Alice: send the notes", "Speaker 10: wait", "Ask Speaker 1: is it done?"])
+
+        undo.undo()
+        #expect(model.transcript?.segments[0].speaker == "Speaker 1")
+        #expect(model.transcript?.summary?.actionItems == tasks)
+        #expect(!undo.canUndo)
+
+        undo.redo()
+        #expect(model.transcript?.summary?.actionItems.first == "Alice: send the notes")
+    }
+
     @Test("no-op mutations register no undo step")
     func noOpMutationsRegisterNothing() {
         model.editSegment(id: 0, newText: "Hello world.")
