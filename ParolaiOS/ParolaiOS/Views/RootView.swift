@@ -120,7 +120,7 @@ struct RootView: View {
         model.coordinator.startRecording()
     }
 
-    private var libraryColumn: some View {
+    private func libraryColumn(isSidebar: Bool) -> some View {
         VStack(spacing: 0) {
             #if PAROLA_KEYBOARD
             DictationSessionBanner(dictation: model.dictation)
@@ -139,6 +139,7 @@ struct RootView: View {
                 selection: $selectedEntry,
                 category: $category,
                 sort: sort,
+                isSidebar: isSidebar,
                 zoomNamespace: zoomNamespace,
                 actions: .init(
                     record: startRecording,
@@ -148,14 +149,20 @@ struct RootView: View {
             )
         }
         .navigationTitle("Library")
-        .toolbar { toolbarItems }
-        .searchable(when: !model.libraryEntries.isEmpty, text: $searchText, prompt: "Search transcripts")
+        .toolbar { toolbarItems(isSidebar: isSidebar) }
+        .searchable(
+            when: !model.libraryEntries.isEmpty,
+            text: $searchText,
+            // The library loads after the first draw, and a sidebar shows a field that comes late only in its bar's drawer.
+            placement: isSidebar ? .navigationBarDrawer(displayMode: .always) : .automatic,
+            prompt: "Search transcripts"
+        )
         .onChange(of: searchText) { _, newValue in model.search(newValue) }
     }
 
     private var stackView: some View {
         NavigationStack {
-            libraryColumn
+            libraryColumn(isSidebar: false)
                 .navigationDestination(item: $selectedEntry) { id in
                     TranscriptDetailView(entryID: id)
                         .id(id)
@@ -166,7 +173,9 @@ struct RootView: View {
 
     private var splitView: some View {
         NavigationSplitView {
-            libraryColumn
+            libraryColumn(isSidebar: true)
+                // At the system's own width the title is cut in German and French.
+                .navigationSplitViewColumnWidth(min: 360, ideal: 380, max: 420)
         } detail: {
             if let id = selectedEntry {
                 TranscriptDetailView(entryID: id, onClosed: { selectedEntry = nil })
@@ -182,7 +191,7 @@ struct RootView: View {
     }
 
     @ToolbarContentBuilder
-    private var toolbarItems: some ToolbarContent {
+    private func toolbarItems(isSidebar: Bool) -> some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Button("Settings", systemImage: "gearshape") { showingSettings = true }
         }
@@ -193,7 +202,7 @@ struct RootView: View {
                 moreMenu
             }
         }
-        DefaultToolbarItem(kind: .search, placement: .bottomBar)
+        if !isSidebar { DefaultToolbarItem(kind: .search, placement: .bottomBar) }
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
             newMenu
