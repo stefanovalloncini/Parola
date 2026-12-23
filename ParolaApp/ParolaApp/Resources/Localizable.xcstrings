@@ -4165,7 +4165,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein WhisperKit-Modellordner, den Sie hinzugefügt haben"
+            "value": "Ein WhisperKit-Modellordner, den du hinzugefügt hast"
           }
         },
         "es": {
@@ -46446,7 +46446,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ihre Modelle sind gerade nicht da"
+            "value": "Deine Modelle sind gerade nicht da"
           }
         },
         "es": {
@@ -46475,7 +46475,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ihr Modellordner liegt auf einer Festplatte, die nicht verbunden ist. Verbinden Sie sie oder wählen Sie einen anderen Ordner. Ihr Standardmodell bleibt ausgewählt."
+            "value": "Dein Modellordner liegt auf einer Festplatte, die nicht verbunden ist. Verbinde sie oder wähle einen anderen Ordner. Dein Standardmodell bleibt ausgewählt."
           }
         },
         "es": {
@@ -46504,7 +46504,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ihr Modellordner liegt auf einer Festplatte, die nicht verbunden ist. Verbinden Sie sie oder wählen Sie unter Einstellungen › Lokale Modelle einen anderen Ordner."
+            "value": "Dein Modellordner liegt auf einer Festplatte, die nicht verbunden ist. Verbinde sie oder wähle unter Einstellungen › Lokale Modelle einen anderen Ordner."
           }
         },
         "es": {
@@ -78572,19 +78572,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta versión de Parola necesita una versión más reciente."
+            "value": "Esta versión de Parola necesita una versión más reciente de este modelo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette version de Parola a besoin d'une version plus récente."
+            "value": "Cette version de Parola a besoin d'une version plus récente de ce modèle."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questa versione di Parola ha bisogno di una sua versione più recente."
+            "value": "Questa versione di Parola ha bisogno di una versione più recente di questo modello."
           }
         }
       }
@@ -78769,7 +78769,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schnell, sparsam mit dem Speicher, und es kennt die Sprachen, die Sie verwenden."
+            "value": "Schnell, sparsam mit dem Speicher, und es kennt die Sprachen, die du verwendest."
           }
         },
         "es": {
