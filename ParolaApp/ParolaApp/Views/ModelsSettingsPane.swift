@@ -512,12 +512,15 @@ struct ModelsSettingsPane: View {
         ].compactMap { $0 }
     }
 
-    /// The models a setting names, or that Automatic would pick now.
+    /// The models a setting names, that Automatic would pick now, or that dictation runs on when the one picked for it can't.
     private var chosenModels: Set<String> {
-        [
-            model.settings.selectedModel, model.dictationPickedModel, model.settings.liveTextModelRaw, model.liveTextChoice.model,
-            model.settings.pinnedModel,
-        ]
+        let dictation = [model.settings.selectedLanguage, model.dictationBaseLanguage()].map {
+            ModelCatalog.dictationModel(picked: model.dictationPickedModel, language: $0).model
+        }
+        return Set(dictation).union([
+            model.settings.selectedModel, model.dictationPickedModel, model.dictationModelToRelease(), model.settings.liveTextModelRaw,
+            model.liveTextChoice.model, model.settings.pinnedModel,
+        ])
     }
 
     @ViewBuilder

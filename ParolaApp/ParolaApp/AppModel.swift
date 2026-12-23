@@ -3141,7 +3141,10 @@ final class AppModel {
     func resumeUnfinishedDownloads() {
         let store = store
         Task { [weak self] in
-            try? await OffMain.io { store.endUnfinishedChecks() }
+            try? await OffMain.io {
+                store.endUnfinishedChecks()
+                store.startCountingUses()
+            }
             guard let self else { return }
             refreshModelList()
             guard await !modelDownload.lane.isMetered() else { return }
