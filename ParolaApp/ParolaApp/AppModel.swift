@@ -1334,7 +1334,7 @@ final class AppModel {
         case .upcomingMeetingsFromCalendar:
             calendarMeetings.settingChanged()
         case .userPrivacyMode:
-            if !isReloadingSettings { aiJobs.chatReplies.endOutdated(by: chatSessionKey) }
+            if !isReloadingSettings { endOutdatedReplies() }
         }
     }
 
@@ -1355,7 +1355,7 @@ final class AppModel {
         ruleLists.loadSnippets()
         shortcuts.reload()
         isReloadingSettings = false
-        aiJobs.chatReplies.endOutdated(by: chatSessionKey)
+        endOutdatedReplies()
         Task { await liveCaptions?.setSource(chosenCaptionSource()) }
 
         refreshModelList()
