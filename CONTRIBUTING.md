@@ -112,7 +112,7 @@ The iPhone and iPad app has even less: its unit tests run on GitHub only at nigh
 - The `ParolaCore` target never imports SwiftUI or AppKit.
 - Strict concurrency is on. An `@unchecked Sendable` needs a one-line comment saying why it is safe. Keep `@preconcurrency import` for the third-party engine modules.
 - In the core, use structs and enums by default, and actors for state that lives across `await`s.
-- Text shown in the app goes through the string catalog. The app ships in English, Italian, Spanish, French and German, and a test fails when a string lacks one of them; if you can't write a translation, say so in the pull request. The iPhone and iPad app is in English and Italian for now, with a catalog in each target.
+- Text shown in the app goes through the string catalog. Both apps ship in English, Italian, Spanish, French and German, and a test fails when a string lacks one of them; if you can't write a translation, say so in the pull request. The iPhone and iPad app has a catalog in each target.
 
 ## Commits
 
