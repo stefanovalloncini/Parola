@@ -223,10 +223,12 @@ struct CLIStatsProcessTests {
         let scratch = try makeScratch()
         defer { try? FileManager.default.removeItem(at: scratch) }
 
-        let run = try await runParola([
-            "library", "stats", "--library", scratch.appendingPathComponent("library").path,
-        ], timeout: 60)
+        let library = scratch.appendingPathComponent("library", isDirectory: true)
+        let missing = try await runParola(["library", "stats", "--library", library.path], timeout: 60)
+        #expect(missing.status == 64)
 
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        let run = try await runParola(["library", "stats", "--library", library.path], timeout: 60)
         #expect(run.status == 0)
         #expect(run.stdout.contains("The library is empty."))
     }
