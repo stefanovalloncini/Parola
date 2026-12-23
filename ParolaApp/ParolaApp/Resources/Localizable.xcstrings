@@ -99273,31 +99273,60 @@
         }
       }
     },
-    "Each selected task becomes a reminder. Its note has the transcript's title and a link to it.": {
+    "Each selected task becomes a reminder with a link to this transcript.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jede markierte Aufgabe wird zu einer Erinnerung. In der Notiz stehen der Titel des Transkripts und ein Link dorthin."
+            "value": "Jede markierte Aufgabe wird zu einer Erinnerung mit Link zum Transkript."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada tarea marcada se convierte en un recordatorio. Su nota lleva el título de la transcripción y un enlace a ella."
+            "value": "Cada tarea marcada será un recordatorio con un enlace a la transcripción."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque action cochée devient un rappel. Sa note contient le titre de la transcription et un lien vers elle."
+            "value": "Chaque action cochée devient un rappel avec un lien vers la transcription."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ogni azione selezionata diventa un promemoria. La nota contiene il titolo della trascrizione e un link per aprirla."
+            "value": "Ogni azione selezionata diventa un promemoria con un link alla trascrizione."
+          }
+        }
+      }
+    },
+    "The list in Reminders these tasks go to": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Liste in Erinnerungen, in die diese Aufgaben kommen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La lista de Recordatorios a la que van estas tareas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La liste de Rappels où vont ces actions"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'elenco di Promemoria in cui vanno queste azioni"
           }
         }
       }
