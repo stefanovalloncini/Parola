@@ -34,7 +34,12 @@ extension AppModel {
         }
         let fileManager = FileManager.default
         if fileManager.fileExists(atPath: destination.path) { try fileManager.removeItem(at: destination) }
-        try fileManager.copyItem(at: source, to: destination)
+        do {
+            try fileManager.copyItem(at: source, to: destination)
+        } catch {
+            try? fileManager.removeItem(at: destination)
+            throw error
+        }
     }
 
     func exportAudio(of id: LibraryEntry.ID, to url: URL) async throws {
@@ -55,12 +60,7 @@ extension AppModel {
                 suggestedName: fileExtension.isEmpty ? name : "\(name).\(fileExtension)", allowedTypes: types,
                 message: PersonalDataHider(self).notHiddenNote
             ) else { return }
-            do {
-                try await exportAudio(of: id, to: url)
-            } catch {
-                ParolaLog.error(.export, "audio export failed", [.error: .error(error)])
-                exportNotice = .failed(error)
-            }
+            await tellSaving(url, orLog: "audio export failed") { try await exportAudio(of: id, to: url) }
         }
     }
 }

@@ -170,12 +170,15 @@ final class MeetingCSVController {
             guard let url = await model.filePicker.chooseSaveDestination(
                 suggestedName: name + ".csv", allowedTypes: [.commaSeparatedText]
             ) else { return }
+            let job = model.sideWork.begin(String(localized: "Saving “\(url.lastPathComponent)”…"))
+            defer { model.sideWork.end(job) }
             let finder = PersonalDataHider(model).finder
             var mask: PersonalDataMask?
             var hidden: PersonalDataCount?
             var records: [MeetingRecord] = []
             var failures: [ExportNotice.Failure] = []
-            for entry in entries {
+            for (index, entry) in entries.enumerated() {
+                model.sideWork.progress(job, Double(index) / Double(entries.count))
                 do {
                     let loaded = try await model.library.load(entry.id)
                     var record = MeetingRecord(loaded, title: LibraryEntryDisplay.listTitle(for: loaded.entry, showsAITitle: showsAITitle))
@@ -202,7 +205,7 @@ final class MeetingCSVController {
                 if !failures.isEmpty {
                     model.exportNotice = .bulk(exported: written.count, of: entries.count, failures: failures, folder: url)
                 } else {
-                    PersonalDataHider.note(hidden, on: model)
+                    model.show(.saved(url, hiding: hidden))
                 }
             } catch {
                 ParolaLog.error(.export, "library CSV export failed", [.error: .error(error)])

@@ -61,7 +61,7 @@ struct ExportNotice: Equatable, Identifiable {
     let id = UUID()
     let message: String
     let failures: [Failure]
-    /// Where a bulk export wrote, for Reveal.
+    /// Where an export wrote, for Reveal: the folder of a bulk one, the file of a single one.
     let folder: URL?
     let tone: Tone
     var offersFolderChoice = false
@@ -82,6 +82,14 @@ struct ExportNotice: Equatable, Identifiable {
     var takeID: Int? { forTake ?? actions.lazy.compactMap(\.handler.takeID).first }
     /// A notice with actions waits to be dismissed or acted on, whatever its tone.
     var autoDismisses: Bool { tone != .failure && actions.isEmpty }
+
+    static func saved(_ file: URL, hiding count: PersonalDataCount? = nil) -> ExportNotice {
+        let place = FileManager.default.displayName(atPath: file.deletingLastPathComponent().path)
+        return ExportNotice(
+            message: String(localized: "Saved “\(file.lastPathComponent)” in \(place)"), failures: [], folder: file, tone: .success,
+            detail: count.map { PersonalDataText.hiddenWithCaution($0) }
+        )
+    }
 
     static func notSaved(_ title: String, _ error: any Error, of entryID: LibraryEntry.ID, retry: UnsavedTranscript?) -> ExportNotice {
         ExportNotice(

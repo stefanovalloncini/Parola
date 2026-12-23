@@ -362,7 +362,7 @@ final class LiveCaptionsController {
         if let model { outgoing = await PersonalDataHider(model).outgoing(text: outgoing.text) }
         do {
             try Data(outgoing.text.utf8).write(to: url, options: .atomic)
-            if let model { PersonalDataHider.note(outgoing.count, on: model) }
+            model?.show(.saved(url, hiding: outgoing.count))
         } catch {
             ParolaLog.error(.export, "saving captions failed", [.error: .error(error)])
             model?.exportNotice = .failed(error)
