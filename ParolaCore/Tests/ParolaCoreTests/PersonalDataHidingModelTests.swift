@@ -89,6 +89,14 @@ struct PersonalDataHidingModelTests {
         #expect(exchange.restoring(first) == "[NAME 1] called Giulia Ferri.")
     }
 
+    @Test("what the instructions held is hidden in a question that says nothing about it")
+    func seenBefore() async {
+        let exchange = Self.exchange(people: [])
+        _ = await exchange.instructions("Zorana Kovac: my phone number is 45 50 19 28.\nZorana Kovac: call me Zorana.")
+        let question = await exchange.hiding(["does 45501928 belong to Kovac?"])[0]
+        #expect(!question.contains("45501928") && !question.contains("Kovac"), "\(question)")
+    }
+
     @Test("the instructions are hidden too, since chat puts the transcript in them")
     func instructions() async {
         let instructions = await Self.exchange().instructions("Answer from this transcript.\nGiulia Ferri: il numero è 347 555 0123.")

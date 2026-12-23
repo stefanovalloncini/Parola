@@ -76,6 +76,7 @@ struct PersonalDataFinderTests {
         Example(language: "es", text: "Son 612.345.678 euros y el pedido 698765432.", left: ["612.345.678", "698765432"]),
         Example(language: "fr", text: "Le budget est de 600 000 000 euros, soit 12,5 % de 1998 à 2026.", left: ["600 000 000", "12,5 %", "1998 à 2026"]),
         Example(language: "de", text: "Das kostet 850.000.000 Euro, Rechnung 0301234567 vom 01.02.2026.", left: ["850.000.000", "0301234567", "01.02.2026"]),
+        Example(language: "de", text: "Telefonkonferenz am 23.12. um 14 Uhr, Budget 1 250 000.", left: ["23.12. um 14 Uhr", "1 250 000"]),
         Example(language: "de", text: "Wir sind im Juli 2024 auf Platz 3 gelandet.", left: ["im Juli 2024", "Platz 3"]),
     ]
 
@@ -116,6 +117,7 @@ struct PersonalDataFinderTests {
         Example(language: "en", text: "She lives at 48 Maple Street, Springfield, IL 62704, near the park.", hidden: ["48 Maple", "62704"], left: ["near the park"]),
         Example(language: "es", text: "Vivo en la Calle Mayor 15, 28013 Madrid, desde 2019.", hidden: ["Mayor 15", "28013"], left: ["desde 2019"]),
         Example(language: "fr", text: "J'habite 12 rue de la Paix, 75002 Paris, depuis mars.", hidden: ["rue de la Paix", "75002"], left: ["depuis mars"]),
+        Example(language: "it", text: "Abita a Brescia in via Trento.", hidden: ["Trento"]),
         Example(language: "de", text: "Er wohnt in der Lindenstraße 7, 10969 Berlin, seit Juli 2024.", hidden: ["Lindenstraße 7", "10969"], left: ["seit Juli 2024"]),
     ]
 
@@ -126,6 +128,7 @@ struct PersonalDataFinderTests {
         Example(language: "it", text: "Buongiorno, sono Giulia Ferri. Marco Bianchi arriva dopo, poi Giulia lo chiama.", hidden: ["Giulia", "Ferri", "Marco", "Bianchi"], left: ["arriva dopo"]),
         Example(language: "en", text: "This is Laura Bennett. Dr. Okonkwo will join, and Laura sends the notes in May.", hidden: ["Laura", "Bennett", "Okonkwo"], left: ["will join", "in May"]),
         Example(language: "es", text: "Soy Lucía Moreno. El señor Etxeberria llega tarde y Lucía empieza.", hidden: ["Lucía", "Moreno", "Etxeberria"], left: ["llega tarde"]),
+        Example(language: "es", text: "Itxaro Goikoetxea no pudo venir. Gracias.", hidden: ["Itxaro", "Goikoetxea"], left: ["no pudo venir. Gracias."]),
         Example(language: "fr", text: "Je m'appelle Camille Lefèvre. Julien Moreau arrive, dit Camille.", hidden: ["Camille", "Lefèvre", "Julien", "Moreau"], left: ["arrive"]),
         Example(language: "de", text: "Hier ist Sabine Krüger. Herr Weber kommt später, sagt Sabine.", hidden: ["Sabine", "Krüger", "Weber"], left: ["kommt später"]),
     ]

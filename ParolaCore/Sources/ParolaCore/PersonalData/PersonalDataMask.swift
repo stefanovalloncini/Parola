@@ -13,16 +13,17 @@ struct PersonalDataSeen: Sendable {
 /// the way. The original is never changed.
 public struct PersonalDataMask: Sendable {
     let rules: PersonalDataRules
-    private let names: PersonalDataNames
-    private var seen = PersonalDataSeen()
-    private(set) var numbers: [String: Int]
+    let names: PersonalDataNames
+    private var seen: PersonalDataSeen
+    private var numbers: [String: Int]
     var kept: Set<PersonalDataFinding.ID> = []
     private let always: PersonalDataPattern?
 
-    init(rules: PersonalDataRules, names: PersonalDataNames, numbers: [String: Int]) {
+    init(rules: PersonalDataRules, names: PersonalDataNames, after earlier: PersonalDataMask?) {
         self.rules = rules
         self.names = names
-        self.numbers = numbers
+        seen = earlier?.seen ?? PersonalDataSeen()
+        numbers = earlier?.numbers ?? [:]
         let words = rules.words.map(Self.pattern(for:)).filter { !$0.isEmpty }.sorted { $0.count > $1.count }
         always = words.isEmpty
             ? nil : PersonalDataPattern(#"(?<![\p{L}\p{N}])(?:"# + words.joined(separator: "|") + #")(?![\p{L}\p{N}])"#)

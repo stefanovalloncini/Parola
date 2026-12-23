@@ -23,7 +23,7 @@ struct PersonalDataNames: Sendable {
 
     struct Person: Sendable {
         let key: String
-        let source: Source
+        var source: Source
         /// The ways the whole name is written, each as its words.
         var forms: [[String]]
         /// Words of the name that say nobody's on their own.
@@ -76,6 +76,27 @@ struct PersonalDataNames: Sendable {
         return word.replacingOccurrences(of: "ß", with: "ss").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
+    /// Two to four words in a row with a capital, which in a language that keeps capitals for names is one: a person's, a company's or a
+    /// place's. Only for a language whose names can't be looked up.
+    static func capitalized(in text: PersonalDataText, words: [Word]) -> [(name: String, opening: String?)] {
+        var found: [(name: String, opening: String?)] = []
+        var index = 0
+        while index < words.count {
+            var last = index
+            while words[index].isCapitalized, words[index].folded.count > 1, last + 1 < words.count, last - index < 3, words[last + 1].isCapitalized,
+                  !words[last + 1].opensSentence, words[last + 1].folded.count > 1,
+                  text.substring(words[last].range.upperBound..<words[last + 1].range.lowerBound).allSatisfy({ $0.isWhitespace || $0 == "-" }) {
+                last += 1
+            }
+            if last > index {
+                let name = text.substring(words[index].range.lowerBound..<words[last].range.upperBound)
+                found.append((name, words[index].opensSentence ? words[index].folded : nil))
+            }
+            index = last + 1
+        }
+        return found
+    }
+
     // MARK: - Who is known
 
     /// Labels Parola or another program gives a voice nobody named.
@@ -97,9 +118,8 @@ struct PersonalDataNames: Sendable {
         form.count == 1 ? form : form.filter { $0.count > 2 && !particles.contains($0) }
     }
 
-    /// `opensOnly` is for a name known by its first word alone, in a language that writes every noun with a capital: the words after it
-    /// may be no surname, so they aren't hidden without it.
-    mutating func add(_ name: String, from source: Source, opensOnly: Bool = false) {
+    /// `tied` are the words of the name that may be nobody's: they are hidden with the rest of it and never alone.
+    mutating func add(_ name: String, from source: Source, tied: Set<String> = []) {
         // A guest without a name in the calendar goes by their address, whose domain is nobody's name.
         let written = name.contains("@") ? String(name.prefix { $0 != "@" }) : name.replacing(/['’]s$/, with: "")
         guard !Self.isUnnamed(written) else { return }
@@ -110,7 +130,10 @@ struct PersonalDataNames: Sendable {
         }
         let form = Self.words(of: PersonalDataText(written), splitsCamelCase: name.contains("@")).map(\.folded)
         guard form.contains(where: { $0.count > 1 && !Self.particles.contains($0) }) else { return }
-        guard !people.contains(where: { $0.forms.contains(form) }) else { return }
+        if let index = people.firstIndex(where: { $0.forms.contains(form) }) {
+            people[index].source = min(people[index].source, source)
+            return
+        }
         if source == .heard, let known = known(as: form) {
             if people[known].forms.contains(where: { form.allSatisfy($0.contains) }) { return }
             if people[known].forms.count == 1 {
@@ -119,7 +142,7 @@ struct PersonalDataNames: Sendable {
             }
         }
         people.append(Person(
-            key: form.joined(separator: " "), source: source, forms: [form], tied: opensOnly ? Set(form.dropFirst()) : []
+            key: form.joined(separator: " "), source: source, forms: [form], tied: tied
         ))
     }
 
