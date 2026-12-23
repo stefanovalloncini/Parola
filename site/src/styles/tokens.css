@@ -1,6 +1,9 @@
 :root {
   --field: #547258;
+  --forest: #2a4031;
   --cream: #fcf2e6;
+  --gold: #efc375;
+  --code: var(--forest);
 
   --ink: #142019;
   --ink-body: #36413a;
@@ -21,12 +24,13 @@
   --font-display:
     -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Variable", "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: "SF Mono", SFMono-Regular, Menlo, ui-monospace, Consolas, monospace;
 
   --container: 1120px;
   --narrow: 808px;
   --gutter: 24px;
   --header-height: 64px;
+  --tall: clamp(36px, 28px + 1.4vw, 48px);
 
   --radius-window: 12px;
   --radius-control: 999px;
@@ -44,6 +48,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-scheme="light"]) {
     --field: #3c5643;
+    --forest: #1c2c21;
     --ink: var(--cream);
     --ink-body: rgb(252 242 230 / 0.84);
     --muted: rgb(252 242 230 / 0.62);

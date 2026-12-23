@@ -1,0 +1,70 @@
+---
+import { links } from "../../data/links";
+import { translator } from "../../i18n";
+
+const t = translator(Astro.currentLocale);
+const copy = t({
+  en: {
+    title: "Take part",
+    ways: [
+      { href: links.feedback, label: "Open an issue", text: " for a fault or an idea." },
+      {
+        href: links.contributing,
+        label: "Read the guide",
+        text: " to set up the project and send a change.",
+      },
+      { href: links.addingAFeature, label: "Add a feature", text: ", step by step." },
+      {
+        href: links.translations,
+        label: "Check a translation",
+        text: ". German, Spanish and French need native readers, a good first task.",
+      },
+    ],
+  },
+  it: {
+    title: "Partecipa",
+    ways: [
+      { href: links.feedback, label: "Apri una segnalazione", text: " per un errore o un’idea." },
+      {
+        href: links.contributing,
+        label: "Leggi la guida",
+        text: " (in inglese) per preparare il progetto e inviare una modifica.",
+      },
+      {
+        href: links.addingAFeature,
+        label: "Aggiungi una funzione",
+        text: ", passo per passo (in inglese).",
+      },
+      {
+        href: links.translations,
+        label: "Controlla una traduzione",
+        text: ". Tedesco, spagnolo e francese cercano lettori madrelingua: un buon primo compito.",
+      },
+    ],
+  },
+});
+---
+
+<div>
+  <h3 class="t-part">{copy.title}</h3>
+  <ul>
+    {copy.ways.map(({ href, label, text }) => (
+      <li>
+        <a class="link" href={href}>
+          {label}
+        </a>
+        {text}
+      </li>
+    ))}
+  </ul>
+</div>
+
+<style>
+  ul {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+    font-size: 16px;
+    color: var(--ink-body);
+  }
+</style>

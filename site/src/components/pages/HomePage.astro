@@ -7,6 +7,8 @@ import Hero from "../home/Hero.astro";
 import ShotRows from "../home/ShotRows.astro";
 import FaqSection from "../sections/FaqSection.astro";
 import FeaturesSection from "../sections/FeaturesSection.astro";
+import SoundLine from "../home/SoundLine.astro";
+import OpenBand from "../project/OpenBand.astro";
 import ModelsSection from "../sections/ModelsSection.astro";
 import PrivacySection from "../sections/PrivacySection.astro";
 
@@ -36,11 +38,53 @@ const app = {
 
 <Base title={title} description={description}>
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(app)}></script>
-  <Hero />
-  <AppFilm />
+  <div class="top">
+    <Hero />
+    <AppFilm />
+  </div>
   <ShotRows />
   <FeaturesSection />
   <ModelsSection />
-  <PrivacySection />
-  <FaqSection />
+  <OpenBand />
+  <div class="container last">
+    <PrivacySection />
+    <FaqSection />
+  </div>
+  <div class="on-field end" slot="end">
+    <SoundLine end />
+  </div>
 </Base>
+
+<style>
+  .top {
+    --tall: clamp(44px, 4.6vw, 64px);
+    --field-end: clamp(180px, 34vw, 460px);
+    background: linear-gradient(var(--field) calc(100% - var(--field-end)), transparent 0);
+  }
+
+  .top :global(.line) {
+    --paper: var(--field);
+    margin-inline: calc(50% - 50vw);
+  }
+
+  .top :global(.sound) {
+    color: var(--cream);
+  }
+
+  .end {
+    padding-top: 16px;
+  }
+
+  .last {
+    display: grid;
+    grid-template-columns: 312px minmax(0, 1fr);
+    gap: 48px 80px;
+    padding-block: 44px;
+  }
+
+  @media (max-width: 860px) {
+    .last {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

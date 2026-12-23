@@ -83,7 +83,7 @@ const copy = t({
   figure {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 28px;
+    gap: clamp(16px, 3.1vw, 40px);
   }
 
   /* The screen's own corner, 62 of its 440 × 956 points, at any size. */

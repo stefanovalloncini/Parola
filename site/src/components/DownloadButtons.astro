@@ -1,12 +1,12 @@
 ---
-import { links, released } from "../data/links";
+import { getHref, links, released } from "../data/links";
 import { translator } from "../i18n";
 
 const t = translator(Astro.currentLocale);
 ---
 
 <div class="buttons">
-  <a class="button primary" href={released ? links.download : links.buildFromSource}>
+  <a class="button primary" href={getHref}>
     {released
       ? t({ en: "Download for Mac", it: "Scarica per Mac" })
       : t({ en: "Build from source", it: "Compila dal sorgente" })}
@@ -25,7 +25,15 @@ const t = translator(Astro.currentLocale);
 
   @media (max-width: 420px) {
     .buttons {
-      display: grid;
+      align-self: stretch;
+      justify-self: stretch;
+      gap: 10px;
+    }
+
+    .button {
+      flex: 1 1 auto;
+      padding-inline: 14px;
+      font-size: 15px;
     }
   }
 </style>

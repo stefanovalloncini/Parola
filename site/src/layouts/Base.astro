@@ -28,8 +28,8 @@ const ogImage = absolute(locale === "it" ? "/og-it.png" : "/og.png");
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1511" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#547258" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#3c5643" />
     <meta name="color-scheme" content="light dark" />
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -63,6 +63,7 @@ const ogImage = absolute(locale === "it" ? "/og-it.png" : "/og.png");
     <main id="main">
       <slot />
     </main>
+    <slot name="end" />
     <Footer />
   </body>
 </html>

@@ -97,7 +97,7 @@ test("the sound line flows with the film and rests with it", async ({ page }) =>
   await page.setViewportSize({ width: 1440, height: 1300 });
   await page.goto("/");
   await plays(page);
-  const strip = page.locator("[data-sound] .strip");
+  const strip = page.locator("[data-sound='film'] .strip");
   const place = () => strip.evaluate((line) => line.getBoundingClientRect().left);
   const moved = async () => {
     const before = await place();
@@ -123,6 +123,20 @@ test("the sound line flows with the film and rests with it", async ({ page }) =>
   );
   await expect.poll(moved).toBe(0);
   expect(await paused(page)).toBe(false);
+});
+
+test("the sound line at the end waits to be seen, then writes on and rests", async ({ page }) => {
+  await page.goto("/");
+  await plays(page);
+  const strip = page.locator("[data-sound='end'] .strip");
+  const place = () => strip.evaluate((line) => line.getBoundingClientRect().left);
+  const state = () => strip.evaluate((line) => line.getAnimations()[0]?.playState);
+  const before = await place();
+  expect(await state()).toBe("paused");
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight }));
+  await expect.poll(state).toBe("running");
+  await expect.poll(state, { timeout: 8000 }).toBe("finished");
+  expect(await place()).toBeLessThan(before - 100);
 });
 
 test("the film follows the page's appearance", async ({ page }) => {
@@ -171,10 +185,13 @@ test.describe("reduced motion", () => {
     await expect(page.locator("[data-app] img")).toBeVisible();
     await expect(video(page)).toBeHidden();
     await expect(button(page)).toBeHidden();
-    const sound = page.locator("[data-sound]");
-    await expect(sound).toBeVisible();
-    await expect(sound).toHaveAttribute("aria-hidden", "true");
-    expect(await sound.evaluate((line) => line.getAnimations({ subtree: true }).length)).toBe(0);
+    const sounds = await page.locator("[data-sound]").all();
+    expect(sounds.length).toBe(2);
+    for (const sound of sounds) {
+      await expect(sound).toBeVisible();
+      await expect(sound).toHaveAttribute("aria-hidden", "true");
+      expect(await sound.evaluate((line) => line.getAnimations({ subtree: true }).length)).toBe(0);
+    }
     expect(asked).toEqual([]);
   });
 });

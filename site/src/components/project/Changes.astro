@@ -1,0 +1,57 @@
+---
+import { links } from "../../data/links";
+import { changedOn, changes } from "../../data/project";
+import { localeOf, translator } from "../../i18n";
+
+const locale = localeOf(Astro.currentLocale);
+const t = translator(locale);
+const copy = t({
+  en: { title: "What’s new", all: "The whole list", note: "" },
+  it: { title: "Novità", all: "Tutto l’elenco", note: ", in inglese" },
+});
+const day = new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "en-GB", {
+  dateStyle: "long",
+  timeZone: "UTC",
+}).format(new Date(changedOn));
+---
+
+<div data-changes>
+  <h3 class="t-part">{copy.title}</h3>
+  <ul lang="en">
+    {changes.map((line) => (
+      <li>{line}</li>
+    ))}
+  </ul>
+  <p>
+    <a class="link" href={links.changelog}>
+      {copy.all}
+    </a>
+    <span class="day">
+      <time datetime={changedOn}>{day}</time>
+      {copy.note}
+    </span>
+  </p>
+</div>
+
+<style>
+  ul {
+    display: grid;
+    gap: 7px;
+    margin-block: 8px 10px;
+    font-size: 15px;
+    line-height: 1.42;
+    color: var(--ink-body);
+  }
+
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 16px;
+    font-size: 15px;
+  }
+
+  .day {
+    color: var(--muted);
+  }
+</style>

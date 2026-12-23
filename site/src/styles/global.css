@@ -149,11 +149,55 @@ button {
   border-bottom: 1px solid var(--hairline);
 }
 
+.t-part {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+/* Text on the brand's greens: full cream on the lighter one, where anything softer is hard to read. */
+.on-field,
+.on-forest {
+  --ink: var(--cream);
+  --ink-body: var(--cream);
+  --muted: var(--cream);
+  --hairline: rgb(252 242 230 / 0.2);
+  --link: var(--cream);
+  color: var(--ink-body);
+}
+
+.on-field {
+  --paper: var(--field);
+  background: var(--field);
+}
+
+.on-forest {
+  --paper: var(--forest);
+  --ink-body: rgb(252 242 230 / 0.88);
+  --muted: rgb(252 242 230 / 0.74);
+  background: var(--forest);
+}
+
+:is(.on-field, .on-forest) :focus-visible {
+  outline-color: var(--gold);
+}
+
+:is(.on-field, .on-forest) .button:hover {
+  background: rgb(252 242 230 / 0.12);
+}
+
+:is(.on-field, .on-forest) .button.primary,
+:is(.on-field, .on-forest) .button.primary:hover {
+  background: var(--cream);
+  color: #22362a;
+}
+
 .t-section {
   font-family: var(--font-display);
   font-weight: 650;
-  font-size: 28px;
-  line-height: 1.15;
+  font-size: clamp(28px, 2.7vw, 36px);
+  line-height: 1.1;
   letter-spacing: -0.02em;
   color: var(--ink);
   text-wrap: balance;
