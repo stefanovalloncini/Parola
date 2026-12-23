@@ -49,7 +49,7 @@ struct PromptOutputSheet: View {
             )
         } else {
             ScrollView {
-                ReplyText(text: shownText, blocks: ChatMarkdown.blocks(shownText))
+                ReplyText(blocks: ChatMarkdown.blocks(shownText))
                     .padding()
             }
         }

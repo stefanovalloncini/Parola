@@ -51,6 +51,7 @@ The changes you are most likely to notice:
 - A recording of a few seconds, such as a greeting or a sound check, gets a one-sentence summary without chapters.
 - Summaries sent to Notion and Obsidian keep their headings and lists. The exported summary file, the CSV and the Get Summary shortcut include the action items.
 - AI answers and summaries show headings, lists, tables and code instead of their Markdown marks.
+- An answer in Arabic or Hebrew hangs its lists, quotes and tables from the right.
 - A chat reply keeps coming when you leave the page or open another transcript.
 - When an AI service refuses its key or can't be reached, the message has a button to AI Settings.
 

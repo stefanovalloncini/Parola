@@ -49,7 +49,40 @@ struct MarkdownStyle: Equatable {
 }
 
 /// Headings, lists, tables, code, quotes and rules as a page draws them. Text without any is one `Text`, in the ink set around it.
+/// It starts from the side its words do, whatever the interface's: an Arabic or Hebrew list hangs from the right.
 struct MarkdownView: View {
+    let blocks: [MarkdownBlock<AttributedString>]
+    let style: MarkdownStyle
+
+    var body: some View {
+        MarkdownBlocks(blocks: blocks, style: style)
+            .environment(\.layoutDirection, Self.direction(of: blocks))
+    }
+
+    static func direction(of blocks: [MarkdownBlock<AttributedString>]) -> LayoutDirection {
+        guard let letter = blocks.lazy.compactMap(firstLetter).first else { return .leftToRight }
+        return switch letter.value {
+        case 0x0590...0x08FF, 0xFB1D...0xFDFF, 0xFE70...0xFEFF: .rightToLeft
+        default: .leftToRight
+        }
+    }
+
+    private static func firstLetter(of block: MarkdownBlock<AttributedString>) -> Unicode.Scalar? {
+        switch block {
+        case .text(let words), .heading(_, let words): firstLetter(in: [words])
+        case .list(let items): firstLetter(in: items.map(\.words))
+        case .quote(let blocks): blocks.lazy.compactMap(firstLetter).first
+        case .table(let table): firstLetter(in: table.header + table.rows.joined())
+        case .code, .rule: nil
+        }
+    }
+
+    private static func firstLetter(in texts: [AttributedString]) -> Unicode.Scalar? {
+        texts.lazy.compactMap { $0.unicodeScalars.first(where: \.properties.isAlphabetic) }.first
+    }
+}
+
+private struct MarkdownBlocks: View {
     let blocks: [MarkdownBlock<AttributedString>]
     let style: MarkdownStyle
 
@@ -79,7 +112,7 @@ private struct MarkdownBlockView: View {
         case .list(let items):
             MarkdownList(items: items, style: style)
         case .quote(let blocks):
-            MarkdownView(blocks: blocks, style: style)
+            MarkdownBlocks(blocks: blocks, style: style)
                 .foregroundStyle(style.quiet)
                 .padding(.leading, style.scaled(16))
                 .overlay(alignment: .leading) {
