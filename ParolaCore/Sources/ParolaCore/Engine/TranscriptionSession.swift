@@ -841,6 +841,7 @@ public actor TranscriptionSession {
             let engine = ModelCatalog.variant(id: modelName)?.engineID ?? .whisperKit
             throw EngineFailure.wrapping(error, engine: engine.displayName, step: .loading, model: modelName)
         }
+        if !isMock { modelStore.noteUse(of: modelName) }
         guard !isMock,
               ModelCatalog.variant(id: modelName)?.downloadSource.supersededInstallDirectories.isEmpty == false,
               modelsWithEarlierCopiesHandled.insert(modelName).inserted

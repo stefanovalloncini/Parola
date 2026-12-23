@@ -114,6 +114,7 @@ actor StreamingModelCache {
         unloadOnRelease.remove(modelName)
         do {
             let payload = try await residentModel(modelName, store: store)
+            store.noteUse(of: modelName)
             return StreamingModelLease(payload: payload, modelName: modelName, cache: self)
         } catch {
             returnLease(modelName)

@@ -653,6 +653,30 @@ public final class ModelStore: Sendable {
         }
     }
 
+    /// Dates the last time a model was loaded to be used, by any program that shares the folder.
+    func noteUse(of variant: String, at date: Date = Date()) {
+        let marker = lastUseMarker(of: variant)
+        if (try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: marker.path)) == nil {
+            FileManager.default.createFile(atPath: marker.path, contents: nil, attributes: [.modificationDate: date])
+        }
+    }
+
+    /// When a model was last loaded to be used; nil when nothing has kept count.
+    public func lastUse(of variant: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: lastUseMarker(of: variant).path))?[.modificationDate] as? Date
+    }
+
+    /// The count starts now for a model from before it was kept, which may have been in use until today.
+    public func startCountingUses(on date: Date = Date()) {
+        for variant in ModelCatalog.all where lastUse(of: variant.id) == nil && isInstalled(variant.id) {
+            noteUse(of: variant.id, at: date)
+        }
+    }
+
+    private func lastUseMarker(of variant: String) -> URL {
+        installedURL(for: variant).appendingPathComponent(".parola-last-used")
+    }
+
     /// Gives back the space of a download the person gave up on, once it has let go of the folder. A model that was here before stays.
     public func discardUnfinishedDownload(variant: String) async throws {
         guard let source = ModelCatalog.shippedVariant(id: variant)?.downloadSource else { return }
