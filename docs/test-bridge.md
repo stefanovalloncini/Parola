@@ -126,7 +126,7 @@ Every `parola_app_*` tool fails with a clean error when the bridge isn't reachab
 | `getAudioRemovals` | — | Test mode: `{on, asking, question, waiting, keeping}`: the switch, whether its question is up and its text, each audio waiting to be deleted as `{entryID, dueAt, audioFilename, audioBytes}` (`dueAt` in seconds since 1970), and the entries whose audio stays for good this launch. |
 | `keepEntryAudio` | **entryID** | Test mode: Keep Audio in an entry's Details while its audio waits. Replies `getAudioRemovals`' state. |
 | `sweepAudioRemovals` | aheadSeconds | Test mode: take the look the launch and the hourly timer take at the waiting audio (neither runs in a test-mode launch), as if `aheadSeconds` (default 0) more had passed on the wall clock; the clock is put back afterwards. Replies `getAudioRemovals`' state. |
-| `parola_app_download_model` | **name** | Trigger a download from inside the app. Progress shows in the UI. |
+| `parola_app_download_model` | **name** | Trigger a download from inside the app. It runs beside the phase; `getState`'s `downloads` follows it. |
 | `parola_app_delete_model` | **name** | Delete a downloaded model. |
 | `addModelFolder` | **path** | Test mode: Settings ▸ Models ▸ Add Model… with the folder panel answered by `path`, waiting for the copy. Replies `{problem, addedFolders}`: `problem` is the sentence the pane shows for a folder it refuses, else `null`; `addedFolders` lists each folder in Added Models as `{name, problem}`. |
 | `removeAddedModel` | **name** | Test mode: Remove on a model you added, which moves its folder to the Trash, waiting for it. Replies `{problem, addedFolders, error}`. In a sandbox the Trash is the real one: macOS ignores `CFFIXED_USER_HOME` for it. |
