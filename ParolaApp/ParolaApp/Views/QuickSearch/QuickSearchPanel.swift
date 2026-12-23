@@ -114,6 +114,7 @@ struct QuickSearchPanel: View {
                             .foregroundStyle(DS.Color.secondaryText)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, DS.Spacing.large)
+                            .onAppear { announce(String(localized: "No matches")) }
                     }
                 }
                 .padding(6)
@@ -123,6 +124,8 @@ struct QuickSearchPanel: View {
             .frame(height: min(listHeight, Self.maxListHeight))
             .onChange(of: palette.selectedID) { _, id in
                 if let id { proxy.scrollTo(id) }
+                // The field keeps the keyboard, so the row the arrows land on is never focused.
+                if let row = palette.selectedRow { announce(row.spokenLabel) }
             }
         }
     }
@@ -268,7 +271,7 @@ private struct PaletteRowView: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: spokenLabel))
+        .accessibilityLabel(Text(verbatim: row.spokenLabel))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .axLeaf("Row.\(row.id)")
     }
@@ -276,10 +279,6 @@ private struct PaletteRowView: View {
     private var fill: Color {
         if selected { return DS.Color.accentFill }
         return hovering && row.isEnabled ? DS.Palette.subtleFill : .clear
-    }
-
-    private var spokenLabel: String {
-        [row.kind.spokenName, row.title, row.subtitle, row.trailing].compactMap { $0 }.joined(separator: ", ")
     }
 
     static func marked(_ text: String, _ highlights: [Range<Int>], selected: Bool) -> AttributedString {

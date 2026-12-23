@@ -65,6 +65,7 @@ struct FindBar: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 12))
                     .foregroundStyle(DS.Color.secondaryText)
+                    .accessibilityHidden(true)
                 TextField("Find", text: $find.query)
                     .textFieldStyle(.plain)
                     .focused($queryFocused)
@@ -77,6 +78,10 @@ struct FindBar: View {
                         .foregroundStyle(DS.Color.secondaryText)
                         .padding(.trailing, DS.Spacing.hair)
                 }
+            }
+
+            .onChange(of: matchSummary) { _, summary in
+                if !find.query.isEmpty { announce(summary) }
             }
 
             HStack(spacing: 2) {
@@ -137,6 +142,7 @@ struct FindBar: View {
                 Image(systemName: "arrow.2.squarepath")
                     .font(.system(size: 12))
                     .foregroundStyle(DS.Color.secondaryText)
+                    .accessibilityHidden(true)
                 TextField("Replace", text: $find.replacement)
                     .textFieldStyle(.plain)
                     .focused($replaceFocused)
@@ -249,5 +255,6 @@ struct FindToggleButton: View {
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .help(help)
+        .accessibilityValue(isOn ? "On" : "Off")
     }
 }
