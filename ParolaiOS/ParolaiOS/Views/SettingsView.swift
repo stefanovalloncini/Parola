@@ -200,7 +200,7 @@ struct SettingsSheet: View {
                     .navigationBarTitleDisplayMode(.inline)
             } label: {
                 LabeledContent {
-                    rulesValue(model.wordRules.filter(\.enabled).count)
+                    rulesValue(model.listedWordRules.filter(\.enabled).count)
                 } label: {
                     SettingsRowLabel(
                         title: "Words", symbol: "character.book.closed",
@@ -208,19 +208,21 @@ struct SettingsSheet: View {
                     )
                 }
             }
-            NavigationLink {
-                SnippetSettings()
-                    .environment(model)
-                    .navigationTitle("Snippets")
-                    .navigationBarTitleDisplayMode(.inline)
-            } label: {
-                LabeledContent {
-                    rulesValue(model.snippets.filter(\.enabled).count)
+            if KeyboardSupport.isIncluded {
+                NavigationLink {
+                    SnippetSettings()
+                        .environment(model)
+                        .navigationTitle("Snippets")
+                        .navigationBarTitleDisplayMode(.inline)
                 } label: {
-                    SettingsRowLabel(
-                        title: "Snippets", symbol: "text.badge.plus",
-                        tint: DS.KindTile.foot(of: .audio)
-                    )
+                    LabeledContent {
+                        rulesValue(model.snippets.filter(\.enabled).count)
+                    } label: {
+                        SettingsRowLabel(
+                            title: "Snippets", symbol: "text.badge.plus",
+                            tint: DS.KindTile.foot(of: .audio)
+                        )
+                    }
                 }
             }
         }

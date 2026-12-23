@@ -1,3 +1,4 @@
+#if PAROLA_KEYBOARD
 import SwiftUI
 
 struct DictationScreen: View {
@@ -104,3 +105,4 @@ struct DictationSessionBanner: View {
         }
     }
 }
+#endif

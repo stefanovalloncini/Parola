@@ -110,12 +110,14 @@ private struct AppRoot: View {
             )
             .presentationDetents([.medium, .large])
         }
+        #if PAROLA_KEYBOARD
         .fullScreenCover(isPresented: Binding(
             get: { model.dictation.showsScreen },
             set: { model.dictation.showsScreen = $0 }
         )) {
             DictationScreen().environment(model)
         }
+        #endif
         .onOpenURL { url in
             if !model.settings.onboardingComplete {
                 deferOnboarding = true

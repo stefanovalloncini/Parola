@@ -21,6 +21,10 @@ settings:
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SWIFT_EMIT_LOC_STRINGS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: NO
+    # NO leaves the keyboard out of the app, with everything that only makes sense beside it.
+    PAROLA_KEYBOARD: YES
+    PAROLA_KEYBOARD_CONDITION_YES: PAROLA_KEYBOARD
+    PAROLA_KEYBOARD_LEFT_OUT_NO: ParolaKeyboard.appex ParolaiOSKeyboard.appex
 packages:
   ParolaCore:
     path: ../ParolaCore
@@ -94,8 +98,10 @@ targets:
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: ParolaiOS/ParolaiOS.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PAROLA_KEYBOARD_CONDITION_$(PAROLA_KEYBOARD))
+        EXCLUDED_SOURCE_FILE_NAMES: $(inherited) $(PAROLA_KEYBOARD_LEFT_OUT_$(PAROLA_KEYBOARD))
     postBuildScripts:
-      - name: Leave out unused voice data
+      - name: Leave out what the app does not ship
         basedOnDependencyAnalysis: false
         script: |
           "$SRCROOT/../scripts/finish-ios-bundle.sh"
@@ -161,9 +167,10 @@ targets:
         PRODUCT_NAME: ParolaWidgets
         PRODUCT_MODULE_NAME: ParolaWidgets
         CODE_SIGN_ENTITLEMENTS: ParolaiOSWidgets/ParolaiOSWidgets.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PAROLA_KEYBOARD_CONDITION_$(PAROLA_KEYBOARD))
         INFOPLIST_KEY_CFBundleDisplayName: Parola
     postBuildScripts:
-      - name: Leave out unused voice data
+      - name: Leave out what the app does not ship
         basedOnDependencyAnalysis: false
         script: |
           "$SRCROOT/../scripts/finish-ios-bundle.sh"

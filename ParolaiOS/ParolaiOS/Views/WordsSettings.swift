@@ -6,12 +6,12 @@ struct WordsSettings: View {
     @State private var query = ""
     @State private var filter: RuleFilter = .all
 
-    private var showsControls: Bool { model.wordRules.count >= RuleList.controlsThreshold }
+    private var showsControls: Bool { model.listedWordRules.count >= RuleList.controlsThreshold }
 
     private var visibleRuleIDs: Set<FindReplaceRule.ID> {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return Set(
-            model.wordRules
+            model.listedWordRules
                 .filter { matches($0, query: trimmed) }
                 .map(\.id)
         )
@@ -29,7 +29,7 @@ struct WordsSettings: View {
         let visible = visibleRuleIDs
         return List {
             Section {
-                if visible.isEmpty && !model.wordRules.isEmpty {
+                if visible.isEmpty && !model.listedWordRules.isEmpty {
                     ContentUnavailableView.search(text: query)
                         .listRowBackground(Color.clear)
                 } else {
@@ -60,7 +60,11 @@ struct WordsSettings: View {
                         .foregroundStyle(DS.Color.accentInk)
                 }
             } footer: {
-                Text("Entries run top to bottom, on dictated text, on transcripts or on both. Dictation entries and starred ones also go to the speech model as vocabulary, so it hears those words right more often. Used counts how many times an entry changed text.")
+                if KeyboardSupport.isIncluded {
+                    Text("Entries run top to bottom, on dictated text, on transcripts or on both. Dictation entries and starred ones also go to the speech model as vocabulary, so it hears those words right more often. Used counts how many times an entry changed text.")
+                } else {
+                    Text("Entries run top to bottom on your transcripts. Used counts how many times an entry changed text.")
+                }
             }
         }
         .tint(DS.Color.accentFill)
@@ -115,25 +119,29 @@ private struct WordSummary: View {
 
     var body: some View {
         HStack(spacing: DS.Spacing.regular) {
-            Button {
-                rule.starred.toggle()
-            } label: {
-                Image(systemName: rule.starred ? "star.fill" : "star")
-                    .foregroundStyle(rule.starred ? DS.Color.accentInk : Color.secondary)
-                    .frame(minWidth: 28, minHeight: 44)
-                    .contentShape(Rectangle())
+            if KeyboardSupport.isIncluded {
+                Button {
+                    rule.starred.toggle()
+                } label: {
+                    Image(systemName: rule.starred ? "star.fill" : "star")
+                        .foregroundStyle(rule.starred ? DS.Color.accentInk : Color.secondary)
+                        .frame(minWidth: 28, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Starred"))
+                .accessibilityAddTraits(rule.starred ? .isSelected : [])
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Starred"))
-            .accessibilityAddTraits(rule.starred ? .isSelected : [])
             VStack(alignment: .leading, spacing: DS.Spacing.hair) {
                 Text(rule.canEnable ? "\(rule.find) → \(rule.replace)" : String(localized: "New word"))
                     .font(.body)
                     .foregroundStyle(enabledBinding.wrappedValue ? Color.primary : Color.secondary)
                     .lineLimit(1)
-                Text(rule.appliesTo.label)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                if KeyboardSupport.isIncluded {
+                    Text(rule.appliesTo.label)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 0)
             Toggle("Use this rule", isOn: enabledBinding)
@@ -168,15 +176,17 @@ private struct WordEditor: View {
                         .symbolRenderingMode(.multicolor)
                 }
             }
-            Section {
-                Picker("Applies To", selection: $rule.appliesTo) {
-                    ForEach(FindReplaceRule.AppliesTo.allCases, id: \.self) { place in
-                        Text(place.label).tag(place)
+            if KeyboardSupport.isIncluded {
+                Section {
+                    Picker("Applies To", selection: $rule.appliesTo) {
+                        ForEach(FindReplaceRule.AppliesTo.allCases, id: \.self) { place in
+                            Text(place.label).tag(place)
+                        }
                     }
+                    Toggle("Starred", isOn: $rule.starred)
+                } footer: {
+                    Text("Starred words go to the speech model first.")
                 }
-                Toggle("Starred", isOn: $rule.starred)
-            } footer: {
-                Text("Starred words go to the speech model first.")
             }
             Section {
                 Toggle("Case-sensitive", isOn: $rule.caseSensitive)

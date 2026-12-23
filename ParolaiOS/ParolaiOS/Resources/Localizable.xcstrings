@@ -19523,6 +19523,35 @@
         }
       }
     },
+    "Entries run top to bottom on your transcripts. Used counts how many times an entry changed text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einträge gelten von oben nach unten für deine Transkripte. Verwendet zählt, wie oft ein Eintrag Text geändert hat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las entradas se aplican de arriba abajo a tus transcripciones. Usada cuenta cuántas veces una entrada cambió el texto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les entrées s'appliquent de haut en bas à vos transcriptions. Utilisée compte combien de fois une entrée a modifié le texte."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le voci si applicano dall'alto in basso alle tue trascrizioni. Usata conta quante volte una voce ha cambiato il testo."
+          }
+        }
+      }
+    },
     "Starred words go to the speech model first.": {
       "extractionState": "manual",
       "localizations": {

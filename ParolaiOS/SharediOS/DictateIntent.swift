@@ -1,3 +1,4 @@
+#if PAROLA_KEYBOARD
 import AppIntents
 
 /// The app installs this at launch; the intent itself runs in the app's process.
@@ -17,3 +18,4 @@ struct OpenDictationIntent: AppIntent {
         return .result()
     }
 }
+#endif
