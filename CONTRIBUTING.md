@@ -97,13 +97,13 @@ Two scripts drive the real binaries. `scripts/scenarios.sh` builds the app, laun
 
 For the website you need Node 22.12 or later and pnpm. In `site/`, run `pnpm install`, then `pnpm gate`, which runs the type check, lint, formatting, the build and the Playwright tests.
 
-On a pull request GitHub runs the core suite and the bench's Python tests, and the website checks if it touches `site/`. The Mac app and iPhone suites run there only when the maintainer starts them, so run `scripts/check.sh` on your Mac before you open one. GitHub has few machines with Xcode 27: a job that ends with "not acquired by Runner" never started, and says nothing about your change.
+On a pull request GitHub runs the core suite and the bench's Python tests, and the website checks if it touches `site/`. The iPhone suite runs there once a night, on `main` only, and the Mac app suite only when the maintainer starts it, so run `scripts/check.sh` on your Mac before you open one. GitHub has few machines with Xcode 27: a job that ends with "not acquired by Runner" never started, and says nothing about your change.
 
 ## What the tests don't check
 
 The suites run against fakes: scripted audio input and canned transcripts. Nothing automatic records from a real microphone or captures another app's sound, and nothing notices when Bluetooth headphones change the input in the middle of a take. A test run never meets a macOS permission prompt, and no test downloads a speech model or transcribes with a real one. Debug builds are signed ad hoc, so the Share extension and updates through Sparkle are only checked once a signed Release build exists. No test looks at the app either: a view can pass every suite and still be clipped. Before each release the maintainer goes through [the checklist in RELEASING.md](RELEASING.md#before-a-release) with a signed build; if your change touches one of these areas, say in the pull request what you tried by hand.
 
-The iPhone and iPad app has even less: nothing runs its unit tests unless you start them, and its keyboard, share extension, widgets and Live Activity are only checked by hand on a device.
+The iPhone and iPad app has even less: its unit tests run on GitHub only at night, and its keyboard, share extension, widgets and Live Activity are only checked by hand on a device.
 
 ## House style
 

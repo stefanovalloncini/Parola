@@ -1,6 +1,8 @@
 name: nightly
 
 on:
+  schedule:
+    - cron: '17 2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -85,6 +87,13 @@ jobs:
 
       - name: Install XcodeGen
         run: command -v xcodegen || brew install xcodegen
+
+      # The first test after a cold start can wait minutes for the Simulator and run past its time limit.
+      - name: Start the Simulator
+        run: |
+          source scripts/check.sh
+          xcrun simctl list devices available >"$RUNNER_TEMP/simulators.txt"
+          xcrun simctl bootstatus "$(first_iphone "$RUNNER_TEMP/simulators.txt")" -b
 
       - name: scripts/check.sh, iPhone build and tests
         env:
