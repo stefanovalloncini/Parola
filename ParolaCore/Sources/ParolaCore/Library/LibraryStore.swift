@@ -243,6 +243,18 @@ public actor LibraryStore {
         return cachedDeleted ?? []
     }
 
+    /// `list()` for a caller that must tell an empty library from a folder that wouldn't list, which is nil.
+    public func listIfRead() async -> [LibraryEntry]? {
+        if cachedActive == nil { await primeCaches() }
+        return cachedActive
+    }
+
+    /// `listDeleted()` with the same difference.
+    func listDeletedIfRead() async -> [LibraryEntry]? {
+        if cachedDeleted == nil { await primeCaches() }
+        return cachedDeleted
+    }
+
     /// Best first: the most of the query's words, a title that holds all of them, the most occurrences, the newest entry, then the id,
     /// so a query answers in the same order every time. Only the first `snippetLimit` matches carry a snippet;
     /// `withSnippets(_:query:)` fills the rest when they are shown. `context` resolves `person:` and `folder:` tokens.
@@ -894,7 +906,8 @@ public actor LibraryStore {
         folderID: UUID? = nil,
         conversationSpeakers: [String]? = nil,
         speakerCandidates: [SpeakerCandidate]? = nil,
-        imported: ImportedEntry? = nil
+        imported: ImportedEntry? = nil,
+        isFullTranscription: Bool = false
     ) async throws -> LibraryEntry {
         let transcript = await Self.measuringUntranscribed(transcript, audio: audioSource)
         let name = uniqueEntryName(at: Date())
@@ -927,7 +940,8 @@ public actor LibraryStore {
                     folderID: folderID,
                     conversationSpeakers: conversationSpeakers,
                     speakerCandidates: speakerCandidates,
-                    imported: imported
+                    imported: imported,
+                    isFullTranscription: isFullTranscription
                 )
                 didWriteBundle?()
             }
@@ -1246,6 +1260,7 @@ public actor LibraryStore {
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
         let stored = try await decodedDocument(id: id, at: bundleURL)
         guard EntryEdits(stored) == expected else { return false }
+        try Self.dropFullTranscription(at: bundleURL)
         guard carryingWork else {
             try await updateTranscript(transcript, for: id)
             return true
@@ -1313,6 +1328,7 @@ public actor LibraryStore {
         guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
         let replaced = try await storedTranscript(id: id, at: bundleURL)
         let manifest = try makeEntry(bundleURL: bundleURL).manifest
+        try Self.dropFullTranscription(at: bundleURL)
         try await updateTranscript(transcript, for: id)
         var stamp: PreviousTranscriptStamp?
         if replaced.wordCount > 0 {
@@ -1356,6 +1372,7 @@ public actor LibraryStore {
         guard let stamp = manifest.previousTranscript,
               let kept = try await offActorThrowingIO({ try PreviousTranscriptFile.read(in: bundleURL) }) else { return nil }
         let replaced = try await storedTranscript(id: id, at: bundleURL)
+        try Self.dropFullTranscription(at: bundleURL)
         try await updateTranscript(kept, for: id)
         try ParolaDocument.updateManifest(at: bundleURL) { manifest in
             manifest.modelName = stamp.modelName
@@ -1394,9 +1411,17 @@ public actor LibraryStore {
         try recacheEntry(at: bundleURL)
     }
 
+    /// What vouched for the old transcript goes before another one, or other audio, takes its place: a crash between the two leaves nothing vouched for.
+    private nonisolated static func dropFullTranscription(at bundleURL: URL) throws {
+        try ParolaDocument.updateManifestIfChanged(at: bundleURL) { $0.isFullTranscription = nil }
+    }
+
     /// Re-stamps the engine and language on an entry the user transcribed again. `updateTranscript`
     /// leaves them alone, so without this the rows keep naming the model of the run that was replaced.
-    public func setTranscriptionDetails(modelName: String, language: String, for id: LibraryEntry.ID) throws {
+    /// `isFullTranscription` says the new transcript, saved by now, holds all of the entry's audio in the language spoken.
+    public func setTranscriptionDetails(
+        modelName: String, language: String, isFullTranscription: Bool = false, for id: LibraryEntry.ID
+    ) throws {
         let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
@@ -1404,6 +1429,7 @@ public actor LibraryStore {
         try ParolaDocument.updateManifest(at: bundleURL) { manifest in
             manifest.modelName = modelName
             manifest.language = language
+            manifest.isFullTranscription = isFullTranscription ? true : nil
         }
         try recacheEntry(at: bundleURL)
     }
@@ -1466,19 +1492,6 @@ public actor LibraryStore {
             manifest.pinned = pinned
         }
         try recacheEntry(at: bundleURL)
-    }
-
-    /// Marks the entry's audio to stay whatever its age, or lets it go with age again.
-    @discardableResult
-    public func setKeepsAudio(_ keeps: Bool, for id: LibraryEntry.ID) throws -> LibraryEntry {
-        let bundleURL = try bundle(id)
-        guard FileManager.default.fileExists(atPath: bundleURL.path) else {
-            throw LibraryError.notFound(id)
-        }
-        try ParolaDocument.updateManifest(at: bundleURL) { manifest in
-            manifest.keepsAudio = keeps ? true : nil
-        }
-        return try recacheEntry(at: bundleURL)
     }
 
     /// Keeps these guests of a calendar event as the names offered first for the entry's speakers, in place of the ones it had.
@@ -1833,6 +1846,7 @@ public actor LibraryStore {
             throw ParolaError.ioError(FixedFailureText.noAudioToReplace)
         }
         cachedLoaded.remove(id)
+        try Self.dropFullTranscription(at: bundleURL)
         let duration = try await offActorThrowingIO {
             Self.removeLeftoverReplacements(in: bundleURL)
             let staged = bundleURL.appendingPathComponent("\(Self.replacingPrefix)\(UUID().uuidString).\(current.pathExtension)")
@@ -1859,8 +1873,11 @@ public actor LibraryStore {
 
     /// Deletes the entry's media for good and keeps its transcript. The manifest records the day before any file goes, so an
     /// entry cut short between the two opens without audio either way, and its next load clears what was left.
+    /// Audio that goes by age gives the manifest it was `judged` by, and stays, with ``AudioStays``, when the disk says otherwise by now.
     @discardableResult
-    public func deleteAudio(of id: LibraryEntry.ID, at now: Date = Date()) async throws -> LibraryEntry {
+    public func deleteAudio(
+        of id: LibraryEntry.ID, at now: Date = Date(), judged: ParolaDocument.Manifest? = nil
+    ) async throws -> LibraryEntry {
         let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
@@ -1869,6 +1886,7 @@ public actor LibraryStore {
         defer { endMutation(of: id) }
         let manifest = try makeEntry(bundleURL: bundleURL).manifest
         guard manifest.deletedAt == nil else { throw AudioDeletionRefusal.inRecentlyDeleted }
+        if let judged { try checkGoesByAge(id, manifest: manifest, judged: judged) }
         guard let audio = ParolaDocument.audioURL(in: bundleURL, manifest: manifest) else { throw AudioDeletionRefusal.noAudio }
         let text = await offActorIO { try? ParolaDocument.readTranscriptText(at: bundleURL) }
         guard let text else { throw AudioDeletionRefusal.transcriptUnreadable }
@@ -1912,7 +1930,7 @@ public actor LibraryStore {
     #if os(macOS)
     /// Whether any process, this one included, has one of the bundle's media files open: an export, a run, a copy or another app playing it. A file that can't be checked counts as open.
     public nonisolated static func mediaIsOpen(in bundleURL: URL) -> Bool {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: bundleURL.path)) ?? []
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: bundleURL.path) else { return true }
         return names.filter(isMediaFileName).contains { name in
             var pids = [pid_t](repeating: 0, count: 16)
             let size = Int32(pids.count * MemoryLayout<pid_t>.stride)

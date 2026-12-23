@@ -405,7 +405,6 @@ extension LibraryStore {
         restored.folderID = manifest.folderID
         restored.labels = manifest.labels
         restored.pinned = manifest.pinned
-        restored.keepsAudio = manifest.keepsAudio
         restored.category = manifest.category
         restored.createdAt = manifest.createdAt
         restored.lastOpenedAt = manifest.lastOpenedAt

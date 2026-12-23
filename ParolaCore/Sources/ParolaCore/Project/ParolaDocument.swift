@@ -81,8 +81,9 @@ public struct ParolaDocument: Sendable {
         public var importKey: String?
         /// Lines the user wrote about the recording, earliest first. Nil when there are none.
         public var takeNotes: [TakeNote]?
-        /// True when the audio is to stay whatever its age: the person chose Keep Audio, or it holds words the transcript doesn't. Absent otherwise.
-        public var keepsAudio: Bool?
+        /// True when the transcript is known to hold all of the entry's own audio, in the language spoken: a run finished on it and its
+        /// words were saved. Absent when nothing vouches for that, and again once another transcript or other audio takes the place of either.
+        public var isFullTranscription: Bool?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -126,7 +127,7 @@ public struct ParolaDocument: Sendable {
             speakerNameSuggestions: SpeakerNameSuggestions? = nil,
             importKey: String? = nil,
             takeNotes: [TakeNote]? = nil,
-            keepsAudio: Bool? = nil
+            isFullTranscription: Bool? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -169,7 +170,7 @@ public struct ParolaDocument: Sendable {
             self.speakerNameSuggestions = speakerNameSuggestions
             self.importKey = importKey
             self.takeNotes = takeNotes
-            self.keepsAudio = keepsAudio
+            self.isFullTranscription = isFullTranscription
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -219,7 +220,7 @@ public struct ParolaDocument: Sendable {
             case speakerNameSuggestions
             case importKey
             case takeNotes
-            case keepsAudio
+            case isFullTranscription
         }
 
         public init(from decoder: any Decoder) throws {
@@ -267,8 +268,7 @@ public struct ParolaDocument: Sendable {
             speakerNameSuggestions = try? c.decodeIfPresent(SpeakerNameSuggestions.self, forKey: .speakerNameSuggestions)
             importKey = try? c.decodeIfPresent(String.self, forKey: .importKey)
             takeNotes = try? c.decodeIfPresent([TakeNote].self, forKey: .takeNotes)
-            // A mark that can't be read still means keep.
-            keepsAudio = c.contains(.keepsAudio) ? (try? c.decode(Bool.self, forKey: .keepsAudio)) ?? true : nil
+            isFullTranscription = try? c.decodeIfPresent(Bool.self, forKey: .isFullTranscription)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -332,7 +332,7 @@ public struct ParolaDocument: Sendable {
             if let takeNotes, !takeNotes.isEmpty {
                 try c.encode(takeNotes, forKey: .takeNotes)
             }
-            if keepsAudio == true { try c.encode(true, forKey: .keepsAudio) }
+            if isFullTranscription == true { try c.encode(true, forKey: .isFullTranscription) }
         }
     }
 
@@ -368,7 +368,8 @@ public struct ParolaDocument: Sendable {
         conversationSpeakers: [String]? = nil,
         audioDeletedAt: Date? = nil,
         speakerCandidates: [SpeakerCandidate]? = nil,
-        imported: ImportedEntry? = nil
+        imported: ImportedEntry? = nil,
+        isFullTranscription: Bool = false
     ) throws -> URL {
         let target = destination.pathExtension == "parola"
             ? destination
@@ -429,7 +430,8 @@ public struct ParolaDocument: Sendable {
                 audioDeletedAt: source == nil ? audioDeletedAt : nil,
                 speakerCandidates: speakerCandidates.flatMap { $0.isEmpty ? nil : $0 },
                 importKey: imported?.key,
-                takeNotes: notes.isEmpty ? nil : notes
+                takeNotes: notes.isEmpty ? nil : notes,
+                isFullTranscription: isFullTranscription ? true : nil
             )
             try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
             // Word timings make transcript.json the biggest file in the bundle; indenting it costs more than it's worth.
