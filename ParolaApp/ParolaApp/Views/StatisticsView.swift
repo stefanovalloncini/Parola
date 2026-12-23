@@ -180,7 +180,8 @@ struct StatisticsView: View {
                             record: record,
                             showsAITitle: model.settings.showAITitles,
                             open: { model.loadEntry($0) },
-                            valueWidth: recordValueWidth
+                            valueWidth: recordValueWidth,
+                            showsHairline: record.id != records.last?.id
                         )
                     }
                 }

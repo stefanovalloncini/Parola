@@ -62,6 +62,8 @@ struct RecordRow: View {
     let showsAITitle: Bool
     let open: (LibraryEntry.ID) -> Void
     var valueWidth: CGFloat?
+    /// A line under every row but the last.
+    var showsHairline = false
 
     static let labelWidth: CGFloat = 150
 
@@ -102,7 +104,10 @@ struct RecordRow: View {
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, DS.Spacing.small)
-            .padding(.vertical, DS.Spacing.snug)
+            .padding(.vertical, DS.Spacing.small)
+            .overlay(alignment: .bottom) {
+                if showsHairline, !hovered { InspectorHairline().padding(.horizontal, DS.Spacing.small - DS.Spacing.regular) }
+            }
             .rowChrome(selected: false, hovered: hovered, selection: .native)
         }
         .buttonStyle(.plain)
