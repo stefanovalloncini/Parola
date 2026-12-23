@@ -8,9 +8,9 @@ const copy = t({
   en: {
     title: "Privacy – Parola",
     description: "What Parola and this website do with your data.",
-    lead: "Parola is built to keep your recordings and transcripts on your Mac.",
+    lead: "Parola is built to keep your recordings and transcripts on your device.",
     updated: "Last updated 23 December 2026.",
-    app: "The app",
+    app: "The Mac app",
     local:
       "Parola transcribes on your Mac, and your audio stays there unless you choose online transcription for files, described below. There is no account, and Parola sends no analytics, crash reports or usage data anywhere.",
     online: "Parola connects to the internet only for these things:",
@@ -26,6 +26,21 @@ const copy = t({
     apple:
       "macOS may download language files for Apple Speech and Apple Translation. That exchange is between your Mac and Apple.",
     log: "Parola keeps a short diagnostics log on your Mac for 7 days, capped at 10 MB. It holds no transcript text, file names or paths, and it never leaves your Mac unless you attach the report to a bug report yourself.",
+    mobile: "The iPhone and iPad app",
+    mobileLocal:
+      "It isn’t in the App Store yet. Parola transcribes on your iPhone or iPad. Your recordings, transcripts and notes stay in the app’s storage on the device. There is no account. Parola collects no data about you, and it contains no analytics or advertising code.",
+    mobileOnline: "It connects to the internet for these things:",
+    mobileReasons: [
+      "Downloading a speech model from Hugging Face, once for each model you choose. Hugging Face sees your IP address, as any website does, and which model you download. It gets no recording and no text. After the download, transcribing works offline.",
+      "Downloading Apple’s language files, if you pick Apple Speech. That exchange is between your device and Apple.",
+    ],
+    mobileRest: [
+      "Titles, summaries, prompts and chat use Apple Intelligence on your device. Your text isn’t sent to an online AI service.",
+      "Parola uses the microphone when you record or turn on Live Captions, after you allow it. You can take the permission back in the iPhone or iPad’s Settings. While you record, the Lock Screen shows the time and the last line heard. Your transcripts can appear in the device’s own search and in Parola’s widgets.",
+      "After a crash, Parola can offer you a report to share. You can read it first, and it goes only where you send it. You can turn the offer off in Parola’s Settings.",
+      "If you back up your device, the backup can contain your recordings and transcripts. Apple’s terms cover iCloud backups.",
+      "Your recordings stay until you delete them. A deleted transcript waits in Recently Deleted for 30 days, or until you delete it there. Removing the app removes everything it kept on the device. What you shared or exported somewhere else stays there. We hold no copy, so there is nothing to ask us to delete.",
+    ],
     site: "This website",
     siteText:
       "This website sets no cookies and loads nothing from other servers. Its fonts and images come from this site too.",
@@ -35,9 +50,9 @@ const copy = t({
   it: {
     title: "Privacy – Parola",
     description: "Cosa fanno Parola e questo sito con i tuoi dati.",
-    lead: "Parola nasce per tenere le tue registrazioni e trascrizioni sul tuo Mac.",
+    lead: "Parola nasce per tenere le tue registrazioni e trascrizioni sul tuo dispositivo.",
     updated: "Ultimo aggiornamento: 23 dicembre 2026.",
-    app: "L’app",
+    app: "L’app per Mac",
     local:
       "Parola trascrive sul tuo Mac e il tuo audio resta lì, a meno che tu non scelga la trascrizione online per i file, descritta più sotto. Non serve un account e Parola non invia da nessuna parte statistiche, rapporti sugli arresti anomali o dati d’uso.",
     online: "Parola si collega a internet solo per queste cose:",
@@ -53,6 +68,21 @@ const copy = t({
     apple:
       "macOS può scaricare i file delle lingue per Apple Speech e per le traduzioni di Apple. Questo scambio avviene tra il tuo Mac e Apple.",
     log: "Parola tiene sul tuo Mac un breve registro diagnostico per 7 giorni, fino a 10 MB. Non contiene il testo delle trascrizioni, nomi di file o percorsi, ed esce dal tuo Mac solo se sei tu ad allegare il rapporto a una segnalazione.",
+    mobile: "L’app per iPhone e iPad",
+    mobileLocal:
+      "Non è ancora sull’App Store. Parola trascrive sul tuo iPhone o iPad. Le registrazioni, le trascrizioni e le note restano nello spazio dell’app sul dispositivo. Non serve un account. Parola non raccoglie dati su di te e non contiene codice per statistiche o pubblicità.",
+    mobileOnline: "Si collega a internet per queste cose:",
+    mobileReasons: [
+      "Scaricare un modello vocale da Hugging Face, una volta per ogni modello che scegli. Hugging Face vede il tuo indirizzo IP, come qualsiasi sito, e quale modello scarichi. Non riceve né registrazioni né testo. Dopo il download la trascrizione funziona offline.",
+      "Scaricare i file delle lingue di Apple, se scegli Apple Speech. Questo scambio avviene tra il tuo dispositivo e Apple.",
+    ],
+    mobileRest: [
+      "I titoli, i riassunti, i prompt e la chat usano Apple Intelligence sul tuo dispositivo. Il tuo testo non viene inviato a un servizio AI online.",
+      "Parola usa il microfono quando registri o attivi i sottotitoli in tempo reale, dopo che gli hai dato il permesso. Puoi toglierlo nelle Impostazioni di iPhone o iPad. Mentre registri, la schermata di blocco mostra il tempo e l’ultima frase sentita. Le tue trascrizioni possono comparire nella ricerca del dispositivo e nei widget di Parola.",
+      "Dopo un arresto anomalo, Parola può proporti un rapporto da condividere. Puoi leggerlo prima, e va solo dove lo mandi tu. Puoi disattivare la proposta nelle Impostazioni di Parola.",
+      "Se fai il backup del dispositivo, il backup può contenere le tue registrazioni e trascrizioni. Per i backup su iCloud valgono le condizioni di Apple.",
+      "Le registrazioni restano finché non le elimini. Una trascrizione eliminata aspetta in Eliminati di recente per 30 giorni, o finché non la elimini anche lì. Se rimuovi l’app, si cancella tutto quello che teneva sul dispositivo. Quello che hai condiviso o esportato altrove resta dov’è. Noi non ne abbiamo una copia, quindi non c’è nulla da chiederci di cancellare.",
+    ],
     site: "Questo sito",
     siteText:
       "Questo sito non usa cookie e non carica nulla da altri server. Anche i caratteri e le immagini arrivano da qui.",
@@ -78,6 +108,18 @@ const copy = t({
     </ul>
     <p>{copy.apple}</p>
     <p>{copy.log}</p>
+
+    <h2>{copy.mobile}</h2>
+    <p>{copy.mobileLocal}</p>
+    <p>{copy.mobileOnline}</p>
+    <ul>
+      {copy.mobileReasons.map((reason) => (
+        <li>{reason}</li>
+      ))}
+    </ul>
+    {copy.mobileRest.map((text) => (
+      <p>{text}</p>
+    ))}
 
     <h2>{copy.site}</h2>
     <p>{copy.siteText}</p>
