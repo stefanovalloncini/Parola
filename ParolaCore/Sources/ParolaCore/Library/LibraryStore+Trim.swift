@@ -401,6 +401,7 @@ extension LibraryStore {
         var restored = copyManifest
         restored.title = manifest.title
         restored.titleSource = manifest.titleSource
+        restored.speakerCandidates = manifest.speakerCandidates
         restored.folderID = manifest.folderID
         restored.labels = manifest.labels
         restored.pinned = manifest.pinned

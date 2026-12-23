@@ -18,7 +18,7 @@ enum LibraryRowItem: Hashable {
         let one = entries.count == 1
         var organise: [LibraryRowItem] = one ? [.rename, .pin, .labels, .moveToFolder] : [.pin, .labels, .moveToFolder]
         if !LibraryRowMenu.moveTargets(for: entries, features: model.features).isEmpty { organise.append(.category) }
-        if one, model.calendarMeetings.readsCalendar { organise.append(.linkToEvent) }
+        if one, model.calendarMeetings.offersEvent(for: entries[0]) { organise.append(.linkToEvent) }
         var send: [LibraryRowItem] = one ? [.export, .exportAudio, .share] : [.exportFormats, .share]
         if model.delivery.destinationsEnabled { send.append(.sendTo) }
         let linked = one && AppModel.sourceLink(of: entries[0]) != nil

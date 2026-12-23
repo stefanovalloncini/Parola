@@ -13,7 +13,11 @@ struct CalendarEventSheet: View {
             content: { content(linker) },
             footer: { footer(linker) }
         )
-        .sheetDescription(Text("The transcript takes the event's title, and its guests are offered as names for the speakers."))
+        .sheetDescription(
+            linker.ask?.takesGuests == true
+                ? Text("The transcript takes the event's title, and its guests are offered as names for the speakers.")
+                : Text("The transcript takes the event's title.")
+        )
         .sheetSize(width: 480, minHeight: 200, maxHeight: 460)
         .footerHasCancel()
         .axBranch("CalendarEvent")
@@ -25,7 +29,10 @@ struct CalendarEventSheet: View {
             VStack(alignment: .leading, spacing: DS.Spacing.regular) {
                 switch linker.ask?.events {
                 case .read(let events) where events.isEmpty:
-                    note(Text("No events around the time this was recorded."))
+                    note(
+                        linker.ask?.wasAdded == true
+                            ? Text("No events around the time this was added.") : Text("No events around the time this was recorded.")
+                    )
                 case .read(let events):
                     picker(events, linker)
                     if let ask = linker.ask, ask.keepsTitle {
@@ -88,7 +95,7 @@ struct CalendarEventSheet: View {
             Button("Link Event") { linker.link() }
                 .sheetPrimaryAction()
                 .keyboardShortcut(.defaultAction)
-                .disabled(linker.ask?.chosen == nil)
+                .disabled(linker.ask?.canLink != true)
                 .axLeaf("Button.Link")
         }
     }

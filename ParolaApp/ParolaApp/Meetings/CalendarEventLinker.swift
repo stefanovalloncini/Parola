@@ -30,17 +30,35 @@ enum CalendarEventRules {
         let stored = entry.manifest.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !stored.isEmpty else { return entry.manifest.source != .file || LibraryEntryDisplay.isPlaceholderName(entry.title) }
         let name = TakeTitleState.split(stored, bundle: bundle).name
-        if LibraryEntryDisplay.isPlaceholderName(name) { return true }
-        // A bundle from before titles kept their source may hold a typed one, so only a name with a date and a time in it counts.
-        guard name.count(where: \.isNumber) >= 4 else { return false }
+        // A bundle from before titles kept their source may hold a typed one, so a stamp must read back as the date and time Parola writes.
+        return LibraryEntryDisplay.isPlaceholderName(name) || stamps(bundle: bundle).contains { before, after in
+            name.hasPrefix(before) && name.hasSuffix(after) && isDateAndTime(String(name.dropFirst(before.count).dropLast(after.count)))
+        }
+    }
+
+    /// What stands around the date in a take's generated name, in the app's language and in English.
+    private nonisolated static func stamps(bundle: Bundle) -> [(before: String, after: String)] {
         let mark = "\u{1}"
-        let stamps = [
+        let names = [
             String(localized: "Meeting \(mark)", bundle: bundle), String(localized: "Recording \(mark)", bundle: bundle),
-            String(localized: "Web video — \(mark)", bundle: bundle), "Meeting \(mark)", "Recording \(mark)", "Web video — \(mark)",
+            "Meeting \(mark)", "Recording \(mark)",
         ]
-        return stamps.contains { stamp in
-            let parts = stamp.components(separatedBy: mark)
-            return parts.count == 2 && !(parts[0] + parts[1]).isEmpty && name.hasPrefix(parts[0]) && name.hasSuffix(parts[1])
+        return names.compactMap { name in
+            let parts = name.components(separatedBy: mark)
+            return parts.count == 2 ? (parts[0], parts[1]) : nil
+        }
+    }
+
+    /// Whether a text is exactly what `AppFormat.dateAndTime` writes for some moment, in the Mac's language now or another of the app's.
+    private nonisolated static func isDateAndTime(_ text: String) -> Bool {
+        let region = AppFormat.locale.region?.identifier
+        let locales = [AppFormat.locale] + ["en", "it", "es", "fr", "de"].map { language in
+            Locale(identifier: region.map { "\(language)_\($0)" } ?? language)
+        }
+        return locales.contains { locale in
+            let style = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale)
+            guard let date = try? Date(text, strategy: style.parseStrategy) else { return false }
+            return AppFormat.dateAndTime(date, locale: locale) == text
         }
     }
 }
@@ -74,6 +92,10 @@ final class CalendarEventLinker {
         let title: String
         /// The entry goes by a name Parola didn't make up, so the event's title replaces it only if asked to.
         let keepsTitle: Bool
+        /// Speaker names from the calendar are on, so the event's guests come with it; off, none is kept from what is read.
+        let takesGuests: Bool
+        /// An imported file, whose recording Parola wasn't there for: its events are the ones around the time it was added.
+        let wasAdded: Bool
         var events: Events = .reading
         var chosenID: String?
         var replacesTitle = false
@@ -81,6 +103,12 @@ final class CalendarEventLinker {
         var chosen: MeetingCalendarEvent? {
             guard case .read(let events) = events else { return nil }
             return events.first { $0.id == chosenID }
+        }
+
+        /// Off while the marked event would leave the entry as it is.
+        var canLink: Bool {
+            guard let chosen else { return false }
+            return !keepsTitle || replacesTitle || !MeetingCalendarGuests.candidates(of: chosen).isEmpty
         }
     }
 
@@ -100,9 +128,12 @@ final class CalendarEventLinker {
 
     /// Opens the sheet and reads the events around the recording; the task ends with them in it.
     @discardableResult
-    func open(for entryID: LibraryEntry.ID, shownTitle: String, calendar: any MeetingCalendar) -> Task<Void, Never>? {
+    func open(for entryID: LibraryEntry.ID, shownTitle: String, takesGuests: Bool, calendar: any MeetingCalendar) -> Task<Void, Never>? {
         guard let entry = host?.libraryEntry(id: entryID) else { return nil }
-        var opened = Ask(entryID: entryID, title: shownTitle, keepsTitle: !CalendarEventRules.nameIsMadeUp(entry))
+        var opened = Ask(
+            entryID: entryID, title: shownTitle, keepsTitle: !CalendarEventRules.nameIsMadeUp(entry), takesGuests: takesGuests,
+            wasAdded: entry.manifest.source == .file
+        )
         guard calendar.access() == .granted else {
             opened.events = .refused
             ask = opened
@@ -115,21 +146,24 @@ final class CalendarEventLinker {
                 from: recorded.start.addingTimeInterval(-CalendarEventRules.reach), to: recorded.end.addingTimeInterval(CalendarEventRules.reach)
             )
             guard let self, self.ask?.id == id else { return }
-            let nearest = CalendarEventRules.nearest(events, to: recorded)
+            var nearest = CalendarEventRules.nearest(events, to: recorded)
+            if !takesGuests { for index in nearest.indices { nearest[index].attendees = [] } }
             self.ask?.events = .read(nearest)
             self.ask?.chosenID = nearest.first?.id
         }
     }
 
-    /// Gives the entry the marked event's guests, and its title unless the entry has a name of its own that stays.
+    /// Gives the entry the marked event's title, unless it has a name of its own that stays, and its guests when those are asked for.
+    /// An event without guests leaves the ones the entry has.
     @discardableResult
     func link() -> Task<Void, Never>? {
-        guard let host, let ask, let event = ask.chosen else { return nil }
+        guard let host, let ask, ask.canLink, let event = ask.chosen else { return nil }
         self.ask = nil
         guard let entry = host.libraryEntry(id: ask.entryID) else { return nil }
         let old = Naming(title: entry.manifest.title, source: entry.manifest.titleSource, guests: entry.speakerCandidates)
         var new = old
-        new.guests = MeetingCalendarGuests.candidates(of: event)
+        let guests = MeetingCalendarGuests.candidates(of: event)
+        if !guests.isEmpty { new.guests = guests }
         if ask.replacesTitle || CalendarEventRules.nameIsMadeUp(entry), let title = UpcomingMeetingRules.title(of: event) {
             new.title = title
             new.source = .source
