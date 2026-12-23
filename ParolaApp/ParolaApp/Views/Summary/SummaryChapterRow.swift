@@ -3,13 +3,14 @@ import ParolaCore
 
 struct SummaryChapterRow: View {
     let chapter: Chapter
+    let style: MarkdownStyle
     var isCurrent = false
     var showsHairline = true
     @Environment(AppModel.self) private var model
     @Environment(\.displayScale) private var displayScale
     @State private var hovering = false
 
-    private static let timeColumn: CGFloat = 56
+    private var timeColumn: CGFloat { style.scaled(56) }
 
     var body: some View {
         Button {
@@ -17,11 +18,11 @@ struct SummaryChapterRow: View {
         } label: {
             HStack(spacing: 0) {
                 Text(Timecode.format(chapter.start))
-                    .font(DS.Font.bodyDigits)
+                    .font(.system(size: style.scaled(13)).monospacedDigit())
                     .foregroundStyle(DS.Color.secondaryText)
-                    .frame(width: Self.timeColumn, alignment: .leading)
+                    .frame(width: timeColumn, alignment: .leading)
                 Text(chapter.title)
-                    .font(.system(size: 15))
+                    .font(style.text)
                     .foregroundStyle(DS.Color.primaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "play.fill")
@@ -54,7 +55,7 @@ struct SummaryChapterRow: View {
                 Rectangle()
                     .fill(DS.Palette.divider)
                     .frame(height: 1 / displayScale)
-                    .padding(.leading, Self.timeColumn)
+                    .padding(.leading, timeColumn)
             }
         }
         .onHover { hovering = $0 }
