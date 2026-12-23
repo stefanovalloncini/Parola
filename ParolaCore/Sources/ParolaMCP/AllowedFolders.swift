@@ -1,10 +1,13 @@
 import Foundation
 
-/// The folders `--allow` keeps a server's file arguments inside.
+/// The folders `--allow` keeps a server's file arguments inside. A server with such limits also keeps its tools from changing the library or
+/// the word lists, unless `--allow-edits` lets them.
 public struct AllowedFolders: Sendable {
     private let folders: [String]
+    let allowsEdits: Bool
 
-    public init(_ paths: [String]) throws {
+    public init(_ paths: [String], allowsEdits: Bool = false) throws {
+        self.allowsEdits = allowsEdits
         folders = try paths.map { path in
             guard let folder = Self.realPath(path), Self.isDirectory(folder) else {
                 throw MCPToolError("--allow \"\(path)\": there is no such folder.")
@@ -34,6 +37,12 @@ public struct AllowedFolders: Sendable {
             guard lstat(existing, &info) != 0, errno == ENOENT, let last = parts.popLast(), last != ".." else { throw refusal }
             missing = "/" + last + missing
         }
+    }
+
+    /// Throws unless the server's tools may edit; `target` is what the tool would change, as in "the library".
+    func requireEdits(for tool: String, of target: String) throws {
+        guard !allowsEdits else { return }
+        throw MCPToolError("\(tool) is off while the server runs with --allow: it changes \(target). To turn on the tools that edit entries and words, add --allow-edits to the server's command.")
     }
 
     /// `resolve` for a file to read. A folder is refused: the app queues what is in it, links that lead out included.

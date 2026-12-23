@@ -86,8 +86,15 @@ public actor MCPServer {
             capabilities: .init(tools: .init(listChanged: false)),
             serverInfo: .init(name: "parola", version: Parola.version),
             instructions: "Engine tools (transcribe, list_models, summarize) run standalone. The other tools drive a running Parola.app over a local bridge: if they report the bridge is unreachable, call parola_open_app first. The full bridge command catalog is available via parola_app_dispatch with command '_handshake'. App tools that record audio or open or save a file ask the user in Parola first, once per launch; a PERMISSION error means the user hasn't allowed it."
-                + (allowed.map { " Files must be inside: \($0.list). parola_app_dispatch is off." } ?? "")
+                + (allowed.map(Self.limits) ?? "")
         )
+    }
+
+    private static func limits(_ allowed: AllowedFolders) -> String {
+        " Files must be inside: \(allowed.list). parola_app_dispatch is off, and so are deleting and changing any setting but the selected model. "
+            + (allowed.allowsEdits
+                ? "The tools that edit library entries and words are on."
+                : "The tools that edit library entries and words are off too; the user can turn them on with --allow-edits.")
     }
 
     private func callTool(
@@ -368,21 +375,19 @@ public actor MCPServer {
     }
 
     private func searchLibrary(args: [String: Any]) async -> MCPToolCallResult {
-        var query = (args["query"] as? String) ?? ""
+        let query = (args["query"] as? String) ?? ""
         let limit = max(0, args["limit"] as? Int ?? 10)
-        let entries: [LibraryEntry]
+        let folder: UUID?
         do {
-            if let folder = try await existingFolder(args["folder"]), let path = await folderStore.tree.path(of: folder.id) {
-                query += " " + LibrarySearchQuery.Token(kind: .folder, value: path).text
-            }
-            entries = await libraryStore.list()
+            folder = try await existingFolder(args["folder"])?.id
         } catch {
             return MCPToolCallResult(text: error.localizedDescription, isError: true)
         }
+        let entries = await libraryStore.list()
         let byID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let tree = await folderStore.tree
         let people = peopleURL.map(PeopleStore.readPeople(at:)) ?? []
-        let context = LibrarySearchContext(people: people, folders: tree)
+        let context = LibrarySearchContext(people: people, folders: tree, folder: folder)
         let matches = await libraryStore.search(query, snippetLimit: limit, context: context)
         var lines = matches.prefix(limit).map { match in
             // A title, summary or speaker hit is not spoken anywhere, so it carries no time.

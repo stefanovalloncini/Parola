@@ -85,6 +85,56 @@ struct AllowedFoldersTests {
         #expect(await bridge.sent == [inside])
     }
 
+    private static let editingTools = [
+        "parola_rename_entry", "parola_set_entry_labels", "parola_move_entry", "parola_add_entry_note", "parola_add_word", "parola_remove_word",
+    ]
+    private static let olderEdits = ["parola_app_restore_entry", "parola_app_summarize_latest_entry"]
+    private static let olderDeletesAndSettings = [
+        "parola_app_delete_entry", "parola_app_purge_entry", "parola_app_delete_model", "parola_app_set_setting", "parola_app_select_model",
+        "parola_app_set_language", "parola_app_set_theme", "parola_app_set_translate", "parola_app_set_use_streaming",
+    ]
+
+    @Test("without --allow-edits no tool changes the library, the words or a setting, under any name, and nothing reaches the app")
+    func editsAreRefused() async throws {
+        let tree = try Tree()
+        defer { tree.remove() }
+        let bridge = RecordingBridge()
+        let server = MCPServer(libraryStore: scratchLibraryStore(), bridge: bridge, features: .all, allowed: tree.allowed, words: { [] })
+
+        for tool in Self.editingTools + Self.olderEdits {
+            let text = try await refusal(tool, ["id": "x"], from: server)
+            #expect(text?.hasPrefix("\(tool) is off while the server runs with --allow") == true && text?.contains("--allow-edits") == true, "\(tool)")
+        }
+        for tool in Self.olderDeletesAndSettings + ["parola_app_dispatch"] {
+            let text = try await refusal(tool, ["id": "x", "command": "purgeEntry"], from: server)
+            #expect(text?.contains("is off while the server runs with --allow") == true, "\(tool)")
+        }
+        #expect(await bridge.sent.isEmpty)
+        #expect(try await refusal("parola_list_words", [:], from: server) == nil)
+        #expect(Set(TypedToolRegistry.all.filter { $0.edits != nil }.map(\.name)) == Set(Self.editingTools))
+    }
+
+    @Test("--allow-edits lets the edits through, and deleting, settings and any-command calls stay off")
+    func editsPassWhenAllowed() async throws {
+        let tree = try Tree()
+        defer { tree.remove() }
+        let bridge = RecordingBridge()
+        let allowed = try AllowedFolders([tree.root + "/in"], allowsEdits: true)
+        let server = MCPServer(libraryStore: scratchLibraryStore(), bridge: bridge, features: .all, allowed: allowed)
+
+        for tool in Self.olderDeletesAndSettings + ["parola_app_dispatch"] {
+            #expect(try await refusal(tool, ["id": "x", "command": "purgeEntry"], from: server) != nil, "\(tool)")
+        }
+        #expect(await bridge.sent.isEmpty)
+        for tool in Self.editingTools + Self.olderEdits {
+            #expect(try await refusal(tool, ["id": "x"], from: server) == nil, "\(tool)")
+        }
+        #expect(await bridge.sent == [
+            "renameEntry", "setEntryLabels", "moveEntryToFolder", "addEntryNote", "addWord", "removeWord", "restoreEntry", "summarizeLatestEntry",
+        ])
+        #expect(try await refusal("parola_transcribe_file", ["path": tree.root + "/out/talk.wav"], from: server) != nil)
+    }
+
     /// The error text of a refused call; nil for one that ran.
     private func refusal(_ tool: String, _ args: [String: Any], from server: MCPServer) async throws -> String? {
         let request = JSONRPCRequest(
