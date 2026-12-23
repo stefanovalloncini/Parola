@@ -58,7 +58,7 @@ struct TranscriptionDefaultsPane: View {
                         SettingsWarning(notice)
                             .axLeaf("TranscriptionDefaults.Label.EnglishOnlyAutoNotice")
                     }
-                    Text("The Library page shows these same settings; a change in either place persists.")
+                    Text("The Library page shows these same settings. You can change them in either place.")
                         .foregroundStyle(.secondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)

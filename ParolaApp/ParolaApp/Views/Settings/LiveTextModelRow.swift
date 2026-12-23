@@ -10,7 +10,7 @@ struct LiveTextModelRow: View {
         @Bindable var settings = model.settings
         SettingRow("Live text model", descriptionVerbatim: description) {
             Picker("", selection: $settings.liveTextModelRaw) {
-                Text("Automatic (\(AppModel.modelLabel(model.liveTextChoice.model)))").tag("")
+                Text("Automatic: \(AppModel.modelLabel(model.liveTextChoice.model))").tag("")
                 Divider()
                 ForEach(choices) { Text(verbatim: $0.displayName).tag($0.id) }
                 if !model.settings.liveTextModelRaw.isEmpty, !choices.contains(where: { $0.id == model.settings.liveTextModelRaw }) {
