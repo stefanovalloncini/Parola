@@ -160,6 +160,6 @@ extension AppModel: PaletteBackend {
         let meta = [LibraryRowFormat.when(entry.createdAt, under: nil), LibraryRowFormat.duration(entry.durationSeconds)]
             .compactMap { $0 }
             .joined(separator: " · ")
-        return PaletteEntryInfo(id: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles), meta: meta)
+        return PaletteEntryInfo(id: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles), meta: meta, symbol: EntrySourceKind(entry: entry).symbol)
     }
 }
