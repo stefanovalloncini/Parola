@@ -129,7 +129,7 @@ struct EntryRow<Accessory: View, Actions: View>: View {
     var drawsHover: Bool = true
     /// A list that tracks one hovered row itself says so here, so a row scrolled from under the pointer lets go.
     var hovered: Bool?
-    /// A control for the title line's trailing edge; its slot is kept free so the date and duration don't move when it appears.
+    /// A control for the title line's trailing edge while the row is hovered; the duration gives way to it, so the date never moves.
     var titleAccessory: AnyView?
     var showsPin = true
     var titleQuery: String?
@@ -334,11 +334,10 @@ struct EntryRow<Accessory: View, Actions: View>: View {
                 .foregroundStyle(secondaryStyle)
                 .lineLimit(1)
                 .frame(width: EntryRowMetrics.durationWidth, alignment: .trailing)
+                .opacity(titleAccessory != nil && isHighlighted ? 0 : 1)
+                .rowStateAnimation(isHighlighted)
                 .accessibilityLabel(Text(verbatim: display.spokenDuration ?? ""))
                 .accessibilityHidden(display.duration == nil)
-            if titleAccessory != nil {
-                Color.clear.frame(width: RowActionSlot.width, height: 1)
-            }
         }
         .overlay(alignment: .trailing) { titleAccessory }
     }
@@ -403,8 +402,6 @@ struct EntryRow<Accessory: View, Actions: View>: View {
             HStack(spacing: DS.Spacing.small) {
                 ForEach(tags, id: \.self) { LabelChip(title: $0, onAccent: onAccent) }
             }
-            // Ends where the length above does, short of the "…" slot.
-            .padding(.trailing, titleAccessory == nil ? 0 : RowActionSlot.width + DS.Spacing.snug)
         }
     }
 

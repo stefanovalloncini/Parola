@@ -192,6 +192,17 @@ private struct SelectedTrait: ViewModifier {
     }
 }
 
+/// The line between two groups of a header's chips, set in a line of text so it stands on the chips' middle.
+struct ChipGroupDivider: View {
+    var body: some View {
+        Text(verbatim: " ")
+            .font(DS.Font.secondary)
+            .frame(width: 1)
+            .overlay { CapsuleDivider() }
+            .accessibilityHidden(true)
+    }
+}
+
 /// A chip that opens a menu narrowing a list. Idle it is a quiet capsule; once it narrows, it shows its value on the accent wash.
 struct FilterChipStyle: ButtonStyle {
     var isActive = false

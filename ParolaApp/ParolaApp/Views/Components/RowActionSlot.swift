@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The room a row keeps on its title line for its hover action, reserved so the columns beside it never move.
+/// The size of a row's hover action on its title line, the same in every list.
 enum RowActionSlot {
     static let width: CGFloat = 28
     static let height: CGFloat = 20

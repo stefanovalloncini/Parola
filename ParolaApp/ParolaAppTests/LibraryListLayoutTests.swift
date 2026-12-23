@@ -268,8 +268,7 @@ struct LibraryListLayoutTests {
             #expect(groupStyled == false, "title row \(row) is a group row, so the list would pin it under the toolbar")
         }
         let heights = titles.map { table.rect(ofRow: $0).height }
-        #expect(heights[1] == heights[2], "\(heights)")
-        #expect(heights[1] - heights[0] == DS.Spacing.large, "the first title stands closer to the page's top: \(heights)")
+        #expect(Set(heights).count == 1, "one gap above every group: \(heights)")
 
         hosted.window.makeFirstResponder(table)
         table.selectRowIndexes([takes[0]], byExtendingSelection: false)

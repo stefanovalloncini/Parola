@@ -521,7 +521,11 @@ private struct LibraryBrowseList: View, Equatable {
     }
 
     private var folderShelf: AnyView? {
-        shelfFolders.isEmpty ? nil : AnyView(FolderShelf(folders: shelfFolders, rowLimit: 2))
+        guard let page = model.folderPage else {
+            return shelfFolders.isEmpty ? nil : AnyView(FolderShelf(folders: shelfFolders, rowLimit: 2))
+        }
+        let subfolders = model.libraryFolders.children(of: page.id)
+        return subfolders.isEmpty ? nil : AnyView(FolderShelf(folders: subfolders))
     }
 
     private var pageTopInList: some View {
@@ -543,7 +547,7 @@ private struct LibraryBrowseList: View, Equatable {
                 titleScrolledAway: $titleInToolbar,
                 drivesBand: !isCovered,
                 revealTarget: $revealTarget,
-                afterPinned: folderShelf,
+                folders: folderShelf,
                 top: pageTopInList
             )
         } else {
@@ -560,7 +564,7 @@ private struct LibraryBrowseList: View, Equatable {
                 titleScrolledAway: $titleInToolbar,
                 scrollToPageTop: { proxy.scrollTo(LibraryListItem.pageTopID, anchor: .top) },
                 drivesBand: !isCovered,
-                afterPinned: folderShelf,
+                folders: folderShelf,
                 top: pageTopInList
             )
             .background { RevealScroll(proxy: proxy, target: $revealTarget) }
@@ -589,10 +593,13 @@ private struct LibraryBrowseList: View, Equatable {
                 }
             } else {
                 VStack(spacing: 0) {
-                    pageTop(showsIntake: !showsHero)
-                        .padding(.horizontal, DS.Spacing.large)
-                        .readingColumnMargins()
-                        .padding(.top, DS.Layout.pageTop)
+                    VStack(alignment: .leading, spacing: 0) {
+                        pageTop(showsIntake: !showsHero)
+                        folderShelf
+                    }
+                    .padding(.horizontal, DS.Spacing.large)
+                    .readingColumnMargins()
+                    .padding(.top, DS.Layout.pageTop)
                     emptyContent
                 }
             }
@@ -713,12 +720,6 @@ private struct LibraryBrowseList: View, Equatable {
             }
             if category == nil, folder == nil, model.personFilter == nil {
                 UpcomingMeetingsShelf()
-            }
-            if let folderPage {
-                let subfolders = model.libraryFolders.children(of: folderPage.id)
-                if !subfolders.isEmpty {
-                    FolderShelf(folders: subfolders)
-                }
             }
             LibraryFailureBanner(insets: EdgeInsets(top: DS.Spacing.regular, leading: 0, bottom: 0, trailing: 0))
         }

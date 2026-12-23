@@ -77,7 +77,7 @@ struct LibraryGrid<Top: View>: View {
     var titleScrolledAway: Binding<Bool>?
     var drivesBand: Bool
     @Binding var revealTarget: LibraryEntry.ID?
-    var afterPinned: AnyView?
+    var folders: AnyView?
     let top: Top
 
     @State private var contentWidth: CGFloat = 0
@@ -98,7 +98,7 @@ struct LibraryGrid<Top: View>: View {
         titleScrolledAway: Binding<Bool>? = nil,
         drivesBand: Bool = true,
         revealTarget: Binding<LibraryEntry.ID?>,
-        afterPinned: AnyView? = nil,
+        folders: AnyView? = nil,
         top: Top
     ) {
         self.items = items
@@ -111,7 +111,7 @@ struct LibraryGrid<Top: View>: View {
         self.titleScrolledAway = titleScrolledAway
         self.drivesBand = drivesBand
         _revealTarget = revealTarget
-        self.afterPinned = afterPinned
+        self.folders = folders
         self.top = top
     }
 
@@ -195,34 +195,27 @@ struct LibraryGrid<Top: View>: View {
 
     @ViewBuilder
     private func cards(columns: Int, cardWidth: CGFloat) -> some View {
-        let leadsWithPinned = sections.first?.id == LibraryListSection.pinnedID
         LazyVStack(alignment: .leading, spacing: 0) {
             // A click on the page's own top leaves the selection, as it does over the list.
             top
                 .background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
                 .id(LibraryListItem.pageTopID)
-            if !leadsWithPinned { afterPinnedRow }
+            if let folders {
+                folders
+                    .id(LibraryListItem.foldersID)
+            }
             if contentWidth > 0 {
                 ForEach(sections) { section in
                     if let title = section.title {
                         LibraryGroupHeader(title: title, bottom: DS.Spacing.small)
                     }
                     rows(of: section, columns: columns, cardWidth: cardWidth)
-                    if leadsWithPinned, section.id == LibraryListSection.pinnedID { afterPinnedRow }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: title))
-    }
-
-    @ViewBuilder
-    private var afterPinnedRow: some View {
-        if let afterPinned {
-            afterPinned
-                .id(LibraryListItem.afterPinnedID)
-        }
     }
 
     private func rows(of section: LibraryListSection, columns: Int, cardWidth: CGFloat) -> some View {
