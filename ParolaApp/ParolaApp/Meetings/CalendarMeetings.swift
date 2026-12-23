@@ -282,7 +282,8 @@ final class CalendarMeetings {
 
     /// Opens the sheet with the events around an entry's recording.
     @discardableResult
-    func askForEvent(of entry: LibraryEntry) -> Task<Void, Never>? {
+    func askForEvent(of entry: LibraryEntry?) -> Task<Void, Never>? {
+        guard let entry else { return nil }
         let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
         return eventLinker.open(for: entry.id, shownTitle: title, takesGuests: settings.meetingSpeakersFromCalendar, calendar: calendar)
     }
@@ -290,6 +291,11 @@ final class CalendarMeetings {
     /// Link to Calendar Event… shows for a take or an imported file; a web page's audio has no event of yours behind it.
     func offersEvent(for entry: LibraryEntry?) -> Bool {
         readsCalendar && entry?.manifest.source != .web
+    }
+
+    /// The same for the open transcript, by its page's link alone: a menu that read the entry would redraw on every library write.
+    func offersEvent(forEntryFrom link: URL?) -> Bool {
+        readsCalendar && link == nil
     }
 
     /// A switch left on after access was taken back says so in the pane; it never asks from here.

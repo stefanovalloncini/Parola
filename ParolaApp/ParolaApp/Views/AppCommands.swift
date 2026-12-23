@@ -624,8 +624,10 @@ struct TranscriptCommands: View {
         Button("Rename…") { model.renameRequests &+= 1 }
             .disabled(!model.canRenameOpenTranscript)
             .axLeaf("Menu.Transcript.Rename")
-        if model.offersEventForOpenEntry {
-            Button("Link to Calendar Event…") { model.askForEventOfOpenEntry() }
+        if model.calendarMeetings.offersEvent(forEntryFrom: model.selectedEntrySourceLink) {
+            Button("Link to Calendar Event…") {
+                model.calendarMeetings.askForEvent(of: model.selectedEntryID.flatMap(model.libraryEntry(id:)))
+            }
             .disabled(!model.canRenameOpenTranscript)
             .axLeaf("Menu.Transcript.LinkToCalendarEvent")
         }
