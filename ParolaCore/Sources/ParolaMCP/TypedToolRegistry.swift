@@ -333,7 +333,7 @@ public enum TypedToolRegistry {
             annotations: .reads,
             description: "Poll until the app's phase matches 'phase' or the timeout fires.",
             properties: [
-                .string("phase", enum: ["idle", "downloadingModel", "loadingModel", "fetchingLink", "transcribing", "recording", "ready", "failed"], description: "Phase to wait for. A subtitle burn runs beside the phase; getState's burn field reports it."),
+                .string("phase", enum: ["idle", "downloadingModel", "loadingModel", "fetchingLink", "transcribing", "recording", "ready", "failed"], description: "Phase to wait for. A subtitle burn and a model download run beside the phase; getState's burn and downloads report them."),
                 .int("timeoutMs", description: "Max ms to wait. Defaults to 10000."),
             ],
             required: ["phase"],
