@@ -34455,6 +34455,35 @@
         }
       }
     },
+    "Done in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fertig in %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminado en %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminé en %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finito in %@"
+          }
+        }
+      }
+    },
     "When you double-click one in the Library. With Option held, it always does.": {
       "extractionState": "manual",
       "localizations": {

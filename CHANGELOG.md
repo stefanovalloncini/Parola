@@ -286,6 +286,7 @@ The changes you are most likely to notice:
 - A long title no longer fills the page of a running transcription: once the text has moved under it, it takes one row.
 - A line under the title shows how far a transcription has got, and Cancel looks like a button.
 - The player shows how much of the recording has been transcribed, as a lighter part of its track.
+- When a transcription is done, its page says so for a moment, and how long it took.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
