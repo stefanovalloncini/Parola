@@ -9,52 +9,28 @@ struct EntryViewerInfo: View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.large) {
                 InspectorSection(title: "Properties") {
-                    InfoRow(icon: "clock", label: "Audio duration", value: durationLabel, numeric: true)
-                    InfoRow(icon: "calendar", label: "Created", value: dateLabel(session.entry?.createdAt))
-                    if let updated = session.entry?.updatedAt {
-                        InfoRow(icon: "calendar.badge.clock", label: "Updated", value: dateLabel(updated))
-                    }
-                    if let aiTitle = session.entry?.aiTitle {
-                        InfoRow(icon: "sparkles", label: "AI title", value: aiTitle, wraps: true)
-                    }
-                    if let summary = session.entry?.shortSummary {
-                        InfoRow(icon: DS.Symbol.summary, label: "AI summary", value: summary, wraps: true)
+                    InspectorWell {
+                        InfoRow(label: "Audio duration", value: durationLabel, numeric: true)
+                        InfoRow(label: "Created", value: dateLabel(session.entry?.createdAt))
+                        InfoRow(label: "Updated", value: dateLabel(session.entry?.updatedAt))
+                        InfoRow(label: "AI title", value: session.entry?.aiTitle, wraps: true)
+                        InfoRow(label: "AI summary", value: session.entry?.shortSummary, wraps: true)
                     }
                 }
 
                 InspectorSection(title: "Transcription Details") {
-                    InfoRow(icon: "globe", label: "Language", value: languageLabel)
-                    InfoRow(icon: DS.Symbol.speechModel, label: "Model", value: modelLabel)
-                    InfoRow(
-                        icon: "text.word.spacing",
-                        label: "Words",
-                        value: AppFormat.integer(session.wordCount),
-                        numeric: true
-                    )
-                    InfoRow(
-                        icon: "text.alignleft",
-                        label: "Segments",
-                        value: AppFormat.integer(session.transcript?.segments.count ?? 0),
-                        numeric: true
-                    )
-                    if !session.speakers.isEmpty {
-                        InfoRow(
-                            icon: DS.Symbol.people,
-                            label: "Speakers",
-                            value: AppFormat.integer(session.speakers.count),
-                            numeric: true
-                        )
-                    }
-                    if !session.favorites.isEmpty {
-                        InfoRow(
-                            icon: "star",
-                            label: "Favorites",
-                            value: AppFormat.integer(session.favorites.count),
-                            numeric: true
-                        )
-                    }
-                    if let translation = translationLabel {
-                        InfoRow(icon: DS.Symbol.translation, label: "Translated to", value: translation)
+                    InspectorWell {
+                        InfoRow(label: "Language", value: languageLabel)
+                        InfoRow(label: "Model", value: modelLabel)
+                        InfoRow(label: "Translated to", value: translationLabel)
+                        InfoRow(label: "Words", value: AppFormat.integer(session.wordCount), numeric: true)
+                        InfoRow(label: "Segments", value: AppFormat.integer(session.transcript?.segments.count ?? 0), numeric: true)
+                        if !session.speakers.isEmpty {
+                            InfoRow(label: "Speakers", value: AppFormat.integer(session.speakers.count), numeric: true)
+                        }
+                        if !session.favorites.isEmpty {
+                            InfoRow(label: "Favorites", value: AppFormat.integer(session.favorites.count), numeric: true)
+                        }
                     }
                 }
             }

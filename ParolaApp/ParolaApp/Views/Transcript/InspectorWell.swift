@@ -5,6 +5,16 @@ struct InspectorWell<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
+        InspectorRows { content }
+            .wellBackground()
+    }
+}
+
+/// Rows with an inset hairline between them; a row that shows nothing takes no hairline.
+struct InspectorRows<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Group(subviews: content) { rows in
                 ForEach(rows) { row in
@@ -16,7 +26,6 @@ struct InspectorWell<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .wellBackground()
     }
 }
 

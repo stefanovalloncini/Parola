@@ -8,7 +8,7 @@ import Testing
 struct InfoRowTests {
 
     private func height(_ value: String?) -> CGFloat {
-        let host = NSHostingView(rootView: InfoRow(icon: "clock", label: "Audio duration", value: value))
+        let host = NSHostingView(rootView: InfoRow(label: "Audio duration", value: value))
         host.frame = NSRect(x: 0, y: 0, width: 240, height: 120)
         host.layoutSubtreeIfNeeded()
         return host.fittingSize.height
@@ -28,7 +28,6 @@ struct InfoRowTests {
         func height(wraps: Bool) -> CGFloat {
             let host = NSHostingView(
                 rootView: InfoRow(
-                    icon: "stopwatch",
                     label: "Transcribed in",
                     value: "2 min, 5 sec · 16×\u{00A0}real time",
                     numeric: true,
@@ -45,10 +44,10 @@ struct InfoRowTests {
     @Test("a numeric value takes tabular digits, which set wider than a name's, and a name does not")
     func numericValuesAreTabular() {
         let numeric = NSHostingView(
-            rootView: InfoRow(icon: "character", label: "Characters", value: "1111", numeric: true)
+            rootView: InfoRow(label: "Characters", value: "1111", numeric: true)
         )
         let text = NSHostingView(
-            rootView: InfoRow(icon: "character", label: "Characters", value: "1111", numeric: false)
+            rootView: InfoRow(label: "Characters", value: "1111", numeric: false)
         )
         #expect(numeric.fittingSize.width > text.fittingSize.width)
     }
