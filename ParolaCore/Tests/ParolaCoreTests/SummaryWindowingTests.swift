@@ -193,6 +193,42 @@ struct SummaryWindowingTests {
         }
     }
 
+    /// Runs on until its reply is cut, for the prompts `cuts` picks.
+    private actor WordyModel: LanguageModel {
+        private(set) var prompts: [String] = []
+        let cuts: @Sendable (_ prompt: String, _ asked: Int) -> Bool
+
+        init(cuts: @escaping @Sendable (String, Int) -> Bool) {
+            self.cuts = cuts
+        }
+
+        func respond(history: [ChatTurn]) async throws -> String {
+            let prompt = history.last?.text ?? ""
+            prompts.append(prompt)
+            if cuts(prompt, prompts.count { $0 == prompt }) { throw ReplyCutOff() }
+            return "SUMMARY:\nPart \(prompts.count).\n\nCHAPTERS:\n00:00 Start"
+        }
+    }
+
+    @Test("a cut reply is asked for once more, and a part cut every time is left out by name instead of losing the others")
+    func cutRepliesLoseOnlyTheirPart() async throws {
+        let transcript = longTranscript()
+        let once = WordyModel { prompt, asked in prompt.contains("marker1 ") && asked == 1 }
+        #expect(try await SummaryService(budget: budget(promptTokens: 200)).summarise(transcript, model: once).leftOut.isEmpty)
+
+        let always = WordyModel { prompt, _ in prompt.contains("marker1 ") || prompt.hasPrefix("These are summaries") }
+        let summary = try await SummaryService(budget: budget(promptTokens: 200)).summarise(transcript, model: always)
+        let cut = transcript.segments[1]
+        #expect(summary.leftOut == [cut.start..<cut.end])
+        #expect(summary.text.components(separatedBy: "\n\n").count == 3, "the three parts that came, one after the other")
+
+        let hopeless = WordyModel { _, _ in true }
+        await #expect(throws: SummaryService.FailureReason.self) {
+            _ = try await SummaryService(budget: budget(promptTokens: 200)).summarise(transcript, model: hopeless)
+        }
+        #expect(Set(await hopeless.prompts).count == 1, "it gives up on the first part")
+    }
+
     @Test("a failed window propagates and no reduce call happens")
     func windowFailurePropagates() async throws {
         let transcript = longTranscript()

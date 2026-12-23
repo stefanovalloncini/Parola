@@ -45,6 +45,7 @@ struct MeetingSummaryTests {
     /// A meeting read in two parts, whose joining names pairs of notes.
     private func planningInTwoParts(
         task: String = "Luca: call the agency (this afternoon)", asked: @escaping @Sendable (String) -> Void = { _ in },
+        joining: (any LanguageModel)? = nil,
         lookupLimit: Duration = .seconds(60), makeTagger: @escaping @Sendable (String) -> WordTagger?
     ) async throws -> Summary {
         let early = "SUMMARY:\nAbout the office.\n\nDECISIONS:\n- Take the office near the station\n- Keep the logo\n\nACTION ITEMS:\n- \(task)\n"
@@ -58,6 +59,7 @@ struct MeetingSummaryTests {
         ) { instructions in
             asked(instructions ?? "")
             let joins = instructions?.contains("OVERTAKEN:") == true
+            if joins, let joining { return joining }
             return MockLanguageModel(scriptedResponses: joins
                 ? ["SUMMARY:\nWhere the office goes.\n\nOVERTAKEN:\n1 by 3\n2 by 1\n3 by 99"]
                 : [early, late])
@@ -81,6 +83,35 @@ struct MeetingSummaryTests {
         - Take the office in Mazzini Street
         """)
         #expect(summary.actionItems == ["Luca: call the agency (this afternoon)"])
+    }
+
+    private struct FailingModel: LanguageModel {
+        var cancelsFirst = false
+
+        func respond(history: [ChatTurn]) async throws -> String {
+            if cancelsFirst { withUnsafeCurrentTask { $0?.cancel() } }
+            throw URLError(cancelsFirst ? .cancelled : .networkConnectionLost)
+        }
+    }
+
+    @Test("a meeting whose parts can't be joined keeps every note, whatever went wrong, but a cancelled one ends")
+    func failedJoiningKeepsTheParts() async throws {
+        let summary = try await planningInTwoParts(joining: FailingModel()) { _ in nil }
+        #expect(summary.text == """
+        About the office.
+
+        About the move.
+
+        ## Decisions
+
+        - Take the office near the station
+        - Keep the logo
+        - Take the office in Mazzini Street
+        """)
+        #expect(summary.actionItems == ["Luca: call the agency (this afternoon)"])
+
+        let cancelled = Task { try await planningInTwoParts(joining: FailingModel(cancelsFirst: true)) { _ in nil } }
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
     }
 
     @Test("without the system's word data, or with a system that never answers, every note stays as the model wrote it", .timeLimit(.minutes(1)))

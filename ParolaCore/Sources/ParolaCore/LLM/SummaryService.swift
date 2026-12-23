@@ -127,26 +127,28 @@ public actor SummaryService {
         let parts = TranscriptWindows.parts(of: windows, in: transcript)
         var drafts: [SummaryDraft] = []
         var leftOut: [Range<Double>] = []
-        var refusal: (any Error)?
+        var failure: (any Error)?
         for (index, piece) in pieces.enumerated() {
             let part = pieces.count > 1 ? parts[index] : nil
             do {
                 drafts.append(try await SummaryService.asking(asks.part, SummaryService.buildPrompt(for: piece, options: options, part: part)))
-            } catch where SummaryService.isRefusal(error) {
-                refusal = error
-                // Half of a refused part usually holds nothing the model minds.
+            } catch where SummaryService.gaveNoSummary(error) {
+                failure = error
+                // Half of a refused part usually holds nothing the model minds, and half of one it ran on about needs a shorter answer.
                 for half in SummaryService.halves(of: piece) {
                     do {
                         drafts.append(try await SummaryService.asking(asks.part, SummaryService.buildPrompt(for: half, options: options, part: part)))
-                    } catch where SummaryService.isRefusal(error) {
+                    } catch where SummaryService.gaveNoSummary(error) {
                         if let start = half.segments.first?.start, let end = half.segments.map(\.end).max(), end > start {
                             leftOut.append(start..<end)
                         }
                     }
                 }
+                // Each such answer takes minutes, and a model that runs on from the start does so with every part.
+                if drafts.isEmpty, SummaryService.ranOn(error) { throw error }
             }
         }
-        if let refusal, drafts.isEmpty { throw refusal }
+        if let failure, drafts.isEmpty { throw failure }
         if drafts.count == 1 {
             let isWhole = pieces.count == 1 && leftOut.isEmpty
             return (isWhole ? MeetingSummary.readWhole(drafts[0]) : drafts[0], leftOut)
@@ -159,7 +161,9 @@ public actor SummaryService {
             } else {
                 whole = try await reduce(drafts, asks: asks)
             }
-        } catch where SummaryService.isRefusal(error) {
+        } catch {
+            try Task.checkCancellation()
+            ParolaLog.notice(.ai, "the parts of the summary could not be joined, keeping them one after the other", [.count: .int(drafts.count)])
             whole = SummaryDraft(text: drafts.map(\.text).joined(separator: "\n\n"))
         }
         whole.chapters = SummaryService.thinChapters(
@@ -173,14 +177,14 @@ public actor SummaryService {
     }
 
     /// Apple's model can refuse a part and answer the same one a moment later, so a refusal counts once it is given this often.
-    /// The same goes for an answer that ran on until the window was full: the prompt was measured to leave it room.
+    /// The same goes for an answer that ran on until the window was full or the reply was cut off: the prompt was measured to leave it room.
     static let refusalsTaken = 2
 
     private static func asking<Reply>(_ respond: @Sendable (String) async throws -> Reply, _ prompt: String) async throws -> Reply {
         for attempt in 1..<refusalsTaken {
             do {
                 return try await respond(prompt)
-            } catch where isRefusal(error) || ranOn(error) {
+            } catch where gaveNoSummary(error) {
                 try Task.checkCancellation()
                 ParolaLog.notice(.ai, "a part of the summary was refused or ran on, asking again", [.count: .int(attempt)])
             }
@@ -194,8 +198,13 @@ public actor SummaryService {
     }
 
     private static func ranOn(_ error: any Error) -> Bool {
-        if case FailureReason.modelError(let underlying) = error { return LanguageModelFactory.isContextOverflow(underlying) }
-        return LanguageModelFactory.isContextOverflow(error)
+        if case FailureReason.modelError(let underlying) = error { return ranOn(underlying) }
+        return error is ReplyCutOff || LanguageModelFactory.isContextOverflow(error)
+    }
+
+    /// The model was there and answered, but not with a summary: worth asking again, and then worth going on without that part.
+    private static func gaveNoSummary(_ error: any Error) -> Bool {
+        isRefusal(error) || ranOn(error)
     }
 
     private static func halves(of transcript: Transcript) -> [Transcript] {
@@ -241,8 +250,9 @@ public actor SummaryService {
         var outcome = MeetingOutcome(text: "")
         do {
             outcome = try await SummaryService.asking(asks.outcome, prompt)
-        } catch where SummaryService.isRefusal(error) {
-            ParolaLog.notice(.ai, "the notes of the meeting's parts were refused together, keeping them all", [.count: .int(drafts.count)])
+        } catch {
+            try Task.checkCancellation()
+            ParolaLog.notice(.ai, "the notes of the meeting's parts could not be joined, keeping them all", [.count: .int(drafts.count)])
         }
         if !fits { outcome.overtaken = [:] }
         guard !outcome.overtaken.isEmpty else { return MeetingSummary.joined(drafts, outcome: outcome, topics: topics) }
