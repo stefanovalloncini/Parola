@@ -2,13 +2,15 @@ import AppKit
 import Foundation
 import ParolaCore
 
-/// The Ask Library window's conversation: one session per scope and model, asked one question at a time.
+/// The Ask Library window's conversation, one question at a time. Each question has its own scope, and the ones after it follow on.
 @MainActor
 @Observable
 final class AskLibraryModel {
     struct Turn: Identifiable, Equatable {
         let id = UUID()
         let question: String
+        /// What the question's scope was called when it was asked.
+        var scopeName: String?
         var answer: LibraryAnswer?
         var failure: AIFailure?
     }
@@ -21,80 +23,197 @@ final class AskLibraryModel {
         case entries([LibraryEntry.ID])
     }
 
+    /// What goes to the model for a turn; `shown` is what the page calls it.
+    struct Question {
+        let shown: String
+        let text: String
+        var reading = LibraryQuestionReading.matches
+        /// It goes back in the field when it gets no answer.
+        var isTyped = true
+    }
+
+    /// The answer being written, under the turn it belongs to.
+    @MainActor
+    @Observable
+    final class Arriving {
+        let turnID: Turn.ID
+        let live = LiveReply()
+        fileprivate(set) var passages: [LibraryPassage] = []
+        @ObservationIgnored fileprivate let question: Question
+        @ObservationIgnored fileprivate let session: LibraryQuestionSession
+        @ObservationIgnored fileprivate var work: Task<Void, Never>?
+
+        fileprivate init(turnID: Turn.ID, question: Question, session: LibraryQuestionSession) {
+            self.turnID = turnID
+            self.question = question
+            self.session = session
+        }
+
+        fileprivate func end() {
+            work?.cancel()
+            live.end()
+        }
+    }
+
     static let dayRanges = [7, 30, 90]
 
     private(set) var scope: ScopeChoice = .all
     private(set) var turns: [Turn] = []
+    private(set) var arriving: Arriving?
+    private(set) var suggestions: [AskSuggestion] = []
+    private var picked: AskSuggestion?
     var draft = ""
-    private(set) var isRunning = false
+    /// The keyboard is in this window's field, so ⌘⏎ sends instead of ending a take.
+    var composerHasKeyboard = false
+    var isRunning: Bool { arriving != nil }
     @ObservationIgnored weak var app: AppModel?
     @ObservationIgnored private var session: LibraryQuestionSession?
     @ObservationIgnored private var sessionChoice: LanguageModelProviderChoice?
-    @ObservationIgnored private var running: Task<Void, Never>?
+    /// The scope the suggestions were made for; picking one moves `scope` and leaves the list as it is.
+    @ObservationIgnored private var offeredScope: ScopeChoice = .all
+    @ObservationIgnored private var keepingStopped: Task<Void, Never>?
 
     init(app: AppModel? = nil) {
         self.app = app
     }
 
+    /// The next question's scope; the answers so far stay.
     func setScope(_ choice: ScopeChoice) {
         guard choice != scope else { return }
         scope = choice
-        clear()
+        offeredScope = choice
+        refreshSuggestions()
     }
 
     func clear() {
-        running?.cancel()
-        running = nil
-        isRunning = false
+        arriving?.end()
+        arriving = nil
         turns = []
         session = nil
+        offeredScope = scope
+        refreshSuggestions()
     }
 
+    /// Ends the answer at the words it has said; one stopped before its first word hands the question back.
     func stop() {
-        running?.cancel()
+        guard let arriving else { return }
+        let said = arriving.live.said.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.arriving = nil
+        arriving.end()
+        guard !said.isEmpty else {
+            turns.removeAll { $0.id == arriving.turnID }
+            giveBack(arriving.question)
+            return
+        }
+        let answer = LibraryAnswer(question: arriving.question.text, text: said, passages: arriving.passages)
+        update(arriving.turnID) { $0.answer = answer }
+        keepingStopped = Task { await arriving.session.keepStopped(answer) }
     }
 
     func ask() {
-        let question = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !isRunning else { return }
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !isRunning else { return }
         draft = ""
-        start(question) { try await $0.ask(question) }
+        let isSuggested = picked?.question == text && picked?.scope == scope
+        send(Question(shown: text, text: text, reading: isSuggested ? .everyRecording : .matches))
     }
 
+    /// The prompt's answer, after ending one still on its way.
     func run(_ prompt: Prompt) {
-        guard !isRunning else { return }
-        start(prompt.displayName()) { try await $0.run(prompt) }
+        stop()
+        send(Question(shown: prompt.displayName(), text: prompt.instructions, reading: .everyRecording, isTyped: false))
     }
 
-    private func start(_ question: String, _ work: @escaping @Sendable (LibraryQuestionSession) async throws -> LibraryAnswer) {
+    private func send(_ question: Question) {
         guard let app else { return }
-        let turn = Turn(question: question)
-        turns.append(turn)
-        isRunning = true
-        let session = currentSession(app)
-        running = Task { [weak self] in
-            let outcome: Result<LibraryAnswer, any Error>
-            do {
-                outcome = .success(try await work(session))
-            } catch {
-                outcome = .failure(error)
-            }
-            self?.land(outcome, for: turn.id)
-        }
+        start(question, in: currentSession(app), scope: app.libraryQuestionScope(for: scope), scopeName: app.askScopeName(scope))
     }
 
-    private func land(_ outcome: Result<LibraryAnswer, any Error>, for id: Turn.ID) {
-        isRunning = false
-        running = nil
-        guard let index = turns.firstIndex(where: { $0.id == id }) else { return }
+    /// Only the answer still in `arriving` lands: one that was stopped or cleared writes nothing more.
+    @discardableResult
+    func start(
+        _ question: Question, in session: LibraryQuestionSession, scope: LibraryQuestionScope, scopeName: String? = nil
+    ) -> Task<Void, Never>? {
+        guard arriving == nil else { return nil }
+        if let last = turns.last, last.failure != nil, last.question == question.shown { turns.removeLast() }
+        let turn = Turn(question: question.shown, scopeName: scopeName)
+        turns.append(turn)
+        let arriving = Arriving(turnID: turn.id, question: question, session: session)
+        self.arriving = arriving
+        let work = Task { [weak self, keepingStopped] in
+            await keepingStopped?.value
+            do {
+                for try await event in session.stream(question.text, reading: question.reading, in: scope) {
+                    guard !Task.isCancelled else { return }
+                    switch event {
+                    case .began(let passages):
+                        arriving.live.end()
+                        arriving.passages = passages
+                    case .delta(let delta):
+                        arriving.live.append(delta, replyID: turn.id)
+                    case .completed(let answer):
+                        self?.land(arriving, .success(answer))
+                    }
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.land(arriving, .failure(error))
+            }
+        }
+        arriving.work = work
+        return work
+    }
+
+    private func land(_ arriving: Arriving, _ outcome: Result<LibraryAnswer, any Error>) {
+        guard self.arriving === arriving else { return }
+        self.arriving = nil
+        arriving.live.end()
         switch outcome {
         case .success(let answer):
-            turns[index].answer = answer
+            update(arriving.turnID) { $0.answer = answer }
         case .failure(is CancellationError):
-            turns.remove(at: index)
+            turns.removeAll { $0.id == arriving.turnID }
+            giveBack(arriving.question)
         case .failure(let error):
-            turns[index].failure = AIFailure(FailureText.message(for: error), from: error)
+            update(arriving.turnID) { $0.failure = AIFailure(FailureText.message(for: error), from: error) }
+            giveBack(arriving.question)
         }
+    }
+
+    private func update(_ id: Turn.ID, _ change: (inout Turn) -> Void) {
+        guard let index = turns.firstIndex(where: { $0.id == id }) else { return }
+        change(&turns[index])
+    }
+
+    private func giveBack(_ question: Question) {
+        guard question.isTyped, draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        draft = question.shown
+    }
+
+    // MARK: - Suggestions
+
+    /// The field holds words of the user's own, which a suggestion must not replace.
+    var draftIsTyped: Bool {
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draft != picked?.question
+    }
+
+    /// Fills the field and picks the scope the question is about; sending is left to the user.
+    func pick(_ suggestion: AskSuggestion) {
+        guard !draftIsTyped else { return }
+        picked = suggestion
+        draft = suggestion.question
+        scope = suggestion.scope
+    }
+
+    /// Reads the library again. A folder or person that is gone leaves the whole library.
+    func refreshSuggestions() {
+        guard let app else { return }
+        if app.askScopeName(scope) == nil { scope = .all }
+        if app.askScopeName(offeredScope) == nil { offeredScope = .all }
+        let fresh = AskSuggestion.make(
+            entries: app.libraryEntries, people: app.peopleController.people, folders: app.libraryFolders, scope: offeredScope
+        )
+        if fresh != suggestions { suggestions = fresh }
     }
 
     /// A new session whenever the model the questions run on has changed, so a switched-off service is never asked.
@@ -129,6 +248,19 @@ extension AppModel {
         case .lastDays(let days):
             let start = Calendar.current.date(byAdding: .day, value: -days, to: Calendar.current.startOfDay(for: now)) ?? now
             return .dates(DateInterval(start: start, end: now.addingTimeInterval(1)))
+        }
+    }
+
+    /// What the scope is called on screen, or nil when its folder or person is gone.
+    func askScopeName(_ choice: AskLibraryModel.ScopeChoice) -> String? {
+        switch choice {
+        case .all: return String(localized: "Whole Library")
+        case .folder(let id): return libraryFolders.pathComponents(of: id)?.last
+        case .person(let id): return peopleController.people.first { $0.id == id }?.name
+        case .lastDays(let days): return String(localized: "Last \(days) Days")
+        case .entries(let ids):
+            if ids.count == 1, let entry = libraryEntry(id: ids[0]) { return entry.title }
+            return String(localized: "Picked in the List (\(ids.count))")
         }
     }
 
