@@ -7510,31 +7510,60 @@
         }
       }
     },
-    "The Neural Engine uses the least power. The GPU can be quicker on some Macs, and CPU only leaves both free. Takes effect the next time live text or dictation starts.": {
+    "CPU only leaves both free. A change counts the next time live text or dictation starts.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Neural Engine verbraucht am wenigsten Strom. Die GPU kann auf manchen Macs schneller sein, „Nur CPU“ lässt beide frei. Gilt ab dem nächsten Start von Live-Text oder Diktat."
+            "value": "„Nur CPU“ lässt beide frei. Eine Änderung gilt, wenn Live-Text oder Diktat das nächste Mal startet."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El Neural Engine es el que menos energía gasta. La GPU puede ser más rápida en algunos Mac, y Solo CPU deja libres los dos. Se aplica la próxima vez que se inicie el texto en directo o el dictado."
+            "value": "Solo CPU deja libres los dos. El cambio vale la próxima vez que empiece el texto en directo o el dictado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le Neural Engine consomme le moins d'énergie. Le GPU peut être plus rapide sur certains Mac, et CPU seul laisse les deux libres. S'applique au prochain démarrage du texte en direct ou de la dictée."
+            "value": "CPU seul laisse les deux libres. Le changement vaut au prochain démarrage du texte en direct ou de la dictée."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il Neural Engine consuma meno di tutti. La GPU può essere più veloce su alcuni Mac, e Solo CPU lascia liberi entrambi. Vale dalla prossima volta che si avviano il testo in tempo reale o la dettatura."
+            "value": "Solo CPU lascia liberi entrambi. La modifica vale dal prossimo avvio del testo in tempo reale o della dettatura."
+          }
+        }
+      }
+    },
+    "The Neural Engine uses the least power. The GPU can be quicker on some Macs.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Neural Engine verbraucht am wenigsten Strom. Die GPU kann auf manchen Macs schneller sein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Neural Engine es el que menos energía gasta. La GPU puede ser más rápida en algunos Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le Neural Engine consomme le moins d'énergie. Le GPU peut être plus rapide sur certains Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il Neural Engine consuma meno di tutti. La GPU può essere più veloce su alcuni Mac."
           }
         }
       }
