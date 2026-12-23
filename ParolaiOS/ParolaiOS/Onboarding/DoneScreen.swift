@@ -15,13 +15,14 @@ struct DoneScreen: View {
             OnboardingHeader(headline: "onboarding.done.headline", lines: ["onboarding.done.body"], isActive: isActive)
             VStack(spacing: 12) {
                 FirstNoteCard(action: onTryIt)
-                if let state = firstRun.card(for: model.settings.modelName) {
+                if let state = firstRun.card(for: model.settings.modelName, in: model.downloadLane) {
                     let variant = ModelCatalog.variant(id: model.settings.modelName)
                     DownloadCard(
                         name: variant?.displayName ?? model.settings.modelName,
                         bytes: variant?.sizeBytes ?? 0,
                         state: state,
-                        retry: retry
+                        retry: retry,
+                        downloadAnyway: { model.downloadAnyway(model.settings.modelName) }
                     )
                 }
                 RecordAnywhereCard(open: { openPlace = $0 })
@@ -38,6 +39,9 @@ struct DoneScreen: View {
     }
 
     private func retry() {
+        if case .heldUp = firstRun.card(for: model.settings.modelName, in: model.downloadLane) {
+            return model.downloadLane.resume(model.settings.modelName)
+        }
         let appModel = model
         let download = firstRun
         Task { await download.retry(for: appModel) }
@@ -85,6 +89,7 @@ private struct DownloadCard: View {
     let bytes: Int64
     let state: DownloadCardState
     let retry: () -> Void
+    let downloadAnyway: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -104,7 +109,7 @@ private struct DownloadCard: View {
 
     private var symbol: String {
         switch state {
-        case .downloading, .later: "arrow.down"
+        case .downloading, .heldUp, .later: "arrow.down"
         case .ready: "checkmark"
         case .failed: "exclamationmark.triangle"
         }
@@ -131,24 +136,33 @@ private struct DownloadCard: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         case .failed(let message):
-            Text(verbatim: message)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(action: retry) {
-                Text("Try Again")
-                    .font(.subheadline.weight(.semibold))
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .tint(DS.Color.accentInk)
-            .padding(.top, 6)
+            stopped(message, wayOn: "Try Again", action: retry)
+        case .heldUp(.metered):
+            stopped(DownloadText.heldUp(.metered), wayOn: "Download Anyway", action: downloadAnyway)
+        case .heldUp(let state):
+            stopped(DownloadText.heldUp(state), wayOn: "Try Again", action: retry)
         case .later:
             (bytes > 0 ? Text("onboarding.done.download.later.size \(AppFormat.byteSize(bytes))") : Text("onboarding.done.download.later"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    @ViewBuilder
+    private func stopped(_ message: String, wayOn: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Text(verbatim: message)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        Button(action: action) {
+            Text(wayOn)
+                .font(.subheadline.weight(.semibold))
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .tint(DS.Color.accentInk)
+        .padding(.top, 6)
     }
 }
 
