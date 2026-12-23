@@ -21411,35 +21411,6 @@
         }
       }
     },
-    "Applies to new files, recordings and links. Live captions have a setting of their own, and dictation keeps the spoken language.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gilt für neue Dateien, Aufnahmen und Links. Live-Untertitel haben eine eigene Einstellung, und das Diktat bleibt in der gesprochenen Sprache."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se aplica a los archivos, grabaciones y enlaces nuevos. Los subtítulos en directo tienen su propio ajuste y el dictado mantiene el idioma hablado."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "S'applique aux nouveaux fichiers, enregistrements et liens. Les sous-titres en direct ont leur propre réglage, et la dictée garde la langue parlée."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vale per i nuovi file, registrazioni e link. I sottotitoli in tempo reale hanno un'impostazione a parte e la dettatura resta nella lingua parlata."
-          }
-        }
-      }
-    },
     "Dictation follows it too, unless you pick a model for dictation.": {
       "extractionState": "manual",
       "localizations": {
@@ -21494,6 +21465,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Per ogni nuovo file, registrazione e link."
+          }
+        }
+      }
+    },
+    "Applies to new files, recordings and links, not to live captions or dictation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gilt für neue Dateien, Aufnahmen und Links, nicht für Live-Untertitel oder Diktate."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale para los archivos, grabaciones y enlaces nuevos, no para los subtítulos en directo ni el dictado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaut pour les nouveaux fichiers, enregistrements et liens, pas pour les sous-titres en direct ni la dictée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale per i nuovi file, registrazioni e link, non per i sottotitoli in tempo reale o la dettatura."
           }
         }
       }
@@ -50484,31 +50484,31 @@
         }
       }
     },
-    "Off puts the translation under each segment instead of beside it.": {
+    "Off, the translation goes under each paragraph.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn aus, steht die Übersetzung unter jedem Segment statt daneben."
+            "value": "Wenn aus, steht die Übersetzung unter jedem Absatz."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si está desactivado, la traducción va debajo de cada segmento en lugar de al lado."
+            "value": "Si está desactivado, la traducción va debajo de cada párrafo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si l'option est désactivée, la traduction s'affiche sous chaque segment au lieu d'à côté."
+            "value": "Désactivé, la traduction se place sous chaque paragraphe."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se disattivato, la traduzione va sotto ogni segmento invece che accanto."
+            "value": "Se disattivato, la traduzione va sotto ogni paragrafo."
           }
         }
       }
@@ -80538,31 +80538,31 @@
         }
       }
     },
-    "Whisper translates from the detected source language into English. Only multilingual Whisper models can translate.": {
+    "Whisper then writes the transcript in English instead of the spoken language. Only its multilingual models can.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Whisper übersetzt aus der erkannten Ausgangssprache ins Englische. Nur mehrsprachige Whisper-Modelle können übersetzen."
+            "value": "Whisper schreibt das Transkript dann auf Englisch statt in der gesprochenen Sprache. Das können nur seine mehrsprachigen Modelle."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Whisper traduce del idioma de origen detectado al inglés. Solo los modelos Whisper multilingües pueden traducir."
+            "value": "Whisper escribe entonces la transcripción en inglés en lugar del idioma hablado. Solo pueden hacerlo sus modelos multilingües."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Whisper traduit de la langue source détectée vers l'anglais. Seuls les modèles Whisper multilingues peuvent traduire."
+            "value": "Whisper écrit alors la transcription en anglais au lieu de la langue parlée. Seuls ses modèles multilingues le peuvent."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Whisper traduce dalla lingua sorgente rilevata in inglese. Solo i modelli Whisper multilingue sanno tradurre."
+            "value": "Whisper scrive allora la trascrizione in inglese invece che nella lingua parlata. Lo fanno solo i suoi modelli multilingue."
           }
         }
       }
@@ -103753,31 +103753,60 @@
         }
       }
     },
-    "The transcript opens right away and the translation fills in. A watched folder can choose otherwise in its options.": {
+    "A watched folder can choose otherwise in its options.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Transkript öffnet sich sofort, die Übersetzung folgt. Ein überwachter Ordner kann in seinen Optionen etwas anderes festlegen."
+            "value": "Ein überwachter Ordner kann in seinen Optionen etwas anderes festlegen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La transcripción se abre enseguida y la traducción aparece después. Una carpeta vigilada puede elegir otra cosa en sus opciones."
+            "value": "Una carpeta vigilada puede elegir otra cosa en sus opciones."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La transcription s'ouvre tout de suite et la traduction arrive ensuite. Un dossier surveillé peut en décider autrement dans ses options."
+            "value": "Un dossier surveillé peut choisir autrement dans ses options."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La trascrizione si apre subito e la traduzione arriva poco dopo. Una cartella monitorata può scegliere diversamente nelle sue opzioni."
+            "value": "Una cartella monitorata può scegliere diversamente nelle sue opzioni."
+          }
+        }
+      }
+    },
+    "The transcript opens right away and the translation follows.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Transkript öffnet sich sofort, die Übersetzung folgt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcripción se abre enseguida y la traducción llega después."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcription s'ouvre tout de suite et la traduction suit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione si apre subito e la traduzione arriva poco dopo."
           }
         }
       }
