@@ -297,11 +297,14 @@ struct LibraryRowAccessibility: ViewModifier {
     let menuEntries: () -> [LibraryEntry]
     let rename: (LibraryEntry) -> Void
     let delete: (Set<LibraryEntry.ID>) -> Void
+    /// Set on a search result, whose matches are then actions of their own.
+    var openHit: ((LibrarySearchHit) -> Void)?
 
     func body(content: Content) -> some View {
         content
+            .accessibilityAction { model?.openEntryFromLibrary(entry.id, inNewWindow: false) }
             .accessibilityActions {
-                if let model { LibraryRowActionButtons(model: model, entry: entry, rename: rename, delete: delete) }
+                if let model { LibraryRowActionButtons(model: model, entry: entry, rename: rename, delete: delete, openHit: openHit) }
             }
             .accessibilityAction(.showMenu) {
                 guard let model else { return }
@@ -317,15 +320,24 @@ struct LibraryRowActionButtons: View {
     let entry: LibraryEntry
     let rename: (LibraryEntry) -> Void
     let delete: (Set<LibraryEntry.ID>) -> Void
+    var openHit: ((LibrarySearchHit) -> Void)?
 
     var body: some View {
         let entries = [entry]
         let actions = LibraryRowActions(model: model, entries: entries, rename: rename, delete: delete)
-        OrderedActionButtons(items: LibraryRowItem.groups(for: entries, model: model).joined().map { item in
+        OrderedActionButtons(items: hits + LibraryRowItem.groups(for: entries, model: model).joined().map { item in
             MenuActionItem(
                 id: "\(item)", title: Text(verbatim: item.title(for: entries)),
                 isEnabled: { item.isEnabled(for: entries, model: model) }, perform: { actions.perform(item) }
             )
         })
+    }
+
+    private var hits: [MenuActionItem] {
+        guard let openHit else { return [] }
+        return (model.searchHits[entry.id]?.hits.prefix(AppModel.searchHitsShown) ?? []).map { hit in
+            let place = String(localized: "Jump to \(Timecode.format(hit.seconds))")
+            return MenuActionItem(id: "hit\(hit.segmentIndex)", title: Text(verbatim: "\(place), \(hit.snippet)"), perform: { openHit(hit) })
+        }
     }
 }
