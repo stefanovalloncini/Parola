@@ -39,55 +39,55 @@ struct MeetingCSVImportSheet: View {
         }
     }
 
-    @ViewBuilder
     private var contentBody: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.snug) {
+        SettingsForm {
             switch csv.stage {
             case .reviewing:
-                count("To import", reading.records.count, strong: true)
-                    .axLeaf("MeetingCSV.Text.ToImport")
+                SettingsSection {
+                    count("To import", reading.records.count)
+                        .axLeaf("MeetingCSV.Text.ToImport")
+                }
                 if reading.skippedCount > 0 {
-                    count("Skipped", reading.skippedCount, strong: true)
-                        .axLeaf("MeetingCSV.Text.Skipped")
-                    ForEach(MeetingCSV.Skip.allCases, id: \.self) { reason in
-                        if let skipped = reading.skipped[reason] {
-                            count(Self.label(for: reason), skipped, strong: false)
-                                .padding(.leading, DS.Spacing.regular)
+                    SettingsSection {
+                        SettingRowGroup {
+                            count("Skipped", reading.skippedCount)
+                                .axLeaf("MeetingCSV.Text.Skipped")
+                        } children: {
+                            ForEach(MeetingCSV.Skip.allCases.filter { reading.skipped[$0] != nil }, id: \.self) { reason in
+                                count(Self.label(for: reason), reading.skipped[reason] ?? 0)
+                            }
                         }
                     }
                 }
             case .importing(let done, let total):
-                ProgressView(value: Double(done), total: Double(max(total, 1)))
-                    .axLeaf("MeetingCSV.Progress.Import")
+                SettingsSection {
+                    ProgressView(value: Double(done), total: Double(max(total, 1)))
+                        .axLeaf("MeetingCSV.Progress.Import")
+                }
             case .finished(let outcome):
-                if outcome.skipped > 0 {
-                    count("Skipped", outcome.skipped, strong: false)
-                }
-                if outcome.notImported > 0 {
-                    count("Not imported", outcome.notImported, strong: false)
-                }
-                if let failure = outcome.failure {
-                    Text("Couldn't save the imported meetings: \(failure)")
-                        .font(DS.Font.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .axLeaf("MeetingCSV.Text.Failure")
+                if outcome.skipped > 0 || outcome.notImported > 0 || outcome.failure != nil {
+                    SettingsSection {
+                        if outcome.skipped > 0 { count("Skipped", outcome.skipped) }
+                        if outcome.notImported > 0 { count("Not imported", outcome.notImported) }
+                        if let failure = outcome.failure {
+                            Text("Couldn't save the imported meetings: \(failure)")
+                                .fixedSize(horizontal: false, vertical: true)
+                                .axLeaf("MeetingCSV.Text.Failure")
+                        }
+                    }
                 }
             }
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(DS.Spacing.regular)
+        .sheetForm()
     }
 
-    private func count(_ label: LocalizedStringKey, _ value: Int, strong: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-            Text(label)
-                .font(strong ? DS.Font.bodyStrong : DS.Font.secondary)
-                .foregroundStyle(strong ? DS.Color.primaryText : DS.Color.secondaryText)
-            Spacer(minLength: DS.Spacing.small)
+    private func count(_ label: LocalizedStringKey, _ value: Int) -> some View {
+        LabeledContent {
             Text(verbatim: value.formatted())
-                .font(strong ? DS.Font.bodyDigits : DS.Font.secondaryDigits)
-                .foregroundStyle(strong ? DS.Color.primaryText : DS.Color.secondaryText)
+                .font(DS.Font.bodyDigits)
+                .foregroundStyle(DS.Color.primaryText)
+        } label: {
+            Text(label)
         }
     }
 
