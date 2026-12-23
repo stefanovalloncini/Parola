@@ -28,6 +28,8 @@ struct ActivityChart: View {
                     )
                     .foregroundStyle(bucket.id == hovered?.id ? DS.Color.accentInk : DS.Color.accent)
                     .clipShape(Self.barShape)
+                    .accessibilityLabel(Text(verbatim: cardLabel(for: bucket.start)))
+                    .accessibilityValue(Text(verbatim: StatisticsCopy.activity(entries: bucket.entries, audioSeconds: bucket.audioSeconds)))
                 }
             }
             if let hovered {
@@ -48,7 +50,7 @@ struct ActivityChart: View {
         .chartYScale(domain: 0...axis.top)
         .chartXAxis(.hidden)
         .chartPlotStyle { $0.padding(.bottom, Self.axisStripHeight) }
-        .chartOverlay { proxy in xLabels(proxy) }
+        .chartOverlay { proxy in xLabels(proxy).accessibilityHidden(true) }
         .chartYAxis { yAxis }
         .frame(height: Self.height)
         .accessibilityLabel(Text("Activity"))

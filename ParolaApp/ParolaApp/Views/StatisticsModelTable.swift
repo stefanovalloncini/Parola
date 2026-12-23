@@ -18,6 +18,7 @@ struct StatisticsModelTable: View {
             .font(DS.Font.caption)
             .foregroundStyle(DS.Color.secondaryText)
             .frame(height: DS.Library.modelRowHeight)
+            .accessibilityHidden(true)
             ForEach(rows) { row in
                 HairlineRow()
                 ModelTableRow(name: AppModel.modelLabel(row.modelName), row: row, emphasis: false)
@@ -60,14 +61,32 @@ private struct ModelTableRow: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            number(AppFormat.integer(row.runs))
-            number(AppFormat.duration(seconds: row.audioSeconds))
-            number(AppFormat.duration(seconds: row.transcriptionSeconds))
-            number(row.speed.map { TranscriptionSpeed.label($0, locale: AppFormat.locale) } ?? "—")
+                .accessibilityValue(Text(verbatim: spokenFigures))
+            Group {
+                number(runs)
+                number(audio)
+                number(time)
+                number(speed)
+            }
+            .accessibilityHidden(true)
         }
         .font(emphasis ? DS.Font.bodyStrong.monospacedDigit() : DS.Font.bodyDigits)
         .foregroundStyle(DS.Color.primaryText)
         .frame(height: DS.Library.modelRowHeight)
+    }
+
+    private var runs: String { AppFormat.integer(row.runs) }
+    private var audio: String { AppFormat.duration(seconds: row.audioSeconds) }
+    private var time: String { AppFormat.duration(seconds: row.transcriptionSeconds) }
+    private var speed: String { row.speed.map { TranscriptionSpeed.label($0, locale: AppFormat.locale) } ?? "—" }
+
+    /// The row as one element, each figure after its column's title.
+    private var spokenFigures: String {
+        [
+            (String(localized: "Runs"), runs), (String(localized: "Audio"), audio),
+            (String(localized: "Time"), time), (String(localized: "Speed"), speed),
+        ]
+        .map { "\($0) \($1)" }.joined(separator: ", ")
     }
 
     private func number(_ text: String) -> some View {

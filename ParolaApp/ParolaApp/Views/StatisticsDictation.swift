@@ -16,14 +16,12 @@ struct StatisticsDictationBand: View {
             VStack(alignment: .leading, spacing: DS.Spacing.large) {
                 HStack(spacing: TileGrid.spacing) {
                     StatTile(label: "Words dictated", value: AppFormat.integer(summary.words), axID: "Tile.WordsDictated")
-                        .accessibilityElement(children: .combine)
                     StatTile(
                         label: "Speaking pace",
                         value: summary.wordsPerMinute.map { AppFormat.integer($0) } ?? "—",
                         note: String(localized: "words per minute"),
                         axID: "Tile.SpeakingPace"
                     )
-                    .accessibilityElement(children: .combine)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 if let top = summary.apps.first?.words {
