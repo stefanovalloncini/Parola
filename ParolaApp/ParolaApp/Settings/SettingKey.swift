@@ -79,6 +79,8 @@ enum SettingKey: String, CaseIterable, Sendable {
     case dictationCancelKeyModifiers
     case dictationEditKeyCode
     case dictationEditKeyModifiers
+    case dictationQuestionKeyCode
+    case dictationQuestionKeyModifiers
     case dictationIndicatorStyleRaw
     case dictationCleanupPromptID
     case dictationPerAppOverridesJSON
@@ -374,6 +376,8 @@ extension SettingKey {
         case .dictationCancelKeyModifiers: .int(0, .pane(.shortcuts))
         case .dictationEditKeyCode: .int(DictationEditTrigger.noKey, .pane(.shortcuts))
         case .dictationEditKeyModifiers: .int(0, .pane(.shortcuts))
+        case .dictationQuestionKeyCode: .int(DictationEditTrigger.noKey, .pane(.shortcuts))
+        case .dictationQuestionKeyModifiers: .int(0, .pane(.shortcuts))
         case .dictationIndicatorStyleRaw:
             .string(DictationIndicatorStyle.nearField.rawValue, .pane(.dictation)) { $0.settings.dictationIndicatorStyleRaw = try $1.settingChoice(DictationIndicatorStyle.self).rawValue }
         case .dictationCleanupPromptID: .string("", .pane(.dictation)) { $0.settings.dictationCleanupPromptID = try $1.settingString() }

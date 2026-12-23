@@ -45,6 +45,7 @@ struct AskLibraryConversation: View {
     /// Said once, where it changes: a question over the same recordings as the one before needs no note.
     private func scopeNote(at index: Int) -> String? {
         let turn = ask.turns[index]
+        if turn.isAboutSelection { return turn.scopeName }
         return turn.scope == (index == 0 ? .all : ask.turns[index - 1].scope) ? nil : turn.scopeName
     }
 }
@@ -66,13 +67,13 @@ struct AskLibraryTurnView: View {
                         .foregroundStyle(DS.Color.secondaryText)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .accessibilityLabel("Recordings: \(scopeNote)")
+                        .accessibilityLabel(turn.isAboutSelection ? Text(verbatim: scopeNote) : Text("Recordings: \(scopeNote)"))
                 }
                 ChatBubble(message: ChatMessage(id: turn.id, role: .user, text: turn.question), maxUserWidth: questionWidth)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             if let answer = turn.answer {
-                if answer.foundNothing {
+                if answer.foundNothing, !turn.isAboutSelection {
                     Text("No recording in this scope holds the words of your question. Try other words, or a wider scope.")
                         .font(DS.Font.body)
                         .foregroundStyle(DS.Color.secondaryText)

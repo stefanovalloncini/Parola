@@ -272,6 +272,8 @@ extension AppModel {
             dictationController.targetReader = { workflows in
                 await DictationController.readTarget(workflows: workflows, isSecure: { false })
             }
+            // A sandbox never reads what another app on the Mac has selected.
+            dictationController.question.readSelection = { _ in EditSelection.none }
         }
         dictationController.indicatorStyle = settings.dictationIndicatorStyle
         dictationController.inputName = { [weak self] uid in await self?.inputDeviceName(uid) }
@@ -318,6 +320,8 @@ extension AppModel {
               running?.cancelKeyModifiers == settings.dictationCancelModifierFlags,
               running?.editKeyCode == settings.dictationEditKeyCode,
               running?.editKeyModifiers == settings.dictationEditModifierFlags,
+              running?.questionKeyCode == DictationEditTrigger.questionKey(settings.dictationQuestionKeyCode, features: features),
+              running?.questionKeyModifiers == settings.dictationQuestionModifierFlags,
               running?.mode == settings.dictationMode
         else {
             stopDictation()
@@ -377,6 +381,8 @@ extension AppModel {
             cancelKeyModifiers: settings.dictationCancelModifierFlags,
             editKeyCode: settings.dictationEditKeyCode,
             editKeyModifiers: settings.dictationEditModifierFlags,
+            questionKeyCode: DictationEditTrigger.questionKey(settings.dictationQuestionKeyCode, features: features),
+            questionKeyModifiers: settings.dictationQuestionModifierFlags,
             listensForHotkey: activeSideEffects.contains(.dictationHotkey),
             mode: settings.dictationMode,
             mediaSession: mediaSession,
@@ -603,11 +609,18 @@ extension AppModel {
         configuration.initialPrompt = dictationInitialPrompt(language: configuration.language)
         configuration.keepsAudio = dictationHistoryKeepsAudioNow && !secureInputIsOn()
         lastDictationModel = configuration.modelName
-        let edits = dictationController.pressLatch.take()
-        if edits, !scratchpadTakeArmed {
+        let marked = dictationController.pressLatch.take()
+        let press = scratchpadTakeArmed ? .dictation : marked
+        dictationController.notePress(press)
+        switch press {
+        case .edit:
             return editPressConfiguration(configuration)
+        case .question:
+            let words = FindReplacePostProcessor(rules: ruleLists.dictationWordRules)
+            return dictationController.question.takeConfiguration(configuration, words: words)
+        case .dictation:
+            break
         }
-        dictationController.noteEditPress(false)
         if scratchpadTakeArmed, let scratchpad {
             scratchpadTakeArmed = false
             configuration.readsTarget = false
@@ -654,14 +667,14 @@ extension AppModel {
         return true
     }
 
-    func startDictationFromIntent() {
+    func startDictationFromIntent(_ press: DictationPress = .dictation) {
         guard features.isEnabled(.dictation) else { return }
         if !settings.dictationEnabled {
             settings.dictationEnabled = true
         } else if !dictationController.isRunning {
             startDictation()
         }
-        dictationController.pressLatch.mark(edit: false)
+        dictationController.pressLatch.mark(press)
         dictationController.simulatePress()
     }
 

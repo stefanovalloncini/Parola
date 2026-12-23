@@ -41,7 +41,7 @@ struct SettingsTableTests {
         "pauseHotkeyEnabled", "pauseHotkeyKeyCode", "pauseHotkeyModifiers",
         "markerHotkeyEnabled", "markerHotkeyKeyCode", "markerHotkeyModifiers",
         "muteHotkeyEnabled", "muteHotkeyKeyCode", "muteHotkeyModifiers",
-        "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers", "dictationIndicatorStyleRaw",
+        "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers", "dictationQuestionKeyCode", "dictationQuestionKeyModifiers", "dictationIndicatorStyleRaw",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationSpokenPunctuation",
         "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationPressesReturn", "dictationEndWordSends", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen", "dictationContextField", "dictationContextFieldOnline",
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
@@ -113,7 +113,7 @@ struct SettingsTableTests {
         "pauseHotkeyEnabled", "pauseHotkeyKeyCode", "pauseHotkeyModifiers",
         "markerHotkeyEnabled", "markerHotkeyKeyCode", "markerHotkeyModifiers",
         "muteHotkeyEnabled", "muteHotkeyKeyCode", "muteHotkeyModifiers",
-            "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers",
+            "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers", "dictationQuestionKeyCode", "dictationQuestionKeyModifiers",
             "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps",
         ],
         .microphone: [
@@ -405,7 +405,7 @@ struct SettingsTableTests {
     ]
 
     private static let launchLeavesUnstored = [
-        "correctionRules", "learnedWordsRejected", "findReplaceRules", "watchedFolders", "meetingDetectorEnabled", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers",
+        "correctionRules", "learnedWordsRejected", "findReplaceRules", "watchedFolders", "meetingDetectorEnabled", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers", "dictationQuestionKeyCode", "dictationQuestionKeyModifiers",
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps", "readAloudVoices",
         "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps", "batchExportFormatOptions",
         "autoExportFolder", "remoteAIAcknowledged", "playbackRate",
@@ -424,6 +424,8 @@ struct SettingsTableTests {
         "dictationCancelKeyModifiers": .int(0),
         "dictationEditKeyCode": .int(-1),
         "dictationEditKeyModifiers": .int(0),
+        "dictationQuestionKeyCode": .int(-1),
+        "dictationQuestionKeyModifiers": .int(0),
         "shortcutsInSidebar": .bool(true),
         "shortcutsOnLibraryPage": .string("whenSidebarHidden"),
         "hiddenRecordApps": .string(""),

@@ -1313,6 +1313,10 @@ final class AppModel {
             if !isReloadingSettings { restartDictation() }
         case .dictationEditKeyModifiers:
             if !isReloadingSettings { restartDictation() }
+        case .dictationQuestionKeyCode:
+            if !isReloadingSettings { restartDictation() }
+        case .dictationQuestionKeyModifiers:
+            if !isReloadingSettings { restartDictation() }
         case .useStreaming:
             if !isReloadingSettings { applyDictationModelChange() }
         case .scratchpadKeepOnTop:
@@ -2666,6 +2670,7 @@ final class AppModel {
         calendarMeetings.eventLinker.connect(to: self)
         labels.connect(to: self)
         linkQueue.connect(to: self)
+        dictationController.question.connect(to: self)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.

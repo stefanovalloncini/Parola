@@ -34,6 +34,8 @@ final class UserSettings {
         case dictationCancelKeyModifiers
         case dictationEditKeyCode
         case dictationEditKeyModifiers
+        case dictationQuestionKeyCode
+        case dictationQuestionKeyModifiers
         case useStreaming
         case scratchpadKeepOnTop
         case playbackRate
@@ -74,6 +76,8 @@ final class UserSettings {
         self.dictationCancelKeyModifiers = defaults.int(.dictationCancelKeyModifiers)
         self.dictationEditKeyCode = defaults.int(.dictationEditKeyCode)
         self.dictationEditKeyModifiers = defaults.int(.dictationEditKeyModifiers)
+        self.dictationQuestionKeyCode = defaults.int(.dictationQuestionKeyCode)
+        self.dictationQuestionKeyModifiers = defaults.int(.dictationQuestionKeyModifiers)
         self.dictationIndicatorStyleRaw = defaults.string(.dictationIndicatorStyleRaw)
         self.dictationCleanupPromptID = defaults.string(.dictationCleanupPromptID)
         self.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)
@@ -744,8 +748,26 @@ final class UserSettings {
             report(.dictationEditKeyModifiers)
         }
     }
+    /// The Ask by Voice key, `DictationEditTrigger.noKey` until one is recorded.
+    var dictationQuestionKeyCode: Int = SettingKey.dictationQuestionKeyCode.defaultInt {
+        didSet {
+            guard oldValue != dictationQuestionKeyCode else { return }
+            defaults.set(dictationQuestionKeyCode, for: .dictationQuestionKeyCode)
+            report(.dictationQuestionKeyCode)
+        }
+    }
+    var dictationQuestionKeyModifiers: Int = SettingKey.dictationQuestionKeyModifiers.defaultInt {
+        didSet {
+            guard oldValue != dictationQuestionKeyModifiers else { return }
+            defaults.set(dictationQuestionKeyModifiers, for: .dictationQuestionKeyModifiers)
+            report(.dictationQuestionKeyModifiers)
+        }
+    }
     var dictationEditModifierFlags: NSEvent.ModifierFlags {
         NSEvent.ModifierFlags(rawValue: UInt(dictationEditKeyModifiers)).intersection([.command, .option, .control, .shift])
+    }
+    var dictationQuestionModifierFlags: NSEvent.ModifierFlags {
+        NSEvent.ModifierFlags(rawValue: UInt(dictationQuestionKeyModifiers)).intersection([.command, .option, .control, .shift])
     }
     var dictationCancelModifierFlags: NSEvent.ModifierFlags {
         NSEvent.ModifierFlags(rawValue: UInt(dictationCancelKeyModifiers)).intersection([.command, .option, .control, .shift])

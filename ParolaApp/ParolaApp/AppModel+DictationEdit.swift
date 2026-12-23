@@ -206,7 +206,6 @@ extension AppModel {
             )
             return DictationTakeBinding(postProcessor: processor, inserter: inserter)
         }
-        dictationController.noteEditPress(true)
         return configuration
     }
 

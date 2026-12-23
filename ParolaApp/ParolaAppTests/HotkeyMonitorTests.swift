@@ -618,12 +618,12 @@ struct HotkeyMonitorTests {
     func pressMarkGoesStale() {
         let clock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
         let latch = DictationPressLatch(now: { clock.withLock { $0 } })
-        latch.mark(edit: true)
+        latch.mark(.edit)
         clock.withLock { $0 += .seconds(1) }
-        #expect(latch.take())
-        latch.mark(edit: true)
+        #expect(latch.take() == .edit)
+        latch.mark(.question)
         clock.withLock { $0 += .seconds(5) }
-        #expect(!latch.take(), "a toggle's stop press must not make the next menu or intent start an edit")
+        #expect(latch.take() == .dictation, "a toggle's stop press must not make the next menu or intent start an edit or a question")
     }
 
     @Test("the dictation key's Shift combination can't take another shortcut's keys")
@@ -634,26 +634,29 @@ struct HotkeyMonitorTests {
         #expect(HotkeyRules.shiftedClash(keyCode: kVK_ANSI_D, modifiers: [.control, .option, .shift], others: []) == nil)
     }
 
-    @Test("each press marks whether it edits, and the press's configuration takes the mark once")
-    func editMarkingMonitor() async {
+    @Test("each press marks what it starts, and the press's configuration takes the mark once")
+    func pressMarkingMonitor() async {
         let latch = DictationPressLatch()
-        let plain = FakeMonitor(), shifted = FakeMonitor()
+        let plain = FakeMonitor(), shifted = FakeMonitor(), asking = FakeMonitor()
         let combined = CombinedHotkeyMonitor([
-            EditMarkingHotkeyMonitor(plain, latch: latch) { false },
-            EditMarkingHotkeyMonitor(shifted, latch: latch) { true },
+            PressMarkingHotkeyMonitor(plain, latch: latch) { .dictation },
+            PressMarkingHotkeyMonitor(shifted, latch: latch) { .edit },
+            PressMarkingHotkeyMonitor(asking, latch: latch) { .question },
         ])
         let log = EventLog()
         await combined.start { log.append($0) }
 
         shifted.send(.press)
-        #expect(latch.take())
-        #expect(!latch.take())
+        #expect(latch.take() == .edit)
+        #expect(latch.take() == .dictation)
         shifted.send(.release)
-        #expect(!latch.take(), "a release marks nothing")
-        shifted.send(.press)
+        #expect(latch.take() == .dictation, "a release marks nothing")
+        asking.send(.press)
+        #expect(latch.take() == .question)
+        asking.send(.press)
         plain.send(.press)
-        #expect(!latch.take(), "the latest press wins")
-        #expect(log.all == [.press, .release, .press, .press])
+        #expect(latch.take() == .dictation, "the latest press wins")
+        #expect(log.all == [.press, .release, .press, .press, .press])
     }
 }
 

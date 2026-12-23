@@ -35,6 +35,8 @@ struct SelectionCopier: Sendable {
     var isFrontmost: @MainActor @Sendable (Int32?) -> Bool = { processID in
         processID.map { NSWorkspace.shared.frontmostApplication?.processIdentifier == $0 } ?? true
     }
+    /// Whether what ⌘C copied counts as a selection.
+    var isSelection: @MainActor @Sendable (NSPasteboard) -> Bool = { _ in true }
 
     /// The copied text; nil when the copy couldn't be made or read, as when a key is still held, another app is in front, or nothing came within `wait`.
     func copySelection(from processID: Int32? = nil) async -> String? {
@@ -61,7 +63,7 @@ struct SelectionCopier: Sendable {
             return await MainActor.run {
                 let pasteboard = NSPasteboard(name: name)
                 // A password manager answers ⌘C with the password of the item picked in its list.
-                let text = PasteboardSnapshot.isConcealed(pasteboard) ? nil : pasteboard.string(forType: .string)
+                let text = PasteboardSnapshot.isConcealed(pasteboard) || !isSelection(pasteboard) ? nil : pasteboard.string(forType: .string)
                 prior.restore(to: pasteboard)
                 return text.flatMap { $0.isEmpty ? nil : $0 }
             }
@@ -86,6 +88,14 @@ struct SelectionCopier: Sendable {
             guard ContinuousClock.now < deadline, !(stopsOnCancel && Task.isCancelled) else { return false }
             try? await Task.sleep(for: .milliseconds(20))
         }
+    }
+
+    /// With nothing selected, the Finder copies a file and many code editors the whole line with its line break.
+    @MainActor
+    static func looksSelected(_ pasteboard: NSPasteboard) -> Bool {
+        if pasteboard.availableType(from: [.fileURL]) != nil { return false }
+        guard let text = pasteboard.string(forType: .string), text.last?.isNewline == true else { return true }
+        return text.dropLast().contains(where: \.isNewline)
     }
 
     @MainActor
@@ -116,6 +126,14 @@ struct EditSelectionReader: Sendable {
         self.targetProcessID = targetProcessID
         self.accessibility = accessibility
         self.copier = copier
+    }
+
+    /// A question does without a selection, so ⌘C counts only when it looks like one. Parola is never sent ⌘C, which there can copy a whole transcript.
+    static func forQuestion(in processID: Int32) -> EditSelectionReader {
+        var reader = EditSelectionReader(targetProcessID: processID)
+        reader.copier.isSelection = { SelectionCopier.looksSelected($0) }
+        if processID == ProcessInfo.processInfo.processIdentifier { reader.copier.isFrontmost = { _ in false } }
+        return reader
     }
 
     func read() async -> EditSelection {

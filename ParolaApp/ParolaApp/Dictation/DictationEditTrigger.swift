@@ -1,7 +1,15 @@
 import AppKit
 import Foundation
 import os
+import ParolaCore
 import ParolaDictation
+
+/// What a press of a dictation trigger starts.
+enum DictationPress: Sendable {
+    case dictation
+    case edit
+    case question
+}
 
 /// Shift added to the dictation trigger starts an edit by voice instead of a dictation.
 enum DictationEditTrigger {
@@ -20,51 +28,56 @@ enum DictationEditTrigger {
         return modifiers.intersection([.command, .control, .option, .shift]).union(.shift)
     }
 
-    /// The Edit by Voice key has no shortcut until one is recorded.
+    /// The Edit by Voice and Ask by Voice keys have no shortcut until one is recorded.
     static let noKey = -1
+
+    /// The Ask by Voice key as dictation listens for it: none while AI is switched off by policy, as nothing could answer.
+    static func questionKey(_ keyCode: Int, features: FeatureSet) -> Int {
+        features.isEnabled(.ai) ? keyCode : noKey
+    }
 
     static func shiftIsDown() -> Bool {
         CGEventSource.flagsState(.combinedSessionState).contains(.maskShift)
     }
 }
 
-/// Whether the latest press of a dictation trigger asked for an edit; the press's configuration takes it once.
+/// What the latest press of a dictation trigger asked for, unless a dictation; the press's configuration takes it once.
 /// A mark left by a press that started nothing, as a toggle's stop press, goes stale after `freshFor`.
 final class DictationPressLatch: Sendable {
     static let freshFor: Duration = .milliseconds(1500)
 
-    private let edit = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
+    private let marked = OSAllocatedUnfairLock<(press: DictationPress, at: ContinuousClock.Instant)?>(initialState: nil)
     private let now: @Sendable () -> ContinuousClock.Instant
 
     init(now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }) {
         self.now = now
     }
 
-    func mark(edit isEdit: Bool) {
+    func mark(_ press: DictationPress) {
         let at = now()
-        edit.withLock { $0 = isEdit ? at : nil }
+        marked.withLock { $0 = (press, at) }
     }
 
-    func take() -> Bool {
+    func take() -> DictationPress {
         let at = now()
-        return edit.withLock { markedAt in
-            defer { markedAt = nil }
-            guard let markedAt else { return false }
-            return markedAt.duration(to: at) <= Self.freshFor
+        return marked.withLock { mark in
+            defer { mark = nil }
+            guard let mark, mark.at.duration(to: at) <= Self.freshFor else { return .dictation }
+            return mark.press
         }
     }
 }
 
-/// Notes on the latch whether each press of `base` is an edit, before the press goes on.
-final class EditMarkingHotkeyMonitor: HotkeyMonitor {
+/// Notes on the latch what each press of `base` starts, before the press goes on.
+final class PressMarkingHotkeyMonitor: HotkeyMonitor {
     let base: any HotkeyMonitor
     private let latch: DictationPressLatch
-    private let isEdit: @Sendable () -> Bool
+    private let press: @Sendable () -> DictationPress
 
-    init(_ base: any HotkeyMonitor, latch: DictationPressLatch, isEdit: @escaping @Sendable () -> Bool) {
+    init(_ base: any HotkeyMonitor, latch: DictationPressLatch, press: @escaping @Sendable () -> DictationPress) {
         self.base = base
         self.latch = latch
-        self.isEdit = isEdit
+        self.press = press
     }
 
     func start(handler: @escaping @Sendable (HotkeyEvent) -> Void) async {
@@ -72,9 +85,9 @@ final class EditMarkingHotkeyMonitor: HotkeyMonitor {
     }
 
     func startTimed(_ handler: @escaping @Sendable (HotkeyEvent, Date) -> Void) async {
-        let latch = latch, isEdit = isEdit
+        let latch = latch, press = press
         await base.startTimed { event, at in
-            if case .press = event { latch.mark(edit: isEdit()) }
+            if case .press = event { latch.mark(press()) }
             handler(event, at)
         }
     }

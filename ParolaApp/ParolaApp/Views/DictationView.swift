@@ -21,7 +21,9 @@ struct DictationView: View {
             phase: phase,
             words: phase == .editing ? controller.editInstruction ?? "" : controller.recentDictation,
             note: controller.hudNote,
-            modeName: controller.styleName ?? model.dictationStyleName(id: model.dictationStyleID(for: nil)),
+            modeName: controller.takeAsks ? nil : controller.styleName ?? model.dictationStyleName(id: model.dictationStyleID(for: nil)),
+            asks: controller.takeAsks,
+            answer: DictationAnswerCard(question: controller.question),
             meter: controller.levelMeter,
             clock: .running(since: startedAt),
             opacity: model.settings.dictationHudOpacity,
@@ -39,6 +41,7 @@ struct DictationView: View {
         )
         .padding(DS.Spacing.tight)
         .floatingFace(anchor: growthEdge)
+        .onHover { controller.question.pointer(isOver: $0) }
         .onChange(of: state) { _, newValue in
             if case .listening = newValue { startedAt = Date() }
         }
@@ -61,7 +64,7 @@ struct DictationView: View {
             case .nothingHeard?: return .nothingHeard
             case .refused(let message)?: return .failed(message)
             case .copied(let message)?: return .copied(message)
-            case nil: return .ready
+            case nil: return controller.question.card == nil ? .ready : .answer
             }
         case .listening: return .listening
         case .transcribing: return .transcribing
