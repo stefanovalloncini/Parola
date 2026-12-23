@@ -217,6 +217,11 @@ public actor LibraryQuestionSession {
         answers.append(answer)
     }
 
+    /// Keeps an answer that another model wrote, so the questions after it can follow on from it.
+    public func keep(_ answer: LibraryAnswer) {
+        answers.append(answer)
+    }
+
     private func move(to scope: LibraryQuestionScope) {
         self.scope = scope
     }

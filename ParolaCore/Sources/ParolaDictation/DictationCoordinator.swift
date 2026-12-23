@@ -67,6 +67,12 @@ public actor DictationCoordinator {
         var endedBecause: String?
         var pressToInsert: OSSignpostIntervalState?
         var holdsText = false
+        var handsOver = false
+    }
+
+    private enum TakeBinding: Sendable {
+        case insertion(DictationTakeBinding)
+        case handover(DictationHandover)
     }
 
     /// The reason the take being finished now ended by itself.
@@ -213,6 +219,13 @@ public actor DictationCoordinator {
         }
         await dropTakes(Array(jobs.keys))
         resting = .idle
+        await publishState()
+    }
+
+    /// Drops every take that hands its words over, the one being recorded too: a quit leaves nobody to read what becomes of them.
+    public func dropHandedOverTakes() async {
+        if isListening, captureConfiguration?.handover != nil { await cancelListening() }
+        await dropTakes(jobs.filter { $0.value.handsOver }.map(\.key))
         await publishState()
     }
 
@@ -630,7 +643,10 @@ public actor DictationCoordinator {
         lastSettled = settled
         let holdsText = holdsNextTake
         holdsNextTake = false
-        jobs[id] = Job(settle: settle, endedBecause: endedBecause, pressToInsert: pressToInsert, holdsText: holdsText)
+        jobs[id] = Job(
+            settle: settle, endedBecause: endedBecause, pressToInsert: pressToInsert, holdsText: holdsText,
+            handsOver: configuration?.handover != nil
+        )
         pressToInsert = nil
         endedBecause = nil
         // A held take didn't end at the user's hand, so whatever has focus now isn't where it was going.
@@ -672,22 +688,23 @@ public actor DictationCoordinator {
         await finishEnding(token)
     }
 
-    private func bindTake(_ configuration: DictationPipelineConfiguration?, readsTarget: Bool) async -> DictationTakeBinding {
-        guard let configuration else { return DictationTakeBinding(postProcessor: postProcessor, inserter: inserter) }
-        guard let bind = configuration.bind else {
-            return DictationTakeBinding(postProcessor: configuration.postProcessor, inserter: inserter)
+    private func bindTake(_ configuration: DictationPipelineConfiguration?, readsTarget: Bool) async -> TakeBinding {
+        guard let configuration else { return .insertion(DictationTakeBinding(postProcessor: postProcessor, inserter: inserter)) }
+        guard configuration.bind != nil || configuration.handover != nil else {
+            return .insertion(DictationTakeBinding(postProcessor: configuration.postProcessor, inserter: inserter))
         }
         let target = readsTarget && configuration.readsTarget ? await targetProvider?(configuration) : nil
-        var binding = bind(target)
+        if let handover = configuration.handover { return .handover(handover(target)) }
+        var binding = configuration.bind?(target) ?? DictationTakeBinding(postProcessor: configuration.postProcessor, inserter: inserter)
         binding.target = target
-        return binding
+        return .insertion(binding)
     }
 
     private func complete(
         _ id: UInt64,
         take: DictationTake,
         finalizing: Task<String, any Error>,
-        binding: Task<DictationTakeBinding, Never>,
+        binding: Task<TakeBinding, Never>,
         after previous: AsyncStream<Void>?,
         startedAt: ContinuousClock.Instant,
         endedAt: Date,
@@ -700,7 +717,14 @@ public actor DictationCoordinator {
         Self.signposter.endInterval("finalize", finalize)
         if let previous { for await _ in previous {} }
         guard let holdsText = jobs[id]?.holdsText else { return }
-        let bound = await binding.value
+        let bound: DictationTakeBinding
+        switch await binding.value {
+        case .insertion(let insertion):
+            bound = insertion
+        case .handover(let handover):
+            await handOver(id, take: take, heard: raw, to: handover, holdsText: holdsText, startedAt: startedAt)
+            return
+        }
         var rawText = ""
         var finalText = ""
         var outcome = DictationOutcome.empty
@@ -761,15 +785,52 @@ public actor DictationCoordinator {
         }
         if dropped {
             await take.discard()
-        } else if let report = bound.finished ?? onTakeFinished, let details {
-            await report(DictationTakeReport(
+        } else if let onTakeFinished, let details {
+            let report = DictationTakeReport(
                 endedAt: endedAt, duration: captured / .seconds(1),
                 target: bound.target, rawText: rawText, finalText: bound.inserter.textAsInserted(finalText), outcome: outcome,
                 details: details,
                 cleanupFailure: cleanupFailure,
                 edit: edit
-            ))
+            )
+            await onTakeFinished(report)
         }
+        await publishState()
+        resumeDrainWaitersIfIdle()
+    }
+
+    /// The end of a take that is no dictation.
+    private func handOver(
+        _ id: UInt64, take: DictationTake, heard raw: Result<String, any Error>, to handover: DictationHandover, holdsText: Bool,
+        startedAt: ContinuousClock.Instant
+    ) async {
+        var words = ""
+        var missed: DictationOutcome?
+        do {
+            words = try raw.get().trimmingCharacters(in: .whitespacesAndNewlines)
+            if words.isEmpty {
+                missed = .empty
+            } else if holdsText {
+                missed = .notInserted(reason: FixedFailureText.dictationHeldForLock)
+            } else if jobs[id] != nil {
+                await handover.words(words)
+            }
+        } catch is CancellationError {
+        } catch {
+            missed = .notInserted(reason: error.localizedDescription)
+            if jobs[id] != nil { noteFailure(error, startedAt: startedAt) }
+        }
+        guard let job = jobs.removeValue(forKey: id) else { return }
+        if let interval = job.pressToInsert { Self.signposter.endInterval("press-to-insert", interval) }
+        processing -= 1
+        job.settle.finish()
+        await take.discard()
+        if missed == .notInserted(reason: FixedFailureText.dictationHeldForLock) {
+            resting = .failed(FixedFailureText.dictationHeldForLock)
+        } else if missed == .empty, job.endedBecause == FixedFailureText.microphoneStoppedSending {
+            resting = .failed(FixedFailureText.microphoneStoppedSending)
+        }
+        if let missed { await handover.missed(missed, words) }
         await publishState()
         resumeDrainWaitersIfIdle()
     }

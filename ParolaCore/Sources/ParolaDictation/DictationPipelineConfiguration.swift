@@ -23,17 +23,24 @@ public struct DictationTakeBinding: Sendable {
     public var postProcessor: any TextPostProcessor
     public var inserter: any TextInserter
     public var target: DictationTarget?
-    /// Gets the take's report in place of the coordinator's own handler, for a take that is no dictation.
-    public var finished: (@Sendable (DictationTakeReport) async -> Void)?
 
-    public init(
-        postProcessor: any TextPostProcessor, inserter: any TextInserter, target: DictationTarget? = nil,
-        finished: (@Sendable (DictationTakeReport) async -> Void)? = nil
-    ) {
+    public init(postProcessor: any TextPostProcessor, inserter: any TextInserter, target: DictationTarget? = nil) {
         self.postProcessor = postProcessor
         self.inserter = inserter
         self.target = target
-        self.finished = finished
+    }
+}
+
+/// Where the words of a take that is no dictation go. The coordinator holds no inserter for such a take and reports none of it,
+/// so its words reach no app, no clipboard and no History by way of dictation.
+public struct DictationHandover: Sendable {
+    public var words: @Sendable (String) async -> Void
+    /// Called instead when no words came, or when the Mac was locking: why, and what was heard.
+    public var missed: @Sendable (DictationOutcome, String) async -> Void
+
+    public init(words: @escaping @Sendable (String) async -> Void, missed: @escaping @Sendable (DictationOutcome, String) async -> Void) {
+        self.words = words
+        self.missed = missed
     }
 }
 
@@ -51,6 +58,9 @@ public struct DictationPipelineConfiguration: Sendable {
     /// Off for a take whose text stays in the app: no app or page is read for it, so `bind` gets nil and the take's report names no app.
     public var readsTarget: Bool
     public var bind: (@Sendable (DictationTarget?) -> DictationTakeBinding)?
+    /// Set for a take that is no dictation, and made where its capture ends: it takes the place of the processor, `bind` and the inserter.
+    /// A quit drops such a take instead of waiting for it.
+    public var handover: (@Sendable (DictationTarget?) -> DictationHandover)?
 
     public init(
         modelName: String? = nil,
@@ -63,7 +73,8 @@ public struct DictationPipelineConfiguration: Sendable {
         pasteDelayMs: Int = 0,
         keepsAudio: Bool = false,
         readsTarget: Bool = true,
-        bind: (@Sendable (DictationTarget?) -> DictationTakeBinding)? = nil
+        bind: (@Sendable (DictationTarget?) -> DictationTakeBinding)? = nil,
+        handover: (@Sendable (DictationTarget?) -> DictationHandover)? = nil
     ) {
         self.modelName = modelName
         self.language = language
@@ -76,5 +87,6 @@ public struct DictationPipelineConfiguration: Sendable {
         self.keepsAudio = keepsAudio
         self.readsTarget = readsTarget
         self.bind = bind
+        self.handover = handover
     }
 }
