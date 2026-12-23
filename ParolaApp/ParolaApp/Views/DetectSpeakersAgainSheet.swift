@@ -20,25 +20,36 @@ struct DetectSpeakersAgainSheet: View {
     }
 
     private var contentBody: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            Picker("Number of speakers", selection: $count) {
-                Text("Auto").tag(0)
-                ForEach(2...8, id: \.self) { number in
-                    Text(verbatim: "\(number)").tag(number)
+        SettingsForm {
+            Section {
+                SettingRow("Number of speakers") {
+                    Picker("Number of speakers", selection: $count) {
+                        Text("Auto").tag(0)
+                        ForEach(2...8, id: \.self) { number in
+                            Text(verbatim: "\(number)").tag(number)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .tint(nil)
+                    .fixedSize()
+                    .disabled(model.isDetectingSpeakers)
+                    .axLeaf("Menu.Count")
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                    if model.detectSpeakersClearsNames {
+                        Text("Names you assigned to speakers are cleared. You can undo this.")
+                            .font(DS.Font.secondary)
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .axLeaf("Text.ClearsNames")
+                    }
+                    status
                 }
             }
-            .disabled(model.isDetectingSpeakers)
-            .axLeaf("Menu.Count")
-            if model.detectSpeakersClearsNames {
-                Text("Names you assigned to speakers are cleared. You can undo this.")
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .axLeaf("Text.ClearsNames")
-            }
-            status
         }
-        .padding(DS.Spacing.regular)
+        .sheetForm()
     }
 
     @ViewBuilder
