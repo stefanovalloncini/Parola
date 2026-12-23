@@ -96,10 +96,15 @@ struct PersonalDataHider {
 
     /// `whole` is what `content` is a part of, whose names and numbers are hidden in the part too.
     func outgoing(_ content: PersonalDataContent, within whole: PersonalDataContent? = nil) async -> Outgoing {
-        guard let finder else { return Outgoing(content: content) }
-        let search = await finder.search(content, after: await found(in: whole, rules: rules(managed: isManaged)))
+        guard isOn else { return Outgoing(content: content) }
+        let search = await search(content, within: whole)
         let hidden = await Task.detached(priority: .userInitiated) { search.mask().hiding(content) }.value
         return Outgoing(content: hidden, count: search.count())
+    }
+
+    /// The search behind ``outgoing(_:within:)`` whatever the switch says now, for something asked for while it was on.
+    func search(_ content: PersonalDataContent, within whole: PersonalDataContent?) async -> PersonalDataSearch {
+        await readyFinder.search(content, after: await found(in: whole, rules: rules(managed: isManaged)))
     }
 
     func outgoing(_ transcript: Transcript, title: String? = nil) async -> Outgoing {

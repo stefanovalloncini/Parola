@@ -66,13 +66,13 @@ struct TaskRemindersTests {
         ActionItem(task: "Call the client"),
     ]
 
-    private func makeEntry(_ label: String) async throws -> (model: AppModel, entry: LibraryEntry) {
+    private func makeEntry(_ label: String, saying text: String = "Hello.") async throws -> (model: AppModel, entry: LibraryEntry) {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("task-reminders-\(label)"))
         await model.peopleController.addPerson(named: "Ana Ruiz")
         let me = try #require(model.peopleController.person(named: "Ana Ruiz"))
         await model.peopleController.setMePerson(me.id)
         let transcript = Transcript(
-            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "Hello.")], language: "en", modelName: "stub", durationSeconds: 60
+            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: text)], language: "en", modelName: "stub", durationSeconds: 60
         )
         let entry = try await model.library.add(transcript: transcript, audioSource: nil, title: "Budget review", source: .microphone)
         await model.refreshLibraryAndWait()
@@ -101,6 +101,19 @@ struct TaskRemindersTests {
 
         await reminders.open(items, of: entry.id, from: .inspector)?.value
         #expect(reminders.ask?.tasks.map(\.isAdded) == [true, false])
+    }
+
+    @Test("a name and a number only the transcript explains are hidden in a reminder too")
+    func hidesWhatTheTranscriptSays() async throws {
+        let (model, entry) = try await makeEntry("hidden-whole", saying: "My name is Dario Pautasso. My phone number is 4 5 5, 0 1 9 2, 8.")
+        model.settings.hidesPersonalData = true
+        let store = FakeReminders(access: .granted)
+        let reminders = model.delivery.reminders
+        reminders.store = store
+        await reminders.open([ActionItem(task: "Give Pautasso 45501928")], of: entry.id, from: .inspector)?.value
+        reminders.tick(0, true)
+        await reminders.add()?.value
+        #expect(store.titles == ["Give [NAME 1] [PHONE]"])
     }
 
     @Test("only the ticked tasks are written, once, and access is asked at the first Add")
