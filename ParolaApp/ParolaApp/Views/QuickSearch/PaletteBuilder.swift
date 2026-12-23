@@ -84,7 +84,7 @@ enum PaletteBuilder {
         let recordings = input.recentEntries.prefix(rowCap).map { info in
             PaletteRow(
                 id: "rec:\(info.id)", kind: .recording, group: .recentRecordings, title: info.title, trailing: info.meta,
-                symbol: "waveform", action: .open(.recording(info.id))
+                symbol: info.symbol, action: .open(.recording(info.id))
             )
         }
         if !recordings.isEmpty { sections.append(PaletteSection(group: .recentRecordings, rows: recordings)) }
@@ -261,7 +261,7 @@ enum PaletteBuilder {
         let ranges = entry.titleHighlights.map { $0.start..<($0.start + $0.length) }
         return PaletteRow(
             id: "\(idPrefix):\(entry.entryID)", kind: .recording, group: group, title: info.title,
-            highlights: clamped(ranges, to: info.title.count), trailing: info.meta, symbol: "waveform",
+            highlights: clamped(ranges, to: info.title.count), trailing: info.meta, symbol: info.symbol,
             action: .open(.recording(entry.entryID))
         )
     }

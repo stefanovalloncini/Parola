@@ -123,6 +123,7 @@ struct PaletteEntryInfo: Equatable {
     let id: String
     let title: String
     let meta: String
+    var symbol = EntrySourceKind.audio.symbol
 }
 
 /// `LibrarySearchResults`, cut down to what the palette reads, so a test can hand it a stub.
