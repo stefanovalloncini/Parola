@@ -44,9 +44,8 @@ struct AskLibraryConversation: View {
 
     /// Said once, where it changes: a question over the same recordings as the one before needs no note.
     private func scopeNote(at index: Int) -> String? {
-        let name = ask.turns[index].scopeName
-        let before = index == 0 ? String(localized: "Whole Library") : ask.turns[index - 1].scopeName
-        return name == before ? nil : name
+        let turn = ask.turns[index]
+        return turn.scope == (index == 0 ? .all : ask.turns[index - 1].scope) ? nil : turn.scopeName
     }
 }
 
@@ -126,6 +125,12 @@ struct AskLibraryAnswerView: View {
                         .font(DS.Font.secondary)
                         .foregroundStyle(DS.Color.secondaryText)
                 }
+                if let count = answer.readPartsOf {
+                    (count == 1 ? Text("Read parts of this recording") : Text("Read parts of \(count) recordings"))
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .axLeaf("Label.ReadParts")
+                }
                 VStack(alignment: .leading, spacing: DS.Spacing.hair) {
                     ForEach(AskSource.all(in: answer)) { AskSourceRow(source: $0) }
                     CopyAnswerButton(answer: answer)
@@ -162,6 +167,7 @@ private struct AskSourceRow: View {
     let source: AskSource
 
     var body: some View {
+        let title = model.citedTitle(source.first)
         let day = AppFormat.day(source.first.createdAt)
         let time = Timecode.format(source.first.start)
         Button { model.openCitation(source.first) } label: {
@@ -169,7 +175,7 @@ private struct AskSourceRow: View {
                 Text(verbatim: source.numbers.map(String.init).joined(separator: ", "))
                     .foregroundStyle(DS.Color.secondaryText)
                     .fixedSize()
-                Text(verbatim: source.first.title)
+                Text(verbatim: title)
                     .foregroundStyle(DS.Color.primaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -187,20 +193,21 @@ private struct AskSourceRow: View {
         }
         .buttonStyle(QuietButtonStyle(reach: .zero))
         .help("Open the recording at this line")
-        .accessibilityLabel(Text(verbatim: "\(source.first.title), \(day), \(time)"))
+        .accessibilityLabel(Text(verbatim: "\(title), \(day), \(time)"))
         .axLeaf("Button.Source.\(source.first.number)")
     }
 }
 
 private struct CopyAnswerButton: View {
     let answer: LibraryAnswer
+    @Environment(AppModel.self) private var model
     @State private var copied = false
     @State private var reset: Task<Void, Never>?
 
     var body: some View {
         Button {
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(AskLibraryModel.copyText(answer), forType: .string)
+            NSPasteboard.general.setString(AskLibraryModel.copyText(answer, title: model.citedTitle), forType: .string)
             copied = true
             reset?.cancel()
             reset = Task {

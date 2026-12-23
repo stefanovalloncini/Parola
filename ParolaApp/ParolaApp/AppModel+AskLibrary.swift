@@ -9,7 +9,8 @@ final class AskLibraryModel {
     struct Turn: Identifiable, Equatable {
         let id = UUID()
         let question: String
-        /// What the question's scope was called when it was asked.
+        var scope = ScopeChoice.all
+        /// What the scope was called when the question was asked.
         var scopeName: String?
         var answer: LibraryAnswer?
         var failure: AIFailure?
@@ -39,6 +40,7 @@ final class AskLibraryModel {
         let turnID: Turn.ID
         let live = LiveReply()
         fileprivate(set) var passages: [LibraryPassage] = []
+        @ObservationIgnored fileprivate var readPartsOf: Int?
         @ObservationIgnored fileprivate let question: Question
         @ObservationIgnored fileprivate let session: LibraryQuestionSession
         @ObservationIgnored fileprivate var work: Task<Void, Never>?
@@ -105,7 +107,9 @@ final class AskLibraryModel {
             giveBack(arriving.question)
             return
         }
-        let answer = LibraryAnswer(question: arriving.question.text, text: said, passages: arriving.passages)
+        let answer = LibraryAnswer(
+            question: arriving.question.text, text: said, passages: arriving.passages, readPartsOf: arriving.readPartsOf
+        )
         update(arriving.turnID) { $0.answer = answer }
         keepingStopped = Task { await arriving.session.keepStopped(answer) }
     }
@@ -126,17 +130,18 @@ final class AskLibraryModel {
 
     private func send(_ question: Question) {
         guard let app else { return }
-        start(question, in: currentSession(app), scope: app.libraryQuestionScope(for: scope), scopeName: app.askScopeName(scope))
+        let turn = Turn(question: question.shown, scope: scope, scopeName: app.askScopeName(scope))
+        start(question, as: turn, in: currentSession(app), scope: app.libraryQuestionScope(for: scope))
     }
 
     /// Only the answer still in `arriving` lands: one that was stopped or cleared writes nothing more.
     @discardableResult
     func start(
-        _ question: Question, in session: LibraryQuestionSession, scope: LibraryQuestionScope, scopeName: String? = nil
+        _ question: Question, as turn: Turn? = nil, in session: LibraryQuestionSession, scope: LibraryQuestionScope
     ) -> Task<Void, Never>? {
         guard arriving == nil else { return nil }
         if let last = turns.last, last.failure != nil, last.question == question.shown { turns.removeLast() }
-        let turn = Turn(question: question.shown, scopeName: scopeName)
+        let turn = turn ?? Turn(question: question.shown)
         turns.append(turn)
         let arriving = Arriving(turnID: turn.id, question: question, session: session)
         self.arriving = arriving
@@ -146,9 +151,10 @@ final class AskLibraryModel {
                 for try await event in session.stream(question.text, reading: question.reading, in: scope) {
                     guard !Task.isCancelled else { return }
                     switch event {
-                    case .began(let passages):
+                    case .began(let passages, let readPartsOf):
                         arriving.live.end()
                         arriving.passages = passages
+                        arriving.readPartsOf = readPartsOf
                     case .delta(let delta):
                         arriving.live.append(delta, replyID: turn.id)
                     case .completed(let answer):
@@ -211,7 +217,8 @@ final class AskLibraryModel {
         if app.askScopeName(scope) == nil { scope = .all }
         if app.askScopeName(offeredScope) == nil { offeredScope = .all }
         let fresh = AskSuggestion.make(
-            entries: app.libraryEntries, people: app.peopleController.people, folders: app.libraryFolders, scope: offeredScope
+            entries: app.libraryEntries, people: app.peopleController.people, folders: app.libraryFolders, scope: offeredScope,
+            showsAITitle: app.settings.showAITitles
         )
         if fresh != suggestions { suggestions = fresh }
     }
@@ -226,9 +233,9 @@ final class AskLibraryModel {
         return made
     }
 
-    nonisolated static func copyText(_ answer: LibraryAnswer, bundle: Bundle = .main) -> String {
+    static func copyText(_ answer: LibraryAnswer, bundle: Bundle = .main, title: (LibraryCitation) -> String) -> String {
         guard !answer.citations.isEmpty else { return answer.text }
-        let sources = answer.citations.map { "[\($0.number)] \($0.title), \(Timecode.format($0.start))" }
+        let sources = answer.citations.map { "[\($0.number)] \(title($0)), \(Timecode.format($0.start))" }
         return answer.text + "\n\n" + String(localized: "Sources:", bundle: bundle) + "\n" + sources.joined(separator: "\n")
     }
 }
@@ -259,15 +266,23 @@ extension AppModel {
         case .person(let id): return peopleController.people.first { $0.id == id }?.name
         case .lastDays(let days): return String(localized: "Last \(days) Days")
         case .entries(let ids):
-            if ids.count == 1, let entry = libraryEntry(id: ids[0]) { return entry.title }
+            if ids.count == 1, let entry = libraryEntry(id: ids[0]) {
+                return LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
+            }
             return String(localized: "Picked in the List (\(ids.count))")
         }
+    }
+
+    /// The cited recording as the Library lists it, or as the answer read it once it is gone.
+    func citedTitle(_ citation: LibraryCitation) -> String {
+        guard let entry = libraryEntry(id: citation.entryID) else { return citation.title }
+        return LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
     }
 
     func makeLibraryQuestionSession(scope: LibraryQuestionScope) -> LibraryQuestionSession {
         LibraryQuestionSession(
             scope: scope,
-            source: LibraryStoreQuestionSource(store: library, folders: libraryFolders),
+            source: LibraryStoreQuestionSource(store: library) { [weak self] in await self?.libraryFolders ?? .empty },
             budget: tokenBudget(for: .libraryQuestions),
             makeModel: libraryQuestionModelMaker()
         )
@@ -314,7 +329,7 @@ extension AppModel {
         bringMainWindowForward()
         Task { [weak self] in
             guard let self, (try? await self.openEntry(citation.entryID)) != nil else { return }
-            self.seekToSegment(id: citation.segmentID)
+            if let line = citation.line(in: self.transcript?.segments ?? []) { self.seekToSegment(id: line.id) }
         }
     }
 

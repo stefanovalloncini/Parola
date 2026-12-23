@@ -336,8 +336,12 @@ Without a scope the whole library is searched. A scope is one of:
   one alone is fine.
 
 When no recording holds any word of the question, a call without a scope gets
-a short note and no model run. Inside a scope, the model reads the openings of
-the scope's newest recordings instead.
+a short note and no model run. Inside a scope, the model goes through the
+scope's newest 12 recordings instead, or the first 12 of `ids`. So does a
+question made only of small words ("What did they say?"), and without a scope
+it goes through the newest 12 of the library. What doesn't fit is left out
+evenly from start to end, and the text then ends with `Read parts of 12
+recordings.` or `Read parts of this recording.`
 
 With a progress token the call reports `Searching the library`, then
 `Answering`.

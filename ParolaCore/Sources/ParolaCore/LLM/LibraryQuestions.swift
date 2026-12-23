@@ -88,6 +88,12 @@ public struct LibraryCitation: Sendable, Hashable, Identifiable {
         segmentID = passage.segmentID
         start = passage.start
     }
+
+    /// The line it opens. A transcript made again since has other lines under the same ids, so there the one spoken at that time.
+    public func line(in segments: [TranscriptSegment]) -> TranscriptSegment? {
+        if let same = segments.first(where: { $0.id == segmentID }), same.start == start { return same }
+        return segments.last { $0.start <= start } ?? segments.first
+    }
 }
 
 public struct LibraryAnswer: Sendable, Hashable {
@@ -98,13 +104,16 @@ public struct LibraryAnswer: Sendable, Hashable {
     public let passages: [LibraryPassage]
     /// The model reached its length limit, so the text stops short.
     public let cutOff: Bool
+    /// How many recordings it read parts of, when it went through the scope and couldn't take in all of it; nil otherwise.
+    public let readPartsOf: Int?
 
     /// An answer written from `passages`, its citations read from the text.
-    public init(question: String, text: String, passages: [LibraryPassage], cutOff: Bool = false) {
+    public init(question: String, text: String, passages: [LibraryPassage], cutOff: Bool = false, readPartsOf: Int? = nil) {
         self.question = question
         self.text = text
         self.passages = passages
         self.cutOff = cutOff
+        self.readPartsOf = readPartsOf
         citations = LibraryPassages.citations(in: text, passages: passages)
     }
 
@@ -114,8 +123,9 @@ public struct LibraryAnswer: Sendable, Hashable {
 
 /// An answer on its way.
 public enum LibraryAnswerEvent: Sendable {
-    /// The model starts writing from these passages. When it comes again, the answer starts over from fewer and the words so far are void.
-    case began([LibraryPassage])
+    /// The model starts writing from these passages, with ``LibraryAnswer/readPartsOf`` as the answer will have it.
+    /// When it comes again, the answer starts over from fewer and the words so far are void.
+    case began([LibraryPassage], readPartsOf: Int?)
     case delta(String)
     case completed(LibraryAnswer)
 }
@@ -204,18 +214,24 @@ public actor LibraryQuestionSession {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         var terms = reading == .matches ? LibraryPassages.terms(of: question) : []
         if terms.isEmpty, reading == .matches { terms = lastTerms }
-        let documents = terms.isEmpty ? await scopedDocuments() : await retrieve(terms: terms)
+        var found = terms.isEmpty ? await scopedDocuments() : (documents: await retrieve(terms: terms), leavesOut: false)
         lastTerms = terms
         let turns = LibraryPassages.replayedTurns(answers, room: budget.tokens / 6, budget: budget)
         let used = budget.estimate(LibraryPassages.header) + budget.estimate(question)
             + turns.reduce(0) { $0 + budget.estimate($1.text) + 4 } + 16
-        var passages = LibraryPassages.pack(
-            documents: documents, terms: terms, room: budget.tokens - used, budget: budget, limit: Self.maxPassages
-        )
+        func pack(limit: Int) -> [LibraryPassage] {
+            LibraryPassages.pack(documents: found.documents, terms: terms, room: budget.tokens - used, budget: budget, limit: limit)
+        }
+        var passages = pack(limit: Self.maxPassages)
         if passages.isEmpty, !terms.isEmpty, scope != .all {
-            passages = LibraryPassages.pack(
-                documents: await scopedDocuments(), terms: [], room: budget.tokens - used, budget: budget, limit: Self.maxPassages
-            )
+            terms = []
+            found = await scopedDocuments()
+            passages = pack(limit: Self.maxPassages)
+        }
+        let stretches = terms.isEmpty ? LibraryPassages.stretchCount(found.documents) : 0
+        func partsRead() -> Int? {
+            guard terms.isEmpty, found.leavesOut || passages.count < stretches else { return nil }
+            return Set(passages.map(\.entryID)).count
         }
         guard !passages.isEmpty else {
             return LibraryAnswer(question: question, text: "", passages: [])
@@ -223,25 +239,26 @@ public actor LibraryQuestionSession {
         let user = ChatTurn(role: .user, text: question)
         let reply: (text: String, cutOff: Bool)
         do {
-            reply = try await write(from: passages, history: turns + [user], heard: heard)
+            reply = try await write(from: passages, readPartsOf: partsRead(), history: turns + [user], heard: heard)
         } catch where passages.count > 1 && LanguageModelFactory.isContextOverflow(error) {
-            passages = Array(passages.prefix(passages.count / 2))
-            reply = try await write(from: passages, history: [user], heard: heard)
+            passages = pack(limit: passages.count / 2)
+            reply = try await write(from: passages, readPartsOf: partsRead(), history: [user], heard: heard)
         }
         try Task.checkCancellation()
         let answer = LibraryAnswer(
-            question: question, text: reply.text.trimmingCharacters(in: .whitespacesAndNewlines), passages: passages, cutOff: reply.cutOff
+            question: question, text: reply.text.trimmingCharacters(in: .whitespacesAndNewlines), passages: passages,
+            cutOff: reply.cutOff, readPartsOf: partsRead()
         )
         if !answer.text.isEmpty { answers.append(answer) }
         return answer
     }
 
     private func write(
-        from passages: [LibraryPassage], history: [ChatTurn], heard: (@Sendable (LibraryAnswerEvent) -> Void)?
+        from passages: [LibraryPassage], readPartsOf: Int?, history: [ChatTurn], heard: (@Sendable (LibraryAnswerEvent) -> Void)?
     ) async throws -> (text: String, cutOff: Bool) {
         let model = try await makeModel(LibraryPassages.instructions(for: passages))
         guard let heard else { return (try await model.respond(history: history), false) }
-        heard(.began(passages))
+        heard(.began(passages, readPartsOf: readPartsOf))
         var text = ""
         do {
             for try await delta in model.stream(history: history) {
@@ -271,14 +288,15 @@ public actor LibraryQuestionSession {
         return documents
     }
 
-    private func scopedDocuments() async -> [LibraryQuestionDocument] {
+    /// The first recordings of the scope, and whether it holds more of them than are read.
+    private func scopedDocuments() async -> (documents: [LibraryQuestionDocument], leavesOut: Bool) {
         let everything = LibraryQuestionScope.dates(DateInterval(start: .distantPast, end: .distantFuture))
-        guard let scoped = await source.entryIDs(in: scope == .all ? everything : scope) else { return [] }
+        guard let scoped = await source.entryIDs(in: scope == .all ? everything : scope) else { return ([], false) }
         var documents: [LibraryQuestionDocument] = []
         for id in scoped.prefix(Self.maxEntries) {
             if let document = await source.document(id) { documents.append(document) }
         }
-        return documents
+        return (documents, scoped.count > Self.maxEntries)
     }
 }
 
@@ -326,7 +344,7 @@ enum LibraryPassages {
     }
 
     /// The passages that fit `room` tokens: the lines that hold the most terms with one line either side,
-    /// or with no terms, each recording's opening stretches in turn. Numbered by recording, then by time.
+    /// or with no terms, stretches spread over the whole of each recording. Numbered by recording, then by time.
     static func pack(
         documents: [LibraryQuestionDocument], terms: [String], room: Int, budget: TokenBudget, limit: Int
     ) -> [LibraryPassage] {
@@ -390,16 +408,43 @@ enum LibraryPassages {
 
     static let coverageLines = 6
 
+    /// The recordings in turn, each giving its stretches in the order of `spread`, so whatever fits runs from its start to its end.
     private static func coverage(_ documents: [LibraryQuestionDocument]) -> [Candidate] {
-        let chunks = documents.enumerated().map { rank, document in
-            stride(from: 0, to: document.segments.count, by: coverageLines).map { start in
-                let lines = Array(document.segments[start..<min(document.segments.count, start + coverageLines)])
-                return Candidate(
-                    rank: rank, score: 0, segmentID: lines[0].id, start: lines[0].start, title: document.title, text: text(of: lines)
-                )
-            }
+        merged(documents.enumerated().map { rank, document in
+            let stretches = stretches(of: document, rank: rank)
+            return spread(stretches.count).map { stretches[$0] }
+        })
+    }
+
+    static func stretchCount(_ documents: [LibraryQuestionDocument]) -> Int {
+        documents.reduce(0) { $0 + stretches(of: $1, rank: 0).count }
+    }
+
+    private static func stretches(of document: LibraryQuestionDocument, rank: Int) -> [Candidate] {
+        stride(from: 0, to: document.segments.count, by: coverageLines).compactMap { start in
+            let lines = Array(document.segments[start..<min(document.segments.count, start + coverageLines)])
+            let words = text(of: lines)
+            guard !words.isEmpty else { return nil }
+            return Candidate(rank: rank, score: 0, segmentID: lines[0].id, start: lines[0].start, title: document.title, text: words)
         }
-        return merged(chunks)
+    }
+
+    /// The first, the last, then the middle of every gap left, widest gaps first: any number taken from the front is spread over all.
+    static func spread(_ count: Int) -> [Int] {
+        guard count > 2 else { return Array(0..<count) }
+        var order = [0, count - 1]
+        var gaps = [(0, count - 1)]
+        var next = 0
+        while next < gaps.count {
+            let (low, high) = gaps[next]
+            next += 1
+            guard high - low > 1 else { continue }
+            let middle = (low + high) / 2
+            order.append(middle)
+            gaps.append((low, middle))
+            gaps.append((middle, high))
+        }
+        return order
     }
 
     private static func merged(_ lists: [[Candidate]]) -> [Candidate] {
@@ -490,16 +535,17 @@ enum LibraryPassages {
 /// Reads a library question's passages straight from the library store.
 public struct LibraryStoreQuestionSource: LibraryQuestionSource {
     private let store: LibraryStore
-    private let folders: LibraryFolderTree
+    private let folders: @Sendable () async -> LibraryFolderTree
 
-    public init(store: LibraryStore, folders: LibraryFolderTree) {
+    /// `folders` is asked for the tree at each question, since a conversation outlives changes to the folders.
+    public init(store: LibraryStore, folders: @escaping @Sendable () async -> LibraryFolderTree) {
         self.store = store
         self.folders = folders
     }
 
     public func entryIDs(in scope: LibraryQuestionScope) async -> [String]? {
         guard scope != .all else { return nil }
-        return scope.entries(in: await store.list(), folders: folders).map(\.id)
+        return scope.entries(in: await store.list(), folders: await folders()).map(\.id)
     }
 
     public func search(_ query: String, among allowed: Set<String>?) async -> [String] {

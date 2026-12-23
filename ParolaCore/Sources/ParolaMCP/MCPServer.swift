@@ -433,7 +433,7 @@ public actor MCPServer {
         reporter?.report(ProgressSample(percent: 10, message: "Searching the library"))
         let session = LibraryQuestionSession(
             scope: scope,
-            source: LibraryStoreQuestionSource(store: libraryStore, folders: await folderStore.tree),
+            source: LibraryStoreQuestionSource(store: libraryStore) { [folderStore] in await folderStore.tree },
             budget: .onDevice,
             makeModel: { [questionModel, reporter] instructions in
                 reporter?.report(ProgressSample(percent: 40, message: "Answering"))
@@ -453,9 +453,15 @@ public actor MCPServer {
 
     static func answerText(_ answer: LibraryAnswer) -> String {
         guard !answer.foundNothing else { return "No recording in that scope holds the question's words." }
-        guard !answer.citations.isEmpty else { return answer.text }
-        let sources = answer.citations.map { "[\($0.number)] `\($0.entryID)` \($0.title), at \(Timecode.format($0.start))" }
-        return answer.text + "\n\nSources:\n" + sources.joined(separator: "\n")
+        var parts = [answer.text]
+        if !answer.citations.isEmpty {
+            let sources = answer.citations.map { "[\($0.number)] `\($0.entryID)` \($0.title), at \(Timecode.format($0.start))" }
+            parts.append("Sources:\n" + sources.joined(separator: "\n"))
+        }
+        if let count = answer.readPartsOf {
+            parts.append(count == 1 ? "Read parts of this recording." : "Read parts of \(count) recordings.")
+        }
+        return parts.joined(separator: "\n\n")
     }
 
     /// The one scope a call named, or the whole library.

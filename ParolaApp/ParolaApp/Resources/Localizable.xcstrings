@@ -106647,7 +106647,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "De quoi %@ a parlé ?"
+            "value": "De quoi a parlé %@ ?"
           }
         },
         "it": {
@@ -106799,6 +106799,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quali date sono state nominate?"
+          }
+        }
+      }
+    },
+    "Read parts of this recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile dieser Aufnahme gelesen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se leyeron partes de esta grabación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seules des parties de cet enregistrement ont été lues"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lette solo alcune parti di questa registrazione"
+          }
+        }
+      }
+    },
+    "Read parts of %lld recordings": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile von %lld Aufnahmen gelesen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se leyeron partes de %lld grabaciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seules des parties de %lld enregistrements ont été lues"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lette solo alcune parti di %lld registrazioni"
+          }
+        }
+      }
+    },
+    "Nothing to ask about yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch nichts zu fragen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay nada que preguntar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à demander pour l'instant"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora niente da chiedere"
+          }
+        }
+      }
+    },
+    "None of your recordings has a transcript with words. Transcribe one or open a file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine deiner Aufnahmen hat ein Transkript mit Text. Transkribiere eine oder öffne eine Datei."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna de tus grabaciones tiene una transcripción con texto. Transcribe una o abre un archivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun de vos enregistrements n'a de transcription avec du texte. Transcrivez-en un ou ouvrez un fichier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna delle tue registrazioni ha una trascrizione con del testo. Trascrivine una o apri un file."
           }
         }
       }
@@ -107006,31 +107122,31 @@
         }
       }
     },
-    "Answers come from %@. The passages each question finds are sent to it.": {
+    "Answers come from %@. Passages from the recordings each question reads are sent to it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ antwortet. Die Passagen, die jede Frage findet, werden an diesen Dienst gesendet."
+            "value": "%@ antwortet. Passagen aus den Aufnahmen, die jede Frage liest, werden an diesen Dienst gesendet."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Responde %@. Los pasajes que encuentra cada pregunta se envían a ese servicio."
+            "value": "Responde %@. Los pasajes de las grabaciones que lee cada pregunta se envían a ese servicio."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ répond. Les passages trouvés pour chaque question lui sont envoyés."
+            "value": "%@ répond. Des passages des enregistrements consultés pour chaque question lui sont envoyés."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Risponde %@. I passaggi trovati per ogni domanda vengono inviati a quel servizio."
+            "value": "Risponde %@. I passaggi delle registrazioni lette per ogni domanda vengono inviati a quel servizio."
           }
         }
       }
@@ -107064,31 +107180,31 @@
         }
       }
     },
-    "The passages each question finds are sent to %@.": {
+    "Passages from the recordings each question reads are sent to %@.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Passagen, die jede Frage findet, werden an %@ gesendet."
+            "value": "Passagen aus den Aufnahmen, die jede Frage liest, werden an %@ gesendet."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los pasajes que encuentra cada pregunta se envían a %@."
+            "value": "Los pasajes de las grabaciones que lee cada pregunta se envían a %@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les passages trouvés pour chaque question sont envoyés à %@."
+            "value": "Des passages des enregistrements consultés pour chaque question sont envoyés à %@."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I passaggi trovati per ogni domanda vengono inviati a %@."
+            "value": "I passaggi delle registrazioni lette per ogni domanda vengono inviati a %@."
           }
         }
       }
