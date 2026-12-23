@@ -205,7 +205,7 @@ struct OverviewChapters: View {
         if outline.count >= 2 {
             let shown = showsWholeOutline ? outline : Array(outline.prefix(Self.outlineLimit))
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, entry in
-                ChapterRow(start: entry.start, title: entry.title, speaker: entry.speaker, isCurrent: index == current) {
+                ChapterRow(start: entry.start, title: entry.title, speaker: entry.speaker, titleLines: 1, isCurrent: index == current) {
                     model.seekTo(seconds: entry.start)
                 }
             }
@@ -290,6 +290,8 @@ private struct ChapterRow: View {
     let start: Double
     let title: String
     var speaker: String?
+    /// An outline row's title is cut from its sentence already, so it keeps to one line; a chapter's own name wraps.
+    var titleLines: Int?
     var isCurrent = false
     let onJump: () -> Void
 
@@ -302,6 +304,7 @@ private struct ChapterRow: View {
                     Text(title)
                         .font(isCurrent ? DS.Font.bodyStrong : DS.Font.body)
                         .foregroundStyle(isCurrent ? DS.Color.accentInk : DS.Color.primaryText)
+                        .lineLimit(titleLines)
                         .multilineTextAlignment(.leading)
                     if let speaker, let name = SegmentCard.speakerLabel(for: speaker) {
                         Text(name)

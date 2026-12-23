@@ -22,10 +22,11 @@ struct LeadingFlow: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout FlowRows.Cache) {
         var y = bounds.minY
+        let sizes = fitted(cache.sizes, to: bounds.width)
         for row in rows(within: bounds.width, of: cache) {
             var x = bounds.minX
             for index in row.indices {
-                let size = cache.sizes[index]
+                let size = sizes[index]
                 subviews[index].place(
                     at: CGPoint(x: x, y: y + (row.height - size.height) / 2),
                     proposal: ProposedViewSize(size)
@@ -37,6 +38,11 @@ struct LeadingFlow: Layout {
     }
 
     private func rows(within limit: CGFloat, of cache: FlowRows.Cache) -> [FlowRows.Row] {
-        FlowRows.rows(sizes: cache.sizes, limit: limit, spacing: spacing)
+        FlowRows.rows(sizes: fitted(cache.sizes, to: limit), limit: limit, spacing: spacing)
+    }
+
+    /// An item wider than the flow is offered the flow's width, so its text ends in "…" instead of running past the edge.
+    private func fitted(_ sizes: [CGSize], to limit: CGFloat) -> [CGSize] {
+        sizes.map { CGSize(width: min($0.width, limit), height: $0.height) }
     }
 }
