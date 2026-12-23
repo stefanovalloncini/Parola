@@ -11,7 +11,17 @@ struct PasteboardSnapshot: Sendable {
 
     /// Whether a password manager marked what is on the pasteboard as not for others to read.
     nonisolated static func isConcealed(_ pasteboard: NSPasteboard) -> Bool {
-        pasteboard.types?.contains(concealedType) == true
+        isMarked(pasteboard, with: [concealedType])
+    }
+
+    /// Concealed as a password is, or put there by an app or for a moment only: nobody copied it to be read.
+    nonisolated static func isMarkedPrivate(_ pasteboard: NSPasteboard) -> Bool {
+        isMarked(pasteboard, with: [concealedType] + ClipboardPasteInserter.transientMarkers)
+    }
+
+    private nonisolated static func isMarked(_ pasteboard: NSPasteboard, with marks: [NSPasteboard.PasteboardType]) -> Bool {
+        let types = (pasteboard.types ?? []) + (pasteboard.pasteboardItems ?? []).flatMap(\.types)
+        return types.contains(where: marks.contains)
     }
 
     private let items: [[String: Data]]
