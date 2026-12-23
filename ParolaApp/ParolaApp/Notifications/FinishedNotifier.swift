@@ -220,6 +220,13 @@ final class FinishedNotifier: NSObject {
         return UNNotificationRequest(identifier: "\(threadID).\(UUID().uuidString)", content: content, trigger: nil)
     }
 
+    /// What VoiceOver hears while Parola is in front, where no notification shows.
+    nonisolated static func spoken(_ run: FinishedRun, bundle: Bundle = .main) -> String {
+        let content = request(for: run, bundle: bundle).content
+        if case .entry = run { return String(localized: "Transcription finished.", bundle: bundle) + " " + content.title }
+        return [content.title, content.body].filter { !$0.isEmpty }.joined(separator: ". ")
+    }
+
     /// "38 min · 3 speakers", with no words of the transcript: a notification can show on a locked screen.
     nonisolated static func entryBody(seconds: Double, speakers: Int, bundle: Bundle = .main) -> String {
         let parts = [

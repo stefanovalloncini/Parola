@@ -37,7 +37,11 @@ extension AppModel {
             },
             fail: { [weak self] error, entryID in
                 guard let self else { return }
-                if isOnScreen(entryID, askedAt: artifacts) { summaryError = FailureText.cardMessage(for: error) }
+                if isOnScreen(entryID, askedAt: artifacts) {
+                    let message = FailureText.cardMessage(for: error)
+                    summaryError = message
+                    if appIsActive() { announce(String(localized: "Couldn't Generate a Summary") + ". " + message, priority: .high) }
+                }
                 refreshAIAvailability()
             }
         )
@@ -72,6 +76,7 @@ extension AppModel {
         let renames = transcript?.speakerRenames(since: asked) ?? [:]
         transcript?.install(summary: summary.renamingOwners(renames), keepingChapters: true)
         adoptSavedChapters()
+        if appIsActive() { announce(String(localized: "Summary ready.")) }
         guard let before else { return }
         let replacedSummary = before.summary.map { !$0.text.isEmpty } ?? false
         let replacedChapters = !(before.chapters ?? []).isEmpty && before.chapters != transcript?.chapters

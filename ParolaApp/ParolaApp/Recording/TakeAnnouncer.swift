@@ -32,6 +32,8 @@ final class TakeAnnouncer {
         var arrival: ArrivalNotice?
         var delivery: DeliveryNotice?
         var callEnd: CallEndPrompt?
+        /// What the page's banner says about a file or a link that failed.
+        var runFailure: String?
         var trackAlert: TrackAlert?
         var micMuted = false
         var markers = 0
@@ -79,11 +81,17 @@ final class TakeAnnouncer {
             arrival: model.arrivalNotice,
             delivery: model.delivery.deliveryNotice,
             callEnd: model.callEndPrompt,
+            runFailure: runFailure(of: model),
             trackAlert: model.recordingTrackAlert,
             micMuted: model.takeMicMuted,
             markers: model.recording?.markers.count ?? 0,
             newestMarkerLabel: model.recording?.newestMarkerLabel
         )
+    }
+
+    private static func runFailure(of model: AppModel) -> String? {
+        guard case .failed(let message) = model.phase else { return nil }
+        return ErrorBanner.title(failed: model.failedSourceName) + ". " + AppModel.errorDetail(from: message)
     }
 
     nonisolated static func kind(of take: RecordingSession) -> Moment.Take {
@@ -132,6 +140,9 @@ final class TakeAnnouncer {
         if let notice = new.notice, notice.id != old.notice?.id {
             let saysTheTakeFailure = notice.takeID != nil && notice.takeID == new.takeID && isFailure(new.take)
             if !saysTheTakeFailure { lines.append(Line(text: notice.message, priority: notice.tone == .failure ? .high : .medium)) }
+        }
+        if let failure = new.runFailure, failure != old.runFailure {
+            lines.append(Line(text: failure, priority: .high))
         }
         // A running file is progress, not news: its landing or its failure is said.
         if let arrival = new.arrival, arrival.id != old.arrival?.id, arrival.state != .running {

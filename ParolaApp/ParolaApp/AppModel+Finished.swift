@@ -9,8 +9,10 @@ struct LaneFile {
 
 extension AppModel {
     /// A run has finished: the finish sound rings if it is on, and the notification follows when Parola is in the background and the run is long enough.
-    func runFinished(_ run: FinishedRun?) {
+    /// In front VoiceOver hears it here, unless a notice of its own says so.
+    func runFinished(_ run: FinishedRun?, hasNotice: Bool = false) {
         playCompletionSound()
+        if let run, !hasNotice, appIsActive() { announce(FinishedNotifier.spoken(run)) }
         guard let run, settings.notifyWhenFinished, !appIsActive(), run.reachesMinimum(minutes: settings.notifyWhenFinishedMinutes) else { return }
         finishedNotifier?.post(run)
     }
