@@ -6,7 +6,14 @@ const files = import.meta.glob<ImageMetadata>("../assets/shots/**/*.png", {
   import: "default",
 });
 
-const names = ["transcript", "library", "summary"] as const;
+const names = [
+  "transcript",
+  "library",
+  "summary",
+  "iphone-record",
+  "iphone-reading",
+  "iphone-search",
+] as const;
 
 export type ShotName = (typeof names)[number];
 
