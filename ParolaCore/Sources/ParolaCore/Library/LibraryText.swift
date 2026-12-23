@@ -16,12 +16,14 @@ public enum LibraryText {
 
     /// The answer, then the recordings its [n] point to, then how much was read when that was only parts.
     public static func answer(_ answer: LibraryAnswer) -> String {
+        guard !answer.missedPeriod else { return "Nothing was recorded then." }
         guard !answer.foundNothing else { return "No recording in that scope holds the question's words." }
         var parts = [answer.text]
         if !answer.citations.isEmpty {
             let sources = answer.citations.map { "[\($0.number)] `\($0.entryID)` \($0.title), at \(Timecode.format($0.start))" }
             parts.append("Sources:\n" + sources.joined(separator: "\n"))
         }
+        if !answer.unsaid.isEmpty { parts.append("Not in the recordings: " + answer.unsaid.joined(separator: ", ")) }
         if let count = answer.readPartsOf {
             parts.append(count == 1 ? "Read parts of this recording." : "Read parts of \(count) recordings.")
         }
