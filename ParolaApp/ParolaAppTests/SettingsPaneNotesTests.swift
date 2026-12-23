@@ -73,13 +73,13 @@ struct SettingsPaneNotesTests {
     @Test("MCP & Automation: buttons sit at the trailing edge of their rows, and the snippet is plain text in its box")
     func automationBlocksAreRows() throws {
         let found = elements(AutomationPane(), model: makeModel())
-        expectRow(note: "Drop this into your MCP client", button: "Automation.Button.CopySnippet", in: found)
+        expectRow(note: "Paste this into .mcp.json", button: "Automation.Button.CopySnippet", in: found)
         let path = try #require(found.first { $0.words.contains { $0.hasSuffix("parola-mcp") && $0.hasPrefix("/") } },
                                 "this build should find parola-mcp")
         let reveal = try #require(leaf("Automation.Button.RevealMcpBinary", in: found))
         #expect(path.frame.maxX <= reveal.frame.minX)
         #expect(reveal.frame.maxY > path.frame.minY)
-        let snippet = try #require(found.first { $0.words.contains { $0.contains("mcpServers") } })
+        let snippet = try #require(found.first { $0.words.contains { $0.contains("\"mcpServers\"") } })
         let scrollers = found.filter { $0.role == NSAccessibility.Role.scrollArea.rawValue && $0.frame.contains(snippet.frame) }
         #expect(scrollers.count <= 1, "the snippet scrolls in a box of its own")
     }

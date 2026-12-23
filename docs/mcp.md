@@ -65,6 +65,24 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
 The path must be absolute. A GUI app doesn't inherit the `PATH` from your
 shell, so a bare `parola` won't resolve. Restart Claude Desktop after saving.
 
+### Codex
+
+```sh
+codex mcp add parola -- /Applications/Parola.app/Contents/Helpers/parola mcp
+```
+
+Or add the table yourself at the end of `~/.codex/config.toml`. Codex reads TOML,
+so the JSON block above doesn't work there:
+
+```toml
+[mcp_servers.parola]
+command = "/Applications/Parola.app/Contents/Helpers/parola"
+args = ["mcp"]
+```
+
+Codex gives a tool call 60 seconds unless the table says otherwise. For long
+recordings add a higher limit, such as `tool_timeout_sec = 3600`.
+
 ### Keeping the server inside chosen folders
 
 An MCP client acts on text it reads, and some of that text comes from strangers.
@@ -81,6 +99,9 @@ Repeat it for more folders:
   }
 }
 ```
+
+In Codex's table that is
+`args = ["mcp", "--allow", "/Users/you/Recordings", "--allow", "/Users/you/Transcripts"]`.
 
 Every file or folder a tool is given must then be inside one of them: `path`,
 each of `tracks`, `output_path`, and the `path`, `paths` and `exportDir` of the
