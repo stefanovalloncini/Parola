@@ -122,7 +122,7 @@ struct SettingsCopyTests {
             "Used for recording, dictation, and live captions.",
             "Applies to new files, recordings and links. Live captions have a setting of their own, and dictation keeps the spoken language.",
             "Automatic updates aren't available in this build.",
-            "Storage",
+            "Storage and speed",
         ]
         for key in keys {
             #expect(italian.localizedString(forKey: key, value: "MISSING", table: nil) != "MISSING", "\(key)")

@@ -151,13 +151,13 @@ struct SettingsPaneNotesTests {
         expectRow(note: warning, button: "Dictation.Picker.Model", in: found)
     }
 
-    @Test("Local Models' error sits under the Storage box, with its Dismiss")
+    @Test("Local Models' error sits under the list it is about, with its Dismiss")
     func localModelsError() async throws {
         let model = makeModel()
         await model.awaitModelListRefresh()
         model.modelActionError = "Couldn't delete the model: the folder is locked."
         let found = elements(ModelsSettingsPane(), model: model, height: 2400)
-        expectUnder("Couldn't delete the model", row: "Models folder", in: found)
+        expectUnder("Couldn't delete the model", row: "Add a WhisperKit model folder", in: found)
         #expect(leaf("Models.Button.DismissError", in: found) != nil)
     }
 

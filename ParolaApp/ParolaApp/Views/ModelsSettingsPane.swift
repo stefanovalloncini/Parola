@@ -8,9 +8,11 @@ struct ModelsSettingsPane: View {
     @State private var installFilter: InstallFilter = .all
     @State private var sortOption: SortOption = .recommended
     @State private var pendingDeletion: PendingDeletion?
+    @State private var openFamilies: Set<String> = []
+    @State private var uses: [String: ModelUse] = [:]
 
     private struct PendingDeletion: Identifiable {
-        enum Kind { case model, modelAndEarlierDownload, earlierDownload, speakerModels }
+        enum Kind { case model, modelAndEarlierDownload, earlierDownload, speakerModels, resting([String]) }
 
         let id: String
         let displayName: String
@@ -46,10 +48,10 @@ struct ModelsSettingsPane: View {
 
     var body: some View {
         SettingsForm {
-            usageCard
-            memorySection
-            liveComputeSection
+            awaySection
+            comingSection
             content
+            storageSection
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .dropDestination(for: URL.self) { urls, _ in
@@ -60,6 +62,13 @@ struct ModelsSettingsPane: View {
         .task {
             model.refreshModelList()
             model.refreshVoicesOnDisk()
+        }
+        .task(id: model.libraryEntries.count) {
+            let entries = model.libraryEntries
+            uses = await Task.detached(priority: .utility) { ModelUse.read(entries) }.value
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
+            model.refreshModelList()
         }
         .confirmationDialog(
             confirmationTitle,
@@ -72,6 +81,7 @@ struct ModelsSettingsPane: View {
                 case .model, .modelAndEarlierDownload: model.deleteModel(item.id)
                 case .earlierDownload: model.reclaimSupersededCopy(item.id)
                 case .speakerModels: model.deleteSpeakerModels()
+                case .resting(let names): names.forEach(model.deleteModel)
                 }
                 pendingDeletion = nil
             }
@@ -88,16 +98,24 @@ struct ModelsSettingsPane: View {
             guard item.sizeBytes != nil else {
                 return String(localized: "This will remove the model from disk. You can re-download it later.")
             }
-            return String(localized: "This will remove \(size) from disk. You can re-download it later.")
+            return withDictationNote(String(localized: "This will remove \(size) from disk. You can re-download it later."), for: item.id)
         case .modelAndEarlierDownload:
-            return withSharedFolderNote(String(
+            return withDictationNote(withSharedFolderNote(String(
                 localized: "This will remove \(size) from disk, including an earlier download. You can re-download the model later."
-            ))
+            )), for: item.id)
+        case .resting(let names):
+            let list = names.map(AppModel.modelLabel).formatted(.list(type: .and).locale(AppFormat.locale))
+            return list + "\n" + String(localized: "This will remove \(size) from disk. You can re-download it later.")
         case .earlierDownload:
             return withSharedFolderNote(String(localized: "This will remove \(size) from disk. Parola doesn't use this copy."))
         case .speakerModels:
             return String(localized: "This will remove \(size) from disk. Parola downloads them again the next time it detects speakers.")
         }
+    }
+
+    private func withDictationNote(_ message: String, for id: String) -> String {
+        guard model.settings.dictationModelRaw == id else { return message }
+        return message + " " + String(localized: "Dictation will use the default model instead.")
     }
 
     private func withSharedFolderNote(_ message: String) -> String {
@@ -106,14 +124,12 @@ struct ModelsSettingsPane: View {
     }
 
     private var confirmationTitle: String {
-        guard let item = pendingDeletion else { return "Delete model?" }
-        if item.kind == .earlierDownload {
-            return String(localized: "Delete the earlier download of \(item.displayName)?")
+        switch pendingDeletion?.kind {
+        case .earlierDownload: String(localized: "Delete the earlier download of \(pendingDeletion?.displayName ?? "")?")
+        case .speakerModels: String(localized: "Delete the speaker detection models?")
+        case .resting: String(localized: "Delete the models you haven't used?")
+        case .model, .modelAndEarlierDownload, nil: String(localized: "Delete \(pendingDeletion?.displayName ?? "")?")
         }
-        if item.kind == .speakerModels {
-            return String(localized: "Delete the speaker detection models?")
-        }
-        return "Delete \(item.displayName)?"
     }
 
     private var isConfirmingDelete: Binding<Bool> {
@@ -123,26 +139,45 @@ struct ModelsSettingsPane: View {
         )
     }
 
-    private var usageCard: some View {
-        Section {
-            StorageRow()
+    // MARK: - What needs a look, and what is coming down
+
+    @ViewBuilder
+    private var awaySection: some View {
+        if model.modelDownload.folderIsAway {
+            Section {
+                SettingsWarning(String(localized: "Your models folder is on a disk that isn't connected. Connect it, or choose another folder. Your default model stays chosen."))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .axLeaf("LocalModels.Text.FolderAway")
+                StorageRow()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var comingSection: some View {
+        let lane = model.modelDownload.lane
+        let stopped = model.modelDownload.stoppedIDs
+        if !lane.downloads.isEmpty || !stopped.isEmpty {
+            Section {
+                ForEach(lane.downloads) { ComingRow(download: $0, lane: lane) }
+                ForEach(stopped, id: \.self) { StoppedRow(id: $0) }
+            } header: {
+                Text("Downloads")
+            }
+        }
+    }
+
+    // MARK: - Storage and speed
+
+    private var storageSection: some View {
+        @Bindable var settings = model.settings
+        return Section {
+            if !model.modelDownload.folderIsAway { StorageRow() }
             freeSpaceRow
             modelsUsageRow
             speakerModelsUsageRow
             voicesUsageRow
             libraryUsageRow
-        } header: {
-            Text("Storage")
-        } footer: {
-            if let error = model.modelActionError {
-                modelError(error)
-            }
-        }
-    }
-
-    private var memorySection: some View {
-        @Bindable var settings = model.settings
-        return Section {
             SettingRow("Keep models loaded",
                        description: "A loaded model starts the next transcription sooner. Parola still frees it when the Mac runs low on memory.") {
                 Picker("", selection: $settings.modelKeepLoaded) {
@@ -155,15 +190,7 @@ struct ModelsSettingsPane: View {
                 .fixedSize()
                 .axLeaf("LocalModels.Picker.KeepLoaded")
             }
-        } header: {
-            Text("Memory")
-        }
-    }
-
-    private var liveComputeSection: some View {
-        @Bindable var settings = model.settings
-        return Section {
-            SettingRow("Run on",
+            SettingRow("Run live text and dictation on",
                        description: "The Neural Engine uses the least power. The GPU can be quicker on some Macs, and CPU only leaves both free. Takes effect the next time live text or dictation starts.") {
                 Picker("", selection: $settings.liveComputeUnits) {
                     ForEach(LiveComputeUnits.allCases, id: \.self) { choice in
@@ -176,7 +203,7 @@ struct ModelsSettingsPane: View {
                 .axLeaf("LocalModels.Picker.LiveComputeUnits")
             }
         } header: {
-            Text("Live text and dictation")
+            Text("Storage and speed")
         }
     }
 
@@ -318,24 +345,71 @@ struct ModelsSettingsPane: View {
     private func rows(_ list: Sections.List, in sections: Sections) -> some View {
         switch list {
         case .installed:
-            downloadedRows(sections.installed)
+            repairRows(sections.repairs)
+            downloadedRows(sections)
             ForEach(sections.unusableAdded) { folder in
                 AddedFolderRow(folder: folder, isRemoving: model.modelsBeingDeleted.contains(folder.name)) {
                     model.removeAddedModel(folder.name)
                 }
             }
+            restingRow
             AddModelRow()
         case .earlier: earlierDownloadRows(sections.earlier)
         case .orphans: orphanRows(sections.orphans)
-        case .recommended:
-            ForEach(sections.recommended) { variant in
-                LiveRecommendedRow(variant: variant)
+        case .suggested:
+            if let variant = sections.suggested {
+                ModelCardRow(variant: variant, kind: .suggested(suggestionReason(for: variant))) {
+                    model.downloadModel(variant.id, replacing: model.settings.selectedModel)
+                }
             }
-        case .categories:
-            ForEach(sections.categories) { category in
-                ModelCategoryRow(category: category)
+        case .more:
+            if foldsFamilies {
+                ForEach(ModelFamily.grouping(sections.more)) { family in
+                    familyRow(family)
+                }
+            } else {
+                ForEach(sections.more) { availableRow($0) }
             }
         }
+    }
+
+    private func availableRow(_ variant: ModelVariant) -> some View {
+        ModelCardRow(variant: variant, kind: .available) { download(variant) }
+    }
+
+    private func download(_ variant: ModelVariant) {
+        model.downloadModel(variant.id)
+    }
+
+    /// A family of one needs no folding.
+    @ViewBuilder
+    private func familyRow(_ family: ModelFamily) -> some View {
+        if family.variants.count == 1, let only = family.variants.first {
+            availableRow(only)
+        } else {
+            ModelFamilyRow(family: family, isOpen: isOpen(family.id))
+            if openFamilies.contains(family.id) {
+                ForEach(family.variants) { availableRow($0) }
+            }
+        }
+    }
+
+    private func isOpen(_ family: String) -> Binding<Bool> {
+        Binding(
+            get: { openFamilies.contains(family) },
+            set: { if $0 { openFamilies.insert(family) } else { openFamilies.remove(family) } }
+        )
+    }
+
+    /// A search or a sort asks for one list to look down, so nothing is folded then.
+    private var foldsFamilies: Bool {
+        searchNeedle == nil && sortOption == .recommended
+    }
+
+    private func suggestionReason(for variant: ModelVariant) -> String {
+        variant.engineID == .parakeet
+            ? String(localized: "Quick, light on memory, and it knows the languages you use.")
+            : String(localized: "Fewer mistakes than Apple Speech, in about 100 languages.")
     }
 
     @ViewBuilder
@@ -347,13 +421,17 @@ struct ModelsSettingsPane: View {
         case .orphans:
             Text("These directories aren't in the current model catalog — usually leftovers from older app versions. Safe to delete.")
                 .foregroundStyle(.secondary)
-        case .recommended:
+        case .more:
             if let note = model.hiddenModelsNote {
                 Text(verbatim: note)
                     .foregroundStyle(.secondary)
                     .axLeaf("Models.Label.HiddenModels")
             }
-        case .installed, .categories:
+        case .installed:
+            if let error = model.modelActionError {
+                modelError(error)
+            }
+        case .suggested:
             EmptyView()
         }
     }
@@ -389,21 +467,73 @@ struct ModelsSettingsPane: View {
         }
     }
 
+    private func repairRows(_ variants: [ModelVariant]) -> some View {
+        ForEach(variants) { variant in
+            ModelCardRow(
+                variant: variant,
+                kind: .needsRepair(model.modelDownload.incomplete[variant.id]?.reason ?? .damaged),
+                actualSizeBytes: model.modelDownload.incomplete[variant.id]?.heldBytes,
+                facts: model.settings.selectedModel == variant.id ? [String(localized: "Default")] : [],
+                isDeleting: model.isDeletingModel(variant.id),
+                primaryAction: { download(variant) },
+                deleteAction: model.settings.selectedModel == variant.id ? nil : { requestDelete(variant) }
+            )
+        }
+    }
+
     @ViewBuilder
-    private func downloadedRows(_ variants: [ModelVariant]) -> some View {
-        if variants.isEmpty {
+    private func downloadedRows(_ sections: Sections) -> some View {
+        if sections.installed.isEmpty, sections.repairs.isEmpty {
             DownloadedEmpty()
         } else {
-            ForEach(variants) { variant in
+            ForEach(sections.installed) { variant in
                 let isActive = model.settings.selectedModel == variant.id
-                DownloadedRow(
+                ModelCardRow(
                     variant: variant,
-                    isActive: isActive,
+                    kind: isActive ? .active : .installed,
                     actualSizeBytes: model.modelSizes[variant.id],
+                    facts: facts(about: variant),
                     isDeleting: model.isDeletingModel(variant.id),
-                    onActivate: { model.activateModel(variant.id) },
-                    onRequestDelete: (isActive || variant.engineID == .appleSpeech) ? nil : { requestDelete(variant) }
+                    primaryAction: { model.activateModel(variant.id) },
+                    deleteAction: (isActive || variant.engineID == .appleSpeech) ? nil : { requestDelete(variant) }
                 )
+            }
+        }
+    }
+
+    private func facts(about variant: ModelVariant) -> [String] {
+        let settings = model.settings, use = uses[variant.id]
+        return [
+            settings.dictationModelRaw == variant.id ? String(localized: "Used for dictation") : nil,
+            settings.liveTextModelRaw == variant.id ? String(localized: "Used for live text") : nil,
+            use?.secondsPerHour.map { String(localized: "About \(AppFormat.duration(seconds: $0)) for an hour of audio") },
+            use?.lastTranscript.map { String(localized: "Last transcript \(AppFormat.day($0))") },
+        ].compactMap { $0 }
+    }
+
+    /// The models a setting names, or that Automatic would pick now.
+    private var chosenModels: Set<String> {
+        [
+            model.settings.selectedModel, model.dictationPickedModel, model.settings.liveTextModelRaw, model.liveTextChoice.model,
+            model.settings.pinnedModel,
+        ]
+    }
+
+    @ViewBuilder
+    private var restingRow: some View {
+        let resting = installFilter == .available || searchNeedle != nil || uses.isEmpty
+            ? [] : ModelUse.resting(model.availableModels, uses: uses, keeping: chosenModels)
+        if !resting.isEmpty {
+            let bytes = resting.reduce(Int64(0)) { $0 + (model.modelSizes[$1.name] ?? 0) }
+            let names = resting.map(\.label).formatted(.list(type: .and).locale(AppFormat.locale))
+            SettingRow(
+                titleVerbatim: String(localized: "Not used for two months"),
+                descriptionVerbatim: String(localized: "\(names). Deleting frees \(AppFormat.byteSize(bytes)).")
+            ) {
+                Button("Delete…") {
+                    pendingDeletion = PendingDeletion(id: "resting", displayName: names, sizeBytes: bytes, kind: .resting(resting.map(\.name)))
+                }
+                .axLeaf("Models.Button.DeleteResting")
             }
         }
     }
@@ -440,58 +570,49 @@ struct ModelsSettingsPane: View {
 
     private struct Sections {
         var installed: [ModelVariant] = []
-        var recommended: [ModelVariant] = []
-        var categories: [ModelsCategory] = []
+        var repairs: [ModelVariant] = []
+        var suggested: ModelVariant?
+        var more: [ModelVariant] = []
         var orphans: [ModelInfo] = []
         var earlier: [SupersededCopy] = []
         var unusableAdded: [AddedModelFolder] = []
 
         enum List {
-            case installed, earlier, orphans, recommended, categories
+            case installed, suggested, more, earlier, orphans
 
             var title: LocalizedStringKey {
                 switch self {
                 case .installed: "On This Mac"
+                case .suggested: "Recommended for this Mac"
+                case .more: "More models"
                 case .earlier: "Earlier downloads"
                 case .orphans: "Other files on disk"
-                case .recommended: "Recommended models"
-                case .categories: "Engine families"
                 }
             }
         }
 
         func count(of list: List) -> Int? {
             switch list {
-            case .installed: installed.count + unusableAdded.count
+            case .installed: installed.count + repairs.count + unusableAdded.count
+            case .suggested: nil
+            case .more: more.count
             case .earlier: earlier.count
             case .orphans: orphans.count
-            case .recommended: recommended.count
-            case .categories: nil
             }
-        }
-
-        var isEmpty: Bool {
-            installed.isEmpty && recommended.isEmpty && categories.isEmpty && orphans.isEmpty && earlier.isEmpty
-        }
-
-        func showsInstalled(installFilter: InstallFilter) -> Bool {
-            !installed.isEmpty || !unusableAdded.isEmpty || installFilter == .installed
-        }
-
-        func showsRecommended(installFilter: InstallFilter) -> Bool {
-            !recommended.isEmpty || installFilter == .available
         }
 
         /// The lists to draw, top to bottom; empty when the search leaves none.
         func lists(installFilter: InstallFilter) -> [List] {
             var lists: [List] = []
-            if showsInstalled(installFilter: installFilter) { lists.append(.installed) }
+            if !installed.isEmpty || !repairs.isEmpty || !unusableAdded.isEmpty || installFilter == .installed { lists.append(.installed) }
+            if suggested != nil { lists.append(.suggested) }
+            if !more.isEmpty { lists.append(.more) }
             if !earlier.isEmpty { lists.append(.earlier) }
             if !orphans.isEmpty { lists.append(.orphans) }
-            if showsRecommended(installFilter: installFilter) { lists.append(.recommended) }
-            if !categories.isEmpty { lists.append(.categories) }
             return lists
         }
+
+        var isEmpty: Bool { lists(installFilter: .all).isEmpty }
     }
 
     /// Every list the pane renders, from one pass over the model list. Kept together so a redraw
@@ -501,7 +622,9 @@ struct ModelsSettingsPane: View {
         let allowed = ModelCatalog.listedVariants(isInstalled: { installedIDs.contains($0) }, memory: model.physicalMemoryBytes)
         var sections = Sections()
 
+        let downloads = model.modelDownload
         if installFilter != .available {
+            sections.repairs = sorted(matching(allowed.filter { downloads.needsRepair($0.id) && !isListedAbove($0.id) }))
             sections.installed = sorted(matching(allowed.filter { installedIDs.contains($0.id) }))
             let selectableNames = Set(AppModel.selectableModelNames(model.availableModels))
             let needle = searchNeedle
@@ -520,26 +643,27 @@ struct ModelsSettingsPane: View {
                 return folder.name.lowercased().contains(needle)
             }
         }
-        if installFilter != .installed {
-            sections.recommended = sorted(matching(allowed.filter { !installedIDs.contains($0.id) }))
-        }
-        if installFilter == .all {
-            sections.categories = filteredCategories
+        // With the folder's disk away there is nowhere to put one.
+        if installFilter != .installed, !downloads.folderIsAway {
+            let available = matching(allowed.filter {
+                !installedIDs.contains($0.id) && !downloads.needsRepair($0.id) && !isListedAbove($0.id)
+            })
+            sections.suggested = foldsFamilies ? available.first { $0.id == downloads.offeredID } : nil
+            sections.more = sorted(available.filter { $0.id != sections.suggested?.id })
         }
         return sections
     }
 
-    private var filteredCategories: [ModelsCategory] {
-        guard let needle = searchNeedle else { return ModelsCategory.all }
-        return ModelsCategory.all.filter {
-            $0.title.lowercased().contains(needle)
-                || $0.description.lowercased().contains(needle)
-        }
+    /// Downloads, at the top of the pane, has it.
+    private func isListedAbove(_ id: String) -> Bool {
+        model.modelDownload.lane.download(id) != nil || model.modelDownload.stoppedIDs.contains(id)
     }
 
     private func matching(_ variants: [ModelVariant]) -> [ModelVariant] {
         guard let needle = searchNeedle else { return variants }
-        return variants.filter { $0.displayName.lowercased().contains(needle) }
+        return variants.filter {
+            $0.displayName.lowercased().contains(needle) || $0.engineID.displayName.lowercased().contains(needle)
+        }
     }
 
     private var searchNeedle: String? {
@@ -572,26 +696,6 @@ struct ModelsSettingsPane: View {
             }
             Spacer()
         }
-    }
-}
-
-/// Owns the pane's only read of a download's progress, which changes at every percent. Reading it
-/// from the pane body instead would re-derive every section list a hundred times per download.
-private struct LiveRecommendedRow: View {
-    @Environment(AppModel.self) private var model
-    let variant: ModelVariant
-
-    var body: some View {
-        RecommendedRow(
-            variant: variant,
-            kind: kind,
-            onDownload: { model.downloadModel(variant.id) },
-            onCancelDownload: { model.cancelModelDownload(variant.id) }
-        )
-    }
-
-    private var kind: ModelCardRow.Kind {
-        model.modelDownload.lane.download(variant.id).map { .downloading(progress: $0.fraction) } ?? .available
     }
 }
 
