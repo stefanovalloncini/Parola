@@ -74,7 +74,11 @@ struct AutoExportSettings: View {
     }
 
     static func presetNames(for rule: AutoExportRule) -> [String] {
-        rule.presetIDs.compactMap { id in ExportPreset.formatPreset(id: id)?.name }
+        rule.presetIDs.compactMap { id in ExportPreset.formatPreset(id: id).map(title) }
+    }
+
+    static func title(of preset: ExportPreset) -> String {
+        Bundle.main.localizedString(forKey: preset.name, value: nil, table: nil)
     }
 
     private var filteredRuleIDs: Set<AutoExportRule.ID> {
@@ -125,7 +129,7 @@ private struct AutoExportRuleEditor: View {
                 FlowLayout(spacing: DS.Spacing.small) {
                     ForEach(ExportPreset.formatPresets) { preset in
                         let isOn = rule.presetIDs.contains(preset.id)
-                        FilterChip(title: preset.name, isSelected: isOn) {
+                        FilterChip(title: AutoExportSettings.title(of: preset), isSelected: isOn) {
                             if isOn {
                                 rule.presetIDs.removeAll { $0 == preset.id }
                             } else {
