@@ -10111,31 +10111,31 @@
         }
       }
     },
-    "Auto-detect lists more languages once the captions have heard enough to tell the spoken one.": {
+    "More languages appear here once Parola knows which one is spoken.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bei automatischer Erkennung erscheinen weitere Sprachen, sobald die Untertitel genug gehört haben, um die gesprochene zu bestimmen."
+            "value": "Weitere Sprachen erscheinen hier, sobald Parola die gesprochene erkannt hat."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con la detección automática, aparecen más idiomas cuando los subtítulos han oído lo suficiente para reconocer el que se habla."
+            "value": "Aquí aparecen más idiomas cuando Parola sabe cuál se habla."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "En détection automatique, d'autres langues apparaissent dès que les sous-titres en ont assez entendu pour reconnaître la langue parlée."
+            "value": "D'autres langues apparaissent ici dès que Parola reconnaît celle qui est parlée."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con il rilevamento automatico, le altre lingue compaiono quando i sottotitoli hanno sentito abbastanza per riconoscere quella parlata."
+            "value": "Qui compaiono altre lingue quando Parola ha capito quale si parla."
           }
         }
       }
@@ -14536,31 +14536,31 @@
         }
       }
     },
-    "Each line is translated into this language as it's confirmed, on your Mac.": {
+    "Each line is translated on your Mac.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jede Zeile wird auf dem Mac in diese Sprache übersetzt, sobald sie bestätigt ist."
+            "value": "Jede Zeile wird auf deinem Mac übersetzt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada línea se traduce a este idioma en cuanto se confirma, en tu Mac."
+            "value": "Cada línea se traduce en tu Mac."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque ligne est traduite dans cette langue dès qu'elle est confirmée, sur votre Mac."
+            "value": "Chaque ligne est traduite sur votre Mac."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ogni riga viene tradotta in questa lingua appena è confermata, sul tuo Mac."
+            "value": "Ogni riga viene tradotta sul tuo Mac."
           }
         }
       }
@@ -42807,35 +42807,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ascolta"
-          }
-        }
-      }
-    },
-    "Live captions show the words in a floating panel that stays above other windows.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live-Untertitel zeigen die Wörter in einem schwebenden Fenster über allen anderen Fenstern."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los subtítulos en directo muestran las palabras en un panel flotante que se queda por encima de las demás ventanas."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les sous-titres en direct affichent les mots dans une fenêtre flottante qui reste au-dessus des autres fenêtres."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I sottotitoli in tempo reale mostrano le parole in un pannello mobile che resta sopra le altre finestre."
           }
         }
       }
@@ -94188,60 +94159,60 @@
         }
       }
     },
-    "Used by Live Captions and by the live transcript of a recording. Automatic picks Parakeet when it's installed and knows the language, since it needs less power than Whisper.": {
+    "For Live Captions and live transcripts. Automatic picks Parakeet when it can, since it needs less power.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für Live-Untertitel und das Live-Transkript einer Aufnahme. „Automatisch“ wählt Parakeet, wenn es installiert ist und die Sprache kennt, da es weniger Strom braucht als Whisper."
+            "value": "Für Live-Untertitel und Live-Transkripte. „Automatisch“ nimmt nach Möglichkeit das sparsame Parakeet."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lo usan los subtítulos en directo y la transcripción en directo de una grabación. Automático elige Parakeet cuando está instalado y conoce el idioma, porque gasta menos energía que Whisper."
+            "value": "Para los subtítulos y transcripciones en directo. Automático elige Parakeet si puede: gasta menos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilisé par les sous-titres en direct et par la transcription en direct d'un enregistrement. Automatique choisit Parakeet s'il est installé et connaît la langue, car il consomme moins que Whisper."
+            "value": "Pour les sous-titres et transcriptions en direct. Automatique choisit si possible Parakeet, plus économe."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lo usano i sottotitoli in tempo reale e la trascrizione in tempo reale di una registrazione. Automatico sceglie Parakeet quando è installato e conosce la lingua, perché consuma meno di Whisper."
+            "value": "Per sottotitoli e trascrizioni in tempo reale. Automatico sceglie se può Parakeet, che consuma meno."
           }
         }
       }
     },
-    "Whisper models use more power for live text, which can warm up the Mac during a long call.": {
+    "Whisper can warm up the Mac in a long call.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Whisper-Modelle brauchen für Live-Text mehr Strom und können den Mac bei einem langen Anruf erwärmen."
+            "value": "Whisper kann den Mac bei einem langen Anruf erwärmen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los modelos Whisper gastan más energía con el texto en directo, lo que puede calentar el Mac en una llamada larga."
+            "value": "Whisper puede calentar el Mac en una llamada larga."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les modèles Whisper consomment plus pour le texte en direct, ce qui peut faire chauffer le Mac pendant un long appel."
+            "value": "Whisper peut faire chauffer le Mac pendant un long appel."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I modelli Whisper consumano di più per il testo in tempo reale e, in una chiamata lunga, possono scaldare il Mac."
+            "value": "Whisper può scaldare il Mac in una chiamata lunga."
           }
         }
       }

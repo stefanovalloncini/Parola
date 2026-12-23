@@ -135,7 +135,6 @@ struct SettingsCopyTests {
         let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
         let italian = try #require(Bundle(path: path))
         let keys = [
-            "Live captions show the words in a floating panel that stays above other windows.",
             "Microphone access is off",
             "Parola needs the microphone to record and dictate.",
             "Whisper translates from the detected source language into English. Only multilingual Whisper models can translate.",
