@@ -173,10 +173,11 @@ struct LibraryRowActions {
 
     var shareFiles: [LibraryEntryShareFile] {
         let finder = PersonalDataHider(model).finder
+        let model = model
         return entries.map { entry in
             LibraryEntryShareFile(
                 title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.settings.showAITitles), bundleURL: entry.bundleURL,
-                finder: finder
+                finder: finder, hidden: { [weak model] in if let model { PersonalDataHider.note($0, on: model) } }
             )
         }
     }
@@ -192,7 +193,7 @@ struct LibraryRowItemView: View {
         let label = Label(item.title(for: entries), systemImage: item.symbol(for: entries))
         switch item {
         case .share:
-            ShareLink(items: actions.shareFiles, preview: { SharePreview($0.title) })
+            ShareLink(items: actions.shareFiles, preview: { SharePreview($0.previewTitle) })
         case .labels, .moveToFolder, .category, .exportFormats, .sendTo, .runPrompt:
             Menu {
                 LibraryRowSubmenu(item: item, model: actions.model, entries: entries)

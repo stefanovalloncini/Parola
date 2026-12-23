@@ -303,7 +303,7 @@ final class TaskReminders {
 
     nonisolated static func line(for outcome: Outcome, bundle: Bundle = .main) -> String {
         let added = String(localized: "\(outcome.count) tasks added to “\(outcome.list)”", bundle: bundle)
-        return outcome.hidden.map { added + ". " + PersonalDataText.hidden($0, bundle: bundle) } ?? added
+        return outcome.hidden.map { added + ". " + PersonalDataText.hiddenWithCaution($0, bundle: bundle) } ?? added
     }
 
     nonisolated static func accessOffMessage(bundle: Bundle = .main) -> String {

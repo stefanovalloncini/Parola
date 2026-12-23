@@ -15,7 +15,7 @@ struct CatchMeUpCard: View {
                     Spacer(minLength: DS.Spacing.small)
                     if case .ready(let text) = state {
                         Button {
-                            PersonalDataHider.copy(text, from: model)
+                            PersonalDataHider.copy(text, within: PersonalDataContent(texts: [model.liveTranscriptPlainText()]), from: model)
                         } label: {
                             Image(systemName: "doc.on.doc")
                         }

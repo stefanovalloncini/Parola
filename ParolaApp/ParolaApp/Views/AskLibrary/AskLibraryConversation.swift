@@ -212,10 +212,12 @@ private struct CopyAnswerButton: View {
         Button {
             let text = AskLibraryModel.copyText(answer, title: model.citedTitle)
             // An answer about text another app showed goes back as it came.
-            if isAboutSelection { TranscriptPasteboard.write(text) } else { PersonalDataHider.copy(text, from: model) }
-            copied = true
+            var copy: Task<Bool, Never>?
+            if isAboutSelection { TranscriptPasteboard.write(text) } else { copy = PersonalDataHider.copy(text, from: model) }
             reset?.cancel()
-            reset = Task {
+            reset = Task { [copy] in
+                guard await copy?.value ?? true, !Task.isCancelled else { return }
+                copied = true
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }
                 copied = false

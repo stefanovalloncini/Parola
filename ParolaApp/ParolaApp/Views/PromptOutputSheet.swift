@@ -106,17 +106,20 @@ struct PromptOutputSheet: View {
     private func openInMail() {
         let draft = EmailDraft(from: shownText, title: model.currentTranscriptTitle)
         Task {
-            let outgoing = await PersonalDataHider(model).outgoing(PersonalDataContent(title: draft.subject, texts: [draft.body]))
+            let outgoing = await PersonalDataHider(model).outgoing(
+                PersonalDataContent(title: draft.subject, texts: [draft.body]), within: model.transcript.map { PersonalDataContent(transcript: $0) }
+            )
             model.openMailDraft(title: outgoing.title, body: outgoing.content.texts.first ?? "")
             PersonalDataHider.note(outgoing.count, on: model)
         }
     }
 
     private func copy() {
-        PersonalDataHider.copy(shownText, from: model)
-        copied = true
+        let copy = PersonalDataHider.copy(shownText, of: model.transcript, from: model)
         resetTask?.cancel()
         resetTask = Task {
+            guard await copy.value, !Task.isCancelled else { return }
+            copied = true
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
             copied = false

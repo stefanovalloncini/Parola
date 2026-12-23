@@ -37,7 +37,7 @@ struct RemoteAIAcknowledgementSheet: View {
                     .axLeaf("AIServices.Button.Acknowledge")
             }
         }
-        .sheetSize(width: 480, minHeight: 200, maxHeight: 380)
+        .sheetSize(width: 480, minHeight: 200, maxHeight: 440)
         .footerHasCancel()
     }
 
@@ -47,7 +47,7 @@ struct RemoteAIAcknowledgementSheet: View {
                 leaf: "AIServices.Toggle.HidePersonalData", settings: model.settings, isManaged: PersonalDataHider(model).isOnlineManaged
             )
             .toggleStyle(.checkbox)
-            Text("Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Names and addresses can be missed.")
+            Text("Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Some can be missed. The audio of a file transcribed online goes out as it is, with every voice; your vocabulary stays here.")
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)

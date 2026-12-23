@@ -184,6 +184,7 @@ struct TranscriptEditorHandlers {
     var heading: (TranscriptEditorHeadingHit) -> Void = { _ in }
     var seek: (TranscriptSegment.ID) -> Void = { _ in }
     var menu: (TranscriptTextMenuContext, TranscriptSegment.ID?, Set<TranscriptSegment.ID>) -> [[MenuActionItem]] = { _, _, _ in [] }
+    var copying: TranscriptCopying?
 }
 
 final class TranscriptEditorTextView: NSTextView {
@@ -348,7 +349,7 @@ final class TranscriptEditorTextView: NSTextView {
 
     @discardableResult
     private func pastePlain(from pboard: NSPasteboard) -> Bool {
-        guard let string = pboard.string(forType: .string) else { return false }
+        guard let string = handlers.copying?.original(pboard) ?? pboard.string(forType: .string) else { return false }
         let text = TranscriptEditorBurst.pasted(string)
         guard !text.isEmpty else { return false }
         endBurst(.caretJump)
@@ -453,7 +454,20 @@ final class TranscriptEditorTextView: NSTextView {
     override func copy(_ sender: Any?) {
         let selection = selectedRange()
         guard selection.length > 0, let storage = textStorage, NSMaxRange(selection) <= storage.length else { return }
-        TranscriptPasteboard.write((storage.string as NSString).substring(with: selection))
+        let selected = (storage.string as NSString).substring(with: selection)
+        if let copying = handlers.copying {
+            copying.copy(selected, pasteboard)
+        } else {
+            TranscriptPasteboard.write(selected, to: pasteboard)
+        }
+    }
+
+    override func dragSelection(with event: NSEvent, offset mouseOffset: NSSize, slideBack: Bool) -> Bool {
+        handlers.copying?.hides() != true && super.dragSelection(with: event, offset: mouseOffset, slideBack: slideBack)
+    }
+
+    override func validRequestor(forSendType sendType: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
+        sendType != nil && handlers.copying?.hides() == true ? nil : super.validRequestor(forSendType: sendType, returnType: returnType)
     }
 
     // MARK: - Clicks

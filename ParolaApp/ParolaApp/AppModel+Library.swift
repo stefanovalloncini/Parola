@@ -649,7 +649,7 @@ extension AppModel {
             }
         }
         var notice = ExportNotice.bulk(exported: entries.count - failures.count, of: entries.count, failures: failures, folder: folder)
-        notice.detail = hidden.map(PersonalDataText.hiddenWithCaution)
+        notice.detail = hidden.map { PersonalDataText.hiddenWithCaution($0) }
         return notice
     }
 

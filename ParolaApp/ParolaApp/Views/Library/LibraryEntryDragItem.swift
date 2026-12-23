@@ -42,32 +42,45 @@ struct LibraryEntryDragItem: Transferable, Identifiable {
     let title: String
     let bundleURL: URL
     var finder: PersonalDataFinder?
+    /// Told how much was hidden, once a target has taken the text.
+    var hidden: (@MainActor @Sendable (PersonalDataCount) -> Void)?
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .parolaDocument) { item in
             SentTransferredFile(try item.writeCopy(), allowAccessingOriginalFile: false)
         }
-        .suggestedFileName { $0.fileName }
+        // The name goes with the text too, and the title may hold someone's.
+        .suggestedFileName { $0.finder == nil ? $0.fileName : nil }
         .exportingCondition { $0.finder == nil }
         DataRepresentation(exportedContentType: .utf8PlainText) { item in
-            Data(try await LibraryEntryShareFile.text(title: item.title, bundleURL: item.bundleURL, finder: item.finder).text.utf8)
+            let outgoing = try await LibraryEntryShareFile.text(title: item.title, bundleURL: item.bundleURL, finder: item.finder)
+            if let count = outgoing.count { await item.hidden?(count) }
+            return Data(outgoing.text.utf8)
         }
         DataRepresentation(exportedContentType: .parolaRowDrag) { item in Data(item.id.utf8) }
     }
 
-    init(id: LibraryEntry.ID, title: String, bundleURL: URL, finder: PersonalDataFinder? = nil) {
+    init(
+        id: LibraryEntry.ID, title: String, bundleURL: URL, finder: PersonalDataFinder? = nil,
+        hidden: (@MainActor @Sendable (PersonalDataCount) -> Void)? = nil
+    ) {
         self.id = id
         self.title = title
         self.bundleURL = bundleURL
         self.finder = finder
+        self.hidden = hidden
     }
 
-    init(entry: LibraryEntry, showsAITitle: Bool, finder: PersonalDataFinder? = nil) {
+    init(
+        entry: LibraryEntry, showsAITitle: Bool, finder: PersonalDataFinder? = nil,
+        hidden: (@MainActor @Sendable (PersonalDataCount) -> Void)? = nil
+    ) {
         self.init(
             id: entry.id,
             title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showsAITitle),
             bundleURL: entry.bundleURL,
-            finder: finder
+            finder: finder,
+            hidden: hidden
         )
     }
 

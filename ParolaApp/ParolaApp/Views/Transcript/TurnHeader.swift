@@ -114,11 +114,12 @@ struct TurnHeader: View {
         }
         let copyText = copyText
         let model = model
+        let host = host
         items.append(MenuActionItem(
             id: "copy", title: heading.label == nil ? Text("Copy Paragraph") : Text("Copy Turn"), symbol: "doc.on.doc",
             leaf: "Chunk.MenuItem.CopyTurn"
         ) {
-            PersonalDataHider.copy(copyText(), from: model)
+            PersonalDataHider.copy(copyText(), of: host.transcript, from: model)
         })
         return items
     }

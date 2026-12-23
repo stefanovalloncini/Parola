@@ -29,7 +29,7 @@ struct DeliveryToast: View {
 
     private var hiddenText: String? {
         guard case .sent = notice.state else { return nil }
-        return notice.hidden.map(PersonalDataText.hiddenWithCaution)
+        return notice.hidden.map { PersonalDataText.hiddenWithCaution($0) }
     }
 
     private var actions: [ToastAction] {

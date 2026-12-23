@@ -154,7 +154,7 @@ struct PersonalDataSettings: View {
                 }
             }
         }
-        SettingHelper(text: "Parola looks on this Mac only. Names and street addresses can be missed, so read the text before you pass it on. Words you select and copy yourself, audio, videos, Parola documents, the command line tool and connected programs aren't covered.")
+        SettingHelper(text: "Parola looks on this Mac only. Names, addresses and numbers can be missed. Look it over before you send it. Audio, videos, Parola documents and the command line tool keep every word, and a program you connect to Parola reads your transcripts as they are. While personal data is hidden, words you select can be copied but not dragged out.")
     }
 
     private func hides(_ kind: PersonalDataKind) -> Binding<Bool> {

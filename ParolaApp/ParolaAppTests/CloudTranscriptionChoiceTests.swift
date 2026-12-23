@@ -59,6 +59,13 @@ struct CloudTranscriptionChoiceTests {
         #expect(model.cloudTranscriptionScopeNote == "Recordings, meetings, live text, captions and dictation stay on this Mac with \(label). Watched folders and Transcribe Again have their own choice.")
         let options = model.makeOptions(task: .transcribe, model: model.settings.selectedModel, language: nil, cloud: target)
         #expect(options.cloud?.service.model == "whisper-large-v3")
+        func vocabulary(_ cloud: CloudTranscriptionTarget?) -> String? {
+            model.makeOptions(task: .transcribe, model: model.settings.selectedModel, language: nil, cloud: cloud).initialPrompt
+        }
+        model.settings.initialPrompt = "Okonkwo"
+        #expect(vocabulary(target) == "Okonkwo")
+        model.settings.hidesPersonalDataOnline = true
+        #expect(vocabulary(target) == nil && vocabulary(nil) == "Okonkwo", "the names in it go nowhere while personal data is hidden online")
         #expect(model.currentOptions.cloud == nil)
         #expect(model.currentOptions(for: .microphone).cloud == nil)
         #expect(makeModel(defaults: defaults).fileTranscriptionService?.id == services[1].id)

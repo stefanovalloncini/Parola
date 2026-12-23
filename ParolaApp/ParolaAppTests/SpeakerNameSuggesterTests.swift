@@ -63,7 +63,8 @@ struct SpeakerNameSuggesterTests {
         func tokenBudget(for task: LanguageModelTask) -> TokenBudget { TokenBudget(for: summaryChoice) }
 
         func makeLanguageModel(
-            choice: LanguageModelProviderChoice, task: LanguageModelTask, instructions: String?, keyStore: (any APIKeyStore)?
+            choice: LanguageModelProviderChoice, task: LanguageModelTask, instructions: String?, keyStore: (any APIKeyStore)?,
+            about transcript: Transcript?
         ) async throws -> any LanguageModel {
             MockLanguageModel(response: MockLanguageModelResponse(text: "[]"), clock: ContinuousClock())
         }
