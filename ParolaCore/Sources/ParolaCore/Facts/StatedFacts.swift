@@ -174,6 +174,8 @@ struct FactReader {
     private var words: [String] = []
     private var pieces: [Piece] = []
     private var hours: Set<Int> = []
+    /// A quarter said without its hour, as in "at ten to seven, not at quarter past".
+    private var hasLooseQuarter = false
     private(set) var claims: [StatedFacts.Claim] = []
     private(set) var readings: Set<StatedFacts.Reading> = []
 
@@ -187,6 +189,9 @@ struct FactReader {
     mutating func read() {
         var index = 0
         while index < tokens.count { index += max(1, step(at: index)) }
+        if hasLooseQuarter {
+            for hour in hours { readings.formUnion([Self.time(hour, 15), Self.time(hour, -15)]) }
+        }
         joinPieces()
         loosenRepeats()
         loosenCorrections()
@@ -772,6 +777,7 @@ struct FactReader {
         case "hour": return isHalf(at: index + 1, after: 1) ? loose([1.5, 90, 30]) + 3 : loose([1])
         default:
             guard let share = spoken?.share(words[index]) else { return nil }
+            if share == 4 { hasLooseQuarter = true }
             return loose([share, 1, (100 / share).rounded(), 100 / share, (200 / share).rounded(), 75] + (share == 4 && isPartOfHour(within: 3) ? [15, 45] : []))
         }
     }
