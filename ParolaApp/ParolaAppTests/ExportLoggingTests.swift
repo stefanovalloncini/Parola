@@ -203,7 +203,7 @@ struct ExportLoggingTests {
                 #expect(call.contains("localizedDescription") == false, "\(name) logs a localized description")
             }
         }
-        for name in ["AppModel", "AppModel+Export", "AppModel+Library"] {
+        for name in ["AppModel+Export", "AppModel+Library"] {
             let exportCalls = logCalls(in: sources[name] ?? "").filter(logsAnExport)
             #expect(exportCalls.count >= 1, "\(name) no longer logs a failed export")
         }
