@@ -1024,7 +1024,7 @@ extension TranscriberMockSuites {
             model.modelDownloadOperation = { _, progress in
                 progress(0.4)
                 await gate.wait()
-                if fails { throw URLError(.badServerResponse) }
+                if fails { throw URLError(.fileDoesNotExist) }
             }
             guard model.downloadModel("openai_whisper-tiny") else { return false }
             return await waitUntil { model.modelDownload.lane.current?.fraction == 0.4 }

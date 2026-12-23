@@ -62,7 +62,7 @@ struct ModelDownloadTests {
     func stoppedDownloadKeepsTheModel() async {
         let model = makeModel()
         model.settings.selectedModel = Self.apple
-        model.modelDownloadOperation = { _, _ in throw URLError(.badServerResponse) }
+        model.modelDownloadOperation = { _, _ in throw URLError(.fileDoesNotExist) }
         #expect(model.downloadModel(Self.better, replacing: Self.apple))
         await model.modelDownload.settled(Self.better)
         #expect(model.modelDownload.failures[Self.better] != nil)
