@@ -55,11 +55,15 @@ public struct Prompt: Codable, Sendable, Identifiable, Hashable {
 }
 
 public extension Prompt {
+    /// For a prompt that only rewords: a small model asked to turn "quarter to five" into digits often gets them wrong.
+    private static let copiesFigures = "Copy every number, time, date, amount and name exactly as it is written: words stay words, digits stay digits."
+    private static let copiesFacts = copiesFigures + " Keep every condition, every question, every \"not\" and who does what."
+
     static let builtIns: [Prompt] = [
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
             name: "Cleanup",
-            instructions: "Clean up the transcript below. Remove filler words and false starts. Fix obvious transcription errors. Preserve speaker labels and the order of ideas. Don't rephrase, summarize, or change meaning.",
+            instructions: "Clean up the transcript below. Remove filler words and false starts. Fix obvious transcription errors. Preserve speaker labels and the order of ideas. Don't rephrase, summarize, or change meaning. \(copiesFacts)",
             isBuiltIn: true,
             version: 1
         ),
@@ -78,9 +82,9 @@ public extension Prompt {
             version: 1
         ),
         Prompt(
-            id: UUID(uuidString: "00000000-0000-0000-0000-000000000004")!,
+            id: professionalToneID,
             name: "Professional tone",
-            instructions: "Rewrite the transcript below in a professional, clear tone suitable for an email or memo. Keep the structure short.",
+            instructions: "Rewrite the text below in clear, polite, complete sentences, in the language it is in. Keep the meaning, every condition, every \"not\" and who does what; don't add anything. Start a new paragraph only where the subject changes. \(copiesFigures)",
             isBuiltIn: true,
             version: 1
         ),
@@ -101,28 +105,28 @@ public extension Prompt {
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000007")!,
             name: "Casual",
-            instructions: "Rewrite the text below in a casual, friendly tone. Keep the meaning intact but use plain everyday words and short sentences. Don't add new ideas.",
+            instructions: "Rewrite the text below in a casual, friendly tone, in the language it is in. Use plain everyday words and short sentences instead of stiff ones. Keep the meaning, every condition and who does what; don't add new ideas. \(copiesFigures)",
             isBuiltIn: true,
             version: 1
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000008")!,
             name: "Concise",
-            instructions: "Rewrite the text below as tightly as possible. Drop filler words and redundancy. Keep the same meaning. No bullet lists.",
+            instructions: "Rewrite the text below as tightly as possible, in the language it is in. Drop filler words and redundancy, but no fact. Keep the same meaning. No bullet lists. \(copiesFigures)",
             isBuiltIn: true,
             version: 1
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000009")!,
             name: "Note",
-            instructions: "Turn the dictated text below into a short personal note. One or two lines. No salutation, no signature, no bullets unless the speaker explicitly listed items.",
+            instructions: "Rewrite the text below as a short personal note, in the language it is in. Drop greetings, filler and small talk; add nothing and leave out no fact. \(copiesFacts) No salutation, no signature, no bullets unless the speaker explicitly listed items.",
             isBuiltIn: true,
             version: 1
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!,
             name: "Code comment",
-            instructions: "Turn the dictated text below into a single-line code comment. Lowercase first word unless it's a proper noun. No trailing period. Drop filler.",
+            instructions: "Rewrite the text below as a single-line code comment, in the language it is in. Drop filler; add nothing and leave out no fact. \(copiesFacts) Lowercase first word unless it's a proper noun. No trailing period.",
             isBuiltIn: true,
             version: 1
         ),
@@ -180,7 +184,7 @@ public extension Prompt {
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000012")!,
             name: "Paraphrase",
-            instructions: "Rewrite the text below in different words, keeping the same meaning and level of detail.",
+            instructions: "Rewrite the text below in different words, in the language it is in. Keep the same meaning and level of detail. \(copiesFigures)",
             isBuiltIn: true,
             version: 1
         ),
@@ -200,6 +204,9 @@ public extension Prompt {
         ),
     ]
 
+    /// The Professional tone built-in, which dictation's Email style runs.
+    static let professionalToneID = UUID(uuidString: "00000000-0000-0000-0000-000000000004")!
+
     /// The Follow-up email built-in.
     static let followUpEmailID = UUID(uuidString: "00000000-0000-0000-0000-000000000014")!
 
@@ -211,6 +218,40 @@ public extension Prompt {
 
     /// The built-ins offered for a dictation or a selection; Follow-up email reads a whole meeting.
     static let dictationBuiltIns = builtIns.filter { $0.id != followUpEmailID }
+
+    /// What a prompt may not change of the words it is given.
+    enum Promise: Sendable, Equatable {
+        /// It only rewords, so every number, date, name and address stays.
+        case everyFact
+        /// It writes in another language, so the numbers stay.
+        case numbers(into: String)
+        /// It picks, sums up or answers, or someone wrote it to do as they like.
+        case nothing
+    }
+
+    /// What this prompt may not change.
+    var promise: Promise {
+        if Self.rewordingIDs.contains(id) { return .everyFact }
+        return Self.translatingIDs[id].map { .numbers(into: $0) } ?? .nothing
+    }
+
+    // Cleanup, Professional tone, Casual, Concise, Note, Code comment, Split into paragraphs, Paraphrase.
+    private static let rewordingIDs = Set([
+        "00000000-0000-0000-0000-000000000001",
+        "00000000-0000-0000-0000-000000000004",
+        "00000000-0000-0000-0000-000000000007",
+        "00000000-0000-0000-0000-000000000008",
+        "00000000-0000-0000-0000-000000000009",
+        "00000000-0000-0000-0000-00000000000A",
+        "00000000-0000-0000-0000-00000000000C",
+        "00000000-0000-0000-0000-000000000012",
+    ].compactMap(UUID.init(uuidString:)))
+
+    // Translate to English, Translate to Italian.
+    private static let translatingIDs = [
+        UUID(uuidString: "00000000-0000-0000-0000-000000000002")!: "en",
+        UUID(uuidString: "00000000-0000-0000-0000-000000000003")!: "it",
+    ]
 
     /// Built-ins that answer briefly whatever the input's length; every other prompt,
     /// user prompts included, may answer at the length of what it was given.
