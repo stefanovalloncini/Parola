@@ -175,3 +175,11 @@ final class ModelDownload {
         takesOverFrom[id] != nil
     }
 }
+
+extension DownloadLane {
+    /// A test and a sandbox download from stand-ins, so what the Mac is connected to doesn't hold them up.
+    static func forLaunch(_ bootstrap: AppBootstrap, defaults: UserDefaults) -> DownloadLane {
+        guard bootstrap.mode == .test || bootstrap.sideEffects.isEmpty else { return DownloadLane(defaults: defaults) }
+        return DownloadLane(defaults: defaults, lines: { AsyncStream { $0.yield(.open) } })
+    }
+}

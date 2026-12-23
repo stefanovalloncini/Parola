@@ -64,7 +64,7 @@ final class CellularDownloadGate {
     @ObservationIgnored private let path: any DownloadPathMonitoring
     @ObservationIgnored private let isInstalled: (String) -> Bool
     @ObservationIgnored private var waiting: [UUID: CheckedContinuation<Bool, Never>] = [:]
-    /// Models the person agreed to download while the app runs: a take started during that download doesn't ask again.
+    /// Models the person agreed to download, until that download ends: a take started meanwhile doesn't ask again.
     @ObservationIgnored private var agreed: Set<String> = []
 
     init(
@@ -104,11 +104,23 @@ final class CellularDownloadGate {
     }
 
     func answer(_ allow: Bool) {
-        if allow, let pending { agreed.insert(pending.modelName) }
+        if allow, let pending { agree(to: pending.modelName) }
         pending = nil
         let continuations = waiting.values
         waiting = [:]
         for continuation in continuations { continuation.resume(returning: allow) }
+    }
+
+    func agree(to modelName: String) {
+        agreed.insert(modelName)
+    }
+
+    func hasAgreed(to modelName: String) -> Bool {
+        agreed.contains(modelName)
+    }
+
+    func forgetAnswer(for modelName: String) {
+        agreed.remove(modelName)
     }
 
     private func withdraw(_ ticket: UUID) {

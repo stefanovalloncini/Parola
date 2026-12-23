@@ -17,11 +17,20 @@ enum DownloadText {
         switch state {
         case .waiting: return String(localized: "Waiting its turn", bundle: bundle) + " · " + held
         case .paused: return String(localized: "Paused", bundle: bundle) + " · " + held
-        case .offline: return String(localized: "Waiting for the connection", bundle: bundle) + " · " + held
+        case .offline, .metered, .retrying: return heldUp(state, bundle: bundle) + " · " + held
         case .running:
             guard let bytesPerSecond, let secondsLeft, secondsLeft > 1 else { return held }
             let left = String(localized: "\(ETACalculator.format(secondsLeft)) left", bundle: bundle)
             return "\(held) · \(AppFormat.byteSize(Int64(bytesPerSecond)))/s · \(left)"
+        }
+    }
+
+    /// What a held-up download waits for.
+    nonisolated static func heldUp(_ state: Download.State, bundle: Bundle = .main) -> String {
+        switch state {
+        case .metered: String(localized: "Waiting for Wi-Fi", bundle: bundle)
+        case .retrying: String(localized: "Trying again in a moment", bundle: bundle)
+        default: String(localized: "Waiting for the connection", bundle: bundle)
         }
     }
 

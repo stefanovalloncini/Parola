@@ -16,16 +16,42 @@ public enum ModelDownloadFailure {
     }
 
     public static func reason(for error: any Error) -> String {
+        if case ParolaError.modelDownloadFailed(_, let underlying) = error { return underlying }
         let chain = causes(of: error)
         if chain.contains(where: isOfflineCode) { return FixedFailureText.downloadOffline }
         if chain.contains(where: isDiskFullCode) { return FixedFailureText.downloadDiskFull }
+        if chain.contains(where: isBrokenAnswerCode) { return brokenAnswer }
         return error.localizedDescription
     }
 
-    /// Whether `error` says the connection went, so the same download is worth another try once it is back.
-    public static func isConnectionLoss(_ error: any Error) -> Bool {
-        if case ParolaError.modelDownloadFailed(_, let underlying) = error { return underlying == FixedFailureText.downloadOffline }
-        return causes(of: error).contains(where: isOfflineCode)
+    /// Whether the same download may well go through later: the connection went, or the server was busy or broke off.
+    public static func isWorthAnotherTry(_ error: any Error) -> Bool {
+        let reason = reason(for: error)
+        guard reason != FixedFailureText.downloadOffline, reason != brokenAnswer else { return true }
+        guard let status = reason.firstMatch(of: /HTTP (\d{3})\b/).flatMap({ Int($0.output.1) }) else { return false }
+        return status == 429 || (500..<600).contains(status)
+    }
+
+    /// The seconds the server that refused asked to be left alone.
+    public static func retryAfter(_ error: any Error) -> TimeInterval? {
+        reason(for: error).firstMatch(of: /, retry after (\d+) s$/).flatMap { TimeInterval($0.output.1) }
+    }
+
+    static func retryAfter(_ response: HTTPURLResponse) -> TimeInterval? {
+        guard let header = response.value(forHTTPHeaderField: "Retry-After") else { return nil }
+        return HTTPResult(status: response.statusCode, headers: ["retry-after": header]).retryAfter()
+    }
+
+    /// A refusal's reason, in the one form `isWorthAnotherTry` and `retryAfter` read.
+    static func refusal(_ what: String, retryAfter: TimeInterval?) -> String {
+        guard let retryAfter, retryAfter > 0, retryAfter < 1e9 else { return what }
+        return what + ", retry after \(Int(retryAfter.rounded(.up))) s"
+    }
+
+    private static let brokenAnswer = "The server's answer broke off."
+
+    private static func isBrokenAnswerCode(_ error: NSError) -> Bool {
+        error.domain == NSURLErrorDomain && [NSURLErrorSecureConnectionFailed, NSURLErrorBadServerResponse].contains(error.code)
     }
 
     private static let offlineCodes: Set<Int> = [

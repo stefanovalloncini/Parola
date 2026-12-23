@@ -225,6 +225,7 @@ private struct ModelNote: View {
 }
 
 private struct ComingModelRow: View {
+    @Environment(AppModel.self) private var model
     let download: Download
     let lane: DownloadLane
 
@@ -233,7 +234,7 @@ private struct ComingModelRow: View {
             HStack(spacing: 0) {
                 Text(verbatim: download.title).font(.body)
                 Spacer(minLength: DS.Spacing.small)
-                if download.state == .paused || download.state == .offline {
+                if download.state == .paused || download.state == .offline || download.state == .retrying {
                     button("play.circle", label: Text("Resume download of \(download.title)")) { lane.resume(download.id) }
                 } else {
                     button("pause.circle", label: Text("Pause download of \(download.title)")) { lane.pause(download.id) }
@@ -249,6 +250,12 @@ private struct ComingModelRow: View {
             }
             .padding(.bottom, DS.Spacing.tight)
             .accessibilityElement(children: .combine)
+            if download.state == .metered {
+                Button("Download Anyway") { model.downloadAnyway(download.id) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .padding(.bottom, DS.Spacing.tight)
+            }
         }
     }
 

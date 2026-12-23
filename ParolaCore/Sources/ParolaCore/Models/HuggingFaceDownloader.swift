@@ -293,17 +293,19 @@ package enum HuggingFaceDownloader {
         let url = try resolveURL(repo: repo, path: entry.path, revision: revision)
         var wentOn = (fileSize(at: part) ?? 0) > 0
         while true {
-            let status: Int
+            let answer: PartDownload.Answer
             do {
-                status = try await fetchFile(at: url, into: part, size: entry.size, urlSession: urlSession, onWritten: onWritten)
+                answer = try await fetchFile(at: url, into: part, size: entry.size, urlSession: urlSession, onWritten: onWritten)
             } catch {
                 // What a full disk has room for again is better given back than kept half done.
                 if ModelDownloadFailure.isDiskFull(error) { try? fm.removeItem(at: parts) }
                 throw error
             }
-            guard (200..<300).contains(status) else {
-                ParolaLog.error(.models, "file download returned HTTP \(status)", [.count: .int(finished)])
-                throw ParolaError.modelDownloadFailed(repo, underlying: "HTTP \(status) for \(entry.path)")
+            guard (200..<300).contains(answer.status) else {
+                ParolaLog.error(.models, "file download returned HTTP \(answer.status)", [.count: .int(finished)])
+                throw ParolaError.modelDownloadFailed(
+                    repo, underlying: ModelDownloadFailure.refusal("HTTP \(answer.status) for \(entry.path)", retryAfter: answer.retryAfter)
+                )
             }
             guard let got = try mismatch(of: part, with: entry) else { break }
             ParolaLog.fault(.models, "checksum mismatch, file discarded", [.bytes: .bytes(fileSize(at: part) ?? 0)])
@@ -350,19 +352,19 @@ package enum HuggingFaceDownloader {
     /// A lost connection goes on at once while bytes keep coming; one that brings none is tried three times.
     static func fetchFile(
         at url: URL, into part: URL, size: Int64?, urlSession: URLSession, onWritten: @escaping @Sendable (Int64) -> Void
-    ) async throws -> Int {
+    ) async throws -> PartDownload.Answer {
         var triesLeft = 3
         while true {
             let before = fileSize(at: part) ?? 0
-            if let size, size > 0, before == size { return 200 }
+            if let size, size > 0, before == size { return PartDownload.Answer(status: 200) }
             if let size, before > size { try? FileManager.default.removeItem(at: part) }
             var lost: URLError?
             do {
-                let status = try await PartDownload.run(url, into: part, session: urlSession, onWritten: onWritten)
-                if status == 416 {
+                let answer = try await PartDownload.run(url, into: part, session: urlSession, onWritten: onWritten)
+                if answer.status == 416 {
                     try? FileManager.default.removeItem(at: part)
-                } else if !(200..<300).contains(status) || size == nil || (fileSize(at: part) ?? 0) >= size ?? 0 {
-                    return status
+                } else if !(200..<300).contains(answer.status) || size == nil || (fileSize(at: part) ?? 0) >= size ?? 0 {
+                    return answer
                 }
             } catch let error as URLError where error.code == .networkConnectionLost || error.code == .timedOut {
                 lost = error
@@ -372,7 +374,7 @@ package enum HuggingFaceDownloader {
             triesLeft = gained ? 3 : triesLeft - 1
             guard triesLeft > 0 else {
                 if let lost { throw lost }
-                return 200
+                return PartDownload.Answer(status: 200)
             }
         }
     }
@@ -468,12 +470,12 @@ package enum HuggingFaceDownloader {
             guard let page = treePageURL(endpoint, cursor: cursor) else {
                 throw ParolaError.modelDownloadFailed(repo, underlying: "Bad tree page cursor")
             }
-            var request = URLRequest(url: page)
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            let (data, response) = try await urlSession.data(for: request)
-            let httpStatus = (response as? HTTPURLResponse)?.statusCode
-            guard let httpStatus, (200..<300).contains(httpStatus) else {
-                throw ParolaError.modelDownloadFailed(repo, underlying: "Tree HTTP \(httpStatus ?? -1)")
+            let (data, response) = try await urlSession.data(for: .download(page))
+            let http = response as? HTTPURLResponse
+            guard let status = http?.statusCode, (200..<300).contains(status) else {
+                throw ParolaError.modelDownloadFailed(
+                    repo, underlying: ModelDownloadFailure.refusal("Tree HTTP \(http?.statusCode ?? -1)", retryAfter: http.flatMap(ModelDownloadFailure.retryAfter))
+                )
             }
             entries += try JSONDecoder().decode([TreeEntry].self, from: data)
             cursor = try nextPageCursor(of: response, repo: repo)

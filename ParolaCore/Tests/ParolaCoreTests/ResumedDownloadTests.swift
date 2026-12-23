@@ -107,6 +107,21 @@ struct ResumedDownloadTests {
         #expect(reason(in: store) == nil)
     }
 
+    @Test("no request of a download nobody agreed to uses an expensive or limited line", arguments: [true, false])
+    func requestsStayOffMeteredLines(agreed: Bool) async throws {
+        let (store, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let hub = try Hub(weights: Self.bytes(1_000)), answers = hub.stub()
+        let lines = OSAllocatedUnfairLock(initialState: [Bool]())
+        let stub = HubStub { request in
+            lines.withLock { $0 += [request.allowsExpensiveNetworkAccess, request.allowsConstrainedNetworkAccess] }
+            return answers.route(request)
+        }
+        try await MeteredLines.$allowed.withValue(agreed) { try await hub.fetch(into: store, stub) }
+        #expect(lines.withLock { $0.count } == 2 * (hub.files.count + 1))
+        #expect(lines.withLock { $0.allSatisfy { $0 == agreed } })
+    }
+
     @Test("a repository that changed between two tries is fetched as it is now, never mixed with the files of before")
     func changedRepositoryIsNotMixed() async throws {
         let (store, directory) = try makeStore()

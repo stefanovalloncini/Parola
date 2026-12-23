@@ -59,8 +59,8 @@ extension AppModel {
                 try await lane.run(pack.id, title: ReadAloudVoices.packTitle(pack), bytes: pack.sizeBytes) { progress in
                     do {
                         try await neural.download(pack, progress)
-                    } catch VoiceStore.Failure.downloadFailed(let pack, FixedFailureText.downloadOffline) {
-                        throw ParolaError.modelDownloadFailed(pack, underlying: FixedFailureText.downloadOffline)
+                    } catch VoiceStore.Failure.downloadFailed(let pack, let reason) {
+                        throw ParolaError.modelDownloadFailed(pack, underlying: reason)
                     }
                 }
                 let sample = ReadAloudVoices.neuralPreview(language: language).language

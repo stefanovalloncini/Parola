@@ -2594,7 +2594,9 @@ final class AppModel {
             showsInTestMode: bootstrap.showsIntroduction,
             features: resolvedFeatures
         )
-        self.modelDownload = ModelDownload(defaults: defaults, offeredID: ModelDownload.offer(managed: managed))
+        self.modelDownload = ModelDownload(
+            defaults: defaults, offeredID: ModelDownload.offer(managed: managed), lane: .forLaunch(bootstrap, defaults: defaults)
+        )
         var readAloudEnvironment = ReadAloudEnvironment.make(for: bootstrap)
         let nowPlayingOwner = NowPlayingOwner(system: readAloudEnvironment.nowPlaying())
         readAloudEnvironment.nowPlaying = { nowPlayingOwner.lane() }
@@ -2799,7 +2801,7 @@ final class AppModel {
             await self?.refreshDictationTriggerPrompts()
         }
         observeTranscriptEditorDefault()
-        if bootstrap.mode == .normal, !store.folderIsAway { resumeUnfinishedDownloads() }
+        if bootstrap.mode == .normal, !sideEffects.isEmpty, !store.folderIsAway { resumeUnfinishedDownloads() }
     }
 
     convenience init(
@@ -3134,13 +3136,15 @@ final class AppModel {
         }
     }
 
-    /// Goes on with what was coming down when Parola quit; one the person had paused stays where it is.
+    /// Goes on with what was coming down when Parola quit; one the person had paused stays where it is, and so do all on an expensive
+    /// or limited connection.
     func resumeUnfinishedDownloads() {
         let store = store
         Task { [weak self] in
             try? await OffMain.io { store.endUnfinishedChecks() }
             guard let self else { return }
             refreshModelList()
+            guard await !modelDownload.lane.isMetered() else { return }
             for id in modelDownload.lane.unfinishedAtQuit {
                 if ModelCatalog.shippedVariant(id: id) != nil {
                     if !store.isInstalled(id) { downloadModel(id) }

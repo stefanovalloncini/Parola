@@ -15,12 +15,20 @@ struct DownloadProgress: View {
                 button("Cancel this download", symbol: "xmark.circle.fill", leaf: "CancelDownload") { lane.cancel(download.id) }
                     .accessibilityLabel("Cancel download of \(download.title)")
             }
-            Text(verbatim: DownloadText.line(for: download))
-                .font(DS.Font.secondary)
-                .monospacedDigit()
-                .foregroundStyle(DS.Color.secondaryText)
-                .lineLimit(1)
-                .axLeaf("\(leaf).Text.DownloadStatus")
+            HStack(spacing: DS.Spacing.small) {
+                Text(verbatim: DownloadText.line(for: download))
+                    .monospacedDigit()
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .lineLimit(1)
+                    .axLeaf("\(leaf).Text.DownloadStatus")
+                if download.state == .metered {
+                    Button("Download Anyway") { lane.useAnyLine(download.id) }
+                        .buttonStyle(.link)
+                        .help("Uses the connection you have now, a hotspot or one in Low Data Mode")
+                        .axLeaf("\(leaf).Button.DownloadAnyway")
+                }
+            }
+            .font(DS.Font.secondary)
         }
     }
 
@@ -28,7 +36,7 @@ struct DownloadProgress: View {
 
     @ViewBuilder
     private var pauseButton: some View {
-        if download.state == .paused || download.state == .offline {
+        if download.state == .paused || download.state == .offline || download.state == .retrying {
             button("Go on with this download", symbol: "play.circle.fill", leaf: "ResumeDownload") { lane.resume(download.id) }
                 .accessibilityLabel("Resume download of \(download.title)")
         } else {

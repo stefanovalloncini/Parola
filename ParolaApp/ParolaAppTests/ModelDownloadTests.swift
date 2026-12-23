@@ -39,7 +39,8 @@ struct ModelDownloadTests {
 
     @Test("the new model takes over when it lands, unless another was picked meanwhile; a second pick of it counts from then")
     func takesOverOnArrival() async {
-        let download = ModelDownload(defaults: temporaryDefaults(), offeredID: Self.better)
+        let defaults = temporaryDefaults(), lane = DownloadLane(defaults: defaults, lines: FakeNetwork(.open).lines)
+        let download = ModelDownload(defaults: defaults, offeredID: Self.better, lane: lane)
         func fetch(replacing current: String?) async {
             download.start(Self.better, replacing: current) { _ in } ended: { _ in }
             await download.settled(Self.better)
@@ -142,7 +143,9 @@ struct ModelDownloadTests {
     @Test("the better model is suggested to Apple Speech alone, until it is declined")
     func offerRules() async {
         let defaults = temporaryDefaults()
-        let download = ModelDownload(defaults: defaults, offeredID: Self.better)
+        let download = ModelDownload(
+            defaults: defaults, offeredID: Self.better, lane: DownloadLane(defaults: defaults, lines: FakeNetwork(.open).lines)
+        )
         #expect(download.offer(selected: Self.apple, downloaded: []) == Self.better)
         #expect(download.offer(selected: Self.tiny, downloaded: []) == nil)
         #expect(download.offer(selected: Self.apple, downloaded: [Self.tiny]) == nil)
@@ -192,7 +195,7 @@ struct DownloadLaneTests {
 
     @Test("one comes down at a time in the order asked for, and a paused one gives up its place and goes on from where it was")
     func oneAtATimeAndPause() async throws {
-        let lane = DownloadLane(defaults: temporaryDefaults()) { _ in true }
+        let lane = DownloadLane(defaults: temporaryDefaults(), lines: FakeNetwork(.open).lines)
         let first = Steps(), second = Steps()
         let one = Task { try await lane.run("one", title: "One", bytes: 100) { try await first.run($0) } }
         await waitUntil { lane.download("one")?.state == .running }
@@ -219,13 +222,19 @@ struct DownloadLaneTests {
 
     @Test("a connection that goes is waited for and the download goes on; one that brings nothing five times over ends it")
     func waitsForTheConnection() async throws {
-        let lane = DownloadLane(defaults: temporaryDefaults()) { _ in false }
+        let slept = OSAllocatedUnfairLock(initialState: [Double]())
+        let lane = DownloadLane(defaults: temporaryDefaults(), lines: FakeNetwork(.open).lines) { seconds in slept.withLock { $0.append(seconds) } }
         let tries = OSAllocatedUnfairLock(initialState: 0)
         try await lane.run("one", title: "One", bytes: 100) { _ in
-            let count = tries.withLock { $0 += 1; return $0 }
-            if count < 3 { throw URLError(.notConnectedToInternet) }
+            switch tries.withLock({ $0 += 1; return $0 }) {
+            case 1: throw URLError(.notConnectedToInternet)
+            case 2: throw ParolaError.modelDownloadFailed("one", underlying: "HTTP 429 for a.bin, retry after 120 s")
+            case 3: throw ParolaError.modelDownloadFailed("one", underlying: "HTTP 503 for a.bin")
+            default: break
+            }
         }
-        #expect(tries.withLock { $0 } == 3)
+        #expect(tries.withLock { $0 } == 4)
+        #expect(slept.withLock { $0 } == [4, 120, 16])
 
         tries.withLock { $0 = 0 }
         await #expect(throws: URLError.self) {
@@ -238,12 +247,59 @@ struct DownloadLaneTests {
         #expect(lane.downloads.isEmpty)
     }
 
+    @Test("a download begun on Wi-Fi waits when only an expensive or limited line is left, and goes on by itself on Wi-Fi")
+    func staysOffAMeteredLine() async throws {
+        let network = FakeNetwork(.open)
+        let lane = DownloadLane(defaults: temporaryDefaults(), lines: network.lines) { _ in }
+        let allowed = OSAllocatedUnfairLock(initialState: [Bool]())
+        let lost = AsyncStream<Void>.makeStream()
+        let one = Task {
+            try await lane.run("one", title: "One", bytes: 100) { _ in
+                let tries = allowed.withLock { $0.append(MeteredLines.allowed); return $0.count }
+                guard tries == 1 else { return }
+                for await _ in lost.stream { break }
+                throw URLError(.networkConnectionLost)
+            }
+        }
+        await waitUntil { allowed.withLock { $0.count } == 1 }
+        network.change(to: .metered)
+        lost.continuation.yield()
+        await waitUntil { lane.download("one")?.state == .metered }
+        #expect(lane.download("one")?.state == .metered)
+        #expect(allowed.withLock { $0 } == [false])
+        network.change(to: .open)
+        try await one.value
+        #expect(allowed.withLock { $0 } == [false, false])
+    }
+
+    @Test("a yes to an expensive or limited line counts for that download only, which passes the ones that wait for Wi-Fi")
+    func theYesIsForOneDownload() async throws {
+        let lane = DownloadLane(defaults: temporaryDefaults(), lines: FakeNetwork(.metered).lines)
+        let ran = OSAllocatedUnfairLock(initialState: [String]())
+        let work: @Sendable (String) -> DownloadLane.Work = { id in
+            { _ in ran.withLock { $0.append("\(id) \(MeteredLines.allowed)") } }
+        }
+        let one = Task { try await lane.run("one", title: "One", bytes: 1, work: work("one")) }
+        await waitUntil { lane.download("one")?.state == .metered }
+        try await lane.run("agreed", title: "Agreed", bytes: 1, onAnyLine: true, work: work("agreed"))
+        #expect(ran.withLock { $0 } == ["agreed true"])
+        #expect(lane.download("one")?.state == .metered)
+
+        lane.useAnyLine("one")
+        try await one.value
+        #expect(ran.withLock { $0 } == ["agreed true", "one true"])
+
+        let again = Task { try await lane.run("one", title: "One", bytes: 1, work: work("one")) }
+        await waitUntil { lane.download("one")?.state == .metered }
+        #expect(lane.download("one")?.state == .metered)
+        again.cancel()
+        await #expect(throws: CancellationError.self) { try await again.value }
+        #expect(ran.withLock { $0.count } == 2)
+    }
+
     @Test("a cancel ends one that runs, one that waits its turn and one that waits for the connection")
     func cancelEndsEveryState() async {
-        let lane = DownloadLane(defaults: temporaryDefaults()) { _ in
-            try? await Task.sleep(for: .seconds(60))
-            return true
-        }
+        let lane = DownloadLane(defaults: temporaryDefaults(), lines: FakeNetwork(.away).lines)
         let offline = Task { try await lane.run("offline", title: "", bytes: 1) { _ in throw URLError(.networkConnectionLost) } }
         await waitUntil { lane.download("offline")?.state == .offline }
         let waiting = Task { try await lane.run("waiting", title: "", bytes: 1) { _ in } }
@@ -262,7 +318,7 @@ struct DownloadLaneTests {
     @Test("a quit remembers what was coming down and not what was paused")
     func rememberedAcrossAQuit() async {
         let defaults = temporaryDefaults()
-        let lane = DownloadLane(defaults: defaults) { _ in true }
+        let lane = DownloadLane(defaults: defaults, lines: FakeNetwork(.open).lines)
         for id in ["one", "two"] {
             Task { try? await lane.run(id, title: id, bytes: 1) { _ in try await Task.sleep(for: .seconds(60)) } }
             await waitUntil { lane.download(id) != nil }
@@ -275,5 +331,37 @@ struct DownloadLaneTests {
         lane.cancel("two")
         await waitUntil { lane.downloads.isEmpty }
         #expect(DownloadLane(defaults: defaults).unfinishedAtQuit.isEmpty)
+    }
+}
+
+/// A network whose kind of line the test changes; whoever listens hears the line there is and each change.
+private final class FakeNetwork: Sendable {
+    private struct State {
+        var line: DownloadLane.Line
+        var listeners: [AsyncStream<DownloadLane.Line>.Continuation] = []
+    }
+
+    private let state: OSAllocatedUnfairLock<State>
+
+    init(_ line: DownloadLane.Line) {
+        state = OSAllocatedUnfairLock(initialState: State(line: line))
+    }
+
+    var lines: DownloadLane.Lines {
+        { [state] in
+            AsyncStream { continuation in
+                state.withLock {
+                    $0.listeners.append(continuation)
+                    continuation.yield($0.line)
+                }
+            }
+        }
+    }
+
+    func change(to line: DownloadLane.Line) {
+        state.withLock { state in
+            state.line = line
+            for listener in state.listeners { listener.yield(line) }
+        }
     }
 }
