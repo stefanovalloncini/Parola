@@ -1414,6 +1414,8 @@ private struct SoundingTextInserter: TextInserter {
         try await base.insert(text)
         await inserted()
     }
+
+    func textAsInserted(_ text: String) -> String { base.textAsInserted(text) }
 }
 
 private struct MenuClosingTextInserter: TextInserter {
@@ -1424,7 +1426,7 @@ private struct MenuClosingTextInserter: TextInserter {
     /// A menu that won't close would take the paste or the typed keys, so the text stays on the clipboard instead.
     func insert(_ text: String) async throws {
         guard await closeMenu() else {
-            let name = pasteboardName
+            let name = pasteboardName, text = textAsInserted(text)
             await MainActor.run {
                 let pasteboard = NSPasteboard(name: name)
                 pasteboard.clearContents()
@@ -1434,6 +1436,8 @@ private struct MenuClosingTextInserter: TextInserter {
         }
         try await base.insert(text)
     }
+
+    func textAsInserted(_ text: String) -> String { base.textAsInserted(text) }
 }
 
 private struct GatedTextInserter: TextInserter {
@@ -1444,6 +1448,8 @@ private struct GatedTextInserter: TextInserter {
         guard gate.isOpen else { throw CancellationError() }
         try await base.insert(text)
     }
+
+    func textAsInserted(_ text: String) -> String { base.textAsInserted(text) }
 }
 
 /// What the HUD shows for a moment once a take has landed and nothing else is going on.
