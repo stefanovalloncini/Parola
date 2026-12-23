@@ -224,6 +224,10 @@ struct ChatSheet: View {
         if prompt == nil { model.chatDrafts[entry.id] = "" }
         turnError = nil
         let question = ChatMessage(role: .user, text: text)
+        if let smallTalk = SmallTalk(text) {
+            Task { await keep([question, ChatMessage(role: .assistant, text: Self.words(for: smallTalk))]) }
+            return
+        }
         asked = question
         answering = Task {
             var failure: (any Error)?
@@ -247,6 +251,15 @@ struct ChatSheet: View {
             asked = nil
             reply = ""
             if !turns.isEmpty { await keep(turns) }
+        }
+    }
+
+    /// The model takes a greeting for a question, and answers it with a line of the transcript.
+    static func words(for smallTalk: SmallTalk, bundle: Bundle = .main) -> String {
+        switch smallTalk {
+        case .greeting: String(localized: "Hello! What would you like to know about this recording?", bundle: bundle)
+        case .thanks: String(localized: "You're welcome!", bundle: bundle)
+        case .help: String(localized: "Ask anything about this recording. The answer comes from what was said in it.", bundle: bundle)
         }
     }
 
