@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 extension AppModel.Route {
-    /// The field's own prompt: the Library's also takes a link, and two pages have a shorter one where the full name runs past the field.
+    /// The field's own prompt: the Library's also takes a link, and a page whose full name runs past the field in some language has a shorter one there.
     func searchPrompt(acceptsLinks: Bool, bundle: Bundle = .main) -> String? {
         switch self {
         case .transcript where acceptsLinks: String(localized: "Search or paste a link", bundle: bundle)
@@ -36,7 +36,7 @@ struct ToolbarSearch: ViewModifier {
     private var dictationHistory: Bool { route == .transcript && model.showsDictationHistory }
 
     private var prompt: String {
-        if dictationHistory { return String(localized: "Search Dictations") }
+        if dictationHistory { return String(localized: "Search.Prompt.Dictations") }
         return route.searchPrompt(acceptsLinks: model.features.isEnabled(.youtube)) ?? ""
     }
 
