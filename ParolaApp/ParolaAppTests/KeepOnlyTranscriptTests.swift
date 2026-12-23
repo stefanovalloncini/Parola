@@ -802,16 +802,7 @@ struct KeepOnlyTranscriptTests {
     }
 
     private static func silentWAV() -> Data {
-        let sampleRate = 16_000, frames = 4_800
-        var data = Data()
-        func ascii(_ text: String) { data.append(contentsOf: Array(text.utf8)) }
-        func le32(_ value: UInt32) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
-        func le16(_ value: UInt16) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
-        ascii("RIFF"); le32(UInt32(36 + frames * 2)); ascii("WAVE")
-        ascii("fmt "); le32(16); le16(1); le16(1); le32(UInt32(sampleRate)); le32(UInt32(sampleRate * 2)); le16(2); le16(16)
-        ascii("data"); le32(UInt32(frames * 2))
-        data.append(Data(count: frames * 2))
-        return data
+        return TestAudio.silence()
     }
 }
 

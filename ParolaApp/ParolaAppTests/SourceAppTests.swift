@@ -140,18 +140,7 @@ extension TranscriberMockSuites {
         }
 
         private static func silentWAV() -> Data {
-            let sampleRate = 16_000
-            let dataBytes = Int(Double(sampleRate) * 0.3) * 2
-            var data = Data()
-            func ascii(_ s: String) { data.append(contentsOf: Array(s.utf8)) }
-            func le32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
-            func le16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
-            ascii("RIFF"); le32(UInt32(36 + dataBytes)); ascii("WAVE")
-            ascii("fmt "); le32(16); le16(1); le16(1)
-            le32(UInt32(sampleRate)); le32(UInt32(sampleRate * 2)); le16(2); le16(16)
-            ascii("data"); le32(UInt32(dataBytes))
-            data.append(Data(count: dataBytes))
-            return data
+            return TestAudio.silence()
         }
     }
 }
