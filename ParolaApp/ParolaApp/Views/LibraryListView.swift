@@ -522,7 +522,7 @@ private struct LibraryBrowseList: View, Equatable {
 
     private var folderShelf: AnyView? {
         guard let page = model.folderPage else {
-            return shelfFolders.isEmpty ? nil : AnyView(FolderShelf(folders: shelfFolders, rowLimit: 2))
+            return shelfFolders.isEmpty ? nil : AnyView(FolderShelf(folders: shelfFolders, foldsToOneRow: true))
         }
         let subfolders = model.libraryFolders.children(of: page.id)
         return subfolders.isEmpty ? nil : AnyView(FolderShelf(folders: subfolders))
