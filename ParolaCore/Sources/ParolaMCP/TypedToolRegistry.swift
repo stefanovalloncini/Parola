@@ -165,7 +165,8 @@ public enum TypedToolRegistry {
             annotations: .writes(),
             description: "Change the model selected in the running app. Pass a variant id from parola_list_models (e.g. 'openai_whisper-large-v3_turbo').",
             properties: [.string("name", description: "Model variant id.")],
-            required: ["name"]
+            required: ["name"],
+            edits: "the app's model"
         ),
         TypedTool(
             name: "parola_transcribe_file",

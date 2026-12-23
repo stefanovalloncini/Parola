@@ -95,12 +95,11 @@ folders.
   take files only, not a folder of them.
 - A folder that doesn't exist stops the server at launch, with a message on
   stderr.
-- The tools that [change an entry or a word](#changing-an-entry-or-a-word) are
-  off. Add `--allow-edits` to turn them on; it does nothing without `--allow`.
+- The tools that [change an entry or a word](#changing-an-entry-or-a-word) and
+  `parola_select_model` are off. Add `--allow-edits` to turn them on; it does nothing without `--allow`.
 - Deleting an entry or a model and changing a setting stay off with
   `--allow-edits` too, also under the older `parola_app_*` names, which are still
-  callable though `tools/list` leaves them out. `parola_select_model` still picks
-  the app's model.
+  callable though `tools/list` leaves them out.
 - Links to web pages and Parola's own folders are not affected, and new
   recordings still reach the library: `save` copies one in, and
   `parola_screenshot` writes to Parola's cache.
