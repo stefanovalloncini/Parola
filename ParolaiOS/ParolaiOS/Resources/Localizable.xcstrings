@@ -6896,6 +6896,93 @@
         }
       }
     },
+    "Ask anything about this recording. The answer comes from what was said in it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frag alles zu dieser Aufnahme. Die Antwort kommt aus dem, was darin gesagt wurde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta lo que quieras sobre esta grabación. La respuesta sale de lo que se dijo en ella."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posez toutes vos questions sur cet enregistrement. La réponse vient de ce qui y a été dit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiedi quello che vuoi su questa registrazione. La risposta viene da quello che è stato detto."
+          }
+        }
+      }
+    },
+    "You're welcome!": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gern geschehen!"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¡De nada!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je vous en prie !"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prego!"
+          }
+        }
+      }
+    },
+    "Hello! What would you like to know about this recording?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hallo! Was möchtest du über diese Aufnahme wissen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¡Hola! ¿Qué quieres saber de esta grabación?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bonjour ! Que voulez-vous savoir de cet enregistrement ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ciao! Cosa vuoi sapere di questa registrazione?"
+          }
+        }
+      }
+    },
     "Assistant": {
       "extractionState": "manual",
       "localizations": {
