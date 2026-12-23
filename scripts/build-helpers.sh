@@ -29,6 +29,8 @@ BIN="$(swift_build --show-bin-path)"
 # Not Contents/MacOS: on a case-insensitive volume `parola` would overwrite the app's own `Parola` binary.
 mkdir -p "$HELPERS"
 cp -f "$BIN/parola" "$BIN/parola-mcp" "$HELPERS/"
+# The debug map names every object file by its full path, home folder included.
+strip -S "$HELPERS/parola" "$HELPERS/parola-mcp"
 
 if [ "${CODE_SIGNING_ALLOWED:-YES}" = YES ]; then
   identity="${EXPANDED_CODE_SIGN_IDENTITY:--}"
