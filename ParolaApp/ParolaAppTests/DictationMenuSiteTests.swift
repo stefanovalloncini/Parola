@@ -76,7 +76,7 @@ struct DictationMenuSiteRuleTests {
     func noURLRoute() {
         let model = makeSiteModel("dictation-site-no-url")
         let items = titles(menu(model, for: DictationMenuApp(bundleID: safari, name: "Safari")))
-        #expect(Array(items[3...5]) == ["# Style in Safari", "(Sites with their own rule keep it)", "✓ Voice"])
+        #expect(Array(items[3...6]) == ["# Style in Safari", "(Sites with their own rule keep it)", "Fits the app", "✓ Voice"])
     }
 
     @Test("with no language the commands can't run, so Spoken Punctuation is off and disabled; a site's language turns it back on")

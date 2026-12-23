@@ -7,13 +7,15 @@ struct DictationModeRow: View {
 
     var body: some View {
         Picker("Cleanup style", selection: $selectedID) {
+            Text("Fits the app").tag(DictationModePreset.fitsAppID)
+            Divider()
             ForEach(DictationModePreset.builtIns) { preset in
                 Text(LocalizedStringKey(preset.name)).tag(preset.promptID?.uuidString ?? "")
             }
         }
-        .pickerStyle(.segmented)
         .labelsHidden()
-        .fixedSize()
+        .pickerStyle(.menu)
+        .frame(width: 200, alignment: .trailing)
         .axLeaf("Dictation.Picker.CleanupStyle")
     }
 }

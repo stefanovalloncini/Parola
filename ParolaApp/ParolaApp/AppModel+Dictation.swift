@@ -54,7 +54,7 @@ extension AppModel {
 
     func dictationOverridePromptID(for bundleID: String) -> String {
         guard let id = defaultDictationWorkflow(for: bundleID).promptID,
-              id == DictationModePreset.voiceID || dictationPrompt(id: id) != nil else { return "" }
+              isDictationStyle(id) else { return "" }
         return id
     }
 
@@ -543,6 +543,8 @@ extension AppModel {
         )
         prompt.scopedContext = { DictationContextProvider(source: MacContextSource(targetProcessID: $0)) }
         prompt.translation = translation
+        prompt.fitsApp = settings.dictationCleanupPromptID == DictationModePreset.fitsAppID
+        prompt.canCleanUp = dictationCanCleanUp
         var before: [any TextPostProcessor] = []
         if settings.dictationStripSelfCorrections {
             before.append(SelfCorrectionCleaner())

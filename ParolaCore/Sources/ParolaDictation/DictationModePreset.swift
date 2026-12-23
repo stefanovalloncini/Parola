@@ -29,6 +29,15 @@ public extension DictationModePreset {
 
     static var voiceID: String { voice.id.uuidString }
 
+    /// Stored where a style's id is, for a style picked by the app a take goes into.
+    static let fitsAppID = "00000000-0000-0000-0000-0000000000A6"
+
+    /// The style a take into this app or page runs: `id` itself, or the one Fits the app stands for there, Voice when Parola doesn't know the app.
+    static func styleID(_ id: String, bundleID: String?, url: URL?) -> String {
+        guard id == fitsAppID else { return id }
+        return DictationAppKind(bundleID: bundleID, url: url)?.style.promptID?.uuidString ?? voiceID
+    }
+
     static let builtIns: [DictationModePreset] = [
         DictationModePreset(
             id: UUID(uuidString: "00000000-0000-0000-0000-0000000000A1")!,

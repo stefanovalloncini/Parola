@@ -47,8 +47,8 @@ struct DictationMenuContentTests {
         "(Model: \(ModelCatalog.variant(id: "openai_whisper-large-v3_turbo")?.displayName ?? ""), on this Mac)"
     }
 
-    private func styles(checking checked: String) -> [String] {
-        ["Voice", "Message", "Email", "Note", "Code"].map { $0 == checked ? "✓ " + $0 : $0 }
+    private func styles(checking checked: String, fits: String = "Fits the app: Email") -> [String] {
+        [fits, "Voice", "Message", "Email", "Note", "Code"].map { $0 == checked ? "✓ " + $0 : $0 }
     }
 
     private let switchesAndSettings = ["—", "✓ Words", "Spoken Punctuation", "Use On-Screen Text", "—", "Apply Prompt to Selection", "—", "Dictation Settings…"]
@@ -103,8 +103,29 @@ struct DictationMenuContentTests {
         model.settings.dictationCleanupPromptID = presetPromptID("Code")
         model.setDictationOverridePromptID(presetPromptID("Note"), for: mail.bundleID)
         #expect(titles(model, for: nil) == [modelLine, "(Clean-up: Code, with Apple Intelligence)", "—", "# Default Style"]
-            + styles(checking: "Code")
+            + styles(checking: "Code", fits: "Fits the app")
             + ["—", "✓ Words", "✓ Spoken Punctuation", "Use On-Screen Text", "—", "Apply Prompt to Selection", "—", "Dictation Settings…"])
+    }
+
+    @Test("Fits the app names the style it comes to; an app's own style wins, and with no model it is Voice")
+    func fitsTheApp() {
+        let model = makeMenuModel("dictation-menu-fits")
+        model.settings.dictationCleanupPromptID = DictationModePreset.fitsAppID
+        #expect(titles(model, for: mail)[1] == "(Clean-up: Email, with Apple Intelligence)")
+        #expect(titles(model, for: mail).contains("✓ Fits the app: Email"))
+        let unknown = DictationMenuApp(bundleID: "com.example.Unknown", name: "Unknown")
+        #expect(titles(model, for: unknown).contains("✓ Fits the app: Voice"))
+        let browser = DictationMenuApp(bundleID: "com.apple.Safari", name: "Safari")
+        #expect(titles(model, for: browser).contains("(The page in front decides)"))
+
+        model.setDictationOverridePromptID(presetPromptID("Note"), for: mail.bundleID)
+        #expect(model.dictationStyleID(for: mail) == presetPromptID("Note"))
+        #expect(titles(model, for: mail).contains("✓ Note"))
+        model.setDictationOverridePromptID("", for: mail.bundleID)
+
+        model.aiUnavailableReason = "Apple Intelligence is off."
+        #expect(model.dictationStyleID(for: mail) == DictationModePreset.voiceID)
+        #expect(titles(model, for: mail)[1] == "(No clean-up)")
     }
 
     @Test("a style set from Settings that the menu doesn't list still shows, checked")
@@ -125,7 +146,7 @@ struct DictationMenuContentTests {
         let content = model.dictationMenuContent(for: mail, bundle: bundle)
         #expect(content.cleanupLine == "Pulizia: Email, con Apple Intelligence")
         #expect(content.styleHeader == "Stile per Mail")
-        #expect(content.styles.first?.title == "Voce")
+        #expect(content.styles.prefix(2).map(\.title) == ["Adatto all'app: Email", "Voce"])
         #expect(model.dictationMenuContent(for: nil, bundle: bundle).styleHeader == "Stile predefinito")
     }
 }

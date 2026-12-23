@@ -44,11 +44,12 @@ public struct DictationTakeReport: Sendable, Equatable {
     public var cleanupFailure: DictationCleanupFailure?
     public var edit: DictationEdit?
     public var translatesInto: String?
+    public var styleID: String?
 
     public init(
         endedAt: Date, duration: TimeInterval, target: DictationTarget?, rawText: String, finalText: String,
         outcome: DictationOutcome, details: DictationTakeDetails, cleanupFailure: DictationCleanupFailure? = nil,
-        edit: DictationEdit? = nil, translatesInto: String? = nil
+        edit: DictationEdit? = nil, translatesInto: String? = nil, styleID: String? = nil
     ) {
         self.endedAt = endedAt
         self.duration = duration
@@ -60,6 +61,7 @@ public struct DictationTakeReport: Sendable, Equatable {
         self.cleanupFailure = cleanupFailure
         self.edit = edit
         self.translatesInto = translatesInto
+        self.styleID = styleID
     }
 }
 
@@ -116,13 +118,15 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
     public var edit: DictationEdit?
     /// The language a translated take was meant for; `finalText` is in it unless `cleanupFailure` says it went in as spoken.
     public var translatesInto: String?
+    /// The id of the prompt the take's style ran; nil on Voice and in records older builds wrote.
+    public var styleID: String?
 
     public init(
         id: UUID = UUID(), date: Date, duration: TimeInterval, bundleID: String? = nil, appName: String? = nil,
         host: String? = nil, rawText: String, finalText: String, outcome: DictationOutcome, model: String? = nil,
         language: String? = nil, audioFileName: String? = nil, libraryEntryID: String? = nil,
         cleanupFailure: DictationCleanupFailure? = nil, interrupted: Bool? = nil, edit: DictationEdit? = nil,
-        translatesInto: String? = nil
+        translatesInto: String? = nil, styleID: String? = nil
     ) {
         self.version = Self.currentVersion
         self.id = id
@@ -142,6 +146,7 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
         self.interrupted = interrupted
         self.edit = edit
         self.translatesInto = translatesInto
+        self.styleID = styleID
     }
 
     public var isInterrupted: Bool { interrupted == true }
@@ -191,7 +196,7 @@ public enum DictationHistoryPolicy {
             bundleID: report.target?.bundleID, appName: report.target?.appName, host: report.target?.url?.host,
             rawText: report.rawText, finalText: report.finalText, outcome: report.outcome,
             model: report.details.model, language: report.details.language, cleanupFailure: report.cleanupFailure,
-            edit: report.edit, translatesInto: report.translatesInto
+            edit: report.edit, translatesInto: report.translatesInto, styleID: report.styleID
         )
     }
 }

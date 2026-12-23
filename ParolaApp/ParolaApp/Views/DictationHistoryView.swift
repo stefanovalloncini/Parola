@@ -401,6 +401,7 @@ struct DictationHistoryPage: View {
             hasAudio: history.hasAudio(record),
             isTranscribing: history.transcribing.contains(record.id),
             notice: history.notices[record.id],
+            styleName: record.styleID.flatMap { model.dictationPrompt(id: $0) == nil ? nil : model.dictationStyleName(id: $0) },
             isPlayingAudio: model.dictationAudio.playingID == record.id,
             canInsert: model.canInsertAgain(record),
             now: now,

@@ -80,7 +80,7 @@ struct DictationTranslationTests {
 
         let style = Prompt(name: "Email", instructions: "Write an email.")
         let rewritten = await processor(prompt: style, pair: .notInstalled, reply: model).processReporting(Self.said)
-        #expect(rewritten == ProcessedText(text: Self.aimed, cleanedUp: true))
+        #expect(rewritten == ProcessedText(text: Self.aimed, cleanedUp: true, styleID: style.id.uuidString))
         #expect(calls.withLock { $0 }.count == 1)
         #expect(calls.withLock { $0 }.first?.contains("English") == true)
     }
