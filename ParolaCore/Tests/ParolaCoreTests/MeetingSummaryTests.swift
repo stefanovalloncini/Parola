@@ -115,6 +115,7 @@ struct MeetingSummaryTests {
         #expect(item("Call the agency at 10:30") == "Call the agency at 10:30")
         #expect(item("Luca: call the agency (3 PM)") == "Luca: call the agency (3 PM)")
         #expect(item("Urgent: call the agency") == "Urgent: call the agency")
+        #expect(item("Luca: call the agency (day or time not specified)") == "Luca: call the agency")
 
         let volunteer = MeetingSummary.Heard(planning(ending: "Somebody should ask the movers what they charge. Fine, I'll do it myself."), notesIn: "en")
         #expect(MeetingSummary.actionItem(from: "Laura: ask the movers what they charge", heard: volunteer) == "Laura: ask the movers what they charge")

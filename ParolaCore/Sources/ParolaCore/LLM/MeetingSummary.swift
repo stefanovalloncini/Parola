@@ -323,11 +323,26 @@ enum MeetingSummary {
         return bare.isEmpty || emptyAnswers.contains(bare) ? nil : text
     }
 
+    /// The same for an owner or a date, where a model also writes "no date specified" or "nessun nome indicato".
+    static func given(_ text: String?) -> String? {
+        guard let text = said(text) else { return nil }
+        let words = Heard.words(in: text)
+        let saysNone = words.count <= 6 && !noWords.isDisjoint(with: words)
+            && words.contains { word in givenStems.contains { word.contains($0) } }
+        return saysNone ? nil : text
+    }
+
+    private static let noWords: Set<String> = [
+        "no", "not", "none", "non", "nessun", "nessuno", "nessuna", "sin", "ningun", "ninguna", "pas", "aucun", "aucune", "nicht", "kein",
+        "keine", "nao", "nenhum", "nenhuma", "niet", "geen",
+    ]
+    private static let givenStems = ["specif", "mention", "menzion", "mencion", "indicat", "indicad", "precis", "angegeb", "genannt", "genoemd"]
+
     private static let emptyAnswers: Set<String> = [
         "none", "nothing", "n/a", "null", "nil", "unknown", "unspecified", "not specified", "not mentioned", "unassigned",
         "nessuno", "nessuna", "niente", "non specificato", "non specificata", "ninguno", "ninguna", "nada", "no especificado",
         "aucun", "aucune", "rien", "non précisé", "keine", "keiner", "keines", "nichts", "nicht angegeben", "nenhum", "nenhuma", "geen",
-        "name", "day or time", "no date", "no date specified", "nessuna data", "empty", "vuoto", "vacío", "vide", "leer", "vazio", "leeg",
+        "name", "day or time", "no date", "nessuna data", "empty", "vuoto", "vacío", "vide", "leer", "vazio", "leeg",
     ]
 }
 

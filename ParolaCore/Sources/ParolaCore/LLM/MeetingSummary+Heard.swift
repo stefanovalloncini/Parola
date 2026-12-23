@@ -63,7 +63,7 @@ extension MeetingSummary {
         }
 
         func owner(_ name: String?, of task: String) -> String? {
-            guard let name = MeetingSummary.said(name) else { return nil }
+            guard let name = MeetingSummary.given(name) else { return nil }
             let key = Self.folded(name)
             if onlyAsks(key, for: task) { return nil }
             return speakers[key] ?? (isMadeUp(key) ? nil : name)
@@ -102,7 +102,7 @@ extension MeetingSummary {
 
         /// Only a weekday or a month can be made up for sure, when nobody names it: "3 PM", "10/03" or "EOD" may be another way to write what was said.
         func date(_ date: String?) -> String? {
-            guard let date = MeetingSummary.said(date) else { return nil }
+            guard let date = MeetingSummary.given(date) else { return nil }
             let parts = Self.words(in: date)
             let named = days.named(by: parts)
             guard !named.isEmpty, named.isDisjoint(with: daysSaid), !Script.used(in: text).contains(.other),
