@@ -45,7 +45,7 @@ The changes you are most likely to notice:
 - Two new MCP tools: `parola_read_entry` reads a whole transcript with its times and speakers, and `parola_ask_library` answers a question across your recordings with the on-device model, citing the recording and moment behind each claim.
 - When someone in a transcript says "Hi, I'm Steve", or asks "Maria, what do you think?" and Maria answers, the People list offers that name under the unnamed speaker with the line it came from. Nobody is named until you choose Use. It runs on its own after a transcription while the Summary model stays on this Mac, with Qwen3.5 4B only when something else, such as the automatic summary, has loaded it (Settings ▸ People turns that off), and Suggest Names, in Ask AI and the People menu, runs it on any transcript.
 - Qwen3.5 4B, a language model that runs on this Mac, can be downloaded in Settings ▸ AI Services (2.7 GB, on Macs with 8 GB of memory or more) and picked for any AI task; nothing leaves the Mac. It loads when a task needs it and unloads after five idle minutes. On services other than Apple Intelligence, summaries and chapters now come in the language the transcript is written in, unless you pick another.
-- When Apple's model refuses a part of a long transcript, Parola asks again and, if it still refuses, summarizes the rest and says which minutes are missing. One refused part used to lose the whole summary.
+- When the model refuses a part of a long transcript, or its reply about it is cut off, Parola asks again. If that fails too, it summarizes the rest and says which minutes are missing. One such part used to lose the whole summary.
 - Follow-up email, a new prompt, writes a short email from a meeting: what was decided, who does what, what is still open. Open in Mail, on every prompt's result, starts a message with it.
 - Summaries have a Meeting style, in the summary's options: what was decided, what is still open, and who does what by when. Automatic uses it for recorded meetings with two or more speakers. Standard stays the default.
 - A recording of a few seconds, such as a greeting or a sound check, gets a one-sentence summary without chapters.
@@ -90,7 +90,7 @@ The changes you are most likely to notice:
 - Once you agree to download a model over a limited connection, Parola doesn't ask again for that model until the app is closed, so a first recording during the download starts without the question.
 - The clean-up that empties Recently Deleted after 30 days no longer takes a transcript you have just recovered, on the Mac too.
 - Music from another app keeps playing while you dictate with the Parola keyboard. The first dictation used to stop it.
-- Deleting for good from Recently Deleted takes only transcripts that are on screen and still there, not ones just recovered or hidden by a search, and the question says how many. The clean-up after 30 days leaves a transcript you have just recovered too, on the Mac as well.
+- Deleting for good from Recently Deleted takes only transcripts that are on screen and still there, not ones just recovered or hidden by a search, and the question says how many.
 - On iPad, a transcript's page acts only on the transcript it shows. A chat answer that came late, or a transcript that couldn't be opened, left one transcript's title over another, and Delete Audio then erased the wrong recording. The page closes when its transcript is deleted, and a prompt's result opens only on the transcript it was asked for.
 - Transcribe Again keeps its result when a line was starred before it, says so when a change made meanwhile stopped it, and moves line notes to the lines at the same moment. The page shows the new text even if you left it and came back during the run.
 - Closing Chat while it is thinking and opening it again keeps the question and its answer, and renaming a speaker afterwards keeps the chat, the summary and the chapters. A page filtered by that speaker no longer goes blank.
@@ -159,7 +159,6 @@ The changes you are most likely to notice:
 - Cohere Transcribe 2.0 Nano, a new model in 14 languages, made the fewest mistakes in our tests, above all on Italian and on voices far from the microphone. It works on files and finished recordings, not on live text or dictation.
 - Parakeet TDT Ultra is faster than Parakeet v3 and more accurate, and is the Parakeet offered for new downloads. Parakeet v3 stays for anyone who has it.
 - With words in Custom vocabulary, or with `--prompt`, Whisper no longer gets the time of every word wrong. In quiet or noisy recordings that also lost lines or put them in the wrong place.
-- Over voices too far away to follow, a Cohere transcript no longer fills with the same word written dozens of times.
 - A transcription opens on the page its text ends on. The lines come in with their times as they are heard, with the player and the start of an outline beside them. The name, the time left and Cancel stay at the top while the text runs, and the page is the same one when it is done. You can go to the Library meanwhile: the file has a row at the top of the sidebar that leads back.
 - With Whisper the first lines of a long file show after about four seconds instead of twenty. The whole transcription takes as long as before.
 
@@ -215,7 +214,7 @@ The changes you are most likely to notice:
 - The bridge's `getBatchJobs` says how long each running file has been transcribing and about how long it has left, and how long each finished one took.
 - The bridge's `getBatchJobs` names the online service each file's audio goes to, with `online` true for that row. `parola app transcribe` shows the name beside the file and in its summary.
 - `parola_transcribe` no longer replaces a file that is already at `output_path`: the call fails and says so. Pass `overwrite: true` to replace it.
-- `parola mcp --allow <folder>` keeps the files the MCP tools read and write inside the folders you name, and keeps the tools from changing library entries, words and the selected model unless you add `--allow-edits`. [docs/mcp.md](docs/mcp.md) has an example.
+- `parola mcp --allow <folder>` keeps the files the MCP tools read and write inside the folders you name, and turns off deleting and changing settings. The tools that change library entries, words and the selected model are off too unless you add `--allow-edits`. [docs/mcp.md](docs/mcp.md) has an example.
 - The bridge's `setAIServices` asks you first when a program adds an online service or changes where one sends your audio or transcripts, and names the host. Renaming, reordering and removing services asks nothing.
 - New MCP tools rename a library entry, set or clear its labels, move it to a folder, add a line to its notes, and list, add and remove words. Each call changes one entry or word through the running app, and none deletes a recording.
 
@@ -234,16 +233,16 @@ The changes you are most likely to notice:
 - Lists in Settings are quieter: a row's buttons and the boxes around its fields stand out when you point at them, and an empty list shows an example of what goes in it.
 
 ### Fixed
-- Cohere and Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
+- Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
 - Detect speakers and splitting a line no longer put spaces between the words of a Japanese or Chinese line.
 - Merging two Japanese or Chinese lines no longer puts a space between them.
 - Chinese and Japanese text no longer gets a space where two lines meet: in dictations, captions, Copy Transcript, exports and merged translations. Search shows the words around a match in such a text.
+- When a dictation fails or Parola can't use the dictation key, the pill shows the whole reason. It used to cut it short.
 - The dictation pill no longer draws "Listening" and its Stop button twice while it grows for the first words or a note.
-- When Parola can't use the dictation key, the pill that says why is large enough for its text.
 - With Fn alone as the dictation key, Fn pressed with a media key no longer starts a dictation.
 - Summary chapters made with Apple Intelligence land at the right times.
 - A summary that a local model writes in Italian, Spanish, French, German, Dutch or Portuguese no longer loses its chapters and action items when the model translates their headings.
-- Renaming a speaker renames them in the summary's action items too.
+- Renaming a speaker renames them in the summary's action items and in the ones Find Action Items lists, also when the name is given while they are being written.
 - "Chapters" and "Action Items" follow the size and typeface of the rest of the summary.
 - Naming a speaker as a new person no longer gives the name to a speaker of another transcript, or of a transcript run again, opened while the person was being added.
 - Rename Speakers, Transcribe Again and the other sheets and questions about a transcript no longer act on another one opened meanwhile, and a line or a title you were still editing is saved to its own transcript.
@@ -259,7 +258,6 @@ The changes you are most likely to notice:
 - A model download whose connection drops goes on from where it stopped, also on a later try, instead of starting the file again.
 - Importing a snippet file again after editing one of its triggers no longer makes two snippets that are deleted together.
 - With "Name meetings after the calendar event" on, a recording no longer takes the title of a colleague's meeting that you only see on a shared calendar.
-- With dictation turned off by your organization, the note in Settings ▸ Words no longer talks about dictated text and the speech model.
 - A Transcribe Again that fails, for example on an online service with no key, keeps the transcript open and says why in a notice, instead of going to the Library with "Something went wrong". A failed Transcribe Again says the earlier transcript was kept, where it said the file has no transcript, and names the transcript by the title the page shows.
 - Delete in Recently Deleted and in the dictation history takes only the selected rows still on the page. Rows hidden by a search used to go with them, in Recently Deleted for good.
 - A chat question whose reply comes after you left the Chat tab or opened another transcript is kept with its reply. Both used to be lost, at once or at the next question.
@@ -302,7 +300,6 @@ The changes you are most likely to notice:
 - A note added to a line while Transcribe Again was running ended up on another line of the new transcript. It is cleared with the line it was on, like the notes that were there before.
 - While a video is converted before its transcription, the page says "Preparing" and the file's name. It used to say that the model was loading, for as long as the conversion took.
 - After a link has downloaded, the page says that it is being prepared, and the time elapsed goes on. It used to start again from 0:00 and still say "Downloading".
-- When a transcription ends, its live text no longer spills out of its box for a moment while the finished page appears.
 - Scrolling a transcript in Segments no longer lights up every line that passes under the pointer: the line it stops on shows its buttons.
 - The Queue has one name. A watched folder's notice, its options, the search field and the notification at the end still called it "Batch".
 - A file dropped on the window while another is being transcribed says that it starts when that one ends. It used to wait without a word.
@@ -310,7 +307,6 @@ The changes you are most likely to notice:
 - The introduction is one moment instead of five pages: the mark rises, its bars become a timeline, and a voice is written down as it speaks. Get Started opens Home.
 - Home suggests the more accurate model on a small card, with Download and Not Now. The download runs beside the app, Apple Speech goes on writing until it is done, and then the new model takes over.
 - A model download no longer covers Home.
-- `parola mcp --allow` no longer lets the older `parola_app_*` tool names, which the server doesn't list but still takes, delete an entry or a model, empty one from Recently Deleted or change a setting.
 
 ## 1.0.0 — 2026-12-05
 
