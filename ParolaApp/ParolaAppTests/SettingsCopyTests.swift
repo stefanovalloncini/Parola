@@ -21,7 +21,8 @@ struct SettingsCopyTests {
         let hosted = HostedWindow(
             ScrollView { pane.padding() }
                 .environment(model)
-                .environment(LiveCaptionsController(showsPanel: false)),
+                .environment(LiveCaptionsController(showsPanel: false))
+                .environment(\.opensSettingsFolds, true),
             width: 900, height: 2400
         )
         defer { hosted.close() }
@@ -174,7 +175,7 @@ struct SettingsCopyTests {
 
     private static let textRoles: Set<String> = [NSAccessibility.Role.textField.rawValue, NSAccessibility.Role.textArea.rawValue]
 
-    @Test("the AI title and summary instructions are named fields under Library cards; vocabulary sits with the model it feeds")
+    @Test("the AI title and summary instructions are named fields under Titles and summaries; vocabulary sits with the model it feeds")
     func instructionsAreNamedAndVocabularyMoves() {
         let model = makeModel("settings-copy-instructions")
         let general = elements(GeneralPane(), model: model)

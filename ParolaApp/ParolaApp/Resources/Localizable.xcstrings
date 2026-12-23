@@ -233,6 +233,35 @@
         }
       }
     },
+    "Saved audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesichertes Audio"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio guardado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio enregistré"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio salvato"
+          }
+        }
+      }
+    },
     "Keep the previous transcript?": {
       "extractionState": "manual",
       "localizations": {
@@ -1074,35 +1103,6 @@
         }
       }
     },
-    "Widgets": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Widgets"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Widgets"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Widgets"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Widget"
-          }
-        }
-      }
-    },
     "Show titles in widgets": {
       "extractionState": "manual",
       "localizations": {
@@ -1132,31 +1132,31 @@
         }
       }
     },
-    "Desktop widgets show the title and first line of your newest transcript. Off, they show only its date and length.": {
+    "Off, desktop widgets show only the date and length of your newest transcript.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schreibtisch-Widgets zeigen Titel und erste Zeile deines neuesten Transkripts. Aus zeigen sie nur Datum und Länge."
+            "value": "Wenn aus, zeigen Schreibtisch-Widgets nur Datum und Länge deines neuesten Transkripts."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los widgets del escritorio muestran el título y la primera línea de tu transcripción más reciente. Si lo desactivas, solo muestran su fecha y duración."
+            "value": "Si está desactivado, los widgets del escritorio solo muestran la fecha y la duración de tu última transcripción."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les widgets du bureau affichent le titre et la première ligne de votre dernière transcription. Désactivé, ils n’affichent que sa date et sa durée."
+            "value": "Désactivé, les widgets du bureau n'affichent que la date et la durée de votre dernière transcription."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I widget sulla scrivania mostrano il titolo e la prima riga della trascrizione più recente. Se disattivato, solo la data e la durata."
+            "value": "Se disattivato, i widget sulla scrivania mostrano solo data e durata dell'ultima trascrizione."
           }
         }
       }
@@ -1761,31 +1761,60 @@
         }
       }
     },
-    "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.": {
+    "Without its audio, a recording can't be played or transcribed again. Transcripts already in your library keep theirs.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Löscht das Audio jeder neuen Aufnahme oder Datei einen Tag nach dem Transkribieren aus der Mediathek. Gelöschtes Audio lässt sich nicht wiederherstellen, die Aufnahme kann dann nicht mehr abgespielt oder erneut transkribiert werden. Transkripte, die schon in der Mediathek sind, behalten ihr Audio."
+            "value": "Ohne Audio lässt sich eine Aufnahme nicht mehr abspielen oder erneut transkribieren. Transkripte, die schon in der Mediathek sind, behalten ihres."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina de la biblioteca el audio de cada grabación o archivo nuevo un día después de transcribirlo. El audio eliminado no se puede recuperar, así que la grabación ya no se podrá escuchar ni volver a transcribir. Las transcripciones que ya están en la biblioteca conservan su audio."
+            "value": "Sin su audio, una grabación no se puede escuchar ni volver a transcribir. Las transcripciones que ya están en la biblioteca conservan el suyo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprime de la bibliothèque l'audio de chaque nouvel enregistrement ou fichier un jour après sa transcription. L'audio supprimé ne peut pas être récupéré : l'enregistrement ne pourra plus être écouté ni transcrit à nouveau. Les transcriptions déjà dans la bibliothèque gardent leur audio."
+            "value": "Sans son audio, un enregistrement ne peut plus être écouté ni transcrit à nouveau. Les transcriptions déjà dans la bibliothèque gardent le leur."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina dalla libreria l'audio di ogni nuova registrazione o file un giorno dopo la trascrizione. L'audio eliminato non si può recuperare, quindi la registrazione non si potrà più ascoltare né trascrivere di nuovo. Le trascrizioni già nella libreria conservano il loro audio."
+            "value": "Senza l'audio, una registrazione non si può più ascoltare né trascrivere di nuovo. Le trascrizioni già nella libreria conservano il loro."
+          }
+        }
+      }
+    },
+    "Deletes the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löscht das Audio jeder neuen Aufnahme oder Datei einen Tag nach dem Transkribieren. Gelöschtes Audio lässt sich nicht wiederherstellen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina el audio de cada grabación o archivo nuevo un día después de transcribirlo. El audio eliminado no se puede recuperar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime l'audio de chaque nouvel enregistrement ou fichier un jour après sa transcription. L'audio supprimé ne peut pas être récupéré."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina l'audio di ogni nuova registrazione o file un giorno dopo la trascrizione. L'audio eliminato non si può recuperare."
           }
         }
       }
@@ -2187,31 +2216,60 @@
         }
       }
     },
-    "Deletes audio this long after a recording or file was added. The transcript stays. Counts for recordings transcribed from now on; for older ones choose Delete Audio… in the Library. Pinned ones, ones with favorites and ones you choose Keep Audio for keep theirs. Parola asks before it starts.": {
+    "Counts for recordings transcribed from now on; for older ones choose Delete Audio… in the Library. Pinned ones, ones with favorites and ones you choose Keep Audio for keep theirs.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Löscht Audio so lange nach dem Hinzufügen einer Aufnahme oder Datei. Das Transkript bleibt. Gilt für Aufnahmen, die ab jetzt transkribiert werden; bei älteren wähle „Audio löschen …“ in der Mediathek. Angeheftete, solche mit Favoriten und solche mit „Audio behalten“ behalten ihres. Parola fragt, bevor es beginnt."
+            "value": "Gilt für Aufnahmen, die ab jetzt transkribiert werden; bei älteren wähle „Audio löschen …“ in der Mediathek. Angeheftete, solche mit Favoriten und solche mit „Audio behalten“ behalten ihres."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina el audio cuando pasa este tiempo desde que se añadió una grabación o un archivo. La transcripción se queda. Cuenta para las grabaciones transcritas a partir de ahora; para las anteriores, elige “Eliminar audio…” en la biblioteca. Conservan el suyo las fijadas, las que tienen favoritos y las que tienen “Conservar audio”. Parola pregunta antes de empezar."
+            "value": "Cuenta para las grabaciones transcritas a partir de ahora; para las anteriores, elige “Eliminar audio…” en la biblioteca. Conservan el suyo las fijadas, las que tienen favoritos y las que tienen “Conservar audio”."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprime l'audio une fois ce délai passé depuis l'ajout d'un enregistrement ou d'un fichier. La transcription reste. Vaut pour les enregistrements transcrits à partir de maintenant ; pour les plus anciens, choisissez « Supprimer l'audio… » dans la bibliothèque. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio » gardent le leur. Parola demande avant de commencer."
+            "value": "Vaut pour les enregistrements transcrits à partir de maintenant ; pour les plus anciens, choisissez « Supprimer l'audio… » dans la bibliothèque. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio » gardent le leur."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina l'audio quando è passato questo tempo da quando una registrazione o un file è stato aggiunto. La trascrizione resta. Vale per le registrazioni trascritte da ora in poi; per quelle precedenti scegli “Elimina audio…” nella libreria. Conservano il loro quelle fissate, quelle con preferiti e quelle con “Conserva audio”. Parola chiede prima di cominciare."
+            "value": "Vale per le registrazioni trascritte da ora in poi; per quelle precedenti scegli “Elimina audio…” nella libreria. Conservano il loro quelle fissate, quelle con preferiti e quelle con “Conserva audio”."
+          }
+        }
+      }
+    },
+    "Counts from the day a recording or file was added. The transcript stays, and Parola asks before it starts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zählt ab dem Tag, an dem eine Aufnahme oder Datei hinzugefügt wurde. Das Transkript bleibt, und Parola fragt, bevor es beginnt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta desde el día en que se añadió la grabación o el archivo. La transcripción se queda y Parola pregunta antes de empezar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compte à partir du jour où l'enregistrement ou le fichier a été ajouté. La transcription reste, et Parola demande avant de commencer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta dal giorno in cui la registrazione o il file è stato aggiunto. La trascrizione resta e Parola chiede prima di cominciare."
           }
         }
       }
@@ -2680,31 +2738,31 @@
         }
       }
     },
-    "A short note points out a new feature the first time you come across it, at most one a day.": {
+    "A short note when you first come across a feature, at most one a day.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein kurzer Hinweis zeigt dir eine neue Funktion, wenn du ihr zum ersten Mal begegnest, höchstens einer am Tag."
+            "value": "Ein kurzer Hinweis, wenn du einer Funktion zum ersten Mal begegnest, höchstens einer am Tag."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una nota breve señala una función nueva la primera vez que te la encuentras, como mucho una al día."
+            "value": "Una nota breve la primera vez que te encuentras con una función, como mucho una al día."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une courte note signale une nouvelle fonction la première fois que vous la croisez, une par jour au plus."
+            "value": "Une courte note la première fois que vous croisez une fonction, une par jour au plus."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una breve nota indica una funzione nuova la prima volta che la incontri, al massimo una al giorno."
+            "value": "Una breve nota la prima volta che incontri una funzione, al massimo una al giorno."
           }
         }
       }
@@ -2883,31 +2941,31 @@
         }
       }
     },
-    "Each comes back once more, as you come across its feature.": {
+    "Each one comes back once more.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jeder erscheint noch einmal, wenn du seiner Funktion begegnest."
+            "value": "Jeder erscheint noch einmal."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada uno vuelve una vez más, cuando te encuentres con su función."
+            "value": "Cada uno vuelve una vez más."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chacune revient une fois encore, quand vous croisez sa fonction."
+            "value": "Chacune revient une fois encore."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ognuno torna un'altra volta, quando incontri la sua funzione."
+            "value": "Ognuno torna un'altra volta."
           }
         }
       }
@@ -23214,35 +23272,6 @@
         }
       }
     },
-    "Bolds and tints the current word as audio plays.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hebt das aktuelle Wort während der Wiedergabe fett und farbig hervor."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pone en negrita y colorea la palabra actual mientras suena el audio."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Met en gras et colore le mot en cours pendant la lecture."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mette in grassetto e colora la parola corrente durante la riproduzione."
-          }
-        }
-      }
-    },
     "Both apply to dictation too. A system audio recording never mutes your Mac.": {
       "extractionState": "manual",
       "localizations": {
@@ -26759,35 +26788,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cattura la tua voce mentre detti."
-          }
-        }
-      }
-    },
-    "Card and row titles use the generated title when one exists.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Karten- und Zeilentitel verwenden den erzeugten Titel, falls vorhanden."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los títulos de tarjetas y filas usan el título generado, si existe."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les titres des cartes et des lignes utilisent le titre généré, s'il existe."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I titoli delle schede e delle righe usano il titolo generato, quando esiste."
           }
         }
       }
@@ -33333,31 +33333,31 @@
         }
       }
     },
-    "Double-clicking a library row opens its own window instead of taking over the main one. Hold Option to open a window either way.": {
+    "When you double-click one in the Library. With Option held, it always does.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Doppelklick auf eine Zeile der Mediathek öffnet ein eigenes Fenster, statt das Hauptfenster zu belegen. Mit gedrückter Wahltaste öffnet sich in jedem Fall ein Fenster."
+            "value": "Beim Doppelklick in der Mediathek. Mit gedrückter Wahltaste in jedem Fall."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Al hacer doble clic en una fila de la biblioteca se abre su propia ventana en lugar de ocupar la principal. Mantén pulsada la tecla Opción para abrir una ventana en cualquier caso."
+            "value": "Al hacer doble clic en una en la biblioteca. Con la tecla Opción pulsada, siempre."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un double-clic sur une ligne de la bibliothèque ouvre sa propre fenêtre au lieu de remplacer la fenêtre principale. Maintenez Option pour ouvrir une fenêtre dans tous les cas."
+            "value": "Quand vous double-cliquez dessus dans la bibliothèque. Avec Option enfoncée, toujours."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un doppio clic su una riga della libreria apre una finestra dedicata invece di occupare quella principale. Tieni premuto Opzione per aprire comunque una finestra."
+            "value": "Quando fai doppio clic su una nella libreria. Con Opzione premuto, sempre."
           }
         }
       }
@@ -35689,31 +35689,31 @@
         }
       }
     },
-    "Every transcript": {
+    "Reading and playing": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jedes Transkript"
+            "value": "Lesen und Wiedergeben"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada transcripción"
+            "value": "Lectura y reproducción"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque transcription"
+            "value": "Lecture et écoute"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ogni trascrizione"
+            "value": "Lettura e ascolto"
           }
         }
       }
@@ -36739,31 +36739,31 @@
         }
       }
     },
-    "Files you add": {
+    "Recordings and files": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hinzugefügte Dateien"
+            "value": "Aufnahmen und Dateien"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archivos que añades"
+            "value": "Grabaciones y archivos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fichiers ajoutés"
+            "value": "Enregistrements et fichiers"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I file che aggiungi"
+            "value": "Registrazioni e file"
           }
         }
       }
@@ -39075,31 +39075,31 @@
         }
       }
     },
-    "A single click then selects text without moving the playhead.": {
+    "A single click then only selects text.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein einfacher Klick wählt dann Text aus, ohne die Abspielposition zu verschieben."
+            "value": "Ein einfacher Klick wählt dann nur Text aus."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Así, un solo clic selecciona texto sin mover el cursor de reproducción."
+            "value": "Así, un solo clic solo selecciona texto."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un simple clic sélectionne alors le texte sans déplacer la tête de lecture."
+            "value": "Un simple clic ne fait alors que sélectionner le texte."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Così un clic singolo seleziona il testo senza spostare la riproduzione."
+            "value": "Così un clic singolo seleziona soltanto il testo."
           }
         }
       }
@@ -43491,31 +43491,31 @@
         }
       }
     },
-    "Library cards": {
+    "Titles and summaries": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mediathek-Karten"
+            "value": "Titel und Zusammenfassungen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tarjetas de la biblioteca"
+            "value": "Títulos y resúmenes"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cartes de la bibliothèque"
+            "value": "Titres et résumés"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schede della libreria"
+            "value": "Titoli e riassunti"
           }
         }
       }
@@ -52862,31 +52862,31 @@
         }
       }
     },
-    "Parola recognizes a file by its contents, so a renamed copy counts as the same recording. In a batch, “Ask me” skips the file.": {
+    "A renamed copy counts as the same file. Among several files, “Ask me” skips it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola erkennt eine Datei am Inhalt, eine umbenannte Kopie gilt also als dieselbe Aufnahme. In einem Stapel wird die Datei bei „Nachfragen“ übersprungen."
+            "value": "Eine umbenannte Kopie gilt als dieselbe Datei. Bei mehreren Dateien wird sie mit „Nachfragen“ übersprungen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola reconoce un archivo por su contenido, así que una copia con otro nombre cuenta como la misma grabación. En un lote, con “Preguntarme” el archivo se omite."
+            "value": "Una copia con otro nombre cuenta como el mismo archivo. Entre varios archivos, con “Preguntarme” se omite."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola reconnaît un fichier à son contenu : une copie renommée compte comme le même enregistrement. Dans un lot, « Me demander » ignore le fichier."
+            "value": "Une copie renommée compte comme le même fichier. Parmi plusieurs fichiers, « Me demander » l'ignore."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola riconosce un file dal contenuto, quindi una copia rinominata conta come la stessa registrazione. In un batch, con “Chiedimelo” il file viene saltato."
+            "value": "Una copia rinominata conta come lo stesso file. Tra più file, con “Chiedimelo” viene saltata."
           }
         }
       }
@@ -54198,31 +54198,31 @@
         }
       }
     },
-    "Play a sound when a transcription finishes": {
+    "Play a sound": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ton abspielen, wenn eine Transkription fertig ist"
+            "value": "Ton abspielen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reproducir un sonido al terminar una transcripción"
+            "value": "Reproducir un sonido"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Émettre un son à la fin d'une transcription"
+            "value": "Émettre un son"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riproduci un suono al termine di una trascrizione"
+            "value": "Riproduci un suono"
           }
         }
       }
@@ -54436,31 +54436,31 @@
         }
       }
     },
-    "Plays the system Glass sound as the transcript lands in your library. A batch plays it once, at the end.": {
+    "For several files, once at the end.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spielt den Systemton „Glas“ ab, sobald das Transkript in der Mediathek ankommt. Ein Stapel spielt ihn einmal am Ende."
+            "value": "Bei mehreren Dateien einmal am Ende."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reproduce el sonido Vidrio del sistema cuando la transcripción llega a la biblioteca. Un lote lo reproduce una vez, al final."
+            "value": "Con varios archivos, una vez al final."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Émet le son système Verre quand la transcription arrive dans votre bibliothèque. Un lot ne l'émet qu'une fois, à la fin."
+            "value": "Pour plusieurs fichiers, une fois à la fin."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riproduce il suono di sistema Glass quando la trascrizione entra nella libreria. Un batch lo riproduce una volta sola, alla fine."
+            "value": "Per più file, una volta alla fine."
           }
         }
       }
@@ -58028,60 +58028,60 @@
         }
       }
     },
-    "Replaces the built-in summary instructions when set.": {
+    "Used instead of Parola's own for the one-line summary.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ersetzt, falls festgelegt, die integrierten Anweisungen für die Zusammenfassung."
+            "value": "Gilt statt Parolas eigener Anweisung für die einzeilige Zusammenfassung."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si se definen, sustituyen las instrucciones de resumen integradas."
+            "value": "Se usan en lugar de las de Parola para el resumen de una línea."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remplace les instructions de résumé intégrées, si elles sont renseignées."
+            "value": "Remplacent celles de Parola pour le résumé d'une ligne."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sostituisce le istruzioni predefinite per il riassunto, quando impostate."
+            "value": "Usate al posto di quelle di Parola per il riassunto di una riga."
           }
         }
       }
     },
-    "Replaces the built-in title instructions when set.": {
+    "Used instead of Parola's own for the title.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ersetzt, falls festgelegt, die integrierten Anweisungen für den Titel."
+            "value": "Gilt statt Parolas eigener Anweisung für den Titel."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si se definen, sustituyen las instrucciones de título integradas."
+            "value": "Se usan en lugar de las de Parola para el título."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remplace les instructions de titre intégrées, si elles sont renseignées."
+            "value": "Remplacent celles de Parola pour le titre."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sostituisce le istruzioni predefinite per il titolo, quando impostate."
+            "value": "Usate al posto di quelle di Parola per il titolo."
           }
         }
       }
@@ -58748,35 +58748,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preset di riscrittura"
-          }
-        }
-      }
-    },
-    "Row previews use the generated summary when one exists.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeilenvorschauen verwenden die erzeugte Zusammenfassung, falls vorhanden."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las vistas previas de las filas usan el resumen generado, si existe."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les aperçus des lignes utilisent le résumé généré, s'il existe."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le anteprime delle righe usano il riassunto generato, quando esiste."
           }
         }
       }
@@ -65232,31 +65203,60 @@
         }
       }
     },
-    "Stream microphone in real time": {
+    "With Parakeet, the full transcript follows when you stop. Other models write it only when you stop.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mikrofon in Echtzeit streamen"
+            "value": "Mit Parakeet folgt das vollständige Transkript nach dem Stoppen. Andere Modelle schreiben es erst nach dem Stoppen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transmitir el micrófono en tiempo real"
+            "value": "Con Parakeet, la transcripción completa llega al detener la grabación. Los demás modelos la escriben solo al detenerla."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diffuser le micro en temps réel"
+            "value": "Avec Parakeet, la transcription complète arrive à l'arrêt. Les autres modèles ne l'écrivent qu'à l'arrêt."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trasmetti il microfono in tempo reale"
+            "value": "Con Parakeet la trascrizione completa arriva quando ti fermi. Gli altri modelli la scrivono solo allora."
+          }
+        }
+      }
+    },
+    "Show the words while you record": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wörter schon beim Aufnehmen zeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar las palabras mientras grabas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les mots pendant l'enregistrement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra le parole mentre registri"
           }
         }
       }
@@ -71007,35 +71007,6 @@
         }
       }
     },
-    "The menu bar item carries quick actions and recent transcripts. Without the Dock icon Parola stays out of ⌘-Tab.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Menüleistensymbol bietet Schnellaktionen und letzte Transkripte. Ohne Dock-Symbol erscheint Parola nicht bei ⌘-Tab."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El elemento de la barra de menús ofrece acciones rápidas y transcripciones recientes. Sin el icono del Dock, Parola no aparece en ⌘-Tab."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'élément de la barre des menus propose des actions rapides et les transcriptions récentes. Sans icône dans le Dock, Parola n'apparaît pas dans ⌘-Tab."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La voce nella barra dei menu contiene azioni rapide e trascrizioni recenti. Senza icona nel Dock, Parola resta fuori da ⌘-Tab."
-          }
-        }
-      }
-    },
     "Speak, and Parola types it in the app you're using.": {
       "extractionState": "manual",
       "localizations": {
@@ -71061,6 +71032,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu parli e Parola scrive nell'app che stai usando."
+          }
+        }
+      }
+    },
+    "Without the Dock icon, Parola stays out of ⌘-Tab.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Dock-Symbol erscheint Parola nicht bei ⌘-Tab."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin el icono del Dock, Parola no aparece en ⌘-Tab."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans icône dans le Dock, Parola n'apparaît pas dans ⌘-Tab."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza icona nel Dock, Parola resta fuori da ⌘-Tab."
+          }
+        }
+      }
+    },
+    "The menu bar gives quick access to recording and your latest transcripts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über die Menüleiste kommst du schnell zur Aufnahme und zu deinen letzten Transkripten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La barra de menús da acceso rápido a la grabación y a tus últimas transcripciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La barre des menus donne un accès rapide à l'enregistrement et à vos dernières transcriptions."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dalla barra dei menu arrivi subito alla registrazione e alle ultime trascrizioni."
           }
         }
       }
@@ -74123,6 +74152,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Titolo Z→A"
+          }
+        }
+      }
+    },
+    "Write your own instructions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigene Anweisungen schreiben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribir tus propias instrucciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrire vos propres instructions"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi le tue istruzioni"
           }
         }
       }
@@ -79553,6 +79611,35 @@
         }
       }
     },
+    "When a transcription finishes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn eine Transkription fertig ist"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando termina una transcripción"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand une transcription est terminée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando una trascrizione è pronta"
+          }
+        }
+      }
+    },
     "When a file was already transcribed": {
       "extractionState": "manual",
       "localizations": {
@@ -80596,31 +80683,31 @@
         }
       }
     },
-    "Writes a short title and a one-line summary from the transcript, on device, when a transcription finishes.": {
+    "A short title and one line about each new transcript, by the AI you pick in AI Services.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schreibt nach jeder Transkription auf dem Gerät einen kurzen Titel und eine einzeilige Zusammenfassung des Transkripts."
+            "value": "Ein kurzer Titel und eine Zeile zu jedem neuen Transkript, von der KI, die du unter „KI-Dienste“ wählst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escribe un título corto y un resumen de una línea a partir de la transcripción, en el dispositivo, al terminar la transcripción."
+            "value": "Un título corto y una línea sobre cada transcripción nueva, con la IA que elijas en Servicios de IA."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Écrit un titre court et un résumé d'une ligne à partir de la transcription, sur ce Mac, quand une transcription se termine."
+            "value": "Un titre court et une ligne sur chaque nouvelle transcription, par l'IA choisie dans Services d'IA."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrive un titolo breve e un riassunto in una riga dalla trascrizione, sul dispositivo, al termine della trascrizione."
+            "value": "Un titolo breve e una riga per ogni nuova trascrizione, con l'AI che scegli in Servizi AI."
           }
         }
       }
@@ -88365,60 +88452,60 @@
         }
       }
     },
-    "Notify when a transcription finishes": {
+    "Show a notification": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Benachrichtigen, wenn eine Transkription fertig ist"
+            "value": "Mitteilung zeigen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avisar al terminar una transcripción"
+            "value": "Mostrar una notificación"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "M'avertir à la fin d'une transcription"
+            "value": "Afficher une notification"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avvisa quando una trascrizione finisce"
+            "value": "Mostra una notifica"
           }
         }
       }
     },
-    "Only while Parola is in the background, for audio longer than the length you pick. A batch always notifies, once, when it ends.": {
+    "Only while Parola is in the background. For several files, once at the end.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nur wenn Parola im Hintergrund ist und das Audio länger als die gewählte Dauer ist. Ein Stapel meldet sich immer einmal am Ende."
+            "value": "Nur wenn Parola im Hintergrund ist. Bei mehreren Dateien einmal am Ende."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo cuando Parola está en segundo plano, con audio más largo que la duración que elijas. Un lote siempre avisa una vez, al terminar."
+            "value": "Solo cuando Parola está en segundo plano. Con varios archivos, una vez al final."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seulement quand Parola est en arrière-plan, pour un audio plus long que la durée choisie. Un lot avertit toujours, une seule fois, à la fin."
+            "value": "Seulement quand Parola est en arrière-plan. Pour plusieurs fichiers, une fois à la fin."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo quando Parola è in secondo piano, per audio più lungo della durata scelta. Un batch avvisa sempre, una volta, alla fine."
+            "value": "Solo quando Parola è in secondo piano. Per più file, una volta alla fine."
           }
         }
       }
@@ -91092,31 +91179,31 @@
         }
       }
     },
-    "On Whisper models the transcript appears as you speak. On Parakeet the words show as you speak and the full transcript comes when you stop. With other engines the transcript comes when you stop. Off always records first, then transcribes.": {
+    "With a Whisper or Parakeet model, text appears as you speak. Off, Parola records first and transcribes afterward.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mit Whisper-Modellen erscheint das Transkript beim Sprechen. Mit Parakeet erscheinen die Wörter beim Sprechen, das vollständige Transkript folgt nach dem Stoppen. Mit anderen Engines folgt das Transkript nach dem Stoppen. Wenn aus, wird immer zuerst aufgenommen und dann transkribiert."
+            "value": "Mit einem Whisper- oder Parakeet-Modell erscheint der Text beim Sprechen. Wenn aus, nimmt Parola zuerst auf und transkribiert danach."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con los modelos Whisper, la transcripción aparece mientras hablas. Con Parakeet, las palabras aparecen mientras hablas y la transcripción completa llega cuando detengas la grabación. Con los demás motores, la transcripción llega cuando detienes la grabación. Si está desactivado, siempre graba primero y luego transcribe."
+            "value": "Con un modelo Whisper o Parakeet, el texto aparece mientras hablas. Si está desactivado, Parola graba primero y transcribe después."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avec les modèles Whisper, la transcription s'affiche pendant que vous parlez. Avec Parakeet, les mots s'affichent pendant que vous parlez et la transcription complète arrive à l'arrêt. Avec les autres moteurs, la transcription arrive à l'arrêt. Si l'option est désactivée, Parola enregistre toujours d'abord, puis transcrit."
+            "value": "Avec un modèle Whisper ou Parakeet, le texte s'affiche pendant que vous parlez. Désactivé, Parola enregistre d'abord et transcrit ensuite."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con i modelli Whisper la trascrizione compare mentre parli. Con Parakeet le parole compaiono mentre parli e la trascrizione completa arriva quando ti fermi. Con gli altri motori la trascrizione arriva quando ti fermi. Se disattivato, registra sempre prima e poi trascrive."
+            "value": "Con un modello Whisper o Parakeet il testo compare mentre parli. Se disattivato, Parola prima registra e poi trascrive."
           }
         }
       }
@@ -108065,31 +108152,60 @@
         }
       }
     },
-    "For files opened from Finder, the Dock or File ▸ Open. On the window, the card you drop them on decides." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für Dateien, die im Finder, im Dock oder über „Ablage“ ▸ „Öffnen“ geöffnet werden. Im Fenster entscheidet die Karte, auf der sie abgelegt werden."
+    "When you drop files on the window, the card you drop them on decides.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ziehst du Dateien ins Fenster, entscheidet die Karte, auf der du sie ablegst."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para archivos abiertos desde Finder, el Dock o Archivo ▸ Abrir. En la ventana, decide la tarjeta sobre la que los sueltas."
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si sueltas archivos en la ventana, decide la tarjeta sobre la que los sueltas."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pour les fichiers ouverts depuis le Finder, le Dock ou Fichier ▸ Ouvrir. Dans la fenêtre, c'est la carte sur laquelle vous les déposez qui décide."
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand vous déposez des fichiers dans la fenêtre, c'est la carte choisie qui décide."
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Per i file aperti dal Finder, dal Dock o da File ▸ Apri. Sulla finestra decide il riquadro su cui li rilasci."
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se trascini i file sulla finestra, decide il riquadro su cui li rilasci."
+          }
+        }
+      }
+    },
+    "For files opened from Finder, the Dock or File ▸ Open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Dateien, die im Finder, im Dock oder über „Ablage“ ▸ „Öffnen“ geöffnet werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para archivos abiertos desde Finder, el Dock o Archivo ▸ Abrir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour les fichiers ouverts depuis le Finder, le Dock ou Fichier ▸ Ouvrir."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per i file aperti dal Finder, dal Dock o da File ▸ Apri."
           }
         }
       }

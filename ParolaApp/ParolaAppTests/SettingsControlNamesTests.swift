@@ -69,7 +69,8 @@ struct SettingsControlNamesTests {
             let hosted = HostedWindow(
                 ScrollView { pane(route).padding() }
                     .environment(model)
-                    .environment(captions),
+                    .environment(captions)
+                    .environment(\.opensSettingsFolds, true),
                 width: 900, height: 2400
             )
             defer { hosted.close() }

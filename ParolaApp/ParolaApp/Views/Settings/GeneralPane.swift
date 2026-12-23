@@ -15,7 +15,7 @@ struct GeneralPane: View {
 
     static func streamDescription(recordingStopAction: RecordingStopAction, bundle: Bundle = .main) -> String {
         let base = String(
-            localized: "On Whisper models the transcript appears as you speak. On Parakeet the words show as you speak and the full transcript comes when you stop. With other engines the transcript comes when you stop. Off always records first, then transcribes.",
+            localized: "With a Whisper or Parakeet model, text appears as you speak. Off, Parola records first and transcribes afterward.",
             bundle: bundle
         )
         guard recordingStopAction == .saveAudioOnly else { return base }
@@ -50,7 +50,7 @@ struct GeneralPane: View {
                         .axLeaf("General.Toggle.LaunchAtLogin")
                 }
                 SettingRow("Show Parola in",
-                           description: "The menu bar item carries quick actions and recent transcripts. Without the Dock icon Parola stays out of ⌘-Tab.") {
+                           description: "The menu bar gives quick access to recording and your latest transcripts.") {
                     Picker("", selection: $settings.appVisibilityMode) {
                         ForEach(AppVisibilityMode.allCases) { mode in
                             Text(mode.label).tag(mode)
@@ -61,11 +61,20 @@ struct GeneralPane: View {
                     .frame(width: 180, alignment: .trailing)
                     .axLeaf("General.Picker.AppVisibility")
                 }
+                .help("Without the Dock icon, Parola stays out of ⌘-Tab.")
             }
 
-            SettingsSection("Files you add") {
+            SettingsSection("Recordings and files") {
+                if Self.showsStreamMicrophoneRow(features: model.features) {
+                    SettingRow("Show the words while you record",
+                               descriptionVerbatim: Self.streamDescription(recordingStopAction: model.settings.recordingStopAction)) {
+                        Toggle("", isOn: $settings.useStreaming).labelsHidden()
+                            .axLeaf("General.Toggle.UseStreaming")
+                    }
+                    .help("With Parakeet, the full transcript follows when you stop. Other models write it only when you stop.")
+                }
                 SettingRow("When a file was already transcribed",
-                           description: "Parola recognizes a file by its contents, so a renamed copy counts as the same recording. In a batch, “Ask me” skips the file.") {
+                           description: "A renamed copy counts as the same file. Among several files, “Ask me” skips it.") {
                     Picker("", selection: $settings.duplicateImportPolicy) {
                         ForEach(DuplicateImportPolicy.allCases) { policy in
                             Text(policy.label).tag(policy)
@@ -78,7 +87,7 @@ struct GeneralPane: View {
                 }
                 if model.features.isEnabled(.batch) {
                     SettingRow("When you open several files",
-                               description: "For files opened from Finder, the Dock or File ▸ Open. On the window, the card you drop them on decides.") {
+                               description: "For files opened from Finder, the Dock or File ▸ Open.") {
                         Picker("", selection: $settings.severalFilesPolicy) {
                             ForEach(SeveralFilesPolicy.allCases) { policy in
                                 Text(policy.label).tag(policy)
@@ -89,75 +98,17 @@ struct GeneralPane: View {
                         .frame(width: 180, alignment: .trailing)
                         .axLeaf("General.Picker.SeveralFilesPolicy")
                     }
+                    .help("When you drop files on the window, the card you drop them on decides.")
                 }
             }
 
-            SettingsSection("Library") {
-                SettingRow("Keep only the transcript",
-                           description: "Deletes from your library the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back, so the recording can't be played or transcribed again. Transcripts already in your library keep their audio.") {
-                    Toggle("", isOn: Binding(get: { model.settings.removesTranscribedAudio }, set: { model.audioRemoval.setRemovesTranscribedAudio($0) }))
-                        .labelsHidden()
-                        .axLeaf("General.Toggle.RemovesTranscribedAudio")
-                        .alert("Keep only the transcript?", isPresented: $audioRemoval.askingToRemoveTranscribedAudio) {
-                            // Return leaves the audio alone: only a deliberate click turns this on.
-                            Button("Cancel", role: .cancel) {}
-                                .keyboardShortcut(.defaultAction)
-                                .axLeaf("Alert.Button.KeepOnlyTranscriptCancel")
-                            Button("Delete Audio After a Day", role: .destructive) { model.audioRemoval.confirmRemovingTranscribedAudio() }
-                                .axLeaf("Alert.Button.KeepOnlyTranscriptConfirm")
-                        } message: {
-                            Text(model.audioRemoval.removingAudioQuestion)
-                        }
-                }
-                SettingRow("Delete audio after",
-                           description: "Deletes audio this long after a recording or file was added. The transcript stays. Counts for recordings transcribed from now on; for older ones choose Delete Audio… in the Library. Pinned ones, ones with favorites and ones you choose Keep Audio for keep theirs. Parola asks before it starts.") {
-                    Picker("", selection: Binding(
-                        get: { model.audioRemoval.retention.days }, set: { model.audioRemoval.retention.choose(days: $0) }
-                    )) {
-                        ForEach(AudioRetention.dayChoices, id: \.self) { days in
-                            Text(verbatim: Self.title(ofRetentionDays: days)).tag(days)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 180, alignment: .trailing)
-                    .axLeaf("General.Picker.AudioRetention")
-                }
-                if let progress = model.audioRemoval.retention.progress { retentionProgress(progress) }
-            }
-
-            SettingsSection("Every transcript") {
-                SettingRow("Highlight the word being spoken",
-                           description: "Bolds and tints the current word as audio plays.") {
-                    Toggle("", isOn: $settings.karaokeHighlight)
-                        .labelsHidden()
-                        .axLeaf("General.Toggle.KaraokeHighlight")
-                }
-                SettingRow("Double-click a word to play from it",
-                           description: "A single click then selects text without moving the playhead.") {
-                    Toggle("", isOn: $settings.seeksOnDoubleClick)
-                        .labelsHidden()
-                        .axLeaf("General.Toggle.SeekOnDoubleClick")
-                }
-                if Self.showsStreamMicrophoneRow(features: model.features) {
-                    SettingRow("Stream microphone in real time",
-                               descriptionVerbatim: Self.streamDescription(recordingStopAction: model.settings.recordingStopAction)) {
-                        Toggle("", isOn: $settings.useStreaming).labelsHidden()
-                            .axLeaf("General.Toggle.UseStreaming")
-                    }
-                }
-                SettingRow("Always open transcripts in a new window",
-                           description: "Double-clicking a library row opens its own window instead of taking over the main one. Hold Option to open a window either way.") {
-                    Toggle("", isOn: $settings.openEntriesInNewWindow).labelsHidden()
-                        .axLeaf("General.Toggle.OpenEntriesInNewWindow")
-                }
-                SettingRow("Play a sound when a transcription finishes",
-                           description: "Plays the system Glass sound as the transcript lands in your library. A batch plays it once, at the end.") {
+            SettingsSection("When a transcription finishes") {
+                SettingRow("Play a sound", description: "For several files, once at the end.") {
                     Toggle("", isOn: $settings.playSoundWhenFinished).labelsHidden()
                         .axLeaf("General.Toggle.PlaySoundWhenFinished")
                 }
-                SettingRow("Notify when a transcription finishes",
-                           description: "Only while Parola is in the background, for audio longer than the length you pick. A batch always notifies, once, when it ends.") {
+                SettingRow("Show a notification",
+                           description: "Only while Parola is in the background. For several files, once at the end.") {
                     HStack(spacing: 8) {
                         Toggle("", isOn: $settings.notifyWhenFinished).labelsHidden()
                             .axLeaf("General.Toggle.NotifyWhenFinished")
@@ -177,52 +128,105 @@ struct GeneralPane: View {
                 }
             }
 
-            SettingsSection("Library cards") {
+            SettingsSection("Reading and playing") {
+                SettingRow("Highlight the word being spoken") {
+                    Toggle("", isOn: $settings.karaokeHighlight)
+                        .labelsHidden()
+                        .axLeaf("General.Toggle.KaraokeHighlight")
+                }
+                SettingRow("Double-click a word to play from it",
+                           description: "A single click then only selects text.") {
+                    Toggle("", isOn: $settings.seeksOnDoubleClick)
+                        .labelsHidden()
+                        .axLeaf("General.Toggle.SeekOnDoubleClick")
+                }
+                SettingRow("Always open transcripts in a new window",
+                           description: "When you double-click one in the Library. With Option held, it always does.") {
+                    Toggle("", isOn: $settings.openEntriesInNewWindow).labelsHidden()
+                        .axLeaf("General.Toggle.OpenEntriesInNewWindow")
+                }
+            }
+
+            SettingsSection("Titles and summaries") {
                 SettingRow("Generate an AI title and summary",
-                           description: "Writes a short title and a one-line summary from the transcript, on device, when a transcription finishes.") {
+                           description: "A short title and one line about each new transcript, by the AI you pick in AI Services.") {
                     Toggle("", isOn: $settings.generatesCardMetadata).labelsHidden()
                         .axLeaf("General.Toggle.GenerateCardMetadata")
                 }
-                SettingRow("Show the AI title instead of the file name",
-                           description: "Card and row titles use the generated title when one exists.") {
+                SettingRow("Show the AI title instead of the file name") {
                     Toggle("", isOn: $settings.showAITitles).labelsHidden()
                         .axLeaf("General.Toggle.ShowAITitles")
                 }
-                SettingRow("Show the AI summary instead of the first lines",
-                           description: "Row previews use the generated summary when one exists.") {
+                SettingRow("Show the AI summary instead of the first lines") {
                     Toggle("", isOn: $settings.showAISummaries).labelsHidden()
                         .axLeaf("General.Toggle.ShowAISummaries")
                 }
-                InstructionsField(
-                    title: "Title instructions",
-                    description: "Replaces the built-in title instructions when set.",
-                    prompt: "For example, mention the client's name.",
-                    text: $settings.customTitlePrompt,
-                    leaf: "General.TextField.CustomTitlePrompt"
-                )
-                InstructionsField(
-                    title: "Summary instructions",
-                    description: "Replaces the built-in summary instructions when set.",
-                    prompt: "For example, keep numbers and dates.",
-                    text: $settings.customSummaryPrompt,
-                    leaf: "General.TextField.CustomSummaryPrompt"
-                )
-            }
-            SettingsSection("Widgets") {
                 SettingRow("Show titles in widgets",
-                           description: "Desktop widgets show the title and first line of your newest transcript. Off, they show only its date and length.") {
+                           description: "Off, desktop widgets show only the date and length of your newest transcript.") {
                     Toggle("", isOn: $showsTitlesInWidgets).labelsHidden()
                         .axLeaf("General.Toggle.ShowTitlesInWidgets")
                 }
+                SettingsFold("Write your own instructions", leaf: "General.Fold.Instructions") {
+                    InstructionsField(
+                        title: "Title instructions",
+                        description: "Used instead of Parola's own for the title.",
+                        prompt: "For example, mention the client's name.",
+                        text: $settings.customTitlePrompt,
+                        leaf: "General.TextField.CustomTitlePrompt"
+                    )
+                    InstructionsField(
+                        title: "Summary instructions",
+                        description: "Used instead of Parola's own for the one-line summary.",
+                        prompt: "For example, keep numbers and dates.",
+                        text: $settings.customSummaryPrompt,
+                        leaf: "General.TextField.CustomSummaryPrompt"
+                    )
+                }
             }
+
+            SettingsSection("Saved audio") {
+                SettingRow("Keep only the transcript",
+                           description: "Deletes the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back.") {
+                    Toggle("", isOn: Binding(get: { model.settings.removesTranscribedAudio }, set: { model.audioRemoval.setRemovesTranscribedAudio($0) }))
+                        .labelsHidden()
+                        .axLeaf("General.Toggle.RemovesTranscribedAudio")
+                        .alert("Keep only the transcript?", isPresented: $audioRemoval.askingToRemoveTranscribedAudio) {
+                            // Return leaves the audio alone: only a deliberate click turns this on.
+                            Button("Cancel", role: .cancel) {}
+                                .keyboardShortcut(.defaultAction)
+                                .axLeaf("Alert.Button.KeepOnlyTranscriptCancel")
+                            Button("Delete Audio After a Day", role: .destructive) { model.audioRemoval.confirmRemovingTranscribedAudio() }
+                                .axLeaf("Alert.Button.KeepOnlyTranscriptConfirm")
+                        } message: {
+                            Text(model.audioRemoval.removingAudioQuestion)
+                        }
+                }
+                .help("Without its audio, a recording can't be played or transcribed again. Transcripts already in your library keep theirs.")
+                SettingRow("Delete audio after",
+                           description: "Counts from the day a recording or file was added. The transcript stays, and Parola asks before it starts.") {
+                    Picker("", selection: Binding(
+                        get: { model.audioRemoval.retention.days }, set: { model.audioRemoval.retention.choose(days: $0) }
+                    )) {
+                        ForEach(AudioRetention.dayChoices, id: \.self) { days in
+                            Text(verbatim: Self.title(ofRetentionDays: days)).tag(days)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 180, alignment: .trailing)
+                    .axLeaf("General.Picker.AudioRetention")
+                }
+                .help("Counts for recordings transcribed from now on; for older ones choose Delete Audio… in the Library. Pinned ones, ones with favorites and ones you choose Keep Audio for keep theirs.")
+                if let progress = model.audioRemoval.retention.progress { retentionProgress(progress) }
+            }
+
             SettingsSection("Tips") {
                 SettingRow("Show tips",
-                           description: "A short note points out a new feature the first time you come across it, at most one a day.") {
+                           description: "A short note when you first come across a feature, at most one a day.") {
                     Toggle("", isOn: $showsTips).labelsHidden()
                         .axLeaf("General.Toggle.ShowTips")
                 }
-                SettingRow("Tips you've seen",
-                           description: "Each comes back once more, as you come across its feature.") {
+                SettingRow("Tips you've seen", description: "Each one comes back once more.") {
                     Button("Show Tips Again") { model.showTipsAgain() }
                         .axLeaf("General.Button.ShowTipsAgain")
                 }

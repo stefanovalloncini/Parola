@@ -19,7 +19,7 @@ struct SettingsPaneNotesTests {
 
     private func elements(_ pane: some View, model: AppModel, height: CGFloat = 1600) -> [HostedAccessibility.Element] {
         let hosted = HostedWindow(
-            pane.environment(model).environment(LiveCaptionsController(showsPanel: false)),
+            pane.environment(model).environment(LiveCaptionsController(showsPanel: false)).environment(\.opensSettingsFolds, true),
             width: 760, height: height
         )
         defer { hosted.close() }

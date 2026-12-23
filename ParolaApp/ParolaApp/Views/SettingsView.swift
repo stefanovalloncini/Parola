@@ -33,6 +33,7 @@ struct SettingsView: View {
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
         } detail: {
             SettingsDetail(route: route.wrappedValue)
+                .environment(\.opensSettingsFolds, !search.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .searchable(text: $search, placement: .sidebar, prompt: Text("Search Settings…"))
         .frame(minWidth: 880, idealWidth: 900, maxWidth: .infinity,
@@ -422,6 +423,48 @@ struct SettingRowGroup<Parent: View, Children: View>: View {
             }
             .padding(.leading, 20)
         }
+    }
+}
+
+extension EnvironmentValues {
+    /// On while the sidebar's search has text, so a search word never leads to a setting behind a closed fold.
+    @Entry var opensSettingsFolds = false
+}
+
+/// Settings few people need, closed at the end of a section or a pane. Open, each is a row of the form like any other.
+struct SettingsFold<Content: View>: View {
+    private let title: LocalizedStringKey
+    private let leaf: String
+    private let content: Content
+
+    @State private var isOpen: Bool
+    @Environment(\.opensSettingsFolds) private var opensAll
+
+    /// `startsOpen` for a fold that already holds something the person set.
+    init(_ title: LocalizedStringKey, leaf: String, startsOpen: Bool = false, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.leaf = leaf
+        self.content = content()
+        _isOpen = State(initialValue: startsOpen)
+    }
+
+    var body: some View {
+        let shows = isOpen || opensAll
+        Button { isOpen.toggle() } label: {
+            HStack(spacing: DS.Spacing.snug) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .rotationEffect(.degrees(shows ? 90 : 0))
+                    .accessibilityHidden(true)
+                Text(title)
+                Spacer(minLength: 0)
+            }
+        }
+        .buttonStyle(.quiet)
+        .accessibilityValue(shows ? Text("Expanded") : Text("Collapsed"))
+        .axLeaf(leaf)
+        if shows { content }
     }
 }
 
