@@ -5276,7 +5276,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audio, hecho texto."
+            "value": "Audio, por escrito."
           }
         },
         "fr": {
@@ -5346,7 +5346,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige una entrada de la barra lateral o toca el micrófono para grabar."
+            "value": "Elige un elemento de la barra lateral o toca el micrófono para grabar."
           }
         },
         "fr": {
@@ -15367,7 +15367,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La batería está baja, así que esto no seguirá en segundo plano. Mantén Parola abierta hasta que termine."
+            "value": "La batería está baja, así que esto no seguirá en segundo plano. Mantén Parola abierto hasta que termine."
           }
         },
         "fr": {
@@ -15396,7 +15396,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esto no seguirá en segundo plano. Mantén Parola abierta hasta que termine."
+            "value": "Esto no seguirá en segundo plano. Mantén Parola abierto hasta que termine."
           }
         },
         "fr": {
@@ -15773,7 +15773,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Su mensaje: «%@»"
+            "value": "Su mensaje: “%@”"
           }
         },
         "fr": {
@@ -17535,7 +17535,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS no puede decodificar parte de su audio."
+            "value": "iOS no puede descodificar parte de su audio."
           }
         },
         "fr": {
@@ -19797,7 +19797,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las entradas se aplican de arriba abajo, al texto dictado, a las transcripciones o a ambos. Las de dictado y las marcadas con estrella también van al modelo de voz como vocabulario, para que oiga mejor esas palabras. Usada cuenta cuántas veces una entrada cambió el texto."
+            "value": "Las entradas se aplican de arriba abajo, al texto dictado, a las transcripciones o a ambos. Las de dictado y las marcadas con estrella también van al modelo de voz como vocabulario, para que oiga mejor esas palabras. “Usada” cuenta cuántas veces una entrada cambió el texto."
           }
         },
         "fr": {
@@ -19826,7 +19826,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las entradas se aplican de arriba abajo a tus transcripciones. Usada cuenta cuántas veces una entrada cambió el texto."
+            "value": "Las entradas se aplican de arriba abajo a tus transcripciones. “Usada” cuenta cuántas veces una entrada cambió el texto."
           }
         },
         "fr": {
@@ -24395,7 +24395,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parte de “%@” se grabó antes de que el modelo estuviera listo, así que faltan sus palabras. Transcribir otra vez las añade y sustituye tus correcciones."
+            "value": "Parte de “%@” se grabó antes de que el modelo estuviera listo, así que faltan sus palabras. “Transcribir otra vez” las añade y sustituye tus correcciones."
           }
         },
         "fr": {
