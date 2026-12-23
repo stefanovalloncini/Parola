@@ -26,9 +26,10 @@ struct CustomizationPane: View {
                            description: "The color of buttons and highlights.") {
                     ThemePresetGallery()
                 }
-                SettingRow("Custom colors",
-                           description: "Pick every color of the window yourself.") {
-                    Toggle("", isOn: Binding(
+                SettingToggle(
+                    "Custom colors",
+                    description: "Pick every color of the window yourself.",
+                    isOn: Binding(
                         get: { model.settings.themeIsCustom },
                         set: { on in
                             if !on {
@@ -37,10 +38,9 @@ struct CustomizationPane: View {
                                 beginCustom()
                             }
                         }
-                    ))
-                    .labelsHidden()
-                    .axLeaf("Customization.Toggle.CustomColors")
-                }
+                    )
+                )
+                .axLeaf("Customization.Toggle.CustomColors")
             }
 
             if model.settings.themeIsCustom {
@@ -48,26 +48,24 @@ struct CustomizationPane: View {
             }
 
             SettingsSection("Transcripts") {
-                SettingRow("Serif font for transcripts",
-                           description: "New York, a typeface like the one in a book.") {
-                    Toggle("", isOn: $settings.serifTranscript).labelsHidden()
-                        .axLeaf("Customization.Toggle.SerifTranscript")
-                }
+                SettingToggle(
+                    "Serif font for transcripts",
+                    description: "New York, a typeface like the one in a book.",
+                    isOn: $settings.serifTranscript
+                )
+                .axLeaf("Customization.Toggle.SerifTranscript")
                 SettingRowGroup {
-                    SettingRow("Show timestamps", description: "When each paragraph starts.") {
-                        Toggle("", isOn: $settings.showTranscriptTimestamps).labelsHidden()
-                            .axLeaf("Customization.Toggle.ShowTimestamps")
-                    }
+                    SettingToggle("Show timestamps", description: "When each paragraph starts.", isOn: $settings.showTranscriptTimestamps)
+                        .axLeaf("Customization.Toggle.ShowTimestamps")
                 } children: {
-                    SettingRow("Show milliseconds") {
-                        Toggle("", isOn: $settings.showTimestampMilliseconds).labelsHidden()
-                            .disabled(!model.settings.showTranscriptTimestamps)
-                            .axLeaf("Customization.Toggle.ShowMilliseconds")
-                    }
-                    SettingRow("Monospaced timestamps", description: "Digits of one width, so the times line up.") {
-                        Toggle("", isOn: $settings.monospacedTimestamps).labelsHidden()
-                            .axLeaf("Customization.Toggle.MonospacedTimestamps")
-                    }
+                    SettingToggle("Show milliseconds", isOn: $settings.showTimestampMilliseconds)
+                        .disabled(!model.settings.showTranscriptTimestamps)
+                        .axLeaf("Customization.Toggle.ShowMilliseconds")
+                    SettingToggle(
+                        "Monospaced timestamps", description: "Digits of one width, so the times line up.",
+                        isOn: $settings.monospacedTimestamps
+                    )
+                    .axLeaf("Customization.Toggle.MonospacedTimestamps")
                 }
             }
             SettingsSection("Video captions") {
@@ -81,11 +79,12 @@ struct CustomizationPane: View {
                     .pickerStyle(.menu)
                     .axLeaf("Customization.Picker.CaptionSize")
                 }
-                SettingRow("Show speaker names",
-                           description: "At the start of a caption, when the speaker changes.") {
-                    Toggle("", isOn: $captionSpeakerNames).labelsHidden()
-                        .axLeaf("Customization.Toggle.CaptionSpeakerNames")
-                }
+                SettingToggle(
+                    "Show speaker names",
+                    description: "At the start of a caption, when the speaker changes.",
+                    isOn: $captionSpeakerNames
+                )
+                .axLeaf("Customization.Toggle.CaptionSpeakerNames")
             }
             ResetPaneButton(scope: .customization)
         }

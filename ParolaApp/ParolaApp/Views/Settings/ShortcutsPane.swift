@@ -81,39 +81,39 @@ struct ShortcutsPane: View {
                             onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                         )
                     }
-                    SettingRow("Scratchpad shortcut",
-                               description: "Shows or hides the Scratchpad, a floating note to dictate into.") {
-                        SystemShortcutControl(shortcut: .scratchpad, switchLeaf: "Shortcuts.Toggle.ScratchpadHotkeyEnabled")
-                    }
+                    SystemShortcutRow(
+                        "Scratchpad shortcut", description: "Shows or hides the Scratchpad, a floating note to dictate into.",
+                        shortcut: .scratchpad, switchLeaf: "Shortcuts.Toggle.ScratchpadHotkeyEnabled"
+                    )
                 }
             }
             if hasRecordingShortcuts {
                 SettingsSection("Recording, in any app") {
                     if model.features.isEnabled(.micRecording) {
-                        SettingRow("Recording shortcut",
-                                   description: "Starts or stops a microphone recording.") {
-                            SystemShortcutControl(shortcut: .recording, switchLeaf: "Shortcuts.Toggle.MicHotkeyEnabled")
-                        }
+                        SystemShortcutRow(
+                            "Recording shortcut", description: "Starts or stops a microphone recording.",
+                            shortcut: .recording, switchLeaf: "Shortcuts.Toggle.MicHotkeyEnabled"
+                        )
                     }
                     if model.features.isEnabled(.liveCaptions) {
-                        SettingRow("Live Captions shortcut",
-                                   description: "Starts or stops Live Captions.") {
-                            SystemShortcutControl(shortcut: .liveCaptions, switchLeaf: "Shortcuts.Toggle.CaptionsHotkeyEnabled")
-                        }
+                        SystemShortcutRow(
+                            "Live Captions shortcut", description: "Starts or stops Live Captions.",
+                            shortcut: .liveCaptions, switchLeaf: "Shortcuts.Toggle.CaptionsHotkeyEnabled"
+                        )
                     }
                     if SystemShortcut.pauseRecording.isAvailable(in: model.features) {
-                        SettingRow("Pause recording shortcut",
-                                   description: "Pauses or resumes the current recording.") {
-                            SystemShortcutControl(shortcut: .pauseRecording, switchLeaf: "Shortcuts.Toggle.PauseHotkeyEnabled")
-                        }
-                        SettingRow("Add marker shortcut",
-                                   description: "Marks this moment in the current recording.") {
-                            SystemShortcutControl(shortcut: .addMarker, switchLeaf: "Shortcuts.Toggle.MarkerHotkeyEnabled")
-                        }
-                        SettingRow("Mute microphone shortcut",
-                                   description: "Mutes or unmutes your microphone in the current recording.") {
-                            SystemShortcutControl(shortcut: .muteMicrophone, switchLeaf: "Shortcuts.Toggle.MuteHotkeyEnabled")
-                        }
+                        SystemShortcutRow(
+                            "Pause recording shortcut", description: "Pauses or resumes the current recording.",
+                            shortcut: .pauseRecording, switchLeaf: "Shortcuts.Toggle.PauseHotkeyEnabled"
+                        )
+                        SystemShortcutRow(
+                            "Add marker shortcut", description: "Marks this moment in the current recording.",
+                            shortcut: .addMarker, switchLeaf: "Shortcuts.Toggle.MarkerHotkeyEnabled"
+                        )
+                        SystemShortcutRow(
+                            "Mute microphone shortcut", description: "Mutes or unmutes your microphone in the current recording.",
+                            shortcut: .muteMicrophone, switchLeaf: "Shortcuts.Toggle.MuteHotkeyEnabled"
+                        )
                     }
                 }
             }
@@ -284,22 +284,33 @@ private struct OwnKeyRecorder: View {
 }
 
 /// The switch and the recorder of one system-wide shortcut; the recorder waits while the switch is off.
-private struct SystemShortcutControl: View {
+private struct SystemShortcutRow: View {
+    let title: LocalizedStringKey
+    let description: LocalizedStringKey
     let shortcut: SystemShortcut
     let switchLeaf: String
     @Environment(AppModel.self) private var model
 
+    init(_ title: LocalizedStringKey, description: LocalizedStringKey, shortcut: SystemShortcut, switchLeaf: String) {
+        self.title = title
+        self.description = description
+        self.shortcut = shortcut
+        self.switchLeaf = switchLeaf
+    }
+
     var body: some View {
         @Bindable var settings = model.settings
-        return HStack(spacing: 8) {
-            Toggle("", isOn: $settings[dynamicMember: shortcut.enabledPath]).labelsHidden()
-                .axLeaf(switchLeaf)
-            HotkeyRecorder(
-                keyCode: $settings[dynamicMember: shortcut.keyCodePath],
-                modifierRawValue: $settings[dynamicMember: shortcut.modifiersPath],
-                otherShortcuts: model.storedShortcuts(besides: shortcut)
-            )
-            .disabled(!settings[keyPath: shortcut.enabledPath])
+        return SettingRow(title, description: description) {
+            HStack(spacing: 8) {
+                SettingSwitch(title, isOn: $settings[dynamicMember: shortcut.enabledPath])
+                    .axLeaf(switchLeaf)
+                HotkeyRecorder(
+                    keyCode: $settings[dynamicMember: shortcut.keyCodePath],
+                    modifierRawValue: $settings[dynamicMember: shortcut.modifiersPath],
+                    otherShortcuts: model.storedShortcuts(besides: shortcut)
+                )
+                .disabled(!settings[keyPath: shortcut.enabledPath])
+            }
         }
     }
 }
@@ -313,11 +324,11 @@ private struct ShortcutButtonsSection: View {
     var body: some View {
         let store = model.shortcuts
         SettingsSection("Buttons in Parola's window") {
-            SettingRow("In the sidebar", description: "Under the list, on every page.") {
-                Toggle("", isOn: Binding(get: { store.inSidebar }, set: { store.setInSidebar($0) }))
-                    .labelsHidden()
-                    .axLeaf("Shortcuts.Toggle.InSidebar")
-            }
+            SettingToggle(
+                "In the sidebar", description: "Under the list, on every page.",
+                isOn: Binding(get: { store.inSidebar }, set: { store.setInSidebar($0) })
+            )
+            .axLeaf("Shortcuts.Toggle.InSidebar")
             .id(Self.anchor)
             SettingRow(
                 "On the Library page",

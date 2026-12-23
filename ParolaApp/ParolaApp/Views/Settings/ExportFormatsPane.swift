@@ -58,16 +58,18 @@ struct ExportFormatsPane: View {
                     .frame(width: 200, alignment: .trailing)
                     .axLeaf("ExportFormats.Picker.SubtitleLength")
                 }
-                SettingRow("Markdown timestamps",
-                           description: "Each paragraph starts with its time.") {
-                    Toggle("", isOn: $settings.markdownTimestamps).labelsHidden()
-                        .axLeaf("ExportFormats.Toggle.MarkdownTimestamps")
-                }
-                SettingRow("Plain text timestamps",
-                           description: "Each line starts with its time.") {
-                    Toggle("", isOn: $settings.txtExportTimestamps).labelsHidden()
-                        .axLeaf("ExportFormats.Toggle.TxtTimestamps")
-                }
+                SettingToggle(
+                    "Markdown timestamps",
+                    description: "Each paragraph starts with its time.",
+                    isOn: $settings.markdownTimestamps
+                )
+                .axLeaf("ExportFormats.Toggle.MarkdownTimestamps")
+                SettingToggle(
+                    "Plain text timestamps",
+                    description: "Each line starts with its time.",
+                    isOn: $settings.txtExportTimestamps
+                )
+                .axLeaf("ExportFormats.Toggle.TxtTimestamps")
                 SettingRow("HTML theme",
                            description: "The colors of an exported web page.") {
                     Picker("", selection: $settings.htmlExportThemeRaw) {

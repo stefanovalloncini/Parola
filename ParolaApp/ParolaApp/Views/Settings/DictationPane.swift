@@ -17,11 +17,12 @@ struct DictationPane: View {
         @Bindable var userSettings = model.settings
         return SettingsForm {
             SettingsSection {
-                SettingRow("Enable dictation",
-                           descriptionVerbatim: enableDescription) {
-                    Toggle("", isOn: $userSettings.dictationEnabled).labelsHidden()
-                        .axLeaf("Dictation.Toggle.Enabled")
-                }
+                SettingToggle(
+                    "Enable dictation",
+                    descriptionVerbatim: enableDescription,
+                    isOn: $userSettings.dictationEnabled
+                )
+                .axLeaf("Dictation.Toggle.Enabled")
             }
             DictationPermissionsSection(permissions: model.dictationPermissions) {
                 Task { await model.resetAndAskAgain(.accessibility) }
@@ -73,11 +74,12 @@ struct DictationPane: View {
                 .frame(width: 200, alignment: .trailing)
                 .axLeaf("Dictation.Picker.Mode")
             }
-            SettingRow("Play sounds",
-                       description: "When dictation starts, when the text goes in, and when something goes wrong.") {
-                Toggle("", isOn: $userSettings.dictationSounds).labelsHidden()
-                    .axLeaf("Dictation.Toggle.Sounds")
-            }
+            SettingToggle(
+                "Play sounds",
+                description: "When dictation starts, when the text goes in, and when something goes wrong.",
+                isOn: $userSettings.dictationSounds
+            )
+            .axLeaf("Dictation.Toggle.Sounds")
         }
         SettingsSection("Preview") {
             DictationHUDPreview(
@@ -99,11 +101,12 @@ struct DictationPane: View {
         }
         SettingsSection("Model and language") {
             DictationModelRow()
-            SettingRow("Use the keyboard's language",
-                       description: "Listens in the language of the keyboard layout you're typing with.") {
-                Toggle("", isOn: $userSettings.dictationMatchesKeyboardLanguage).labelsHidden()
-                    .axLeaf("Dictation.Toggle.MatchKeyboardLanguage")
-            }
+            SettingToggle(
+                "Use the keyboard's language",
+                description: "Listens in the language of the keyboard layout you're typing with.",
+                isOn: $userSettings.dictationMatchesKeyboardLanguage
+            )
+            .axLeaf("Dictation.Toggle.MatchKeyboardLanguage")
             .help("A language set for the app or website still wins.")
         }
         SettingsSection("The text") {
@@ -112,58 +115,67 @@ struct DictationPane: View {
                 DictationModeRow(selectedID: $userSettings.dictationCleanupPromptID)
             }
             if fitsApp { FittedAppsRow() }
-            SettingRow("Strip self-corrections",
-                       description: "Leaves out what you take back with “scratch that” or “wait, no”.") {
-                Toggle("", isOn: $userSettings.dictationStripSelfCorrections).labelsHidden()
-                    .axLeaf("Dictation.Toggle.StripSelfCorrections")
-            }
+            SettingToggle(
+                "Strip self-corrections",
+                description: "Leaves out what you take back with “scratch that” or “wait, no”.",
+                isOn: $userSettings.dictationStripSelfCorrections
+            )
+            .axLeaf("Dictation.Toggle.StripSelfCorrections")
             .help("Also takes out “I mean”: “Monday, I mean, Tuesday” becomes “Monday, Tuesday”.")
-            SettingRow("Spoken punctuation",
-                       descriptionVerbatim: spokenPunctuationDescription) {
-                Toggle("", isOn: spokenPunctuationBinding).labelsHidden()
-                    .disabled(!VoiceCommands.supports(language: model.settings.selectedLanguage))
-                    .axLeaf("Dictation.Toggle.SpokenPunctuation")
-            }
+            SettingToggle(
+                "Spoken punctuation",
+                descriptionVerbatim: spokenPunctuationDescription,
+                isOn: spokenPunctuationBinding
+            )
+            .disabled(!VoiceCommands.supports(language: model.settings.selectedLanguage))
+            .axLeaf("Dictation.Toggle.SpokenPunctuation")
             .help("Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.")
-            SettingRow("Press Return after inserting",
-                       description: "Sends the message or runs the command each time.") {
-                Toggle("", isOn: $userSettings.dictationPressesReturn).labelsHidden()
-                    .axLeaf("Dictation.Toggle.PressesReturn")
-            }
-            SettingRow("Send by saying “send”",
-                       description: "End a dictation with “send”, “invia”, “enviar”, “envoyer” or “senden” and Parola presses Return.") {
-                Toggle("", isOn: $userSettings.dictationEndWordSends).labelsHidden()
-                    .axLeaf("Dictation.Toggle.EndWordSends")
-            }
+            SettingToggle(
+                "Press Return after inserting",
+                description: "Sends the message or runs the command each time.",
+                isOn: $userSettings.dictationPressesReturn
+            )
+            .axLeaf("Dictation.Toggle.PressesReturn")
+            SettingToggle(
+                "Send by saying “send”",
+                description: "End a dictation with “send”, “invia”, “enviar”, “envoyer” or “senden” and Parola presses Return.",
+                isOn: $userSettings.dictationEndWordSends
+            )
+            .axLeaf("Dictation.Toggle.EndWordSends")
         }
         SettingsSection("What the AI may read to spell names right") {
-            SettingRow("Use text around the cursor",
-                       descriptionVerbatim: fieldContextDescription) {
-                Toggle("", isOn: $userSettings.dictationContextField).labelsHidden()
-                    .axLeaf("Dictation.Toggle.ContextField")
-            }
+            SettingToggle(
+                "Use text around the cursor",
+                descriptionVerbatim: fieldContextDescription,
+                isOn: $userSettings.dictationContextField
+            )
+            .axLeaf("Dictation.Toggle.ContextField")
             if model.settings.dictationContextField, model.resolvedLanguageModelChoice(for: .dictationCleanup).isRemote {
-                SettingRow("Also send to online services",
-                           description: "Your cleanup runs on an online service. Off, the text around the cursor stays on this Mac.") {
-                    Toggle("", isOn: $userSettings.dictationContextFieldOnline).labelsHidden()
-                        .axLeaf("Dictation.Toggle.ContextFieldOnline")
-                }
+                SettingToggle(
+                    "Also send to online services",
+                    description: "Your cleanup runs on an online service. Off, the text around the cursor stays on this Mac.",
+                    isOn: $userSettings.dictationContextFieldOnline
+                )
+                .axLeaf("Dictation.Toggle.ContextFieldOnline")
             }
-            SettingRow("Include selected text",
-                       description: "The text you have highlighted. Needs the Accessibility permission.") {
-                Toggle("", isOn: $userSettings.dictationContextSelection).labelsHidden()
-                    .axLeaf("Dictation.Toggle.ContextSelection")
-            }
-            SettingRow("Include clipboard",
-                       description: "What you copied last. Leave it off if you copy passwords or other private things.") {
-                Toggle("", isOn: $userSettings.dictationContextClipboard).labelsHidden()
-                    .axLeaf("Dictation.Toggle.ContextClipboard")
-            }
-            SettingRow("Include what's on screen",
-                       description: "The text in the front window. Slower, and needs the Screen Recording permission.") {
-                Toggle("", isOn: $userSettings.dictationContextScreen).labelsHidden()
-                    .axLeaf("Dictation.Toggle.ContextScreen")
-            }
+            SettingToggle(
+                "Include selected text",
+                description: "The text you have highlighted. Needs the Accessibility permission.",
+                isOn: $userSettings.dictationContextSelection
+            )
+            .axLeaf("Dictation.Toggle.ContextSelection")
+            SettingToggle(
+                "Include clipboard",
+                description: "What you copied last. Leave it off if you copy passwords or other private things.",
+                isOn: $userSettings.dictationContextClipboard
+            )
+            .axLeaf("Dictation.Toggle.ContextClipboard")
+            SettingToggle(
+                "Include what's on screen",
+                description: "The text in the front window. Slower, and needs the Screen Recording permission.",
+                isOn: $userSettings.dictationContextScreen
+            )
+            .axLeaf("Dictation.Toggle.ContextScreen")
         }
         SettingHelper(text: "The style Voice sends none of this to an AI. If your cleanup runs on an online service, selected text, the clipboard and the screen go to it when they are on.")
 

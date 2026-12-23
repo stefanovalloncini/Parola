@@ -101,17 +101,15 @@ struct AutomationPane: View {
             }
 
             SettingsSection("Control of this app") {
-                SettingRow(
+                SettingToggle(
                     "MCP automation bridge",
-                    description: "Lets connected programs also work this app: start a recording, choose a model, change a setting."
-                ) {
-                    Toggle("", isOn: $settings.automationBridgeEnabled)
-                        .labelsHidden()
-                        .onChange(of: model.settings.automationBridgeEnabled) {
-                            model.applyAutomationBridgeSetting()
-                        }
-                        .axLeaf("Automation.Toggle.BridgeEnabled")
+                    description: "Lets connected programs also work this app: start a recording, choose a model, change a setting.",
+                    isOn: $settings.automationBridgeEnabled
+                )
+                .onChange(of: model.settings.automationBridgeEnabled) {
+                    model.applyAutomationBridgeSetting()
                 }
+                .axLeaf("Automation.Toggle.BridgeEnabled")
                 LabeledContent("Status") {
                     statusRow
                 }

@@ -160,15 +160,13 @@ struct ExportSheet: View {
         @Bindable var settings = model.settings
         return SettingsForm {
             SettingsSection {
-                SettingRow(
+                SettingToggle(
                     "Hide personal data",
-                    description: "Also in Copy, Share, Print and Send To. Names, addresses and numbers can be missed. Look it over before you send it."
-                ) {
-                    Toggle("", isOn: hider.isManaged ? .constant(true) : $settings.hidesPersonalData)
-                        .labelsHidden()
-                        .disabled(hider.isManaged)
-                        .axLeaf("Export.Toggle.HidePersonalData")
-                }
+                    description: "Also in Copy, Share, Print and Send To. Names, addresses and numbers can be missed. Look it over before you send it.",
+                    isOn: hider.isManaged ? .constant(true) : $settings.hidesPersonalData
+                )
+                .disabled(hider.isManaged)
+                .axLeaf("Export.Toggle.HidePersonalData")
                 if hider.isOn {
                     LabeledContent {
                         Button("Review…") { reviewsPersonalData = true }
@@ -356,15 +354,15 @@ struct ExportSheet: View {
         get: @escaping @MainActor @Sendable () -> Bool,
         set: @escaping @MainActor @Sendable (inout ExportOptions, Bool) -> Void
     ) -> some View {
-        SettingRow(title) {
-            Toggle("", isOn: Binding(get: get, set: { isOn in
+        SettingToggle(
+            title,
+            isOn: Binding(get: get, set: { isOn in
                 var options = spec.options
                 set(&options, isOn)
                 model.setExportSpec(ExportSpec(style: spec.style, format: spec.format, options: options))
-            }))
-            .labelsHidden()
-            .axLeaf("Export.Toggle.\(leaf)")
-        }
+            })
+        )
+        .axLeaf("Export.Toggle.\(leaf)")
         .help(detail)
     }
 

@@ -109,8 +109,7 @@ private struct SnippetRow: View {
 
     var body: some View {
         HStack(alignment: isEditing ? .firstTextBaseline : .center, spacing: 8) {
-            Toggle("Use this snippet", isOn: enabledBinding)
-                .labelsHidden()
+            SettingSwitch("Use this snippet", isOn: enabledBinding)
                 .disabled(!canEnable)
                 .axLeaf("Snippets.Toggle.SnippetEnabled")
             TextField("what you say", text: $snippet.trigger, prompt: Text("what you say"))

@@ -9,11 +9,12 @@ struct VoiceRecognitionSection: View {
     var body: some View {
         @Bindable var settings = model.settings
         return SettingsSection("Voice Recognition") {
-            SettingRow("Recognize people by voice",
-                       description: "When you name a speaker, Parola learns their voice and names them in later transcripts. Voices stay on this Mac.") {
-                Toggle("", isOn: $settings.voiceRecognitionEnabled).labelsHidden()
-                    .axLeaf("People.Toggle.VoiceRecognition")
-            }
+            SettingToggle(
+                "Recognize people by voice",
+                description: "When you name a speaker, Parola learns their voice and names them in later transcripts. Voices stay on this Mac.",
+                isOn: $settings.voiceRecognitionEnabled
+            )
+            .axLeaf("People.Toggle.VoiceRecognition")
             if model.settings.voiceRecognitionEnabled {
                 LearnVoicesRow()
             }

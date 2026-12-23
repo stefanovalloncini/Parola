@@ -140,8 +140,7 @@ private struct IgnoredRuleRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Toggle("Use this rule", isOn: enabledBinding)
-                .labelsHidden()
+            SettingSwitch("Use this rule", isOn: enabledBinding)
                 .disabled(!canEnable)
                 .axLeaf("IgnoredSegments.Toggle.RuleEnabled")
             TextField("e.g. uh", text: $rule.pattern, prompt: Text("e.g. uh"))

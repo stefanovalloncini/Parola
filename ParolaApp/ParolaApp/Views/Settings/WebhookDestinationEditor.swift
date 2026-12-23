@@ -134,11 +134,11 @@ struct WebhookDestinationEditor: View {
 
     private var contentSection: some View {
         SettingsSection("Content") {
-            SettingRow("Include segments", description: "Adds each segment with its start, end and speaker. Off sends the text only.") {
-                Toggle("", isOn: $draft.includeSegments)
-                    .labelsHidden()
-                    .axLeaf("SendTo.Toggle.IncludeSegments")
-            }
+            SettingToggle(
+                "Include segments", description: "Adds each segment with its start, end and speaker. Off sends the text only.",
+                isOn: $draft.includeSegments
+            )
+            .axLeaf("SendTo.Toggle.IncludeSegments")
             SendNotesRow(isOn: $draft.includeNotes)
         }
     }

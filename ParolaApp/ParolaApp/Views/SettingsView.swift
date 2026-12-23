@@ -400,6 +400,61 @@ struct SettingRow<Trailing: View>: View {
     }
 }
 
+/// A setting that is one switch. The switch carries the row's words itself: `.labelsHidden()` takes its press away from VoiceOver.
+struct SettingToggle: View {
+    private let titleText: Text
+    private let descriptionText: Text?
+    @Binding private var isOn: Bool
+
+    init(_ title: LocalizedStringKey, description: LocalizedStringKey? = nil, isOn: Binding<Bool>) {
+        self.titleText = Text(title)
+        self.descriptionText = description.map { Text($0) }
+        self._isOn = isOn
+    }
+
+    init(_ title: LocalizedStringKey, descriptionVerbatim: String?, isOn: Binding<Bool>) {
+        self.titleText = Text(title)
+        self.descriptionText = descriptionVerbatim.map { Text($0) }
+        self._isOn = isOn
+    }
+
+    init(titleVerbatim: String, isOn: Binding<Bool>) {
+        self.titleText = Text(titleVerbatim)
+        self.descriptionText = nil
+        self._isOn = isOn
+    }
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            titleText
+            if let descriptionText {
+                descriptionText
+            }
+        }
+        .toggleStyle(.switch)
+    }
+}
+
+/// A switch beside other controls, its name only spoken. A hidden label takes the switch's press away from VoiceOver, so it gets one here.
+struct SettingSwitch: View {
+    private let title: LocalizedStringKey
+    @Binding private var isOn: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ title: LocalizedStringKey, isOn: Binding<Bool>) {
+        self.title = title
+        self._isOn = isOn
+    }
+
+    var body: some View {
+        Toggle("", isOn: $isOn)
+            .toggleStyle(.switch)
+            .labelsHidden()
+            .accessibilityLabel(Text(title))
+            .accessibilityAction { if isEnabled { isOn.toggle() } }
+    }
+}
+
 enum FormRowMetrics {
     /// What a grouped form leaves above and under a row's content.
     static let margin: CGFloat = 10

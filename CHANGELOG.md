@@ -345,6 +345,7 @@ The changes you are most likely to notice:
 - Ollama models that run online count as an online service, so Parola asks before it sends them text.
 - The names of the ways the dictation shortcut works follow the interface language.
 - Parola no longer crashes in small windows on macOS 27.0, or hangs there when a recording is stopped right after it starts.
+- VoiceOver can read and flip the switches in Settings and in the sheets.
 
 ## 1.0.0 — 2026-12-05
 

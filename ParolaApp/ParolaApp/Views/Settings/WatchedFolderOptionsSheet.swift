@@ -36,10 +36,11 @@ struct WatchedFolderOptionsSheet: View {
     private var transcriptionSection: some View {
         SettingsSection("New Files") {
             if model.features.isEnabled(.batch) {
-                SettingRow("Auto-Transcribe", description: "Off: new files wait in the Queue until you start them.") {
-                    Toggle("", isOn: binding(\.autoTranscribes)).labelsHidden()
-                        .axLeaf("WatchedFolders.Options.Toggle.AutoTranscribe")
-                }
+                SettingToggle(
+                    "Auto-Transcribe", description: "Off: new files wait in the Queue until you start them.",
+                    isOn: binding(\.autoTranscribes)
+                )
+                .axLeaf("WatchedFolders.Options.Toggle.AutoTranscribe")
             }
             if !model.transcriptionServices.isEmpty || options.transcriptionServiceID != nil {
                 SettingRow("Transcribe With", descriptionVerbatim: serviceDescription) {
@@ -56,14 +57,15 @@ struct WatchedFolderOptionsSheet: View {
                 .frame(width: 200, alignment: .trailing)
                 .axLeaf("WatchedFolders.Options.Picker.Depth")
             }
-            SettingRow(
+            SettingToggle(
                 "Save to Library",
                 description: options.libraryToggleIsEnabled
                     ? "Off: the transcript is only exported."
-                    : "Choose an export format first."
-            ) {
-                libraryToggle
-            }
+                    : "Choose an export format first.",
+                isOn: binding(\.savesToLibrary)
+            )
+            .disabled(!options.libraryToggleIsEnabled)
+            .axLeaf("WatchedFolders.Options.Toggle.SaveToLibrary")
             if !model.libraryFolders.isEmpty || options.libraryFolderID != nil {
                 SettingRow("Library Folder", description: "New transcripts are filed in this folder.") {
                     folderPicker
@@ -121,16 +123,6 @@ struct WatchedFolderOptionsSheet: View {
         .frame(width: 200, alignment: .trailing)
         .disabled(!options.keepsTranscriptInLibrary)
         .axLeaf("WatchedFolders.Options.Picker.LibraryFolder")
-    }
-
-    @ViewBuilder private var libraryToggle: some View {
-        let toggle = Toggle("", isOn: binding(\.savesToLibrary)).labelsHidden()
-        if options.libraryToggleIsEnabled {
-            toggle.axLeaf("WatchedFolders.Options.Toggle.SaveToLibrary")
-        } else {
-            toggle.disabled(true).help("Choose an export format first.")
-                .axLeaf("WatchedFolders.Options.Toggle.SaveToLibrary")
-        }
     }
 
     private var translationSection: some View {
@@ -204,14 +196,15 @@ struct WatchedFolderOptionsSheet: View {
                 .disabled(!options.exportsFiles)
                 .axLeaf("WatchedFolders.Options.Picker.ExportTo")
             }
-            SettingRow("Also Export the Recording", description: extraDescription(
-                ready: "Copies each new file to the Auto-Export folder.",
-                notKept: "Only files saved to the library are copied."
-            )) {
-                Toggle("", isOn: binding(\.exportsRecording)).labelsHidden()
-                    .disabled(!extrasAreAvailable)
-                    .axLeaf("WatchedFolders.Options.Toggle.ExportRecording")
-            }
+            SettingToggle(
+                "Also Export the Recording", description: extraDescription(
+                    ready: "Copies each new file to the Auto-Export folder.",
+                    notKept: "Only files saved to the library are copied."
+                ),
+                isOn: binding(\.exportsRecording)
+            )
+            .disabled(!extrasAreAvailable)
+            .axLeaf("WatchedFolders.Options.Toggle.ExportRecording")
             if model.features.isEnabled(.ai) {
                 SettingRow("Also Export the AI Summary", description: extraDescription(
                     ready: "Writes each summary to the Auto-Export folder as a Markdown file, when it is ready.",
@@ -269,12 +262,8 @@ struct WatchedFolderOptionsSheet: View {
             }
             if options.sends == true {
                 ForEach(destinations, id: \.id) { destination in
-                    SettingRow(titleVerbatim: destination.name) {
-                        Toggle("", isOn: destinationBinding(destination.id))
-                            .labelsHidden()
-                            .accessibilityLabel(Text(verbatim: destination.name))
-                            .axLeaf("WatchedFolders.Options.Toggle.Destination.\(destination.id.uuidString)")
-                    }
+                    SettingToggle(titleVerbatim: destination.name, isOn: destinationBinding(destination.id))
+                        .axLeaf("WatchedFolders.Options.Toggle.Destination.\(destination.id.uuidString)")
                 }
             }
         }

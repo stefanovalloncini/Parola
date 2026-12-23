@@ -61,16 +61,18 @@ struct WordsPane: View {
             SettingHelper(text: Self.note(dictation: model.features.isEnabled(.dictation)))
             if model.features.isEnabled(.dictation) {
                 SettingsSection {
-                    SettingRow("Use in dictation",
-                               description: "Off, only transcripts use the list.") {
-                        Toggle("", isOn: $settings.dictationCorrectionsEnabled).labelsHidden()
-                            .axLeaf("Words.Toggle.Dictation")
-                    }
-                    SettingRow("Learn from my fixes",
-                               description: "When you correct a word right after dictating it, the pair joins this list. A notice offers Undo.") {
-                        Toggle("", isOn: $settings.learnsFromFixes).labelsHidden()
-                            .axLeaf("Words.Toggle.LearnFromFixes")
-                    }
+                    SettingToggle(
+                        "Use in dictation",
+                        description: "Off, only transcripts use the list.",
+                        isOn: $settings.dictationCorrectionsEnabled
+                    )
+                    .axLeaf("Words.Toggle.Dictation")
+                    SettingToggle(
+                        "Learn from my fixes",
+                        description: "When you correct a word right after dictating it, the pair joins this list. A notice offers Undo.",
+                        isOn: $settings.learnsFromFixes
+                    )
+                    .axLeaf("Words.Toggle.LearnFromFixes")
                 }
             }
             ResetPaneButton(scope: .words)
@@ -351,8 +353,7 @@ private struct WordRuleRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Toggle("Use this entry", isOn: enabledBinding)
-                    .labelsHidden()
+                SettingSwitch("Use this entry", isOn: enabledBinding)
                     .disabled(!canEnable)
                     .frame(width: WordColumn.toggle)
                     .axLeaf("Words.Toggle.RuleEnabled")

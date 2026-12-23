@@ -36,19 +36,19 @@ struct GeneralPane: View {
         @Bindable var settings = model.settings
         return SettingsForm {
             SettingsSection("Startup") {
-                SettingRow("Open at login",
-                           descriptionVerbatim: launchAtLoginError ?? String(localized: "Opens Parola automatically when you sign in.")) {
-                    Toggle("", isOn: Binding(get: { launchAtLogin }, set: { newValue in
+                SettingToggle(
+                    "Open at login",
+                    descriptionVerbatim: launchAtLoginError ?? String(localized: "Opens Parola automatically when you sign in."),
+                    isOn: Binding(get: { launchAtLogin }, set: { newValue in
                         let result = model.launchAtLogin.set(newValue)
                         launchAtLogin = result.isOn
                         launchAtLoginError = result.error
-                    }))
-                        .labelsHidden()
-                        // SMAppService can change in System Settings while this pane is open;
-                        // re-read on appearance.
-                        .onAppear { launchAtLogin = model.launchAtLogin.isEnabled }
-                        .axLeaf("General.Toggle.LaunchAtLogin")
-                }
+                    })
+                )
+                // SMAppService can change in System Settings while this pane is open;
+                // re-read on appearance.
+                .onAppear { launchAtLogin = model.launchAtLogin.isEnabled }
+                .axLeaf("General.Toggle.LaunchAtLogin")
                 SettingRow("Show Parola in",
                            description: "The menu bar gives quick access to recording and your latest transcripts.") {
                     Picker("", selection: $settings.appVisibilityMode) {
@@ -66,11 +66,12 @@ struct GeneralPane: View {
 
             SettingsSection("Recordings and files") {
                 if Self.showsStreamMicrophoneRow(features: model.features) {
-                    SettingRow("Show the words while you record",
-                               descriptionVerbatim: Self.streamDescription(recordingStopAction: model.settings.recordingStopAction)) {
-                        Toggle("", isOn: $settings.useStreaming).labelsHidden()
-                            .axLeaf("General.Toggle.UseStreaming")
-                    }
+                    SettingToggle(
+                        "Show the words while you record",
+                        descriptionVerbatim: Self.streamDescription(recordingStopAction: model.settings.recordingStopAction),
+                        isOn: $settings.useStreaming
+                    )
+                    .axLeaf("General.Toggle.UseStreaming")
                     .help("With Parakeet, the full transcript follows when you stop. Other models write it only when you stop.")
                 }
                 SettingRow("When a file was already transcribed",
@@ -103,14 +104,12 @@ struct GeneralPane: View {
             }
 
             SettingsSection("When a transcription finishes") {
-                SettingRow("Play a sound", description: "For several files, once at the end.") {
-                    Toggle("", isOn: $settings.playSoundWhenFinished).labelsHidden()
-                        .axLeaf("General.Toggle.PlaySoundWhenFinished")
-                }
+                SettingToggle("Play a sound", description: "For several files, once at the end.", isOn: $settings.playSoundWhenFinished)
+                    .axLeaf("General.Toggle.PlaySoundWhenFinished")
                 SettingRow("Show a notification",
                            description: "Only while Parola is in the background. For several files, once at the end.") {
                     HStack(spacing: 8) {
-                        Toggle("", isOn: $settings.notifyWhenFinished).labelsHidden()
+                        SettingSwitch("Show a notification", isOn: $settings.notifyWhenFinished)
                             .axLeaf("General.Toggle.NotifyWhenFinished")
                         Picker("", selection: $settings.notifyWhenFinishedMinutes) {
                             Text("Any length").tag(0)
@@ -129,43 +128,39 @@ struct GeneralPane: View {
             }
 
             SettingsSection("Reading and playing") {
-                SettingRow("Highlight the word being spoken") {
-                    Toggle("", isOn: $settings.karaokeHighlight)
-                        .labelsHidden()
-                        .axLeaf("General.Toggle.KaraokeHighlight")
-                }
-                SettingRow("Double-click a word to play from it",
-                           description: "A single click then only selects text.") {
-                    Toggle("", isOn: $settings.seeksOnDoubleClick)
-                        .labelsHidden()
-                        .axLeaf("General.Toggle.SeekOnDoubleClick")
-                }
-                SettingRow("Always open transcripts in a new window",
-                           description: "When you double-click one in the Library. With Option held, it always does.") {
-                    Toggle("", isOn: $settings.openEntriesInNewWindow).labelsHidden()
-                        .axLeaf("General.Toggle.OpenEntriesInNewWindow")
-                }
+                SettingToggle("Highlight the word being spoken", isOn: $settings.karaokeHighlight)
+                    .axLeaf("General.Toggle.KaraokeHighlight")
+                SettingToggle(
+                    "Double-click a word to play from it",
+                    description: "A single click then only selects text.",
+                    isOn: $settings.seeksOnDoubleClick
+                )
+                .axLeaf("General.Toggle.SeekOnDoubleClick")
+                SettingToggle(
+                    "Always open transcripts in a new window",
+                    description: "When you double-click one in the Library. With Option held, it always does.",
+                    isOn: $settings.openEntriesInNewWindow
+                )
+                .axLeaf("General.Toggle.OpenEntriesInNewWindow")
             }
 
             SettingsSection("Titles and summaries") {
-                SettingRow("Generate an AI title and summary",
-                           description: "A short title and one line about each new transcript, by the AI you pick in AI Services.") {
-                    Toggle("", isOn: $settings.generatesCardMetadata).labelsHidden()
-                        .axLeaf("General.Toggle.GenerateCardMetadata")
-                }
-                SettingRow("Show the AI title instead of the file name") {
-                    Toggle("", isOn: $settings.showAITitles).labelsHidden()
-                        .axLeaf("General.Toggle.ShowAITitles")
-                }
-                SettingRow("Show the AI summary instead of the first lines") {
-                    Toggle("", isOn: $settings.showAISummaries).labelsHidden()
-                        .axLeaf("General.Toggle.ShowAISummaries")
-                }
-                SettingRow("Show titles in widgets",
-                           description: "Off, desktop widgets show only the date and length of your newest transcript.") {
-                    Toggle("", isOn: $showsTitlesInWidgets).labelsHidden()
-                        .axLeaf("General.Toggle.ShowTitlesInWidgets")
-                }
+                SettingToggle(
+                    "Generate an AI title and summary",
+                    description: "A short title and one line about each new transcript, by the AI you pick in AI Services.",
+                    isOn: $settings.generatesCardMetadata
+                )
+                .axLeaf("General.Toggle.GenerateCardMetadata")
+                SettingToggle("Show the AI title instead of the file name", isOn: $settings.showAITitles)
+                    .axLeaf("General.Toggle.ShowAITitles")
+                SettingToggle("Show the AI summary instead of the first lines", isOn: $settings.showAISummaries)
+                    .axLeaf("General.Toggle.ShowAISummaries")
+                SettingToggle(
+                    "Show titles in widgets",
+                    description: "Off, desktop widgets show only the date and length of your newest transcript.",
+                    isOn: $showsTitlesInWidgets
+                )
+                .axLeaf("General.Toggle.ShowTitlesInWidgets")
                 SettingsFold("Write your own instructions", leaf: "General.Fold.Instructions") {
                     InstructionsField(
                         title: "Title instructions",
@@ -185,21 +180,21 @@ struct GeneralPane: View {
             }
 
             SettingsSection("Saved audio") {
-                SettingRow("Keep only the transcript",
-                           description: "Deletes the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back.") {
-                    Toggle("", isOn: Binding(get: { model.settings.removesTranscribedAudio }, set: { model.audioRemoval.setRemovesTranscribedAudio($0) }))
-                        .labelsHidden()
-                        .axLeaf("General.Toggle.RemovesTranscribedAudio")
-                        .alert("Keep only the transcript?", isPresented: $audioRemoval.askingToRemoveTranscribedAudio) {
-                            // Return leaves the audio alone: only a deliberate click turns this on.
-                            Button("Cancel", role: .cancel) {}
-                                .keyboardShortcut(.defaultAction)
-                                .axLeaf("Alert.Button.KeepOnlyTranscriptCancel")
-                            Button("Delete Audio After a Day", role: .destructive) { model.audioRemoval.confirmRemovingTranscribedAudio() }
-                                .axLeaf("Alert.Button.KeepOnlyTranscriptConfirm")
-                        } message: {
-                            Text(model.audioRemoval.removingAudioQuestion)
-                        }
+                SettingToggle(
+                    "Keep only the transcript",
+                    description: "Deletes the audio of each new recording or file a day after it's transcribed. Deleted audio can't be brought back.",
+                    isOn: Binding(get: { model.settings.removesTranscribedAudio }, set: { model.audioRemoval.setRemovesTranscribedAudio($0) })
+                )
+                .axLeaf("General.Toggle.RemovesTranscribedAudio")
+                .alert("Keep only the transcript?", isPresented: $audioRemoval.askingToRemoveTranscribedAudio) {
+                    // Return leaves the audio alone: only a deliberate click turns this on.
+                    Button("Cancel", role: .cancel) {}
+                        .keyboardShortcut(.defaultAction)
+                        .axLeaf("Alert.Button.KeepOnlyTranscriptCancel")
+                    Button("Delete Audio After a Day", role: .destructive) { model.audioRemoval.confirmRemovingTranscribedAudio() }
+                        .axLeaf("Alert.Button.KeepOnlyTranscriptConfirm")
+                } message: {
+                    Text(model.audioRemoval.removingAudioQuestion)
                 }
                 .help("Without its audio, a recording can't be played or transcribed again. Transcripts already in your library keep theirs.")
                 SettingRow("Delete audio after",
@@ -221,11 +216,12 @@ struct GeneralPane: View {
             }
 
             SettingsSection("Tips") {
-                SettingRow("Show tips",
-                           description: "A short note when you first come across a feature, at most one a day.") {
-                    Toggle("", isOn: $showsTips).labelsHidden()
-                        .axLeaf("General.Toggle.ShowTips")
-                }
+                SettingToggle(
+                    "Show tips",
+                    description: "A short note when you first come across a feature, at most one a day.",
+                    isOn: $showsTips
+                )
+                .axLeaf("General.Toggle.ShowTips")
                 SettingRow("Tips you've seen", description: "Each one comes back once more.") {
                     Button("Show Tips Again") { model.showTipsAgain() }
                         .axLeaf("General.Button.ShowTipsAgain")

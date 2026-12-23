@@ -16,17 +16,19 @@ struct PeoplePane: View {
             }
 
             SettingsSection {
-                SettingRow("Show most used people in the sidebar",
-                           description: "The five you name most. Click one to see only their transcripts.") {
-                    Toggle("", isOn: $settings.showMostUsedPeople).labelsHidden()
-                        .axLeaf("People.Toggle.ShowInSidebar")
-                }
+                SettingToggle(
+                    "Show most used people in the sidebar",
+                    description: "The five you name most. Click one to see only their transcripts.",
+                    isOn: $settings.showMostUsedPeople
+                )
+                .axLeaf("People.Toggle.ShowInSidebar")
                 if model.aiEnabled {
-                    SettingRow("Suggest names from the conversation",
-                               description: "When a speaker says their name or is called by it, Parola offers that name. Nobody is named until you choose Use.") {
-                        Toggle("", isOn: $settings.suggestsSpeakerNames).labelsHidden()
-                            .axLeaf("People.Toggle.SuggestNames")
-                    }
+                    SettingToggle(
+                        "Suggest names from the conversation",
+                        description: "When a speaker says their name or is called by it, Parola offers that name. Nobody is named until you choose Use.",
+                        isOn: $settings.suggestsSpeakerNames
+                    )
+                    .axLeaf("People.Toggle.SuggestNames")
                     .help("Runs once a transcription finishes, and only while the Summary model stays on this Mac.")
                 }
                 SettingRow("Detect speakers",

@@ -238,9 +238,7 @@ private struct DestinationRow: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Toggle("Use this destination", isOn: enabledBinding)
-                .labelsHidden()
-                .toggleStyle(.switch)
+            SettingSwitch("Use this destination", isOn: enabledBinding)
                 .disabled(stored.destination == nil)
                 .axLeaf(leaf("Toggle.Enabled"))
             VStack(alignment: .leading, spacing: 2) {
