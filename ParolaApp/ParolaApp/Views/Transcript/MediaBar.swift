@@ -94,6 +94,8 @@ struct MediaBar: View {
     var find: TranscriptFinder?
     /// The window whose speaker colours and filter the band under the track wears; nil leaves the band out.
     var speakerHost: TranscriptHost?
+    /// A run is writing this recording's text: the track shows how far it has got.
+    var showsRunReach = false
 
     @Environment(AppModel.self) private var model
     @State private var scrubbingTo: Double?
@@ -132,7 +134,8 @@ struct MediaBar: View {
                     preview: model.hasVideo ? preview : nil,
                     find: find,
                     loudness: shownLoudness,
-                    speakerPaint: speakerHost.map { SpeakerBandPaint(host: $0, displayMode: model.settings.transcriptDisplayMode) }
+                    speakerPaint: speakerHost.map { SpeakerBandPaint(host: $0, displayMode: model.settings.transcriptDisplayMode) },
+                    showsRunReach: showsRunReach
                 )
                 .padding(.horizontal, DS.Spacing.regular)
                 if columnWidth >= Self.hidesTimesBelow {
@@ -332,6 +335,7 @@ struct PlaybackProgressView: View {
     var loudness: LoudnessPeaks?
     /// Draws who speaks when under the track; nil leaves the band out.
     var speakerPaint: SpeakerBandPaint?
+    var showsRunReach = false
 
     @Environment(AppModel.self) private var model
 
@@ -349,6 +353,7 @@ struct PlaybackProgressView: View {
             loudness: loudness,
             speakers: speakers,
             speakerPaint: speakerPaint ?? SpeakerBandPaint(),
+            showsRunReach: showsRunReach,
             glide: playback.isPlaying && scrubbingTo == nil ? .linear(duration: 0.2 / max(playback.rate, 0.25)) : nil,
             onScrub: { target in
                 scrubbingTo = target
@@ -504,6 +509,8 @@ struct ScrubberTrack: View {
     /// Who speaks when, drawn as a band under the track.
     var speakers: [SpeakerSpan] = []
     var speakerPaint = SpeakerBandPaint()
+    /// Fills the track as far as a run's text has got, lighter than what has been played.
+    var showsRunReach = false
     /// How the playhead moves to a new `progress`; set while playing, so the 0.2 s ticks read as one steady slide.
     var glide: Animation?
     let onScrub: (Double) -> Void
@@ -520,6 +527,7 @@ struct ScrubberTrack: View {
     static let bubbleMargin: CGFloat = 8
     static let barGrey = 0.20
     static let barGreyIncreased = 0.30
+    static let reachGrey = 0.30
 
     static func barCount(width: CGFloat, inset: CGFloat) -> Int {
         max(0, Int((width - 2 * inset + Style.barGap) / (Style.barWidth + Style.barGap)))
@@ -576,6 +584,11 @@ struct ScrubberTrack: View {
                     ZStack(alignment: .leading) {
                         LoudnessBars(heights: bars, gaps: gaps, inset: inset, tallest: style.tallestBar, color: Color.primary.opacity(contrast == .increased ? Self.barGreyIncreased : Self.barGrey))
                             .equatable()
+                        if showsRunReach {
+                            LoudnessBars(heights: bars, gaps: gaps, inset: inset, tallest: style.tallestBar, color: Color.primary.opacity(Self.reachGrey))
+                                .equatable()
+                                .mask(alignment: .leading) { RunReach(width: width, inset: inset) }
+                        }
                         LoudnessBars(heights: bars, gaps: gaps, inset: inset, tallest: style.tallestBar, color: DS.Color.accentFill)
                             .equatable()
                             .mask(alignment: .leading) { Rectangle().frame(width: ratio > 0 ? knobX : 0) }
@@ -587,6 +600,9 @@ struct ScrubberTrack: View {
                 } else {
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.primary.opacity(contrast == .increased ? 0.30 : 0.14))
+                        if showsRunReach {
+                            Capsule().fill(Color.primary.opacity(Self.reachGrey)).mask(alignment: .leading) { RunReach(width: width, inset: inset) }
+                        }
                         Capsule().fill(DS.Color.accentFill).frame(width: ratio > 0 ? knobX : 0)
                     }
                     .frame(height: style.track)
@@ -733,6 +749,30 @@ struct ScrubberTrack: View {
         guard duration > 0 else { return .ignored }
         onCommit(Self.stepped(progress, by: delta, duration: duration))
         return .handled
+    }
+}
+
+/// The share of a track a run's text has reached. The one part of the player that reads the progress, so the rest isn't drawn again with it.
+struct RunReach: View {
+    let width: CGFloat
+    let inset: CGFloat
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let share = Self.share(phase: model.transcriptRoutePhase, stage: model.fileTranscribeStage, fraction: model.fileTranscribeFraction)
+        Rectangle()
+            .frame(width: share > 0 ? ScrubberTrack.knobCentre(ratio: share, width: width, inset: inset) : 0)
+    }
+
+    /// The later steps count something else, and by then the text is whole.
+    static func share(phase: AppModel.Phase, stage: TranscribeStage?, fraction: Double?) -> Double {
+        guard case .transcribing = phase else { return 0 }
+        return switch stage {
+        case .preparingAudio: 0
+        case .transcribing, .mixingTracks, nil: fraction ?? 0
+        case .checkingSignOffs, .checkingLanguages, .detectingSpeakers: 1
+        }
     }
 }
 

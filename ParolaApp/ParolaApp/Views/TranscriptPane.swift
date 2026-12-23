@@ -302,7 +302,8 @@ struct TranscriptPane: View {
                     hasTranslation: model.transcript?.translation != nil && !isRunning,
                     quietsPlay: model.readingIsOfShownEntry,
                     find: isRunning ? nil : model.mediaBarFind,
-                    speakerHost: isRunning ? nil : .main(model)
+                    speakerHost: isRunning ? nil : .main(model),
+                    showsRunReach: isRunning
                 )
                 .stageLandingDestination(.band)
             }
