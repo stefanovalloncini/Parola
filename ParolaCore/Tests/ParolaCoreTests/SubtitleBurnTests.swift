@@ -47,6 +47,46 @@ struct SubtitleBurnTests {
         #expect(beforeCue == 0)
     }
 
+    @Test("a burn takes an existing file's place only once it is whole; one that can't leaves the file alone and nothing behind")
+    func replacesOnlyWhenWhole() async throws {
+        let dir = try scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let src = dir.appendingPathComponent("src.mp4")
+        try await writeBlackVideo(to: src, width: 320, height: 240, seconds: 1.0)
+        let out = dir.appendingPathComponent("out.mp4")
+        try Data("an older video".utf8).write(to: out)
+
+        try await SubtitleBurner.burn(transcript: oneCue(), video: src, to: out)
+        #expect(try await !AVURLAsset(url: out).loadTracks(withMediaType: .video).isEmpty)
+        #expect(OutputMarker.isMarked(out))
+
+        // A folder can't be replaced by a file, so this burn fails at its last step.
+        let folder = dir.appendingPathComponent("taken.mp4", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        await #expect(throws: (any Error).self) { try await SubtitleBurner.burn(transcript: oneCue(), video: src, to: folder) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted() == ["out.mp4", "src.mp4", "taken.mp4"])
+    }
+
+    @Test("a sweep removes what a dead process left, and never the file of a burn still running or a file of another name")
+    func sweepsAfterACrash() throws {
+        let dir = try scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let ended = Process()
+        ended.executableURL = URL(fileURLWithPath: "/usr/bin/true")
+        try ended.run()
+        ended.waitUntilExit()
+        let target = dir.appendingPathComponent("out.mp4")
+        let left = UnfinishedBurn.file(beside: target, process: ended.processIdentifier)
+        let running = UnfinishedBurn.file(beside: target)
+        for file in [target, left, running] { try Data("half".utf8).write(to: file) }
+
+        UnfinishedBurn.sweep(dir)
+
+        #expect(!FileManager.default.fileExists(atPath: left.path))
+        #expect(FileManager.default.fileExists(atPath: running.path))
+        #expect(FileManager.default.fileExists(atPath: target.path))
+    }
+
     @Test("the output keeps a 24 fps source's frame rate")
     func keepsSourceFrameRate() async throws {
         let dir = try scratchDirectory()
