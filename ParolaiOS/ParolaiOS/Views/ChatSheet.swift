@@ -169,7 +169,7 @@ struct ChatSheet: View {
                 transcript: transcript,
                 history: history,
                 provider: .onDevice,
-                digest: keptDigest()
+                digest: { [summaries = model.summaries, id = entry.id] in try await summaries.digest(for: id) }
             )
             guard !Task.isCancelled else { return }
             session = s
@@ -177,20 +177,6 @@ struct ChatSheet: View {
         } catch {
             guard !Task.isCancelled, session == nil else { return }
             sessionError = FailureText.cardMessage(for: error)
-        }
-    }
-
-    /// The summary a long chat is condensed around, written once and kept as the entry's summary.
-    private func keptDigest() -> @Sendable () async throws -> Summary {
-        let transcript = transcript
-        let library = model.library
-        let entryID = entry.id
-        let refresh = onSave
-        return { @MainActor in
-            let written = try await SummaryService(budget: .onDevice).summarise(transcript)
-            let saved = await Self.keep(digest: written, for: entryID, in: transcript, library: library)
-            refresh?(saved)
-            return saved.summary ?? written
         }
     }
 
@@ -205,15 +191,6 @@ struct ChatSheet: View {
     nonisolated static func merged(_ stored: [ChatMessage], adding turns: [ChatMessage]) -> [ChatMessage] {
         let known = Set(stored.map(\.id))
         return stored + turns.filter { !known.contains($0.id) }
-    }
-
-    /// Saves a chat's digest as the entry's summary, leaving the chapters the entry already had.
-    static func keep(digest written: Summary, for entryID: LibraryEntry.ID, in transcript: Transcript, library: LibraryStore) async -> Transcript {
-        let chapters = transcript.chapters?.isEmpty == false ? transcript.chapters : written.chapters
-        var kept = written
-        kept.chapters = chapters ?? []
-        try? await library.setSummary(kept, chapters: chapters, for: entryID)
-        return (try? await library.load(entryID))?.document.transcript ?? transcript
     }
 
     private func send(_ prompt: String? = nil) {

@@ -36,33 +36,6 @@ struct ChatSheetComposerTests {
         #expect(ChatSheet.isSendDisabled(input: "follow up question", isSending: true) == true)
     }
 
-    @Test("a chat's digest is kept as the entry's summary, and the chapters the entry had stay")
-    func digestIsKeptWithExistingChapters() async throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-ios-digest-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let library = LibraryStore(libraryURL: dir, extraIndexer: nil)
-        var transcript = Transcript(
-            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "hello")],
-            language: "en",
-            modelName: "openai_whisper-tiny"
-        )
-        transcript.chapters = [Chapter(title: "Generated", start: 0)]
-        let entry = try await library.add(transcript: transcript, audioSource: nil)
-
-        let saved = await ChatSheet.keep(
-            digest: Summary(text: "the digest", chapters: [Chapter(title: "Digest start", start: 0)]),
-            for: entry.id, in: transcript, library: library
-        )
-
-        #expect(saved.summary?.text == "the digest")
-        #expect(saved.chapters?.map(\.title) == ["Generated"])
-        let stored = try await library.load(entry.id).document.transcript
-        #expect(stored.summary?.text == "the digest")
-        #expect(stored.summary?.chapters.map(\.title) == ["Generated"])
-        #expect(stored.chapters?.map(\.title) == ["Generated"])
-    }
-
     @Test("a chat reopened while its first answer was coming saves both turns")
     func turnsOfTwoSessionsAreKept() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-ios-turns-\(UUID().uuidString)", isDirectory: true)
@@ -84,28 +57,6 @@ struct ChatSheetComposerTests {
         #expect(saved.chatHistory?.map(\.text) == ["One?", "One.", "Two?", "Two."])
         let again = try await ChatSheet.keep(turns: first + second, for: entry.id, library: library)
         #expect(again.chatHistory?.count == 4)
-    }
-
-    @Test("with no chapters of its own the entry takes the digest's")
-    func digestBringsChaptersWhenNoneExist() async throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-ios-digest-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let library = LibraryStore(libraryURL: dir, extraIndexer: nil)
-        let transcript = Transcript(
-            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "hello")],
-            language: "en",
-            modelName: "openai_whisper-tiny"
-        )
-        let entry = try await library.add(transcript: transcript, audioSource: nil)
-
-        let saved = await ChatSheet.keep(
-            digest: Summary(text: "the digest", chapters: [Chapter(title: "Digest start", start: 0)]),
-            for: entry.id, in: transcript, library: library
-        )
-
-        #expect(saved.chapters?.map(\.title) == ["Digest start"])
-        #expect(try await library.load(entry.id).document.transcript.chapters?.map(\.title) == ["Digest start"])
     }
 
     @Test("a question that failed comes back to its transcript, but not over one being typed")

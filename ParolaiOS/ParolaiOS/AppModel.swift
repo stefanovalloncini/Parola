@@ -11,6 +11,7 @@ final class AppModel {
     let settings: UserSettings
     @ObservationIgnored let coordinator: TranscriptionCoordinator
     let labels: LibraryLabels
+    let summaries: SummaryRuns
     let chatDrafts = ChatDrafts()
     let playback = PlaybackController()
     let dictation = DictationSession()
@@ -126,6 +127,7 @@ final class AppModel {
         let store = LibraryStore(libraryURL: libraryURL, mirrorsToSpotlight: !LibraryStore.isTestProcess)
         self.library = store
         labels = LibraryLabels(library: store)
+        summaries = SummaryRuns(library: store)
         let userSettings = UserSettings(defaults: defaults)
         self.settings = userSettings
         let coordinator = TranscriptionCoordinator(library: store, settings: userSettings)
