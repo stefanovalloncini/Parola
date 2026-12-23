@@ -95,6 +95,24 @@ struct DictationTranslationTests {
         #expect(result == ProcessedText(text: "Ci vediamo domani alle tre", cleanupFailure: .notTranslated(isCut ? .replyCutOff : .incomplete)))
     }
 
+    @Test("names from the word list stay as written, by the translator and by a model; an everyday word it writes is translated")
+    func wordListNamesStay() async {
+        let kept = FindReplaceRule.keptInTranslation([
+            FindReplaceRule(find: "parola", replace: "Parola"), FindReplaceRule(find: "cmq", replace: "comunque"),
+            FindReplaceRule(find: "lucìa", replace: "Lucia", enabled: false),
+        ])
+        #expect(kept == ["Parola"])
+        var translator = processor(snippets: [Snippet(trigger: "la mia mail", replacement: "anna.b@example.com")], pair: .ready { texts in
+            texts.map { ["Apri {{2}} e scrivi a {{1}}, comunque": "Open {{2}} and write to {{1}} anyway"][$0] }
+        })
+        translator.translation?.kept = kept
+        #expect(await translator.process("Apri Parola e scrivi a la mia mail, comunque") == "Open Parola and write to anna.b@example.com anyway")
+
+        var model = processor(prompt: Prompt(name: "Email", instructions: "e"), pair: .notInstalled) { _, input in input.replacingOccurrences(of: "Apri", with: "Open").replacingOccurrences(of: "Parola", with: "Word") }
+        model.translation?.kept = kept
+        #expect(await model.process("Apri Parola") == "Open Parola")
+    }
+
     @Test("a snippet goes in as written, also when the translator bends its mark", arguments: [true, false])
     func snippetsStayAsWritten(isBent: Bool) async {
         let sent = OSAllocatedUnfairLock<[String]>(initialState: [])

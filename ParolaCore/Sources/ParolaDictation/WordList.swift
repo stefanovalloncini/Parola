@@ -46,6 +46,16 @@ extension FindReplaceRule {
     }
 }
 
+extension FindReplaceRule {
+    /// What the entries that apply to dictation write, for a translation to leave as it is: names, not everyday words.
+    /// An entry written all in lowercase, such as "teh" into "the", is left out: it would keep every "the" from being translated.
+    public static func keptInTranslation(_ rules: [FindReplaceRule]) -> [String] {
+        let written = rules.filter { $0.enabled && !$0.regex && $0.appliesTo.includesDictation }
+            .map { $0.replace.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return Array(Set(written.filter { $0.contains(where: \.isLetter) && ($0 != $0.lowercased() || $0 == $0.uppercased()) }))
+    }
+}
+
 /// Moves the dictation corrections and the Find & Replace rules into the one word list.
 public enum WordListMigration {
     /// The word list after the move: the entries already in `wordRules`, then each correction as a dictation entry, then each
