@@ -8,7 +8,7 @@ The Parola Dev build uses `parola-dev://` in place of `parola://`.
 |---|---|
 | `parola://search?q=<text>` | Shows the Library with the search field filled in and focused. Without `q`, it shows the Library with the field focused. |
 | `parola://settings` | Opens Settings. |
-| `parola://settings?pane=<name>` | Opens Settings at a pane. An unknown name opens General. |
+| `parola://settings?pane=<name>` | Opens Settings at a pane, also one that shares its row in the sidebar with others. An unknown name opens General. |
 | `parola://record` | Starts a microphone take, or shows the one that is running. |
 | `parola://record?title=<text>` | The same, with the take titled. A calendar title does not replace it. |
 | `parola://meeting` | Starts a meeting take (Mac audio and the microphone), as Record Meeting does, or shows the one that is running. |

@@ -167,6 +167,12 @@ struct ResetPaneButton: View {
     @Environment(AppModel.self) private var model
     @State private var confirming = false
 
+    /// Beside other panes behind one row of the sidebar, the button says which of them it resets.
+    private var isPartOfAPage: Bool {
+        guard let route = SettingsRoute(rawValue: scope.rawValue) else { return false }
+        return SettingsSidebarCatalog.page(of: route, features: model.features).parts.count > 1
+    }
+
     var body: some View {
         if scope.resetKeys(features: model.features).isEmpty {
             EmptyView()
@@ -175,8 +181,10 @@ struct ResetPaneButton: View {
             } footer: {
                 HStack {
                     Spacer()
-                    Button("Reset to Defaults") {
+                    Button {
                         confirming = true
+                    } label: {
+                        if isPartOfAPage { Text("Reset \(scope.localizedLabel) to Defaults") } else { Text("Reset to Defaults") }
                     }
                     .axLeaf("Pane.Button.ResetToDefaults.\(scope.rawValue)")
                     .confirmationDialog(

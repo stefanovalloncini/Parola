@@ -120,7 +120,7 @@ enum CommandRegistry {
         for route in SettingsRoute.allCases where route.isVisible(features: model.features) {
             commands.append(AppCommand(
                 id: "settings.\(route.rawValue)",
-                title: String(localized: "Settings ▸ \(route.label)"),
+                title: String(localized: "Settings ▸ \(SettingsSidebarCatalog.path(of: route, features: model.features))"),
                 symbol: route.symbol, isEnabled: idle, isSetting: true
             ) { model.openSettings(route: route) })
         }

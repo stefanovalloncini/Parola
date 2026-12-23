@@ -4,6 +4,7 @@ import ParolaCore
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(SettingKey.settingsParts.rawValue, store: DefaultsStore.current) private var lastParts = SettingKey.settingsParts.defaultString
     @State private var search: String = ""
 
     private var route: Binding<SettingsRoute> {
@@ -28,16 +29,21 @@ struct SettingsView: View {
     }
 
     var body: some View {
+        let current = route.wrappedValue
         NavigationSplitView {
-            SettingsSidebar(selection: selection, search: search, features: model.features)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
+            SettingsSidebar(selection: selection, search: search, features: model.features, lastParts: SettingsParts(stored: lastParts))
+                .navigationSplitViewColumnWidth(min: 200, ideal: 234, max: 280)
         } detail: {
-            SettingsDetail(route: route.wrappedValue)
+            SettingsDetail(page: SettingsSidebarCatalog.page(of: current, features: model.features), route: route)
                 .environment(\.opensSettingsFolds, !search.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .searchable(text: $search, placement: .sidebar, prompt: Text("Search Settings…"))
         .frame(minWidth: 880, idealWidth: 900, maxWidth: .infinity,
                minHeight: 600, idealHeight: 640, maxHeight: .infinity)
+        .onChange(of: current, initial: true) { _, shown in
+            var parts = SettingsParts(stored: lastParts)
+            if parts.note(shown, on: SettingsSidebarCatalog.page(of: shown, features: model.features)) { lastParts = parts.stored }
+        }
         .axBranch("Settings")
     }
 }
@@ -66,6 +72,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
 
     private var meta: SettingsRouteMeta { SettingsRouteMeta.table[self]! }
 
+    var titleKey: String { meta.titleKey }
     var label: String { String(localized: String.LocalizationValue(meta.titleKey)) }
     var localizedLabelKey: LocalizedStringKey { LocalizedStringKey(meta.titleKey) }
     var summary: String { String(localized: String.LocalizationValue(meta.summaryKey)) }
@@ -146,47 +153,129 @@ private struct SettingsRouteMeta {
     ]
 }
 
+/// One row of the sidebar: a pane, or panes that belong together, each a part of the page behind the control at its top.
+struct SettingsPage: Identifiable, Equatable {
+    /// The first part's name, also in a build without that part.
+    let id: String
+    let titleKey: String?
+    let parts: [SettingsRoute]
+
+    init(_ titleKey: String? = nil, _ parts: SettingsRoute...) {
+        self.init(id: parts[0].rawValue, titleKey: titleKey, parts: parts)
+    }
+
+    private init(id: String, titleKey: String?, parts: [SettingsRoute]) {
+        self.id = id
+        self.titleKey = titleKey
+        self.parts = parts
+    }
+
+    /// With one part left the page is that pane, under its own name.
+    var label: String {
+        guard parts.count > 1, let titleKey else { return parts.first?.label ?? "" }
+        return String(localized: String.LocalizationValue(titleKey))
+    }
+
+    var symbol: String { parts.first?.symbol ?? "" }
+
+    func keeping(_ isKept: (SettingsRoute) -> Bool) -> SettingsPage? {
+        let kept = parts.filter(isKept)
+        return kept.isEmpty ? nil : SettingsPage(id: id, titleKey: titleKey, parts: kept)
+    }
+}
+
+/// The part each page showed last, which its row in the sidebar opens again.
+struct SettingsParts {
+    private var byPage: [String: String]
+
+    init(stored: String) {
+        byPage = (try? JSONDecoder().decode([String: String].self, from: Data(stored.utf8))) ?? [:]
+    }
+
+    var stored: String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(byPage)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+    }
+
+    func part(of page: SettingsPage) -> SettingsRoute? {
+        page.parts.first { $0.rawValue == byPage[page.id] } ?? page.parts.first
+    }
+
+    /// True when that was news.
+    mutating func note(_ route: SettingsRoute, on page: SettingsPage) -> Bool {
+        guard page.parts.count > 1, part(of: page) != route else { return false }
+        byPage[page.id] = route.rawValue
+        return true
+    }
+}
+
 struct SidebarGroup: Identifiable {
     let id: String
     let titleKey: String
-    let routes: [SettingsRoute]
+    let pages: [SettingsPage]
 
     var title: LocalizedStringKey { LocalizedStringKey(titleKey) }
+    var routes: [SettingsRoute] { pages.flatMap(\.parts) }
 }
 
 enum SettingsSidebarCatalog {
-    static var all: [SidebarGroup] {
-        [
-            SidebarGroup(id: "start", titleKey: "Settings.Group.App", routes: [.general, .customization, .shortcuts, .updates]),
-            SidebarGroup(id: "capture", titleKey: "Settings.Group.Capture", routes: [.microphone, .recordMeetings, .liveCaptions]),
-            SidebarGroup(id: "dictation", titleKey: "Settings.Group.Dictation", routes: [.dictation, .snippets, .words]),
-            SidebarGroup(id: "sources", titleKey: "Settings.Group.Sources", routes: [.watchedFolders, .integrations]),
-            SidebarGroup(id: "transcription", titleKey: "Settings.Group.Transcription", routes: [.localModels, .transcriptionDefaults, .translation, .readAloud, .people, .ignoredSegments]),
-            SidebarGroup(id: "export", titleKey: "Settings.Group.Export", routes: [.exportFormats, .batchExport, .autoExport, .sendTo]),
-            SidebarGroup(id: "ai", titleKey: "Settings.Group.AI", routes: [.aiServices, .prompts]),
-            SidebarGroup(id: "end", titleKey: "Settings.Group.Support", routes: [.automation, .advanced])
-        ]
-    }
+    private static let words = SettingsPage("Words and Snippets", .words, .snippets)
 
-    /// Words also changes transcripts, so it stays reachable without dictation, under Transcription.
+    static let all: [SidebarGroup] = [
+        SidebarGroup(id: "start", titleKey: "Settings.Group.App", pages: [
+            SettingsPage("General", .general, .updates, .advanced), SettingsPage(nil, .customization), SettingsPage(nil, .shortcuts),
+        ]),
+        SidebarGroup(id: "capture", titleKey: "Settings.Group.Capture", pages: [
+            SettingsPage(nil, .microphone), SettingsPage(nil, .recordMeetings), SettingsPage(nil, .liveCaptions),
+        ]),
+        SidebarGroup(id: "dictation", titleKey: "Settings.Group.Dictation", pages: [SettingsPage(nil, .dictation), words]),
+        SidebarGroup(id: "transcription", titleKey: "Settings.Group.Transcripts", pages: [
+            SettingsPage(nil, .localModels), SettingsPage("Settings.Page.Transcription", .transcriptionDefaults, .ignoredSegments),
+            SettingsPage("Files and Links", .watchedFolders, .integrations), SettingsPage(nil, .people), SettingsPage(nil, .translation),
+            SettingsPage(nil, .readAloud),
+        ]),
+        SidebarGroup(id: "sharing", titleKey: "Settings.Group.Sharing", pages: [
+            SettingsPage("Settings.Page.Export", .exportFormats, .batchExport, .autoExport), SettingsPage(nil, .sendTo),
+            SettingsPage("Settings.Page.AI", .aiServices, .prompts), SettingsPage(nil, .automation),
+        ]),
+    ]
+
+    /// Words also changes transcripts, so it stays reachable without dictation, under Transcripts.
     static func groups(features: FeatureSet) -> [SidebarGroup] {
         guard !features.isEnabled(.dictation) else { return all }
         return all.map { group in
             switch group.id {
-            case "dictation": SidebarGroup(id: group.id, titleKey: group.titleKey, routes: group.routes.filter { $0 != .words })
-            case "transcription": SidebarGroup(id: group.id, titleKey: group.titleKey, routes: group.routes + [.words])
+            case "dictation": SidebarGroup(id: group.id, titleKey: group.titleKey, pages: group.pages.filter { $0 != words })
+            case "transcription": SidebarGroup(id: group.id, titleKey: group.titleKey, pages: group.pages + [words])
             default: group
             }
         }
     }
 
+    /// The page a pane is part of, without the parts this build has no feature for.
+    static func page(of route: SettingsRoute, features: FeatureSet) -> SettingsPage {
+        all.lazy.flatMap(\.pages).first { $0.parts.contains(route) }?.keeping { $0 == route || $0.isVisible(features: features) }
+            ?? SettingsPage(nil, route)
+    }
+
+    /// Where a pane is, as a text names it: its page, then the part of it.
+    static func path(of route: SettingsRoute, features: FeatureSet) -> String {
+        let page = page(of: route, features: features).label
+        return page == route.label ? page : "\(page) ▸ \(route.label)"
+    }
+
     static func visibleGroups(features: FeatureSet, search: String) -> [SidebarGroup] {
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
         return groups(features: features).compactMap { group in
-            let routes = group.routes.filter { route in
-                route.isVisible(features: features) && (query.isEmpty || matches(route: route, query: query, features: features))
+            let pages = group.pages.compactMap { page -> SettingsPage? in
+                let shown = page.keeping { $0.isVisible(features: features) }
+                guard let shown, !query.isEmpty else { return shown }
+                // The name the parts share counts once no part answers the search itself.
+                return shown.keeping { matches(route: $0, query: query, features: features) }
+                    ?? (shown.label.lowercased().contains(query) ? shown : nil)
             }
-            return routes.isEmpty ? nil : SidebarGroup(id: group.id, titleKey: group.titleKey, routes: routes)
+            return pages.isEmpty ? nil : SidebarGroup(id: group.id, titleKey: group.titleKey, pages: pages)
         }
     }
 
@@ -208,24 +297,32 @@ private struct SettingsSidebar: View {
     @Binding var selection: SettingsRoute?
     let search: String
     let features: FeatureSet
+    let lastParts: SettingsParts
+
+    private var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         List(selection: $selection) {
             ForEach(SettingsSidebarCatalog.visibleGroups(features: features, search: search)) { group in
                 Section(group.title) {
-                    ForEach(group.routes) { route in
-                        Label {
-                            Text(route.localizedLabelKey)
-                        } icon: {
-                            SettingsIconTile(symbol: route.symbol, color: DS.settingsGroupTint(for: group.id))
-                        }
-                        .tag(route)
-                        .axLeaf("Sidebar.Button.\(route.rawValue)")
+                    // A search word leads to the part that has it, by the part's own name.
+                    ForEach(isSearching ? group.routes.map { SettingsPage(nil, $0) } : group.pages) { page in
+                        row(page, in: group)
                     }
                 }
             }
         }
         .listStyle(.sidebar)
+    }
+
+    private func row(_ page: SettingsPage, in group: SidebarGroup) -> some View {
+        Label {
+            Text(verbatim: page.label)
+        } icon: {
+            SettingsIconTile(symbol: page.symbol, color: DS.settingsGroupTint(for: group.id))
+        }
+        .tag(page.parts.first { $0 == selection } ?? lastParts.part(of: page) ?? .general)
+        .axLeaf("Sidebar.Button.\(page.id)")
     }
 }
 
@@ -275,14 +372,35 @@ struct SettingsIconTile: View {
 // MARK: - Detail
 
 private struct SettingsDetail: View {
-    let route: SettingsRoute
+    let page: SettingsPage
+    @Binding var route: SettingsRoute
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        route.pane
-            .navigationTitle(route.label)
-            .navigationSubtitle(route.summary)
-            .id(model.themeRevision)
+        VStack(spacing: 0) {
+            if page.parts.count > 1 { partPicker }
+            route.pane
+                .frame(maxHeight: .infinity)
+        }
+        .navigationTitle(page.label)
+        .navigationSubtitle(route.summary)
+        .id(model.themeRevision)
+    }
+
+    private var partPicker: some View {
+        Picker(selection: $route) {
+            ForEach(page.parts) { part in
+                Text(part.localizedLabelKey).tag(part)
+            }
+        } label: {
+            Text(verbatim: page.label)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .frame(maxWidth: .infinity)
+        .padding(.top, DS.Spacing.regular)
+        .axLeaf("Picker.Part")
     }
 }
 

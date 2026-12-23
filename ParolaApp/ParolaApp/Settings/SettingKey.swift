@@ -247,6 +247,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     // MARK: - Not backed up
     case inspectorDetailsExpanded
     case inspectorInsightsExpanded
+    case settingsParts
     case lastFindQuery
     case recentFiles
     case liveTranscriptPanelClosed
@@ -590,6 +591,7 @@ extension SettingKey {
 
         case .inspectorDetailsExpanded: .bool(false, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .inspectorDetailsExpanded) }
         case .inspectorInsightsExpanded: .bool(false, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .inspectorInsightsExpanded) }
+        case .settingsParts: .string("{}", .notBackedUp)
         case .lastFindQuery: .string("", .notBackedUp)
         case .recentFiles: .string("[]", .notBackedUp)
         }

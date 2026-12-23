@@ -329,10 +329,8 @@ enum DS {
         case "start": return .gray
         case "capture": return .indigo
         case "dictation": return .orange
-        case "sources": return .blue
         case "transcription": return .teal
-        case "export": return .green
-        case "ai": return .purple
+        case "sharing": return .green
         default: return .gray
         }
     }
