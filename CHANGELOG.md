@@ -131,6 +131,12 @@ The changes you are most likely to notice:
 - Settings ▸ About links the privacy policy and lists the licenses of what the app uses.
 - Speech models stay out of the iCloud backup, and the introduction says how big a model is when it downloads later.
 - Models on device shows downloads with Pause, repairs damaged models, and lets you choose the model to use.
+- On the iPad, the library has its search field, and the open transcript's row can be read.
+- Progress messages in the library, and the names of the export formats, follow the app's language.
+- The Lock Screen's buttons fit in every language, and the widgets wear the app's green.
+- A transcript's page shows the one-line summary Apple Intelligence wrote.
+- At the largest text sizes, captions, failure messages, the player and Find are no longer cut.
+- VoiceOver says which transcripts are pinned and which lines are starred.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
