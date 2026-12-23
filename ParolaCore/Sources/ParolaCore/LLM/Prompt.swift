@@ -105,7 +105,7 @@ public extension Prompt {
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000007")!,
             name: "Casual",
-            instructions: "Rewrite the text below in a casual, friendly tone, in the language it is in. Use plain everyday words and short sentences instead of stiff ones. Keep the meaning, every condition and who does what; don't add new ideas. \(copiesFigures)",
+            instructions: "Rewrite the text below in a casual, friendly tone, in the language it is in. Use plain everyday words and short sentences instead of stiff ones; don't add new ideas. \(copiesFacts)",
             isBuiltIn: true,
             version: 1
         ),
