@@ -72,9 +72,7 @@ final class ModelDownload {
     func read(_ scan: ModelScan) {
         if incomplete != scan.incomplete { incomplete = scan.incomplete }
         if folderIsAway != scan.folderIsAway { folderIsAway = scan.folderIsAway }
-        // A run that needed a paused model fetched the rest itself, so its place in line has nothing left to do.
-        let here = Set(scan.installed.map(\.name))
-        for download in coming where download.state == .paused && here.contains(download.id) { lane.resume(download.id) }
+        lane.letThrough(Set(scan.installed.map(\.name)))
     }
 
     /// The model was whole on this Mac and only needs some files again, so nobody chose to be without it.

@@ -174,6 +174,14 @@ final class DownloadLane {
         if download.state == .metered { download.stopWork() }
     }
 
+    /// What a run fetched itself meanwhile has nothing left to download, so its place in line is done whatever it waits for.
+    func letThrough(_ here: Set<String>) {
+        for download in downloads where here.contains(download.id) && (download.state == .paused || download.isHeldUp) {
+            useAnyLine(download.id)
+            resume(download.id)
+        }
+    }
+
     func cancel(_ id: String) {
         if let download = download(id) { stop(download) }
     }
