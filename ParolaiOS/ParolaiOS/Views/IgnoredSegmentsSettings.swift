@@ -7,6 +7,9 @@ struct IgnoredSegmentsSettings: View {
     @State private var filter: RuleFilter = .all
     @State private var added: (count: Int, total: Int)?
     @State private var pastingList = false
+    /// The phrase being typed, kept out of the list until it says something.
+    @State private var draft: IgnoredSegmentRule?
+    @FocusState private var focusedPhrase: IgnoredSegmentRule.ID?
 
     private var showsControls: Bool { model.ignoredSegmentRules.count >= RuleList.controlsThreshold }
 
@@ -19,24 +22,21 @@ struct IgnoredSegmentsSettings: View {
                         .listRowBackground(Color.clear)
                 } else {
                     ForEach($model.ignoredSegmentRules) { $rule in
-                        if filteredRuleIDs.contains(rule.id) {
-                            HStack(spacing: DS.Spacing.regular) {
-                                TextField("e.g. uh, um, hmm", text: $rule.pattern)
-                                    .font(.body)
-                                    .foregroundStyle(rule.enabled ? Color.primary : Color.secondary)
-                                    .autocorrectionDisabled()
-                                    .textInputAutocapitalization(.never)
-                                Toggle("Use this phrase", isOn: $rule.enabled).labelsHidden()
-                            }
-                        }
+                        if filteredRuleIDs.contains(rule.id) { PhraseRow(rule: $rule, focused: $focusedPhrase) }
                     }
                     .onDelete { offsets in
                         let ids = offsets.map { model.ignoredSegmentRules[$0].id }
                         model.ignoredSegmentRules.removeAll { ids.contains($0.id) }
                     }
                 }
+                if let draft {
+                    PhraseRow(rule: Binding(get: { self.draft ?? draft }, set: { self.draft = $0 }), focused: $focusedPhrase)
+                        .onAppear { focusedPhrase = draft.id }
+                        .id(draft.id)
+                }
                 Button {
-                    model.ignoredSegmentRules.append(IgnoredSegmentRule(pattern: ""))
+                    keepDraft()
+                    draft = IgnoredSegmentRule(pattern: "")
                 } label: {
                     Label("Add Phrase", systemImage: "plus.circle.fill")
                         .foregroundStyle(DS.Color.accentInk)
@@ -62,6 +62,10 @@ struct IgnoredSegmentsSettings: View {
             }
         }
         .tint(DS.Color.accentFill)
+        .onChange(of: focusedPhrase) { old, _ in
+            if old != nil, old == draft?.id { keepDraft() }
+        }
+        .onDisappear { keepDraft() }
         .sheet(isPresented: $pastingList) {
             PhraseListSheet { text in
                 let count = model.addIgnoredPhrases(fromList: text)
@@ -75,6 +79,13 @@ struct IgnoredSegmentsSettings: View {
                 ToolbarItem(placement: .topBarTrailing) { RuleFilterMenu(filter: $filter) }
             }
         }
+    }
+
+    private func keepDraft() {
+        if let draft, !draft.pattern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            model.ignoredSegmentRules.append(draft)
+        }
+        draft = nil
     }
 
     private var footer: String {
@@ -94,6 +105,23 @@ struct IgnoredSegmentsSettings: View {
                 }
                 .map(\.id)
         )
+    }
+}
+
+private struct PhraseRow: View {
+    @Binding var rule: IgnoredSegmentRule
+    @FocusState.Binding var focused: IgnoredSegmentRule.ID?
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.regular) {
+            TextField("e.g. uh, um, hmm", text: $rule.pattern)
+                .focused($focused, equals: rule.id)
+                .font(.body)
+                .foregroundStyle(rule.enabled ? Color.primary : Color.secondary)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            Toggle("Use this phrase", isOn: $rule.enabled).labelsHidden()
+        }
     }
 }
 

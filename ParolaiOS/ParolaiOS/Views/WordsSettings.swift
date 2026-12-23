@@ -5,6 +5,8 @@ struct WordsSettings: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var filter: RuleFilter = .all
+    @State private var added = FindReplaceRule(find: "", replace: "", wholeWord: true)
+    @State private var isAdding = false
 
     private var showsControls: Bool { model.listedWordRules.count >= RuleList.controlsThreshold }
 
@@ -54,7 +56,8 @@ struct WordsSettings: View {
                     }
                 }
                 Button {
-                    model.wordRules.append(FindReplaceRule(find: "", replace: "", wholeWord: true))
+                    added = FindReplaceRule(find: "", replace: "", wholeWord: true)
+                    isAdding = true
                 } label: {
                     Label("Add Word", systemImage: "plus.circle.fill")
                         .foregroundStyle(DS.Color.accentInk)
@@ -68,6 +71,11 @@ struct WordsSettings: View {
             }
         }
         .tint(DS.Color.accentFill)
+        .navigationDestination(isPresented: $isAdding) {
+            WordEditor(rule: RuleList.binding(adding: $added, to: $model.wordRules, isBlank: \.isBlank), isNew: true) {
+                model.wordRules.removeAll { $0.id == added.id }
+            }
+        }
         .searchable(when: showsControls, text: $query, prompt: "Search words…")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { EditButton() }
@@ -102,6 +110,7 @@ private struct RegexCheck: ViewModifier {
 
 private extension FindReplaceRule {
     var canEnable: Bool { !find.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var isBlank: Bool { (find + replace).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 private struct WordSummary: View {
@@ -153,10 +162,14 @@ private struct WordSummary: View {
 }
 
 private struct WordEditor: View {
+    private enum Field { case heard, written }
+
     @Binding var rule: FindReplaceRule
+    var isNew = false
     let onDelete: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var regexError: String?
+    @FocusState private var focused: Field?
 
     private var shownError: String? { rule.regex && rule.canEnable ? regexError : nil }
 
@@ -164,8 +177,16 @@ private struct WordEditor: View {
         Form {
             Section {
                 Group {
-                    LabeledContent("Heard") { TextField("Heard", text: $rule.find, prompt: Text("heard")) }
-                    LabeledContent("Written") { TextField("Written", text: $rule.replace, prompt: Text("written")) }
+                    LabeledContent("Heard") {
+                        TextField("Heard", text: $rule.find, prompt: Text("heard"))
+                            .focused($focused, equals: .heard)
+                            .submitLabel(.next)
+                            .onSubmit { focused = .written }
+                    }
+                    LabeledContent("Written") {
+                        TextField("Written", text: $rule.replace, prompt: Text("written"))
+                            .focused($focused, equals: .written)
+                    }
                 }
                 .multilineTextAlignment(.trailing)
                 .autocorrectionDisabled()
@@ -212,6 +233,7 @@ private struct WordEditor: View {
         .tint(DS.Color.accentFill)
         .navigationTitle("Words")
         .navigationBarTitleDisplayMode(.inline)
+        .task { if isNew { focused = .heard } }
         .modifier(RegexCheck(rule: rule, error: $regexError))
     }
 

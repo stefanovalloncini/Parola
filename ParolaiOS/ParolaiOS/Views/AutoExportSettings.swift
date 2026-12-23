@@ -5,6 +5,8 @@ struct AutoExportSettings: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var filter: RuleFilter = .all
+    @State private var added = AutoExportRule(sourceExtensions: [], presetIDs: [])
+    @State private var isAdding = false
 
     private var showsControls: Bool { model.autoExportRules.count >= RuleList.controlsThreshold }
 
@@ -40,12 +42,8 @@ struct AutoExportSettings: View {
                     }
                 }
                 Button {
-                    model.autoExportRules.append(
-                        AutoExportRule(
-                            sourceExtensions: ["mp4"],
-                            presetIDs: [ExportPreset.builtIn(for: .srt)?.id].compactMap { $0 }
-                        )
-                    )
+                    added = AutoExportRule(sourceExtensions: [], presetIDs: [])
+                    isAdding = true
                 } label: {
                     Label("Add Rule", systemImage: "plus.circle.fill")
                         .foregroundStyle(DS.Color.accentInk)
@@ -57,6 +55,14 @@ struct AutoExportSettings: View {
             }
         }
         .tint(DS.Color.accentFill)
+        .navigationDestination(isPresented: $isAdding) {
+            AutoExportRuleEditor(
+                rule: RuleList.binding(adding: $added, to: $model.autoExportRules) { $0.sourceExtensions.isEmpty && $0.presetIDs.isEmpty },
+                isNew: true
+            ) {
+                model.autoExportRules.removeAll { $0.id == added.id }
+            }
+        }
         .searchable(when: showsControls, text: $query, prompt: "Search extensions or formats")
         .toolbar {
             if showsControls {
@@ -102,9 +108,11 @@ struct AutoExportSettings: View {
 
 private struct AutoExportRuleEditor: View {
     @Binding var rule: AutoExportRule
+    var isNew = false
     let onDelete: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var extensionsText: String = ""
+    @FocusState private var extensionsFocused: Bool
 
     var body: some View {
         Form {
@@ -113,6 +121,7 @@ private struct AutoExportRuleEditor: View {
             }
             Section {
                 TextField("mp4, mov", text: $extensionsText)
+                    .focused($extensionsFocused)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .onChange(of: extensionsText) { _, new in
@@ -156,5 +165,6 @@ private struct AutoExportRuleEditor: View {
         .onAppear {
             extensionsText = rule.sourceExtensions.sorted().joined(separator: ", ")
         }
+        .task { if isNew { extensionsFocused = true } }
     }
 }
