@@ -126,7 +126,7 @@ def cmd_report(args):
     paths = sorted(glob.glob(os.path.join(RESULTS, "*.json")))
     results = report.load_results(paths)
     specs = {n: set_spec(n) for n in results}
-    print("wrote %s" % report.write(results, specs, args.out))
+    print("wrote %s" % report.write(results, specs, args.out, os.path.join(RESULTS, "apart", "newer-models.json")))
 
 
 def main(argv=None):
