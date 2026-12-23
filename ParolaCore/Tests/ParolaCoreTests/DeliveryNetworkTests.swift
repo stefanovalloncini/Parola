@@ -241,6 +241,29 @@ struct DeliveryNetworkTests {
         #expect(headingTexts == ["Riepilogo", "Trascrizione"])
     }
 
+    @Test("a summary's headings and lists become Notion's, and none of its words are lost")
+    func summarySections() {
+        let blocks = NotionBlocks.summaryBlocks("""
+        About the office.
+
+        ## Decisions
+
+        - Take the **big** one
+        - Move in July
+
+        > Quoted
+        > - and listed
+
+        1. First
+        """)
+        #expect(blocks.compactMap { $0.object?["type"]?.string } == [
+            "paragraph", "heading_3", "bulleted_list_item", "bulleted_list_item", "quote", "bulleted_list_item", "numbered_list_item",
+        ])
+        #expect(blocks.map(Self.plainText) == [
+            "About the office.", "Decisions", "Take the big one", "Move in July", "Quoted", "and listed", "First",
+        ])
+    }
+
     @Test("an unlabelled transcript has no bold run, and consecutive speech joins into a paragraph")
     func unlabelledTranscript() {
         var payload = NetworkTestRig.manySegmentsPayload(paragraphs: 6)

@@ -16,14 +16,10 @@ public enum NotionBlocks {
             blocks.append(block("heading_2", ["rich_text": .array(richText(text))]))
         }
         if let summary = payload.summary {
-            let paragraphs = summary.text.components(separatedBy: "\n\n")
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
-            if !paragraphs.isEmpty {
+            let written = summaryBlocks(summary.text)
+            if !written.isEmpty {
                 heading(headings.summary)
-                for paragraph in paragraphs {
-                    blocks.append(contentsOf: textBlocks(type: "paragraph", runs: richText(paragraph)))
-                }
+                blocks.append(contentsOf: written)
             }
             let items = summary.actionItems.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
             if !items.isEmpty {
@@ -59,6 +55,45 @@ public enum NotionBlocks {
             }
         }
         return blocks
+    }
+
+    /// The summary's own headings go one level under the page's, and its lists become Notion's.
+    static func summaryBlocks(_ text: String) -> [DestinationConfig] {
+        summaryBlocks(Markdown.blocks(in: text))
+    }
+
+    private static func summaryBlocks(_ parts: [MarkdownBlock<String>]) -> [DestinationConfig] {
+        func blocks(_ type: String, _ words: String) -> [DestinationConfig] {
+            textBlocks(type: type, runs: richText(ReadingScriptBuilder.strippingMarkdown(words)))
+        }
+        return parts.flatMap { part -> [DestinationConfig] in
+            switch part {
+            case .text(let words):
+                return blocks("paragraph", words.trimmingCharacters(in: .whitespacesAndNewlines))
+            case .heading(_, let words):
+                return blocks("heading_3", words)
+            case .list(let items):
+                return items.flatMap { item in
+                    switch item.marker {
+                    case .bullet: return blocks("bulleted_list_item", item.words)
+                    case .number: return blocks("numbered_list_item", item.words)
+                    case .box(let checked):
+                        return [block("to_do", ["rich_text": .array(richText(item.words)), "checked": .bool(checked)])]
+                    }
+                }
+            case .quote(let inner):
+                return inner.flatMap { quoted -> [DestinationConfig] in
+                    guard case .text(let words) = quoted else { return summaryBlocks([quoted]) }
+                    return blocks("quote", words.trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+            case .code(let words):
+                return textBlocks(type: "paragraph", runs: richText(words))
+            case .table(let table):
+                return ([table.header] + table.rows).flatMap { blocks("paragraph", $0.joined(separator: " · ")) }
+            case .rule:
+                return []
+            }
+        }
     }
 
     /// Runs of at most `limit` UTF-16 units that join back into the text exactly, each cut after a space
