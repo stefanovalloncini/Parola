@@ -77,7 +77,9 @@ struct RunInspector: View {
     private var summarize: some View {
         @Bindable var settings = model.settings
         return Toggle(isOn: $settings.autostartSummary) {
-            Text("Summarize automatically").foregroundStyle(DS.Color.primaryText)
+            Text("Summarize automatically")
+                .foregroundStyle(DS.Color.primaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .toggleStyle(.switch)
         .controlSize(.mini)

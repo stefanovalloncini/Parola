@@ -163,6 +163,7 @@ struct ContinuousChunks: View {
                     .modifier(RunArrival(isFresh: chunk.firstSegmentID.map(host.isFresh) ?? false))
                     .id(chunk.id)
             }
+            RunTail(host: host)
         }
         .overlayPreferenceValue(NowBarKey.self) { anchor in
             NowBar(anchor: anchor)

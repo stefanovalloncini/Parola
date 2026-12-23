@@ -215,7 +215,7 @@ private struct RunCaret: View {
     private static let drop: CGFloat = 34
 
     var body: some View {
-        if model.liveRun.transcript.segments.isEmpty {
+        if model.liveRun.transcript.segments.isEmpty, !RunTail.isWriting(phase: model.transcriptRoutePhase, stage: model.fileTranscribeStage) {
             TimelineView(.periodic(from: .now, by: StreamingReveal.caretBlinkPeriod)) { context in
                 let beat = Int(context.date.timeIntervalSinceReferenceDate / StreamingReveal.caretBlinkPeriod)
                 Capsule()
