@@ -20797,6 +20797,41 @@
         }
       }
     },
+    "onboarding.done.download.later.size %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei der ersten Aufnahme oder Transkription werden %@ heruntergeladen. Bei einer eingeschränkten Verbindung fragt Parola vorher."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloads %@ the first time you record or transcribe a file. On a limited connection, Parola asks first."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se descargan %@ la primera vez que grabes o transcribas un archivo. Con una conexión limitada, Parola pregunta antes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ à télécharger la première fois que vous enregistrez ou transcrivez un fichier. Sur une connexion limitée, Parola demande d'abord."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica %@ la prima volta che registri o trascrivi un file. Con una connessione limitata, Parola chiede prima."
+          }
+        }
+      }
+    },
     "onboarding.done.download.later": {
       "extractionState": "manual",
       "localizations": {
