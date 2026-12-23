@@ -94,7 +94,7 @@ struct PromptOutputSheet: View {
     }
 
     private func openInMail() {
-        let draft = TranscriptMail.draft(from: shownText, title: model.currentTranscriptTitle)
+        let draft = EmailDraft(from: shownText, title: model.currentTranscriptTitle)
         model.openMailDraft(title: draft.subject, body: draft.body)
     }
 

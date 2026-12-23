@@ -70,7 +70,7 @@ struct TranscriptMailTests {
         ("Decisions: ship on Tuesday", "Weekly sync", "Decisions: ship on Tuesday"),
     ])
     func subjectLineIsTakenOff(text: String, subject: String, body: String) {
-        #expect(TranscriptMail.draft(from: text, title: "Weekly sync") == TranscriptMail.Draft(subject: subject, body: body))
+        #expect(EmailDraft(from: text, title: "Weekly sync") == EmailDraft(subject: subject, body: body))
     }
 
     @Test("an empty transcript still yields a mailto link with an empty body")

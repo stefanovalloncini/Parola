@@ -177,6 +177,26 @@ struct TranscriptWindowsTests {
         #expect(Prompt.builtIns.first { $0.name == "Extract questions" }?.answerLength == .brief)
     }
 
+    @Test("a long meeting's follow-up emails become one, and all of them stay when that run fails or says nothing", arguments: [
+        "Subject: All of it", " \n", nil,
+    ])
+    func followUpEmailsAreMerged(reply: String?) async throws {
+        let prompt = try #require(Prompt.builtIns.first { $0.id == Prompt.followUpEmailID })
+        let emails = (0..<20).map { "Subject: Part \($0)\n\nTask \($0)" }
+        let writing = MockLanguageModel(scriptedResponses: emails)
+        let merging = MockLanguageModel(scriptedResponses: [reply ?? ""], failOnCallIndex: reply == nil ? 0 : nil)
+
+        let result = try await PromptRunner.run(prompt, on: hourLong(), budget: smallOnDevice, features: .all) {
+            $0 == prompt.instructions ? writing : merging
+        }
+
+        let written = await writing.receivedPrompts.count
+        let drafts = emails.prefix(written).joined(separator: "\n\n")
+        #expect(written > 1)
+        #expect(await merging.receivedPrompts == [PromptRunner.buildUserMessage(for: .followUpEmailMerge, text: drafts)])
+        #expect(result == (reply == "Subject: All of it" ? reply : drafts))
+    }
+
     @Test("a short prompt run is one call with the transcript's prompt text")
     func shortPromptIsOneCall() async throws {
         let prompt = Prompt(name: "Cleanup", instructions: "Clean up the transcript below.")
