@@ -69,12 +69,13 @@ struct SheetFooterOrderTests {
         expectSideBySideAtTheTrailingEdge(found.frames, edges: found.edges, "Prompt output")
     }
 
-    @Test("Transcribe Link: Use Captions · Cancel · Transcribe, the alternative before Cancel")
+    @Test("Transcribe Link: Use Captions on the leading side, then Cancel · Transcribe")
     func link() throws {
         let model = makeModel("footer-order-link")
         let leaves = ["YouTube.Button.UseCaptions", "YouTube.Button.Cancel", "YouTube.Button.Transcribe"]
         let found = try frames(of: leaves, in: YouTubeURLSheet(), model: model)
-        expectSideBySideAtTheTrailingEdge(found.frames, edges: found.edges, "Transcribe Link")
+        #expect(found.frames[0].maxX < found.frames[1].minX - 24, "Use Captions stays apart, on the leading side")
+        expectSideBySideAtTheTrailingEdge(Array(found.frames.dropFirst()), edges: found.edges, "Transcribe Link")
     }
 
     @Test("Transcribe Link's buttons show whole, with or without the setup card above them", arguments: [true, false])

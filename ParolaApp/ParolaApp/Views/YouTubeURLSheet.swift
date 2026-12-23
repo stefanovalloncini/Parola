@@ -40,21 +40,18 @@ struct YouTubeURLSheet: View {
     }
 
     private var contentBody: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-                    TextField("https://www.youtube.com/watch?v=…", text: $draft.text, axis: .vertical)
-                        .textFieldStyle(.plain)
-                        .lineLimit(1...8)
-                        .focused($fieldFocused)
-                        .fieldChrome(focused: fieldFocused)
-                        .onKeyPress(.return, phases: .down, action: breakLine)
-                        .onSubmit { submit(prefersExistingSubs: false) }
-                        .onChange(of: draft.text) { _, _ in model.youtubeURLError = nil }
-                        .axLeaf("YouTube.TextField.URL")
-                    readout
-                }
-
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                TextField("https://www.youtube.com/watch?v=…", text: $draft.text, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .lineLimit(1...8)
+                    .focused($fieldFocused)
+                    .fieldChrome(focused: fieldFocused)
+                    .onKeyPress(.return, phases: .down, action: breakLine)
+                    .onSubmit { submit(prefersExistingSubs: false) }
+                    .onChange(of: draft.text) { _, _ in model.youtubeURLError = nil }
+                    .axLeaf("YouTube.TextField.URL")
+                readout
                 if let error = model.youtubeURLError {
                     Text(error)
                         .font(DS.Font.secondary)
@@ -62,34 +59,30 @@ struct YouTubeURLSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .axLeaf("YouTube.Text.URLError")
                 }
-
-                if draft.playlistLink != nil, !needsTools { playlistRow }
-
-                if let newest = matches.first {
-                    HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-                        Text("You transcribed this link on \(LinkSearchPage.dateText(newest.createdAt)).")
-                            .font(DS.Font.secondary)
-                            .foregroundStyle(DS.Color.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .axLeaf("YouTube.Text.Duplicate")
-                        Spacer(minLength: 0)
-                        Button("Open") { model.openLinkSheetMatch(newest) }
-                            .controlSize(.small)
-                            .axLeaf("YouTube.Button.OpenDuplicate")
-                    }
-                    .padding(DS.Spacing.small)
-                    .wellBackground(radius: DS.Radius.tile)
-                }
-
-                if several, !draft.known.isEmpty { knownRow }
-
-                if needsTools {
-                    LinkToolsSetupCard()
-                }
             }
-            .padding(DS.Spacing.regular)
+            .padding([.horizontal, .top], DS.Spacing.regular)
+
+            if showsPlaylist || !matches.isEmpty || showsKnown {
+                SettingsForm {
+                    SettingsSection {
+                        if showsPlaylist { playlistRows }
+                        if let newest = matches.first { matchRow(newest) }
+                        if showsKnown { knownRow }
+                    }
+                }
+                .sheetFormUnderList()
+            }
+
+            if needsTools {
+                LinkToolsSetupCard()
+                    .padding(DS.Spacing.regular)
+            }
         }
     }
+
+    private var showsPlaylist: Bool { draft.playlistLink != nil && !needsTools }
+
+    private var showsKnown: Bool { several && !draft.known.isEmpty }
 
     /// Under the field: how many links it holds, and what in it Parola won't take. Nothing for one plain link.
     @ViewBuilder
@@ -109,75 +102,77 @@ struct YouTubeURLSheet: View {
         }
     }
 
-    private var playlistRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-            switch draft.listing {
-            case .none, .reading:
+    @ViewBuilder
+    private var playlistRows: some View {
+        switch draft.listing {
+        case .none, .reading:
+            HStack(spacing: DS.Spacing.small) {
                 ProgressView().controlSize(.small)
                 Text("Reading the playlist…")
                     .foregroundStyle(DS.Color.secondaryText)
                     .axLeaf("YouTube.Text.ReadingPlaylist")
-            case .read(let playlist) where playlist.videos.isEmpty:
-                Text("This playlist has no videos Parola can open.")
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .axLeaf("YouTube.Text.EmptyPlaylist")
-            case .read(let playlist):
-                VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                    Text(verbatim: playlist.title ?? playlist.videos[0].title ?? "")
-                        .foregroundStyle(DS.Color.primaryText)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    if playlist.videos.count > 1 {
-                        Picker("Videos", selection: $draft.takesWholePlaylist) {
-                            Text("All \(playlist.videos.count) videos").tag(true)
-                            Text("First video only").tag(false)
-                        }
-                        .pickerStyle(.radioGroup)
-                        .labelsHidden()
-                        .axLeaf("YouTube.Picker.Playlist")
-                    }
+            }
+        case .read(let playlist) where playlist.videos.isEmpty:
+            Text("This playlist has no videos Parola can open.")
+                .foregroundStyle(DS.Color.secondaryText)
+                .axLeaf("YouTube.Text.EmptyPlaylist")
+        case .read(let playlist):
+            Text(verbatim: playlist.title ?? playlist.videos[0].title ?? "")
+                .lineLimit(1)
+                .truncationMode(.tail)
+            if playlist.videos.count > 1 {
+                Picker("Videos", selection: $draft.takesWholePlaylist) {
+                    Text("All \(playlist.videos.count) videos").tag(true)
+                    Text("First video only").tag(false)
                 }
-            case .failed(let message):
+                .pickerStyle(.radioGroup)
+                .accessibilityLabel("Videos")
+                .axLeaf("YouTube.Picker.Playlist")
+            }
+        case .failed(let message):
+            LabeledContent {
+                Button("Try Again") { draft.readPlaylist() }
+                    .sheetButton()
+                    .axLeaf("YouTube.Button.ReadPlaylistAgain")
+            } label: {
                 Text(verbatim: message)
                     .foregroundStyle(DS.Color.dangerText)
                     .fixedSize(horizontal: false, vertical: true)
                     .axLeaf("YouTube.Text.PlaylistError")
-                Spacer(minLength: 0)
-                Button("Try Again") { draft.readPlaylist() }
-                    .controlSize(.small)
-                    .axLeaf("YouTube.Button.ReadPlaylistAgain")
             }
         }
-        .font(DS.Font.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(DS.Spacing.small)
-        .wellBackground(radius: DS.Radius.tile)
+    }
+
+    private func matchRow(_ newest: LibraryEntry) -> some View {
+        LabeledContent {
+            Button("Open") { model.openLinkSheetMatch(newest) }
+                .sheetButton()
+                .axLeaf("YouTube.Button.OpenDuplicate")
+        } label: {
+            Text("You transcribed this link on \(LinkSearchPage.dateText(newest.createdAt)).")
+                .fixedSize(horizontal: false, vertical: true)
+                .axLeaf("YouTube.Text.Duplicate")
+        }
     }
 
     private var knownRow: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+        Toggle(isOn: $draft.repeatsKnown) {
+            Text(draft.known.count == 1 ? "Transcribe it again" : "Transcribe them again")
             Text(verbatim: LinkDraftCopy.known(draft.known.count))
-                .foregroundStyle(DS.Color.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
                 .axLeaf("YouTube.Text.KnownLinks")
-            Toggle(draft.known.count == 1 ? "Transcribe it again" : "Transcribe them again", isOn: $draft.repeatsKnown)
-                .axLeaf("YouTube.Toggle.TranscribeKnown")
         }
-        .font(DS.Font.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(DS.Spacing.small)
-        .wellBackground(radius: DS.Radius.tile)
+        .axLeaf("YouTube.Toggle.TranscribeKnown")
     }
 
     private var footerBody: some View {
         HStack(spacing: DS.Spacing.small) {
-            Spacer(minLength: DS.Spacing.small)
-
             Button("Use Captions") { submit(prefersExistingSubs: true) }
                 .sheetSecondaryAction()
                 .disabled(disabled || several || !model.linkTools.ytDlpAvailable || draftIsDirectMedia)
                 .help(several ? Text("Captions come from one link at a time.") : Text(verbatim: ""))
                 .axLeaf("YouTube.Button.UseCaptions")
+
+            Spacer(minLength: DS.Spacing.small)
 
             Button("Cancel") { dismiss() }
                 .sheetSecondaryAction()
