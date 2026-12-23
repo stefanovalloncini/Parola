@@ -388,6 +388,9 @@ struct AutomationConsentTests {
         var ollamaElsewhere = second
         ollamaElsewhere.endpoint = URL(string: "http://models.example:11434")
         #expect(reason([home, ollamaElsewhere]) == .service("models.example"))
+        var ollamaOnline = second
+        ollamaOnline.model = "gpt-oss:120b-cloud"
+        #expect(reason([home, ollamaOnline]) == .service("Ollama"))
         var kindChanged = second
         kindChanged.kind = .openAI
         #expect(reason([home, kindChanged]) == .service("OpenAI"))

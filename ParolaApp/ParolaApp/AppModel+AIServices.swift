@@ -189,8 +189,13 @@ extension AppModel {
         guard aiEnabled, !aiServices.isEmpty else { return }
         let store = apiKeyStore
         let services = aiServices
+        let asksOllama = mode != .test
         Task { [weak self] in
             await Self.adoptSharedCustomKey(for: services, in: store)
+            let onlineBefore = services.map(\.choice.isRemote)
+            for service in services where asksOllama && service.kind == .ollama && !service.choice.isRemote {
+                _ = try? await OllamaCatalog.installedModels(endpoint: service.endpoint ?? AIServiceConfig.defaultOllamaEndpoint)
+            }
             var found: [UUID: Bool] = [:]
             for service in services {
                 guard service.keySlot != nil else { continue }
@@ -210,7 +215,7 @@ extension AppModel {
                 guard let has = found[updated[index].id] else { continue }
                 updated[index].hasKey = has
             }
-            guard updated != self.aiServices else { return }
+            guard updated != self.aiServices || services.map(\.choice.isRemote) != onlineBefore else { return }
             self.setAIServices(updated)
         }
     }
@@ -544,7 +549,7 @@ extension AppModel {
     var allowsRemoteAIServices: Bool { !settings.userPrivacyMode && !managedConfiguration.disableCloudLLM }
 
     /// The options the pickers offer: while AI stays on this Mac, nothing that would send text off it,
-    /// an Ollama pointed at another host included.
+    /// an Ollama pointed at another host or running a model online included.
     var visibleAIServices: [AIServiceConfig] {
         allowsRemoteAIServices ? aiServices : aiServices.filter { !$0.choice.isRemote }
     }

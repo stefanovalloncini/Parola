@@ -4594,6 +4594,35 @@
         }
       }
     },
+    "%@ runs online. Parola now counts it as an online service.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ läuft online. Parola zählt es jetzt als Onlinedienst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ funciona en línea. Parola lo cuenta ahora como servicio en línea."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ fonctionne en ligne. Parola le compte désormais comme un service en ligne."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ gira online. Da ora Parola lo conta tra i servizi online."
+          }
+        }
+      }
+    },
     "%@ stopped before finishing its answer. Try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -73223,6 +73252,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Questo Mac non può tradurre in quella lingua."
+          }
+        }
+      }
+    },
+    "This model runs on Ollama's servers, not on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Modell läuft auf den Servern von Ollama, nicht auf diesem Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este modelo funciona en los servidores de Ollama, no en este Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce modèle fonctionne sur les serveurs d'Ollama, pas sur ce Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo modello gira sui server di Ollama, non su questo Mac."
           }
         }
       }

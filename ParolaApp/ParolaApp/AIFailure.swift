@@ -17,7 +17,7 @@ extension AIFailure {
         switch error {
         case TranscriptChatSession.FailureReason.modelError(let cause): isForSettings(cause)
         case is LanguageModelFactory.Failure: true
-        case CloudLLMError.missingAPIKey, CloudLLMError.unreachable, OllamaError.unreachable: true
+        case CloudLLMError.missingAPIKey, CloudLLMError.unreachable, OllamaError.unreachable, OllamaError.runsOnline: true
         case CloudLLMError.requestFailed(_, let status, _), OllamaError.requestFailed(let status, _): [401, 403, 404].contains(status)
         case LocalModelError.notDownloaded, LocalModelError.loadFailed: true
         default: [.cannotConnect, .timedOut, .hostNotFound, .tlsFailed].contains(NetworkFailure(error))

@@ -22,10 +22,9 @@ public enum LanguageModelWarmUp {
         _ model: String, endpoint: URL, session: URLSession = .shared, fits: @Sendable (_ bytes: Int64) async -> Bool
     ) async {
         guard LanguageModelProviderChoice.isLoopback(endpoint),
-              let (listing, _) = try? await session.data(from: endpoint.appending(path: "api/tags"), delegate: SameHostRedirects()),
-              let models = try? JSONDecoder().decode(OllamaListing.self, from: listing).models,
+              let models = try? await OllamaCatalog.listing(at: endpoint, session: session),
               let listed = models.first(where: { $0.name == model || $0.name == model + ":latest" }),
-              listed.remote_host?.isEmpty ?? true, await fits(listed.size) else { return }
+              !listed.isPassedOn, let size = listed.size, await fits(size) else { return }
         var request = URLRequest(url: endpoint.appending(path: "api/generate"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -34,15 +33,5 @@ public enum LanguageModelWarmUp {
             "model": model, "stream": false, "options": ["num_ctx": OllamaLanguageModel.defaultContextTokens],
         ])
         _ = try? await session.data(for: request, delegate: SameHostRedirects())
-    }
-
-    private struct OllamaListing: Decodable {
-        struct Model: Decodable {
-            let name: String
-            let size: Int64
-            let remote_host: String?
-        }
-
-        let models: [Model]
     }
 }

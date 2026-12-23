@@ -21,13 +21,13 @@ public enum LanguageModelProviderChoice: Codable, Hashable, Sendable {
     /// A model Parola downloaded and runs itself, by its ``LocalLanguageModel`` id.
     case localModel(id: String)
 
-    /// Whether answering with this model sends the text off this Mac.
+    /// Whether answering with this model sends the text off this Mac, a model included that an Ollama here passes on.
     public var isRemote: Bool {
         switch self {
         case .onDevice, .localModel: return false
         case .cloud: return true
-        case .ollama(let endpoint, _): return !Self.isLoopback(endpoint)
-        case .custom(let baseURL, _): return !Self.isLoopback(baseURL)
+        case .ollama(let address, let model), .custom(let address, let model):
+            return !Self.isLoopback(address) || OllamaCatalog.isPassedOn(model, at: address)
         }
     }
 
