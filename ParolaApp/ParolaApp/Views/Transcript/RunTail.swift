@@ -2,8 +2,8 @@ import AppKit
 import ParolaCore
 import SwiftUI
 
-/// Stands after the newest line of a run: lines that write themselves over and over. The page keeps room free under the text,
-/// which without them reads as the end.
+/// Stands after the newest line of a run: lines that write themselves over and over, and stand still until the first words can come.
+/// The page keeps room free under the text, which without them reads as the end.
 struct RunTail: View {
     let host: TranscriptHost
 
@@ -12,26 +12,34 @@ struct RunTail: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if host.isRunning, Self.isWriting(phase: model.transcriptRoutePhase, stage: model.fileTranscribeStage) {
+        let state = State.of(phase: model.transcriptRoutePhase, stage: model.fileTranscribeStage)
+        if host.isRunning, state != .none {
             VStack(alignment: .leading, spacing: textStep.leading) {
                 ForEach(WritingLines.widths.indices, id: \.self) { _ in
                     Text(verbatim: " ").font(DS.Font.transcript(step: textStep, serif: false))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay { WritingLines(moves: !reduceMotion) }
+            .overlay { WritingLines(moves: state == .writing && !reduceMotion) }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .transition(.opacity)
         }
     }
 
-    /// Whether more text can still come: not while a model loads, and not once only the speakers or the endings are looked at.
-    static func isWriting(phase: AppModel.Phase, stage: TranscribeStage?) -> Bool {
-        guard case .transcribing = phase else { return false }
-        return switch stage {
-        case .transcribing, .mixingTracks, nil: true
-        case .preparingAudio, .checkingSignOffs, .checkingLanguages, .detectingSpeakers: false
+    enum State {
+        case waiting
+        case writing
+        /// The text is whole, and only its speakers or its endings are looked at.
+        case none
+
+        static func of(phase: AppModel.Phase, stage: TranscribeStage?) -> State {
+            guard case .transcribing = phase else { return .waiting }
+            return switch stage {
+            case .preparingAudio: .waiting
+            case .transcribing, .mixingTracks, nil: .writing
+            case .checkingSignOffs, .checkingLanguages, .detectingSpeakers: .none
+            }
         }
     }
 }
@@ -51,7 +59,7 @@ private struct WritingLines: NSViewRepresentable {
     }
 
     final class LinesView: NSView {
-        private static let seconds: Double = 3.4
+        private static let seconds: Double = 5
         /// When each line begins and has been written, as shares of the round; then all rest, and fade for the next.
         private static let writing: [(from: Double, to: Double)] = [(0, 0.26), (0.26, 0.52), (0.52, 0.68)]
         private static let fadesFrom = 0.86

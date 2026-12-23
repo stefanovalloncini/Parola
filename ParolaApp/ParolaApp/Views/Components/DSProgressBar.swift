@@ -7,6 +7,8 @@ struct DSProgressBar: View {
     let value: Double?
     var fill: Color? = nil
     var height: CGFloat = DS.Size.progressBarHeight
+    /// For a bar on a page that is read while it fills: the render server slides the fill, so no frame of it is drawn by the app.
+    var fillsOnLayer = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -22,7 +24,9 @@ struct DSProgressBar: View {
             ZStack(alignment: .leading) {
                 Capsule(style: .continuous)
                     .fill(DS.Palette.subtleFill)
-                if let fraction {
+                if let fraction, fillsOnLayer {
+                    FillLayer(fraction: fraction, fill: resolvedFill, slides: !reduceMotion)
+                } else if let fraction {
                     // The animation rides the fraction, not the bar's width, so a layout change can't interpolate the geometry too.
                     Capsule(style: .continuous)
                         .fill(resolvedFill)
@@ -152,6 +156,71 @@ struct DSProgressBar: View {
             guard window != nil, bounds.width > 0 else { return }
             let begin = DSProgressBar.sweepBegin(now: Date(), layerTime: bar.convertTime(CACurrentMediaTime(), from: nil))
             bar.add(DSProgressBar.sweepAnimation(width: bounds.width, beginTime: begin), forKey: DSProgressBar.sweepKey)
+        }
+    }
+}
+
+private struct FillLayer: NSViewRepresentable {
+    let fraction: Double
+    let fill: Color
+    let slides: Bool
+
+    func makeNSView(context: Context) -> FillView {
+        FillView()
+    }
+
+    func updateNSView(_ view: FillView, context: Context) {
+        view.slides = slides
+        view.color = fill.resolve(in: context.environment).cgColor
+        view.fraction = fraction
+    }
+
+    final class FillView: NSView {
+        private let bar = CALayer()
+        var slides = false
+
+        var color: CGColor? {
+            didSet { CATransaction.withoutActions { bar.backgroundColor = color } }
+        }
+
+        var fraction: Double = 0 {
+            didSet { if fraction != oldValue { place(sliding: slides && window != nil) } }
+        }
+
+        init() {
+            super.init(frame: .zero)
+            layer = CALayer()
+            wantsLayer = true
+            bar.anchorPoint = .zero
+            layer?.addSublayer(bar)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            nil
+        }
+
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            place(sliding: false)
+        }
+
+        private func place(sliding: Bool) {
+            let shown = bar.presentation()?.bounds.width ?? bar.bounds.width
+            CATransaction.withoutActions {
+                bar.bounds = CGRect(x: 0, y: 0, width: bounds.width * fraction, height: bounds.height)
+                bar.cornerRadius = bounds.height / 2
+            }
+            bar.removeAnimation(forKey: "slide")
+            guard sliding else { return }
+            let slide = CABasicAnimation(keyPath: "bounds.size.width")
+            slide.fromValue = shown
+            slide.toValue = bar.bounds.width
+            slide.duration = 0.5
+            slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            bar.add(slide, forKey: "slide")
         }
     }
 }
