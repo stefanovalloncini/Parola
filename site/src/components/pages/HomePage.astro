@@ -2,7 +2,7 @@
 import { links, released } from "../../data/links";
 import { localeOf, translator } from "../../i18n";
 import Base from "../../layouts/Base.astro";
-import AppWindow from "../home/AppWindow.astro";
+import AppFilm from "../home/AppFilm.astro";
 import Hero from "../home/Hero.astro";
 import ShotRows from "../home/ShotRows.astro";
 import FaqSection from "../sections/FaqSection.astro";
@@ -37,7 +37,7 @@ const app = {
 <Base title={title} description={description}>
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(app)}></script>
   <Hero />
-  <AppWindow />
+  <AppFilm />
   <ShotRows />
   <FeaturesSection />
   <ModelsSection />
