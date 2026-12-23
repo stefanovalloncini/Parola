@@ -121,8 +121,8 @@ struct SettingsCopyTests {
         let keys = [
             "Opens Parola automatically when you sign in.",
             "Used for recording, dictation, and live captions.",
-            "Applies to new files, recordings and links. Live captions have a setting of their own, and dictation keeps the spoken language.",
-            "Automatic updates aren't available in this build.",
+            "Applies to new files, recordings and links, not to live captions or dictation.",
+            "This copy of Parola doesn't update by itself.",
             "Storage and speed",
         ]
         for key in keys {

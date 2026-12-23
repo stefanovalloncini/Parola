@@ -22489,31 +22489,31 @@
         }
       }
     },
-    "Automatic updates aren't available in this build.": {
+    "This copy of Parola doesn't update by itself.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatische Updates sind in diesem Build nicht verfügbar."
+            "value": "Diese Kopie von Parola aktualisiert sich nicht von selbst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las actualizaciones automáticas no están disponibles en esta compilación."
+            "value": "Esta copia de Parola no se actualiza sola."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les mises à jour automatiques ne sont pas disponibles dans cette build."
+            "value": "Cette copie de Parola ne se met pas à jour toute seule."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gli aggiornamenti automatici non sono disponibili in questa build."
+            "value": "Questa copia di Parola non si aggiorna da sola."
           }
         }
       }
@@ -27292,31 +27292,31 @@
         }
       }
     },
-    "Downloads an update in the background and installs it when you quit Parola.": {
+    "When you quit Parola.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lädt ein Update im Hintergrund und installiert es, wenn du Parola beendest."
+            "value": "Wenn du Parola beendest."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Descarga la actualización en segundo plano y la instala cuando sales de Parola."
+            "value": "Cuando sales de Parola."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Télécharge la mise à jour en arrière-plan et l'installe quand vous quittez Parola."
+            "value": "Quand vous quittez Parola."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scarica l'aggiornamento in background e lo installa quando esci da Parola."
+            "value": "Quando esci da Parola."
           }
         }
       }
@@ -44285,60 +44285,31 @@
         }
       }
     },
-    "Looks for a new version right away.": {
+    "Once a day, in the background.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sucht sofort nach einer neuen Version."
+            "value": "Einmal täglich im Hintergrund."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Busca una versión nueva enseguida."
+            "value": "Una vez al día, en segundo plano."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recherche une nouvelle version immédiatement."
+            "value": "Une fois par jour, en arrière-plan."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cerca subito una nuova versione."
-          }
-        }
-      }
-    },
-    "Looks for updates in the background once a day.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sucht einmal täglich im Hintergrund nach Updates."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Busca actualizaciones en segundo plano una vez al día."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recherche les mises à jour en arrière-plan une fois par jour."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controlla gli aggiornamenti in background una volta al giorno."
+            "value": "Una volta al giorno, in background."
           }
         }
       }
