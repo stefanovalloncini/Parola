@@ -15,6 +15,8 @@ struct LiveCaptionsSheet: View {
     @State private var inputRestart: Task<Void, Never>?
     @State private var startedAt: ContinuousClock.Instant?
     @State private var translate: Bool = false
+    /// How much of the model has come in, while it is being downloaded.
+    @State private var download: Double?
 
     @ScaledMetric(relativeTo: .title2) private var captionSize: CGFloat = 24
 
@@ -44,9 +46,21 @@ struct LiveCaptionsSheet: View {
                             .foregroundStyle(DS.Color.brand)
                             .symbolEffect(.variableColor.iterative, options: .repeating)
                             .accessibilityHidden(true)
-                        Text(state.isLoading ? "Loading model…" : "Listening…")
-                            .font(.title3)
-                            .foregroundStyle(.secondary)
+                        if state.isLoading, let download {
+                            Text("Downloading \(AppModel.modelLabel(model.settings.modelName)) · \(AppFormat.percent(download))")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, DS.Spacing.large)
+                            ProgressView(value: download)
+                                .tint(DS.Color.accentFill)
+                                .frame(width: 220)
+                                .accessibilityHidden(true)
+                        } else {
+                            Text(state.isLoading ? "Loading model…" : "Listening…")
+                                .font(.title3)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -179,7 +193,9 @@ struct LiveCaptionsSheet: View {
                 }
                 guard !Task.isCancelled else { return }
                 try RecordingAudioSession().activate()
-                let events = try await started.start(options: options, speakerLabeler: nil, downloadProgress: nil)
+                let events = try await started.start(options: options, speakerLabeler: nil, downloadProgress: { fraction in
+                    Task { @MainActor in if session != nil { download = fraction < 1 ? fraction : nil } }
+                })
                 await MainActor.run { state.isLoading = false }
                 for await event in events {
                     await MainActor.run {
@@ -270,6 +286,7 @@ struct LiveCaptionsSheet: View {
         consumer = nil
         let ending = session
         session = nil
+        download = nil
         state.isActive = false
         state.isLoading = false
         return ending
