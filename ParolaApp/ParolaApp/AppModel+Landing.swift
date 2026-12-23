@@ -72,9 +72,19 @@ struct RunLanding {
     /// A conversation's speakers, kept in the entry's manifest.
     var conversationSpeakers: [String]?
     var speakerCandidates: [SpeakerCandidate] = []
-    /// Set only where a run's whole transcript of its own audio lands: the one landing Keep only the transcript may take the audio of,
-    /// and the one whose entry is marked as a full transcription, which Delete audio after goes by.
+    /// Set only where a run's whole transcript of its own audio lands: the one landing Keep only the transcript may take the audio of.
     var mayRemoveAudio = false
+    /// A run again of an entry's audio that wrote down all of it in the language spoken. Keep only the transcript leaves such an entry its audio;
+    /// Delete audio after counts it as fully transcribed.
+    var transcribedAgainInFull = false
+
+    /// What marks the entry as a full transcription.
+    var isFullTranscription: Bool { mayRemoveAudio || transcribedAgainInFull }
+
+    /// For a run again: `transcribed` is false for one that translated. One that read a track picked by hand or past damaged audio isn't whole.
+    mutating func noteTranscribedAgain(_ transcribed: Bool) {
+        transcribedAgainInFull = transcribed && transcript.audioTrack == nil && transcript.skippedAudio == nil && !transcript.segments.isEmpty
+    }
 
     var policy: LandingPolicy { kind.policy }
 
@@ -385,7 +395,7 @@ extension AppModel {
                     folderID: folderID,
                     conversationSpeakers: landing.conversationSpeakers,
                     speakerCandidates: landing.speakerCandidates,
-                    isFullTranscription: landing.mayRemoveAudio
+                    isFullTranscription: landing.isFullTranscription
                 )
                 self?.audioRemoval.entryLanded(entry.id)
                 self?.place(entry, landing, navigation: navigation)
@@ -416,7 +426,7 @@ extension AppModel {
                     try await library.updateTranscript(transcript, for: entryID)
                 }
                 try await library.setTranscriptionDetails(
-                    modelName: transcript.modelName, language: transcript.language, isFullTranscription: landing.mayRemoveAudio, for: entryID
+                    modelName: transcript.modelName, language: transcript.language, isFullTranscription: landing.isFullTranscription, for: entryID
                 )
                 if landing.expecting == nil {
                     let stored = try await library.replaceFavoritesWithTakeMarkers(in: transcript.segments, for: entryID)

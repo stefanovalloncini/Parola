@@ -170,7 +170,7 @@ struct AudioRetentionTests {
 
     // MARK: - Proof
 
-    @Test("only a landing whose whole transcript was finished marks its entry, and Transcribe Again takes the mark back")
+    @Test("only a landing whose whole transcript was finished marks its entry; a run again marks it too, and a translated or partial one takes the mark away")
     func onlyAWholeLandingMarks() async throws {
         let model = makeModel("mark", clock: WallClock())
         func land(_ landing: RunLanding) async throws -> Bool {
@@ -183,15 +183,28 @@ struct AudioRetentionTests {
         let whole = try await land(RunLanding(kind: .file, transcript: words(), audioSource: audio, mayRemoveAudio: true))
         let recovered = try await land(RunLanding(kind: .recording, transcript: words(ran: nil), audioSource: audio, source: .microphone))
         let live = try await land(RunLanding(kind: .liveTake, transcript: words(ran: nil), audioSource: audio, source: .systemAudio))
-        let marked = try await add(model)
+        let entry = try await add(model, isFull: false)
         await model.refreshLibraryAndWait()
-        _ = try await land(.rerun(of: marked.id, transcript: words()))
-        let afterRerun = try await model.library.load(marked.id).entry.manifest.isFullTranscription
+        func again(_ transcript: Transcript, transcribed: Bool) async throws -> Bool {
+            var landing = RunLanding.rerun(of: entry.id, transcript: transcript)
+            landing.noteTranscribedAgain(transcribed)
+            _ = try await land(landing)
+            return try await model.library.load(entry.id).entry.manifest.isFullTranscription == true
+        }
+        var picked = words()
+        picked.audioTrack = 2
+        let runAgain = try await again(words(), transcribed: true)
+        let translatedAgain = try await again(words(), transcribed: false)
+        let runOnceMore = try await again(words(), transcribed: true)
+        let oneTrackAgain = try await again(picked, transcribed: true)
 
         #expect(whole)
         #expect(!recovered)
         #expect(!live)
-        #expect(afterRerun == nil)
+        #expect(runAgain)
+        #expect(!translatedAgain)
+        #expect(runOnceMore)
+        #expect(!oneTrackAgain)
     }
 
     @Test("an entry without proof keeps its audio: live words, a recovered take, a translation, one track, a late track, an old meeting")

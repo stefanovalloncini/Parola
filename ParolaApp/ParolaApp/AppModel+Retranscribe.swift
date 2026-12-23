@@ -431,6 +431,7 @@ extension AppModel {
             try Task.checkCancellation()
             var rerun = RunLanding.rerun(of: loaded, transcript: processed, library: library.libraryURL)
             if choices.landing == .retriedTake { rerun = .retriedTake(of: loaded, transcript: processed, audio: audioURL) }
+            rerun.noteTranscribedAgain(options.task == .transcribe)
             landing = land(rerun)
             dropRequeue(of: fileTranscribeTask)
         } catch {
