@@ -3,8 +3,10 @@ import ParolaCore
 
 struct PromptOutputSheet: View {
     let output: AppModel.PromptOutput
+    let transcriptTitle: String
     @Environment(\.dismiss) private var dismiss
     @State private var copied: Bool = false
+    @State private var isSharing = false
     @State private var resetTask: Task<Void, Never>?
 
     var body: some View {
@@ -13,15 +15,23 @@ struct PromptOutputSheet: View {
                 .navigationTitle(output.promptName)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItemGroup(placement: .topBarLeading) {
                         Button(action: copy) {
                             Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        }
+                        .disabled(shownText.isEmpty)
+                        Button { isSharing = true } label: {
+                            Label("Share", systemImage: "square.and.arrow.up")
                         }
                         .disabled(shownText.isEmpty)
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(role: .close) { dismiss() }
                     }
+                }
+                .sheet(isPresented: $isSharing) {
+                    ActivityView(items: [SharedPromptOutput(text: shownText, title: transcriptTitle)])
+                        .presentationDetents([.medium, .large])
                 }
                 .onDisappear {
                     resetTask?.cancel()
@@ -60,5 +70,30 @@ struct PromptOutputSheet: View {
             guard !Task.isCancelled else { return }
             copied = false
         }
+    }
+}
+
+/// Mail gets a result's subject line as its subject; any other app gets the whole text, that line included.
+final class SharedPromptOutput: NSObject, UIActivityItemSource {
+    private let text: String
+    private let email: EmailDraft
+
+    init(text: String, title: String) {
+        self.text = text
+        email = EmailDraft(from: text, title: title)
+    }
+
+    func item(for activity: UIActivity.ActivityType?) -> String {
+        activity == .mail ? email.body : text
+    }
+
+    func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { text }
+
+    func activityViewController(_ controller: UIActivityViewController, itemForActivityType activity: UIActivity.ActivityType?) -> Any? {
+        item(for: activity)
+    }
+
+    func activityViewController(_ controller: UIActivityViewController, subjectForActivityType activity: UIActivity.ActivityType?) -> String {
+        email.subject
     }
 }

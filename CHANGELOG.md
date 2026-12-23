@@ -110,6 +110,7 @@ The changes you are most likely to notice:
 - With a model selected that can't record, recordings run on a Whisper model, and Settings says which one. Record from Control Center or the Action Button says to open Parola when the model still has to be downloaded over a limited connection, instead of waiting without recording.
 - Chat replies and prompt results show headings, lists, checkboxes, tables and code instead of their Markdown marks, at every text size. VoiceOver reads the words without the marks.
 - In a chat that came with a transcript from the Mac, a reply cut off for length says so under its text.
+- Follow-up email, a new prompt, writes a short email from a meeting, a long one included. Share, on every prompt's result, hands it to Mail with the subject filled in, or to any other app.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.

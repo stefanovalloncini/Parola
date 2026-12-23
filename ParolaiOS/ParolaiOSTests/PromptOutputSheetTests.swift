@@ -25,4 +25,13 @@ struct PromptOutputSheetTests {
     func keepsCleanText() {
         #expect(PromptOutputSheet.displayText("Done") == "Done")
     }
+
+    @Test("only Mail gets a follow-up email without its subject line")
+    func sharedTextKeepsItsSubjectLine() {
+        let text = "Subject: Release date\n\nHi all,\nwe ship on Tuesday."
+        let shared = SharedPromptOutput(text: text, title: "Weekly sync")
+        #expect(shared.item(for: .mail) == "Hi all,\nwe ship on Tuesday.")
+        #expect(shared.item(for: .message) == text)
+        #expect(shared.item(for: nil) == text)
+    }
 }
