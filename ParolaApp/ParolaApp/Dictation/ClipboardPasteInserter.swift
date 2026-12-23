@@ -26,13 +26,14 @@ enum PendingPasteRestores {
         return NSPasteboard(name: name).changeCount == pending.changeCount ? pending.prior : nil
     }
 
-    /// What the user has copied: while a restore is pending and nothing else has written since the paste, that is the prior clipboard, not our pasted text.
+    /// What the user has copied, but never a password: while a restore is pending and nothing else has written since the paste, that is the prior
+    /// clipboard, not our pasted text.
     static func userText(on name: NSPasteboard.Name = .general) -> String? {
         let pasteboard = NSPasteboard(name: name)
         if let pending = state.withLock({ $0[name] }), pasteboard.changeCount == pending.changeCount {
             return pending.prior.plainText
         }
-        return pasteboard.string(forType: .string)
+        return PasteboardSnapshot.isConcealed(pasteboard) ? nil : pasteboard.string(forType: .string)
     }
 }
 

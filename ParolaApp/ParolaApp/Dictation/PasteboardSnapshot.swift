@@ -9,6 +9,11 @@ struct PasteboardSnapshot: Sendable {
     static let defaultTimeBudget: Duration = .milliseconds(300)
     static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
 
+    /// Whether a password manager marked what is on the pasteboard as not for others to read.
+    nonisolated static func isConcealed(_ pasteboard: NSPasteboard) -> Bool {
+        pasteboard.types?.contains(concealedType) == true
+    }
+
     private let items: [[String: Data]]
 
     private init(items: [[String: Data]]) {
@@ -31,7 +36,7 @@ struct PasteboardSnapshot: Sendable {
     nonisolated static func capture(
         from pasteboard: NSPasteboard, byteBudget: Int = defaultByteBudget, timeBudget: Duration = defaultTimeBudget
     ) -> PasteboardSnapshot {
-        if pasteboard.types?.contains(concealedType) == true {
+        if isConcealed(pasteboard) {
             return PasteboardSnapshot(items: [])
         }
         let deadline = ContinuousClock.now + timeBudget
