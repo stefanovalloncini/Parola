@@ -332,6 +332,7 @@ struct ExportSheet: View {
                 Text(title)
                     .font(DS.Font.body)
                     .foregroundStyle(DS.Color.primaryText)
+                    .modifier(DimsWhenDisabled())
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                     .layoutPriority(1)
@@ -341,6 +342,7 @@ struct ExportSheet: View {
             Text(detail)
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.secondaryText)
+                .modifier(DimsWhenDisabled())
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -418,9 +420,17 @@ private extension View {
     }
 }
 
-/// An option's name and what it does; it dims with its control when the option can't apply.
-private struct ExportOptionLabel: View {
+/// Fades an option's words with its control when the option can't apply.
+private struct DimsWhenDisabled: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.opacity(isEnabled ? 1 : 0.5)
+    }
+}
+
+/// An option's name and what it does.
+private struct ExportOptionLabel: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
 
@@ -434,6 +444,6 @@ private struct ExportOptionLabel: View {
                 .foregroundStyle(DS.Color.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .opacity(isEnabled ? 1 : 0.5)
+        .modifier(DimsWhenDisabled())
     }
 }
