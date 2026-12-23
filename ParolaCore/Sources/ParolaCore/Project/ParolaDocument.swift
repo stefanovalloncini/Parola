@@ -81,6 +81,8 @@ public struct ParolaDocument: Sendable {
         public var importKey: String?
         /// Lines the user wrote about the recording, earliest first. Nil when there are none.
         public var takeNotes: [TakeNote]?
+        /// True when the audio is to stay whatever its age: the person chose Keep Audio, or it holds words the transcript doesn't. Absent otherwise.
+        public var keepsAudio: Bool?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -123,7 +125,8 @@ public struct ParolaDocument: Sendable {
             replacedBy: ReplacedContent? = nil,
             speakerNameSuggestions: SpeakerNameSuggestions? = nil,
             importKey: String? = nil,
-            takeNotes: [TakeNote]? = nil
+            takeNotes: [TakeNote]? = nil,
+            keepsAudio: Bool? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -166,6 +169,7 @@ public struct ParolaDocument: Sendable {
             self.speakerNameSuggestions = speakerNameSuggestions
             self.importKey = importKey
             self.takeNotes = takeNotes
+            self.keepsAudio = keepsAudio
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -215,6 +219,7 @@ public struct ParolaDocument: Sendable {
             case speakerNameSuggestions
             case importKey
             case takeNotes
+            case keepsAudio
         }
 
         public init(from decoder: any Decoder) throws {
@@ -262,6 +267,8 @@ public struct ParolaDocument: Sendable {
             speakerNameSuggestions = try? c.decodeIfPresent(SpeakerNameSuggestions.self, forKey: .speakerNameSuggestions)
             importKey = try? c.decodeIfPresent(String.self, forKey: .importKey)
             takeNotes = try? c.decodeIfPresent([TakeNote].self, forKey: .takeNotes)
+            // A mark that can't be read still means keep.
+            keepsAudio = c.contains(.keepsAudio) ? (try? c.decode(Bool.self, forKey: .keepsAudio)) ?? true : nil
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -325,6 +332,7 @@ public struct ParolaDocument: Sendable {
             if let takeNotes, !takeNotes.isEmpty {
                 try c.encode(takeNotes, forKey: .takeNotes)
             }
+            if keepsAudio == true { try c.encode(true, forKey: .keepsAudio) }
         }
     }
 

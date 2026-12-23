@@ -47,6 +47,10 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     /// The moments flagged in this recording, earliest first.
     public var flags: [EntryFlag] { (manifest.flags ?? []).sortedByTime() }
     public var takeNotes: [TakeNote] { (manifest.takeNotes ?? []).sortedByTime() }
+    /// Whether the audio is to stay whatever its age.
+    public var keepsAudio: Bool { manifest.keepsAudio == true }
+    /// When this library took the entry in: the moment its id was made, or its own date when that is later. A bundle brought in from elsewhere keeps the older date it was made on.
+    public var addedAt: Date { max(createdAt, Self.date(inID: id) ?? createdAt) }
     /// The people this transcript's speakers stand for.
     public var personIDs: Set<UUID> { Set(manifest.speakerAssignments.values) }
 
@@ -62,6 +66,18 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
 
     public func isFavorite(segment id: Int) -> Bool {
         manifest.favoriteSegments.contains(id)
+    }
+
+    /// The UTC moment `LibraryStore` starts an id with, such as 20261223T044500-…; nil for an id made any other way.
+    static func date(inID id: String) -> Date? {
+        let stamp = Array(id.utf8.prefix(16))
+        guard stamp.count == 16, stamp[8] == UInt8(ascii: "T"), stamp[15] == UInt8(ascii: "-") else { return nil }
+        func number(_ range: Range<Int>) -> Int? { Int(String(decoding: stamp[range], as: UTF8.self)) }
+        guard let year = number(0..<4), let month = number(4..<6), let day = number(6..<8),
+              let hour = number(9..<11), let minute = number(11..<13), let second = number(13..<15) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? calendar.timeZone
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute, second: second))
     }
 
     public static func == (lhs: LibraryEntry, rhs: LibraryEntry) -> Bool { lhs.id == rhs.id }
