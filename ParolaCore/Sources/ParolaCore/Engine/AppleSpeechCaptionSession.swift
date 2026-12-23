@@ -344,8 +344,6 @@ actor AppleSpeechCaptionSession: StreamingTranscriber {
         intake.setPaused(paused)
     }
 
-    func currentModel() -> String? { AppleSpeechTranscriber.syntheticModelID }
-
     /// Held words become final. A finalize that fails, hangs past the limit or is cancelled leaves the analyzer cancelled and the held words kept as a line.
     private func settle() async {
         guard let analyzer else { return }

@@ -22,7 +22,6 @@ private actor StartedOptionsSpy: StreamingTranscriber {
 
     func stop() async { continuation?.finish() }
     func cancel() async { continuation?.finish() }
-    func currentModel() async -> String? { started.last?.model }
 }
 
 @MainActor

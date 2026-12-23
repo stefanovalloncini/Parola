@@ -179,8 +179,6 @@ private final class ScriptedTake: StreamingTranscriber {
         end(with: nil)
     }
 
-    func currentModel() async -> String? { nil }
-
     func recordingAudioURL() async -> URL? { audioFolder.appendingPathComponent("parola-recording-uitest.wav") }
 
     private func end(with transcript: Transcript?) {

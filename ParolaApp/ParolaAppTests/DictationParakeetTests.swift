@@ -31,7 +31,6 @@ private actor OptionsSpy: StreamingTranscriber {
         continuation?.finish()
     }
 
-    func currentModel() async -> String? { started.last?.model }
 }
 
 @MainActor

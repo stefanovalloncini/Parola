@@ -59,7 +59,6 @@ private actor LoadingSession: StreamingTranscriber {
         release()
     }
 
-    func currentModel() async -> String? { nil }
     func recordingAudioURL() async -> URL? { audio }
 
     func release() {

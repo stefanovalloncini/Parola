@@ -34,7 +34,6 @@ private final class PushedSession: StreamingTranscriber, @unchecked Sendable {
         lock.withLock { continuation }?.finish()
     }
 
-    func currentModel() async -> String? { nil }
 }
 
 /// A streaming-off microphone the test takes away mid-take.

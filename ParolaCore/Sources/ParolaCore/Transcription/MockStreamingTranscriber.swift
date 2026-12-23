@@ -153,7 +153,5 @@ public actor MockStreamingTranscriber: StreamingTranscriber {
         for stop in waiting { stop.resume() }
     }
 
-    public func currentModel() async -> String? { response.modelName }
-
     public func recordingAudioURL() async -> URL? { response.recordedAudio }
 }

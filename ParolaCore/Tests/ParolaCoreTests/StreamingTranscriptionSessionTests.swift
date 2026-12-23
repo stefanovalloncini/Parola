@@ -1343,19 +1343,11 @@ struct StreamingTranscriptionSessionTests {
         #expect(partials == ["hello"])
     }
 
-    @Test("currentModel is nil before any session has been started")
-    func currentModelStartsNil() async {
-        let session = StreamingTranscriptionSession()
-        let model = await session.currentModel()
-        #expect(model == nil)
-    }
-
     @Test("stop is a no-op when nothing was started, leaves the session untouched")
     func stopWithoutStartIsNoop() async {
         let session = StreamingTranscriptionSession()
         await session.stop()
-        let model = await session.currentModel()
-        #expect(model == nil)
+        #expect(await session.recordingAudioURL() == nil)
     }
 
     @Test("the labeler receives the padded per-segment slice of the batch audio")
