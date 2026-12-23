@@ -265,7 +265,7 @@ struct TranscriptDetailView: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Menu {
                 ForEach(Prompt.builtIns) { prompt in
-                    Button(prompt.name) {
+                    Button(prompt.displayName()) {
                         model.runPrompt(prompt, on: loaded.document.transcript, of: entryID)
                     }
                 }

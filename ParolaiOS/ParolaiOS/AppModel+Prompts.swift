@@ -13,7 +13,7 @@ extension AppModel {
                 let result = try await PromptRunner.run(prompt, on: transcript, budget: .onDevice) {
                     try await LanguageModelFactory.makeOnDevice(instructions: $0)
                 }
-                promptOutput = PromptOutput(entryID: entryID, promptName: prompt.name, text: result)
+                promptOutput = PromptOutput(entryID: entryID, promptName: prompt.displayName(), text: result)
             } catch {
                 lastError = FailureText.message(for: error)
             }
@@ -30,7 +30,7 @@ extension AppModel {
             do {
                 let model = try await LanguageModelFactory.makeOnDevice()
                 let result = try await YouTubeChapters.generate(for: transcript, model: model, budget: .onDevice)
-                promptOutput = PromptOutput(entryID: entryID, promptName: "YouTube Chapters", text: result)
+                promptOutput = PromptOutput(entryID: entryID, promptName: String(localized: "YouTube Chapters"), text: result)
             } catch {
                 lastError = FailureText.message(for: error)
             }
