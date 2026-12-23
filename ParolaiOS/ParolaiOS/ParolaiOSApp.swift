@@ -16,6 +16,7 @@ struct ParolaiOSApp: App {
         #endif
         model.registerIntentPerformers()
         if !LibraryStore.isTestProcess {
+            model.keepModelsOutOfBackup()
             model.recoverInflightTakes()
             model.requeueInterruptedImports()
             model.startWidgetPublishing()
