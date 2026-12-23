@@ -31,6 +31,21 @@ public enum LibraryQuestionScope: Sendable, Hashable {
     }
 }
 
+extension LibraryQuestionScope {
+    /// The scope of the person with that name, ignoring case and accents.
+    public static func person(named name: String, among people: [Person]) throws -> LibraryQuestionScope {
+        guard let match = people.first(where: { $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else {
+            throw UnknownPerson(name: name)
+        }
+        return .person(match.id)
+    }
+
+    public struct UnknownPerson: LocalizedError {
+        public let name: String
+        public var errorDescription: String? { "No person in Parola is named \(name)." }
+    }
+}
+
 /// One recording a question can read: what a passage names it by, and its lines.
 public struct LibraryQuestionDocument: Sendable {
     public let id: String

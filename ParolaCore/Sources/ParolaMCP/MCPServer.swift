@@ -409,18 +409,7 @@ public actor MCPServer {
         guard let loaded = try? await libraryStore.load(id), loaded.entry.deletedAt == nil else {
             return MCPToolCallResult(text: "No transcript in the library has the id \(id).", isError: true)
         }
-        return MCPToolCallResult(text: Self.entryText(title: loaded.entry.title, createdAt: loaded.entry.createdAt, transcript: loaded.document.transcript))
-    }
-
-    static func entryText(title: String, createdAt: Date, transcript: Transcript) -> String {
-        var lines = ["# \(title)", "Recorded \(createdAt.formatted(.iso8601.year().month().day()))", ""]
-        for segment in transcript.segments {
-            let body = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !body.isEmpty else { continue }
-            let speaker = segment.speaker.flatMap { $0.isEmpty ? nil : "\($0): " } ?? ""
-            lines.append("\(Timecode.format(segment.start))  \(speaker)\(body)")
-        }
-        return lines.joined(separator: "\n")
+        return MCPToolCallResult(text: LibraryText.entry(title: loaded.entry.title, createdAt: loaded.entry.createdAt, transcript: loaded.document.transcript))
     }
 
     private func askLibrary(args: [String: Any], progress: ProgressSink?) async throws -> MCPToolCallResult {
@@ -448,20 +437,7 @@ public actor MCPServer {
             await reporter?.finish()
             throw error
         }
-        return MCPToolCallResult(text: Self.answerText(answer))
-    }
-
-    static func answerText(_ answer: LibraryAnswer) -> String {
-        guard !answer.foundNothing else { return "No recording in that scope holds the question's words." }
-        var parts = [answer.text]
-        if !answer.citations.isEmpty {
-            let sources = answer.citations.map { "[\($0.number)] `\($0.entryID)` \($0.title), at \(Timecode.format($0.start))" }
-            parts.append("Sources:\n" + sources.joined(separator: "\n"))
-        }
-        if let count = answer.readPartsOf {
-            parts.append(count == 1 ? "Read parts of this recording." : "Read parts of \(count) recordings.")
-        }
-        return parts.joined(separator: "\n\n")
+        return MCPToolCallResult(text: LibraryText.answer(answer))
     }
 
     /// The one scope a call named, or the whole library.
@@ -476,11 +452,7 @@ public actor MCPServer {
         if !ids.isEmpty { return .entries(ids) }
         if let folder { return .folder(folder.id) }
         if let person {
-            let people = peopleURL.map(PeopleStore.readPeople(at:)) ?? []
-            guard let match = people.first(where: { $0.name.compare(person, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else {
-                throw MCPToolError("No person in Parola is named \(person).")
-            }
-            return .person(match.id)
+            return try .person(named: person, among: peopleURL.map(PeopleStore.readPeople(at:)) ?? [])
         }
         if after != nil || before != nil {
             let start = after ?? .distantPast
