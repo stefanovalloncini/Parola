@@ -436,31 +436,31 @@
         }
       }
     },
-    "Say the trigger while you dictate and its text goes in, exactly as written here.": {
+    "Say the words on the left while you dictate, and the text on the right goes in as it is written here.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sag beim Diktieren den Auslöser, und sein Text wird genau so eingefügt, wie er hier steht."
+            "value": "Sag beim Diktieren die Wörter links, und der Text rechts wird so eingefügt, wie er hier steht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Di el activador mientras dictas y su texto se inserta tal como está escrito aquí."
+            "value": "Di las palabras de la izquierda al dictar y se inserta el texto de la derecha, tal como está escrito aquí."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dites le déclencheur en dictant et son texte est inséré exactement comme il est écrit ici."
+            "value": "Dites les mots de gauche en dictant, et le texte de droite s'insère tel qu'il est écrit ici."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Di' il trigger mentre detti e il suo testo entra esattamente com'è scritto qui."
+            "value": "Di' le parole a sinistra mentre detti e il testo a destra entra così com'è scritto qui."
           }
         }
       }
@@ -82684,31 +82684,31 @@
         }
       }
     },
-    "replacement": {
+    "what Parola writes": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ersetzung"
+            "value": "was Parola schreibt"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "sustitución"
+            "value": "lo que escribe Parola"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "remplacement"
+            "value": "ce que Parola écrit"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "sostituzione"
+            "value": "quello che Parola scrive"
           }
         }
       }
@@ -82829,31 +82829,31 @@
         }
       }
     },
-    "trigger phrase": {
+    "what you say": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auslösephrase"
+            "value": "was du sagst"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "frase de activación"
+            "value": "lo que dices"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "phrase déclencheuse"
+            "value": "ce que vous dites"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "frase trigger"
+            "value": "quello che dici"
           }
         }
       }
