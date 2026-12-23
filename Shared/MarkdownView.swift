@@ -1,60 +1,48 @@
 import SwiftUI
 import ParolaCore
 
-/// The type sizes Markdown takes from the place it sits in.
+/// What Markdown takes from the page it sits on. Fonts and inks are the page's own; spacing, list marks and columns follow `size`.
 struct MarkdownStyle: Equatable {
+    /// The text's size in points.
     let size: CGFloat
-    let headingSize: CGFloat
     let leading: CGFloat
-    let serif: Bool
+    let text: Font
+    let strong: Font
+    /// Levels 1 to 3; deeper headings are drawn in `strong`.
+    let heading: Font
+    let code: Font
+    /// Quotes and list marks.
+    let quiet: Color
+    let line: Color
+    let well: Color
+    /// False where a short text sits in a bubble of its own width.
+    var fillsWidth = true
+    /// Lists nested further than this stay at its indent.
+    var deepestIndent = 5
+    /// The room for each column, in ems, under which a table scrolls instead of wrapping its cells.
+    var columnEms: CGFloat = 6
+    /// What a column takes at most in a table that scrolls.
+    var widestColumn: CGFloat = .infinity
 
-    /// Sheets and cards: the body font.
-    static let body = MarkdownStyle(size: 13, headingSize: 15, leading: 0, serif: false)
+    var itemGap: CGFloat { scaled(8) }
+    var gapOverHeading: CGFloat { scaled(32) }
+    var gapUnderHeading: CGFloat { scaled(8) }
 
-    /// Pages that read like the transcript, at its size step and in its face.
-    static func reading(_ step: TranscriptTextStep, serif: Bool) -> MarkdownStyle {
-        MarkdownStyle(
-            size: step.points,
-            headingSize: TranscriptTextStep(step.value + 1).points,
-            leading: step.leading,
-            serif: serif
-        )
-    }
-
-    var text: Font { .system(size: size, design: design) }
-    var strong: Font { .system(size: size, weight: .semibold, design: design) }
-    var code: Font { .system(size: (size * 0.88).rounded(), design: .monospaced) }
-    var itemGap: CGFloat { scaled(DS.Spacing.small) }
-
-    func heading(level: Int) -> Font {
-        .system(size: level <= 3 ? headingSize : size, weight: .semibold, design: design)
-    }
+    func heading(level: Int) -> Font { level <= 3 ? heading : strong }
 
     /// Air above a block. Paragraphs in a row are one block and keep the blank lines they were typed with.
     func gap(from previous: MarkdownBlock<AttributedString>, to block: MarkdownBlock<AttributedString>) -> CGFloat {
         switch (previous, block) {
-        case (.heading, _): scaled(DS.Spacing.small)
-        case (_, .heading): scaled(DS.Spacing.xlarge - DS.Spacing.tight)
-        case (.text, .list): scaled(DS.Spacing.small + DS.Spacing.hair)
+        case (.heading, _): gapUnderHeading
+        case (_, .heading): gapOverHeading
+        case (.text, .list): scaled(10)
         default: (size * 1.2 + leading).rounded()
         }
     }
 
-    /// Spacings are drawn for the transcript's regular size.
+    /// Spacings are drawn for text at 17 points.
     func scaled(_ points: CGFloat) -> CGFloat {
-        (points * size / TranscriptTextStep.regularPoints).rounded()
-    }
-
-    private var design: Font.Design { serif ? .serif : .default }
-}
-
-/// Markdown from its source, read again only when the source changes.
-struct MarkdownText: View {
-    let text: String
-    let style: MarkdownStyle
-
-    var body: some View {
-        MarkdownView(blocks: ChatMarkdown.blocks(text), style: style)
+        (points * size / 17).rounded()
     }
 }
 
@@ -71,7 +59,7 @@ struct MarkdownView: View {
             }
         }
         .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: style.fillsWidth ? .infinity : nil, alignment: .leading)
     }
 }
 
@@ -90,11 +78,11 @@ private struct MarkdownBlockView: View {
             MarkdownList(items: items, style: style)
         case .quote(let blocks):
             MarkdownView(blocks: blocks, style: style)
-                .foregroundStyle(DS.Color.secondaryText)
-                .padding(.leading, style.scaled(DS.Spacing.medium))
+                .foregroundStyle(style.quiet)
+                .padding(.leading, style.scaled(16))
                 .overlay(alignment: .leading) {
                     Capsule()
-                        .fill(DS.Palette.divider)
+                        .fill(style.line)
                         .frame(width: 3)
                         .accessibilityHidden(true)
                 }
@@ -102,17 +90,21 @@ private struct MarkdownBlockView: View {
             ScrollView(.horizontal) {
                 Text(verbatim: text)
                     .font(style.code)
-                    .lineSpacing(DS.Spacing.hair)
+                    .lineSpacing(2)
                     .textSelection(.enabled)
                     .fixedSize()
-                    .padding(DS.Spacing.regular)
+                    .padding(12)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .wellBackground(radius: DS.Radius.tile)
+            #if os(iOS)
+            .scrollIndicatorsFlash(onAppear: true)
+            #endif
+            .modifier(CodeWell(fill: style.well, line: style.line))
+            .environment(\.layoutDirection, .leftToRight)
         case .table(let table):
             MarkdownTableView(table: table, style: style)
         case .rule:
-            Hairline()
+            Hairline(color: style.line)
         }
     }
 }
@@ -142,12 +134,15 @@ private struct MarkdownList: View {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     marker(item.marker)
                         .font(style.text)
-                        .foregroundStyle(DS.Color.secondaryText)
+                        .foregroundStyle(style.quiet)
                         .fixedSize()
                         .frame(width: column, alignment: .leading)
                     MarkdownWords(words: item.words, font: style.text, leading: style.leading)
                 }
-                .padding(.leading, CGFloat(min(item.level, 5)) * column)
+                .padding(.leading, CGFloat(min(item.level, style.deepestIndent)) * column)
+                #if os(iOS)
+                .accessibilityElement(children: .combine)
+                #endif
             }
         }
     }
@@ -188,12 +183,15 @@ private struct MarkdownTableView: View {
     /// As wide as its words, wrapped when the page is narrower, and in a view that scrolls sideways once a column would be too narrow to read.
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            cells(columnWidth: style.size * 6)
+            cells(columnWidth: style.size * style.columnEms)
             ScrollView(.horizontal) {
-                cells(columnWidth: style.size * 10)
-                    .padding(.bottom, DS.Spacing.regular)
+                cells(columnWidth: min(style.size * 10, style.widestColumn))
+                    .padding(.bottom, 12)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            #if os(iOS)
+            .scrollIndicatorsFlash(onAppear: true)
+            #endif
         }
     }
 
@@ -202,14 +200,14 @@ private struct MarkdownTableView: View {
             alignments: table.alignments,
             columnWidth: columnWidth,
             columnGap: (style.size * 1.4).rounded(),
-            rowGap: style.scaled(DS.Spacing.small)
+            rowGap: style.scaled(8)
         ) {
             ForEach(Array((table.header + table.rows.joined()).enumerated()), id: \.offset) { index, words in
                 MarkdownWords(words: words, font: index < table.header.count ? style.strong : style.text, leading: style.leading)
                     .multilineTextAlignment(textAlignment(table.alignments[index % table.header.count]))
                     .accessibilityAddTraits(index < table.header.count ? .isHeader : [])
             }
-            ForEach(table.rows.indices, id: \.self) { _ in Hairline() }
+            ForEach(table.rows.indices, id: \.self) { _ in Hairline(color: style.line) }
         }
     }
 
@@ -303,12 +301,28 @@ private struct MarkdownTableLayout: Layout {
     }
 }
 
+private struct CodeWell: ViewModifier {
+    let fill: Color
+    let line: Color
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        content
+            .background(shape.fill(fill))
+            .overlay {
+                if contrast == .increased { shape.strokeBorder(line, lineWidth: 1) }
+            }
+    }
+}
+
 private struct Hairline: View {
+    let color: Color
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         Rectangle()
-            .fill(DS.Palette.divider)
+            .fill(color)
             .frame(height: 1 / displayScale)
             .accessibilityHidden(true)
     }

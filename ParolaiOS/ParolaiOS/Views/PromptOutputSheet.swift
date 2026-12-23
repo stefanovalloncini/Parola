@@ -39,52 +39,13 @@ struct PromptOutputSheet: View {
             )
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                    ForEach(Array(Self.blocks(of: shownText).enumerated()), id: \.offset) { _, block in
-                        Text(Self.rendered(block))
-                            .font(.body)
-                    }
-                }
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
+                ReplyText(text: shownText, blocks: ChatMarkdown.blocks(shownText))
+                    .padding()
             }
         }
     }
 
     private var shownText: String { Self.displayText(output.text) }
-
-    static func blocks(of text: String) -> [String] {
-        text.components(separatedBy: "\n\n")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-    }
-
-    static func rendered(_ block: String) -> AttributedString {
-        var result = AttributedString()
-        for (index, line) in block.components(separatedBy: "\n").enumerated() {
-            if index > 0 { result.append(AttributedString("\n")) }
-            result.append(renderedLine(line))
-        }
-        return result
-    }
-
-    private static func renderedLine(_ line: String) -> AttributedString {
-        var content = line
-        var prefix = ""
-        var heading = false
-        if let range = content.range(of: #"^#{1,6}\s+"#, options: .regularExpression) {
-            content.removeSubrange(range)
-            heading = true
-        } else if let range = content.range(of: #"^\s*[-*]\s+"#, options: .regularExpression) {
-            content.removeSubrange(range)
-            prefix = "\u{2022}  "
-        }
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        var attributed = (try? AttributedString(markdown: content, options: options)) ?? AttributedString(content)
-        if heading { attributed.font = .body.bold() }
-        return AttributedString(prefix) + attributed
-    }
 
     static func displayText(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)

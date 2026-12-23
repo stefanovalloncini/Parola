@@ -108,6 +108,7 @@ The changes you are most likely to notice:
 - The Lock Screen card counts from the first sound, and it and the widgets no longer show a running recording after iOS has closed the app. Marks and notes stay on their words when the microphone was away for a moment.
 - Locking the phone right after Stop, or iOS ending a long transcription in the background, no longer leaves the recording or its automatic exports unsaved, and an automatic export that fails says so.
 - With a model selected that can't record, recordings run on a Whisper model, and Settings says which one. Record from Control Center or the Action Button says to open Parola when the model still has to be downloaded over a limited connection, instead of waiting without recording.
+- Chat replies and prompt results show headings, lists, checkboxes, tables and code instead of their Markdown marks, at every text size. VoiceOver reads the words without the marks.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.

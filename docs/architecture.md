@@ -121,7 +121,7 @@ A recording with video goes through `Audio/VideoTrim.swift`. Its check refuses w
 
 ## Shared/
 
-`Shared/` holds app-side code that sits between the core and the views, such as the app's wording for core failures (`FailureText.swift`), library row and date formatting, language names, the brand palette, the colors of folders and labels, the waveform history and the model residency coordinator.
+`Shared/` holds app-side code that sits between the core and the views, such as the app's wording for core failures (`FailureText.swift`), the view that draws a model's Markdown (`MarkdownView.swift`), library row and date formatting, language names, the brand palette, the colors of folders and labels, the waveform history and the model residency coordinator.
 
 It is not a package target. Both `project.yml` files list `../Shared` among the app target's sources, so its types are internal to each app module and its `String(localized:)` strings go into that app's string catalog with the rest of its text. That keeps UI wording and SwiftUI out of the core. No file in it imports AppKit; platform differences sit behind `#if os(macOS)`.
 
