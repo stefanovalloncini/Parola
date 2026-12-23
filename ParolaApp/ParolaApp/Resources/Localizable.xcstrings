@@ -17879,31 +17879,31 @@
         }
       }
     },
-    "A person carries a color and a name across every transcript they speak in. Renaming or merging rewrites the name in the transcripts that point at them.": {
+    "A person keeps one name and one color in every transcript. Renaming or merging changes them everywhere.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eine Person behält Farbe und Namen in allen Transkripten, in denen sie spricht. Umbenennen oder Zusammenführen ändert den Namen in allen Transkripten, die auf sie verweisen."
+            "value": "Eine Person behält in jedem Transkript denselben Namen und dieselbe Farbe. Umbenennen oder Zusammenführen ändert sie überall."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una persona lleva un color y un nombre en todas las transcripciones en las que habla. Al renombrarla o combinarla, se reescribe el nombre en las transcripciones vinculadas a ella."
+            "value": "Una persona conserva un nombre y un color en todas las transcripciones. Al cambiar el nombre o combinar, cambian en todas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une personne garde une couleur et un nom dans toutes les transcriptions où elle parle. La renommer ou la fusionner réécrit le nom dans les transcriptions qui y renvoient."
+            "value": "Une personne garde un nom et une couleur dans toutes les transcriptions. Renommer ou fusionner les change partout."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una persona porta un colore e un nome in tutte le trascrizioni in cui parla. Rinominarla o unirla riscrive il nome nelle trascrizioni che la indicano."
+            "value": "Una persona ha lo stesso nome e lo stesso colore in ogni trascrizione. Se la rinomini o la unisci, cambia ovunque."
           }
         }
       }
@@ -42108,31 +42108,60 @@
         }
       }
     },
-    "When a speaker says their name, or someone calls them by it, Parola offers that name under the speaker once a transcription finishes. This runs only while the Summary model stays on this Mac, and nobody is named until you choose Use.": {
+    "Runs once a transcription finishes, and only while the Summary model stays on this Mac.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn ein Sprecher seinen Namen sagt oder jemand ihn damit anspricht, schlägt Parola diesen Namen nach der Transkription unter dem Sprecher vor. Das geschieht nur, solange das Modell für die Zusammenfassung auf diesem Mac bleibt, und niemand bekommt einen Namen, bis du Verwenden wählst."
+            "value": "Läuft, sobald eine Transkription fertig ist, und nur, solange das Modell für die Zusammenfassung auf diesem Mac bleibt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuando un hablante dice su nombre, o alguien le llama por él, Parola propone ese nombre bajo el hablante al terminar la transcripción. Solo ocurre mientras el modelo del resumen se queda en este Mac, y nadie recibe un nombre hasta que eliges Usar."
+            "value": "Se hace al terminar una transcripción, y solo mientras el modelo del resumen esté en este Mac."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand un intervenant dit son nom, ou que quelqu'un l'appelle par ce nom, Parola propose ce nom sous l'intervenant une fois la transcription terminée. Cela ne se fait que tant que le modèle du résumé reste sur ce Mac, et personne ne reçoit de nom avant que vous choisissiez Utiliser."
+            "value": "S'exécute à la fin d'une transcription, et seulement tant que le modèle du résumé reste sur ce Mac."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando uno speaker dice il proprio nome, o qualcuno lo chiama per nome, Parola propone quel nome sotto lo speaker a trascrizione finita. Succede solo finché il modello del riassunto resta su questo Mac, e nessuno riceve un nome finché non scegli Usa."
+            "value": "Lavora a trascrizione finita, e solo finché il modello del riassunto resta su questo Mac."
+          }
+        }
+      }
+    },
+    "When a speaker says their name or is called by it, Parola offers that name. Nobody is named until you choose Use.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sagt ein Sprecher seinen Namen oder wird er so angesprochen, schlägt Parola diesen Namen vor. Niemand bekommt einen Namen, bis du „Verwenden“ wählst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando un hablante dice su nombre o lo llaman por él, Parola propone ese nombre. Nadie recibe un nombre hasta que elijas Usar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand une personne dit son nom ou qu'on l'appelle ainsi, Parola propose ce nom. Personne n'est nommé tant que vous ne choisissez pas Utiliser."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando chi parla dice il proprio nome, o qualcuno lo chiama così, Parola lo propone. Nessuno riceve un nome finché non scegli Usa."
           }
         }
       }
@@ -55718,31 +55747,31 @@
         }
       }
     },
-    "Puts the five people you assign most under Library, each one a filter.": {
+    "The five you name most. Click one to see only their transcripts.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt die fünf am häufigsten zugewiesenen Personen unter „Mediathek“, jede als Filter."
+            "value": "Die fünf, die du am häufigsten benennst. Ein Klick zeigt nur ihre Transkripte."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pone bajo Biblioteca las cinco personas que más asignas, cada una como filtro."
+            "value": "Las cinco que más nombras. Haz clic en una para ver solo sus transcripciones."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Place sous Bibliothèque les cinq personnes que vous attribuez le plus, chacune comme filtre."
+            "value": "Les cinq que vous nommez le plus. Cliquez sur l'une d'elles pour ne voir que ses transcriptions."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mette sotto Libreria le cinque persone che assegni più spesso, ognuna come filtro."
+            "value": "Le cinque che nomini più spesso. Fai clic su una per vedere solo le sue trascrizioni."
           }
         }
       }
@@ -64407,31 +64436,31 @@
         }
       }
     },
-    "Speaker detection is in Transcription Defaults, with the other settings for new transcriptions.": {
+    "This setting is in Transcription Defaults.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Sprechererkennung ist unter „Transkriptionsstandards“, zusammen mit den anderen Einstellungen für neue Transkriptionen."
+            "value": "Diese Einstellung ist unter „Transkriptionsstandards“."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La detección de hablantes está en Opciones de transcripción, con los demás ajustes para transcripciones nuevas."
+            "value": "Este ajuste está en Opciones de transcripción."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La détection des intervenants se trouve dans la sous-fenêtre Transcription par défaut, avec les autres réglages des nouvelles transcriptions."
+            "value": "Ce réglage est dans Transcription par défaut."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'identificazione degli speaker si trova in Predefiniti trascrizione, con le altre impostazioni per le nuove trascrizioni."
+            "value": "Questa impostazione è in Predefiniti trascrizione."
           }
         }
       }
