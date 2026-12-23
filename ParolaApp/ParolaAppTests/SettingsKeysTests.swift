@@ -89,7 +89,7 @@ struct SettingsPaneScopeTests {
     @Test("the export presets library belongs to its pane, and its Reset clears only the export options")
     func exportFormatsKeepsThePresets() {
         #expect(SettingsPaneScope.exportFormats.defaultsKeys.contains("exportPresets"))
-        #expect(SettingsPaneScope.exportFormats.resetKeys(features: .all) == ["subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme"])
+        #expect(SettingsPaneScope.exportFormats.resetKeys(features: .all) == ["subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme", "hidesPersonalData", "personalDataLeftKinds"])
     }
 
     @Test("the saved voices and the reading speed belong to the Read Aloud pane, and its Reset clears both")
@@ -130,7 +130,7 @@ struct SettingsPaneScopeTests {
         #expect(SettingsPaneScope.words.resetKeys(features: .all) == ["dictationCorrectionsEnabled", "learnsFromFixes"])
         #expect(SettingsPaneScope.ignoredSegments.resetKeys(features: .all) == ["ignoredSegmentRules"])
         #expect(SettingsPaneScope.autoExport.resetKeys(features: .all) == ["autoExportRecording", "autoExportSummary", "autoExportDocument"])
-        #expect(SettingsPaneScope.aiServices.resetKeys(features: .all) == ["languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode"])
+        #expect(SettingsPaneScope.aiServices.resetKeys(features: .all) == ["languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode", "hidesPersonalDataOnline"])
     }
 
     @Test("a pane with persisted state always offers search keywords")
@@ -192,7 +192,7 @@ struct SettingsResetServiceTests {
         let lists = [
             "watchedFolders", "snippets", "wordRules", "correctionRules", "learnedWordsRejected", "ignoredSegmentRules", "findReplaceRules",
             "exportPresets", "destinations", "aiServices", "autoExportRules", "autoExportFolder", "dictationPerAppOverridesJSON",
-            "autoTranslateRules", "markerLabels",
+            "autoTranslateRules", "markerLabels", "personalDataWords",
         ]
         withIsolatedDefaults { defaults in
             for scope in SettingsPaneScope.allCases {
