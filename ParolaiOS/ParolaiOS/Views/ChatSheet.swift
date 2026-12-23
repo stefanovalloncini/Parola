@@ -11,7 +11,10 @@ struct ChatSheet: View {
     @State private var session: TranscriptChatSession?
     @State private var sessionError: String?
     @State private var turnError: String?
-    @State private var isSending: Bool = false
+    /// The question being answered, and as much of the answer as has come.
+    @State private var asked: ChatMessage?
+    @State private var reply = ""
+    @State private var answering: Task<Void, Never>?
     @State private var displayedHistory: [ChatMessage] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -44,6 +47,10 @@ struct ChatSheet: View {
         .task(id: transcript.chatHistory?.last?.id) { await rebuildSession() }
     }
 
+    private var isSending: Bool { asked != nil }
+
+    private static let newest = "newest"
+
     private static let suggestions: [(title: LocalizedStringResource, prompt: String)] = [
         ("Summary", "Summarize this transcript."),
         ("Action Items", "List the action items from this transcript."),
@@ -63,8 +70,17 @@ struct ChatSheet: View {
                                 .id(msg.id)
                                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
-                        if isSending {
-                            ChatBubble.thinking
+                        if let asked {
+                            ChatBubble(message: asked)
+                                .transition(.opacity)
+                            Group {
+                                if ChatBubble.displayText(reply).isEmpty {
+                                    ChatBubble.thinking
+                                } else {
+                                    ChatBubble(message: ChatMessage(id: asked.id, role: .assistant, text: reply))
+                                }
+                            }
+                            .id(Self.newest)
                         } else if let turnError {
                             Label {
                                 Text(verbatim: turnError)
@@ -78,6 +94,10 @@ struct ChatSheet: View {
                     }
                     .padding(DS.Layout.screenMargin)
                     .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.takeEntry, value: displayedHistory.count)
+                }
+                .defaultScrollAnchor(.bottom, for: .sizeChanges)
+                .onChange(of: asked?.id) { _, id in
+                    if id != nil { withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(Self.newest, anchor: .bottom) } }
                 }
                 .onChange(of: displayedHistory.count) { _, _ in
                     if let last = displayedHistory.last {
@@ -125,15 +145,20 @@ struct ChatSheet: View {
             TextField("Ask about this transcript…", text: $drafts[entry.id], axis: .vertical)
                 .lineLimit(1...5)
                 .submitLabel(.send)
-                .onSubmit { send() }
-            Button { send() } label: {
-                Image(systemName: "arrow.up")
+                // In a field that grows, the Send key types a line break and submits nothing.
+                .onChange(of: drafts[entry.id]) { before, now in
+                    guard now == before + "\n" else { return }
+                    drafts[entry.id] = before
+                    send()
+                }
+            Button { isSending ? answering?.cancel() : send() } label: {
+                Image(systemName: isSending ? "stop.fill" : "arrow.up")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(isSendDisabled ? Color.secondary : DS.Color.onAccent)
                     .frame(width: 30, height: 30)
                     .background(Circle().fill(isSendDisabled ? Color(.tertiarySystemFill) : DS.Color.accentFill))
             }
-            .accessibilityLabel(Text("Send"))
+            .accessibilityLabel(isSending ? Text("Stop") : Text("Send"))
             .disabled(isSendDisabled)
         }
         .padding(.leading, 14)
@@ -145,7 +170,7 @@ struct ChatSheet: View {
     }
 
     private var isSendDisabled: Bool {
-        Self.isSendDisabled(input: model.chatDrafts[entry.id], isSending: isSending)
+        !isSending && Self.isSendDisabled(input: model.chatDrafts[entry.id], isSending: false)
     }
 
     static func isSendDisabled(input: String, isSending: Bool) -> Bool {
@@ -197,26 +222,44 @@ struct ChatSheet: View {
         let text = (prompt ?? model.chatDrafts[entry.id]).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let session, !isSending else { return }
         if prompt == nil { model.chatDrafts[entry.id] = "" }
-        isSending = true
         turnError = nil
-        Task {
+        let question = ChatMessage(role: .user, text: text)
+        asked = question
+        answering = Task {
+            var failure: (any Error)?
             do {
-                _ = try await session.ask(text)
-                let updated = await session.history
-                displayedHistory = Self.merged(displayedHistory, adding: updated)
-                do {
-                    let stored = try await Self.keep(turns: updated, for: entry.id, library: model.library)
-                    onSave?(stored)
-                } catch {
-                    model.lastError = FailureText.message(for: error)
+                for try await event in session.stream(text, id: question.id) {
+                    if case .delta(let words) = event { reply += words }
                 }
-                isSending = false
             } catch {
-                turnError = FailureText.cardMessage(for: error)
-                if prompt == nil { model.chatDrafts.giveBack(text, for: entry.id) }
-                isSending = false
+                failure = error
             }
+            let words = ChatBubble.displayText(reply)
+            var turns: [ChatMessage] = []
+            if Task.isCancelled, !words.isEmpty {
+                turns = await session.keepStopped(question: question, reply: ChatMessage(role: .assistant, text: words))
+            } else if failure == nil, !Task.isCancelled {
+                turns = await session.history
+            } else {
+                if let failure, !Task.isCancelled { turnError = FailureText.cardMessage(for: failure) }
+                if prompt == nil { model.chatDrafts.giveBack(text, for: entry.id) }
+            }
+            asked = nil
+            reply = ""
+            if !turns.isEmpty { await keep(turns) }
         }
+    }
+
+    /// In a task of its own, or a Stop would keep the turn from being saved.
+    private func keep(_ turns: [ChatMessage]) async {
+        displayedHistory = Self.merged(displayedHistory, adding: turns)
+        await Task {
+            do {
+                onSave?(try await Self.keep(turns: turns, for: entry.id, library: model.library))
+            } catch {
+                model.lastError = FailureText.message(for: error)
+            }
+        }.value
     }
 }
 
