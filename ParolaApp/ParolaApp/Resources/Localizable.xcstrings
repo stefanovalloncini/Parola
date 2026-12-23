@@ -73728,6 +73728,35 @@
         }
       }
     },
+    "The recording up to this point is kept, and Parola offers it again the next time it opens.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme bis zu diesem Punkt bleibt erhalten, und Parola bietet sie beim nächsten Start wieder an."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación hasta este punto se conserva, y Parola la vuelve a ofrecer la próxima vez que se abra."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qui a été enregistré jusqu'ici est conservé, et Parola vous le proposera à sa prochaine ouverture."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione fino a questo punto è conservata, e Parola la ripropone alla prossima apertura."
+          }
+        }
+      }
+    },
     "The recording up to this point was saved to your library.": {
       "extractionState": "manual",
       "localizations": {
