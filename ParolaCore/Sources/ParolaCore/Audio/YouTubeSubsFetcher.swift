@@ -198,7 +198,7 @@ struct CaptionTrack {
     static func looksLikeSpeechRecognition(_ raw: String) -> Bool {
         guard raw.contains(/<\d{2}:\d{2}:\d{2}\.\d{3}><c>/) else { return false }
         return raw.split(whereSeparator: \.isNewline).contains { line in
-            guard line.contains("-->"), let cue = VttImporter.parseTimeLine(String(line)) else { return false }
+            guard line.contains("-->"), let cue = SubtitleReader.times(String(line)) else { return false }
             return abs(cue.end - cue.start - 0.01) < 0.002
         }
     }

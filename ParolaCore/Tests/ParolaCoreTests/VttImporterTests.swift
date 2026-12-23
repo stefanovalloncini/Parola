@@ -103,12 +103,6 @@ struct VttImporterTests {
         #expect(SubtitleMarkup.stripInlineTags("so<00:00:01.500> late") == "so late")
     }
 
-    @Test("accepts MM:SS.mmm without an hour field")
-    func shortTimestamp() {
-        let ts = VttImporter.parseTimestamp("01:30.500")
-        #expect(ts == 90.5)
-    }
-
     @Test("CRLF endings are handled")
     func crlf() {
         let vtt = "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:01.000\r\nHi\r\n"

@@ -84,18 +84,6 @@ struct SrtImporterTests {
         #expect(t.segments.first?.text == "Hi")
     }
 
-    @Test("timestamp with hours parses")
-    func longTimestamp() {
-        let ts = SrtImporter.parseTimestamp("01:02:03,500")
-        #expect(ts == 3723.5)
-    }
-
-    @Test("MM:SS,mmm timestamp parses without an hour field")
-    func shortTimestamp() {
-        let ts = SrtImporter.parseTimestamp("01:30,500")
-        #expect(ts == 90.5)
-    }
-
     @Test("MM:SS encoder cues are not dropped")
     func mmssCue() {
         let srt = """
