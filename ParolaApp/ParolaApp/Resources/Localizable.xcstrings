@@ -1016,31 +1016,89 @@
         }
       }
     },
-    "The Library lists today's next three meetings that have a call link or guests, or tomorrow's first once today has none left. Each gets a Record button ten minutes before it starts, and Parola asks to record it when it starts. While this is on, Parola reads today's and tomorrow's events, and nothing leaves your Mac.": {
+    "Lists meetings with a call link or guests, or tomorrow's first once today has none left. Each gets a Record button ten minutes before it starts.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Mediathek zeigt die nächsten drei Meetings von heute mit Anruflink oder Gästen, oder das erste von morgen, wenn heute keines mehr ansteht. Die Taste „Aufnehmen“ erscheint zehn Minuten vor jedem Meeting, und Parola fragt bei dessen Beginn, ob es aufgenommen werden soll. Solange dies aktiv ist, liest Parola die Kalenderereignisse von heute und morgen, und nichts verlässt den Mac."
+            "value": "Zeigt Meetings mit Anruflink oder Gästen, oder das erste von morgen, wenn heute keines mehr ansteht. Die Taste „Aufnehmen“ erscheint zehn Minuten vor jedem Beginn."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La Biblioteca muestra las tres próximas reuniones de hoy que tienen un enlace de llamada o invitados, o la primera de mañana cuando hoy no queda ninguna. El botón Grabar aparece diez minutos antes de cada una, y Parola pregunta si grabarla cuando empieza. Mientras esté activado, Parola lee los eventos de hoy y de mañana, y nada sale de tu Mac."
+            "value": "Muestra las reuniones con enlace de llamada o invitados, o la primera de mañana cuando hoy no queda ninguna. El botón Grabar aparece diez minutos antes de cada una."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La Bibliothèque affiche les trois prochaines réunions du jour qui ont un lien d'appel ou des invités, ou la première de demain quand il n'en reste plus aujourd'hui. Le bouton Enregistrer apparaît dix minutes avant chacune, et Parola propose de l'enregistrer quand elle commence. Tant que cette option est activée, Parola lit les événements d'aujourd'hui et de demain, et rien ne quitte votre Mac."
+            "value": "Affiche les réunions avec un lien d'appel ou des invités, ou la première de demain quand il n'en reste plus aujourd'hui. Le bouton Enregistrer apparaît dix minutes avant chacune."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La Libreria elenca le prossime tre riunioni di oggi con un link di chiamata o degli invitati, o la prima di domani quando oggi non ne restano. Il pulsante Registra compare dieci minuti prima di ognuna, e Parola chiede di registrarla quando inizia. Finché è attivo, Parola legge gli eventi di oggi e di domani, e nulla esce dal Mac."
+            "value": "Elenca le riunioni con un link di chiamata o degli invitati, o la prima di domani quando oggi non ne restano. Il pulsante Registra compare dieci minuti prima di ognuna."
+          }
+        }
+      }
+    },
+    "Parola reads only the events around a recording, or today's and tomorrow's for the list. Nothing leaves your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola liest nur die Ereignisse rund um eine Aufnahme, für die Liste die von heute und morgen. Nichts verlässt den Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola solo lee los eventos cercanos a una grabación, o los de hoy y mañana para la lista. Nada sale de tu Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ne lit que les événements autour d'un enregistrement, ou ceux d'aujourd'hui et de demain pour la liste. Rien ne quitte votre Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola legge solo gli eventi attorno a una registrazione, o quelli di oggi e domani per l'elenco. Nulla esce dal Mac."
+          }
+        }
+      }
+    },
+    "The Library lists today's next three, and Parola asks to record each one when it starts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Mediathek zeigt die nächsten drei von heute, und Parola fragt bei jedem Beginn, ob es aufnehmen soll."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Biblioteca muestra las tres próximas de hoy, y Parola pregunta si grabar cada una cuando empieza."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Bibliothèque affiche les trois prochaines du jour, et Parola propose d'enregistrer chacune quand elle commence."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Libreria elenca le prossime tre di oggi e Parola chiede di registrare ognuna quando inizia."
           }
         }
       }
@@ -5799,31 +5857,60 @@
         }
       }
     },
-    "When a meeting recording starts, Parola reads who is invited to the event under way and offers their names first when you name the speakers. The names are kept with the recording as suggestions, and nothing leaves your Mac.": {
+    "The names are kept with the recording as suggestions.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beim Start einer Meeting-Aufnahme liest Parola, wer zum laufenden Ereignis eingeladen ist, und schlägt diese Namen zuerst vor, wenn du die Sprecher benennst. Die Namen bleiben als Vorschläge bei der Aufnahme, und nichts verlässt den Mac."
+            "value": "Die Namen bleiben als Vorschläge bei der Aufnahme."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuando empieza a grabarse una reunión, Parola lee quién está invitado al evento en curso y propone primero esos nombres cuando nombras a los hablantes. Los nombres se guardan con la grabación como sugerencias y nada sale de tu Mac."
+            "value": "Los nombres se guardan con la grabación como sugerencias."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand l'enregistrement d'une réunion commence, Parola lit qui est invité à l'événement en cours et propose d'abord ces noms quand vous nommez les intervenants. Les noms sont gardés avec l'enregistrement comme suggestions, et rien ne quitte votre Mac."
+            "value": "Les noms sont gardés avec l'enregistrement comme suggestions."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando inizia la registrazione di una riunione, Parola legge chi è invitato all'evento in corso e propone per primi quei nomi quando dai un nome agli speaker. I nomi restano con la registrazione come suggerimenti e nulla esce dal Mac."
+            "value": "I nomi restano con la registrazione come suggerimenti."
+          }
+        }
+      }
+    },
+    "Offers the names of the people invited when you name the speakers.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlägt die Namen der Eingeladenen vor, wenn du die Sprecher benennst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Propone los nombres de los invitados cuando nombras a los hablantes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Propose les noms des personnes invitées quand vous nommez les intervenants."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Propone i nomi degli invitati quando dai un nome agli speaker."
           }
         }
       }
@@ -8177,31 +8264,31 @@
         }
       }
     },
-    "When a meeting recording starts, Parola names it after the event under way in your calendar. Only the events around that moment are read, and nothing leaves your Mac.": {
+    "The event under way when the recording starts.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beim Start einer Meeting-Aufnahme benennt Parola sie nach dem laufenden Ereignis im Kalender. Gelesen werden nur die Ereignisse um diesen Zeitpunkt, und nichts verlässt den Mac."
+            "value": "Das Ereignis, das beim Start der Aufnahme läuft."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuando empieza a grabarse una reunión, Parola le pone el nombre del evento en curso en tu calendario. Solo lee los eventos de alrededor de ese momento y nada sale de tu Mac."
+            "value": "El evento en curso cuando empieza la grabación."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand l'enregistrement d'une réunion commence, Parola lui donne le nom de l'événement en cours dans votre calendrier. Seuls les événements autour de ce moment sont lus, et rien ne quitte votre Mac."
+            "value": "L'événement en cours au début de l'enregistrement."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando inizia la registrazione di una riunione, Parola le dà il nome dell'evento in corso nel tuo calendario. Legge solo gli eventi attorno a quel momento e nulla esce dal Mac."
+            "value": "L'evento in corso quando inizia la registrazione."
           }
         }
       }
@@ -9569,31 +9656,31 @@
         }
       }
     },
-    "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me. Your Mac's default microphone is a Bluetooth one, and recording it can drop your headphones to phone quality for every app. If your call uses another microphone, choose it in Microphone settings.": {
+    "Marks what you say as Me. Your Bluetooth microphone can make your headphones sound like a phone call while it records; you can choose another one in Microphone settings.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legt die eigene Stimme auf eine separate Spur neben dem Systemaudio, sodass das Transkript das Gesagte als „Ich“ kennzeichnet. Das Standardmikrofon des Mac ist ein Bluetooth-Mikrofon; eine Aufnahme damit kann die Kopfhörer für alle Apps auf Telefonqualität senken. Nutzt der Anruf ein anderes Mikrofon, dieses in den Mikrofoneinstellungen auswählen."
+            "value": "Kennzeichnet, was du sagst, als „Ich“. Dein Bluetooth-Mikrofon kann die Kopfhörer während der Aufnahme wie ein Telefonat klingen lassen; ein anderes wählst du in den Mikrofoneinstellungen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda tu voz en una pista propia junto al audio del sistema, para que la transcripción marque lo que dijiste como Yo. El micrófono predeterminado de tu Mac es Bluetooth, y grabarlo puede bajar los auriculares a calidad telefónica en todas las apps. Si tu llamada usa otro micrófono, elígelo en los ajustes de Micrófono."
+            "value": "Marca lo que dices como Yo. Tu micrófono Bluetooth puede hacer que los auriculares suenen como una llamada telefónica mientras graba; puedes elegir otro en los ajustes de Micrófono."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Garde votre voix sur une piste distincte de l'audio du système, pour que la transcription marque ce que vous avez dit comme Moi. Le microphone par défaut de votre Mac est un appareil Bluetooth, et l'enregistrer peut faire passer votre casque en qualité téléphonique pour toutes les apps. Si votre appel utilise un autre microphone, choisissez-le dans les réglages Microphone."
+            "value": "Marque ce que vous dites comme Moi. Votre micro Bluetooth peut donner à votre casque un son de téléphone pendant l'enregistrement ; vous pouvez en choisir un autre dans les réglages Microphone."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tiene la tua voce su una traccia a parte, accanto all'audio di sistema, così nella trascrizione quello che dici compare come Io. Il microfono predefinito del Mac è Bluetooth e registrarlo può far scendere le cuffie a qualità telefonica per tutte le app. Se la chiamata usa un altro microfono, sceglilo nelle impostazioni del microfono."
+            "value": "Segna quello che dici come Io. Il tuo microfono Bluetooth può far suonare le cuffie come una telefonata mentre registra; puoi sceglierne un altro nelle impostazioni del microfono."
           }
         }
       }
@@ -13927,60 +14014,118 @@
         }
       }
     },
-    "After a call ends, Parola waits 10 seconds and then finishes the recording, unless you keep it going. If the app still plays sound, Parola asks instead.": {
+    "If the app still plays sound, Parola asks instead.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nach dem Ende eines Anrufs wartet Parola 10 Sekunden und beendet dann die Aufnahme, sofern sie nicht fortgesetzt wird. Spielt die App noch Ton ab, fragt Parola stattdessen nach."
+            "value": "Spielt die App noch Ton ab, fragt Parola stattdessen nach."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuando termina una llamada, Parola espera 10 segundos y luego termina la grabación, salvo que la mantengas. Si la app sigue reproduciendo sonido, Parola te pregunta."
+            "value": "Si la app sigue reproduciendo sonido, Parola te pregunta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À la fin d'un appel, Parola attend 10 secondes puis termine l'enregistrement, sauf si vous le prolongez. Si l'app émet encore du son, Parola vous pose la question."
+            "value": "Si l'app émet encore du son, Parola vous pose la question."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando una chiamata finisce, Parola aspetta 10 secondi e poi chiude la registrazione, a meno che tu non la tenga attiva. Se l'app riproduce ancora audio, Parola te lo chiede."
+            "value": "Se l'app riproduce ancora audio, Parola te lo chiede."
           }
         }
       }
     },
-    "Asks to record when a call starts in a meeting app like Zoom, Teams or Slack, or in a browser. Parola knows a call has started when an app keeps your microphone on and plays sound. Nothing leaves your Mac.": {
+    "10 seconds later, unless you keep the recording going.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fragt, ob aufgenommen werden soll, wenn ein Anruf in einer Meeting-App wie Zoom, Teams oder Slack oder im Browser beginnt. Parola erkennt einen Anruf daran, dass eine App das Mikrofon eingeschaltet lässt und Ton abspielt. Nichts verlässt den Mac."
+            "value": "10 Sekunden später, sofern du die Aufnahme nicht fortsetzt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pregunta si quieres grabar cuando empieza una llamada en una app de reuniones como Zoom, Teams o Slack, o en un navegador. Parola sabe que ha empezado una llamada cuando una app mantiene el micrófono activado y reproduce sonido. Nada sale de tu Mac."
+            "value": "10 segundos después, salvo que mantengas la grabación."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Propose d'enregistrer quand un appel commence dans une app de réunion comme Zoom, Teams ou Slack, ou dans un navigateur. Parola sait qu'un appel a commencé quand une app garde votre microphone allumé et émet du son. Rien ne quitte votre Mac."
+            "value": "10 secondes après, sauf si vous prolongez l'enregistrement."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chiede di registrare quando inizia una chiamata in un'app per riunioni come Zoom, Teams o Slack, o nel browser. Parola capisce che è iniziata una chiamata quando un'app tiene acceso il microfono e riproduce audio. Nulla esce dal Mac."
+            "value": "10 secondi dopo, a meno che tu non tenga attiva la registrazione."
+          }
+        }
+      }
+    },
+    "Parola knows a call has started when an app keeps your microphone on and plays sound. Nothing leaves your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola erkennt einen Anruf daran, dass eine App das Mikrofon eingeschaltet lässt und Ton abspielt. Nichts verlässt den Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola sabe que ha empezado una llamada cuando una app mantiene el micrófono activado y reproduce sonido. Nada sale de tu Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola sait qu'un appel a commencé quand une app garde votre microphone allumé et émet du son. Rien ne quitte votre Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola capisce che è iniziata una chiamata quando un'app tiene acceso il microfono e riproduce audio. Nulla esce dal Mac."
+          }
+        }
+      }
+    },
+    "When a call starts in Zoom, Teams, Slack or a browser, Parola asks whether to record it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beginnt ein Anruf in Zoom, Teams, Slack oder im Browser, fragt Parola, ob es ihn aufnehmen soll."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando empieza una llamada en Zoom, Teams, Slack o un navegador, Parola pregunta si quieres grabarla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand un appel commence dans Zoom, Teams, Slack ou un navigateur, Parola demande s'il faut l'enregistrer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando inizia una chiamata in Zoom, Teams, Slack o nel browser, Parola chiede se registrarla."
           }
         }
       }
@@ -14159,118 +14304,89 @@
         }
       }
     },
-    "Captures a single app's audio. Used for a call in a meeting app when “Record only the meeting app's audio” is on.": {
+    "Needed when “Record only the meeting app's audio” is on.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erfasst das Audio einer einzelnen App. Wird für Anrufe in einer Meeting-App verwendet, wenn „Nur Audio der Meeting-App aufnehmen“ aktiv ist."
+            "value": "Nötig, wenn „Nur Audio der Meeting-App aufnehmen“ aktiv ist."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Capta el audio de una sola app. Lo usa una llamada en una app de reuniones cuando “Grabar solo el audio de la app de reuniones” está activado."
+            "value": "Hace falta cuando “Grabar solo el audio de la app de reuniones” está activado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Capte l'audio d'une seule app. Utilisé pour un appel dans une app de réunion quand « Enregistrer uniquement l'audio de l'app de réunion » est activé."
+            "value": "Nécessaire quand « Enregistrer uniquement l'audio de l'app de réunion » est activé."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cattura l'audio di una sola app. Lo usa una chiamata in un'app per riunioni quando è attivo “Registra solo l'audio dell'app della riunione”."
+            "value": "Serve quando è attivo “Registra solo l'audio dell'app della riunione”."
           }
         }
       }
     },
-    "Captures your Mac's audio, or one app's. Every system audio recording uses it.": {
+    "Only used if your Mac can't record through the permission above.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erfasst das Audio des Mac oder einer einzelnen App. Jede Systemaudioaufnahme verwendet sie."
+            "value": "Nur nötig, wenn der Mac nicht über die obige Berechtigung aufnehmen kann."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Capta el audio del Mac o el de una sola app. Lo usan todas las grabaciones del audio del sistema."
+            "value": "Solo se usa si el Mac no puede grabar con el permiso de arriba."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Capte l'audio du Mac ou celui d'une seule app. Chaque enregistrement de l'audio du système l'utilise."
+            "value": "Ne sert que si votre Mac ne peut pas enregistrer avec l'autorisation ci-dessus."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cattura l'audio del Mac o di una singola app. Lo usa ogni registrazione dell'audio di sistema."
+            "value": "Serve solo se il Mac non riesce a registrare con il permesso qui sopra."
           }
         }
       }
     },
-    "Recording audio doesn't need it. Parola asks for it only if your Mac can't record through System Audio Recording.": {
+    "Needed to record what your Mac plays, such as the other people in a call.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für Audioaufnahmen nicht nötig. Parola fragt nur danach, wenn der Mac nicht über die Systemaudioaufnahme aufnehmen kann."
+            "value": "Nötig, um aufzunehmen, was der Mac abspielt, etwa die anderen in einem Anruf."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hace falta para grabar audio. Parola lo pide solo si el Mac no puede grabar mediante Grabación de audio del sistema."
+            "value": "Hace falta para grabar lo que suena en el Mac, como las demás personas de una llamada."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inutile pour enregistrer l'audio. Parola ne le demande que si le Mac ne peut pas enregistrer via Enregistrement de l'audio du système."
+            "value": "Nécessaire pour enregistrer ce que lit votre Mac, comme les autres personnes d'un appel."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non serve per registrare l'audio. Parola chiede questo permesso solo se il Mac non riesce a registrare tramite Registrazione audio di sistema."
-          }
-        }
-      }
-    },
-    "Captures the system-wide audio mix. Every system audio recording uses it, except a call in a meeting app when “Record only the meeting app's audio” is on.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erfasst den gesamten Systemton. Jede Systemaudioaufnahme verwendet ihn, außer Anrufe in einer Meeting-App, wenn „Nur Audio der Meeting-App aufnehmen“ aktiv ist."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capta la mezcla de audio de todo el sistema. Lo usan todas las grabaciones del audio del sistema, salvo una llamada en una app de reuniones cuando “Grabar solo el audio de la app de reuniones” está activado."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capte tout le mixage audio du système. Chaque enregistrement de l'audio du système l'utilise, sauf un appel dans une app de réunion quand « Enregistrer uniquement l'audio de l'app de réunion » est activé."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cattura tutto l'audio di sistema. Lo usa ogni registrazione dell'audio di sistema, tranne una chiamata in un'app per riunioni quando è attivo “Registra solo l'audio dell'app della riunione”."
+            "value": "Serve per registrare quello che suona il Mac, come le altre persone in una chiamata."
           }
         }
       }
@@ -14710,60 +14826,60 @@
         }
       }
     },
-    "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays sound through a separate background program, which the recording could miss. A call in a browser records that browser, or all of your Mac's audio if the browser hasn't played anything yet.": {
+    "Leaves out notifications and other apps. Turn it off if the recording misses the other people.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hält Mitteilungstöne und andere Apps aus der Aufnahme heraus. Nicht aktivieren, wenn die Meeting-App Ton über einen Hilfsprozess abspielt, den die Aufnahme verpassen könnte. Bei einem Anruf im Browser wird dieser Browser aufgenommen, oder das gesamte Audio des Mac, wenn der Browser noch nichts abgespielt hat."
+            "value": "Lässt Mitteilungen und andere Apps weg. Schalte es aus, wenn die anderen in der Aufnahme fehlen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deja fuera de la grabación los sonidos de notificaciones y otras apps. No lo actives si la app de reuniones reproduce el audio mediante un proceso auxiliar que la grabación podría perder. Una llamada en un navegador graba ese navegador, o todo el audio del Mac si el navegador aún no ha reproducido nada."
+            "value": "Deja fuera las notificaciones y otras apps. Desactívalo si en la grabación faltan las demás personas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exclut de l'enregistrement les sons des notifications et les autres apps. Laissez désactivé si l'app de réunion lit l'audio via un processus auxiliaire que l'enregistrement pourrait manquer. Un appel dans un navigateur enregistre ce navigateur, ou tout l'audio du Mac si le navigateur n'a encore rien lu."
+            "value": "Écarte les notifications et les autres apps. Désactivez si les autres personnes manquent dans l'enregistrement."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lascia fuori dalla registrazione i suoni delle notifiche e le altre app. Non attivarlo se l'app della riunione riproduce l'audio tramite un processo di supporto che la registrazione potrebbe perdere. Una chiamata nel browser registra quel browser, o tutto l'audio del Mac se il browser non ha ancora riprodotto nulla."
+            "value": "Lascia fuori le notifiche e le altre app. Disattivalo se nella registrazione mancano le altre persone."
           }
         }
       }
     },
-    "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays sound through a separate background program, which the recording could miss. Calls in a browser always record all of your Mac's audio.": {
+    "Leaves out notifications and other apps. Turn it off if the recording misses the other people. Calls in a browser always record all of your Mac's audio.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hält Mitteilungstöne und andere Apps aus der Aufnahme heraus. Nicht aktivieren, wenn die Meeting-App Ton über einen Hilfsprozess abspielt, den die Aufnahme verpassen könnte. Bei Anrufen im Browser wird immer das gesamte Audio des Mac aufgenommen."
+            "value": "Lässt Mitteilungen und andere Apps weg. Schalte es aus, wenn die anderen in der Aufnahme fehlen. Bei Anrufen im Browser wird immer das gesamte Audio des Mac aufgenommen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deja fuera de la grabación los sonidos de notificaciones y otras apps. No lo actives si la app de reuniones reproduce el audio mediante un proceso auxiliar que la grabación podría perder. Las llamadas en un navegador siempre graban todo el audio del Mac."
+            "value": "Deja fuera las notificaciones y otras apps. Desactívalo si en la grabación faltan las demás personas. Las llamadas en un navegador siempre graban todo el audio del Mac."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exclut de l'enregistrement les sons des notifications et les autres apps. Laissez désactivé si l'app de réunion lit l'audio via un processus auxiliaire que l'enregistrement pourrait manquer. Les appels dans un navigateur enregistrent toujours tout l'audio du Mac."
+            "value": "Écarte les notifications et les autres apps. Désactivez si les autres personnes manquent dans l'enregistrement. Les appels dans un navigateur enregistrent toujours tout l'audio du Mac."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lascia fuori dalla registrazione i suoni delle notifiche e le altre app. Non attivarlo se l'app della riunione riproduce l'audio tramite un processo di supporto che la registrazione potrebbe perdere. Le chiamate nel browser registrano sempre tutto l'audio del Mac."
+            "value": "Lascia fuori le notifiche e le altre app. Disattivalo se nella registrazione mancano le altre persone. Le chiamate nel browser registrano sempre tutto l'audio del Mac."
           }
         }
       }
@@ -15029,31 +15145,31 @@
         }
       }
     },
-    "Parola records without asking and tells you with a notification.": {
+    "Parola tells you with a notification.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola nimmt ohne Nachfrage auf und meldet das mit einer Mitteilung."
+            "value": "Parola meldet es mit einer Mitteilung."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola graba sin preguntar y te avisa con una notificación."
+            "value": "Parola te avisa con una notificación."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola enregistre sans demander et vous prévient par une notification."
+            "value": "Parola vous prévient par une notification."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola registra senza chiedere e te lo dice con una notifica."
+            "value": "Parola te lo dice con una notifica."
           }
         }
       }
@@ -16746,60 +16862,60 @@
         }
       }
     },
-    "Start recording automatically when a call starts": {
+    "Record without asking": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aufnahme automatisch starten, wenn ein Anruf beginnt"
+            "value": "Ohne Nachfrage aufnehmen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grabar automáticamente cuando empieza una llamada"
+            "value": "Grabar sin preguntar"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Démarrer l'enregistrement automatiquement quand un appel commence"
+            "value": "Enregistrer sans demander"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avvia la registrazione quando inizia una chiamata"
+            "value": "Registra senza chiedere"
           }
         }
       }
     },
-    "Stop automatically when a call ends": {
+    "Stop when the call ends": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatisch stoppen, wenn ein Anruf endet"
+            "value": "Stoppen, wenn der Anruf endet"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detener automáticamente cuando termina una llamada"
+            "value": "Detener cuando termina la llamada"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrêter automatiquement à la fin d'un appel"
+            "value": "Arrêter à la fin de l'appel"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Termina la registrazione quando finisce la chiamata"
+            "value": "Ferma quando la chiamata finisce"
           }
         }
       }
@@ -42289,31 +42405,31 @@
         }
       }
     },
-    "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me.": {
+    "Your voice gets a track of its own, and the transcript marks what you say as Me.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legt die eigene Stimme auf eine separate Spur neben dem Systemaudio, sodass das Transkript das Gesagte als „Ich“ kennzeichnet."
+            "value": "Deine Stimme bekommt eine eigene Spur, und das Transkript kennzeichnet, was du sagst, als „Ich“."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda tu voz en una pista propia junto al audio del sistema, para que la transcripción marque lo que dijiste como Yo."
+            "value": "Tu voz va en su propia pista y la transcripción marca lo que dices como Yo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Garde votre voix sur une piste distincte de l'audio du système, pour que la transcription marque ce que vous avez dit comme Moi."
+            "value": "Votre voix a sa propre piste, et la transcription marque ce que vous dites comme Moi."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tiene la tua voce su una traccia a parte, accanto all'audio di sistema, così nella trascrizione quello che dici compare come Io."
+            "value": "La tua voce ha una traccia tutta sua e la trascrizione segna quello che dici come Io."
           }
         }
       }
@@ -56249,6 +56365,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Registra il mio microfono nelle riunioni"
+          }
+        }
+      }
+    },
+    "Some meeting apps play sound through a separate background program, which the recording could miss.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manche Meeting-Apps spielen Ton über einen Hilfsprozess ab, den die Aufnahme verpassen könnte."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunas apps de reuniones reproducen el audio mediante un proceso auxiliar que la grabación podría perder."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certaines apps de réunion lisent l'audio via un processus auxiliaire que l'enregistrement pourrait manquer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alcune app per riunioni riproducono l'audio tramite un processo di supporto che la registrazione potrebbe perdere."
+          }
+        }
+      }
+    },
+    "Some meeting apps play sound through a separate background program, which the recording could miss. A call in a browser records that browser, or all of your Mac's audio if the browser hasn't played anything yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manche Meeting-Apps spielen Ton über einen Hilfsprozess ab, den die Aufnahme verpassen könnte. Bei einem Anruf im Browser wird dieser Browser aufgenommen, oder das gesamte Audio des Mac, wenn der Browser noch nichts abgespielt hat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunas apps de reuniones reproducen el audio mediante un proceso auxiliar que la grabación podría perder. Una llamada en un navegador graba ese navegador, o todo el audio del Mac si el navegador aún no ha reproducido nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certaines apps de réunion lisent l'audio via un processus auxiliaire que l'enregistrement pourrait manquer. Un appel dans un navigateur enregistre ce navigateur, ou tout l'audio du Mac si le navigateur n'a encore rien lu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alcune app per riunioni riproducono l'audio tramite un processo di supporto che la registrazione potrebbe perdere. Una chiamata nel browser registra quel browser, o tutto l'audio del Mac se il browser non ha ancora riprodotto nulla."
           }
         }
       }
@@ -93956,31 +94130,31 @@
         }
       }
     },
-    "Shows what's said, and who said it, while a meeting or system audio records, in Parola's window and in a floating panel. When you stop, the full transcription runs and replaces it.": {
+    "What is said, and by whom, as it happens. The full transcript replaces it when you stop.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt während der Aufnahme eines Meetings oder des Systemaudios, was gesagt wird und von wem, im Parola-Fenster und in einem schwebenden Fenster. Nach dem Stoppen läuft die vollständige Transkription und ersetzt das Live-Transkript."
+            "value": "Was gesagt wird und von wem, noch während der Aufnahme. Nach dem Stoppen ersetzt es das vollständige Transkript."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra lo que se dice, y quién lo dice, mientras se graba una reunión o el audio del sistema, en la ventana de Parola y en un panel flotante. Al detener la grabación, se hace la transcripción completa, que la sustituye."
+            "value": "Lo que se dice, y quién lo dice, al momento. Al detener la grabación lo sustituye la transcripción completa."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche ce qui est dit, et par qui, pendant l'enregistrement d'une réunion ou de l'audio du système, dans la fenêtre de Parola et dans une fenêtre flottante. À l'arrêt, la transcription complète s'exécute et la remplace."
+            "value": "Ce qui est dit, et par qui, au fur et à mesure. À l'arrêt, la transcription complète le remplace."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra cosa viene detto, e da chi, mentre registri una riunione o l'audio di sistema, nella finestra di Parola e in un pannello mobile. Quando ti fermi parte la trascrizione completa, che la sostituisce."
+            "value": "Cosa viene detto, e da chi, mentre succede. Quando ti fermi, la trascrizione completa la sostituisce."
           }
         }
       }

@@ -15,11 +15,7 @@ struct PermissionRow: View {
     private var offersReset: Bool { needed && reset != nil }
 
     private var description: String {
-        guard offersReset else { return detail }
-        let stale = granted
-            ? String(localized: "Granted, but recordings stay silent? Parola's permission may be out of date.")
-            : FailureText.staleGrant()
-        return detail + " " + stale
+        offersReset && !granted ? detail + " " + FailureText.staleGrant() : detail
     }
 
     var body: some View {
@@ -50,6 +46,7 @@ struct PermissionRow: View {
         }
         if offersReset, let reset {
             Button("Reset and ask again", action: reset)
+                .help("Granted, but recordings stay silent? Parola's permission may be out of date.")
                 .axLeaf(axID + ".Reset")
         }
     }
