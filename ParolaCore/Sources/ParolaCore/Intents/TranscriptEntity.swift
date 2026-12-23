@@ -129,14 +129,14 @@ public enum TranscriptEntityLookup {
     }
 
     public static func storedSummary(of id: String, in source: Source) async throws -> String? {
-        let text = try await loaded(id, in: source).document.transcript.summary?.text
+        let text = try await loaded(id, in: source).document.transcript.summary?.page()
         guard let text, !text.isEmpty else { return nil }
         return text
     }
 
     public static func summary(of id: String, in source: Source) async throws -> String {
         let loaded = try await loaded(id, in: source)
-        guard let text = loaded.document.transcript.summary?.text, !text.isEmpty else {
+        guard let text = loaded.document.transcript.summary?.page(), !text.isEmpty else {
             throw ParolaIntentError.noSummary(title: loaded.entry.title)
         }
         return text
