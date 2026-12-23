@@ -162,12 +162,9 @@ struct IntakeSettingsPopover: View {
     var body: some View {
         @Bindable var model = model
         @Bindable var settings = model.settings
-        return VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            Grid(alignment: .leading, horizontalSpacing: DS.Spacing.regular, verticalSpacing: DS.Spacing.small) {
-                GridRow {
-                    Text("Model")
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .gridColumnAlignment(.trailing)
+        return SettingsForm {
+            Section {
+                SettingRow("Model") {
                     PillPickerButton(
                         icon: DS.Symbol.speechModel,
                         caption: String(localized: "Model"),
@@ -178,86 +175,70 @@ struct IntakeSettingsPopover: View {
                         ModelPickerPopover(searchText: $modelSearch, installedOnly: $installedOnly, offersServices: true)
                     }
                 }
-                GridRow {
-                    Text("Language")
-                        .foregroundStyle(DS.Color.secondaryText)
+                SettingRow("Language") {
                     LanguagePickerView(leaf: "Intake.Button.Language")
                         .disabled(model.fileModelCapabilities.supportedLanguages.isEnglishOnly)
                 }
+            } footer: {
+                notices
             }
-            .font(DS.Font.body)
-
-            Divider()
-
-            if model.fileModelCapabilities.supportsTranslate {
-                switchRow(
-                    "Translate to English",
-                    detail: "Writes the transcript in English, whatever was spoken.",
-                    isOn: $settings.translate,
-                    leaf: "Intake.Toggle.Translate"
-                )
-            }
-            switchRow(
-                "Detect speakers",
-                detail: "Labels who is talking. Takes longer.",
-                isOn: $model.detectsSpeakersInFiles,
-                leaf: "Intake.Toggle.IdentifySpeakers"
-            )
-            if model.detectsSpeakersInFiles {
-                Picker("Number of speakers", selection: $settings.expectedSpeakersRaw) {
-                    Text("Auto").tag(0)
-                    ForEach(2...8, id: \.self) { count in
-                        Text(verbatim: "\(count)").tag(count)
+            SettingsSection {
+                if model.fileModelCapabilities.supportsTranslate {
+                    Toggle(isOn: $settings.translate) {
+                        Text("Translate to English")
+                        Text("Writes the transcript in English, whatever was spoken.")
                     }
+                    .axLeaf("Intake.Toggle.Translate")
                 }
-                .font(DS.Font.body)
-                .fixedSize()
-                .help("How many speakers to expect. Auto lets Parola decide.")
-                .axLeaf("Intake.Menu.ExpectedSpeakers")
-            }
-            if let notice = IntakeSummary.languageNotice(for: model) {
-                Label(notice, systemImage: "exclamationmark.triangle.fill")
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.warningText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let notice = model.cloudTranscriptionNotice {
-                Label(notice, systemImage: "cloud")
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .axLeaf("Intake.Label.OnlineService")
+                Toggle(isOn: $model.detectsSpeakersInFiles) {
+                    Text("Detect speakers")
+                    Text("Labels who is talking. Takes longer.")
+                }
+                .axLeaf("Intake.Toggle.IdentifySpeakers")
+                if model.detectsSpeakersInFiles {
+                    SettingRow("Number of speakers") {
+                        Picker("Number of speakers", selection: $settings.expectedSpeakersRaw) {
+                            Text("Auto").tag(0)
+                            ForEach(2...8, id: \.self) { count in
+                                Text(verbatim: "\(count)").tag(count)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                        .axLeaf("Intake.Menu.ExpectedSpeakers")
+                    }
+                    .help("How many speakers to expect. Auto lets Parola decide.")
+                }
             }
         }
-        .controlSize(.small)
-        .padding(DS.Spacing.medium)
-        .frame(width: 320)
+        .scrollContentBackground(.hidden)
+        .frame(width: DS.Layout.popoverMaxWidth)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Transcription settings"))
         .axLeaf("Intake.Popover")
     }
 
-    private func switchRow(
-        _ title: LocalizedStringKey,
-        detail: LocalizedStringKey,
-        isOn: Binding<Bool>,
-        leaf: String
-    ) -> some View {
-        HStack(alignment: .top, spacing: DS.Spacing.regular) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(DS.Font.body)
-                    .foregroundStyle(DS.Color.primaryText)
-                Text(detail)
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+    /// What the chosen model and language mean for the next run.
+    @ViewBuilder
+    private var notices: some View {
+        let language = IntakeSummary.languageNotice(for: model), online = model.cloudTranscriptionNotice
+        if language != nil || online != nil {
+            VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                if let language {
+                    Label(language, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(DS.Color.warningText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let online {
+                    Label(online, systemImage: "cloud")
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .axLeaf("Intake.Label.OnlineService")
+                }
             }
-            Spacer(minLength: 0)
-            Toggle(isOn: isOn) { Text(title) }
-                .toggleStyle(.switch)
-                .labelsHidden()
-                .axLeaf(leaf)
+            .font(DS.Font.secondary)
         }
     }
 }
