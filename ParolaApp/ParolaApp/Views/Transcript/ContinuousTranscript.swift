@@ -722,6 +722,8 @@ struct ContinuousChunks: View {
         // A paragraph break waits here until a translated line needs it, so a chunk
         // that starts with untranslated segments still lines its two columns up.
         var translatedPrefix = AttributedString()
+        var lastBody = ""
+        var lastTranslation = ""
         var translatedSegments = 0
         var runs: [TranscriptSegment.ID: SegmentRun] = [:]
         var translationRuns: [TranscriptSegment.ID: SegmentRun] = [:]
@@ -802,19 +804,22 @@ struct ContinuousChunks: View {
                 offset += star.characters.count
                 text.append(star)
             }
-            var piece = AttributedString(startsLine || isFavorite ? body : " " + body)
+            var piece = AttributedString(startsLine || isFavorite ? body : ScriptSpacing.separator(between: lastBody, and: body) + body)
             piece.foregroundColor = primaryText
             piece.link = URL(string: "parola-seek://\(seg.id)")
             let length = piece.characters.count
             runs[seg.id] = SegmentRun(offsets: offset..<offset + length, baseColor: primaryText, rawText: seg.text)
             offset += length
             text.append(piece)
+            lastBody = body
             if let translation = translations[seg.id]?.trimmingCharacters(in: .whitespacesAndNewlines),
                !translation.isEmpty {
                 translated.append(translatedPrefix)
                 translatedPrefix = AttributedString()
                 let startsTranslatedLine = translated.characters.isEmpty || translated.characters.last == "\n"
-                var translatedPiece = AttributedString(startsTranslatedLine ? translation : " " + translation)
+                var translatedPiece = AttributedString(
+                    startsTranslatedLine ? translation : ScriptSpacing.separator(between: lastTranslation, and: translation) + translation
+                )
                 translatedPiece.foregroundColor = translationColor
                 translatedPiece.link = piece.link
                 let translatedStart = translated.characters.count
@@ -824,6 +829,7 @@ struct ContinuousChunks: View {
                     rawText: translations[seg.id] ?? translation
                 )
                 translated.append(translatedPiece)
+                lastTranslation = translation
                 translatedSegments += 1
             }
         }
