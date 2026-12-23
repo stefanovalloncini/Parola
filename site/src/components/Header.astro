@@ -1,5 +1,5 @@
 ---
-import { links } from "../data/links";
+import { links, released } from "../data/links";
 import { localeOf, pathFor, switchPath, translator } from "../i18n";
 import NibWave from "./NibWave.astro";
 import WaveGlyph from "./WaveGlyph.astro";
@@ -32,7 +32,14 @@ const other = locale === "it" ? "en" : "it";
         GitHub
       </a>
       <a class="download" href={anchor("download")}>
-        <span>{t({ en: "Download", it: "Scarica" })}</span>
+        {released ? (
+          <span>{t({ en: "Download", it: "Scarica" })}</span>
+        ) : (
+          <>
+            <span class="long">{t({ en: "Build from source", it: "Compila dal sorgente" })}</span>
+            <span class="short">{t({ en: "Build", it: "Compila" })}</span>
+          </>
+        )}
         <WaveGlyph />
       </a>
     </div>

@@ -43,9 +43,9 @@ SITE_URL=https://parola.stefanovalloncini.com pnpm build
 npx wrangler@4 deploy
 ```
 
-`wrangler.jsonc` attaches the Worker to `parola.stefanovalloncini.com` as a custom domain. Build with `NOINDEX=1`
-to keep search engines out (every page gets `noindex` and `robots.txt` disallows everything) while the repository
-and its releases are still private.
+`wrangler.jsonc` attaches the Worker to `parola.stefanovalloncini.com` as a custom domain. Search
+engines may list the site. For a copy they should leave alone, build with `NOINDEX=1`: every page gets `noindex` and
+`robots.txt` disallows everything.
 
 Set `SITE_URL` to the real domain so canonical links and the social card use absolute URLs. The sitemap and
 the `Sitemap:` line in `robots.txt` are only generated when it is set.
