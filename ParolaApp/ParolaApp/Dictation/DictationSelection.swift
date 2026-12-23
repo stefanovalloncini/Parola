@@ -37,6 +37,11 @@ struct SelectionCopier: Sendable {
     }
     /// Whether what ⌘C copied counts as a selection.
     var isSelection: @MainActor @Sendable (NSPasteboard) -> Bool = { _ in true }
+    /// Seconds since the person last pressed a key or clicked, by the keyboard and mouse and not by events an app posts.
+    var sinceInput: @Sendable () -> TimeInterval = {
+        let inputs: [CGEventType] = [.keyDown, .leftMouseDown, .leftMouseUp, .rightMouseUp]
+        return inputs.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+    }
 
     /// The copied text; nil when the copy couldn't be made or read, as when a key is still held, another app is in front, or nothing came within `wait`.
     func copySelection(from processID: Int32? = nil) async -> String? {
@@ -59,33 +64,46 @@ struct SelectionCopier: Sendable {
             postCopy()
             return count
         }
-        if await Self.waitForChange(on: name, from: before, for: wait) {
+        let posted = ContinuousClock.now
+        if let copied = await Self.change(on: name, from: before, for: wait) {
             return await MainActor.run {
                 let pasteboard = NSPasteboard(name: name)
+                // Something newer than the ⌘C is neither the selection nor ours to undo.
+                guard pasteboard.changeCount == copied else { return nil }
                 // A password manager answers ⌘C with the password of the item picked in its list.
-                let text = PasteboardSnapshot.isConcealed(pasteboard) || !isSelection(pasteboard) ? nil : pasteboard.string(forType: .string)
+                let text = PasteboardSnapshot.isMarkedPrivate(pasteboard) || !isSelection(pasteboard) ? nil : pasteboard.string(forType: .string)
                 prior.restore(to: pasteboard)
                 return text.flatMap { $0.isEmpty ? nil : $0 }
             }
         }
         let baseline = await MainActor.run { () -> Int in
             let pasteboard = NSPasteboard(name: name)
-            if pending != nil { prior.restore(to: pasteboard) }
+            guard pending != nil, pasteboard.changeCount == before else { return before }
+            prior.restore(to: pasteboard)
             return pasteboard.changeCount
         }
-        let late = lateWatch
+        let late = lateWatch, sinceInput = sinceInput
         Task {
-            guard await Self.waitForChange(on: name, from: baseline, for: late, stopsOnCancel: false) else { return }
-            await MainActor.run { prior.restore(to: NSPasteboard(name: name)) }
+            guard let copied = await Self.change(on: name, from: baseline, for: late, stopsOnCancel: false) else { return }
+            // After a key or a click it may be the person's own copy, which stays.
+            guard sinceInput() >= posted.duration(to: .now) / .seconds(1) - 0.05 else { return }
+            await MainActor.run {
+                let pasteboard = NSPasteboard(name: name)
+                if pasteboard.changeCount == copied { prior.restore(to: pasteboard) }
+            }
         }
         return nil
     }
 
-    private static func waitForChange(on name: NSPasteboard.Name, from count: Int, for span: Duration, stopsOnCancel: Bool = true) async -> Bool {
+    /// The clipboard's count once it has changed and held still for a tick, as some apps write in steps; nil when nothing came within `span`.
+    private static func change(on name: NSPasteboard.Name, from count: Int, for span: Duration, stopsOnCancel: Bool = true) async -> Int? {
         let deadline = ContinuousClock.now + span
+        var seen = count
         while true {
-            if await MainActor.run(body: { NSPasteboard(name: name).changeCount != count }) { return true }
-            guard ContinuousClock.now < deadline, !(stopsOnCancel && Task.isCancelled) else { return false }
+            let now = await MainActor.run { NSPasteboard(name: name).changeCount }
+            if now != count, now == seen { return now }
+            if now == count, ContinuousClock.now >= deadline || (stopsOnCancel && Task.isCancelled) { return nil }
+            seen = now
             try? await Task.sleep(for: .milliseconds(20))
         }
     }

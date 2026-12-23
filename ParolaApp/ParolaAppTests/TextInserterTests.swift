@@ -134,21 +134,6 @@ struct TextInserterTests {
     }
 
     @MainActor
-    @Test("a password that ⌘C brings is never read as the selection, and the clipboard comes back")
-    func copyFallbackLeavesPasswordsAlone() async {
-        let pasteboard = makePasteboard()
-        defer { pasteboard.releaseGlobally() }
-        var copier = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {
-            pasteboard.clearContents()
-            pasteboard.setString("hunter2", forType: .string)
-            pasteboard.setString("", forType: PasteboardSnapshot.concealedType)
-        })
-        copier.modifiersDown = { false }
-        #expect(await copier.copySelection() == nil)
-        #expect(pasteboard.string(forType: .string) == "earlier clip")
-    }
-
-    @MainActor
     @Test("a copied password is never handed on as what the user has copied")
     func copiedPasswordStaysOnTheClipboard() {
         let pasteboard = makePasteboard()
@@ -184,6 +169,59 @@ struct TextInserterTests {
         #expect(pasteboard.string(forType: .string) == "earlier clip")
     }
 
+    private static let privateMarks = [PasteboardSnapshot.concealedType] + ClipboardPasteInserter.transientMarkers
+
+    /// A reader over a clipboard on which ⌘C puts a marked secret.
+    @MainActor
+    private func readingSecret(marked mark: NSPasteboard.PasteboardType, on pasteboard: NSPasteboard, with reader: EditSelectionReader) async -> EditSelection {
+        var reader = reader
+        reader.accessibility = { .unknown }
+        reader.copier.pasteboardName = pasteboard.name
+        reader.copier.modifiersDown = { false }
+        reader.copier.isFrontmost = { _ in true }
+        reader.copier.postCopy = {
+            let secret = NSPasteboardItem()
+            secret.setString("a password", forType: .string)
+            secret.setData(Data(), forType: mark)
+            pasteboard.clearContents()
+            pasteboard.writeObjects([secret])
+        }
+        return await reader.read()
+    }
+
+    @MainActor
+    @Test("an edit never reads what ⌘C brought when it is marked as a password or as put there by an app", arguments: privateMarks)
+    func editLeavesMarkedCopies(mark: NSPasteboard.PasteboardType) async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        #expect(await readingSecret(marked: mark, on: pasteboard, with: EditSelectionReader(targetProcessID: 1)) == .unreadable)
+        #expect(pasteboard.string(forType: .string) == "earlier clip")
+    }
+
+    @MainActor
+    @Test("a question never reads what ⌘C brought when it is marked as a password or as put there by an app", arguments: privateMarks)
+    func questionLeavesMarkedCopies(mark: NSPasteboard.PasteboardType) async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        #expect(await readingSecret(marked: mark, on: pasteboard, with: .forQuestion(in: 1)) == .unreadable)
+        #expect(pasteboard.string(forType: .string) == "earlier clip")
+    }
+
+    @MainActor
+    @Test("something the person copies just after a ⌘C that brought nothing stays on the clipboard")
+    func ownCopyIsLeftAlone() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        var copier = SelectionCopier(pasteboardName: pasteboard.name, postCopy: {}, wait: .milliseconds(120), lateWatch: .milliseconds(200))
+        copier.modifiersDown = { false }
+        copier.sinceInput = { 0 }
+        #expect(await copier.copySelection() == nil)
+        pasteboard.clearContents()
+        pasteboard.setString("the person's own copy", forType: .string)
+        await settle(for: .milliseconds(300))
+        #expect(pasteboard.string(forType: .string) == "the person's own copy")
+    }
+
     @MainActor
     @Test("a question takes neither a copied file nor a whole copied line for a selection")
     func questionIgnoresWhatNobodySelected() {
@@ -217,6 +255,7 @@ struct TextInserterTests {
             }
         }, wait: .milliseconds(40))
         copier.modifiersDown = { false }
+        copier.sinceInput = { .infinity }
         let reader = EditSelectionReader(accessibility: { .unknown }, copier: copier)
         #expect(await reader.read() == .unreadable)
         await waitUntil { landed.withLock { $0 } && pasteboard.string(forType: .string) == "earlier clip" }
