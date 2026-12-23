@@ -16,7 +16,10 @@ struct LibraryQuestionTests {
             return documents
                 .filter { document in
                     allowed.map { $0.contains(document.id) } ?? true
-                        && terms.allSatisfy { term in document.segments.contains { LibraryPassages.score($0.text, terms: [term]) > 0 } }
+                        && terms.allSatisfy { term in
+                            LibraryPassages.score(document.title, terms: [term]) > 0
+                                || document.segments.contains { LibraryPassages.score(($0.speaker ?? "") + " " + $0.text, terms: [term]) > 0 }
+                        }
                 }
                 .map(\.id)
         }
@@ -38,7 +41,7 @@ struct LibraryQuestionTests {
 
     private let budget = TokenBudget(contextTokens: 800, answerTokens: 200, counting: .bytes(perToken: 4))
 
-    @Test("passages take the hit line with one line either side and stay inside the room")
+    @Test("passages take the hit line with the lines around it and stay inside the room")
     func packsWithinTheRoom() {
         let filler = String(repeating: "filler words here ", count: 6)
         let documents = (0..<6).map { index in
@@ -111,6 +114,68 @@ struct LibraryQuestionTests {
         #expect(second.citations.first?.entryID == "b")
         #expect(await log.all.last?.contains("Milan") == true)
         #expect(await log.all.last?.contains("ten thousand") == false)
+    }
+
+    /// Three days of a made-up library, the newest first.
+    private static let days = [
+        LibraryQuestionDocument(
+            id: "tue", title: "Nota vocale", createdAt: Date(timeIntervalSince1970: 1_800_086_400), language: "it",
+            segments: [TranscriptSegment(id: 0, start: 0, end: 5, text: "Le chiavi del garage le ho lasciate da Franco.")]
+        ),
+        LibraryQuestionDocument(
+            id: "mon", title: "Heron weekly", createdAt: Date(timeIntervalSince1970: 1_800_000_000), language: "en",
+            segments: [
+                TranscriptSegment(id: 0, start: 0, end: 5, text: "The launch moves to the ninth of February.", speaker: "Priya"),
+                TranscriptSegment(id: 1, start: 5, end: 9, text: "I'll send the press list.", speaker: "Tom"),
+            ]
+        ),
+        LibraryQuestionDocument(
+            id: "old", title: "Lecture", createdAt: Date(timeIntervalSince1970: 1_790_000_000), language: "en",
+            segments: [TranscriptSegment(id: 0, start: 0, end: 5, text: "Yesterday you asked me about the exam, and last week too.")]
+        ),
+    ]
+
+    private func session(_ log: InstructionLog, answer: String = "Yes.", translate: @escaping LibraryQuestionSession.Translate = { _, _, _ in nil }) -> LibraryQuestionSession {
+        LibraryQuestionSession(
+            scope: .all, source: FakeSource(documents: Self.days, scoped: Self.days.map(\.id)), budget: budget,
+            now: { Date(timeIntervalSince1970: 1_800_172_800) }, translate: translate,
+            makeModel: { instructions in
+                await log.add(instructions)
+                return MockLanguageModel(scriptedResponses: [answer])
+            }
+        )
+    }
+
+    @Test("a question about a time is answered from what was recorded then, not from lines that say the word")
+    func periodPicksTheRecordings() async throws {
+        let log = InstructionLog()
+        #expect(try await session(log).ask("What did we talk about yesterday?").passages.map(\.entryID) == ["tue"])
+        #expect(try await session(log).ask("What was my last meeting about?").passages.first?.entryID == "tue")
+        #expect(await log.all.first?.contains("1 recording.") == true)
+        let nothing = try await session(log).ask("What did I record today?")
+        #expect(nothing.missedPeriod && nothing.foundNothing)
+        #expect(await log.all.count == 2)
+    }
+
+    @Test("a speaker, a title, a plural, a slip of the finger and the follow-up's subject find their line", arguments: [
+        ("What did Tom promise?", "mon"), ("Heron", "mon"), ("When are the exams?", "old"), ("When is the Heron lanuch?", "mon"),
+    ])
+    func findsTheLine(question: String, entry: String) async throws {
+        #expect(try await session(InstructionLog()).ask(question).passages.first?.entryID == entry)
+    }
+
+    @Test("a question whose words are in no recording is looked for in the recordings' languages")
+    func translatesTheQuestion() async throws {
+        let answer = try await session(InstructionLog(), translate: { _, _, target in target == "it" ? "Dove sono le chiavi?" : nil })
+            .ask("Where did I leave my keys?")
+        #expect(answer.passages.map(\.entryID) == ["tue"])
+    }
+
+    @Test("what an answer states and no passage holds is named, and its own small counts are not")
+    func unsaidFacts() async throws {
+        let wrong = "Two things: Priya moved it to the twelfth of March, and Castell agreed."
+        #expect(try await session(InstructionLog(), answer: wrong).ask("When is the Heron launch?").unsaid == ["twelfth", "March", "Castell"])
+        #expect(try await session(InstructionLog(), answer: "On 9 February, says Priya.").ask("When is the Heron launch?").unsaid.isEmpty)
     }
 
     @Test("a question no recording in scope answers runs no model")
