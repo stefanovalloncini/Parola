@@ -43,8 +43,8 @@ struct AddToRemindersSheet: View {
             content: { content(ask, reminders) },
             footer: { footer(ask, reminders) }
         )
-        .sheetDescription(Text("Each selected task becomes a reminder. Its note has the transcript's title and a link to it."))
-        .sheetSize(width: 480, minHeight: 260, maxHeight: 560)
+        .sheetDescription(Text("Each selected task becomes a reminder with a link to this transcript."))
+        .sheetSize(width: 480, minHeight: 200, maxHeight: 560)
         .footerHasCancel()
         .axBranch("AddToReminders")
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -61,15 +61,16 @@ struct AddToRemindersSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(DS.Spacing.regular)
             }
-            Divider()
-                .padding(.horizontal, DS.Spacing.regular)
-            VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                destination(ask, reminders)
-                if let failure = ask.failure {
-                    note(Self.message(for: failure), isFailure: true)
-                }
+            if let text = note(of: ask) {
+                Divider()
+                    .padding(.horizontal, DS.Spacing.regular)
+                Text(verbatim: text)
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(ask.failure == nil ? DS.Color.secondaryText : DS.Color.dangerText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(DS.Spacing.regular)
+                    .axLeaf("Text.Note")
             }
-            .padding(DS.Spacing.regular)
         }
         .disabled(ask.work == .adding)
     }
@@ -105,40 +106,39 @@ struct AddToRemindersSheet: View {
         }
     }
 
-    /// Where the tasks go: the lists once Parola may read them, and until then what will happen.
+    /// What went wrong, or what the first Add does. It stays in view above the footer, however many tasks there are.
+    private func note(of ask: TaskReminders.Ask) -> String? {
+        if let failure = ask.failure { return Self.message(for: failure) }
+        return switch ask.access {
+        case .granted: nil
+        case .notDetermined: String(localized: "The first time, macOS asks if Parola may use Reminders, and the tasks go to your default list.")
+        case .refused: TaskReminders.accessOffMessage()
+        }
+    }
+
+    /// Nothing until Parola may read the lists.
     @ViewBuilder
-    private func destination(_ ask: TaskReminders.Ask, _ reminders: TaskReminders) -> some View {
-        switch ask.access {
-        case .granted where ask.lists.isEmpty && ask.work != nil:
-            ProgressView()
-                .controlSize(.small)
-                .frame(minHeight: GlyphButtonStyle.defaultSide)
-        case .granted:
+    private func listPicker(_ ask: TaskReminders.Ask, _ reminders: TaskReminders) -> some View {
+        if ask.work == .reading {
+            ProgressView().controlSize(.small)
+        } else if !ask.lists.isEmpty {
             Picker("List", selection: Binding(get: { ask.listID }, set: { reminders.ask?.listID = $0 })) {
                 ForEach(ask.lists) { list in
                     Text(verbatim: list.name).tag(ReminderList.ID?.some(list.id))
                 }
             }
             .pickerStyle(.menu)
-            .frame(maxWidth: 300, alignment: .leading)
+            .tint(nil)
+            .frame(maxWidth: 220, alignment: .leading)
+            .disabled(ask.work == .adding)
+            .help("The list in Reminders these tasks go to")
             .axLeaf("Picker.List")
-        case .notDetermined:
-            note(String(localized: "The first time, macOS asks if Parola may use Reminders, and the tasks go to your default list."))
-        case .refused:
-            note(TaskReminders.accessOffMessage())
         }
-    }
-
-    private func note(_ text: String, isFailure: Bool = false) -> some View {
-        Text(verbatim: text)
-            .font(DS.Font.secondary)
-            .foregroundStyle(isFailure ? DS.Color.dangerText : DS.Color.secondaryText)
-            .fixedSize(horizontal: false, vertical: true)
-            .axLeaf("Text.Note")
     }
 
     private func footer(_ ask: TaskReminders.Ask, _ reminders: TaskReminders) -> some View {
         HStack(spacing: DS.Spacing.small) {
+            listPicker(ask, reminders)
             Spacer(minLength: DS.Spacing.small)
             Button("Cancel") { reminders.ask = nil }
                 .sheetSecondaryAction()
@@ -153,7 +153,7 @@ struct AddToRemindersSheet: View {
     }
 
     /// The width of a checkbox and its gap, so the line under a task starts where its words do.
-    private static let checkboxColumn: CGFloat = 20
+    private static let checkboxColumn: CGFloat = 21
 
     static func text(of day: Date, locale: Locale = AppFormat.locale) -> String {
         day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year().locale(locale))
