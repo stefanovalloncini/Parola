@@ -54,37 +54,27 @@ struct AddToRemindersSheet: View {
 
     private func content(_ ask: TaskReminders.Ask, _ reminders: TaskReminders) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+            SettingsForm {
+                SettingsSection {
                     ForEach(ask.tasks) { row($0, reminders) }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(DS.Spacing.regular)
             }
-            if let text = note(of: ask) {
-                Divider()
-                    .padding(.horizontal, DS.Spacing.regular)
-                Text(verbatim: text)
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(ask.failure == nil ? DS.Color.secondaryText : DS.Color.dangerText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(DS.Spacing.regular)
-                    .axLeaf("Text.Note")
-            }
+            .sheetForm()
+            destination(ask, reminders)
         }
         .disabled(ask.work == .adding)
     }
 
     private func row(_ task: ReminderTask, _ reminders: TaskReminders) -> some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.regular) {
             Toggle(isOn: Binding(get: { task.isTicked }, set: { reminders.tick(task.id, $0) })) {
                 Text(OverviewActionItems.line(assignee: task.owner, task: task.title))
-                    .font(DS.Font.body)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .toggleStyle(.checkbox)
             .disabled(task.isAdded)
             .axLeaf("Toggle.Task.\(task.id)")
+            Spacer(minLength: 0)
             Group {
                 if task.isAdded {
                     Text("Added")
@@ -102,11 +92,34 @@ struct AddToRemindersSheet: View {
             }
             .font(DS.Font.secondary)
             .foregroundStyle(DS.Color.secondaryText)
-            .padding(.leading, Self.checkboxColumn)
+            .fixedSize()
         }
     }
 
-    /// What went wrong, or what the first Add does. It stays in view above the footer, however many tasks there are.
+    /// Where the tasks go and what the first Add does, or what went wrong. In view under the tasks, however many there are.
+    @ViewBuilder
+    private func destination(_ ask: TaskReminders.Ask, _ reminders: TaskReminders) -> some View {
+        let note = note(of: ask)
+        let showsList = ask.work == .reading || !ask.lists.isEmpty
+        if showsList || note != nil {
+            SettingsForm {
+                Section {
+                    if showsList {
+                        SettingRow("List") { listPicker(ask, reminders) }
+                    }
+                } footer: {
+                    if let note {
+                        Text(verbatim: note)
+                            .foregroundStyle(ask.failure == nil ? DS.Color.secondaryText : DS.Color.dangerText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .axLeaf("Text.Note")
+                    }
+                }
+            }
+            .sheetFormUnderList()
+        }
+    }
+
     private func note(of ask: TaskReminders.Ask) -> String? {
         if let failure = ask.failure { return Self.message(for: failure) }
         let access: String? = switch ask.access {
@@ -119,21 +132,19 @@ struct AddToRemindersSheet: View {
         return notes.isEmpty ? nil : notes.joined(separator: " ")
     }
 
-    /// Nothing until Parola may read the lists.
     @ViewBuilder
     private func listPicker(_ ask: TaskReminders.Ask, _ reminders: TaskReminders) -> some View {
         if ask.work == .reading {
             ProgressView().controlSize(.small)
-        } else if !ask.lists.isEmpty {
+        } else {
             Picker("List", selection: Binding(get: { ask.listID }, set: { reminders.ask?.listID = $0 })) {
                 ForEach(ask.lists) { list in
                     Text(verbatim: list.name).tag(ReminderList.ID?.some(list.id))
                 }
             }
+            .labelsHidden()
             .pickerStyle(.menu)
             .tint(nil)
-            .frame(maxWidth: 220, alignment: .leading)
-            .disabled(ask.work == .adding)
             .help("The list in Reminders these tasks go to")
             .axLeaf("Picker.List")
         }
@@ -141,7 +152,6 @@ struct AddToRemindersSheet: View {
 
     private func footer(_ ask: TaskReminders.Ask, _ reminders: TaskReminders) -> some View {
         HStack(spacing: DS.Spacing.small) {
-            listPicker(ask, reminders)
             Spacer(minLength: DS.Spacing.small)
             Button("Cancel") { reminders.ask = nil }
                 .sheetSecondaryAction()
@@ -154,9 +164,6 @@ struct AddToRemindersSheet: View {
                 .axLeaf("Button.Add")
         }
     }
-
-    /// The width of a checkbox and its gap, so the line under a task starts where its words do.
-    private static let checkboxColumn: CGFloat = 21
 
     static func text(of day: Date, locale: Locale = AppFormat.locale) -> String {
         day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year().locale(locale))
