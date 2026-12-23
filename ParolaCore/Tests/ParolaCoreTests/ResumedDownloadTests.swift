@@ -305,9 +305,18 @@ struct ResumedDownloadTests {
         let store = ModelStore(modelsDirectory: URL(fileURLWithPath: "/dev/null/parola-models"), managedConfiguration: ManagedConfiguration(plistOverride: [:]))
         #expect(store.scan().folderIsAway)
         let (present, directory) = try makeStore()
+        let models = directory.appendingPathComponent("Models")
+        let inside = ModelStore(modelsDirectory: models, managedConfiguration: ManagedConfiguration(plistOverride: [:]))
+        #expect(!inside.scan().folderIsAway)
+        try FileManager.default.removeItem(at: models)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
+        #expect(inside.scan().folderIsAway, "a disk that goes after the first look is noticed, with no model on it either")
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+        defer { try? FileManager.default.removeItem(at: directory) }
         #expect(!present.scan().folderIsAway)
         try FileManager.default.removeItem(at: directory)
-        #expect(present.scan().folderIsAway, "a disk that goes after the first look is noticed, with no model on it either")
+        #expect(!present.scan().folderIsAway, "a folder deleted in the Finder is made again")
+        #expect(FileManager.default.fileExists(atPath: directory.path))
         let failure = await #expect(throws: ParolaError.self) { _ = try await store.download(variant: Self.model) }
         guard case .modelDownloadFailed(_, FixedFailureText.modelsFolderAway)? = failure else {
             Issue.record("expected the folder to be away, got \(String(describing: failure))")

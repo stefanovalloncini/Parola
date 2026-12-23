@@ -390,6 +390,7 @@ The changes you are most likely to notice:
 - Parola records when its library is on a disk other than the Mac's own; it said there was no room.
 - In a meeting, your microphone stays in step with the other side after a pause.
 - When the disk is full, Parola no longer says a recording was saved to the library when it wasn't. It says the recording is kept and offers it at the next launch.
+- Parola makes its models folder again when you delete it in the Finder. It used to say that the disk isn't connected until the next launch.
 
 ## 1.0.0 — 2026-12-05
 
