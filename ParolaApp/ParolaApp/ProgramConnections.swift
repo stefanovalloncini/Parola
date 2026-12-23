@@ -29,15 +29,17 @@ final class ProgramConnections {
         self.connector = connector
     }
 
+    /// Nil too for a Parola on a disk image or another volume, whose path is gone once that is ejected.
     static func make(for bootstrap: AppBootstrap, server: String?) -> ProgramConnections? {
-        guard let home = bootstrap.programHome, let server else { return nil }
+        guard let home = bootstrap.programHome, let server, !server.hasPrefix("/Volumes/") else { return nil }
         let places: ProgramPlaces = bootstrap.mode == .normal ? .mac(home: home) : .confined(to: home)
         return ProgramConnections(connector: ProgramConnector(places: places, server: server))
     }
 
     func status(of program: MCPProgram) -> Status { statuses[program] ?? .checking }
 
-    /// Why the last Connect, Remove or Replace didn't happen.
+    /// What went wrong with the last Connect, Remove or Replace. News from the settings clears it, except that an entry may
+    /// be lost: that stays until the next of the three.
     func failure(of program: MCPProgram) -> ProgramConnectionFailure? { failures[program] }
 
     /// Programs read their servers as they start, so one that is open still has the old list.
@@ -51,11 +53,15 @@ final class ProgramConnections {
         let task = Task {
             let status = await Self.status(of: program, connector)
             guard !Task.isCancelled else { return }
-            if let before = statuses[program], before != status { failures[program] = nil }
+            if let before = statuses[program], before != status, !mayHaveLostAnEntry(program) { failures[program] = nil }
             statuses[program] = status
         }
         reads[program] = task
         return task
+    }
+
+    private func mayHaveLostAnEntry(_ program: MCPProgram) -> Bool {
+        if case .oldEntryMayBeGone? = failures[program] { true } else { false }
     }
 
     /// Adds Parola's entry, in place of the foreign one on show if there is one.

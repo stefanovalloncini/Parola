@@ -19,7 +19,9 @@ struct MCPServersJSON {
     private let servers: JSONText.Object?
     private let parola: JSONText.Member?
 
+    /// An empty file counts as `{}`.
     init(_ data: Data) throws {
+        let data = data.allSatisfy(JSONText.isSpace) ? Data("{}\n".utf8) : data
         // A UTF-16 file of plain letters is also valid UTF-8, with a zero in every pair.
         guard String(data: data, encoding: .utf8) != nil, !data.contains(0) else { throw ProgramConnectionFailure.unreadable }
         text = try JSONText([UInt8](data))

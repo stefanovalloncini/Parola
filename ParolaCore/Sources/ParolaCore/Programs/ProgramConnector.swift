@@ -7,8 +7,6 @@ import Foundation
 /// Cursor has no such command, so its file is edited here. Either way a dated copy of the file comes first, and an entry
 /// that isn't Parola's is only ever replaced when the caller names the very entry it means.
 public struct ProgramConnector: Sendable {
-    private static let emptySettings = Data("{}\n".utf8)
-
     private let places: ProgramPlaces
     private let server: String
     private let budget: Duration
@@ -23,7 +21,7 @@ public struct ProgramConnector: Sendable {
     public func connection(to program: MCPProgram) async throws -> ProgramConnection {
         guard let command = await find(program) else { return .notFound }
         guard let entry = try await entry(in: program, command: command) else { return .notConnected }
-        return isOurs(entry) ? .connected : .other(entry)
+        return isOurs(entry) ? .connected(hasTimeLimit: entry.hasTimeLimit) : .other(entry)
     }
 
     /// Adds Parola's entry. `shown` is the foreign entry the person agreed to replace; any other one stays.
@@ -37,15 +35,15 @@ public struct ProgramConnector: Sendable {
             if isOurs(current) { return }
             guard current == shown else { throw ProgramConnectionFailure.changed }
         }
-        try await keepCopy(of: program)
-        if current != nil, program == .claudeCode {
+        let copy = try await keepCopy(of: program, holdsForeignEntry: current != nil)
+        guard current != nil, let copy else { return try await add(to: program, command: command) }
+        do {
             // `claude mcp add` refuses a name that is taken; `codex mcp add` writes over it.
-            let answer = try await run(command, removal(from: program))
-            guard try await entry(in: program, command: command) == nil else { throw answer.failure }
+            if program == .claudeCode { try await remove(from: program, command: command) }
+            try await add(to: program, command: command)
+        } catch {
+            throw ProgramConnectionFailure.oldEntryMayBeGone(copy: copy)
         }
-        let scope = program == .claudeCode ? ["--transport", "stdio", "--scope", "user"] : []
-        let answer = try await run(command, ["mcp", "add"] + scope + [MCPServersJSON.name, "--", server])
-        guard let added = try await entry(in: program, command: command), isOurs(added) else { throw answer.failure }
     }
 
     /// Takes Parola's entry out and leaves the rest. An entry that starts something else stays.
@@ -56,9 +54,8 @@ public struct ProgramConnector: Sendable {
         }
         guard let current = try await entry(in: program, command: command) else { return }
         guard isOurs(current) else { throw ProgramConnectionFailure.changed }
-        try await keepCopy(of: program)
-        let answer = try await run(command, removal(from: program))
-        guard try await entry(in: program, command: command) == nil else { throw answer.failure }
+        try await keepCopy(of: program, holdsForeignEntry: false)
+        try await remove(from: program, command: command)
     }
 
     // MARK: - The entry
@@ -84,16 +81,16 @@ public struct ProgramConnector: Sendable {
         let answer = try await run(command, ["mcp", "get", MCPServersJSON.name, "--json"])
         switch answer.ending {
         case .exited(0):
-            guard let decoded = try? JSONSerialization.jsonObject(with: answer.output) as? [String: Any],
-                  let transport = decoded["transport"]
-            else { throw ProgramConnectionFailure.unreadable }
-            return MCPServerEntry(json: transport)
+            guard let server = try? JSONSerialization.jsonObject(with: answer.output) as? [String: Any],
+                  let entry = MCPServerEntry(codex: server)
+            else { throw ProgramConnectionFailure.unanswered }
+            return entry
         case .exited where answer.errors.contains("No MCP server named"):
             return nil
         case .timedOut:
             throw ProgramConnectionFailure.timedOut
         case .exited, .failedToStart:
-            throw ProgramConnectionFailure.unreadable
+            throw ProgramConnectionFailure.unanswered
         }
     }
 
@@ -101,13 +98,13 @@ public struct ProgramConnector: Sendable {
 
     private func connectInFile(_ file: ProgramSettingsFile, replacing shown: MCPServerEntry?) throws {
         let old = try file.read()
-        let list = try MCPServersJSON(old ?? Self.emptySettings)
+        let list = try MCPServersJSON(old ?? Data())
         if let current = list.entry {
             if isOurs(current) { return }
             guard current == shown else { throw ProgramConnectionFailure.changed }
         }
         let new = try list.connecting(server)
-        if let old { try file.keepCopy(of: old) } else { try file.makeFolder() }
+        if let old { try file.keepCopy(of: old, holdsForeignEntry: list.entry != nil) } else { try file.makeFolder() }
         try file.replace(old, with: new)
     }
 
@@ -120,7 +117,7 @@ public struct ProgramConnector: Sendable {
         var new: Data? = try list.disconnecting()
         if let before = file.copies().lazy.compactMap({ try? Data(contentsOf: $0) }).first(where: { connected($0) == old }) {
             new = before
-        } else if connected(Self.emptySettings) == old {
+        } else if connected(Data()) == old {
             new = nil
         }
         try file.keepCopy(of: old)
@@ -143,14 +140,28 @@ public struct ProgramConnector: Sendable {
         var failure: ProgramConnectionFailure { ending == .timedOut ? .timedOut : .refused }
     }
 
-    private func removal(from program: MCPProgram) -> [String] {
-        ["mcp", "remove", MCPServersJSON.name] + (program == .claudeCode ? ["--scope", "user"] : [])
+    private func add(to program: MCPProgram, command: String) async throws {
+        let scope = program == .claudeCode ? ["--transport", "stdio", "--scope", "user"] : []
+        let answer = try await run(command, ["mcp", "add"] + scope + [MCPServersJSON.name, "--", server])
+        guard let added = try? await entry(in: program, command: command), isOurs(added) else { throw answer.failure }
     }
 
-    private func keepCopy(of program: MCPProgram) async throws {
+    private func remove(from program: MCPProgram, command: String) async throws {
+        let scope = program == .claudeCode ? ["--scope", "user"] : []
+        let answer = try await run(command, ["mcp", "remove", MCPServersJSON.name] + scope)
+        // Settings that can't be read now don't show the change either, and it is too late to say they were left alone.
+        do {
+            if try await entry(in: program, command: command) == nil { return }
+        } catch {}
+        throw answer.failure
+    }
+
+    /// Nil when there is no file to copy yet.
+    @discardableResult
+    private func keepCopy(of program: MCPProgram, holdsForeignEntry: Bool) async throws -> URL? {
         try await offActorThrowingIO {
             let file = places.settingsFile(of: program)
-            if let data = try file.read(followingLinks: true) { try file.keepCopy(of: data) }
+            return try file.read(followingLinks: true).map { try file.keepCopy(of: $0, holdsForeignEntry: holdsForeignEntry) }
         }
     }
 
