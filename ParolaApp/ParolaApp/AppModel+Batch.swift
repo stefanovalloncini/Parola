@@ -54,7 +54,10 @@ extension AppModel {
 
     func handleBatchEvent(_ event: BatchEvent) async {
         switch event {
-        case .completed(let id, _), .failed(let id, _, _), .cancelled(let id): discardBatchScratch(for: id)
+        case .completed(let id, _): discardBatchScratch(for: id)
+        case .failed(let id, _, _), .cancelled(let id):
+            discardBatchScratch(for: id)
+            linkQueue.discard(id)
         case .finished: discardBatchScratch()
         default: break
         }
@@ -83,7 +86,8 @@ extension AppModel {
                 discardConversationFolder(id)
                 return
             }
-            let processed = await postProcessDetached(transcript)
+            var processed = await postProcessDetached(transcript)
+            if let page = linkQueue.page(behind: id) { processed.sourceURL = page }
             // Re-check: a cancel that lands during the post-process await must not be
             // overwritten to .done, and its exports must not run.
             guard !isCancelled(id) else {
@@ -91,10 +95,11 @@ extension AppModel {
                 return
             }
             batchProgress.advance(id, to: 1)
+            let finished = processed
             mutateBatchJob(id) {
                 $0.status = .done
-                $0.transcript = processed
-                $0.segmentCount = processed.segments.count
+                $0.transcript = finished
+                $0.segmentCount = finished.segments.count
             }
             batchProgress.end(id)
             batchRunOutcomes[id] = true
@@ -107,6 +112,8 @@ extension AppModel {
                         job, transcript: processed, title: batchConversations[id]?.title, transcribed: transcribed
                     )
                     discardConversationScratch(after: land(landing), of: job)
+                } else if let landing = linkQueue.landing(of: job, transcript: processed, transcribed: transcribed) {
+                    linkQueue.discard(id, after: land(landing))
                 } else {
                     land(.batchJob(job, transcript: processed, transcribed: transcribed))
                 }
@@ -182,6 +189,7 @@ extension AppModel {
         batchTask = nil
         batchModelDownload = nil
         discardBatchScratch()
+        linkQueue.discardDownloads()
         if batchOwnsPhase { phase = transcript == nil ? .idle : .ready }
         batchPhaseFile = nil
         if !batchLibraryAdds.isEmpty { refreshLibraryOnceBatchAddsLand() }
@@ -321,9 +329,9 @@ extension AppModel {
         }
     }
 
-    /// A file waits as its URL, as any arrival does; a conversation's URL is a mix not yet written, and a file's own choices go with its job, so those wait as their jobs.
+    /// A file waits as its URL, as any arrival does; a conversation's URL is a mix not yet written, a link belongs in the Queue, and a file's own choices go with its job, so those wait as their jobs.
     private func deferBatchJobs(_ jobs: [BatchJob]) {
-        let asJobs = { (job: BatchJob) in job.tracks != nil || self.batchJobChoices[job.id] != nil }
+        let asJobs = { (job: BatchJob) in job.tracks != nil || job.url.isWebLink || self.batchJobChoices[job.id] != nil }
         deferredArrivals.append(contentsOf: jobs.filter { !asJobs($0) }.map(\.url))
         deferredJobs.append(contentsOf: jobs.filter(asJobs))
         if takeIsRunning { noteRunWaitsForTake() } else { noteArrivalWaitsForRun() }
@@ -424,8 +432,9 @@ extension AppModel {
             return SavedQueueJob(
                 url: job.url, tracks: job.tracks, model: batchConversations[job.id]?.model ?? job.model,
                 language: job.tracks == nil ? choices?.language : batchConversations[job.id]?.language,
-                title: batchConversations[job.id]?.title, service: batchJobServices[job.id],
-                exportFormats: choices?.exportFormats?.map(\.rawValue), exportFolder: choices?.exportFolder
+                title: batchConversations[job.id]?.title ?? job.title, service: batchJobServices[job.id],
+                exportFormats: choices?.exportFormats?.map(\.rawValue), exportFolder: choices?.exportFolder,
+                queued: job.url.isWebLink ? true : nil
             )
         }
         saved += deferredArrivals.map { SavedQueueJob(url: $0) } + deferredLinks.compactMap(SavedQueueJob.init(link:))
@@ -445,7 +454,7 @@ extension AppModel {
     }
 
     /// Rebuilds a queue that a quit interrupted: jobs, and files that waited behind a run or a take, come back pending under Activity and wait for Resume.
-    /// The queue can't hold a link, subtitles or a project, so those go back in line.
+    /// A link that waited outside the queue, subtitles and a project go back in line.
     func restoreBatchQueue() {
         guard features.isEnabled(.batch) else { return }
         guard batchJobs.isEmpty,
@@ -456,7 +465,7 @@ extension AppModel {
         lastSavedBatchQueue = saved
         let jobs = saved.filter { !$0.waitsInLine }.map { saved -> BatchJob in
             guard let tracks = saved.tracks else {
-                let job = BatchJob(url: saved.url, model: saved.model)
+                let job = BatchJob(url: saved.url, model: saved.model, title: saved.title)
                 if let service = saved.service { batchJobServices[job.id] = service }
                 if let choices = saved.choices { batchJobChoices[job.id] = choices }
                 return job
@@ -603,7 +612,8 @@ extension AppModel {
     private func showUnsavedBatchJobReplacingSelection(_ job: BatchJob, _ transcript: Transcript) {
         let pending = cancelAndDrainPendingTranscriptSave()
         showUnsavedBatchJob(job.id, transcript)
-        installPlayer(for: job.url)
+        let audio = job.url.isWebLink ? linkQueue.audio(of: job.id) : job.url
+        if let audio { installPlayer(for: audio) } else { tearDownPlayer() }
         adoptLoadedMediaDuration()
         if let pending {
             Task { [library] in
@@ -622,8 +632,8 @@ extension AppModel {
         batchJobs = []
         batchExports = [:]
         batchReruns = [:]
-        batchJobServices = [:]
         let waiting = Set(deferredJobs.map(\.id))
+        batchJobServices = batchJobServices.filter { waiting.contains($0.key) }
         batchConversations = batchConversations.filter { waiting.contains($0.key) }
         batchJobChoices = batchJobChoices.filter { waiting.contains($0.key) }
         conversationOffer = nil
@@ -697,8 +707,8 @@ extension AppModel {
         batchJobs.removeAll { $0.status == .done || $0.status == .cancelled || $0.status == .failed }
         let kept = Set(batchJobs.map(\.id))
         batchExports = batchExports.filter { kept.contains($0.key) }
-        batchJobServices = batchJobServices.filter { kept.contains($0.key) }
         let waiting = Set(deferredJobs.map(\.id))
+        batchJobServices = batchJobServices.filter { kept.contains($0.key) || waiting.contains($0.key) }
         batchJobChoices = batchJobChoices.filter { kept.contains($0.key) || waiting.contains($0.key) }
         if let selected = selectedBatchJobID, !batchJobs.contains(where: { $0.id == selected }) {
             selectedBatchJobID = batchJobs.first?.id
@@ -784,6 +794,8 @@ struct SavedQueueJob: Codable, Equatable {
     var exportFolder: URL?
     /// A link whose captions were asked for, not its audio.
     var captions: Bool?
+    /// A link that is a job in the Queue, not one waiting outside it.
+    var queued: Bool?
 
     /// The choices a file was queued with; the model goes back on the job itself.
     var choices: BatchJobChoices? {
@@ -802,12 +814,12 @@ extension SavedQueueJob {
     }
 
     var link: AppModel.DeferredLink? {
-        guard !url.isFileURL else { return nil }
+        guard !url.isFileURL, queued != true else { return nil }
         return captions == true ? .subtitles(url.absoluteString) : .transcribe(url.absoluteString)
     }
 
     var waitsInLine: Bool {
-        link != nil || DroppedFiles.isProject(url) || AppModel.isSubtitleImport(url)
+        queued != true && (link != nil || DroppedFiles.isProject(url) || AppModel.isSubtitleImport(url))
     }
 }
 

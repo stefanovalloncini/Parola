@@ -81,7 +81,9 @@ extension AppModel {
 
     func batchJobInput(for job: BatchJob, options queued: TranscriptionOptions) async throws -> BatchJobInput {
         batchJobsTranscribing.remove(job.id)
-        let input = try await chooseBatchJobInput(for: job, options: queued)
+        let download = try await linkQueue.file(for: job)
+        var input = try await chooseBatchJobInput(for: job, options: queued)
+        if let download { input.source = download }
         if input.options.task == .transcribe { batchJobsTranscribing.insert(job.id) }
         return input
     }

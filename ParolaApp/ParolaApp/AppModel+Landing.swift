@@ -18,6 +18,8 @@ struct RunLanding {
         case subtitles
         case captions
         case batchJob
+        /// A link that ran in the Queue: it lands as a link does, without taking the screen.
+        case queuedLink
         /// An entry's own audio run again: the result replaces what the entry held.
         case rerun
         /// A take's Retry after its transcription failed: it replaces the entry its failure saved, and is delivered as the take would have been.
@@ -201,6 +203,11 @@ extension RunLanding.Kind {
             LandingPolicy(
                 selection: .batchCopy, sound: false, card: true, summary: .always,
                 export: .batchPresets, autoSend: true, recents: false
+            )
+        case .queuedLink:
+            LandingPolicy(
+                selection: .batchCopy, sound: false, card: true, summary: .always,
+                export: .rules, autoSend: true, recents: false
             )
         case .rerun:
             LandingPolicy(
@@ -507,7 +514,7 @@ extension AppModel {
             return String(
                 localized: "The recording is still open, but Parola couldn't save it to your library. \(reason)", bundle: bundle
             )
-        case .batchJob, .backgroundArrival, .backgroundTake, .backgroundRun:
+        case .batchJob, .queuedLink, .backgroundArrival, .backgroundTake, .backgroundRun:
             // A take goes by its title, its file being a working copy with a made-up name; a link goes by its video's.
             let name = (landing.kind == .backgroundTake ? landing.title : landing.title ?? landing.audioSource?.lastPathComponent) ?? ""
             return String(

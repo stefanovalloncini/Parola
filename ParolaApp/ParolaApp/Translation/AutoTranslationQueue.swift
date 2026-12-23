@@ -29,7 +29,7 @@ enum AutoTranslateTake: String, CaseIterable, Sendable {
             self = category == .meeting ? .meetings : .recordings
         case .arrival, .backgroundArrival:
             self = .watchedFolders
-        case .batchJob:
+        case .batchJob, .queuedLink:
             self = .batch
         case .salvagedTake, .audioOnlyTake, .rerun, .liveTake, .backgroundLiveTake:
             return nil

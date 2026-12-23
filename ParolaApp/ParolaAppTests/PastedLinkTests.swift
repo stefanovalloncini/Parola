@@ -46,7 +46,7 @@ struct PastedLinkTests {
     private func withPasteboard(_ fill: (NSPasteboard) -> Void) -> URL? {
         withPrivatePasteboard { pasteboard in
             fill(pasteboard)
-            return PastedLink.url(on: pasteboard)
+            return PastedLink.links(on: pasteboard).first
         }
     }
 
@@ -68,6 +68,14 @@ struct PastedLinkTests {
         #expect(withPasteboard { $0.writeObjects([URL(fileURLWithPath: "/tmp/a.m4a") as NSURL]) } == nil)
         #expect(withPasteboard { $0.setString("https://example.com/talk", forType: .string) } == nil)
         #expect(withPasteboard { _ in } == nil)
+    }
+
+    @Test("a pasted text with several links hands over all of them, and one link among other words opens nothing")
+    func severalLinks() {
+        let several = PastedLink.links(from: "Two talks:\nhttps://youtu.be/a1\nhttps://vimeo.com/42, thanks")
+        #expect(several.map(\.absoluteString) == ["https://youtu.be/a1", "https://vimeo.com/42"])
+        #expect(PastedLink.links(from: "see https://youtu.be/a1").isEmpty)
+        #expect(PastedLink.links(from: "https://example.com/a https://example.com/b").isEmpty)
     }
 
     @Test("Paste is offered for text or a URL on the pasteboard, judged by type alone")
@@ -124,8 +132,8 @@ struct LinkSheetTests {
             model.openLinkSheet(prefill: link)
 
             #expect(model.youtubeSheetOpen)
-            #expect(model.takeLinkSheetPrefill() == link)
-            #expect(model.takeLinkSheetPrefill() == nil, "a later open must start empty")
+            #expect(model.linkQueue.takePrefill().first == link)
+            #expect(model.linkQueue.takePrefill().first == nil, "a later open must start empty")
         }
     }
 
@@ -139,7 +147,7 @@ struct LinkSheetTests {
             model.openLinkSheet(prefill: nil)
 
             #expect(model.youtubeSheetOpen)
-            #expect(model.takeLinkSheetPrefill() == nil)
+            #expect(model.linkQueue.takePrefill().first == nil)
         }
     }
 
@@ -151,7 +159,7 @@ struct LinkSheetTests {
             model.openLinkSheet(prefill: nil)
 
             #expect(model.youtubeSheetOpen)
-            #expect(model.takeLinkSheetPrefill()?.absoluteString == "https://youtu.be/abc")
+            #expect(model.linkQueue.takePrefill().first?.absoluteString == "https://youtu.be/abc")
         }
     }
 
@@ -165,7 +173,7 @@ struct LinkSheetTests {
             model.openLinkSheet(prefill: nil)
 
             #expect(model.youtubeSheetOpen)
-            #expect(model.takeLinkSheetPrefill() == nil)
+            #expect(model.linkQueue.takePrefill().first == nil)
         }
     }
 
@@ -176,7 +184,7 @@ struct LinkSheetTests {
 
             model.openLinkSheet(prefill: link)
 
-            #expect(model.takeLinkSheetPrefill() == link)
+            #expect(model.linkQueue.takePrefill().first == link)
         }
     }
 
@@ -188,7 +196,7 @@ struct LinkSheetTests {
             model.openLinkSheet(prefill: nil)
 
             #expect(!model.youtubeSheetOpen)
-            #expect(model.takeLinkSheetPrefill() == nil)
+            #expect(model.linkQueue.takePrefill().first == nil)
         }
     }
 }

@@ -289,7 +289,7 @@ struct SearchLinkTests {
                 #expect(fetcher.fetches == 0 && !model.youtubeSheetOpen)
             case .alwaysAsk:
                 #expect(model.youtubeSheetOpen && fetcher.fetches == 0)
-                #expect(model.takeLinkSheetPrefill()?.absoluteString == "https://www.youtube.com/watch?v=abc123")
+                #expect(model.linkQueue.takePrefill().first?.absoluteString == "https://www.youtube.com/watch?v=abc123")
             case .transcribeAgain:
                 await waitUntil { fetcher.fetches == 1 }
                 #expect(!model.youtubeSheetOpen)

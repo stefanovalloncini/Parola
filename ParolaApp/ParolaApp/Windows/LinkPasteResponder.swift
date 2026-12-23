@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// ⌘V in the main window when nothing focused takes the paste itself: a link on the clipboard opens the link sheet.
+/// ⌘V in the main window when nothing focused takes the paste itself: links on the clipboard open the link sheet.
 final class LinkPasteResponder: NSResponder, NSUserInterfaceValidations {
     private weak var model: AppModel?
     private weak var window: NSWindow?
@@ -42,8 +42,10 @@ final class LinkPasteResponder: NSResponder, NSUserInterfaceValidations {
     }
 
     @objc func paste(_ sender: Any?) {
-        guard let model, let link = PastedLink.url(on: model.linkPasteboard) else { return }
-        model.openLinkSheet(prefill: link)
+        guard let model else { return }
+        let links = PastedLink.links(on: model.linkPasteboard)
+        guard !links.isEmpty else { return }
+        model.openLinkSheet(links: links)
     }
 
     /// Right after the window, so a text field or anything else focused that pastes on its own is asked first.

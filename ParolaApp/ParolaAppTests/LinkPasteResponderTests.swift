@@ -130,7 +130,7 @@ struct LinkPasteResponderTests {
             responder.paste(nil)
             #expect(provider.reads > 0)
             #expect(model.youtubeSheetOpen)
-            #expect(model.takeLinkSheetPrefill()?.absoluteString == "https://youtu.be/abc123")
+            #expect(model.linkQueue.takePrefill().first?.absoluteString == "https://youtu.be/abc123")
         }
     }
 
@@ -198,7 +198,7 @@ struct LinkPasteResponderTests {
             let pasted = sidebar.tryToPerform(paste, with: nil)
             #expect(pasted)
             #expect(model.youtubeSheetOpen)
-            #expect(model.takeLinkSheetPrefill()?.absoluteString == "https://vimeo.com/42")
+            #expect(model.linkQueue.takePrefill().first?.absoluteString == "https://vimeo.com/42")
         }
     }
 

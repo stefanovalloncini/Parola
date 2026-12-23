@@ -144,6 +144,8 @@ The changes you are most likely to notice:
 - Copy Notice for Participants, in the Recording menu and the menu bar item during a call, copies a line for the call's chat that says you are recording.
 
 ### Transcription
+- Transcribe Link takes several links at once, one per line or separated by spaces, and so does a paste in the main window. They go into the Queue in order, each under its page's title, and one that fails doesn't stop the others. The sheet says how many links it found, what isn't one, and how many you already have.
+- A YouTube playlist's address offers all its videos or only the first, and says how many there are before anything downloads. The address of a whole channel is turned down.
 - Add a WhisperKit model folder of your own with Add Model… in Settings ▸ Local Models, by dropping the folder on that pane, or with `parola models add`. Parola copies it into Added Models in the models folder, lists it under Added by you in every model list, and never goes online for it. Remove moves the folder to the Trash. If a model folder you added is gone, dictation and live text use the default model, and Settings ▸ Dictation says so.
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.
 - Transcribe Again can send the audio of a file or a link to an online service picked in its Model menu. A transcript made online offers Transcribe Again with the same service, and says so before it runs.
