@@ -60,5 +60,4 @@ actor MockLanguageModel: LanguageModel {
 
     var lastReceivedHistory: [ChatTurn]? { receivedHistories.last }
     var receivedPrompts: [String] { receivedHistories.compactMap { $0.last?.text } }
-    var lastReceivedTexts: [String] { lastReceivedHistory?.map(\.text) ?? [] }
 }

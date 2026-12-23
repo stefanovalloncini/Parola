@@ -362,10 +362,6 @@ struct DictationTargetTests {
     }
 }
 
-private struct PassThrough: TextPostProcessor {
-    func process(_ text: String) async -> String { text }
-}
-
 private struct ScopedSource: DictationContextSource {
     let pid: Int32
     func currentSelection() async -> String? { "selected in \(pid)" }

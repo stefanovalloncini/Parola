@@ -11,7 +11,6 @@ struct MockRegistries: OptionSet {
     static let transcriber = MockRegistries(rawValue: 1 << 0)
     static let audioSource = MockRegistries(rawValue: 1 << 1)
     static let streaming = MockRegistries(rawValue: 1 << 3)
-    static let all: MockRegistries = [.transcriber, .audioSource, .streaming]
 }
 
 /// Awaited teardown on every exit: a fire-and-forget clear can land after the next test installed its mock.

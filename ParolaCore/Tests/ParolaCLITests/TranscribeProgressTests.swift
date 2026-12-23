@@ -11,7 +11,6 @@ struct TranscribeProgressTests {
         private let lines = OSAllocatedUnfairLock<[String]>(initialState: [])
         func append(_ line: String) { lines.withLock { $0.append(line) } }
         var all: [String] { lines.withLock { $0 } }
-        var joined: String { all.joined() }
     }
 
     private static func output(_ written: Written, terminal: Bool) -> ProgressOutput {
