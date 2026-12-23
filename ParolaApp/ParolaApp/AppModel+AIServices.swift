@@ -247,7 +247,7 @@ extension AppModel {
         if remapped != languageModelSelection {
             setLanguageModelSelection(remapped)
         }
-        aiJobs.chatReplies.endOutdated(by: chatSessionKey)
+        endOutdatedReplies()
     }
 
     /// The services the managed configuration sets up, as it sets them.
@@ -351,7 +351,7 @@ extension AppModel {
         guard aiEnabled else { return }
         languageModelSelection = selection
         defaults.writeJSON(selection, for: .languageModelSelection)
-        aiJobs.chatReplies.endOutdated(by: chatSessionKey)
+        endOutdatedReplies()
     }
 
     func setLanguageModel(_ choice: LanguageModelProviderChoice, for task: LanguageModelTask) {
@@ -419,6 +419,23 @@ extension AppModel {
             servicesRevision: aiServicesRevision,
             contentID: selectedEntryID.flatMap { libraryEntry(id: $0)?.manifest.contentID }
         )
+    }
+
+    /// The same for an answer in Ask Library, which reads no single entry.
+    var askLibrarySessionKey: ChatSessionKey {
+        ChatSessionKey(
+            entryID: nil,
+            hasTranscript: false,
+            model: resolvedLanguageModelChoice(for: .libraryQuestions),
+            remoteAllowed: allowsRemoteAIServices,
+            servicesRevision: aiServicesRevision
+        )
+    }
+
+    /// Call after anything that can switch off or replace a service: no reply goes on with one the user no longer wants.
+    func endOutdatedReplies() {
+        aiJobs.chatReplies.endOutdated(by: chatSessionKey)
+        askLibrary.endOutdated(by: askLibrarySessionKey)
     }
 
     /// Chat's one entry point, sized off the main actor: the on-device path keeps its condensed-context

@@ -43,12 +43,14 @@ final class AskLibraryModel {
         @ObservationIgnored fileprivate var readPartsOf: Int?
         @ObservationIgnored fileprivate let question: Question
         @ObservationIgnored fileprivate let session: LibraryQuestionSession
+        @ObservationIgnored fileprivate let key: ChatSessionKey?
         @ObservationIgnored fileprivate var work: Task<Void, Never>?
 
-        fileprivate init(turnID: Turn.ID, question: Question, session: LibraryQuestionSession) {
+        fileprivate init(turnID: Turn.ID, question: Question, session: LibraryQuestionSession, key: ChatSessionKey?) {
             self.turnID = turnID
             self.question = question
             self.session = session
+            self.key = key
         }
 
         fileprivate func end() {
@@ -114,6 +116,13 @@ final class AskLibraryModel {
         keepingStopped = Task { await arriving.session.keepStopped(answer) }
     }
 
+    /// Ends an answer that would go on with a service or key the user has since replaced or switched off, by the rule for a chat reply.
+    func endOutdated(by key: @autoclosure () -> ChatSessionKey) {
+        guard let arriving, let asked = arriving.key, !asked.mayGoOn(under: key(), sameEntry: true) else { return }
+        arriving.end()
+        land(arriving, .failure(CancellationError()))
+    }
+
     func ask() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isRunning else { return }
@@ -131,19 +140,20 @@ final class AskLibraryModel {
     private func send(_ question: Question) {
         guard let app else { return }
         let turn = Turn(question: question.shown, scope: scope, scopeName: app.askScopeName(scope))
-        start(question, as: turn, in: currentSession(app), scope: app.libraryQuestionScope(for: scope))
+        start(question, as: turn, in: currentSession(app), scope: app.libraryQuestionScope(for: scope), under: app.askLibrarySessionKey)
     }
 
     /// Only the answer still in `arriving` lands: one that was stopped or cleared writes nothing more.
     @discardableResult
     func start(
-        _ question: Question, as turn: Turn? = nil, in session: LibraryQuestionSession, scope: LibraryQuestionScope
+        _ question: Question, as turn: Turn? = nil, in session: LibraryQuestionSession, scope: LibraryQuestionScope,
+        under key: ChatSessionKey? = nil
     ) -> Task<Void, Never>? {
         guard arriving == nil else { return nil }
         if let last = turns.last, last.failure != nil, last.question == question.shown { turns.removeLast() }
         let turn = turn ?? Turn(question: question.shown)
         turns.append(turn)
-        let arriving = Arriving(turnID: turn.id, question: question, session: session)
+        let arriving = Arriving(turnID: turn.id, question: question, session: session, key: key)
         self.arriving = arriving
         let work = Task { [weak self, keepingStopped] in
             await keepingStopped?.value

@@ -192,7 +192,7 @@ final class ChatReplies {
     }
 }
 
-private extension ChatSessionKey {
+extension ChatSessionKey {
     /// Whether a reply asked with this key may go on now. One from a model on this Mac needs no service or key, so it always
     /// may; a transcript saved while the reply comes is still the one that was asked about.
     func mayGoOn(under now: ChatSessionKey, sameEntry: Bool) -> Bool {
