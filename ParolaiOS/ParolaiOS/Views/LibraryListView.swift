@@ -83,6 +83,7 @@ struct LibraryListView: View {
     }
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var selection: LibraryEntry.ID?
     @Binding var category: EntryCategory?
     let sort: LibrarySort
@@ -313,7 +314,7 @@ struct LibraryListView: View {
                     Text(meta)
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 }
                 if !display.labels.isEmpty { LabelNames(names: display.labels) }
                 if isSearching, let snippet = display.excerpt {
@@ -358,7 +359,7 @@ struct LibraryListView: View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.snug) {
             Text(display.displayTitle)
                 .font(.body.weight(.semibold))
-                .lineLimit(2)
+                .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
             if display.pinned {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 11))

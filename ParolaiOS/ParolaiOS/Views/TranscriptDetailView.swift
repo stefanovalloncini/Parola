@@ -540,13 +540,14 @@ private struct TranscriptHeader: View {
     @Binding var selectedSpeaker: String?
     /// Nil for an entry without notes, whose page is the transcript alone.
     let showsNotes: Binding<Bool>?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             Text(title)
                 .font(.title2.weight(.bold))
                 .tracking(-0.3)
-                .lineLimit(3)
+                .lineLimit(typeSize.isAccessibilitySize ? 6 : 3)
                 .accessibilityAddTraits(.isHeader)
             if let meta {
                 Text(meta)
