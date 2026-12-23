@@ -61,8 +61,8 @@ struct CloudLanguageModelLoopbackTests {
         }
         #expect(deltas == ["Hello"])
         #expect(asked.duration(to: .now) < .seconds(25), "the shorter limit counts from the last words")
-        guard case .unreachable? = error else {
-            Issue.record("expected unreachable, got \(String(describing: error))")
+        guard case .streamError? = error else {
+            Issue.record("the server was there, so it is the reply that stopped; got \(String(describing: error))")
             return
         }
     }

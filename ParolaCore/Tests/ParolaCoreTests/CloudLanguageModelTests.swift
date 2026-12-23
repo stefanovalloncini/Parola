@@ -311,6 +311,7 @@ struct CloudLanguageModelTests {
         let session = MockTransport.makeSession(handler: MockTransport.Handler { _ in .ok(body: body) })
         let model = CloudLanguageModel(provider: provider, apiKey: "k", session: session)
         await #expect(throws: CloudLLMError.self) { try await model.respond(to: "hi") }
+        await #expect(throws: CloudLLMError.self) { for try await _ in model.stream(history: [ChatTurn(role: .user, text: "hi")]) {} }
     }
 
     @Test("an error said as a plain string and a line that can't be read end the reply; usage, comments and reasoning don't")

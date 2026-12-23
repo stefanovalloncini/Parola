@@ -27,9 +27,7 @@ struct OllamaLanguageModel: LanguageModel {
     }
 
     func respond(history: [ChatTurn]) async throws -> String {
-        let text = try await ReplyReader.whole { try await read(history, emit: $0) }
-        guard text.contains(where: { !$0.isWhitespace }) else { throw OllamaError.malformedResponse }
-        return text
+        try await ReplyReader.whole { try await read(history, emit: $0) }
     }
 
     func stream(history: [ChatTurn]) -> AsyncThrowingStream<String, Error> {

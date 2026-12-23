@@ -84,7 +84,7 @@ struct ReplyReader: Sendable {
         }
     }
 
-    /// Hands each piece of text to `emit` as it arrives, and returns only when the server said the reply is whole.
+    /// Hands each piece of text to `emit` as it arrives, and returns only when the server said the reply is whole and it holds a word.
     func read(_ request: URLRequest, emit: @escaping @Sendable (String) -> Void) async throws {
         let progress = OSAllocatedUnfairLock(initialState: Progress())
         do {
@@ -99,7 +99,10 @@ struct ReplyReader: Sendable {
                 group.addTask {
                     while true {
                         let deadline = progress.withLock { $0.deadline(silence) }
-                        guard SuspendingClock.now < deadline else { throw URLError(.timedOut) }
+                        guard SuspendingClock.now < deadline else {
+                            // The server answered, so it is the reply that stopped.
+                            throw progress.withLock { $0.hasText } ? Failure.streamError(FixedFailureText.streamError) : URLError(.timedOut)
+                        }
                         // The first words bring the deadline forward, so no sleep outlasts the shorter limit.
                         try await Task.sleep(until: min(deadline, .now + silence.afterText), clock: .suspending)
                     }
@@ -128,6 +131,11 @@ struct ReplyReader: Sendable {
         var streamed = false
         var end: ReplyPiece.End?
         var body = Data()
+        var hasWords = false
+        func hear(_ piece: ReplyPiece) {
+            if piece.text.contains(where: { !$0.isWhitespace }) { hasWords = true }
+            heard(piece)
+        }
         /// Whether the line was the reply's last.
         func take(_ line: Data) throws -> Bool {
             guard let piece = parseLine(String(decoding: line, as: UTF8.self)) else {
@@ -136,7 +144,7 @@ struct ReplyReader: Sendable {
                 return false
             }
             streamed = true
-            heard(piece)
+            hear(piece)
             switch piece.end {
             case .unreadable where end == nil: throw Failure.malformed
             case .failed(let message): throw Failure.streamError(message)
@@ -163,15 +171,15 @@ struct ReplyReader: Sendable {
             _ = try take(line)
         }
         if !streamed, let piece = parseBody(body) {
-            heard(piece)
+            hear(piece)
             end = piece.end
         }
         switch end {
-        case .whole: return
+        case .whole where hasWords: return
         case .cutOff: throw ReplyCutOff()
         case .declined: throw Failure.declined
         case .failed(let message): throw Failure.streamError(message)
-        case .unreadable, nil: throw Failure.malformed
+        case .whole, .unreadable, nil: throw Failure.malformed
         }
     }
 
