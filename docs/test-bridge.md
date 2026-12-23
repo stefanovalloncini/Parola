@@ -380,6 +380,8 @@ Rows named without the `parola_app_` prefix are raw bridge commands, called thro
 2. Point your MCP client at `parola-mcp` ([mcp.md](mcp.md) has the setup; for Claude Code that is a `.mcp.json` at the repo root). For ad-hoc testing, run `parola-mcp` directly over stdio.
 3. Call `parola_app_dispatch` with `{ "command": "ping" }` first. If it returns `pong`, the rest works.
 
+A sandbox, a Debug build and Parola Dev never look at the settings of Claude Code, Cursor or Codex, so the Connect row is missing from Settings ▸ MCP & Automation. To see it in a test-mode launch, pass `--cache-dir=<folder>`: the row then works on a made-up home folder, `<folder>/Home`, and finds only the programs you put there, such as an executable `.local/bin/claude` or an empty `.cursor` folder.
+
 `scripts/scenarios.sh` drives the same bridge without a build of your own. It builds the app, launches it against a throwaway library, defaults domain and home directory under `/tmp`, runs `ScenarioTests` against that instance, and kills only the process it launched — a Parola you already have open is left alone, and the scenarios never see your real library. Add `--keep` after the mode to leave the sandbox behind; the script prints where it is. `--mock` also gets a throwaway models folder and downloads nothing. `--real` drives the live pipeline, so it reads the models folder you already use: nothing there is deleted, but a missing tiny model is downloaded into it. Its library, defaults suite and home are isolated like every other run's.
 
 End-to-end example. Transcribe a YouTube URL and read the result back:
