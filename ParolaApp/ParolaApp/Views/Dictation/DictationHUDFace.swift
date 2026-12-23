@@ -254,16 +254,19 @@ struct DictationHUDFace: View {
                 Image(systemName: "doc.on.clipboard")
                     .font(.system(size: 13))
                     .foregroundStyle(.primary)
+                    .accessibilityHidden(true)
             case .notice:
                 Image(systemName: "checkmark.circle")
                     .font(.system(size: 13))
                     .foregroundStyle(.primary)
+                    .accessibilityHidden(true)
             case .insertedUncleaned, .edited:
                 checkmark(size: 13)
             case .learned:
                 Image(systemName: "text.book.closed")
                     .font(.system(size: 13))
                     .foregroundStyle(.primary)
+                    .accessibilityHidden(true)
             default:
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 15))
@@ -356,6 +359,7 @@ struct DictationHUDFace: View {
             .foregroundStyle(DS.Color.accentInk)
             .symbolEffect(.drawOn, isActive: !checkDrawn && !reduceMotion)
             .onAppear { checkDrawn = true }
+            .accessibilityHidden(true)
     }
 
     private var meterView: some View {

@@ -292,7 +292,7 @@ struct SegmentCard: View {
                 hoverControls
                     .opacity(showsHoverControls ? 1 : 0)
                     .allowsHitTesting(showsHoverControls)
-                    .accessibilityHidden(!showsHoverControls)
+                    .accessibilityHidden(true, isEnabled: !showsHoverControls)
             }
         }
         .frame(width: Self.slotWidth, height: Self.slotHeight, alignment: .trailing)

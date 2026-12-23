@@ -28,6 +28,6 @@ struct CompactPageTitle: View {
             .frame(maxWidth: 260)
             .opacity(visible ? 1 : 0)
             .animation(reduceMotion ? nil : DS.Motion.route, value: visible)
-            .accessibilityHidden(!visible)
+            .accessibilityHidden(true, isEnabled: !visible)
     }
 }

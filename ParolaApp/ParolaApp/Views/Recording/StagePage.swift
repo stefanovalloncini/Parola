@@ -512,6 +512,7 @@ struct StageFacts: View {
     private var separator: some View {
         Text(verbatim: "·")
             .foregroundStyle(DS.Color.secondaryText.opacity(0.7))
+            .accessibilityHidden(true)
     }
 
     /// A quiet meeting that records your microphone heard neither side, so it names both.
@@ -638,6 +639,7 @@ struct StageDeviceMenu: View {
                     source
                     Text(verbatim: "·")
                         .foregroundStyle(DS.Color.secondaryText.opacity(0.7))
+                        .accessibilityHidden(true)
                     menu(name: model.takeMicDevice ?? String(localized: "Microphone"))
                 }
             } else {
