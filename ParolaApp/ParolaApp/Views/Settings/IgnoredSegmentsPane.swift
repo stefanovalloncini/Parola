@@ -18,28 +18,8 @@ struct IgnoredSegmentsPane: View {
         let displayed = displayedRules
         return SettingsForm {
             Section {
-                HStack {
-                    Button("Add Suggested Phrases") {
-                        let added = model.ruleLists.addSuggestedIgnoredPhrases()
-                        addedNotice = AddedNotice(count: added, total: model.ruleLists.ignoredSegmentRules.count)
-                    }
-                    .disabled(!hasMissingSuggestions)
-                    .help(hasMissingSuggestions ? "" : String(localized: "Every suggested phrase is already in the list."))
-                    .axLeaf("IgnoredSegments.Button.AddSuggested")
-                    Button("Paste a List…") { pastedList = .fromClipboard() }
-                    .help("Add several phrases at once, one per line.")
-                    .axLeaf("IgnoredSegments.Button.PasteList")
-                    if let addedNotice, addedNotice.total == model.ruleLists.ignoredSegmentRules.count {
-                        Text("Phrases added: \(addedNotice.count)")
-                            .foregroundStyle(.secondary)
-                            .axLeaf("IgnoredSegments.Text.AddedCount")
-                    }
-                }
-            }
-
-            Section {
                 if model.ruleLists.ignoredSegmentRules.isEmpty {
-                    InlineEmptyText("No phrases yet", example: "For example, “uh”, when that is all a segment says.")
+                    InlineEmptyText("No phrases yet", example: "For example, “uh”, when that is all a line says.")
                 } else if displayed.isEmpty {
                     InlineEmptyText("No matches")
                 } else {
@@ -55,7 +35,7 @@ struct IgnoredSegmentsPane: View {
                 RuleListBar(
                     leafPrefix: "IgnoredSegments", addLabel: "Add Phrase", removeLabel: "Remove Phrase",
                     canRemove: displayed.contains { $0.id == selection },
-                    onAdd: add, onRemove: removeSelected
+                    onAdd: add, onRemove: removeSelected, accessory: AnyView(listButtons)
                 )
             } header: {
                 if query.showsToolbar(ruleCount: model.ruleLists.ignoredSegmentRules.count) {
@@ -63,7 +43,7 @@ struct IgnoredSegmentsPane: View {
                 }
             }
 
-            SettingHelper(text: "A segment is removed when its entire text equals a phrase in this list, ignoring case and punctuation around it. Speech models sometimes invent phrases like “Thanks for watching!” or “[Music]” over silence or music; the suggested phrases catch those. Applies to new transcriptions; saved transcripts don't change.")
+            SettingHelper(text: "New transcripts leave out a line that says only one of these. Speech models sometimes write “Thanks for watching!” or “[Music]” over silence; the suggested phrases catch those.")
             ResetPaneButton(scope: .ignoredSegments)
         }
         .sheet(item: $pastedList) { list in
@@ -78,6 +58,27 @@ struct IgnoredSegmentsPane: View {
                 pastedList = nil
             }
         }
+    }
+
+    private var listButtons: some View {
+        HStack(spacing: DS.Spacing.small) {
+            Button("Add Suggested Phrases") {
+                let added = model.ruleLists.addSuggestedIgnoredPhrases()
+                addedNotice = AddedNotice(count: added, total: model.ruleLists.ignoredSegmentRules.count)
+            }
+            .disabled(!hasMissingSuggestions)
+            .help(hasMissingSuggestions ? "" : String(localized: "Every suggested phrase is already in the list."))
+            .axLeaf("IgnoredSegments.Button.AddSuggested")
+            Button("Paste a List…") { pastedList = .fromClipboard() }
+                .help("Add several phrases at once, one per line.")
+                .axLeaf("IgnoredSegments.Button.PasteList")
+            if let addedNotice, addedNotice.total == model.ruleLists.ignoredSegmentRules.count {
+                Text("Phrases added: \(addedNotice.count)")
+                    .foregroundStyle(.secondary)
+                    .axLeaf("IgnoredSegments.Text.AddedCount")
+            }
+        }
+        .buttonStyle(.bordered)
     }
 
     private var hasMissingSuggestions: Bool {

@@ -48280,31 +48280,31 @@
         }
       }
     },
-    "For example, “uh”, when that is all a segment says.": {
+    "For example, “uh”, when that is all a line says.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zum Beispiel „äh“, wenn ein Segment sonst nichts enthält."
+            "value": "Zum Beispiel „äh“, wenn eine Zeile sonst nichts enthält."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Por ejemplo, “eh”, cuando es lo único que dice un segmento."
+            "value": "Por ejemplo, “eh”, cuando una línea no dice nada más."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Par exemple « euh », quand un segment ne dit rien d'autre."
+            "value": "Par exemple « euh », quand une ligne ne dit rien d'autre."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Per esempio “ehm”, quando un segmento non dice altro."
+            "value": "Per esempio “ehm”, quando una riga non dice altro."
           }
         }
       }
@@ -84221,31 +84221,31 @@
         }
       }
     },
-    "A segment is removed when its entire text equals a phrase in this list, ignoring case and punctuation around it. Speech models sometimes invent phrases like “Thanks for watching!” or “[Music]” over silence or music; the suggested phrases catch those. Applies to new transcriptions; saved transcripts don't change.": {
+    "New transcripts leave out a line that says only one of these. Speech models sometimes write “Thanks for watching!” or “[Music]” over silence; the suggested phrases catch those.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Segment wird entfernt, wenn sein gesamter Text einer Phrase in dieser Liste entspricht, ohne Rücksicht auf Groß-/Kleinschreibung und Satzzeichen am Rand. Sprachmodelle erfinden über Stille oder Musik manchmal Sätze wie „Danke fürs Zuschauen!“ oder „[Music]“; die vorgeschlagenen Phrasen fangen diese ab. Gilt für neue Transkriptionen; gesicherte Transkripte bleiben unverändert."
+            "value": "Neue Transkripte lassen eine Zeile weg, die nur eine dieser Phrasen enthält. Sprachmodelle schreiben bei Stille manchmal „Danke fürs Zuschauen!“ oder „[Music]“; die vorgeschlagenen Phrasen fangen das ab."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un segmento se elimina cuando todo su texto es igual a una frase de esta lista, sin contar mayúsculas ni la puntuación de los bordes. Con silencio o música, los modelos de voz a veces se inventan frases como “¡Gracias por ver el vídeo!” o “[Music]”; las frases sugeridas las detectan. Se aplica a las transcripciones nuevas; las guardadas no cambian."
+            "value": "Las transcripciones nuevas omiten una línea que solo dice una de estas. Los modelos de voz a veces escriben “¡Gracias por ver el vídeo!” o “[Music]” en los silencios; las frases sugeridas las quitan."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un segment est retiré quand tout son texte est identique à une phrase de cette liste, sans tenir compte de la casse ni de la ponctuation autour. Les modèles de transcription inventent parfois des phrases comme « Merci d'avoir regardé ! » ou « [Music] » sur un silence ou de la musique ; les phrases suggérées les éliminent. S'applique aux nouvelles transcriptions ; les transcriptions enregistrées ne changent pas."
+            "value": "Les nouvelles transcriptions écartent une ligne qui ne dit que l'une d'elles. Les modèles vocaux écrivent parfois « Merci d'avoir regardé ! » ou « [Music] » pendant un silence ; les phrases suggérées les écartent."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un segmento viene rimosso quando tutto il suo testo è uguale a una frase di questo elenco, ignorando maiuscole e punteggiatura ai bordi. Durante il silenzio o la musica i modelli di trascrizione a volte inventano frasi come “Grazie per la visione!” o “[Music]”: le frasi suggerite le tolgono. Vale per le nuove trascrizioni; quelle salvate non cambiano."
+            "value": "Le nuove trascrizioni lasciano fuori una riga che dice solo una di queste. I modelli vocali a volte scrivono “Grazie per la visione!” o “[Music]” nel silenzio: le frasi suggerite le tolgono."
           }
         }
       }
