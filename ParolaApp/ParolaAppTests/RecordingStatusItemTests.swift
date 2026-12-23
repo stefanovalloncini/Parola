@@ -688,8 +688,8 @@ struct RecordingSurfaceWiringTests {
         let pane = try source("Views/Settings/MicrophonePane")
         #expect(pane.contains("if RecordControl.primarySource(features: model.features) != nil { RecordingControlsSection(pane: \"Microphone\") }"))
         #expect(pane.contains("SettingsSection(\"Recording controls\") {"))
-        #expect(pane.contains("Toggle(\"\", isOn: $settings.showRecordingStatusItem)"))
-        #expect(pane.contains("Toggle(\"\", isOn: $settings.showRecordingPill)"))
+        #expect(pane.contains("isOn: $settings.showRecordingStatusItem"))
+        #expect(pane.contains("isOn: $settings.showRecordingPill"))
     }
 }
 

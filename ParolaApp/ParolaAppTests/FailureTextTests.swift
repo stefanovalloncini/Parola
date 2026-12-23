@@ -160,7 +160,7 @@ struct FailureTextTests {
         #expect(FailureText.message(for: LanguageModelFactory.Failure.notAvailable("Apple Intelligence isn't available right now."), bundle: it)
             == "Apple Intelligence non è disponibile al momento.")
         #expect(FailureText.message(for: SummaryService.FailureReason.modelError(CloudLLMError.disabledByPolicy), bundle: it)
-            == "Riepilogo non riuscito: La tua organizzazione ha disattivato gli LLM cloud.")
+            == "Riassunto non riuscito: La tua organizzazione ha disattivato gli LLM cloud.")
         #expect(FailureText.message(for: TranscriptChatSession.FailureReason.modelError(Unlisted()), bundle: it)
             == "Chat non riuscita: Something only the system knows.")
         #expect(FailureText.message(for: OllamaError.unreachable(address: "127.0.0.1:11434"), bundle: it)
@@ -410,7 +410,7 @@ struct AIFailureLanguageTests {
             let error = try #require(thrown)
             #expect(FailureText.cardMessage(for: error, bundle: en) == failure.english)
             #expect(FailureText.cardMessage(for: error, bundle: it) == failure.italian)
-            #expect(FailureText.message(for: error, bundle: it) == "Riepilogo non riuscito: \(failure.italian)")
+            #expect(FailureText.message(for: error, bundle: it) == "Riassunto non riuscito: \(failure.italian)")
         }
     }
 

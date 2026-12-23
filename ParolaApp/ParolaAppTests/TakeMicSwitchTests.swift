@@ -290,7 +290,7 @@ struct TakeMicSwitchTests {
         let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
         let it = try #require(Bundle(path: path))
         #expect(AppModel.micSwitchFailedMessage(target: "USB Mic", still: "MacBook Pro Microphone", bundle: it)
-            == "Non sono riuscito a passare a USB Mic. La registrazione continua su MacBook Pro Microphone.")
+            == "Impossibile passare a USB Mic. La registrazione continua su MacBook Pro Microphone.")
         #expect(AppModel.micSwitchFailedMessage(target: "USB Mic", still: nil) == "Couldn't switch to USB Mic.")
         #expect(AppModel.micSwitchOfferTitle("AirPods", bundle: it) == "Passa a AirPods")
         #expect(AppModel.micSwitchingMessage("AirPods", bundle: it) == "Passaggio a AirPods…")

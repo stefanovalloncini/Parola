@@ -554,10 +554,10 @@ struct MeetingNotifierTests {
         let prompt = CallEndPrompt(takeID: 1, callName: "Zoom", takeTitle: "Riunione", finishes: nil)
         let ended = MeetingNotifier.endedRequest(for: prompt, bundle: bundle)
         #expect(ended.content.title == "Chiamata terminata")
-        #expect(ended.content.body == "Chiudere la registrazione “Riunione”?")
+        #expect(ended.content.body == "Terminare la registrazione “Riunione”?")
         #expect(MeetingNotifier.endedCategory(bundle: bundle).actions.map(\.title) == ["Termina", "Continua a registrare"])
         let counting = CallEndPrompt(takeID: 1, callName: "Zoom", takeTitle: "Riunione", finishes: Date())
-        #expect(MeetingNotifier.endedRequest(for: counting, bundle: bundle).content.body == "Parola chiude la registrazione “Riunione” tra 10 secondi.")
+        #expect(MeetingNotifier.endedRequest(for: counting, bundle: bundle).content.body == "Parola termina la registrazione “Riunione” tra 10 secondi.")
     }
 }
 
