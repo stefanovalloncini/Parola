@@ -82923,6 +82923,35 @@
         }
       }
     },
+    "Written by %@. Check names and numbers.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschrieben von %@. Prüfe Namen und Zahlen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escrito por %@. Comprueba los nombres y las cifras."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrit par %@. Vérifiez les noms et les chiffres."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scritto da %@. Controlla nomi e numeri."
+          }
+        }
+      }
+    },
     "Written next to each file as it finishes.": {
       "extractionState": "manual",
       "localizations": {

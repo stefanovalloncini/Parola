@@ -275,6 +275,7 @@ The changes you are most likely to notice:
 - In Recently Deleted, dates and the days left end at the same edge, and Sort names the order you chose.
 - Chat says which model answers, and its suggested prompts stay within the text column.
 - The figures in Statistics are cards like the library's, with lines between the records.
+- A summary says who wrote it and asks you to check names and numbers, on its page and in the inspector.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.

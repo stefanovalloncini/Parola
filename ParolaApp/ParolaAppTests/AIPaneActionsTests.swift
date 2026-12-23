@@ -382,7 +382,7 @@ struct AIPaneActionsTests {
         let hosted = HostedWindow(SummaryPane().environment(model))
         let words = HostedAccessibility.words(in: hosted.host)
         hosted.close()
-        let counted = words.contains { $0.hasSuffix("6 words") }
+        let counted = words.contains { $0.hasPrefix("6 words") }
         let abbreviated = words.contains { $0.contains("chars") || $0.contains("characters") }
         #expect(counted)
         #expect(!abbreviated)

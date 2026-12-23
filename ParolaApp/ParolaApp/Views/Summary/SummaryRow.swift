@@ -1,6 +1,14 @@
 import SwiftUI
 import ParolaCore
 
+extension Summary {
+    /// Who wrote it and what to check, as the iPhone says it.
+    var byline: String {
+        let writer = provider.isEmpty ? String(localized: "AI") : provider
+        return String(localized: "Written by \(writer). Check names and numbers.")
+    }
+}
+
 struct SummaryRow: View {
     let summary: Summary
     @Environment(AppModel.self) private var model
@@ -11,8 +19,7 @@ struct SummaryRow: View {
             Text(verbatim: meta)
                 .font(DS.Font.secondaryDigits)
                 .foregroundStyle(DS.Color.secondaryText)
-                .lineLimit(1)
-                .truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: DS.Spacing.small)
             Button(action: copy) {
                 Image(systemName: "doc.on.doc")
@@ -30,8 +37,7 @@ struct SummaryRow: View {
 
     private var meta: String {
         let words = ReadingScriptBuilder.strippingMarkdown(summary.text).split { $0.isWhitespace || $0.isNewline }.count
-        let count = String(localized: "\(words) words")
-        return summary.provider.isEmpty ? count : "\(summary.provider) · \(count)"
+        return "\(String(localized: "\(words) words")) · \(summary.byline)"
     }
 
     @ViewBuilder
