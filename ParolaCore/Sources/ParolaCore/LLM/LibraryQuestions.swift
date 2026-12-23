@@ -134,6 +134,9 @@ public struct LibraryAnswer: Sendable, Hashable {
 
     /// Nothing in scope held the question's words, so no model ran.
     public var foundNothing: Bool { passages.isEmpty }
+
+    /// An answer's text without its [n], for a place that can't open them.
+    public static func withoutCitations(_ text: String) -> String { LibraryPassages.withoutCitations(text) }
 }
 
 /// An answer on its way.

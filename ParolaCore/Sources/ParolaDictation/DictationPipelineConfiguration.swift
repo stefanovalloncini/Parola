@@ -23,11 +23,17 @@ public struct DictationTakeBinding: Sendable {
     public var postProcessor: any TextPostProcessor
     public var inserter: any TextInserter
     public var target: DictationTarget?
+    /// Gets the take's report in place of the coordinator's own handler, for a take that is no dictation.
+    public var finished: (@Sendable (DictationTakeReport) async -> Void)?
 
-    public init(postProcessor: any TextPostProcessor, inserter: any TextInserter, target: DictationTarget? = nil) {
+    public init(
+        postProcessor: any TextPostProcessor, inserter: any TextInserter, target: DictationTarget? = nil,
+        finished: (@Sendable (DictationTakeReport) async -> Void)? = nil
+    ) {
         self.postProcessor = postProcessor
         self.inserter = inserter
         self.target = target
+        self.finished = finished
     }
 }
 

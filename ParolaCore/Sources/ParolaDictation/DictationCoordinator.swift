@@ -761,15 +761,14 @@ public actor DictationCoordinator {
         }
         if dropped {
             await take.discard()
-        } else if let onTakeFinished, let details {
-            let report = DictationTakeReport(
+        } else if let report = bound.finished ?? onTakeFinished, let details {
+            await report(DictationTakeReport(
                 endedAt: endedAt, duration: captured / .seconds(1),
                 target: bound.target, rawText: rawText, finalText: bound.inserter.textAsInserted(finalText), outcome: outcome,
                 details: details,
                 cleanupFailure: cleanupFailure,
                 edit: edit
-            )
-            await onTakeFinished(report)
+            ))
         }
         await publishState()
         resumeDrainWaitersIfIdle()
