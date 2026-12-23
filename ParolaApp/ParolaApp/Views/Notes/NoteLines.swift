@@ -101,7 +101,7 @@ private struct NoteLine<Field: View, Now: View>: View {
                         .foregroundStyle(DS.Color.secondaryText)
                 }
                 .buttonStyle(.quiet)
-                .opacity(hovering ? 1 : 0)
+                .opacity(hovering || model.voiceOverIsRunning ? 1 : 0)
                 .help("Delete Note")
                 .accessibilityLabel("Delete Note")
                 .axLeaf("Notes.Button.Delete")

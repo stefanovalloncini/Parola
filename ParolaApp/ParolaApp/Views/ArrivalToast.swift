@@ -29,9 +29,9 @@ struct ArrivalToast: View {
             }
         )
         .background(WindowShownReader { isOnScreen = $0 })
-        // Counts down only while its window is on screen, so one raised out of sight waits for the user.
+        // Counts down only while its window is on screen, so one raised out of sight waits for the user, and never while VoiceOver has to reach its button.
         .task(id: Countdown(notice: notice, shown: isOnScreen)) {
-            guard notice.dismissesItself, isOnScreen else { return }
+            guard notice.dismissesItself, isOnScreen, !model.voiceOverIsRunning else { return }
             await model.dismissArrivalNotice(notice, after: dismissAfter)
         }
         .axBranch("ArrivalToast")

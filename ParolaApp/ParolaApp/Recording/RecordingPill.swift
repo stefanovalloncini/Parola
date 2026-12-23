@@ -221,6 +221,9 @@ struct RecordingPillFace: View {
     @State private var hiding: Task<Void, Never>?
     @State private var markerPress = MarkerPress()
 
+    /// VoiceOver has no pointer to bring the controls in with, so for it they stay.
+    private var showsControls: Bool { revealsControls || model.voiceOverIsRunning }
+
     var body: some View {
         faces
             .animation(
@@ -274,6 +277,7 @@ struct RecordingPillFace: View {
             HStack(spacing: DS.Spacing.small) {
                 Image(systemName: "phone.down.fill")
                     .foregroundStyle(DS.Color.warningText)
+                    .accessibilityHidden(true)
                 CallEndedTitle(prompt: prompt)
             }
             .accessibilityElement(children: .combine)
@@ -307,7 +311,7 @@ struct RecordingPillFace: View {
                 }
             }
             .overlay(alignment: .topLeading) {
-                if hidable, revealsControls {
+                if hidable, showsControls {
                     hideCircle
                         .offset(x: -Self.hideOverhang, y: -Self.hideOverhang)
                         .transition(.opacity)
@@ -340,7 +344,7 @@ struct RecordingPillFace: View {
             )
             .padding(.leading, DS.Spacing.regular - 2)
             let shown = Self.controls(
-                revealed: revealsControls, capturing: take.isCapturing, liveTranscript: model.liveTranscriptTakeIsOn,
+                revealed: showsControls, capturing: take.isCapturing, liveTranscript: model.liveTranscriptTakeIsOn,
                 hasMic: model.takeHasMicrophone, muted: model.takeMicMuted
             )
             HStack(spacing: DS.Spacing.tight) {

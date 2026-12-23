@@ -19,7 +19,8 @@ struct DeliveryToast: View {
             dismiss: { model.delivery.dismissDeliveryNotice() }
         )
         .task(id: notice) {
-            guard notice.autoDismisses else { return }
+            // VoiceOver hears the toast before it can reach its button, so it waits.
+            guard notice.autoDismisses, actions.isEmpty || !model.voiceOverIsRunning else { return }
             try? await Task.sleep(for: Self.dismissAfter)
             guard !Task.isCancelled, model.delivery.deliveryNotice == notice else { return }
             model.delivery.dismissDeliveryNotice()

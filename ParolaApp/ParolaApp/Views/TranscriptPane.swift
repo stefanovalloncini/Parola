@@ -89,7 +89,7 @@ struct VideoPanel: View {
                         .axLeaf("Video.Button.Hide")
                 }
                 .padding(DS.Spacing.small)
-                .opacity(hovering ? 1 : 0)
+                .opacity(hovering || model.voiceOverIsRunning ? 1 : 0)
             }
             .frame(maxHeight: columnHeight.value * 0.38)
             .onHover { hovering = $0 }
