@@ -30,7 +30,9 @@ extension AppModel {
             return { await DictationText.process($0, language: language, words: rules, hits: hits, snippets: snippets) }
         }
         dictation.saveText = { [weak self] in await self?.saveDictation($0, heard: $1) }
+        #if PAROLA_KEYBOARD
         DictationPerformer.open = { [weak self] in await self?.dictation.open() }
+        #endif
         dictation.resetStaleState()
     }
 

@@ -234,7 +234,7 @@ struct LibraryListView: View {
 
     private var filterChips: some View {
         FilterChipRow(
-            items: EntryCategory.allCases.map { .init(value: $0, title: String(localized: Self.label(for: $0))) },
+            items: Self.categories.map { .init(value: $0, title: String(localized: Self.label(for: $0))) },
             allTitle: nil,
             menuTitle: "Show",
             clearHint: "Shows all transcripts",
@@ -262,6 +262,11 @@ struct LibraryListView: View {
         .padding(.horizontal, DS.Layout.screenMargin)
         .accessibilityLabel(Text("Labels: \(name)"))
         .accessibilityHint(Text("Shows all transcripts"))
+    }
+
+    /// Without the keyboard no dictation can be made; one from before is in the whole list.
+    private static var categories: [EntryCategory] {
+        EntryCategory.allCases.filter { KeyboardSupport.isIncluded || $0 != .dictation }
     }
 
     private static func label(for category: EntryCategory) -> LocalizedStringResource {

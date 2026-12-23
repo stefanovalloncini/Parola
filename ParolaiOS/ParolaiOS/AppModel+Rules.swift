@@ -52,6 +52,9 @@ extension AppModel {
 
     var transcriptWordRules: [FindReplaceRule] { wordRules.filter(\.appliesTo.includesTranscripts) }
 
+    /// What the Words page lists. Without the keyboard, the entries for dictation alone stay stored but do nothing.
+    var listedWordRules: [FindReplaceRule] { KeyboardSupport.isIncluded ? wordRules : transcriptWordRules }
+
     var dictationWordRules: [FindReplaceRule] { wordRules.filter(\.appliesTo.includesDictation) }
 
     func loadWordRules() {

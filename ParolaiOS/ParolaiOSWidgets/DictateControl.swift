@@ -1,3 +1,4 @@
+#if PAROLA_KEYBOARD
 import AppIntents
 import SwiftUI
 import WidgetKit
@@ -25,3 +26,4 @@ struct DictateControl: ControlWidget {
         .description(LocalizedStringResource("Start dictating with the Parola keyboard.", table: "RecordingActivity"))
     }
 }
+#endif
