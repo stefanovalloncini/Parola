@@ -8,7 +8,7 @@ struct PeoplePane: View {
         @Bindable var settings = model.settings
         return SettingsForm {
             Section {
-                PeopleDirectoryList(inForm: true)
+                PeopleDirectoryList()
             } footer: {
                 Text("A person keeps one name and one color in every transcript. Renaming or merging changes them everywhere.")
                     .foregroundStyle(.secondary)

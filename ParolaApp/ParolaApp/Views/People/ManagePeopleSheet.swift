@@ -9,10 +9,10 @@ struct ManagePeopleSheet: View {
             title: "Manage People",
             onClose: { dismiss() },
             content: {
-                ScrollView {
-                    PeopleDirectoryList(takesRequests: true)
-                        .padding(DS.Spacing.regular)
+                SettingsForm {
+                    SettingsSection { PeopleDirectoryList(inSheet: true) }
                 }
+                .sheetForm()
             },
             footer: {
                 HStack {
@@ -28,15 +28,12 @@ struct ManagePeopleSheet: View {
     }
 }
 
-/// The directory itself: add, rename, merge and delete. Shown in the sheet and in the People pane.
+/// The directory itself: add, rename, merge and delete, as rows of a form. Shown in the sheet and in the People pane.
 struct PeopleDirectoryList: View {
-    /// Only the sheet asks what a sidebar person's menu wanted; the People pane in Settings leaves it.
-    var takesRequests = false
-    /// In a grouped form each person is a row of the form's own box, not a card inside it.
-    var inForm = false
+    /// Only the sheet asks what a sidebar person's menu wanted, and only over the main window does ⌘Z take a change back.
+    var inSheet = false
     @Environment(AppModel.self) private var model
     @State private var newName: String = ""
-    @FocusState private var addFocused: Bool
     @State private var renaming: Person?
     @State private var renameDraft: String = ""
     @State private var deleting: Person?
@@ -53,14 +50,6 @@ struct PeopleDirectoryList: View {
     private var people: [Person] { model.peopleController.peopleByUse }
 
     var body: some View {
-        if inForm {
-            formRows
-        } else {
-            stack
-        }
-    }
-
-    @ViewBuilder private var formRows: some View {
         if people.isEmpty {
             InlineEmptyText("No people yet")
         } else {
@@ -70,28 +59,7 @@ struct PeopleDirectoryList: View {
         }
         // The alerts hang off the one row that is always there.
         withAlerts(addRow)
-    }
-
-    private var stack: some View {
-        withAlerts(
-            VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                if people.isEmpty {
-                    InlineEmptyText("No people yet")
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(people.enumerated()), id: \.element.id) { position, person in
-                            if position > 0 { Divider() }
-                            row(person)
-                                .padding(.horizontal, DS.Spacing.medium)
-                                .padding(.vertical, DS.Spacing.small)
-                        }
-                    }
-                    .cardBackground()
-                }
-                addRow
-            }
-            .onAppear { if takesRequests { takeRequest() } }
-        )
+            .onAppear { if inSheet { takeRequest() } }
     }
 
     private func withAlerts(_ content: some View) -> some View {
@@ -104,10 +72,10 @@ struct PeopleDirectoryList: View {
                 .disabled(renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .axLeaf("People.Button.RenameConfirm")
         } message: { _ in
-            if inForm {
-                Text("The new name replaces the old one in every transcript.")
-            } else {
+            if inSheet {
                 Text("The new name replaces the old one in every transcript. ⌘Z puts the old name back.")
+            } else {
+                Text("The new name replaces the old one in every transcript.")
             }
         }
         .alert("Merge people", isPresented: isMerging, presenting: merging) { pair in
@@ -130,10 +98,10 @@ struct PeopleDirectoryList: View {
             }
             .axLeaf("People.Button.DeleteConfirm")
         } message: { person in
-            if inForm {
-                Text("\(person.name) is forgotten and the transcripts stop pointing at them. The names already written into them stay.")
-            } else {
+            if inSheet {
                 Text("\(person.name) is forgotten and the transcripts stop pointing at them. The names already written into them stay. ⌘Z brings them back.")
+            } else {
+                Text("\(person.name) is forgotten and the transcripts stop pointing at them. The names already written into them stay.")
             }
         }
     }
@@ -225,17 +193,11 @@ struct PeopleDirectoryList: View {
 
     private var draftIsKnown: Bool { !draftIsEmpty && model.peopleController.person(named: newName) != nil }
 
-    @ViewBuilder private var addField: some View {
-        if inForm {
-            TextField("Add a person…", text: $newName, prompt: Text("Add a person…"))
-                .labelsHidden()
-                .textFieldStyle(.roundedBorder)
-        } else {
-            TextField("Add a person…", text: $newName)
-                .textFieldStyle(.plain)
-                .focused($addFocused)
-                .fieldChrome(focused: addFocused)
-        }
+    private var addField: some View {
+        TextField("Add a person…", text: $newName, prompt: Text("Add a person…"))
+            .labelsHidden()
+            .textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.leading)
     }
 
     /// A rename onto a name the directory already holds folds the two people together, so it asks
