@@ -174,6 +174,7 @@ struct TranscriptDetailView: View {
         let header = TranscriptHeader(
             entry: loaded.entry,
             title: title,
+            summary: (listedEntry ?? loaded.entry).shortSummary,
             labels: (listedEntry ?? loaded.entry).labels,
             onLabels: { showingLabels = true },
             transcript: loaded.document.transcript,
@@ -528,6 +529,8 @@ struct TranscriptDetailView: View {
 private struct TranscriptHeader: View {
     let entry: LibraryEntry
     let title: String
+    /// The line Apple Intelligence wrote with the title.
+    let summary: String?
     let labels: [String]
     let onLabels: () -> Void
     let transcript: Transcript
@@ -549,6 +552,11 @@ private struct TranscriptHeader: View {
                 Text(meta)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+            }
+            if let summary, !summary.isEmpty {
+                Text(verbatim: summary)
+                    .font(.subheadline)
+                    .padding(.top, DS.Spacing.tight)
             }
             if !labels.isEmpty {
                 Button(action: onLabels) {
