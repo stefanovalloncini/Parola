@@ -116,6 +116,13 @@ struct LibrarySearchResults: View {
                             .pageHeaderInListRow()
                             .padding(.top, DS.Layout.pageHeaderTopInList)
                     )
+                    .onAppear {
+                        guard let id = model.libraryReveal?.entryID, rows.contains(where: { $0.id == id }) else { return }
+                        model.libraryReveal = nil
+                        selection = [id]
+                        proxy.scrollTo(id, anchor: .center)
+                        DispatchQueue.main.async { focus.wrappedValue = .results }
+                    }
                     // Back to the page's top, title block and first result, before rows near the old scroll can ask for the next page.
                     .onChange(of: shownQuery) { _, _ in
                         proxy.scrollTo(LibraryListItem.pageTopID, anchor: .top)

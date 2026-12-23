@@ -859,8 +859,9 @@ extension AppModel {
         libraryOriginEntryID = nil
     }
 
-    /// The transcript toolbar's Back: leaves the list the entry was opened from exactly as it was.
+    /// The transcript toolbar's Back: leaves the list the entry was opened from exactly as it was, on the entry's row.
     func returnToOrigin() {
+        let left = selectedEntryID
         setRunAside()
         switch transcriptOrigin {
         case .category(let category):
@@ -889,6 +890,7 @@ extension AppModel {
         forgetLibraryOrigin()
         route = .transcript
         closeTranscript()
+        if let left { selectInList(left) }
     }
 
     /// Nil when no list is behind the transcript: a page of its own, a batch, or the Library page with something already loaded.

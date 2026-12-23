@@ -77,6 +77,11 @@ extension AppModel {
         goHome()
         languageFilter = nil
         dateRangeFilter = .all
+        selectInList(id)
+    }
+
+    /// The next list that holds the entry selects it, scrolls to it and takes the keyboard.
+    func selectInList(_ id: LibraryEntry.ID) {
         libraryRevealSerial &+= 1
         libraryReveal = LibraryReveal(entryID: id, serial: libraryRevealSerial)
     }

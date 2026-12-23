@@ -501,7 +501,7 @@ private struct LibraryBrowseList: View, Equatable {
         if shelf != shelfFolders { shelfFolders = shelf }
     }
 
-    /// ⌥↩ in the palette: selects the entry and scrolls to it once a list that holds it is up.
+    /// ⌥↩ in the palette, and Back from a transcript: selects the entry and scrolls to it once a list that holds it is up.
     private func applyPendingReveal(in computed: [LibraryEntry], shelved: Set<LibraryEntry.ID>) {
         guard !isCovered, let request = model.libraryReveal else { return }
         guard Date().timeIntervalSince(request.requestedAt) < 3 else {
@@ -512,6 +512,7 @@ private struct LibraryBrowseList: View, Equatable {
         selection = [request.entryID]
         revealTarget = shelved.contains(request.entryID) ? LibraryListItem.pageTopID : request.entryID
         model.libraryReveal = nil
+        DispatchQueue.main.async { focus.wrappedValue = .browse }
     }
 
     private func rename(_ entry: LibraryEntry) {
