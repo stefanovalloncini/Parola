@@ -2,18 +2,18 @@ import ParolaCore
 import SwiftUI
 
 enum StatusBannerCopy {
-    static func text(for phase: TranscriptionCoordinator.Phase, name: String? = nil) -> String? {
+    static func text(for phase: TranscriptionCoordinator.Phase, name: String? = nil, bundle: Bundle = .main) -> String? {
         switch phase {
         case .idle, .recording:
             return nil
         case .downloadingModel(let name, let progress):
-            return "Downloading \(modelLabel(name)) · \(Int(progress * 100))%"
+            return String(localized: "Downloading \(modelLabel(name)) · \(AppFormat.percent(progress))", bundle: bundle)
         case .finishing:
-            return "Finishing the recording…"
+            return String(localized: "Finishing the recording…", bundle: bundle)
         case .loadingModel(let name):
-            return "Loading \(modelLabel(name))…"
+            return String(localized: "Loading \(modelLabel(name))…", bundle: bundle)
         case .transcribing(let file):
-            return "Transcribing \(name ?? file.lastPathComponent)…"
+            return String(localized: "Transcribing \(name ?? file.lastPathComponent)…", bundle: bundle)
         case .failed(let message):
             return message
         }
