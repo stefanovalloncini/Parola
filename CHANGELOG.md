@@ -47,6 +47,9 @@ The changes you are most likely to notice:
 - Qwen3.5 4B, a language model that runs on this Mac, can be downloaded in Settings ▸ AI Services (2.7 GB, on Macs with 8 GB of memory or more) and picked for any AI task; nothing leaves the Mac. It loads when a task needs it and unloads after five idle minutes. On services other than Apple Intelligence, summaries and chapters now come in the language the transcript is written in, unless you pick another.
 - When Apple's model refuses a part of a long transcript, Parola asks again and, if it still refuses, summarizes the rest and says which minutes are missing. One refused part used to lose the whole summary.
 - Follow-up email, a new prompt, writes a short email from a meeting: what was decided, who does what, what is still open. Open in Mail, on every prompt's result, starts a message with it.
+- Summaries have a Meeting style, in the summary's options: what was decided, what is still open, and who does what by when. Automatic uses it for recorded meetings with two or more speakers. Standard stays the default.
+- A recording of a few seconds, such as a greeting or a sound check, gets a one-sentence summary without chapters.
+- Summaries sent to Notion and Obsidian keep their headings and lists. The exported summary file, the CSV and the Get Summary shortcut include the action items.
 - AI answers and summaries show headings, lists, tables and code instead of their Markdown marks.
 - A chat reply keeps coming when you leave the page or open another transcript.
 - When an AI service refuses its key or can't be reached, the message has a button to AI Settings.
@@ -224,6 +227,9 @@ The changes you are most likely to notice:
 - When Parola can't use the dictation key, the pill that says why is large enough for its text.
 - With Fn alone as the dictation key, Fn pressed with a media key no longer starts a dictation.
 - Summary chapters made with Apple Intelligence land at the right times.
+- A summary that a local model writes in Italian, Spanish, French, German, Dutch or Portuguese no longer loses its chapters and action items when the model translates their headings.
+- Renaming a speaker renames them in the summary's action items too.
+- "Chapters" and "Action Items" follow the size and typeface of the rest of the summary.
 - Naming a speaker as a new person no longer gives the name to a speaker of another transcript, or of a transcript run again, opened while the person was being added.
 - Rename Speakers, Transcribe Again and the other sheets and questions about a transcript no longer act on another one opened meanwhile, and a line or a title you were still editing is saved to its own transcript.
 - When an online transcription service answers with a redirect to another host or to plain http, Parola no longer sends the audio on there. The file fails with a message naming both addresses.
