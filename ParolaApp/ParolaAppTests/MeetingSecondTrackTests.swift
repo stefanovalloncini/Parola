@@ -2382,10 +2382,10 @@ extension TranscriberMockSuites {
             let italian = try #require(Bundle(path: path))
             #expect(String(localized: "Record my microphone in meetings", bundle: italian) == "Registra il mio microfono nelle riunioni")
             let description = String(
-                localized: "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me.",
+                localized: "Your voice gets a track of its own, and the transcript marks what you say as Me.",
                 bundle: italian
             )
-            #expect(description == "Tiene la tua voce su una traccia a parte, accanto all'audio di sistema, così nella trascrizione quello che dici compare come Io.")
+            #expect(description == "La tua voce ha una traccia tutta sua e la trascrizione segna quello che dici come Io.")
         }
 
         // MARK: - The checkpoint and the sweep

@@ -238,14 +238,13 @@ struct SettingsCopyTests {
 
         let previous = DefaultsStore.current
         defer { DefaultsStore.current = previous }
-        let tapWords = "Captures your Mac's audio, or one app's. Every system audio recording uses it."
+        let tapWords = "Only used if your Mac can't record through the permission above."
         for on in [false, true] {
             let defaults = temporaryDefaults()
             if on { defaults.set(true, forKey: WholeMacTap.enabledKey) }
             DefaultsStore.current = defaults
             let words = elements(RecordMeetingsPane(), model: makeModel("settings-copy-meetings-tap")).flatMap(\.words)
             #expect(words.contains { $0.contains(tapWords) } == on, "\(on): \(words)")
-            #expect(words.contains { $0.contains("A call in a browser records that browser") } == on, "\(on)")
             #expect(words.contains { $0.contains("Calls in a browser always record all of your Mac's audio.") } == !on, "\(on)")
             let audioRow = try #require(words.firstIndex(of: "System Audio Recording Only"), "\(words)")
             let screenRow = try #require(words.firstIndex(of: "Screen & System Audio Recording"), "\(words)")

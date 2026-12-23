@@ -28,48 +28,59 @@ struct RecordMeetingsPane: View {
         @Bindable var detector = model.meetingDetector
         let needed = Self.neededPermissions(appOnly: model.settings.meetingCaptureAppOnly, wholeMacTap: tapsWholeMac)
         return SettingsForm {
-            SettingsSection("Permissions") {
-                if tapsWholeMac {
-                    systemAudioRow(
-                        String(localized: "Captures your Mac's audio, or one app's. Every system audio recording uses it."), needed: needed.systemAudio
-                    )
-                    screenRecordingRow(
-                        String(localized: "Recording audio doesn't need it. Parola asks for it only if your Mac can't record through System Audio Recording."),
-                        needed: needed.screenRecording
-                    )
-                } else {
-                    screenRecordingRow(
-                        String(localized: "Captures the system-wide audio mix. Every system audio recording uses it, except a call in a meeting app when “Record only the meeting app's audio” is on."),
-                        needed: needed.screenRecording
-                    )
-                    systemAudioRow(
-                        String(localized: "Captures a single app's audio. Used for a call in a meeting app when “Record only the meeting app's audio” is on."),
-                        needed: needed.systemAudio
-                    )
+            if lacksPermission(needed) { permissions(needed) }
+            SettingsSection("Calls") {
+                SettingRowGroup {
+                    SettingRow("Detect calls",
+                               description: "When a call starts in Zoom, Teams, Slack or a browser, Parola asks whether to record it.") {
+                        Toggle("", isOn: $detector.isEnabled).labelsHidden()
+                            .axLeaf("RecordMeetings.Toggle.Enabled")
+                    }
+                    .help("Parola knows a call has started when an app keeps your microphone on and plays sound. Nothing leaves your Mac.")
+                } children: {
+                    SettingRow("Record without asking", description: "Parola tells you with a notification.") {
+                        Toggle("", isOn: $settings.meetingAutoRecord).labelsHidden()
+                            .disabled(!detector.isEnabled)
+                            .axLeaf("RecordMeetings.Toggle.AutoRecord")
+                    }
+                    SettingRow("Stop when the call ends", description: "10 seconds later, unless you keep the recording going.") {
+                        Toggle("", isOn: $settings.meetingAutoStop).labelsHidden()
+                            .disabled(!detector.isEnabled)
+                            .axLeaf("RecordMeetings.Toggle.AutoStop")
+                    }
+                    .help("If the app still plays sound, Parola asks instead.")
                 }
             }
-            SettingsSection("Calls") {
-                SettingRow("Detect calls",
-                           description: "Asks to record when a call starts in a meeting app like Zoom, Teams or Slack, or in a browser. Parola knows a call has started when an app keeps your microphone on and plays sound. Nothing leaves your Mac.") {
-                    Toggle("", isOn: $detector.isEnabled).labelsHidden()
-                        .axLeaf("RecordMeetings.Toggle.Enabled")
+            SettingsSection("Settings.Section.Recording") {
+                SettingRow("Record only the meeting app's audio",
+                           description: tapsWholeMac
+                               ? "Leaves out notifications and other apps. Turn it off if the recording misses the other people."
+                               : "Leaves out notifications and other apps. Turn it off if the recording misses the other people. Calls in a browser always record all of your Mac's audio.") {
+                    Toggle("", isOn: $settings.meetingCaptureAppOnly).labelsHidden()
+                        .axLeaf("RecordMeetings.Toggle.AppOnly")
                 }
-                SettingRow("Start recording automatically when a call starts",
-                           description: "Parola records without asking and tells you with a notification.") {
-                    Toggle("", isOn: $settings.meetingAutoRecord).labelsHidden()
-                        .disabled(!detector.isEnabled)
-                        .axLeaf("RecordMeetings.Toggle.AutoRecord")
+                .help(tapsWholeMac
+                    ? "Some meeting apps play sound through a separate background program, which the recording could miss. A call in a browser records that browser, or all of your Mac's audio if the browser hasn't played anything yet."
+                    : "Some meeting apps play sound through a separate background program, which the recording could miss.")
+                SettingRow("Record my microphone in meetings",
+                           description: defaultInputIsBluetooth && model.preferredInputDeviceUID == nil
+                               ? "Marks what you say as Me. Your Bluetooth microphone can make your headphones sound like a phone call while it records; you can choose another one in Microphone settings."
+                               : "Your voice gets a track of its own, and the transcript marks what you say as Me.") {
+                    Toggle("", isOn: $settings.meetingRecordsMicrophone).labelsHidden()
+                        .accessibilityLabel("Record my microphone in meetings")
+                        .axLeaf("RecordMeetings.Toggle.Microphone")
                 }
-                SettingRow("Stop automatically when a call ends",
-                           description: "After a call ends, Parola waits 10 seconds and then finishes the recording, unless you keep it going. If the app still plays sound, Parola asks instead.") {
-                    Toggle("", isOn: $settings.meetingAutoStop).labelsHidden()
-                        .disabled(!detector.isEnabled)
-                        .axLeaf("RecordMeetings.Toggle.AutoStop")
+                SettingRow("Show a live transcript while recording",
+                           description: "What is said, and by whom, as it happens. The full transcript replaces it when you stop.") {
+                    Toggle("", isOn: $settings.meetingLiveTranscript).labelsHidden()
+                        .accessibilityLabel("Show a live transcript while recording")
+                        .axLeaf("RecordMeetings.Toggle.LiveTranscript")
                 }
+                LiveTextModelRow(axID: "RecordMeetings.Picker.LiveModel")
             }
             SettingsSection("Calendar") {
                 SettingRow("Name meetings after the calendar event",
-                           description: "When a meeting recording starts, Parola names it after the event under way in your calendar. Only the events around that moment are read, and nothing leaves your Mac.") {
+                           description: "The event under way when the recording starts.") {
                     Toggle("", isOn: Binding(
                         get: { model.settings.meetingTitlesFromCalendar },
                         set: { model.calendarMeetings.setTitlesFromCalendar($0) }
@@ -79,7 +90,7 @@ struct RecordMeetingsPane: View {
                     .axLeaf("RecordMeetings.Toggle.CalendarTitles")
                 }
                 SettingRow("Suggest speaker names from the calendar",
-                           description: "When a meeting recording starts, Parola reads who is invited to the event under way and offers their names first when you name the speakers. The names are kept with the recording as suggestions, and nothing leaves your Mac.") {
+                           description: "Offers the names of the people invited when you name the speakers.") {
                     Toggle("", isOn: Binding(
                         get: { model.settings.meetingSpeakersFromCalendar },
                         set: { model.calendarMeetings.setSpeakersFromCalendar($0) }
@@ -88,8 +99,9 @@ struct RecordMeetingsPane: View {
                     .accessibilityLabel("Suggest speaker names from the calendar")
                     .axLeaf("RecordMeetings.Toggle.CalendarSpeakers")
                 }
+                .help("The names are kept with the recording as suggestions.")
                 SettingRow("Show upcoming meetings from Calendar",
-                           description: "The Library lists today's next three meetings that have a call link or guests, or tomorrow's first once today has none left. Each gets a Record button ten minutes before it starts, and Parola asks to record it when it starts. While this is on, Parola reads today's and tomorrow's events, and nothing leaves your Mac.") {
+                           description: "The Library lists today's next three, and Parola asks to record each one when it starts.") {
                     Toggle("", isOn: Binding(
                         get: { model.settings.upcomingMeetingsFromCalendar },
                         set: { model.calendarMeetings.setShowsUpcoming($0) }
@@ -98,34 +110,12 @@ struct RecordMeetingsPane: View {
                     .accessibilityLabel("Show upcoming meetings from Calendar")
                     .axLeaf("RecordMeetings.Toggle.UpcomingMeetings")
                 }
+                .help("Lists meetings with a call link or guests, or tomorrow's first once today has none left. Each gets a Record button ten minutes before it starts.")
                 if let note = model.calendarMeetings.accessNote {
                     SettingsWarning(note)
                 }
             }
-            SettingsSection("Settings.Section.Recording") {
-                SettingRow("Record only the meeting app's audio",
-                           description: tapsWholeMac
-                               ? "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays sound through a separate background program, which the recording could miss. A call in a browser records that browser, or all of your Mac's audio if the browser hasn't played anything yet."
-                               : "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays sound through a separate background program, which the recording could miss. Calls in a browser always record all of your Mac's audio.") {
-                    Toggle("", isOn: $settings.meetingCaptureAppOnly).labelsHidden()
-                        .axLeaf("RecordMeetings.Toggle.AppOnly")
-                }
-                SettingRow("Record my microphone in meetings",
-                           description: defaultInputIsBluetooth && model.preferredInputDeviceUID == nil
-                               ? "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me. Your Mac's default microphone is a Bluetooth one, and recording it can drop your headphones to phone quality for every app. If your call uses another microphone, choose it in Microphone settings."
-                               : "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me.") {
-                    Toggle("", isOn: $settings.meetingRecordsMicrophone).labelsHidden()
-                        .accessibilityLabel("Record my microphone in meetings")
-                        .axLeaf("RecordMeetings.Toggle.Microphone")
-                }
-                SettingRow("Show a live transcript while recording",
-                           description: "Shows what's said, and who said it, while a meeting or system audio records, in Parola's window and in a floating panel. When you stop, the full transcription runs and replaces it.") {
-                    Toggle("", isOn: $settings.meetingLiveTranscript).labelsHidden()
-                        .accessibilityLabel("Show a live transcript while recording")
-                        .axLeaf("RecordMeetings.Toggle.LiveTranscript")
-                }
-                LiveTextModelRow(axID: "RecordMeetings.Picker.LiveModel")
-            }
+            SettingHelper(text: "Parola reads only the events around a recording, or today's and tomorrow's for the list. Nothing leaves your Mac.")
             if detector.isEnabled {
                 SettingsSection("Using the microphone now") {
                     if detector.micUsers.isEmpty {
@@ -143,6 +133,7 @@ struct RecordMeetingsPane: View {
             if Self.showsRecordingControls(features: model.features) {
                 RecordingControlsSection(pane: "RecordMeetings")
             }
+            if !lacksPermission(needed) { permissions(needed) }
             ResetPaneButton(scope: .recordMeetings)
         }
         .onAppear {
@@ -150,6 +141,32 @@ struct RecordMeetingsPane: View {
             model.calendarMeetings.noteLostAccess()
         }
         .task { defaultInputIsBluetooth = await AppModel.askCoreAudio { AudioDevices.defaultInputIsBluetooth() } }
+    }
+
+    private func lacksPermission(_ needed: NeededPermissions) -> Bool {
+        needed.screenRecording && !model.capturePermissions.screenRecordingGranted
+            || needed.systemAudio && !model.capturePermissions.systemAudioGranted
+    }
+
+    /// At the top while one is missing, at the foot once all are granted.
+    private func permissions(_ needed: NeededPermissions) -> some View {
+        SettingsSection("Permissions") {
+            if tapsWholeMac {
+                systemAudioRow(
+                    String(localized: "Needed to record what your Mac plays, such as the other people in a call."), needed: needed.systemAudio
+                )
+                screenRecordingRow(
+                    String(localized: "Only used if your Mac can't record through the permission above."), needed: needed.screenRecording
+                )
+            } else {
+                screenRecordingRow(
+                    String(localized: "Needed to record what your Mac plays, such as the other people in a call."), needed: needed.screenRecording
+                )
+                systemAudioRow(
+                    String(localized: "Needed when “Record only the meeting app's audio” is on."), needed: needed.systemAudio
+                )
+            }
+        }
     }
 
     private func screenRecordingRow(_ detail: String, needed: Bool) -> some View {
