@@ -184,8 +184,10 @@ public struct LibraryStatistics: Equatable, Sendable {
         guard !active.isEmpty else { return .empty }
 
         let windowStart = calendar.date(byAdding: .day, value: -30, to: now) ?? now
-        let firstDay = Span.last30Days.start(now: now, calendar: calendar)
-        let firstMonth = Span.last12Months.start(now: now, calendar: calendar)
+        let today = calendar.startOfDay(for: now)
+        let firstDay = calendar.date(byAdding: .day, value: -29, to: today) ?? today
+        let thisMonth = calendar.dateInterval(of: .month, for: now)?.start ?? today
+        let firstMonth = calendar.date(byAdding: .month, value: -11, to: thisMonth) ?? thisMonth
         var days = [Tally](repeating: Tally(), count: 30)
         var months = [Tally](repeating: Tally(), count: 12)
         var byCategory: [EntryCategory: Int] = [:]
@@ -206,8 +208,7 @@ public struct LibraryStatistics: Equatable, Sendable {
 
         for entry in active {
             byCategory[entry.category, default: 0] += 1
-            // A meeting imported from a CSV has no audio Parola transcribed.
-            let entryAudio = entry.manifest.importKey == nil ? max(0, entry.durationSeconds ?? 0) : 0
+            let entryAudio = entry.transcribedAudioSeconds
             audioSeconds += entryAudio
             if let counted = entry.wordCount {
                 words += max(0, counted)
@@ -298,5 +299,12 @@ public struct LibraryStatistics: Equatable, Sendable {
         func bucket(at start: Date) -> ActivityBucket {
             ActivityBucket(start: start, entries: entries, audioSeconds: audioSeconds)
         }
+    }
+}
+
+extension LibraryEntry {
+    /// A meeting imported from a CSV has no audio Parola transcribed.
+    var transcribedAudioSeconds: Double {
+        manifest.importKey == nil ? max(0, durationSeconds ?? 0) : 0
     }
 }

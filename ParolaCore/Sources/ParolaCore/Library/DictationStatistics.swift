@@ -1,25 +1,8 @@
 import Foundation
 
 extension LibraryStatistics {
-    /// The two spans the activity chart draws: thirty calendar days ending today, twelve calendar months ending this month.
-    public enum Span: Sendable, CaseIterable {
-        case last30Days
-        case last12Months
-
-        public func start(now: Date, calendar: Calendar) -> Date {
-            switch self {
-            case .last30Days:
-                let today = calendar.startOfDay(for: now)
-                return calendar.date(byAdding: .day, value: -29, to: today) ?? today
-            case .last12Months:
-                let thisMonth = calendar.dateInterval(of: .month, for: now)?.start ?? calendar.startOfDay(for: now)
-                return calendar.date(byAdding: .month, value: -11, to: thisMonth) ?? thisMonth
-            }
-        }
-    }
-
-    /// What the dictations kept in the library add up to over a span: their words, the pace they were spoken at, and
-    /// the apps they went to, most words first.
+    /// What the dictations among some entries add up to: their words, the pace they were spoken at, and the apps they
+    /// went to, most words first.
     public struct Dictation: Equatable, Sendable {
         public struct AppRow: Equatable, Sendable, Identifiable {
             public let bundleID: String
@@ -55,20 +38,15 @@ extension LibraryStatistics {
 
         public static func compute(
             entries: [LibraryEntry],
-            span: Span,
-            now: Date = Date(),
-            calendar: Calendar = .current,
             appName: (String) -> String = fallbackName(for:)
         ) -> Dictation {
-            let start = span.start(now: now, calendar: calendar)
             var dictations = 0
             var words = 0
             var pacedWords = 0
             var pacedSeconds = 0.0
             var wordsByApp: [String: Int] = [:]
 
-            for entry in entries
-            where entry.deletedAt == nil && entry.category == .dictation && entry.createdAt >= start && entry.createdAt <= now {
+            for entry in entries where entry.deletedAt == nil && entry.category == .dictation {
                 dictations += 1
                 let counted = max(0, entry.wordCount ?? 0)
                 words += counted

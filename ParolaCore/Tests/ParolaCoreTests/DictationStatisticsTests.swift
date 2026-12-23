@@ -5,7 +5,6 @@ import Testing
 @Suite("Dictation statistics")
 struct DictationStatisticsTests {
     private static let reference = Date(timeIntervalSince1970: 1_800_000_000)
-    private static let calendar = Calendar(identifier: .gregorian)
 
     private func dictation(
         _ id: String,
@@ -32,48 +31,21 @@ struct DictationStatisticsTests {
 
     private func compute(
         _ entries: [LibraryEntry],
-        span: LibraryStatistics.Span = .last30Days,
         appName: (String) -> String = LibraryStatistics.Dictation.fallbackName(for:)
     ) -> LibraryStatistics.Dictation {
-        LibraryStatistics.Dictation.compute(
-            entries: entries, span: span, now: Self.reference, calendar: Self.calendar, appName: appName
-        )
+        LibraryStatistics.Dictation.compute(entries: entries, appName: appName)
     }
 
-    @Test("only the range's dictations count: older ones, other kinds and deleted ones are left out")
-    func rangeKeepsItsOwnDictations() {
-        let entries = [
+    @Test("only dictations count: other kinds and deleted ones are left out")
+    func otherKindsAreLeftOut() {
+        let summary = compute([
             dictation("today", words: 100),
             dictation("last-week", words: 50, daysAgo: 7),
-            dictation("two-months", words: 1_000, daysAgo: 60),
             dictation("meeting", words: 5_000, category: .meeting),
             dictation("thrown-away", words: 700, deleted: true),
-        ]
-
-        let month = compute(entries)
-        #expect(month.dictations == 2)
-        #expect(month.words == 150)
-
-        let year = compute(entries, span: .last12Months)
-        #expect(year.dictations == 3)
-        #expect(year.words == 1_150)
-    }
-
-    @Test("a dictation dated after now is left out, as the chart leaves it out")
-    func futureDictationIsLeftOut() {
-        let summary = compute([dictation("now", words: 100), dictation("tomorrow", app: "com.apple.mail", words: 500, daysAgo: -1)])
-        #expect(summary.dictations == 1)
-        #expect(summary.words == 100)
-        #expect(summary.apps.isEmpty)
-    }
-
-    @Test("the thirty-day span starts on the same day the activity chart does")
-    func spanMatchesTheChart() {
-        let stats = LibraryStatistics.compute(entries: [dictation("a")], now: Self.reference, calendar: Self.calendar)
-        let start = LibraryStatistics.Span.last30Days.start(now: Self.reference, calendar: Self.calendar)
-        #expect(stats.dailyActivity.first?.start == start)
-        let months = LibraryStatistics.Span.last12Months.start(now: Self.reference, calendar: Self.calendar)
-        #expect(stats.monthlyActivity.first?.start == months)
+        ])
+        #expect(summary.dictations == 2)
+        #expect(summary.words == 150)
     }
 
     @Test("pace is words per minute of the dictations' own length, rounded")

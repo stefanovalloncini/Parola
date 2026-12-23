@@ -29,6 +29,14 @@ enum AppFormat {
         date.formatted(.dateTime.month(.abbreviated).day().locale(locale))
     }
 
+    static func weekday(_ date: Date, locale: Locale = AppFormat.locale) -> String {
+        date.formatted(.dateTime.weekday(.abbreviated).locale(locale))
+    }
+
+    static func year(_ date: Date, locale: Locale = AppFormat.locale) -> String {
+        date.formatted(.dateTime.year().locale(locale))
+    }
+
     static func month(_ date: Date, locale: Locale = AppFormat.locale) -> String {
         date.formatted(.dateTime.month(.abbreviated).locale(locale))
     }

@@ -27,10 +27,10 @@ struct StatisticsCopyTests {
         #expect(StatisticsCopy.transcribedIn(seconds: 125, audioSeconds: 600, brief: true, locale: english) == "2 min · 4.8×")
     }
 
-    @Test("the Dictation band's quiet line names the span, and an app row reads as one sentence")
+    @Test("the Dictation band's quiet line names the period, and an app row reads as one sentence")
     func dictationCopy() {
-        #expect(StatisticsCopy.noDictation(range: .days30) == "Nothing dictated in the last 30 days")
-        #expect(StatisticsCopy.noDictation(range: .months12) == "Nothing dictated in the last 12 months")
+        #expect(StatisticsCopy.nothingDictated(in: .week) == "Nothing dictated this week")
+        #expect(StatisticsCopy.nothingDictated(in: .month) == "Nothing dictated this month")
         #expect(StatisticsCopy.appRow(name: "Mail", words: 1_240, locale: english) == "Mail, 1,240 words")
         #expect(StatisticsCopy.appRow(name: "Notes", words: 1, locale: english) == "Notes, 1 word")
     }

@@ -3,8 +3,19 @@ import ParolaCore
 
 /// The sentences timing and statistics are written in, kept out of the views so both languages can be read back.
 enum StatisticsCopy {
-    /// The note under the model table when it covers less than the library; nil when every transcript was timed.
-    static func timing(_ timed: LibraryStatistics.Coverage, bundle: Bundle = .main, locale: Locale = AppFormat.locale) -> String? {
+    /// The note under the model table when it covers less than the period; nil when every transcript was timed.
+    static func timing(
+        _ timed: LibraryStatistics.Coverage,
+        in period: LibraryStatistics.Period = .all,
+        bundle: Bundle = .main,
+        locale: Locale = AppFormat.locale
+    ) -> String? {
+        if period != .all {
+            guard !timed.coversEverything else { return nil }
+            let count = AppFormat.integer(timed.count, locale: locale)
+            let total = AppFormat.integer(timed.total, locale: locale)
+            return String(localized: "Timing recorded for \(count) of \(total) transcripts", bundle: bundle)
+        }
         guard let since = timed.since, timed.count > 0 else {
             return String(localized: "No run has been timed yet — new transcriptions record how long they take.", bundle: bundle)
         }
@@ -27,24 +38,27 @@ enum StatisticsCopy {
         return String(localized: "Counted in \(count) of \(total)", bundle: bundle)
     }
 
-    /// The line under the Activity heading: what the shown span adds up to.
+    /// What VoiceOver reads for the chart: what the shown period adds up to.
     static func activity(
-        range: ActivityRange,
         entries: Int,
         audioSeconds: Double,
         bundle: Bundle = .main,
         locale: Locale = AppFormat.locale
     ) -> String {
-        guard entries > 0 else {
-            switch range {
-            case .days30: return String(localized: "Nothing transcribed in the last 30 days", bundle: bundle)
-            case .months12: return String(localized: "Nothing transcribed in the last 12 months", bundle: bundle)
-            }
-        }
-        return String(localized: "\(transcripts(entries, bundle: bundle, locale: locale)) · \(AppFormat.duration(seconds: audioSeconds, bundle: bundle)) of audio", bundle: bundle)
+        String(localized: "\(transcripts(entries, bundle: bundle, locale: locale)) · \(AppFormat.duration(seconds: audioSeconds, bundle: bundle)) of audio", bundle: bundle)
     }
 
-    /// The card over a hovered bar: the day or month, then what it holds.
+    /// The page's one line when the library has transcripts but none in the shown period.
+    static func nothingTranscribed(in period: LibraryStatistics.Period, bundle: Bundle = .main) -> String {
+        switch period {
+        case .week: return String(localized: "Nothing transcribed this week", bundle: bundle)
+        case .month: return String(localized: "Nothing transcribed this month", bundle: bundle)
+        case .year: return String(localized: "Nothing transcribed this year", bundle: bundle)
+        case .all: return String(localized: "Nothing transcribed", bundle: bundle)
+        }
+    }
+
+    /// The card over a hovered bar: the day, month or year, then what it holds.
     static func bucket(
         label: String,
         entries: Int,
@@ -64,11 +78,13 @@ enum StatisticsCopy {
             : String(localized: "\(AppFormat.integer(count, locale: locale)) transcripts", bundle: bundle)
     }
 
-    /// The Dictation band's one line when the library has dictations but none in the shown span.
-    static func noDictation(range: ActivityRange, bundle: Bundle = .main) -> String {
-        switch range {
-        case .days30: return String(localized: "Nothing dictated in the last 30 days", bundle: bundle)
-        case .months12: return String(localized: "Nothing dictated in the last 12 months", bundle: bundle)
+    /// The Dictation band's one line when the library has dictations but none in the shown period.
+    static func nothingDictated(in period: LibraryStatistics.Period, bundle: Bundle = .main) -> String {
+        switch period {
+        case .week: return String(localized: "Nothing dictated this week", bundle: bundle)
+        case .month: return String(localized: "Nothing dictated this month", bundle: bundle)
+        // The band only shows once the library holds a dictation, so the whole library always has one.
+        case .year, .all: return String(localized: "Nothing dictated this year", bundle: bundle)
         }
     }
 
@@ -105,18 +121,5 @@ enum StatisticsCopy {
             return took
         }
         return "\(took) · \(brief ? TranscriptionSpeed.label(factor, locale: locale) : full)"
-    }
-}
-
-/// The two spans the activity chart draws.
-enum ActivityRange: CaseIterable, Hashable {
-    case days30
-    case months12
-
-    var span: LibraryStatistics.Span {
-        switch self {
-        case .days30: return .last30Days
-        case .months12: return .last12Months
-        }
     }
 }

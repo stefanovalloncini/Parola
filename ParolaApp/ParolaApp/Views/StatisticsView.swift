@@ -4,9 +4,8 @@ import ParolaCore
 struct StatisticsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var stats: LibraryStatistics?
-    @State private var dictation: [LibraryStatistics.Span: LibraryStatistics.Dictation]
-    @State private var activityRange: ActivityRange = .days30
+    @State private var numbers: StatisticsNumbers?
+    @State private var period: LibraryStatistics.Period
     @State private var recordValueWidth: CGFloat?
     @State private var titleInToolbar = false
     private let now: () -> Date
@@ -16,40 +15,29 @@ struct StatisticsView: View {
     /// The page title is gone once the page has moved about as far as the title is tall.
     private static let titleScrollThreshold: CGFloat = 56
 
+    /// Kept while the app runs, so the page comes back as it was left; a launch starts from the whole library.
+    private static var lastPeriod = LibraryStatistics.Period.all
+
     /// Seeded only by tests, which also fix the clock and the app names; in the app the `.task` fills it on the first pass.
     init(
-        stats: LibraryStatistics? = nil,
-        dictation: [LibraryStatistics.Span: LibraryStatistics.Dictation] = [:],
+        numbers: StatisticsNumbers? = nil,
         now: @escaping () -> Date = Date.init,
         calendar: Calendar = .current,
         names: SourceAppNameCache = .shared
     ) {
-        _stats = State(initialValue: stats)
-        _dictation = State(initialValue: dictation)
+        _numbers = State(initialValue: numbers)
+        _period = State(initialValue: numbers?.period ?? Self.lastPeriod)
         self.now = now
         self.calendar = calendar
         self.names = names
     }
 
-    static func dictation(
-        in entries: [LibraryEntry],
-        now: Date = Date(),
-        calendar: Calendar = .current,
-        names: SourceAppNameCache = .shared
-    ) -> [LibraryStatistics.Span: LibraryStatistics.Dictation] {
-        Dictionary(uniqueKeysWithValues: LibraryStatistics.Span.allCases.map { span in
-            (span, LibraryStatistics.Dictation.compute(
-                entries: entries, span: span, now: now, calendar: calendar, appName: names.name(for:)
-            ))
-        })
-    }
-
     var body: some View {
         Group {
-            switch StatisticsPageState(libraryIsEmpty: model.libraryEntries.isEmpty, stats: stats) {
+            switch StatisticsPageState(libraryIsEmpty: model.libraryEntries.isEmpty, numbers: numbers) {
             case .empty:
                 VStack(spacing: 0) {
-                    header
+                    PageHeader(title: "Statistics") { EmptyView() }
                         .readingColumnMargins()
                         .padding(.top, DS.Layout.pageHeaderTop)
                     EmptyStateView(
@@ -63,8 +51,8 @@ struct StatisticsView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-            case .summary(let stats):
-                summary(stats)
+            case .summary(let numbers):
+                summary(numbers)
             case .waiting:
                 VStack(spacing: 0) {
                     header
@@ -84,37 +72,54 @@ struct StatisticsView: View {
             .sharedBackgroundVisibility(.hidden)
         }
         .task(id: model.libraryVersion) {
-            let entries = model.libraryEntries
-            let today = now()
-            dictation = Self.dictation(in: entries, now: today, calendar: calendar, names: names)
-            stats = LibraryStatistics.compute(entries: entries, now: today, calendar: calendar)
+            numbers = count(period)
         }
         .axBranch("Statistics")
     }
 
     private var header: some View {
         PageHeader(title: "Statistics") {
-            EmptyView()
+            Picker(selection: periodSelection) {
+                Text("Week").tag(LibraryStatistics.Period.week)
+                Text("Month").tag(LibraryStatistics.Period.month)
+                Text("Year").tag(LibraryStatistics.Period.year)
+                Text("Statistics.Period.All").tag(LibraryStatistics.Period.all)
+            } label: {
+                Text("Period")
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .help("Count this week, this month, this year or everything")
+            .axLeaf("Picker.Period")
         }
     }
 
-    private func summary(_ stats: LibraryStatistics) -> some View {
-        ScrollView {
+    private func summary(_ numbers: StatisticsNumbers) -> some View {
+        let stats = numbers.stats
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header
                     .padding(.top, DS.Layout.pageHeaderTop)
                 VStack(alignment: .leading, spacing: DS.Spacing.xlarge) {
-                    StatisticsTiles(stats: stats)
-                    activity(stats)
-                    if StatisticsDictationBand.shows(stats) {
-                        StatisticsSection("Dictation") {
-                            StatisticsDictationBand(summary: dictation[activityRange.span] ?? .none, range: activityRange)
+                    if stats.isEmpty {
+                        Text(StatisticsCopy.nothingTranscribed(in: numbers.period))
+                            .font(DS.Font.body)
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .axLeaf("Text.NothingInPeriod")
+                    } else {
+                        StatisticsTiles(stats: stats)
+                        activity(numbers)
+                        if numbers.libraryHasDictations {
+                            StatisticsSection("Dictation") {
+                                StatisticsDictationBand(summary: numbers.dictation, period: numbers.period)
+                            }
+                            .axBranch("Dictation")
                         }
-                        .axBranch("Dictation")
+                        kinds(stats)
+                        models(numbers)
+                        records(stats)
                     }
-                    kinds(stats)
-                    models(stats)
-                    records(stats)
                 }
                 .padding(.horizontal, DS.Spacing.large)
                 .padding(.top, DS.Spacing.regular)
@@ -130,36 +135,15 @@ struct StatisticsView: View {
         }
     }
 
-    private func activity(_ stats: LibraryStatistics) -> some View {
-        let buckets = activityRange == .days30 ? stats.dailyActivity : stats.monthlyActivity
-        let caption = StatisticsCopy.activity(
-            range: activityRange,
-            entries: buckets.reduce(0) { $0 + $1.entries },
-            audioSeconds: buckets.reduce(0) { $0 + $1.audioSeconds }
-        )
-        return VStack(alignment: .leading, spacing: DS.Spacing.medium) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-                    SectionCaption("Activity")
-                    Text(caption)
-                        .font(DS.Font.secondaryDigits)
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .axLeaf(activityRange == .days30 ? "Text.Last30Days" : "Text.Last12Months")
-                }
-                Spacer(minLength: DS.Spacing.regular)
-                Picker(selection: rangeSelection) {
-                    Text("30 Days").tag(ActivityRange.days30)
-                    Text("12 Months").tag(ActivityRange.months12)
-                } label: {
-                    Text("Activity")
-                }
-                .pickerStyle(.segmented)
-                .controlSize(.small)
-                .labelsHidden()
-                .fixedSize()
-                .axLeaf("Picker.ActivityRange")
-            }
-            ActivityChart(buckets: buckets, range: activityRange, caption: caption)
+    private func activity(_ numbers: StatisticsNumbers) -> some View {
+        StatisticsSection("Activity") {
+            ActivityChart(
+                activity: numbers.activity,
+                caption: StatisticsCopy.activity(
+                    entries: numbers.stats.totals.entries, audioSeconds: numbers.stats.totals.audioSeconds
+                )
+            )
+            .padding(.top, DS.Spacing.tight)
         }
     }
 
@@ -169,12 +153,13 @@ struct StatisticsView: View {
         }
     }
 
-    private func models(_ stats: LibraryStatistics) -> some View {
-        StatisticsSection("By Model") {
+    private func models(_ numbers: StatisticsNumbers) -> some View {
+        let stats = numbers.stats
+        return StatisticsSection("By Model") {
             if !stats.perModel.isEmpty {
                 StatisticsModelTable(rows: stats.perModel)
             }
-            if let timing = StatisticsCopy.timing(stats.timed) {
+            if let timing = StatisticsCopy.timing(stats.timed, in: numbers.period) {
                 Text(timing)
                     .font(DS.Font.secondaryDigits)
                     .foregroundStyle(DS.Color.secondaryText)
@@ -213,11 +198,21 @@ struct StatisticsView: View {
         }
     }
 
-    private var rangeSelection: Binding<ActivityRange> {
+    private var periodSelection: Binding<LibraryStatistics.Period> {
         Binding(
-            get: { activityRange },
-            set: { range in withAnimation(reduceMotion ? nil : DS.Motion.route) { activityRange = range } }
+            get: { period },
+            set: { chosen in
+                Self.lastPeriod = chosen
+                withAnimation(reduceMotion ? nil : DS.Motion.route) {
+                    period = chosen
+                    numbers = count(chosen)
+                }
+            }
         )
+    }
+
+    private func count(_ period: LibraryStatistics.Period) -> StatisticsNumbers {
+        StatisticsNumbers.count(model.libraryEntries, period: period, now: now(), calendar: calendar, names: names)
     }
 
     private func visibleCategories(_ stats: LibraryStatistics) -> [EntryCategory] {
@@ -249,17 +244,45 @@ struct StatisticsSection<Content: View>: View {
     }
 }
 
-/// What the page draws; nothing at all before `compute` has run, so the empty state can't flash on a full library.
+/// Everything the page draws for one period.
+struct StatisticsNumbers: Equatable {
+    let period: LibraryStatistics.Period
+    let stats: LibraryStatistics
+    let activity: LibraryStatistics.Activity
+    let dictation: LibraryStatistics.Dictation
+    /// The Dictation band belongs to people who dictate: a library without a single dictation never shows it.
+    let libraryHasDictations: Bool
+
+    @MainActor
+    static func count(
+        _ library: [LibraryEntry],
+        period: LibraryStatistics.Period,
+        now: Date = Date(),
+        calendar: Calendar = .current,
+        names: SourceAppNameCache = .shared
+    ) -> StatisticsNumbers {
+        let entries = period.entries(in: library, now: now, calendar: calendar)
+        return StatisticsNumbers(
+            period: period,
+            stats: LibraryStatistics.compute(entries: entries, now: now, calendar: calendar),
+            activity: LibraryStatistics.Activity.compute(entries: entries, period: period, now: now, calendar: calendar),
+            dictation: LibraryStatistics.Dictation.compute(entries: entries, appName: names.name(for:)),
+            libraryHasDictations: library.contains { $0.category == .dictation && $0.deletedAt == nil }
+        )
+    }
+}
+
+/// What the page draws; nothing at all before the first count, so the empty state can't flash on a full library.
 enum StatisticsPageState: Equatable {
     case empty
     case waiting
-    case summary(LibraryStatistics)
+    case summary(StatisticsNumbers)
 
-    init(libraryIsEmpty: Bool, stats: LibraryStatistics?) {
+    init(libraryIsEmpty: Bool, numbers: StatisticsNumbers?) {
         if libraryIsEmpty {
             self = .empty
-        } else if let stats {
-            self = .summary(stats)
+        } else if let numbers {
+            self = .summary(numbers)
         } else {
             self = .waiting
         }

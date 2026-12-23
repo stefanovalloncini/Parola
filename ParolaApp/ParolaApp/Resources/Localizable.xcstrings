@@ -16090,35 +16090,6 @@
         }
       }
     },
-    "12 Months": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "12 Monate"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "12 meses"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "12 mois"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "12 mesi"
-          }
-        }
-      }
-    },
     "120 min": {
       "extractionState": "manual",
       "localizations": {
@@ -44612,6 +44583,35 @@
         }
       }
     },
+    "Month": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monat"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mois"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mese"
+          }
+        }
+      }
+    },
     "More": {
       "extractionState": "manual",
       "localizations": {
@@ -48161,60 +48161,89 @@
         }
       }
     },
-    "Nothing transcribed in the last 12 months": {
+    "Nothing transcribed this month": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "In den letzten 12 Monaten nichts transkribiert"
+            "value": "Diesen Monat nichts transkribiert"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nada transcrito en los últimos 12 meses"
+            "value": "Nada transcrito este mes"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune transcription au cours des 12 derniers mois"
+            "value": "Aucune transcription ce mois-ci"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuna trascrizione negli ultimi 12 mesi"
+            "value": "Nessuna trascrizione questo mese"
           }
         }
       }
     },
-    "Nothing transcribed in the last 30 days": {
+    "Nothing transcribed this week": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "In den letzten 30 Tagen nichts transkribiert"
+            "value": "Diese Woche nichts transkribiert"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nada transcrito en los últimos 30 días"
+            "value": "Nada transcrito esta semana"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune transcription au cours des 30 derniers jours"
+            "value": "Aucune transcription cette semaine"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuna trascrizione negli ultimi 30 giorni"
+            "value": "Nessuna trascrizione questa settimana"
+          }
+        }
+      }
+    },
+    "Nothing transcribed this year": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Jahr nichts transkribiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada transcrito este año"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune transcription cette année"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna trascrizione quest'anno"
           }
         }
       }
@@ -52074,6 +52103,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Workflow per app"
+          }
+        }
+      }
+    },
+    "Period": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeitraum"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periodo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Période"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periodo"
           }
         }
       }
@@ -62868,6 +62926,41 @@
         }
       }
     },
+    "Statistics.Period.All": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutto"
+          }
+        }
+      }
+    },
     "Status": {
       "extractionState": "manual",
       "localizations": {
@@ -71793,6 +71886,35 @@
         }
       }
     },
+    "Timing recorded for %@ of %@ transcripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeiten für %@ von %@ Transkripten erfasst"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiempos registrados en %@ de %@ transcripciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durées mesurées pour %@ transcriptions sur %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempi registrati per %@ trascrizioni su %@"
+          }
+        }
+      }
+    },
     "Timing recorded since %@ · %@ transcripts": {
       "extractionState": "manual",
       "localizations": {
@@ -76528,6 +76650,35 @@
         }
       }
     },
+    "Week": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woche"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semaine"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settimana"
+          }
+        }
+      }
+    },
     "Webhook": {
       "extractionState": "manual",
       "localizations": {
@@ -77944,6 +78095,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nota di prova scritta nel vault."
+          }
+        }
+      }
+    },
+    "Year": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jahr"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Año"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Année"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anno"
           }
         }
       }
@@ -86100,6 +86280,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Impossibile scrivere titolo e riassunto. Riprova."
+          }
+        }
+      }
+    },
+    "Count this week, this month, this year or everything": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Woche, diesen Monat, dieses Jahr oder alles zählen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta esta semana, este mes, este año o todo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compter cette semaine, ce mois-ci, cette année ou tout"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta questa settimana, questo mese, quest'anno o tutto"
           }
         }
       }
@@ -95314,6 +95523,93 @@
         }
       }
     },
+    "Nothing dictated this month": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen Monat nichts diktiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada dictado este mes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune dictée ce mois-ci"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna dettatura questo mese"
+          }
+        }
+      }
+    },
+    "Nothing dictated this week": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Woche nichts diktiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada dictado esta semana"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune dictée cette semaine"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna dettatura questa settimana"
+          }
+        }
+      }
+    },
+    "Nothing dictated this year": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Jahr nichts diktiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada dictado este año"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune dictée cette année"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna dettatura quest'anno"
+          }
+        }
+      }
+    },
     "Nothing Dictated in the Last 7 Days": {
       "extractionState": "manual",
       "localizations": {
@@ -101226,64 +101522,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dove detti"
-          }
-        }
-      }
-    },
-    "Nothing dictated in the last 30 days" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In den letzten 30 Tagen nichts diktiert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nada dictado en los últimos 30 días"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune dictée au cours des 30 derniers jours"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessuna dettatura negli ultimi 30 giorni"
-          }
-        }
-      }
-    },
-    "Nothing dictated in the last 12 months" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In den letzten 12 Monaten nichts diktiert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nada dictado en los últimos 12 meses"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune dictée au cours des 12 derniers mois"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessuna dettatura negli ultimi 12 mesi"
           }
         }
       }
