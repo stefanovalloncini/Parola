@@ -282,6 +282,19 @@ struct WhisperLanguageVoteTests {
 
 @Suite("Whisper language pinning")
 struct WhisperLanguagePinTests {
+    @Test("a language picked by hand is confirmed only by the recording itself; no clear answer, or a model that can't tell, is a no")
+    func confirmsAPickedLanguage() {
+        func confirmed(_ requested: String?, _ heard: LanguageDetection?, multilingual: Bool = true) -> Bool? {
+            WhisperLanguagePin.confirmed(requested: requested, heard: heard, isMultilingual: multilingual)
+        }
+        let asked = [
+            confirmed("it", .detected("it")), confirmed("it-IT", .detected("it")), confirmed("en", .detected("it")),
+            confirmed("en", .assumed("en")), confirmed("en", nil), confirmed("en", nil, multilingual: false), confirmed(nil, nil, multilingual: false),
+        ]
+        #expect(asked == [true, true, false, false, false, false, false])
+        #expect(confirmed(nil, .detected("it")) == nil)
+    }
+
     @Test("an explicit language wins and disables detection")
     func explicitLanguage() {
         let pin = WhisperLanguagePin.resolve(requested: "it", probed: .detected("el"))

@@ -47,6 +47,13 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     /// The moments flagged in this recording, earliest first.
     public var flags: [EntryFlag] { (manifest.flags ?? []).sortedByTime() }
     public var takeNotes: [TakeNote] { (manifest.takeNotes ?? []).sortedByTime() }
+    /// Whether a run wrote down all of this entry's audio in the language spoken, and the transcript still holds clearly that much. Fixing
+    /// words moves their count by one or two in a hundred; more than a twentieth gone, three minutes of an hour's talk, means lines were cut
+    /// that only the audio still holds.
+    public var isFullyTranscribed: Bool {
+        guard let written = manifest.fullTranscriptionWords, written > 0, let words = manifest.wordCount else { return false }
+        return written - words <= written / 20
+    }
     /// When this library took the entry in: the moment its id was made, or its own date when that is later. A bundle brought in from elsewhere keeps the older date it was made on.
     public var addedAt: Date { max(createdAt, Self.date(inID: id) ?? createdAt) }
     /// The people this transcript's speakers stand for.

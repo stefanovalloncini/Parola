@@ -169,7 +169,7 @@ struct EntryAudioDeletionTests {
         let (store, _) = try makeLibrary()
         let audio = try makeAudio()
         defer { try? FileManager.default.removeItem(at: audio) }
-        func vouched(_ id: LibraryEntry.ID) async throws -> Bool { try await store.load(id).entry.manifest.isFullTranscription == true }
+        func vouched(_ id: LibraryEntry.ID) async throws -> Bool { try await store.load(id).entry.isFullyTranscribed }
         let rerun = try await store.add(transcript: transcribed(), audioSource: audio, isFullTranscription: true)
         let remixed = try await store.add(transcript: transcribed(), audioSource: audio, isFullTranscription: true)
         let plain = try await store.add(transcript: transcribed(), audioSource: audio)
@@ -191,6 +191,26 @@ struct EntryAudioDeletionTests {
         #expect(afterVouching)
         #expect(!afterPuttingBack)
         #expect(!afterRemix)
+    }
+
+    @Test("a full transcription cut down by its reader no longer counts as one; a fixed word or two changes nothing")
+    func cutTranscriptIsNoLongerFull() async throws {
+        let (store, _) = try makeLibrary()
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        func words(_ count: Int) -> Transcript {
+            let text = Array(repeating: "word", count: count).joined(separator: " ")
+            return Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 60, text: text)], language: "en", modelName: "tiny", durationSeconds: 60)
+        }
+        let entry = try await store.add(transcript: words(200), audioSource: audio, isFullTranscription: true)
+        try await store.updateTranscript(words(190), for: entry.id)
+        let afterFixes = try await store.load(entry.id).entry.isFullyTranscribed
+        try await store.updateTranscript(words(189), for: entry.id)
+        let afterCuts = try await store.load(entry.id).entry.isFullyTranscribed
+
+        #expect(entry.isFullyTranscribed)
+        #expect(afterFixes)
+        #expect(!afterCuts)
     }
 
     @Test("a note of unheard audio that can't be read still counts as one")

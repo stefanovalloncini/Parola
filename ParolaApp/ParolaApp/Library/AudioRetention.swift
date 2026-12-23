@@ -23,18 +23,11 @@ enum AudioRetention {
             && !entry.pinned && entry.favoriteSegments.isEmpty
     }
 
-    /// Whether the entry holds proof that a run wrote down all of its audio in the language spoken: the mark its landing left. An entry
-    /// without the mark is proved only by a finished file run of an engine that can't translate, and not where a track may have joined later.
+    /// Whether the entry holds proof that a run wrote down all of its audio in the language spoken: the mark its landing left, and that alone.
+    /// Nothing else an entry stores tells a run that translated, or heard one channel of two, from a whole one.
     static func isProved(_ transcript: Transcript, of entry: LibraryEntry) -> Bool {
-        guard transcript.audioTrack == nil else { return false }
-        if entry.manifest.isFullTranscription == true { return true }
-        guard let ran = transcript.transcriptionSeconds, ran > 0, entry.manifest.source != .systemAudio,
-              entry.manifest.conversationSpeakers == nil, let engine = ModelCatalog.variant(id: transcript.modelName)?.engineID else { return false }
-        return enginesThatOnlyTranscribe.contains(engine)
+        entry.isFullyTranscribed && transcript.audioTrack == nil && transcript.isLanguageConfirmed != false
     }
-
-    /// Whisper and the online services can also put the words into English, which a stored transcript doesn't tell.
-    private static let enginesThatOnlyTranscribe: Set<EngineID> = [.parakeet, .appleSpeech, .cohere]
 
     /// Whether the words reach the end of the file's only audio track. A tenth of it may be missing, five minutes at most.
     static func reachesTheEnd(_ transcript: Transcript, of audio: Measured) -> Bool {

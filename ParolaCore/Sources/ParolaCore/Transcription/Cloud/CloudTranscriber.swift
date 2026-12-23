@@ -83,13 +83,16 @@ struct CloudTranscriber: Transcriber {
             language = "en"
             detection = .assumed("en")
         }
-        return Transcript(
+        var transcript = Transcript(
             segments: segments,
             language: language,
             modelName: service.transcriptModelName,
             sourceURL: url,
             languageDetection: detection
         )
+        // A service told the language answers with it, whatever was spoken.
+        if options.language != nil { transcript.isLanguageConfirmed = false }
+        return transcript
     }
 
     private static func shifted(_ segment: TranscriptSegment, by offset: Double, id: Int) -> TranscriptSegment {

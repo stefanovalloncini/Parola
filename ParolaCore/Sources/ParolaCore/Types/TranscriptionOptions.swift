@@ -49,6 +49,10 @@ public struct TranscriptionOptions: Sendable, Codable {
     /// The audio track to read, by its id in the file, as ``AudioTrackList`` lists them; nil reads what a player plays.
     public var audioTrack: Int32?
 
+    /// Has Whisper listen for the language of the file even when ``language`` names one, to fill ``Transcript/isLanguageConfirmed``. The run
+    /// decodes in the named one all the same; the check costs a few encoder passes, so a dictation leaves it off.
+    public var checksNamedLanguage: Bool
+
     /// Sends the audio to this online service instead of running ``model`` on this Mac; nil keeps the run on device.
     public var cloud: CloudTranscriptionTarget?
 
@@ -68,6 +72,7 @@ public struct TranscriptionOptions: Sendable, Codable {
         removesLeadingDashes: Bool = false,
         maximumSegmentLength: Int? = nil,
         audioTrack: Int32? = nil,
+        checksNamedLanguage: Bool = false,
         cloud: CloudTranscriptionTarget? = nil
     ) {
         self.model = model
@@ -85,6 +90,7 @@ public struct TranscriptionOptions: Sendable, Codable {
         self.removesLeadingDashes = removesLeadingDashes
         self.maximumSegmentLength = maximumSegmentLength
         self.audioTrack = audioTrack
+        self.checksNamedLanguage = checksNamedLanguage
         self.cloud = cloud
     }
 
@@ -94,7 +100,7 @@ public struct TranscriptionOptions: Sendable, Codable {
     enum CodingKeys: String, CodingKey {
         case model, language, task, wordTimestamps, verbose, initialPrompt, diarize, expectedSpeakers
         case filtersHallucinations, speakerSides, whisperDecoding, mergesSentences, removesLeadingDashes
-        case maximumSegmentLength, audioTrack
+        case maximumSegmentLength, audioTrack, checksNamedLanguage
     }
 }
 

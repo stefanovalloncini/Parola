@@ -33,7 +33,7 @@ enum ConversationMerge {
         }
         let language = spokenLanguage(parts)
         let speaking = parts.filter { $0.transcript.language == language }.max { speakingTime($0) < speakingTime($1) }
-        return Transcript(
+        var merged = Transcript(
             segments: segments,
             language: language,
             modelName: parts.first?.transcript.modelName ?? "",
@@ -43,6 +43,8 @@ enum ConversationMerge {
             languageDetection: speaking?.transcript.languageDetection,
             hasUnsureTrack: parts.contains { $0.transcript.skippedAudio != nil || $0.transcript.languageDetection?.isAssumed == true } ? true : nil
         )
+        merged.isLanguageConfirmed = parts.contains { $0.transcript.isLanguageConfirmed == false } ? false : nil
+        return merged
     }
 
     private static func labelled(_ segment: TranscriptSegment, id: Int, speaker: String) -> TranscriptSegment {

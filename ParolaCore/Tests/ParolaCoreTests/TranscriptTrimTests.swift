@@ -255,7 +255,7 @@ struct TranscriptTrimTests {
         let manifest = ParolaDocument.Manifest(
             originalAudioName: "a.wav", modelName: "m", language: "it",
             segmentNotes: ["1": "nota", "2": "altra"], favoriteSegments: [0, 1], durationSeconds: 20,
-            speakerAssignments: ["A": anna, "B": bruno], takeMarkers: [2.5], flags: [EntryFlag(id: flag, time: 4.5)]
+            speakerAssignments: ["A": anna, "B": bruno], takeMarkers: [2.5], flags: [EntryFlag(id: flag, time: 4.5)], fullTranscriptionWords: 3
         )
         let plan = try Self.plan([1.5..<3.5])
 
@@ -269,6 +269,7 @@ struct TranscriptTrimTests {
         #expect(out.takeMarkers == nil)
         #expect(out.durationSeconds == 18)
         #expect(out.wordCount == 2)
+        #expect(out.fullTranscriptionWords == nil, "a line cut through its middle leaves words and sound that no longer match")
     }
 
     @Test("the notes written about a take move with its time, and one inside a cut goes")

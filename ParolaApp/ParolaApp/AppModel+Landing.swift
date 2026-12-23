@@ -78,12 +78,14 @@ struct RunLanding {
     /// Delete audio after counts it as fully transcribed.
     var transcribedAgainInFull = false
 
-    /// What marks the entry as a full transcription.
-    var isFullTranscription: Bool { mayRemoveAudio || transcribedAgainInFull }
+    /// What marks the entry as a full transcription: a whole run that lost none of the audio, and that didn't take its language on trust.
+    var isFullTranscription: Bool {
+        (mayRemoveAudio || transcribedAgainInFull) && transcript.skippedAudio == nil && transcript.isLanguageConfirmed != false
+    }
 
-    /// For a run again: `transcribed` is false for one that translated. One that read a track picked by hand or past damaged audio isn't whole.
+    /// For a run again: `transcribed` is false for one that translated, and one that read a track picked by hand isn't whole.
     mutating func noteTranscribedAgain(_ transcribed: Bool) {
-        transcribedAgainInFull = transcribed && transcript.audioTrack == nil && transcript.skippedAudio == nil && !transcript.segments.isEmpty
+        transcribedAgainInFull = transcribed && transcript.audioTrack == nil && !transcript.segments.isEmpty
     }
 
     var policy: LandingPolicy { kind.policy }

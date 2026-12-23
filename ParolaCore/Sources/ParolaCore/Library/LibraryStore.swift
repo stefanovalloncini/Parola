@@ -1413,7 +1413,7 @@ public actor LibraryStore {
 
     /// What vouched for the old transcript goes before another one, or other audio, takes its place: a crash between the two leaves nothing vouched for.
     private nonisolated static func dropFullTranscription(at bundleURL: URL) throws {
-        try ParolaDocument.updateManifestIfChanged(at: bundleURL) { $0.isFullTranscription = nil }
+        try ParolaDocument.updateManifestIfChanged(at: bundleURL) { $0.fullTranscriptionWords = nil }
     }
 
     /// Re-stamps the engine and language on an entry the user transcribed again. `updateTranscript`
@@ -1429,7 +1429,7 @@ public actor LibraryStore {
         try ParolaDocument.updateManifest(at: bundleURL) { manifest in
             manifest.modelName = modelName
             manifest.language = language
-            manifest.isFullTranscription = isFullTranscription ? true : nil
+            manifest.fullTranscriptionWords = isFullTranscription ? manifest.wordCount : nil
         }
         try recacheEntry(at: bundleURL)
     }
@@ -1898,6 +1898,8 @@ public actor LibraryStore {
         cachedLoaded.remove(id)
         var written = manifest
         try ParolaDocument.updateManifest(at: bundleURL) { manifest in
+            // Again on what this write starts from: reading the transcript took a moment, and a Keep or a pin may have landed in it.
+            if let judged { try checkGoesByAge(id, manifest: manifest, judged: judged) }
             manifest.audioDeletedAt = now
             manifest.audioFilename = nil
             if let measured, measured.isFinite, measured > 0 { manifest.durationSeconds = measured }
