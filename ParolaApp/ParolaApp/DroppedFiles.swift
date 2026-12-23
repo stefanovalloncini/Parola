@@ -265,7 +265,7 @@ extension DroppedFiles {
         case queueOnly(count: Int)
         case importSubtitles(count: Int)
         case openProjects(count: Int)
-        case transcribeLink
+        case transcribeLinks(count: Int)
         case none
 
         var name: String {
@@ -275,7 +275,7 @@ extension DroppedFiles {
             case .queueOnly: "queueOnly"
             case .importSubtitles: "importSubtitles"
             case .openProjects: "openProjects"
-            case .transcribeLink: "transcribeLink"
+            case .transcribeLinks: "transcribeLink"
             case .none: "none"
             }
         }
@@ -297,7 +297,7 @@ extension DroppedFiles {
         case .links(let count):
             guard youtubeEnabled else { return .none }
             if arrivalsDeferred { return parkedPlan(count: count, batchEnabled: batchEnabled) }
-            return .transcribeLink
+            return .transcribeLinks(count: count)
         case .media(let count), .mixed(let count):
             if arrivalsDeferred { return parkedPlan(count: count, batchEnabled: batchEnabled) }
             return batchEnabled ? .split(count: count) : .transcribeOnly(count: count)

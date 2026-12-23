@@ -196,8 +196,8 @@ private struct DropCards: View {
             card("captions.bubble", "Import Subtitles", Text("Open them as a transcript"), hot: highlight == .now, id: "SplitDrop.Zone.Now")
         case .openProjects:
             card("doc.richtext", "Open Project", Text("Load the saved transcript"), hot: highlight == .now, id: "SplitDrop.Zone.Now")
-        case .transcribeLink:
-            card("link", "Transcribe Link", Text("Downloads the audio first"), hot: highlight == .now, id: "SplitDrop.Zone.Now")
+        case .transcribeLinks(let count):
+            card("link", count == 1 ? "Transcribe Link" : "Transcribe Links", Text("Downloads the audio first"), hot: highlight == .now, id: "SplitDrop.Zone.Now")
         default:
             card("waveform", "Drop to Transcribe", transcribeSubtitle, hot: highlight == .now, id: "SplitDrop.Zone.Now")
         }
@@ -240,13 +240,13 @@ private struct DropCards: View {
         case .split(let n), .transcribeOnly(let n), .queueOnly(let n),
              .importSubtitles(let n), .openProjects(let n):
             return n
-        case .transcribeLink, .none:
+        case .transcribeLinks, .none:
             return nil
         }
     }
 
     private var countLabel: LocalizedStringKey? {
-        if case .transcribeLink = plan { return "1 link" }
+        if case .transcribeLinks(let count) = plan { return count == 1 ? "1 link" : "\(count) links" }
         guard let count else { return nil }
         return count == 1 ? "1 file" : "\(count) files"
     }

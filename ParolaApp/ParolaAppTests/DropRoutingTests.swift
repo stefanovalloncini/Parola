@@ -368,7 +368,7 @@ struct DropRoutingTests {
     func linkOverlayDuringABatch() {
         let model = makeModel()
         model.dropDragPayload = .links(count: 1)
-        #expect(model.dropZonePlan == .transcribeLink)
+        #expect(model.dropZonePlan == .transcribeLinks(count: 1))
 
         model.batchJobs = [BatchJob(url: Self.media("running.wav"), status: .transcribing)]
         model.batchTask = Task {}
@@ -403,7 +403,7 @@ struct DropRoutingTests {
             youtubeEnabled: true,
             arrivalsDeferred: false
         )
-        #expect(ready == .transcribeLink)
+        #expect(ready == .transcribeLinks(count: 1))
     }
 
     @Test("dropped projects never become batch jobs")
