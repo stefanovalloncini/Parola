@@ -31,6 +31,8 @@ struct PersonalDataNames: Sendable {
     }
 
     private(set) var people: [Person] = []
+    /// Every word of every name.
+    private var known: Set<String> = []
     private var byFirstWord: [String: [Int]] = [:]
     /// The person a single word of a name stands for, settled by ``settle(with:)``.
     private var single: [String: (key: String, source: Source)] = [:]
@@ -76,9 +78,16 @@ struct PersonalDataNames: Sendable {
         return word.replacingOccurrences(of: "ß", with: "ss").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
-    /// Two to four words in a row with a capital, which in a language that keeps capitals for names is one: a person's, a company's or a
-    /// place's. Only for a language whose names can't be looked up.
-    static func capitalized(in text: PersonalDataText, words: [Word]) -> [(name: String, opening: String?)] {
+    /// Adds two to four words in a row with a capital, which in a language that keeps capitals for names is one: a person's, a company's or a
+    /// place's. Only for a language whose names can't be looked up. "Ciao Marta" adds nothing once Marta is known.
+    mutating func addCapitalized(in text: PersonalDataText, words: [Word]) {
+        for (name, opening) in Self.capitalized(in: text, words: words) {
+            let new = Set(Self.words(of: PersonalDataText(name)).map(\.folded)).subtracting(known)
+            if !new.isSubset(of: [opening].compactMap { $0 }) { add(name, from: .heard, tied: Set([opening].compactMap { $0 })) }
+        }
+    }
+
+    private static func capitalized(in text: PersonalDataText, words: [Word]) -> [(name: String, opening: String?)] {
         var found: [(name: String, opening: String?)] = []
         var index = 0
         while index < words.count {
@@ -130,14 +139,15 @@ struct PersonalDataNames: Sendable {
         }
         let form = Self.words(of: PersonalDataText(written), splitsCamelCase: name.contains("@")).map(\.folded)
         guard form.contains(where: { $0.count > 1 && !Self.particles.contains($0) }) else { return }
+        known.formUnion(form)
         if let index = people.firstIndex(where: { $0.forms.contains(form) }) {
             people[index].source = min(people[index].source, source)
             return
         }
-        if source == .heard, let known = known(as: form) {
-            if people[known].forms.contains(where: { form.allSatisfy($0.contains) }) { return }
-            if people[known].forms.count == 1 {
-                people[known].forms.append(form)
+        if source == .heard, let person = person(as: form) {
+            if people[person].forms.contains(where: { form.allSatisfy($0.contains) }) { return }
+            if people[person].forms.count == 1 {
+                people[person].forms.append(form)
                 return
             }
         }
@@ -147,7 +157,7 @@ struct PersonalDataNames: Sendable {
     }
 
     /// The one person a name heard in the text can already stand for: "Giulia" for Giulia Ferri, or Giulia Ferri for a speaker called Giulia.
-    private func known(as form: [String]) -> Int? {
+    private func person(as form: [String]) -> Int? {
         let matching = people.indices.filter { index in
             people[index].forms.contains { known in
                 form.allSatisfy(known.contains) || (known.count == 1 && form.first == known[0])
