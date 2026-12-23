@@ -7,12 +7,13 @@ struct AutomationPane: View {
     private enum LoginPath { case unchecked, on, off, unknown }
 
     @Environment(AppModel.self) private var model
+    @Environment(\.programConnections) private var programs
     @State private var copied: Copied?
     @State private var confirmationTask: Task<Void, Never>?
     @State private var wrapperState: CommandLineWrapper.State = .absent
     @State private var loginPath: LoginPath = .unchecked
     @State private var wrapperFailure: String?
-    @State private var program = MCPClientBlock.claudeCode
+    @State private var program = MCPProgram.claudeCode
 
     // Release builds carry the tool; a Debug build has none, so the pane never looks at the real bin folder there.
     private static let wrapper: CommandLineWrapper? = {
@@ -22,7 +23,7 @@ struct AutomationPane: View {
     }()
 
     // Probed once per launch; the fallback copy below tells you to relaunch after building parola-mcp.
-    private static let resolvedBinaryPath: String? = bundledBinaryPath() ?? developmentBinaryPath()
+    static let resolvedBinaryPath: String? = bundledBinaryPath() ?? developmentBinaryPath()
 
     private static func bundledBinaryPath() -> String? {
         let bundled = Bundle.main.bundleURL.appending(path: "Contents/Helpers/parola-mcp").path
@@ -117,11 +118,14 @@ struct AutomationPane: View {
                 Section {
                     SettingRow("Program") {
                         Picker("", selection: $program) {
-                            ForEach(MCPClientBlock.allCases) { Text(verbatim: $0.name).tag($0) }
+                            ForEach(MCPProgram.allCases) { Text(verbatim: $0.name).tag($0) }
                         }
                         .labelsHidden()
                         .pickerStyle(.menu)
                         .axLeaf("Automation.Picker.Program")
+                    }
+                    if let programs {
+                        ProgramConnectionRow(programs: programs, program: program)
                     }
                     LabeledContent {
                         Button("Copy Snippet") { copy(snippet, as: .snippet) }

@@ -93,6 +93,7 @@ struct ParolaApp: App {
     @State private var liveCaptions = LiveCaptionsController()
     @State private var scratchpad = ScratchpadController()
     @State private var meetingCSV: MeetingCSVController
+    @State private var programs: ProgramConnections?
     @State private var systemShortcuts = SystemShortcut.allCases.map { SystemShortcutController($0) }
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
@@ -125,6 +126,7 @@ struct ParolaApp: App {
         _liveCaptions = State(initialValue: lc)
         _scratchpad = State(initialValue: sp)
         _meetingCSV = State(initialValue: MeetingCSVController(model: m))
+        _programs = State(initialValue: ProgramConnections.make(for: bootstrap, server: AutomationPane.resolvedBinaryPath))
     }
 
     var body: some Scene {
@@ -138,6 +140,7 @@ struct ParolaApp: App {
                 .serifTranscript(model.settings.serifTranscript)
                 .transcriptTextStep(model.settings.transcriptTextSizeStep)
                 .environment(liveCaptions)
+                .environment(\.programConnections, programs)
                 .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
                 .bindsEntryWindowOpening(to: model)
                 .bindsMainWindowOpening(to: model)
@@ -217,6 +220,7 @@ struct ParolaApp: App {
                 .tint(DS.Color.accent)
                 .environment(model)
                 .environment(liveCaptions)
+                .environment(\.programConnections, programs)
                 .frame(minWidth: 880, idealWidth: 900, maxWidth: .infinity, minHeight: 600, idealHeight: 640, maxHeight: .infinity)
                 .preferredColorScheme(model.settings.preferredColorScheme)
                 .bindsMainWindowOpening(to: model)
