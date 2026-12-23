@@ -101,7 +101,7 @@ struct TranscriptTitleHeading: View {
                 leaf: "Transcript.Heading.MenuItem.Rename"
             ) { model.renameRequests &+= 1 },
         ]
-        if model.calendarMeetings.readsCalendar, let entry = model.selectedEntryID.flatMap(model.libraryEntry(id:)) {
+        if let entry = model.selectedEntryID.flatMap(model.libraryEntry(id:)), model.calendarMeetings.offersEvent(for: entry) {
             items.append(MenuActionItem(
                 id: "linkToEvent", title: Text("Link to Calendar Event…"), symbol: "calendar",
                 isEnabled: { model.canRenameOpenTranscript }, leaf: "Transcript.Heading.MenuItem.LinkToCalendarEvent"

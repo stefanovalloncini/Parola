@@ -284,7 +284,12 @@ final class CalendarMeetings {
     @discardableResult
     func askForEvent(of entry: LibraryEntry) -> Task<Void, Never>? {
         let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
-        return eventLinker.open(for: entry.id, shownTitle: title, calendar: calendar)
+        return eventLinker.open(for: entry.id, shownTitle: title, takesGuests: settings.meetingSpeakersFromCalendar, calendar: calendar)
+    }
+
+    /// Link to Calendar Event… shows for a take or an imported file; a web page's audio has no event of yours behind it.
+    func offersEvent(for entry: LibraryEntry?) -> Bool {
+        readsCalendar && entry?.manifest.source != .web
     }
 
     /// A switch left on after access was taken back says so in the pane; it never asks from here.

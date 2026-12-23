@@ -20,6 +20,7 @@ struct CalendarEventLinkerTests {
     private func makeModel(_ label: String, events: [MeetingCalendarEvent]) -> AppModel {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("event-link-\(label)"))
         model.calendarMeetings.calendar = FakeCalendar(events: events)
+        model.settings.meetingSpeakersFromCalendar = true
         return model
     }
 
@@ -62,6 +63,35 @@ struct CalendarEventLinkerTests {
         #expect(restored)
     }
 
+    @Test("guests come only with speaker names from the calendar on, and an event without any leaves the ones there")
+    func guestsFollowTheSwitch() async throws {
+        let model = makeModel("guests", events: [Self.event("Design review", startsIn: -12, attendees: Self.guests), Self.event("Solo", startsIn: 60)])
+        let entry = try await add("Interview with Ana", source: .user, to: model)
+        let marco = [SpeakerCandidate(name: "Marco")]
+        try await model.library.setSpeakerCandidates(marco, for: entry.id)
+        await model.refreshLibraryAndWait()
+        let linker = model.calendarMeetings.eventLinker
+
+        model.settings.meetingSpeakersFromCalendar = false
+        await model.calendarMeetings.askForEvent(of: entry)?.value
+        #expect(linker.ask?.takesGuests == false)
+        #expect(linker.ask?.chosen?.attendees.isEmpty == true)
+        #expect(linker.ask?.canLink == false, "the title stays and no guest comes, so there is nothing to link")
+        linker.ask?.replacesTitle = true
+        await linker.link()?.value
+        #expect(try await model.library.load(entry.id).entry.speakerCandidates == marco)
+
+        model.settings.meetingSpeakersFromCalendar = true
+        await model.refreshLibraryAndWait()
+        await model.calendarMeetings.askForEvent(of: entry)?.value
+        linker.ask?.chosenID = "Solo"
+        linker.ask?.replacesTitle = true
+        await linker.link()?.value
+        let linked = try await model.library.load(entry.id).entry
+        #expect(linked.title == "Solo")
+        #expect(linked.speakerCandidates == marco)
+    }
+
     @Test("a name Parola made up gives way to the nearest event's title")
     func madeUpNameGivesWay() async throws {
         let model = makeModel("made-up", events: [
@@ -82,11 +112,14 @@ struct CalendarEventLinkerTests {
         #expect(try await model.library.load(entry.id).entry.title == "Standup")
     }
 
+    nonisolated private static let stamp = AppModel.liveRecordingTitle(category: .meeting, endedAt: Date(timeIntervalSinceReferenceDate: 820_000_000))
+
     @Test("only a name Parola wrote counts as made up: a file's own name and an old typed title don't", arguments: [
-        ("Meeting 22 Dec 2026 at 10:30", EntrySource.systemAudio, true),
-        ("Recording 22 Dec 2026 at 10:30 (not transcribed)", .microphone, true),
-        ("Meeting 3 with Ana", .systemAudio, false),
-        ("Board meeting 22 Dec 2026 at 10:30", .systemAudio, false),
+        (stamp, EntrySource.systemAudio, true),
+        (AppModel.takeTitle(stamp, suffix: .notTranscribed), .microphone, true),
+        ("Meeting 2026 budget", .systemAudio, false),
+        ("Board " + stamp, .systemAudio, false),
+        (stamp + " with Ana", .systemAudio, false),
         ("", .microphone, true),
         ("", .file, false),
     ])
