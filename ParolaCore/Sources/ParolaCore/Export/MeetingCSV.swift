@@ -63,7 +63,7 @@ public struct MeetingRecord: Sendable {
             createdAt: loaded.entry.createdAt,
             durationSeconds: loaded.entry.durationSeconds ?? transcript.durationSeconds,
             kind: loaded.entry.category,
-            summary: transcript.summary?.text,
+            summary: transcript.summary?.page(),
             transcript: transcript,
             notes: loaded.entry.segmentNotes,
             labels: loaded.entry.labels,

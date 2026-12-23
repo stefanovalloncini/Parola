@@ -60,6 +60,13 @@ public struct Summary: Codable, Hashable, Sendable {
         self.leftOut = leftOut
     }
 
+    /// The text with the action items in a section under it, for a place that has no list of its own for them; empty without a text.
+    public func page(actionItemsHeading: String = String(localized: "Action Items")) -> String {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !actionItems.isEmpty else { return text }
+        return text + "\n\n## \(actionItemsHeading)\n\n" + actionItems.map { "- \($0)" }.joined(separator: "\n")
+    }
+
     private enum CodingKeys: String, CodingKey {
         case text, chapters, actionItems, provider, leftOut
     }
