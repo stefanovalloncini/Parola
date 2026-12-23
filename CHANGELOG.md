@@ -201,6 +201,8 @@ The changes you are most likely to notice:
 - `parola app <command> [json]` sends a command to the running Parola over its automation bridge and prints the reply as JSON. `parola app --list` lists the commands, each with a one-line summary.
 - `parola app transcribe` queues files in the running Parola with their own language, model, export formats and export folder. With `--wait` it follows them with a progress bar, prints each file's library entry and exports, and exits with 1 when one fails or Parola refuses one, which it names. `parola app transcribe --wait` says when Parola is waiting for an answer to its question, instead of sitting silent.
 - On a Mac with a managed configuration, `parola` and `parola-mcp` no longer accept an environment variable in its place, so the features your organization switched off stay off.
+- `parola library search`, `show` and `export` find, print and write the transcripts in your library, and `parola ask` answers a question across them with Apple Intelligence on this Mac and lists its sources. They work with Parola open or closed.
+- `parola words` and `parola snippets` list, add and remove words and snippets. Adding and removing go through the running app, so its automation bridge has to be on.
 
 ### Automation
 - The first `parola://` link after a launch that would start a recording, a meeting or dictation asks you first, so a web page can't make Parola listen on its own. The answer holds until you quit Parola or take it back in Settings ▸ MCP & Automation, and the Record widget never asks.
@@ -212,6 +214,7 @@ The changes you are most likely to notice:
 - `parola_transcribe` no longer replaces a file that is already at `output_path`: the call fails and says so. Pass `overwrite: true` to replace it.
 - `parola mcp --allow <folder>` keeps the files the MCP tools read and write inside the folders you name. [docs/mcp.md](docs/mcp.md) has an example.
 - The bridge's `setAIServices` asks you first when a program adds an online service or changes where one sends your audio or transcripts, and names the host. Renaming, reordering and removing services asks nothing.
+- New MCP tools rename a library entry, set or clear its labels, move it to a folder, add a line to its notes, and list, add and remove words. Each call changes one entry or word through the running app, and none deletes a recording.
 
 ### Improved
 - When a speech model or the speaker detection fails, Parola says what you can do, such as downloading the model again, closing some apps or picking another model, in your language. The message used to end in a library's English error text. The command line still prints that text after the plain sentence.
