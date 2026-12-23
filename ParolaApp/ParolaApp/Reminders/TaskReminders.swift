@@ -55,6 +55,8 @@ struct ReminderTask: Identifiable, Equatable {
 @MainActor
 protocol TaskRemindersHost: PersonalDataSource {
     var meetingMeLabel: String { get }
+    var library: LibraryStore { get }
+    var selectedEntryID: LibraryEntry.ID? { get }
     func libraryEntry(id: LibraryEntry.ID) -> LibraryEntry?
 }
 
@@ -268,7 +270,8 @@ final class TaskReminders {
         let content = PersonalDataContent(
             transcript: Transcript(segments: [], language: "", modelName: "", actionItems: items), title: ask.transcript
         )
-        let search = await PersonalDataHider(host).readyFinder.search(content)
+        let whole = host.selectedEntryID == ask.entryID ? host.transcript : try? await host.library.load(ask.entryID).document.transcript
+        let search = await PersonalDataHider(host).search(content, within: whole.map { PersonalDataContent(transcript: $0) })
         let hidden = search.mask().hiding(content)
         let titles = hidden.transcript.actionItems?.map(\.task) ?? []
         let written = zip(tasks, titles).compactMap { task, title in
