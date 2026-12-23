@@ -30,6 +30,8 @@ struct SpeakersSheet: View {
                     }
                 } header: {
                     Text("Speakers in this transcript")
+                } footer: {
+                    if !transcript.uniqueSpeakers.isEmpty { Text("Tap a name to change it.") }
                 }
                 if !suggestions.isEmpty, focused != nil {
                     Section {
@@ -88,7 +90,7 @@ struct SpeakersSheet: View {
                 mergeMenu(speaker)
             }
         }
-        .listRowBackground(focused == speaker ? DS.Color.selectionWash : Color.clear)
+        .listRowBackground(focused == speaker ? DS.Color.selectionWash : nil)
     }
 
     /// The label a new name replaces, and how long the speaker talks.

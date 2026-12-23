@@ -9716,7 +9716,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Persone"
+            "value": "Speaker"
           }
         }
       }
@@ -12936,6 +12936,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speaker in questa trascrizione"
+          }
+        }
+      }
+    },
+    "Tap a name to change it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf einen Namen tippen, um ihn zu ändern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca un nombre para cambiarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchez un nom pour le modifier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocca un nome per cambiarlo."
           }
         }
       }
