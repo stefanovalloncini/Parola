@@ -21,6 +21,7 @@ struct RecordingSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var gate = RecordingDiscardGate()
     @State private var showingPocketMode = false
     @State private var showingNotes = false
@@ -289,10 +290,22 @@ struct RecordingSheet: View {
         .accessibilityHidden(true)
     }
 
+    private var hasWords: Bool { !coordinator.liveSegments.isEmpty || !coordinator.livePartialText.isEmpty }
+
+    /// Before the first words the page says that it listens.
+    private var moreWordsCome: Bool {
+        guard !coordinator.modelIsMissing, !coordinator.isPaused else { return false }
+        return switch coordinator.takePhase {
+        case .recording: hasWords
+        case .finishing: true
+        default: false
+        }
+    }
+
     private var liveText: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                if !isPreparing, coordinator.liveSegments.isEmpty, coordinator.livePartialText.isEmpty {
+                if !isPreparing, !isFinishing, !coordinator.modelIsMissing, !hasWords {
                     Text("Listening…")
                         .foregroundStyle(DS.Color.liveTail)
                 }
@@ -304,6 +317,7 @@ struct RecordingSheet: View {
                     Text(coordinator.livePartialText)
                         .foregroundStyle(DS.Color.liveTail)
                 }
+                if moreWordsCome { RunTail(lines: typeSize.isAccessibilitySize ? 1 : 2) }
             }
             .font(.title3)
             .lineSpacing(4)

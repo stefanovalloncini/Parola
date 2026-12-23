@@ -35,6 +35,8 @@ struct TranscriptDetailView: View {
     @State private var confirmingDelete = false
     @State private var confirmingAudioDelete = false
     @State private var confirmingTranscribeAgain = false
+    /// The run has ended and its text is being read from the library.
+    @State private var awaitsText = false
     @State private var ignoringPhrase: String?
     @State private var notes: NotesDraft?
     @State private var part = TranscriptPart.transcript
@@ -163,7 +165,11 @@ struct TranscriptDetailView: View {
         }
         .onChange(of: model.coordinator.transcribingEntryID) { previous, current in
             guard previous == entryID, current != entryID else { return }
-            Task { await reload() }
+            awaitsText = true
+            Task {
+                await reload()
+                awaitsText = false
+            }
         }
         .onDisappear {
             guard playback.entryID == entryID else { return }
@@ -257,10 +263,9 @@ struct TranscriptDetailView: View {
             isEmpty: transcriptIsEmpty,
             offersTranscribe: Self.isUntranscribed(loaded.document),
             isBusy: model.coordinator.isOccupied,
-            isTranscribing: model.coordinator.transcribingEntryID == loaded.entry.id,
+            run: model.coordinator.transcribingEntryID == loaded.entry.id || awaitsText ? model.coordinator : nil,
             failure: model.coordinator.transcriptionFailure(of: loaded.entry.id),
             onTranscribe: { transcribe(loaded) },
-            onCancelTranscribe: { model.coordinator.cancelFileTranscription() },
             showSpeaker: showSpeaker,
             query: find.appliedQuery,
             matchingSet: find.matchSet,
@@ -790,10 +795,10 @@ private struct TranscriptScrollView<Header: View>: View {
     let isEmpty: Bool
     let offersTranscribe: Bool
     let isBusy: Bool
-    let isTranscribing: Bool
+    /// Set while this recording's text is being made.
+    let run: TranscriptionCoordinator?
     let failure: String?
     let onTranscribe: () -> Void
-    let onCancelTranscribe: () -> Void
     let showSpeaker: Bool
     let query: String
     let matchingSet: Set<TranscriptSegment.ID>
@@ -813,27 +818,21 @@ private struct TranscriptScrollView<Header: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     header
                         .padding(.bottom, DS.Spacing.large)
-                    if isEmpty, offersTranscribe {
+                    if isEmpty, offersTranscribe, let run {
+                        RunningText(phase: run.phase, progress: run.progress, stop: { run.cancelFileTranscription() })
+                    } else if isEmpty, offersTranscribe {
                         ContentUnavailableView {
                             Label("Not transcribed", systemImage: "waveform")
                         } description: {
-                            if isTranscribing {
-                                Text("Transcribing…")
-                            } else if let failure {
+                            if let failure {
                                 Text(failure)
                             } else {
                                 Text("This recording hasn’t been transcribed yet.")
                             }
                         } actions: {
-                            if isTranscribing {
-                                ProgressView()
-                                Button("Cancel", role: .cancel, action: onCancelTranscribe)
-                                    .buttonStyle(.bordered)
-                            } else {
-                                Button("Transcribe", action: onTranscribe)
-                                    .buttonStyle(.borderedProminent)
-                                    .disabled(isBusy)
-                            }
+                            Button("Transcribe", action: onTranscribe)
+                                .buttonStyle(.borderedProminent)
+                                .disabled(isBusy)
                         }
                         .frame(maxWidth: .infinity, minHeight: 280)
                     } else if isEmpty {
