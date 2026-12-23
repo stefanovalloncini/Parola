@@ -59,13 +59,13 @@ struct SummaryOptionsPopover: View {
     private func styleNote(_ style: SummaryOptions.Style) -> LocalizedStringKey? {
         switch style {
         case .standard: nil
-        case .meeting: "Decisions, open points, and who does what by when."
+        case .meeting: "Decisions, open points, and who does what by when. This style sets the dimmed options itself."
         case .automatic: "Meeting for recorded meetings with two or more people, Standard for the rest."
         }
     }
 
     private func toggle(_ title: LocalizedStringKey, isOn: Binding<Bool>, leaf: String) -> some View {
-        Toggle(title, isOn: isOn)
+        Toggle(isOn: isOn) { OptionName(title: title) }
             .axLeaf(leaf)
     }
 
@@ -113,5 +113,16 @@ struct SummaryOptionsPopover: View {
             get: { model.settings.summaryOptions.customPrompt ?? "" },
             set: { model.settings.summaryOptions.customPrompt = $0.isEmpty ? nil : $0 }
         )
+    }
+}
+
+/// A form leaves a switch's name at full strength when the switch is off limits, so the name dims itself.
+private struct OptionName: View {
+    @Environment(\.isEnabled) private var isEnabled
+    let title: LocalizedStringKey
+
+    var body: some View {
+        Text(title)
+            .opacity(isEnabled ? 1 : DS.Opacity.disabled)
     }
 }
