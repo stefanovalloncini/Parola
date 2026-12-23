@@ -83,8 +83,6 @@ extension AppModel {
 
     func seekToSegment(id: TranscriptSegment.ID) { playback.chooseSegment(id: id) }
 
-    func skip(by seconds: Double) { playback.skip(by: seconds) }
-
     func stepSegment(forward: Bool) { playback.step(forward: forward) }
 
     func updateCurrentSegment(time: Double) { playback.updateCurrentSegment(time: time) }

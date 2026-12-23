@@ -60,15 +60,6 @@ final class TranscriptComparison {
         losses = nil
     }
 
-    /// For a render or a test: shows a pair already loaded.
-    func show(_ pair: TranscriptPair, diff: TranscriptDiff) {
-        close()
-        entryID = pair.entryID
-        self.pair = pair
-        self.diff = diff
-        cut()
-    }
-
     private func compare() {
         guard let pair else { return }
         generation &+= 1

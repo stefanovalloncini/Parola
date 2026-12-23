@@ -99,10 +99,6 @@ final class BrowserURLResolver {
         return url
     }
 
-    func invalidate() {
-        cache.removeAll(keepingCapacity: true)
-    }
-
     private static func isRunning(bundleID: String) -> Bool {
         NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundleID }
     }

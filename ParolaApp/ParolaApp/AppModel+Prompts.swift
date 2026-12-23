@@ -432,10 +432,6 @@ extension AppModel {
         }
     }
 
-    func writeCardMetadata(for id: LibraryEntry.ID, transcript: Transcript) async -> CardMetadataOutcome {
-        await runCardMetadata(for: id, transcript: transcript, freshWording: false).outcome
-    }
-
     func runCardMetadata(
         for id: LibraryEntry.ID,
         transcript: Transcript,

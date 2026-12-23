@@ -154,7 +154,6 @@ struct LibraryRowDisplay: Identifiable, Equatable {
     let sourceKind: EntrySourceKind
 
     var id: LibraryEntry.ID { entry.id }
-    var folderPath: String? { folder?.path }
     var pinned: Bool { entry.pinned }
     var noteCount: Int { entry.segmentNotes.count + entry.takeNotes.count }
     var labels: [String] { entry.labels }

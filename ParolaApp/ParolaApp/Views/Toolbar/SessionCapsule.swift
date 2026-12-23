@@ -7,8 +7,6 @@ struct SessionCapsule: View {
     @Environment(AppModel.self) private var model
     @State private var isOnScreen = true
 
-    nonisolated static let height = ToolbarCapsuleChrome.height
-
     /// What VoiceOver reads for the time: what the take is doing, then its length in words.
     nonisolated static func label(
         for take: RecordingSession, now: Date, bundle: Bundle = .main, locale: Locale = AppFormat.locale

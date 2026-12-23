@@ -42,7 +42,6 @@ enum DS {
     enum Radius {
         static let small: CGFloat = 6
         static let regular: CGFloat = 12
-        static let large: CGFloat = 14
         /// A kind's tile, in a row or on the shelf.
         static let tile: CGFloat = 8
         /// Chat bubbles and the chat composer, on both platforms.
@@ -81,18 +80,16 @@ enum DS {
     /// Letter-spacing for the display tiers; SwiftUI takes tracking as a view modifier, so the call site pairs the two.
     enum Tracking {
         static let wordmark: CGFloat = -1.5
-        static let hero: CGFloat = -1.0
         static let display: CGFloat = -0.5
     }
 
     /// Fixed tiers, ours rather than the system text styles, so a tier means the same thing
     /// on every surface. Pick by role — page title, section heading, row title, meta line, caption.
     /// SF throughout, SF Rounded for the clocks. The transcript reading surface can switch to New York:
-    /// pass `serif:` to `transcript`.
+    /// pass `serif:` to `transcriptCompact` or `transcript(step:serif:)`.
     enum Font {
         /// The brand lockup on the first-run stage, nowhere else.
         static let wordmark = SwiftUI.Font.system(size: 56, weight: .bold)
-        static let hero = SwiftUI.Font.system(size: 40, weight: .bold)
         static let display = SwiftUI.Font.system(size: 28, weight: .bold)
         static let title = SwiftUI.Font.system(size: 22, weight: .semibold)
         /// One step above `heading`, so a sheet's title still leads the sections inside it.
@@ -107,18 +104,11 @@ enum DS {
         static let secondaryDigits = SwiftUI.Font.system(size: 12).monospacedDigit()
         static let caption = SwiftUI.Font.system(size: 11, weight: .medium)
         static let mono = SwiftUI.Font.system(size: 12, design: .monospaced).monospacedDigit()
-        static let transcript = SwiftUI.Font.system(size: 17)
         static let transcriptCompact = SwiftUI.Font.system(size: 15)
-        private static let serifTranscript = SwiftUI.Font.system(size: 17, design: .serif)
         private static let serifTranscriptCompact = SwiftUI.Font.system(size: 15, design: .serif)
 
-        static func transcript(serif: Bool) -> SwiftUI.Font { serif ? serifTranscript : transcript }
         static func transcriptCompact(serif: Bool) -> SwiftUI.Font { serif ? serifTranscriptCompact : transcriptCompact }
         static let excerpt = SwiftUI.Font.system(size: 14)
-
-        static func transcript(size: TranscriptTextSize, serif: Bool) -> SwiftUI.Font {
-            SwiftUI.Font.system(size: size.points, design: serif ? .serif : .default)
-        }
     }
 
     /// The active palette every element color funnels through. AppModel.applyTheme() sets it on the main actor.
