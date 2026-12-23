@@ -96,8 +96,9 @@ folders.
 - A folder that doesn't exist stops the server at launch, with a message on
   stderr.
 - Links to web pages, the library and Parola's own folders are not affected:
-  `save` still copies a recording into the library, and `parola_screenshot`
-  still writes to Parola's cache.
+  `save` still copies a recording into the library, the tools that
+  [change an entry or a word](#changing-an-entry-or-a-word) still do, and
+  `parola_screenshot` still writes to Parola's cache.
 
 Without `--allow` the tools take any path. `parola-mcp` doesn't have the option
 and refuses to start with it; use `parola mcp`.
@@ -127,13 +128,16 @@ installed. App tools talk to a running Parola.app over a local bridge.
 | `parola_read_entry` | A stored transcript whole: its title, the day it was recorded, then one line per segment with its start time and speaker. Args: `id`. |
 | `parola_ask_library` | Ask a question across stored transcripts and get an answer from the on-device model, each claim cited as `[n]`, with the sources listed after it. See [Asking the library](#parola_ask_library) below. Args: `question`, and at most one scope: `ids`, `folder`, `person`, or `after` and `before`. |
 | `parola_library_stats` | What the library adds up to: transcripts, audio, words, time spent transcribing, coverage, and a per-model table with each model's speed. Entries in Recently Deleted are left out. The word total is partial on bundles written before word counts existed, so `wordsCountedFor` says how many entries it covers. No arguments. |
+| `parola_list_words` | The Words list as JSON, in the order it runs: `id`, `heard`, `written`, `appliesTo` (`dictation`, `transcripts` or `both`), `enabled`, `starred`, `regex` and how many times it was `used`. No arguments. |
 | `parola_summarize` | Transcribe a file, then summarise it with the on-device LLM: a short summary followed by its chapters. Args: `path`, optional `model`, `language`. |
 | `parola_open_app` | Launch Parola.app and wait for its bridge. Args: `timeoutMs`, `bundleID` (`app.parola.ParolaApp`, the default, or `app.parola.ParolaApp.dev`; no other app opens). |
 
 ### App tools
 
 `parola_select_model`, `parola_transcribe_file`, `parola_transcribe_youtube`,
-`parola_load_entry`, `parola_start_batch`, `parola_add_batch_files`,
+`parola_load_entry`, `parola_rename_entry`, `parola_set_entry_labels`,
+`parola_move_entry`, `parola_add_entry_note`, `parola_add_word`,
+`parola_remove_word`, `parola_start_batch`, `parola_add_batch_files`,
 `parola_run_prompt`, `parola_get_state`, `parola_get_state_revision`,
 `parola_get_accessibility_tree`, `parola_screenshot`, `parola_wait_for_phase`,
 `parola_wait_for_batch_job`, `parola_wait_for_revision`,
@@ -172,10 +176,37 @@ see [test-bridge.md](test-bridge.md#from-a-shell).
 
 `tools/list` gives each tool the MCP `annotations` a client can use to decide
 when to ask you first. `readOnlyHint` is true for tools that change nothing.
-`destructiveHint` is true for those that can delete or replace a file or a
-library entry, such as `parola_transcribe` with `overwrite`. `openWorldHint` is
+`destructiveHint` is true for those that can delete or replace a file, a
+library entry, its title or labels, or a word, such as `parola_transcribe` with
+`overwrite`. `openWorldHint` is
 true for those that can use the network, which includes downloading a model the
 first time it is needed.
+
+### Changing an entry or a word
+
+These go through the running app, which holds the library and the Words list, so
+its window shows the change at once and nothing a person is typing is lost. They
+stay inside Parola, so they don't ask first.
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `parola_rename_entry` | `id`, `title` | Gives the entry a title. The reply has `previousTitle`. |
+| `parola_set_entry_labels` | `id`, `labels`, `keepExisting` | Leaves the entry with exactly these labels; `[]` clears them. With `keepExisting: true` they are added to the ones it has. The reply has `previousLabels`. |
+| `parola_move_entry` | `id`, `folder` | Files the entry in an existing folder, given as a path such as `Clients/Acme`; `""` takes it out of its folder. The reply has `previousFolder`. |
+| `parola_add_entry_note` | `id`, `text`, `time` | Adds one line to the entry's notes, at `time` in whole seconds from the start (0 when left out). The lines already there stay. |
+| `parola_add_word` | `heard`, `written`, `appliesTo` | Adds a word, for `dictation`, `transcripts` or `both` (the default). One already there is left as it is, with `added: false`. |
+| `parola_remove_word` | `id` | Removes the word `parola_list_words` gives that id. The reply has it as it was. |
+
+Each call changes one entry or one word, and none deletes a recording. In Parola,
+Edit ▸ Undo takes back a title, labels or a move. A call is refused, and changes
+nothing, when:
+
+- no entry or word has that `id` (`NOT_FOUND`);
+- the entry is in Recently Deleted, or its audio is being trimmed (`PRECONDITION`);
+- the heard text is in Words already with another written form (`PRECONDITION`):
+  remove that word first;
+- the folder doesn't exist, the text is blank or has a line break, or `time` is
+  past the end of the recording (`INVALID_ARGS`).
 
 ## parola_search_library
 

@@ -12,13 +12,14 @@ public enum EngineTool: String, CaseIterable, Sendable {
     case readEntry        = "parola_read_entry"
     case askLibrary       = "parola_ask_library"
     case libraryStats     = "parola_library_stats"
+    case listWords        = "parola_list_words"
     case summarize        = "parola_summarize"
     case openApp          = "parola_open_app"
 
     var readsLibrary: Bool {
         switch self {
         case .transcribe, .searchLibrary, .listRecent, .chaptersAndFlags, .readEntry, .askLibrary, .libraryStats: true
-        case .listModels, .listEngines, .summarize, .openApp: false
+        case .listModels, .listEngines, .listWords, .summarize, .openApp: false
         }
     }
 
@@ -27,7 +28,7 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .transcribe: .writes(replaces: true, network: true)
         case .summarize: .writes(network: true)
         case .openApp: .writes()
-        case .listModels, .listEngines, .searchLibrary, .listRecent, .chaptersAndFlags, .readEntry, .askLibrary, .libraryStats: .reads
+        case .listModels, .listEngines, .searchLibrary, .listRecent, .chaptersAndFlags, .readEntry, .askLibrary, .libraryStats, .listWords: .reads
         }
     }
 
@@ -161,6 +162,13 @@ public enum EngineTool: String, CaseIterable, Sendable {
                 name: rawValue,
                 annotations: annotations,
                 description: "Report what Parola's library holds: how many transcripts, how much audio, how long transcribing took, and the speed each model ran at. Entries in Recently Deleted are left out.",
+                inputSchema: AnyEncodable(["type": "object", "properties": [String: Any]()] as [String: Any])
+            )
+        case .listWords:
+            return MCPTool(
+                name: rawValue,
+                annotations: annotations,
+                description: "List Parola's Words list as JSON, in the order it runs: what Parola hears and what it writes instead, on dictated text, on transcripts or on both. Each entry has the id parola_remove_word takes, and how many times it changed text.",
                 inputSchema: AnyEncodable(["type": "object", "properties": [String: Any]()] as [String: Any])
             )
         case .summarize:
