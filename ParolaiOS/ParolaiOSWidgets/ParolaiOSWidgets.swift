@@ -21,6 +21,7 @@ struct ParolaQuickActionsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "com.parola.QuickActions", provider: ParolaTimelineProvider()) { entry in
             ParolaWidgetView(entry: entry)
+                .tint(Color("AccentColor"))
         }
         .configurationDisplayName("Parola")
         .description("Record and see your latest transcripts.")
@@ -32,6 +33,7 @@ struct ParolaWeekWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "com.parola.Week", provider: ParolaTimelineProvider()) { entry in
             ParolaWeekView(entry: entry)
+                .tint(Color("AccentColor"))
         }
         .configurationDisplayName("This week")
         .description("The words and minutes you transcribed this week.")
