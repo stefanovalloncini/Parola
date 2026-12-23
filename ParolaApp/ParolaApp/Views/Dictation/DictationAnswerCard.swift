@@ -14,10 +14,15 @@ struct DictationAnswerCard: View {
 
     var body: some View {
         if let card = question.card {
-            VStack(alignment: .leading, spacing: DS.Spacing.small) {
+            VStack(alignment: .leading, spacing: 0) {
                 asked(card)
-                answer(card)
-                buttons(card)
+                VStack(alignment: .leading, spacing: DS.Spacing.small) { answer(card) }
+                    .padding(.top, DS.Spacing.tight)
+                // They come once there is something to do with the answer, which also says it is finished.
+                if card.ending != nil {
+                    buttons(card)
+                        .padding(.top, DS.Spacing.regular)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .task(id: copied) {
@@ -38,12 +43,15 @@ struct DictationAnswerCard: View {
                     .fixedSize()
             }
             Text(verbatim: card.question)
+                .fontWeight(.regular)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .help(Text(verbatim: card.question))
             Spacer(minLength: DS.Spacing.small)
             Button { question.end() } label: {
-                Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
             }
             .buttonStyle(GlyphButtonStyle(side: DS.Floating.control, form: .circle))
             .help("Dismiss")
@@ -52,6 +60,8 @@ struct DictationAnswerCard: View {
         }
         .font(DS.Font.caption)
         .foregroundStyle(.secondary)
+        // The × sits in the corner's curve, and its height doesn't push the words down.
+        .padding([.top, .trailing], -DS.Spacing.tight)
     }
 
     @ViewBuilder
@@ -85,6 +95,8 @@ struct DictationAnswerCard: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                // A line of the answer's own height, so the first words come in where the dots were.
+                .frame(height: 16)
             } else {
                 MarkdownView(blocks: ChatMarkdown.blocks(excerpt.text), style: style)
                     .foregroundStyle(.primary)
@@ -98,8 +110,16 @@ struct DictationAnswerCard: View {
         }
     }
 
+    /// Closer together where a language's words are long.
     private func buttons(_ card: SpokenQuestionController.Card) -> some View {
-        HStack(spacing: DS.Spacing.medium) {
+        ViewThatFits(in: .horizontal) {
+            buttons(card, spacing: DS.Spacing.medium)
+            buttons(card, spacing: DS.Spacing.regular)
+        }
+    }
+
+    private func buttons(_ card: SpokenQuestionController.Card, spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
             switch card.ending {
             case .failed(_, let canTryAgain)?:
                 if canTryAgain {
@@ -109,24 +129,20 @@ struct DictationAnswerCard: View {
             case .nothing?:
                 openAskLibrary
             case .answered?, nil:
-                Group {
-                    button(
-                        question.replaces ? "Replace" : "Insert",
-                        help: question.replaces ? "Puts the answer in place of the selected text" : "Puts the answer where the cursor is",
-                        id: "HUD.Button.InsertAnswer"
-                    ) { question.insert() }
-                    button(copied ? "Copied" : "Copy", help: "Copy Answer", id: "HUD.Button.CopyAnswer") {
-                        question.copy()
-                        copied = true
-                    }
+                button(
+                    question.replaces ? "Replace" : "Insert",
+                    help: question.replaces ? "Puts the answer in place of the selected text" : "Puts the answer where the cursor is",
+                    id: "HUD.Button.InsertAnswer"
+                ) { question.insert() }
+                button(copied ? "Copied" : "Copy", help: "Copy Answer", id: "HUD.Button.CopyAnswer") {
+                    question.copy()
+                    copied = true
                 }
-                .disabled(card.ending == nil)
                 // Ask Library never sees the selected text, so there is no asking more about it there.
                 button(
                     card.isAboutSelection == true ? "Open Ask Library" : "Ask More",
                     help: "Opens Ask Library with this question and its answer", id: "HUD.Button.AskMore"
                 ) { question.askMore() }
-                    .disabled(card.turnID == nil)
             }
         }
     }
@@ -138,6 +154,7 @@ struct DictationAnswerCard: View {
     private func button(_ title: LocalizedStringKey, help: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .buttonStyle(.quiet)
+            .lineLimit(1)
             .font(DS.Font.caption.weight(.semibold))
             .foregroundStyle(DS.Color.accentInk)
             .help(help)
