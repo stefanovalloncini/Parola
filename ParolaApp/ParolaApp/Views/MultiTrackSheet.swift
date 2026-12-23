@@ -11,11 +11,6 @@ struct MultiTrackSheet: View {
     private var problem: ConversationTracks.Problem? { model.conversationDraft.map(\.problem) ?? .tooFew }
     private var isStarting: Bool { model.conversationDraft?.isStarting == true }
 
-    /// Every track the sheet takes shows at once, so the list never scrolls a row under its edge.
-    private var listHeight: CGFloat {
-        max(150, CGFloat(min(rows.count, ConversationTracks.allowed.upperBound)) * MultiTrackRow.height + 2)
-    }
-
     private var reason: String? {
         if let problem { return AppModel.conversationProblemText(problem) }
         return model.conversationDraft?.filesDidNotAnswer == true ? AppModel.conversationFilesDidNotAnswerText() : nil
@@ -29,14 +24,18 @@ struct MultiTrackSheet: View {
             footer: { footerBody }
         )
         .sheetDescription(Text("One file per speaker, transcribed into one conversation. Each line is labeled with its file's speaker."))
-        .sheetSize(width: 540, minHeight: 420, maxHeight: 680)
+        .sheetSize(width: 540, minHeight: 420, maxHeight: 740)
         .footerHasCancel()
         .axBranch("MultiTrack")
     }
 
     private var contentBody: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            List {
+        SettingsForm {
+            Section {
+                if rows.isEmpty {
+                    InlineEmptyText("Add one file per speaker.")
+                        .axLeaf("Text.Empty")
+                }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     MultiTrackRow(
                         position: index + 1, row: row, speaker: speaker(row.id),
@@ -46,31 +45,20 @@ struct MultiTrackSheet: View {
                     )
                 }
                 .onMove { model.conversationDraft?.rows.move(fromOffsets: $0, toOffset: $1) }
-            }
-            .listStyle(.bordered)
-            .alternatingRowBackgrounds()
-            .frame(height: listHeight)
-            .axLeaf("List.Tracks")
-            .overlay {
-                if rows.isEmpty {
-                    Text("Add one file per speaker.")
-                        .font(DS.Font.secondary)
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .axLeaf("Text.Empty")
-                }
-            }
-            HStack {
                 Button("Add Files…") { model.addConversationFiles() }
+                    .sheetButton()
                     .disabled(rows.count >= ConversationTracks.allowed.upperBound)
                     .help("Choose more files, one per speaker.")
                     .axLeaf("Button.AddFiles")
-                Spacer()
+            } footer: {
+                Text("The tracks have to start at the same moment, as a multi-track recorder saves them. They can end at different times.")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .axLeaf("Text.StartTogether")
             }
-            Grid(alignment: .leading, horizontalSpacing: DS.Spacing.regular, verticalSpacing: DS.Spacing.small) {
-                GridRow {
-                    Text("Model")
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .gridColumnAlignment(.trailing)
+            SettingsSection {
+                SettingRow("Model") {
                     PillPickerButton(
                         icon: DS.Symbol.speechModel,
                         caption: String(localized: "Model"),
@@ -81,23 +69,14 @@ struct MultiTrackSheet: View {
                         ModelPickerPopover(searchText: $modelSearch, installedOnly: $installedOnly)
                     }
                 }
-                GridRow {
-                    Text("Language")
-                        .foregroundStyle(DS.Color.secondaryText)
+                SettingRow("Language") {
                     LanguagePickerView(leaf: "Button.Language")
                         .disabled(model.selectedModelCapabilities.supportedLanguages.isEnglishOnly)
                 }
             }
-            .font(DS.Font.body)
-            .controlSize(.small)
-            Text("The tracks have to start at the same moment, as a multi-track recorder saves them. They can end at different times.")
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .axLeaf("Text.StartTogether")
         }
+        .sheetForm()
         .disabled(isStarting)
-        .padding(DS.Spacing.regular)
     }
 
     private var footerBody: some View {
@@ -143,9 +122,6 @@ struct MultiTrackSheet: View {
 
 /// A track: its file, the speaker it is labelled with, and a way to take it out. Dragged to change the order.
 private struct MultiTrackRow: View {
-    /// The field, its padding and the bordered list's row insets.
-    static let height: CGFloat = 36
-
     let position: Int
     let row: ConversationDraft.Row
     @Binding var speaker: String
@@ -166,7 +142,9 @@ private struct MultiTrackRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityHidden(true)
             TextField("Speaker", text: $speaker, prompt: Text("Speaker name"))
+                .labelsHidden()
                 .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.leading)
                 .frame(width: 170)
                 .accessibilityLabel(Text("Speaker for \(row.url.lastPathComponent)"))
                 .axLeaf("Row.Field.Speaker.\(position)")
@@ -178,7 +156,6 @@ private struct MultiTrackRow: View {
             .accessibilityLabel(Text("Remove \(row.url.lastPathComponent)"))
             .axLeaf("Row.Button.Remove.\(position)")
         }
-        .padding(.vertical, 2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Track \(position), \(row.url.lastPathComponent)"))
         .menuAccessibility([[

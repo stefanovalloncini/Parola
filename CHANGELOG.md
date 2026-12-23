@@ -260,6 +260,7 @@ The changes you are most likely to notice:
 - Settings ▸ Local Models starts with the models on this Mac, recommends one, and says what each is used for and how fast it was. Unused ones are offered for deletion.
 - A damaged model can be repaired without downloading all of it again.
 - The Export sheet groups its options into the file, the text and the times. Options that only move times show once timestamps are on.
+- Sheets and option popovers are laid out like Settings: what belongs together is in one box, a line runs between the rows, and names are on the left with their controls on the right.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
