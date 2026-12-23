@@ -73,15 +73,7 @@ protocol CalendarEventLinkerHost: AnyObject {
     func noteLibraryFailure(_ action: String, _ error: Error)
 }
 
-extension AppModel: CalendarEventLinkerHost {
-    /// Read by the menus, so it asks the open entry's link and not the entry, which would redraw them on every library write.
-    var offersEventForOpenEntry: Bool { calendarMeetings.readsCalendar && selectedEntrySourceLink == nil }
-
-    func askForEventOfOpenEntry() {
-        guard let entry = selectedEntryID.flatMap(libraryEntry(id:)) else { return }
-        calendarMeetings.askForEvent(of: entry)
-    }
-}
+extension AppModel: CalendarEventLinkerHost {}
 
 /// Link to Calendar Event…: the events around a recording, and the one chosen giving it its title and its guests as names for the speakers.
 @MainActor
