@@ -154,18 +154,19 @@ struct ExportNoticeTests {
     func bulkExportKeepsGoing() async throws {
         let model = makeModel()
         var entries: [LibraryEntry] = []
-        // A name past the file system's 255-byte limit makes that one write throw.
-        let tooLong = "Bravo " + String(repeating: "x", count: 300)
-        for title in ["Alpha", tooLong, "Charlie"] {
+        // A name past the file system's 255-byte limit is shortened, so it is written like the others.
+        let long = "Delta " + String(repeating: "x", count: 300)
+        for title in ["Alpha", "Bravo", "Charlie", long] {
             entries.append(try await model.library.add(transcript: transcript(title), audioSource: nil, title: title))
         }
+        try FileManager.default.removeItem(at: entries[1].bundleURL)
         let folder = try scratch()
         defer { try? FileManager.default.removeItem(at: folder) }
 
         let notice = await model.exportEntries(entries, format: .txt, to: folder)
 
-        #expect(notice.message == "Exported 2 of 3")
-        #expect(notice.failures.map(\.name) == [tooLong])
+        #expect(notice.message == "Exported 3 of 4")
+        #expect(notice.failures.map(\.name) == ["Bravo"])
         #expect(notice.folder == folder)
         #expect(!notice.succeeded)
         #expect(notice.tone == .failure)

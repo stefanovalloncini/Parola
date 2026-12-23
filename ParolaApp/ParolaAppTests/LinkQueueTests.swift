@@ -81,7 +81,8 @@ extension TranscriberMockSuites {
                 #expect(model.batchJobs.map(\.status) == [.done, .failed, .done])
                 await waitUntil { model.libraryEntries.count == 2 }
                 #expect(Set(model.libraryEntries.map(\.title)) == ["Talk a1", "Talk c3"])
-                #expect(model.libraryEntries.allSatisfy { $0.manifest.source == .web })
+                let sources = Set(model.libraryEntries.map(\.manifest.source))
+                #expect(sources == [.web])
                 #expect(Set(model.libraryEntries.compactMap(\.sourceLink)) == [Self.links[0], Self.links[2]])
                 await waitUntil { fetcher.folders.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) } }
             }
@@ -95,7 +96,9 @@ extension TranscriberMockSuites {
             model.linkQueue.add(try videos(), into: nil)
             await waitUntil { model.canResumeBatch && !fetcher.asked.isEmpty }
 
-            #expect(fetcher.asked == [Self.links[0]])
+            // The next link may have begun when the failure arrives; none after it does.
+            #expect(fetcher.asked.first == Self.links[0])
+            #expect(!fetcher.asked.contains(Self.links[2]))
             #expect(model.batchJobs.map(\.status) == [.pending, .pending, .pending])
             #expect(model.exportNotice?.tone == .failure)
         }

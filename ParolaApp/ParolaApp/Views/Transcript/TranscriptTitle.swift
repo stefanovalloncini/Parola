@@ -101,11 +101,11 @@ struct TranscriptTitleHeading: View {
                 leaf: "Transcript.Heading.MenuItem.Rename"
             ) { model.renameRequests &+= 1 },
         ]
-        if let entry = model.selectedEntryID.flatMap(model.libraryEntry(id:)), model.calendarMeetings.offersEvent(for: entry) {
+        if model.offersEventForOpenEntry {
             items.append(MenuActionItem(
                 id: "linkToEvent", title: Text("Link to Calendar Event…"), symbol: "calendar",
                 isEnabled: { model.canRenameOpenTranscript }, leaf: "Transcript.Heading.MenuItem.LinkToCalendarEvent"
-            ) { model.calendarMeetings.askForEvent(of: entry) })
+            ) { model.askForEventOfOpenEntry() })
         }
         if filedBadge != nil {
             items.append(MenuActionItem(
