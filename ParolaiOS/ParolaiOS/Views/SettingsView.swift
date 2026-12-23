@@ -181,14 +181,14 @@ struct SettingsSheet: View {
             NavigationLink {
                 IgnoredSegmentsSettings()
                     .environment(model)
-                    .navigationTitle("Ignored Segments")
+                    .navigationTitle("Ignored Phrases")
                     .navigationBarTitleDisplayMode(.inline)
             } label: {
                 LabeledContent {
                     rulesValue(model.ignoredSegmentRules.filter(\.enabled).count)
                 } label: {
                     SettingsRowLabel(
-                        title: "Ignored Segments", symbol: "line.3.horizontal.decrease.circle",
+                        title: "Ignored Phrases", symbol: "line.3.horizontal.decrease.circle",
                         tint: DS.KindTile.foot(of: .audio)
                     )
                 }

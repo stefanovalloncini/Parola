@@ -1314,37 +1314,31 @@
         }
       }
     },
-    "Ignored Segments": {
+    "Ignored Phrases": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ignorierte Segmente"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ignored Segments"
+            "value": "Ignorierte Phrasen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segmentos ignorados"
+            "value": "Frases ignoradas"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segments ignorés"
+            "value": "Phrases ignorées"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segmenti ignorati"
+            "value": "Frasi ignorate"
           }
         }
       }
