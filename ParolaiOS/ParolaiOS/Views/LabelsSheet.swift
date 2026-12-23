@@ -6,6 +6,7 @@ struct LabelsSheet: View {
     let entry: LibraryEntry
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Only grows while the sheet is open: a label taken off its last transcript stays in reach.
     @State private var names: [String] = []
     @State private var carried: [String] = []
@@ -17,7 +18,8 @@ struct LabelsSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    HStack {
+                    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                    layout {
                         TextField("New Label", text: $newName)
                             .submitLabel(.done)
                             .onSubmit(add)
