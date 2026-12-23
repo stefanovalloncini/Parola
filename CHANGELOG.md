@@ -32,6 +32,9 @@ The changes you are most likely to notice:
 - When the dictation model doesn't speak your language, Settings ▸ Dictation offers up to two that do, installed ones first.
 - The minimal dictation dot says “Nothing heard” in words instead of an empty circle, and the overlay no longer dims the first line you say.
 - Ask by voice: record a shortcut in Settings ▸ Shortcuts and ask aloud. The answer shows in the dictation pill, from your library or about the text you selected, and Insert, Copy and Ask More are under it. Nothing is typed unless you press Insert.
+- Dictate and translate: record a shortcut in Settings ▸ Shortcuts, speak, and the text goes in in the language you picked. Names in your Words list stay as they are.
+- A new cleanup style, Fits the app: casual in chat apps, formal in email, as spoken everywhere else.
+- The cleanup styles keep the numbers, times, dates and names you say. If a reply changes one, Parola asks again, then puts your words in as spoken. Dictate and translate and Edit by voice check their numbers too.
 
 ### Transcripts and dictation
 - Corrections and Find & Replace are one list now, in Settings ▸ Words. Each entry applies to dictation, to transcripts or to both, shows how many times it changed text, and can be starred so the speech model hears it first. Existing corrections and rules move over on their own.
@@ -56,11 +59,12 @@ The changes you are most likely to notice:
 - A chat reply keeps coming when you leave the page or open another transcript.
 - When an AI service refuses its key or can't be reached, the message has a button to AI Settings, and a summary that failed always has one.
 - Add to Reminders… under a transcript's action items adds the ones you choose to a list in Apple Reminders, with the day when the text names one. Yours are already checked, and a task added before isn't added twice.
+- Professional tone keeps your numbers, times and names, and tells you when it wrote one that isn't in the text.
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
 - Delete an entry's audio and keep its transcript, from the library or the transcript's menu.
-- Ignore This Phrase… on a transcript line adds it to Ignored Segments, and Ignored Segments takes a pasted list, one phrase per line.
+- Ignore This Phrase… on a transcript line adds it to Ignored Phrases, and Ignored Phrases takes a pasted list, one phrase per line.
 - Find & Replace becomes Words, as on the Mac: each entry applies to dictation, to transcripts or to both, and starred or used ones go to the speech model when you dictate. Existing rules move over and apply to both.
 - The library sorts by length, by when an entry was last opened and by when it was last edited.
 - While you record, the Lock Screen and the Dynamic Island show the last line heard and the sound level of the last ten seconds.
@@ -122,15 +126,16 @@ The changes you are most likely to notice:
 - Rename Speaker… in a line's menu names that speaker in all their turns or in that turn only.
 - Speakers shows how long each person talks, and Merge Into… puts two speakers under one name. Keep Separate takes a merge back until you tap Apply.
 - When the model you picked doesn't know your language, Settings offers up to two that do, the ones on the device first.
-- Ignored Segments calls its entries phrases, as on the Mac.
+- Ignored Segments is now Ignored Phrases, as on the Mac.
 - Settings ▸ About links the privacy policy and lists the licenses of what the app uses.
 - Speech models stay out of the iCloud backup, and the introduction says how big a model is when it downloads later.
+- Models on device shows downloads with Pause, repairs damaged models, and lets you choose the model to use.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
-- Upcoming meetings from the calendar: with the switch on in Settings ▸ Record Meetings, the Library lists today's next three meetings that have a call link or guests, or tomorrow's first once today has none left. Each gets a Record button ten minutes before it starts, and Parola asks to record it when it starts. If the meeting's call starts at the same time, you get one prompt, not two. Off by default.
-- Link to Calendar Event…, in a transcript's menu and a Library row's, gives a recording the title of an event around the time it was made, and, with speaker names from the calendar on, offers the event's guests as names for the speakers. A title you typed stays unless you tick to replace it. It shows once a calendar switch is on in Settings ▸ Record Meetings.
-- Speaker names from the calendar: with the switch on in Settings ▸ Record Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
+- Upcoming meetings from the calendar: with the switch on in Settings ▸ Meetings, the Library lists today's next three meetings that have a call link or guests, or tomorrow's first once today has none left. Each gets a Record button ten minutes before it starts, and Parola asks to record it when it starts. If the meeting's call starts at the same time, you get one prompt, not two. Off by default.
+- Link to Calendar Event…, in a transcript's menu and a Library row's, gives a recording the title of an event around the time it was made, and, with speaker names from the calendar on, offers the event's guests as names for the speakers. A title you typed stays unless you tick to replace it. It shows once a calendar switch is on in Settings ▸ Meetings.
+- Speaker names from the calendar: with the switch on in Settings ▸ Meetings, a meeting recording keeps the names of the people invited to the event under way, and offers them first when you name its speakers. Choosing one who isn't in People yet adds them. Off by default, and the names never go into exports.
 - Mute your microphone during a recording from the pill, the Stage, the menu bar item or the Recording menu. The recording goes on and keeps silence where you were muted; in a meeting only your side goes quiet.
 - The recording pill has an Add Marker button beside Pause.
 - Settings ▸ Shortcuts has three shortcuts that work in any app while a recording runs: pause or resume, add a marker, mute or unmute the microphone. Each is off with no key until you record one, and other apps get the keys back when the recording ends.
@@ -198,6 +203,7 @@ The changes you are most likely to notice:
 - The German and Portuguese Pocket TTS voices for Read Aloud no longer have a sample to play before you download them, because the license of their recordings isn't stated.
 - Parola can install updates by itself when you quit it: Install updates automatically, in Settings ▸ Updates. Off by default.
 - When something fails for a reason Parola doesn't know, or an AI service stops partway through an answer, the message says so in plain words and what to try, in your language. It used to show the system's or the library's own text, as did moving to Applications, watching a folder and setting up the link tools.
+- After an update, Parola shows once what is new, in a few lines. Help ▸ What's New in Parola opens it again.
 
 ### Command line
 - `parola --version` and `parola-mcp --version` show the build number and the commit the tool was built from as well as the version. When the Parola app on the Mac is a newer build, `parola` says so in one line on stderr (never with `--mcp`).
@@ -233,9 +239,14 @@ The changes you are most likely to notice:
 - Outline rows are a short first sentence, or end in "…" when cut.
 - The text of a transcript starts at the same place in Segments, Paragraphs, Summary and Chat, with even space around each segment.
 - The recording page says when the microphone is muted, and "SAVING" while a recording finishes.
-- Settings: Record Meetings and Dictation have titles for their sections, the Storage rows line up, and several descriptions read more plainly.
+- Settings: Meetings and Dictation have titles for their sections, the Storage rows line up, and several descriptions read more plainly.
 - Search results, folder labels, the sidebar and Statistics are better aligned.
 - Lists in Settings are quieter: a row's buttons and the boxes around its fields stand out when you point at them, and an empty list shows an example of what goes in it.
+- Settings are easier to read: shorter notes in plain words, the settings most people need first in each pane, and rarely used ones behind a fold. Customization is now Appearance, Record Meetings is Meetings, and Ignored Segments is Ignored Phrases.
+- The Settings window shows each pane's name and what it is for in its title bar, without the empty band.
+- Downloads of models and voices go on from where they stopped after a pause, a lost connection or a quit. They run one after the other beside other work, and show size, speed and time left.
+- Settings ▸ Local Models starts with the models on this Mac, recommends one, and says what each is used for and how fast it was. Unused ones are offered for deletion.
+- A damaged model can be repaired without downloading all of it again.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
@@ -256,7 +267,7 @@ The changes you are most likely to notice:
 - Long summaries and prompts on a slow model no longer fail while the model is still working.
 - Audio that an online transcription service is slow to answer for is no longer sent a second time, which could be charged twice. The file fails with a message instead.
 - A watched folder's export to the Auto-Export folder, made without a library entry, no longer marks the file with the audio file's full path, which sync could carry to iCloud. A file exported before this gets one numbered copy the next time that audio file is exported.
-- Settings ▸ Record Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
+- Settings ▸ Meetings no longer lists a macOS service under "Using the microphone now" whenever something plays.
 - A recording that fills the disk stops at once and says the disk is full. What was saved until then is kept.
 - One failed step in the live transcription no longer ends the recording. It goes on, and if words were missed, the recording is transcribed whole when you stop.
 - A model download whose connection drops goes on from where it stopped, also on a later try, instead of starting the file again.
@@ -275,7 +286,7 @@ The changes you are most likely to notice:
 - Scrolling a transcript is smoother.
 - Search Everything (⌘K) shows the right keys for its Go to commands, ⌘1 to ⌘7 instead of ⌥⌘1 to ⌥⌘7.
 - The headings in the model lists (Fastest, Highest accuracy and the rest) follow the interface language.
-- About twenty texts that stayed in English follow the interface language too, among them "Video hidden", the tags on the models in Settings ▸ Local Models and the color names in Settings ▸ Customization.
+- About twenty texts that stayed in English follow the interface language too, among them "Video hidden", the tags on the models in Settings ▸ Local Models and the color names in Settings ▸ Appearance.
 - Parola's actions in Shortcuts follow the interface language: their names, descriptions, questions and answers, on the Mac and on iPhone and iPad. So does the warning before two people are merged.
 - Editing a transcript line, or replacing text in it with Find, keeps the word timings of the words you didn't change, so the karaoke highlight stays in step.
 - A line edited while its transcript is being translated no longer gets the translation of its old text.
@@ -313,6 +324,11 @@ The changes you are most likely to notice:
 - Near the end of a long file, the progress no longer switches back and forth between the percent and "Finishing…".
 - When a speech model fails on a piece of a recording, or a file ends early, the transcript says that part of the audio is missing. It used to be left out without a word.
 - Keep Audio is remembered after you quit Parola.
+- The Email cleanup style no longer adds a subject line, a greeting or "[Your Name]".
+- Dictation History no longer keeps the word that sends a message.
+- The default model no longer changes when the disk with the models folder isn't connected.
+- Cancelling a transcription no longer stops a model download.
+- The names of the ways the dictation shortcut works follow the interface language.
 
 ## 1.0.0 — 2026-12-05
 
