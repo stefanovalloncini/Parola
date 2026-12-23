@@ -27,6 +27,7 @@ struct RecordingSheet: View {
     @State private var showingNotes = false
     /// The take ended under someone who was writing: the sheet stays until they tap Done.
     @State private var waitsForWriter = false
+    @State private var finishingTakesLong = false
     @State private var height: CGFloat = 0
     @FocusState private var focusedNote: TakeNote.ID?
     @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 56
@@ -49,7 +50,7 @@ struct RecordingSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { requestDiscard() } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel(waitsForWriter ? Text("Close") : Text("Discard recording"))
+                        .accessibilityLabel(waitsForWriter || isFinishing ? Text("Close") : Text("Discard recording"))
                         .confirmationDialog(
                             "Discard this recording?",
                             isPresented: Binding(get: { gate.isConfirming }, set: { if !$0 { gate.keep() } }),
@@ -92,14 +93,21 @@ struct RecordingSheet: View {
                 )
             }
         }
-        .interactiveDismissDisabled(isTakeInFlight || focusedNote != nil)
+        .interactiveDismissDisabled((isTakeInFlight && !isFinishing) || focusedNote != nil)
+        .task(id: isFinishing) {
+            finishingTakesLong = false
+            guard isFinishing, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+            finishingTakesLong = true
+        }
         .cellularDownloadPrompt(model.downloadGate)
     }
 
     private var isTakeInFlight: Bool { coordinator.hasTake || coordinator.takePhase.isBusy }
 
     private func requestDiscard() {
-        if isTakeInFlight {
+        if isFinishing {
+            dismiss()
+        } else if isTakeInFlight {
             gate.requestDiscard()
         } else if waitsForWriter {
             finishWriting()
@@ -142,7 +150,12 @@ struct RecordingSheet: View {
                 notepad
                     .padding(.top, DS.Spacing.regular)
             } else {
-                if hasRoomForWaveform {
+                if saysItCanBeLeft, !isCramped {
+                    leaveNote
+                        .frame(minHeight: Self.waveformHeight)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, DS.Spacing.large)
+                } else if hasRoomForWaveform {
                     waveform
                         .padding(.top, DS.Spacing.large)
                 }
@@ -246,6 +259,7 @@ struct RecordingSheet: View {
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, DS.Spacing.large)
                 }
+                if saysItCanBeLeft, showingNotes { leaveNote.fixedSize(horizontal: false, vertical: true) }
                 if coordinator.modelIsMissing, !isFinishing {
                     Text("The model couldn’t be downloaded. The recording goes on, and you can transcribe it later.")
                         .font(.footnote)
@@ -257,6 +271,19 @@ struct RecordingSheet: View {
             }
         }
     }
+
+    private var saysItCanBeLeft: Bool { isFinishing && finishingTakesLong && coordinator.keepsAudio }
+
+    /// Stands where the waveform was, which has nothing left to draw, so that the page doesn't move.
+    private var leaveNote: some View {
+        Text("The audio is kept. You can leave this page while the last words are written.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, DS.Spacing.large)
+    }
+
+    private static let waveformHeight: CGFloat = 64
 
     private static var inputName: String {
         AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName ?? String(localized: "Microphone")
@@ -271,21 +298,21 @@ struct RecordingSheet: View {
                 if coordinator.isPaused || isPreparing {
                     WaveformHistory(
                         samples: Array(repeating: 0, count: capacity),
-                        barWidth: barWidth, spacing: spacing, maxHeight: 64, idleHeight: 3, fill: .secondary
+                        barWidth: barWidth, spacing: spacing, maxHeight: Self.waveformHeight, idleHeight: 3, fill: .secondary
                     )
                 } else {
                     WaveformHistory(
                         meter: coordinator.levelMeter,
                         capacity: capacity,
-                        barWidth: barWidth, spacing: spacing, maxHeight: 64, idleHeight: 3, fill: .secondary
+                        barWidth: barWidth, spacing: spacing, maxHeight: Self.waveformHeight, idleHeight: 3, fill: .secondary
                     )
                 }
-                Capsule().fill(DS.Color.recordingFill).frame(width: 2, height: 64)
+                Capsule().fill(DS.Color.recordingFill).frame(width: 2, height: Self.waveformHeight)
                     .opacity(coordinator.isPaused || isPreparing ? 0 : 1)
             }
             .frame(maxWidth: .infinity)
         }
-        .frame(height: 64)
+        .frame(height: Self.waveformHeight)
         .padding(.horizontal, DS.Spacing.large)
         .accessibilityHidden(true)
     }
@@ -355,7 +382,7 @@ struct RecordingSheet: View {
     /// With the keyboard up on a small screen, or on its side at the largest text sizes, the clock joins the controls in one row.
     private var isCramped: Bool { height > 0 && height < (showingNotes ? notepadHeight : notepadHeight * 0.9) }
 
-    private var hasRoomForWaveform: Bool { height == 0 || height >= notepadHeight + 64 + DS.Spacing.large }
+    private var hasRoomForWaveform: Bool { height == 0 || height >= notepadHeight + Self.waveformHeight + DS.Spacing.large }
 
     private var compactControls: some View {
         HStack(spacing: DS.Spacing.regular) {

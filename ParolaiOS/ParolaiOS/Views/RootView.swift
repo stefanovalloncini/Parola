@@ -296,7 +296,8 @@ struct RootView: View {
 
     /// Off while a recording left on its page is being saved: a tap would seem to start a new one.
     private func recordButton(side: CGFloat) -> some View {
-        Button(action: startRecording) {
+        let isSaving = model.coordinator.takePhase == .finishing
+        return Button(action: startRecording) {
             Image(systemName: "mic.fill")
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(DS.Color.onAccent)
@@ -306,6 +307,8 @@ struct RootView: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
+        .disabled(isSaving)
+        .opacity(isSaving ? DS.Opacity.disabled : 1)
         .accessibilityLabel(Text("Record"))
     }
 }
