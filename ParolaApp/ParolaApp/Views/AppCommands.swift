@@ -40,6 +40,12 @@ struct HelpCommands: View {
     var body: some View {
         Button("Show Introduction") { model.restartIntroduction() }
             .disabled(model.introduction.isPresented || model.downloadBlockedReason != nil)
+        Button("What's New in Parola") {
+            model.bringMainWindowForward()
+            model.introduction.whatsNew.show()
+        }
+        .disabled(model.introduction.isPresented || model.introduction.whatsNew.latest == nil)
+        .axLeaf("Menu.Help.WhatsNew")
         Divider()
         Button("Keyboard Shortcuts…", action: showShortcuts)
             .keyboardShortcut("/", modifiers: [.command])

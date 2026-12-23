@@ -106,6 +106,13 @@ enum CommandRegistry {
             shortcut: CommandShortcut("/")
         ) { model.openSceneWindowAction?(ShortcutsWindowScene.id) })
         commands.append(AppCommand(
+            id: "whatsNew", title: String(localized: "What's New in Parola"), symbol: "text.badge.star",
+            isEnabled: idle && model.introduction.whatsNew.latest != nil
+        ) {
+            model.bringMainWindowForward()
+            model.introduction.whatsNew.show()
+        })
+        commands.append(AppCommand(
             id: "openSettings", title: String(localized: "Open Settings"), symbol: "gearshape",
             shortcut: CommandShortcut(","), isEnabled: idle
         ) { model.showSettingsWindow() })

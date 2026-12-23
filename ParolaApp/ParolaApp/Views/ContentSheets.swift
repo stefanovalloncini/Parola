@@ -139,6 +139,7 @@ struct ContentSheetsModifier: ViewModifier {
             } message: {
                 Text("It won't be saved to your library, and this can't be undone.")
             }
+            .whatsNewSheet()
     }
 
     private var recoveryTitle: String {

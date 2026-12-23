@@ -2594,7 +2594,8 @@ final class AppModel {
         self.introduction = IntroductionController(
             defaults: defaults,
             mode: bootstrap.mode,
-            showsInTestMode: bootstrap.showsIntroduction
+            showsInTestMode: bootstrap.showsIntroduction,
+            features: resolvedFeatures
         )
         self.modelDownload = ModelDownload(defaults: defaults, offeredID: ModelDownload.offer(managed: managed))
         var readAloudEnvironment = ReadAloudEnvironment.make(for: bootstrap)
