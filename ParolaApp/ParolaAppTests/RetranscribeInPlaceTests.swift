@@ -594,6 +594,40 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("the Library opens over a re-run, its row leads back to it, and one that ends out of sight says so")
+        func leavingAndComingBack() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await MockTranscriberRegistry.shared.install(engineID: .appleSpeech, response: MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "the new take")], gate: gate
+                ))
+                let model = makeModel("retranscribe-aside")
+                let wav = try makeWAV("aside")
+                defer { try? FileManager.default.removeItem(at: wav) }
+                let entry = try await seed(model, audio: wav)
+                #expect(await load(model, entry.id))
+                model.retranscribeCurrentEntry(model: Self.appleSpeech, language: "it")
+                #expect(await waitForEngine(model))
+
+                model.goHome()
+                await model.awaitTranscriptClose()
+                #expect(model.isBrowsingLibrary)
+                #expect(model.sidebarRunName == "Board meeting")
+
+                await model.showRun()?.value
+                #expect(model.runIsOnScreen)
+                #expect(model.selectedEntryID == entry.id)
+
+                model.goHome()
+                await model.awaitTranscriptClose()
+                await gate.open()
+                let told = await waitUntil(timeoutMs: 10_000) { model.arrivalNotice?.state == .saved(entry.id) }
+                #expect(told)
+                #expect(try await model.library.load(entry.id).document.transcript.text == "the new take")
+                #expect(!model.phase.isRun)
+            }
+        }
+
         @Test("the bridge opens the entry and runs it through the same entry point")
         func bridgeRunsThroughTheModel() async throws {
             try await withMocksCleared(.transcriber) {

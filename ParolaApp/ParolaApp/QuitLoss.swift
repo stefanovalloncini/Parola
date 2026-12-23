@@ -12,7 +12,7 @@ enum QuitLoss: Equatable {
 
     @MainActor
     static func current(in model: AppModel) -> QuitLoss? {
-        if model.visibleArrivalID == nil, let name = model.rerunEntryTitle ?? model.runRowName { return .transcription(name: name) }
+        if model.visibleArrivalID == nil, let name = model.sidebarRunName { return .transcription(name: name) }
         if let job = model.burn.burnJob, job.isRunning { return .video(name: job.output.lastPathComponent) }
         if model.translationCoordinator.isRunning, let id = model.translationCoordinator.activeEntryID, let entry = model.libraryEntry(id: id) {
             return .translation(title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.settings.showAITitles))

@@ -857,8 +857,10 @@ extension AppModel {
         }
     }
 
-    /// What the run's row in the sidebar is called; nil with no run to go back to. A take's run has its Recording row, and a
-    /// Transcribe Again its entry.
+    /// What the sidebar's row for the run in flight is called: a file, a link or the entry being transcribed again. A take has its Recording row.
+    var sidebarRunName: String? { runRowName ?? rerunEntryTitle }
+
+    /// The name of the file or link on its way to its text; nil for a Transcribe Again, which runs over its entry.
     var runRowName: String? {
         if case .fetchingLink(let title, _, _)? = liveRun.phase { return title ?? String(localized: "Link") }
         guard let file = liveRun.file else { return nil }
@@ -871,9 +873,9 @@ extension AppModel {
         playback.segments = runIsOnScreen ? liveRun.transcript.segments : transcript?.segments ?? []
     }
 
-    /// Leaves a running file or link to finish on its own while another page takes the window, from wherever it is left.
+    /// Leaves a run to finish on its own while another page takes the window, from wherever it is left.
     func setRunAside() {
-        guard transcriptRoutePhase.isRun, runRowName != nil else { return }
+        guard transcriptRoutePhase.isRun, sidebarRunName != nil else { return }
         liveRun.isAside = true
         tearDownPlayer()
         sourceFileURL = nil
@@ -883,7 +885,9 @@ extension AppModel {
     /// Back to the run's page, over whatever is open, and it ends in front of the person again.
     @discardableResult
     func showRun() -> Task<Void, Never>? {
-        guard runRowName != nil, !runIsOnScreen else { return nil }
+        guard !runIsOnScreen else { return nil }
+        if let retranscribeRequest { return showRerun(retranscribeRequest) }
+        guard runRowName != nil else { return nil }
         clearSearch()
         closeTranscript()
         return Task { [weak self] in

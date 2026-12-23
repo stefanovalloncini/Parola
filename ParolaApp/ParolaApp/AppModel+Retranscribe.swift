@@ -298,6 +298,17 @@ extension AppModel {
         retranscribeRequest.flatMap { libraryEntry(id: $0.entryID)?.title }
     }
 
+    /// Opens the entry being transcribed again, and its run over it.
+    func showRerun(_ request: RetranscribeRequest) -> Task<Void, Never> {
+        Task { [weak self] in
+            guard let self, (try? await openEntry(request.entryID)) != nil, retranscribeRequest == request else { return }
+            liveRun.isAside = false
+            phase = liveRun.phase ?? .loadingModel(name: request.modelName)
+            route = .transcript
+            givePlaybackItsLines()
+        }
+    }
+
     func confirmTranscribeAgain() {
         guard let ask = pendingRetranscribe else { return }
         pendingRetranscribe = nil
@@ -438,9 +449,10 @@ extension AppModel {
             if fileRunGeneration == runToken { noteRetranscriptionFailure(error, of: DeferredRerun(entryID: entryID, choices: choices)) }
         }
         if let landing {
-            let saved = (try? await landing.value) != nil
+            let saved = try? await landing.value
             // A save that failed leaves nothing else to move the phase off the run.
-            if showsRun, fileRunGeneration == runToken { phase = saved ? .ready : .idle }
+            if showsRun, fileRunGeneration == runToken, phase.isRun { phase = saved != nil && transcript != nil ? .ready : .idle }
+            if let saved, selectedEntryID != entryID { arrivalNotice = ArrivalNotice(landed: saved, origin: .run) }
         }
         retranscribeRequest = nil
         guard fileRunGeneration == runToken else {
