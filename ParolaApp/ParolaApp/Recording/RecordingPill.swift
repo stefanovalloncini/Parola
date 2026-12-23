@@ -46,6 +46,9 @@ final class RecordingPill {
         observe()
     }
 
+    /// Where the pill is while it is up, for an answer's card to stay clear of its Stop.
+    var frameOnScreen: NSRect? { isShown ? panel?.frame : nil }
+
     func appActiveChanged(_ active: Bool) {
         appActive = active
         if active { failure.release() }

@@ -108005,19 +108005,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir Preguntar a la biblioteca"
+            "value": "Abrir “Preguntar a la biblioteca”"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrir Interroger la bibliothèque"
+            "value": "Ouvrir « Interroger la bibliothèque »"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri Chiedi alla libreria"
+            "value": "Apri “Chiedi alla libreria”"
           }
         }
       }
@@ -108034,19 +108034,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre Preguntar a la biblioteca con esta pregunta y su respuesta"
+            "value": "Abre “Preguntar a la biblioteca” con esta pregunta y su respuesta"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre Interroger la bibliothèque avec cette question et sa réponse"
+            "value": "Ouvre « Interroger la bibliothèque » avec cette question et sa réponse"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apre Chiedi alla libreria con questa domanda e la sua risposta"
+            "value": "Apre “Chiedi alla libreria” con questa domanda e la sua risposta"
           }
         }
       }
@@ -108063,48 +108063,77 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre Preguntar a la biblioteca con esta pregunta"
+            "value": "Abre “Preguntar a la biblioteca” con esta pregunta"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre Interroger la bibliothèque avec cette question"
+            "value": "Ouvre « Interroger la bibliothèque » avec cette question"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apre Chiedi alla libreria con questa domanda"
+            "value": "Apre “Chiedi alla libreria” con questa domanda"
           }
         }
       }
     },
-    "Puts the answer where the cursor is, in place of any selected text": {
+    "Puts the answer where the cursor is": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setzt die Antwort an die Cursorposition und ersetzt dabei ausgewählten Text"
+            "value": "Setzt die Antwort an die Cursorposition"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pone la respuesta donde está el cursor, en lugar del texto seleccionado"
+            "value": "Pone la respuesta donde está el cursor"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Place la réponse à l'emplacement du curseur, à la place du texte sélectionné"
+            "value": "Place la réponse à l'emplacement du curseur"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mette la risposta dove si trova il cursore, al posto dell'eventuale testo selezionato"
+            "value": "Mette la risposta dove si trova il cursore"
+          }
+        }
+      }
+    },
+    "Puts the answer in place of the selected text": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersetzt den ausgewählten Text durch die Antwort"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pone la respuesta en lugar del texto seleccionado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplace le texte sélectionné par la réponse"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mette la risposta al posto del testo selezionato"
           }
         }
       }
@@ -108121,19 +108150,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La respuesta sigue en Preguntar a la biblioteca."
+            "value": "La respuesta sigue en “Preguntar a la biblioteca”."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La réponse continue dans Interroger la bibliothèque."
+            "value": "La réponse continue dans « Interroger la bibliothèque »."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La risposta continua in Chiedi alla libreria."
+            "value": "La risposta continua in “Chiedi alla libreria”."
           }
         }
       }
@@ -108196,60 +108225,60 @@
         }
       }
     },
-    "Asked about your library": {
+    "You asked another question before this one was answered.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frage zu deiner Mediathek"
+            "value": "Du hast eine andere Frage gestellt, bevor diese beantwortet war."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pregunta sobre tu biblioteca"
+            "value": "Hiciste otra pregunta antes de que se respondiera esta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Question sur votre bibliothèque"
+            "value": "Vous avez posé une autre question avant la réponse à celle-ci."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Domanda sulla tua libreria"
+            "value": "Hai fatto un'altra domanda prima che questa ricevesse risposta."
           }
         }
       }
     },
-    "Asked about the text you selected": {
+    "Edit by voice and Ask by voice send it the text you select.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frage zum ausgewählten Text"
+            "value": "„Per Sprache bearbeiten“ und „Per Sprache fragen“ senden den ausgewählten Text hierhin."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pregunta sobre el texto seleccionado"
+            "value": "“Editar con la voz” y “Preguntar con la voz” envían aquí el texto que selecciones."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Question sur le texte sélectionné"
+            "value": "« Modifier à la voix » et « Demander à la voix » envoient ici le texte que vous sélectionnez."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Domanda sul testo che hai selezionato"
+            "value": "“Modifica a voce” e “Chiedi a voce” inviano qui il testo che selezioni."
           }
         }
       }

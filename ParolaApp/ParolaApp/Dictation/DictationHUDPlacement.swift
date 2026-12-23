@@ -26,6 +26,10 @@ enum DictationHUDPlacement {
         var notch: NSRect?
         /// The height an outcome's text and button need inside the panel; a long reason takes more than the card's usual height.
         var outcomeHeight: CGFloat = 0
+        /// The panel shows an answer, placed by `answerRoom`.
+        var answers = false
+        /// The recording pill while it is up.
+        var recordingPill: NSRect?
     }
 
     /// The camera housing's rectangle in screen coordinates, from the screen's top safe-area inset and the two menu-bar areas either side of it; nil on a screen without one.
@@ -126,7 +130,75 @@ enum DictationHUDPlacement {
     /// The panel's width with words, a note or an outcome in it.
     static func cardWidth(for style: DictationIndicatorStyle) -> CGFloat { style == .overlay ? 380 : 360 }
 
-    private static func size(for context: Context) -> NSSize {
+    /// An answer's card at its tallest: eight lines drawn as a list, with the question, the buttons and the margins.
+    static let answerTallestHeight: CGFloat = 300
+    private static let answerGap: CGFloat = 8
+
+    /// Where an answer's card may grow. It is picked once for the card at its tallest, so the words neither push it across the caret nor over the recording pill.
+    struct AnswerRoom: Equatable {
+        var frame: NSRect
+        /// The card's top stays where it is, else its bottom.
+        var growsDown: Bool
+
+        func frame(height: CGFloat) -> NSRect {
+            NSRect(x: frame.minX, y: growsDown ? frame.maxY - height : frame.minY, width: frame.width, height: height)
+        }
+    }
+
+    /// Near-field takes the caret's side with room for the tallest card; every other style its usual place. A card that would reach the recording pill goes above it, else below or beside it.
+    static func answerRoom(_ context: Context, spot: NSPoint?, screens: [NSRect], staysOnSpot: Bool = false) -> AnswerRoom {
+        var tallest = context
+        tallest.outcomeHeight = answerTallestHeight - 2 * DS.Spacing.tight
+        let placed = frame(tallest, spot: spot, screens: screens, staysOnSpot: staysOnSpot)
+        let anchor = context.style.drawn == .nearField ? context.anchor : nil
+        let visible = anchor?.screenVisibleFrame ?? context.screenVisibleFrame
+        let bounds = visible.intersects(placed) ? visible : screens.first { $0.intersects(placed) } ?? visible
+        let rooms = anchor.map { sides(of: $0, for: placed) } ?? [AnswerRoom(frame: placed, growsDown: context.style == .notch)]
+        guard let pill = context.recordingPill else { return rooms[0] }
+        var options = rooms
+        if anchor == nil { options += rooms.flatMap { overAndUnder(pill, $0) } }
+        options += rooms.flatMap { beside(pill, $0) }
+        let reach = pill.insetBy(dx: 1 - answerGap, dy: 1 - answerGap)
+        let clear = options.first { room in
+            !room.frame.intersects(reach) && (rooms.contains(room) || bounds.contains(room.frame))
+        }
+        return clear ?? rooms[0]
+    }
+
+    /// Under and over the caret, as far as the tallest card fits; with room on neither side the larger one, and inside a field that fills the screen the place a failure takes.
+    private static func sides(of anchor: FieldAnchor, for placed: NSRect) -> [AnswerRoom] {
+        let visible = anchor.screenVisibleFrame
+        let under = AnswerRoom(
+            frame: NSRect(x: placed.minX, y: anchor.rect.minY - answerGap - placed.height, width: placed.width, height: placed.height),
+            growsDown: true
+        )
+        let over = AnswerRoom(
+            frame: NSRect(x: placed.minX, y: anchor.rect.maxY + answerGap, width: placed.width, height: placed.height), growsDown: false
+        )
+        let fitting = [under, over].filter { visible.contains($0.frame) }
+        if !fitting.isEmpty { return fitting }
+        let roomUnder = under.frame.maxY - visible.minY, roomOver = visible.maxY - over.frame.minY
+        guard max(roomUnder, roomOver) >= 96 else { return [AnswerRoom(frame: placed, growsDown: true)] }
+        return [roomUnder >= roomOver ? under : over]
+    }
+
+    private static func overAndUnder(_ pill: NSRect, _ room: AnswerRoom) -> [AnswerRoom] {
+        [
+            AnswerRoom(frame: NSRect(origin: NSPoint(x: room.frame.minX, y: pill.maxY + answerGap), size: room.frame.size), growsDown: false),
+            AnswerRoom(
+                frame: NSRect(origin: NSPoint(x: room.frame.minX, y: pill.minY - answerGap - room.frame.height), size: room.frame.size),
+                growsDown: true
+            ),
+        ]
+    }
+
+    private static func beside(_ pill: NSRect, _ room: AnswerRoom) -> [AnswerRoom] {
+        [pill.maxX + answerGap, pill.minX - answerGap - room.frame.width].map { x in
+            AnswerRoom(frame: NSRect(origin: NSPoint(x: x, y: room.frame.minY), size: room.frame.size), growsDown: room.growsDown)
+        }
+    }
+
+    static func size(for context: Context) -> NSSize {
         let cardWidth = cardWidth(for: context.style)
         if context.failedMessageVisible {
             // The minimal dot borrows the near-field card: alone it can't say why.

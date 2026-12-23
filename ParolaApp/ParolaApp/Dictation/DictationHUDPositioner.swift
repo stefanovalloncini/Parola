@@ -13,6 +13,8 @@ final class DictationHUDPositioner {
     private var followedScreen = NSRect.zero
     /// Set by a drag onto another display than the followed one, until the followed one changes.
     private var staysOnSpot = false
+    /// An answer's place, kept until the panel shows something else, the caret it was picked for is known, or the recording pill comes or goes.
+    private var answer: (room: DictationHUDPlacement.AnswerRoom, anchor: FieldAnchor?, clearsPill: Bool)?
     private weak var observed: NSWindow?
     private var moveObserver: (any NSObjectProtocol)?
 
@@ -27,6 +29,7 @@ final class DictationHUDPositioner {
 
     func place(_ panel: NSWindow, _ context: DictationHUDPlacement.Context, animate: Bool = false) {
         watch(panel)
+        if !context.answers || context.style != style { answer = nil }
         style = context.style
         if context.screenFrame != followedScreen {
             followedScreen = context.screenFrame
@@ -34,7 +37,9 @@ final class DictationHUDPositioner {
         }
         // Near-field follows the field it types into, so a drag would only snap back.
         panel.isMovableByWindowBackground = context.style != .nearField
-        let frame = DictationHUDPlacement.frame(context, spot: spot(for: context.style), screens: screens(), staysOnSpot: staysOnSpot)
+        let frame = context.answers
+            ? answerRoom(context).frame(height: DictationHUDPlacement.size(for: context).height)
+            : DictationHUDPlacement.frame(context, spot: spot(for: context.style), screens: screens(), staysOnSpot: staysOnSpot)
         guard panel.frame != frame else { return }
         guard animate, let floating = panel as? FloatingPanel else {
             placing += 1
@@ -46,6 +51,14 @@ final class DictationHUDPositioner {
         floating.setFrame(frame, animated: animate && Self.animates(from: panel.frame, to: frame)) { [weak self] in
             self?.placing -= 1
         }
+    }
+
+    private func answerRoom(_ context: DictationHUDPlacement.Context) -> DictationHUDPlacement.AnswerRoom {
+        let clearsPill = context.recordingPill != nil
+        if let answer, answer.anchor == context.anchor, answer.clearsPill == clearsPill { return answer.room }
+        let room = DictationHUDPlacement.answerRoom(context, spot: spot(for: context.style), screens: screens(), staysOnSpot: staysOnSpot)
+        answer = (room, context.anchor, clearsPill)
+        return room
     }
 
     /// Whether the HUD was last placed for this display.
@@ -70,6 +83,7 @@ final class DictationHUDPositioner {
 
     private func moved() {
         guard placing == 0, let frame = observed?.frame, style != .nearField else { return }
+        answer?.room.frame = frame
         var spots = storedSpots
         let spot = DictationHUDPlacement.spot(of: frame, style: style)
         spots[style.rawValue] = [spot.x, spot.y]

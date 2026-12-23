@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         recordingStatusItem.extra = menuBar
         recordingStatusItem.bind(model)
         recordingPill.bind(model, appActive: NSApp.isActive)
+        model.dictationController.recordingPillFrame = { [weak pill = recordingPill] in pill?.frameOnScreen }
         liveTranscriptPanel.bind(model, appActive: NSApp.isActive)
         takeAnnouncer.bind(model)
         playbackKeys.bind(model)

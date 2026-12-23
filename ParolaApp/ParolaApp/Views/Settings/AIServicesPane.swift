@@ -256,7 +256,11 @@ struct AIServicesPane: View {
     }
 
     static func taskDescription(_ task: LanguageModelTask) -> LocalizedStringKey? {
-        task == .libraryQuestions ? "Questions across your recordings. Another service gets passages from the recordings each question reads." : nil
+        switch task {
+        case .libraryQuestions: "Questions across your recordings. Another service gets passages from the recordings each question reads."
+        case .dictationCleanup: "Edit by voice and Ask by voice send it the text you select."
+        case .summary, .cardMetadata, .chat, .prompts, .translation: nil
+        }
     }
 
     private func binding(for task: LanguageModelTask) -> Binding<LanguageModelProviderChoice> {

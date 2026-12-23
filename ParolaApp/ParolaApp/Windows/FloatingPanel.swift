@@ -55,6 +55,7 @@ final class FloatingPanel: NSPanel {
         level = .floating
         becomesKeyOnlyIfNeeded = true
         hidesOnDeactivate = false
+        allowsToolTipsWhenApplicationIsInactive = true
         ignoresMouseEvents = Self.staysClear
         collectionBehavior = kind == .utility
             ? [.canJoinAllSpaces, .stationary]

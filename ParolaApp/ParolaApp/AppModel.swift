@@ -484,6 +484,7 @@ final class AppModel {
             cancelRecordingCountdown()
             dropAllLivePasses()
             dropAllTakesAfterRecording()
+            dictationController.question.endForQuit()
         }
     }
     /// How long a quit waits, on the model's clock, for its takes to reach the library.
