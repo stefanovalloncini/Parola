@@ -23,13 +23,31 @@ public struct WordRow: Codable, Sendable, Equatable {
         regex = rule.regex
         used = rule.hitCount
     }
+
+    /// Why this entry keeps another pair with its heard text out.
+    public var refusal: String {
+        let scope = appliesTo == .both ? "" : ", for \(appliesTo.rawValue) only"
+        return "“\(heard)” is in Words already, written “\(written)”\(scope)\(enabled ? "" : ", switched off") (id \(id)). Remove that entry first, or change it in Settings ▸ Words."
+    }
+}
+
+/// What a pair another program sends does to the Words list.
+public enum WordAddition: Equatable, Sendable {
+    case new
+    /// This entry is on and does all that was asked.
+    case there(FindReplaceRule)
+    /// This entry has the heard text but writes something else, is off or runs in fewer places.
+    case refused(FindReplaceRule)
 }
 
 extension [FindReplaceRule] {
-    /// The entry that has this heard text already, ignoring case and the space around it.
-    public func entry(heard: String) -> FindReplaceRule? {
+    /// Heard texts are the same ignoring case and the space around them.
+    public func addition(heard: String, written: String, appliesTo: FindReplaceRule.AppliesTo) -> WordAddition {
         let key = Self.key(heard)
-        return key.isEmpty ? nil : first { Self.key($0.find) == key }
+        let same = filter { Self.key($0.find) == key }
+        guard let first = same.first else { return .new }
+        let there = same.first { $0.replace == written && $0.enabled && ($0.appliesTo == .both || $0.appliesTo == appliesTo) }
+        return there.map(WordAddition.there) ?? .refused(first)
     }
 
     /// The entries a typed id or heard text names; several can share one heard text.

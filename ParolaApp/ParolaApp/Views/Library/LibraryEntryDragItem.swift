@@ -67,17 +67,7 @@ struct LibraryEntryDragItem: Transferable, Identifiable {
     }
 
     var fileName: String {
-        Self.capped(TranscriptShareFile.safeName(for: title)) + ".parola"
-    }
-
-    /// A file name stops at 255 bytes, and past it the copy fails and the drop lands nothing.
-    private static func capped(_ name: String, maxBytes: Int = 200) -> String {
-        var kept = ""
-        for character in name {
-            guard kept.utf8.count + character.utf8.count <= maxBytes else { break }
-            kept.append(character)
-        }
-        return kept.trimmingCharacters(in: .whitespaces)
+        TranscriptShareFile.safeName(for: title) + ".parola"
     }
 
     private static let copyFolderPrefix = "ParolaDrag-"

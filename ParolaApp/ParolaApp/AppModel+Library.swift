@@ -345,6 +345,10 @@ extension AppModel {
         if let old, old != new {
             registerUndoStep(actionName: String(localized: "Rename")) { $0.applyTitle(old, replacing: new, for: id) }
         }
+        patchLibraryEntry(id: id) { manifest in
+            manifest.title = new.title
+            manifest.titleSource = new.source
+        }
         return Task { [weak self] in
             guard let self else { return }
             do {
@@ -353,6 +357,8 @@ extension AppModel {
                 noteLibraryFailure(String(localized: "Couldn't rename"), error)
             }
             refreshLibrary()
+            // The row was patched ahead of the write, so the refresh finds nothing new to search again for.
+            refreshSearchResults()
         }
     }
 

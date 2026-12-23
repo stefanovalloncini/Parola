@@ -47,10 +47,13 @@ public struct LibrarySearchContext: Sendable {
 
     public let people: [Person]
     public let folders: LibraryFolderTree
+    /// Only recordings filed in this folder or below it, whatever the query says.
+    public let folder: UUID?
 
-    public init(people: [Person] = [], folders: LibraryFolderTree = .empty) {
+    public init(people: [Person] = [], folders: LibraryFolderTree = .empty, folder: UUID? = nil) {
         self.people = people
         self.folders = folders
+        self.folder = folder
     }
 }
 
@@ -206,7 +209,7 @@ struct LibrarySearchFilter {
         peopleSets = query.values(of: .person).map { value in
             Set(LibrarySearchNames.resolve(context.people.map { ($0.id, $0.name) }, query: value))
         }
-        folderSets = query.values(of: .folder).map { value in
+        folderSets = (context.folder.map { [context.folders.subtree(of: $0)] } ?? []) + query.values(of: .folder).map { value in
             var matched = LibrarySearchFilter.folders(named: value, in: context.folders)
             var subtree = Set<UUID>()
             while let id = matched.popLast() { subtree.formUnion(context.folders.subtree(of: id)) }

@@ -28,8 +28,8 @@ public enum LibraryText {
         return parts.joined(separator: "\n\n")
     }
 
-    /// The day in the Gregorian calendar, as `2026-12-23`.
-    public static func day(_ date: Date) -> String {
-        date.formatted(.iso8601.year().month().day())
+    /// The day it was in `timeZone`, this Mac's by default, as `2026-12-23`.
+    public static func day(_ date: Date, in timeZone: TimeZone = .current) -> String {
+        date.formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day())
     }
 }

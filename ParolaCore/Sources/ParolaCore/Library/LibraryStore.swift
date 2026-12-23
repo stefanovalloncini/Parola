@@ -345,7 +345,7 @@ public actor LibraryStore {
         let active = cachedActive ?? []
         let byID = Dictionary(active.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var allowed: Set<String>?
-        if parsed.hasEntryFilters {
+        if parsed.hasEntryFilters || context.folder != nil {
             let filter = LibrarySearchFilter(query: parsed, context: context, entries: active)
             allowed = Set(active.filter(filter.allows).map(\.id))
         }
@@ -1672,9 +1672,14 @@ public actor LibraryStore {
     }
 
     /// Replaces the lines written about the recording, then re-indexes so their words are searchable, unless `reindex` is off for a line still being typed. An empty list takes the field away.
+    /// With `seen`, the ids the caller has had in its list, a stored line outside it stays: someone else wrote it since the caller read the entry.
     @discardableResult
-    public func setTakeNotes(_ notes: [TakeNote], for id: LibraryEntry.ID, reindex: Bool = true) async throws -> LibraryEntry {
-        try await changeTakeNotes(for: id, reindex: reindex) { $0 = notes }
+    public func setTakeNotes(
+        _ notes: [TakeNote], for id: LibraryEntry.ID, reindex: Bool = true, seen: Set<TakeNote.ID>? = nil
+    ) async throws -> LibraryEntry {
+        try await changeTakeNotes(for: id, reindex: reindex) { stored in
+            stored = notes + (seen.map { seen in stored.filter { !seen.contains($0.id) } } ?? [])
+        }
     }
 
     /// Writes `changed` into the lines written about the recording: a line gives its words to the one with its id or joins the list, a blank one takes its line away, and every other line stays as the entry has it.

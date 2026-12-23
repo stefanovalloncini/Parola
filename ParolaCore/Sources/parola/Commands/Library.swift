@@ -26,7 +26,7 @@ struct Library: AsyncParsableCommand {
 
         func run() async throws {
             CLIDiagnostics.installIfWanted(alwaysOn: false)
-            let store = libraryStore(at: library)
+            let store = try existingLibraryStore(at: library)
             let calendar = Calendar.current
             var entries = await store.list()
             if let folder {
@@ -158,8 +158,9 @@ struct Library: AsyncParsableCommand {
             if path.pathExtension == "parola", FileManager.default.fileExists(atPath: path.path) {
                 return try ParolaDocument.read(at: path)
             }
+            let store = try existingLibraryStore(at: library)
             do {
-                return try await libraryStore(at: library).load(entry).document
+                return try await store.load(entry).document
             } catch {
                 throw usageError("No transcript in the library has the id \(entry), and it is not a .parola bundle.")
             }
@@ -180,7 +181,7 @@ struct Library: AsyncParsableCommand {
 
         func run() async throws {
             CLIDiagnostics.installIfWanted(alwaysOn: false)
-            let store = libraryStore(at: library)
+            let store = try existingLibraryStore(at: library)
             let tree = await LibraryFolderStore(libraryURL: store.libraryURL, role: .reader).tree
             let counts = tree.counts(for: await store.list())
             let rows = tree.paths()
@@ -226,7 +227,7 @@ struct Library: AsyncParsableCommand {
 
         func run() async throws {
             CLIDiagnostics.installIfWanted(alwaysOn: false)
-            let store = libraryStore(at: library)
+            let store = try existingLibraryStore(at: library)
             let report = await store.verify()
             if json {
                 print(jsonOutput(report))

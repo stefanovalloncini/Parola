@@ -29,12 +29,24 @@ struct AutomationArgs: Sendable {
         throw AutomationError.invalidArgs(field: key, reason: "must be a string")
     }
 
-    /// Text that has to fit on one line, without the space around it.
-    func line(_ key: String) throws -> String {
-        let text = try string(key).trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Text that has to fit on one line of at most `limit` characters, without the space around it.
+    func line(_ key: String, limit: Int) throws -> String {
+        try Self.line(try string(key), in: key, limit: limit)
+    }
+
+    static func line(_ text: String, in key: String, limit: Int) throws -> String {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw AutomationError.invalidArgs(field: key, reason: "must not be blank") }
         guard !text.contains(where: \.isNewline) else { throw AutomationError.invalidArgs(field: key, reason: "must be one line") }
+        guard text.count <= limit else { throw AutomationError.invalidArgs(field: key, reason: "must be \(limit) characters or fewer") }
+        try refuseControlCharacters(in: text, key: key)
         return text
+    }
+
+    static func refuseControlCharacters(in text: String, key: String, except allowed: Set<Unicode.Scalar> = []) throws {
+        guard !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control && !allowed.contains($0) }) else {
+            throw AutomationError.invalidArgs(field: key, reason: "must not hold control characters")
+        }
     }
 
     func optionalString(_ key: String) throws -> String? {

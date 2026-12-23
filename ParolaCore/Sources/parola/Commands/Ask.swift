@@ -28,7 +28,7 @@ struct Ask: AsyncParsableCommand {
 
     func run() async throws {
         CLIDiagnostics.installIfWanted(alwaysOn: false)
-        print(try await answer(from: LibraryReader(store: libraryStore(at: library))) { try await LanguageModelFactory.makeOnDevice(instructions: $0) })
+        print(try await answer(from: LibraryReader(store: existingLibraryStore(at: library))) { try await LanguageModelFactory.makeOnDevice(instructions: $0) })
     }
 
     func answer(
