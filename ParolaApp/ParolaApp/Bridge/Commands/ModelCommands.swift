@@ -101,7 +101,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "addModelFolder",
                 area: .test,
-                summary: "Test mode: Settings ▸ Models ▸ Add Model… with the folder panel answered by path: checks the folder, copies it into Added Models and waits for the copy. Replies {problem, addedFolders}: problem is the sentence the pane shows when the folder is refused, else null; addedFolders lists each folder in Added Models as {name, problem}.",
+                summary: "Test mode: Settings ▸ Local Models ▸ Add Model… with the folder panel answered by path: checks the folder, copies it into Added Models and waits for the copy. Replies {problem, addedFolders}: problem is the sentence the pane shows when the folder is refused, else null; addedFolders lists each folder in Added Models as {name, problem}.",
                 kind: .mutating,
                 args: [
                     .init(name: "path", kind: .string(), required: true, summary: "Absolute path of a WhisperKit model folder"),
@@ -120,7 +120,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "removeAddedModel",
                 area: .test,
-                summary: "Test mode: Remove on a model you added in Settings ▸ Models, which moves its folder to the Trash, and waits for it. Replies {problem, addedFolders, error}; error is the line the pane shows when the folder couldn't go.",
+                summary: "Test mode: Remove on a model you added in Settings ▸ Local Models, which moves its folder to the Trash, and waits for it. Replies {problem, addedFolders, error}; error is the line the pane shows when the folder couldn't go.",
                 kind: .mutating,
                 args: [
                     .init(name: "name", kind: .string(), required: true, summary: "The added model's name, its folder's name"),
