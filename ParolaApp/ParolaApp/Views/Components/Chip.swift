@@ -203,6 +203,20 @@ struct ChipGroupDivider: View {
     }
 }
 
+/// Chips that belong together, as one item of a header's flow: a narrow page breaks between two groups and never inside one.
+struct ChipGroup<Chips: View>: View {
+    var isLast = false
+    @ViewBuilder let chips: Chips
+
+    var body: some View {
+        HStack(alignment: .lastTextBaseline, spacing: DS.Spacing.small) {
+            chips
+            if !isLast { ChipGroupDivider() }
+        }
+        .fixedSize()
+    }
+}
+
 /// A chip that opens a menu narrowing a list. Idle it is a quiet capsule; once it narrows, it shows its value on the accent wash.
 struct FilterChipStyle: ButtonStyle {
     var isActive = false
