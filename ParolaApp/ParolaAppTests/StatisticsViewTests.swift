@@ -87,9 +87,9 @@ struct StatisticsViewTests {
         ]
     }
 
-    /// Seeded through the view's own init: the `.task` that fills `stats` can't run inside a synchronous test body.
-    private func populated() -> LibraryStatistics {
-        LibraryStatistics.compute(entries: seededEntries, now: Self.reference, calendar: Calendar(identifier: .gregorian))
+    /// Seeded through the view's own init: the `.task` that fills `numbers` can't run inside a synchronous test body.
+    private func populated() -> StatisticsNumbers {
+        StatisticsNumbers.count(seededEntries, period: .all, now: Self.reference, calendar: Calendar(identifier: .gregorian))
     }
 
     @Test("the populated page fits the detail column of every window it is given", arguments: [
@@ -102,12 +102,11 @@ struct StatisticsViewTests {
             ]
             let model = makeModel(defaults, entries: entries)
             let calendar = Calendar(identifier: .gregorian)
-            let stats = LibraryStatistics.compute(entries: entries, now: Self.reference, calendar: calendar)
             let names = SourceAppNameCache { LibraryStatistics.Dictation.fallbackName(for: $0) }
-            let dictation = StatisticsView.dictation(in: entries, now: Self.reference, calendar: calendar, names: names)
+            let numbers = StatisticsNumbers.count(entries, period: .all, now: Self.reference, calendar: calendar, names: names)
             // The narrowest the page can be in that window: the sidebar may take its widest.
             let width = size.width - MainWindowLayout.sidebarMaxWidth
-            let page = StatisticsView(stats: stats, dictation: dictation, now: { Self.reference }, calendar: calendar, names: names)
+            let page = StatisticsView(numbers: numbers, now: { Self.reference }, calendar: calendar, names: names)
             let host = NSHostingView(rootView: page.environment(model).environment(\.sourceAppIcons, SourceAppIconCache { _ in nil }))
             host.frame = NSRect(x: 0, y: 0, width: width, height: size.height)
             host.layoutSubtreeIfNeeded()
@@ -119,15 +118,15 @@ struct StatisticsViewTests {
     /// The seed used to be `.empty`, so the route's first cross-fade frame was the empty state on a full library too.
     @Test("a library with entries waits for its numbers instead of claiming there are none")
     func populatedLibraryDoesNotFlashTheEmptyState() {
-        let stats = populated()
-        #expect(StatisticsPageState(libraryIsEmpty: false, stats: nil) == .waiting)
-        #expect(StatisticsPageState(libraryIsEmpty: true, stats: nil) == .empty)
-        #expect(StatisticsPageState(libraryIsEmpty: true, stats: stats) == .empty)
-        guard case .summary(let shown) = StatisticsPageState(libraryIsEmpty: false, stats: stats) else {
+        let numbers = populated()
+        #expect(StatisticsPageState(libraryIsEmpty: false, numbers: nil) == .waiting)
+        #expect(StatisticsPageState(libraryIsEmpty: true, numbers: nil) == .empty)
+        #expect(StatisticsPageState(libraryIsEmpty: true, numbers: numbers) == .empty)
+        guard case .summary(let shown) = StatisticsPageState(libraryIsEmpty: false, numbers: numbers) else {
             Issue.record("a library with entries and its numbers in hand shows the summary")
             return
         }
-        #expect(shown == stats)
+        #expect(shown == numbers)
     }
 
     @Test("the tiles are the summary: no line under the title restates them, and the speed tile says real time")
@@ -135,7 +134,7 @@ struct StatisticsViewTests {
         withIsolatedDefaults { defaults in
             let entries = [entry("a", timing: 60)]
             let model = makeModel(defaults, entries: entries)
-            let page = HostedWindow(StatisticsView(stats: LibraryStatistics.compute(entries: entries)).environment(model))
+            let page = HostedWindow(StatisticsView(numbers: StatisticsNumbers.count(entries, period: .all)).environment(model))
             defer { page.close() }
 
             let words = HostedAccessibility.words(in: page.host)
@@ -151,7 +150,7 @@ struct StatisticsViewTests {
         withIsolatedDefaults { defaults in
             let entries = [entry("a", timing: 60), entry("b", timing: 30, daysAgo: 2)]
             let model = makeModel(defaults, entries: entries)
-            let page = HostedWindow(StatisticsView(stats: LibraryStatistics.compute(entries: entries)).environment(model))
+            let page = HostedWindow(StatisticsView(numbers: StatisticsNumbers.count(entries, period: .all)).environment(model))
             defer { page.close() }
 
             let headings = HostedAccessibility.elements(in: page.host)
@@ -164,13 +163,14 @@ struct StatisticsViewTests {
         }
     }
 
-    private func dictationPage(_ entries: [LibraryEntry], _ defaults: UserDefaults) -> HostedWindow {
+    private func dictationPage(
+        _ entries: [LibraryEntry], _ defaults: UserDefaults, period: LibraryStatistics.Period = .all
+    ) -> HostedWindow {
         let model = makeModel(defaults, entries: entries)
         let calendar = Calendar(identifier: .gregorian)
         let names = SourceAppNameCache { $0 == "com.apple.mail" ? "Letters" : LibraryStatistics.Dictation.fallbackName(for: $0) }
         let view = StatisticsView(
-            stats: LibraryStatistics.compute(entries: entries, now: Self.reference, calendar: calendar),
-            dictation: StatisticsView.dictation(in: entries, now: Self.reference, calendar: calendar, names: names),
+            numbers: StatisticsNumbers.count(entries, period: period, now: Self.reference, calendar: calendar, names: names),
             now: { Self.reference },
             calendar: calendar,
             names: names
@@ -211,14 +211,14 @@ struct StatisticsViewTests {
         }
     }
 
-    @Test("dictations outside the span leave one quiet line in the band")
+    @Test("dictations outside the period leave one quiet line in the band")
     func dictationBandWithNothingInRange() {
         withIsolatedDefaults { defaults in
             let old = entry("old", timing: nil, audio: 120, words: 200, daysAgo: 60, category: .dictation)
-            let page = dictationPage(seededEntries + [old], defaults)
+            let page = dictationPage(seededEntries + [old], defaults, period: .month)
             defer { page.close() }
             let words = HostedAccessibility.words(in: page.host)
-            #expect(words.contains("Nothing dictated in the last 30 days"), "\(words)")
+            #expect(words.contains("Nothing dictated this month"), "\(words)")
             let tiled = words.contains { $0.contains("Words dictated") }
             #expect(!tiled, "\(words)")
         }
@@ -228,7 +228,7 @@ struct StatisticsViewTests {
     func emptyPageOffersOpenFiles() {
         withIsolatedDefaults { defaults in
             let model = makeModel(defaults, entries: [])
-            let page = HostedWindow(StatisticsView(stats: LibraryStatistics.compute(entries: [])).environment(model))
+            let page = HostedWindow(StatisticsView(numbers: StatisticsNumbers.count([], period: .all)).environment(model))
             defer { page.close() }
 
             let words = HostedAccessibility.words(in: page.host)

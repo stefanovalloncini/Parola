@@ -1,19 +1,14 @@
 import SwiftUI
 import ParolaCore
 
-/// What the dictations in the shown span add up to: two tiles, then the apps they went to.
+/// What the dictations in the shown period add up to: two tiles, then the apps they went to.
 struct StatisticsDictationBand: View {
     let summary: LibraryStatistics.Dictation
-    let range: ActivityRange
-
-    /// The band belongs to people who dictate: a library without a single dictation never shows it.
-    static func shows(_ stats: LibraryStatistics) -> Bool {
-        stats.totals.count(.dictation) > 0
-    }
+    let period: LibraryStatistics.Period
 
     var body: some View {
         if summary.dictations == 0 {
-            Text(StatisticsCopy.noDictation(range: range))
+            Text(StatisticsCopy.nothingDictated(in: period))
                 .font(DS.Font.secondaryDigits)
                 .foregroundStyle(DS.Color.secondaryText)
                 .axLeaf("Text.NoDictation")

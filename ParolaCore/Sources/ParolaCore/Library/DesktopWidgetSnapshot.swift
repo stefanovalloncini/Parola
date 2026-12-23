@@ -112,7 +112,7 @@ public struct DesktopWidgetSnapshot: Codable, Equatable, Sendable {
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? now
         let todays = entries.filter { $0.createdAt >= start && $0.createdAt < end }
         let words = showsDictation
-            ? LibraryStatistics.Dictation.compute(entries: todays, span: .last30Days, now: now, calendar: calendar).words
+            ? LibraryStatistics.Dictation.compute(entries: todays).words
             : nil
         let seconds = LibraryStatistics.compute(entries: todays, now: now, calendar: calendar)
             .dailyActivity.filter { $0.start >= start }.reduce(0) { $0 + $1.audioSeconds }

@@ -43,9 +43,10 @@ struct StatisticsLocalizationTests {
             ("By Model", "Per modello"),
             ("By Kind", "Per tipo"),
             ("Activity", "Attività"),
-            ("30 Days", "30 giorni"),
-            ("12 Months", "12 mesi"),
-            ("Nothing transcribed in the last 12 months", "Nessuna trascrizione negli ultimi 12 mesi"),
+            ("Week", "Settimana"),
+            ("Month", "Mese"),
+            ("Year", "Anno"),
+            ("Statistics.Period.All", "Tutto"),
             ("Nothing transcribed", "Nessuna trascrizione"),
             ("min", "min"),
             ("h", "h"),
@@ -70,16 +71,16 @@ struct StatisticsLocalizationTests {
         let audio = AppFormat.duration(seconds: 4_800, bundle: bundle)
 
         #expect(
-            StatisticsCopy.activity(range: .days30, entries: 4, audioSeconds: 4_800, bundle: bundle, locale: italian)
+            StatisticsCopy.activity(entries: 4, audioSeconds: 4_800, bundle: bundle, locale: italian)
                 == "4 trascrizioni · \(audio) di audio"
         )
         #expect(
-            StatisticsCopy.activity(range: .days30, entries: 0, audioSeconds: 0, bundle: bundle, locale: italian)
-                == "Nessuna trascrizione negli ultimi 30 giorni"
+            StatisticsCopy.nothingTranscribed(in: .week, bundle: bundle)
+                == "Nessuna trascrizione questa settimana"
         )
         #expect(
-            StatisticsCopy.activity(range: .months12, entries: 0, audioSeconds: 0, bundle: bundle, locale: italian)
-                == "Nessuna trascrizione negli ultimi 12 mesi"
+            StatisticsCopy.nothingTranscribed(in: .year, bundle: bundle)
+                == "Nessuna trascrizione quest'anno"
         )
         #expect(
             StatisticsCopy.bucket(label: "18 set", entries: 0, audioSeconds: 0, bundle: bundle, locale: italian)
@@ -94,8 +95,8 @@ struct StatisticsLocalizationTests {
     @Test("the Dictation band's lines read in Italian")
     func dictationLinesInItalian() throws {
         let bundle = try italianBundle()
-        #expect(StatisticsCopy.noDictation(range: .days30, bundle: bundle) == "Nessuna dettatura negli ultimi 30 giorni")
-        #expect(StatisticsCopy.noDictation(range: .months12, bundle: bundle) == "Nessuna dettatura negli ultimi 12 mesi")
+        #expect(StatisticsCopy.nothingDictated(in: .week, bundle: bundle) == "Nessuna dettatura questa settimana")
+        #expect(StatisticsCopy.nothingDictated(in: .month, bundle: bundle) == "Nessuna dettatura questo mese")
         #expect(StatisticsCopy.appRow(name: "Mail", words: 1_240, bundle: bundle, locale: italian) == "Mail, \(AppFormat.integer(1_240, locale: italian)) parole")
         #expect(StatisticsCopy.appRow(name: "Note", words: 1, bundle: bundle, locale: italian) == "Note, 1 parola")
     }

@@ -5,8 +5,7 @@ import ParolaCore
 struct ActivityChart: View {
     typealias Bucket = LibraryStatistics.ActivityBucket
 
-    let buckets: [Bucket]
-    let range: ActivityRange
+    let activity: LibraryStatistics.Activity
     let caption: String
 
     static let height: CGFloat = 160
@@ -14,6 +13,8 @@ struct ActivityChart: View {
 
     @State private var hovered: Date?
     private let calendar = Calendar.current
+
+    private var buckets: [Bucket] { activity.buckets }
 
     var body: some View {
         let hovered = hoveredBucket
@@ -59,9 +60,7 @@ struct ActivityChart: View {
         ActivityAxis(maxMinutes: buckets.map { $0.audioSeconds / 60 }.max() ?? 0)
     }
 
-    private var unit: Calendar.Component {
-        range == .days30 ? .day : .month
-    }
+    private var unit: Calendar.Component { activity.step.component }
 
     private var domain: ClosedRange<Date> {
         guard let first = buckets.first?.start, let last = buckets.last?.start else {
@@ -72,7 +71,8 @@ struct ActivityChart: View {
     }
 
     private var hoveredBucket: Bucket? {
-        hovered.flatMap { Self.bucket(at: $0, in: buckets) }
+        guard let hovered, let bucket = Self.bucket(at: hovered, in: buckets), bucket.start <= Date() else { return nil }
+        return bucket
     }
 
     static func bucket(at date: Date, in buckets: [Bucket]) -> Bucket? {
@@ -104,18 +104,21 @@ struct ActivityChart: View {
         style: .continuous
     )
     private static let barRadius: CGFloat = 4
-    private static let monthBarWidth: CGFloat = 24
+    private static let wideBarWidth: CGFloat = 24
+    /// Up to this many bars have room for a label each, in slots so wide that a full one would read as a block.
+    private static let roomyCount = 12
 
-    /// A day's bar takes most of its slot; a month's slot is wide enough that a full one would read as a block.
+    private var isRoomy: Bool { buckets.count <= Self.roomyCount }
+
     private var barWidth: MarkDimension {
-        range == .days30 ? .ratio(0.7) : .fixed(Self.monthBarWidth)
+        isRoomy ? .fixed(Self.wideBarWidth) : .ratio(0.7)
     }
 
-    /// Counted back from the last bucket, so today is always on the axis.
+    /// A month's days are labelled week by week from the first; months and years are counted back from the last, so now is on the axis.
     private var labelledDates: [Date] {
-        let every = range == .days30 ? 7 : 1
+        let every = isRoomy ? 1 : unit == .day ? 7 : (buckets.count + 5) / 6
         return buckets.enumerated().compactMap { offset, bucket in
-            (buckets.count - 1 - offset) % every == 0 ? middle(of: bucket) : nil
+            (unit == .day ? offset : buckets.count - 1 - offset) % every == 0 ? middle(of: bucket) : nil
         }
     }
 
@@ -125,11 +128,19 @@ struct ActivityChart: View {
     }
 
     private func axisLabel(for date: Date) -> String {
-        range == .days30 ? AppFormat.dayAndMonth(date) : AppFormat.month(date)
+        switch activity.step {
+        case .day: return isRoomy ? AppFormat.weekday(date) : AppFormat.dayAndMonth(date)
+        case .month: return isRoomy ? AppFormat.month(date) : AppFormat.monthAndYear(date)
+        case .year: return AppFormat.year(date)
+        }
     }
 
     private func cardLabel(for date: Date) -> String {
-        range == .days30 ? AppFormat.dayAndMonth(date) : AppFormat.monthAndYear(date)
+        switch activity.step {
+        case .day: return AppFormat.dayAndMonth(date)
+        case .month: return AppFormat.monthAndYear(date)
+        case .year: return AppFormat.year(date)
+        }
     }
 
     /// Drawn by hand under the plot: an `AxisValueLabel` starts at its mark instead of centring on it, whatever its anchor.
