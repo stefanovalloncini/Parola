@@ -267,6 +267,7 @@ struct DictationHistoryPage: View {
     private var header: some View {
         PageHeader(title: "Dictations", subtitle: subtitle) {
             DictationsPagePicker()
+        } trailing: {
             DictationsMoreMenu(clear: model.dictationHistoryIsOn && keptCount > 0 ? { confirmingClear = true } : nil)
         }
     }
@@ -363,7 +364,7 @@ struct DictationHistoryPage: View {
                         .listRowSeparator(.hidden)
                         .selectionDisabled()
                     ForEach(group.records) { record in
-                        row(record, selection: selection)
+                        row(record, selection: selection, endsGroup: record.id == group.records.last?.id)
                             .id(record.id)
                     }
                 }
@@ -395,11 +396,12 @@ struct DictationHistoryPage: View {
         groups.flatMap(\.records).map(\.id).filter(ids.contains)
     }
 
-    private func row(_ record: DictationRecord, selection: Set<UUID>) -> some View {
+    private func row(_ record: DictationRecord, selection: Set<UUID>, endsGroup: Bool) -> some View {
         DictationHistoryRow(
             record: record,
             isSelected: selection.contains(record.id),
             isExpanded: selection == [record.id],
+            endsGroup: endsGroup,
             hasAudio: history.hasAudio(record),
             isTranscribing: history.transcribing.contains(record.id),
             notice: history.notices[record.id],

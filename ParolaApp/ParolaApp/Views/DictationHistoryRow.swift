@@ -22,6 +22,8 @@ struct DictationHistoryRow: View {
     let record: DictationRecord
     let isSelected: Bool
     let isExpanded: Bool
+    /// The last row of its day, with no row under it to be parted from.
+    var endsGroup = false
     let hasAudio: Bool
     let isTranscribing: Bool
     var notice: String?
@@ -53,13 +55,13 @@ struct DictationHistoryRow: View {
         record.date.formatted(.dateTime.hour().minute().locale(AppFormat.locale))
     }
 
-    private var subline: String {
-        var parts = [time]
+    private var subline: String? {
+        var parts: [String] = []
         if let host = record.host { parts.append(host) }
         if let styleName { parts.append(styleName) }
         if let language = record.translatedInto { parts.append("→ " + SupportedLanguages.displayName(for: language)) }
         if record.libraryEntryID != nil { parts.append(String(localized: "In Library")) }
-        return "· " + parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : "· " + parts.joined(separator: " · ")
     }
 
     /// Its transcription failed, so running the audio again is a retry.
@@ -82,14 +84,13 @@ struct DictationHistoryRow: View {
                 textLines
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            trailing
         }
         .padding(.vertical, isExpanded ? DS.Spacing.regular : 0)
         .frame(minHeight: EntryRowMetrics.height)
         .padding(.horizontal, DS.Spacing.small)
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(DS.Palette.divider.opacity(isSelected || hovered ? 0 : 1))
+                .fill(DS.Palette.divider.opacity(isSelected || hovered || endsGroup ? 0 : 1))
                 .frame(height: 1 / displayScale)
                 .padding(.leading, DS.Spacing.small + EntryRowMetrics.rowTextInset)
                 .padding(.trailing, DS.Spacing.small)
@@ -108,12 +109,13 @@ struct DictationHistoryRow: View {
                 .font(DS.Font.heading)
                 .foregroundStyle(primaryInk)
                 .lineLimit(1)
-            Text(verbatim: subline)
-                .font(DS.Font.secondary)
-                .monospacedDigit()
-                .foregroundStyle(secondaryInk)
-                .lineLimit(1)
-                .layoutPriority(1)
+            if let subline {
+                Text(verbatim: subline)
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(secondaryInk)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+            }
             if record.isInterrupted {
                 chip(String(localized: "Interrupted"), tokens: DS.Color.warningChip)
             } else if let edit = record.edit, record.outcome == .inserted {
@@ -123,7 +125,17 @@ struct DictationHistoryRow: View {
                 chip(title, tokens: tokens)
                     .help(record.outcome.reason.map { FailureText.reason($0) } ?? "")
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: DS.Spacing.regular)
+            Color.clear
+                .frame(width: Self.actionsWidth, height: 1)
+                .overlay(alignment: .trailing) { actionButtons }
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + Self.capMiddle }
+            Text(verbatim: time)
+                .font(DS.Font.secondary)
+                .monospacedDigit()
+                .foregroundStyle(secondaryInk)
+                .lineLimit(1)
+                .frame(width: EntryRowMetrics.durationWidth, alignment: .trailing)
         }
     }
 
@@ -178,30 +190,34 @@ struct DictationHistoryRow: View {
         }
     }
 
-    private var trailing: some View {
-        ZStack {
-            if isTranscribing {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                HStack(spacing: Self.actionSpacing) {
-                    if hasAudio {
-                        playButton
-                            .opacity(revealed || isPlayingAudio ? 1 : 0)
-                            .allowsHitTesting(revealed || isPlayingAudio)
-                    }
-                    Group {
-                        copyButton
-                        if record.isInterrupted && hasAudio { transcribeButton } else { insertButton }
-                        RowMenuButton(isSelected: isSelected) { MenuActionGroups(groups: menuGroups(includingCopy: false)) }
-                            .frame(width: RowActionSlot.width, height: RowActionSlot.height)
-                    }
-                    .opacity(revealed ? 1 : 0)
-                    .allowsHitTesting(revealed)
+    private static let actionsWidth = RowActionSlot.width * 4 + actionSpacing * 3
+    /// How far the middle of the title's capitals stands above its baseline.
+    private nonisolated static let capMiddle: CGFloat = 5
+
+    /// Before the time, in room kept for them, so nothing moves when they appear.
+    @ViewBuilder
+    private var actionButtons: some View {
+        if isTranscribing {
+            ProgressView()
+                .controlSize(.small)
+        } else {
+            HStack(spacing: Self.actionSpacing) {
+                if hasAudio {
+                    playButton
+                        .opacity(revealed || isPlayingAudio ? 1 : 0)
+                        .allowsHitTesting(revealed || isPlayingAudio)
                 }
+                Group {
+                    copyButton
+                    if record.isInterrupted && hasAudio { transcribeButton } else { insertButton }
+                    RowMenuButton(isSelected: isSelected) { MenuActionGroups(groups: menuGroups(includingCopy: false)) }
+                        .frame(width: RowActionSlot.width, height: RowActionSlot.height)
+                }
+                .opacity(revealed ? 1 : 0)
+                .allowsHitTesting(revealed)
             }
+            .fixedSize()
         }
-        .frame(width: RowActionSlot.width * 4 + Self.actionSpacing * 3, height: RowActionSlot.height, alignment: .trailing)
     }
 
     private var playTitle: String {
