@@ -55,7 +55,7 @@ extension AppModel {
         adoptSavedChapters()
         guard let entryID = selectedEntryID else { return true }
         let saved = restored
-        Task { [library] in
+        Task { [weak self, library] in
             do {
                 try await library.mutateTranscript(for: entryID) { stored in
                     if fields.contains(.summary) { stored.summary = saved.summary }
@@ -66,6 +66,7 @@ extension AppModel {
                 }
             } catch {
                 ParolaLog.error(.library, "restored AI results could not be saved to the library", [.error: .error(error)])
+                self?.noteNotSaved(error, of: entryID)
             }
         }
         return true

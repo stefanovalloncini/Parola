@@ -35,17 +35,19 @@ struct ExportNotice: Equatable, Identifiable {
             case retryRun(AppModel.RunRetry)
             /// Reopens the export sheet in the format a failed export used, to pick another place.
             case exportAs(ExportSpec)
+            /// Writes a transcript the library couldn't take once more.
+            case saveAgain(UnsavedTranscript)
 
             var takeID: Int? {
                 switch self {
                 case .retryTake(let id), .showTake(let id), .resumeTake(let id), .finishTake(let id): id
-                case .openEntry, .transcribeEntry, .retrySavedTake, .showSavedTake, .openRecentlyDeleted, .revealFile, .retryRun, .exportAs: nil
+                case .openEntry, .transcribeEntry, .retrySavedTake, .showSavedTake, .openRecentlyDeleted, .revealFile, .retryRun, .exportAs, .saveAgain: nil
                 }
             }
 
             var isRetry: Bool {
                 switch self {
-                case .retryTake, .retrySavedTake, .retryRun: true
+                case .retryTake, .retrySavedTake, .retryRun, .saveAgain: true
                 default: false
                 }
             }
@@ -72,12 +74,22 @@ struct ExportNotice: Equatable, Identifiable {
     var entryID: LibraryEntry.ID?
     /// A second line, for a notice without failures.
     var detail: String?
+    /// The entry whose changes the library couldn't take; the notice goes once a save takes them.
+    var unsavedEntryID: LibraryEntry.ID?
 
     var succeeded: Bool { tone == .success }
     /// The take a notice is about, or its buttons act on; the notice lasts only as long as that take's session.
     var takeID: Int? { forTake ?? actions.lazy.compactMap(\.handler.takeID).first }
     /// A notice with actions waits to be dismissed or acted on, whatever its tone.
     var autoDismisses: Bool { tone != .failure && actions.isEmpty }
+
+    static func notSaved(_ title: String, _ error: any Error, of entryID: LibraryEntry.ID, retry: UnsavedTranscript?) -> ExportNotice {
+        ExportNotice(
+            message: String(localized: "Changes to “\(title)” aren't saved"), failures: [], folder: nil, tone: .failure,
+            actions: retry.map { [Action(title: String(localized: "Retry"), handler: .saveAgain($0))] } ?? [],
+            detail: FailureText.message(for: error), unsavedEntryID: entryID
+        )
+    }
 
     static func failed(_ error: Error) -> ExportNotice {
         ExportNotice(message: AppModel.exportFailureMessage(for: error), failures: [], folder: nil, tone: .failure)
@@ -155,6 +167,27 @@ struct ExportNotice: Equatable, Identifiable {
         var message = String(localized: "Deleted the audio of \(deleted) transcripts")
         if !failures.isEmpty { message += " · " + QueueCount.failedLabel(failures.count) }
         return ExportNotice(message: message, failures: failures, folder: nil, tone: failures.isEmpty ? .success : .failure)
+    }
+}
+
+/// A transcript as it stood when the library couldn't take it, with the stars and notes an edit moved.
+struct UnsavedTranscript: Equatable {
+    let id: LibraryEntry.ID
+    var transcript: Transcript
+    var favorites: Set<Int>?
+    var notes: [Int: String]?
+    let content: ContentStamp?
+
+    /// The same words, with what was written about the transcript since they were left.
+    func keepingResults(of stored: Transcript) -> UnsavedTranscript {
+        var kept = self
+        kept.transcript.summary = transcript.summary ?? stored.summary
+        kept.transcript.chapters = transcript.chapters ?? stored.chapters
+        kept.transcript.actionItems = transcript.actionItems ?? stored.actionItems
+        kept.transcript.chatHistory = stored.chatHistory ?? transcript.chatHistory
+        kept.transcript.translation = transcript.translation ?? stored.translation
+        kept.transcript.otherTranslations = transcript.otherTranslations ?? stored.otherTranslations
+        return kept
     }
 }
 

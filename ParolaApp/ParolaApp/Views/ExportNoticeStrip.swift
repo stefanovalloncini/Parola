@@ -88,7 +88,7 @@ struct ExportNoticeStrip: View {
         switch handler {
         case .openEntry: "Open"
         case .transcribeEntry: "Transcribe"
-        case .retryTake, .retrySavedTake, .retryRun: "Retry"
+        case .retryTake, .retrySavedTake, .retryRun, .saveAgain: "Retry"
         case .showTake, .showSavedTake: "Show"
         case .resumeTake: "Resume"
         case .finishTake: "Finish"

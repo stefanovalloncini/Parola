@@ -233,6 +233,8 @@ extension AppModel {
             guard transcript != nil else { return }
             setExportSpec(spec)
             exportSheetOpen = true
+        case .saveAgain(let unsaved):
+            saveAgain(unsaved)
         }
     }
 
