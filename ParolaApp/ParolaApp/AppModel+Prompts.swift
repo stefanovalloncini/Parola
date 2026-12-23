@@ -39,23 +39,10 @@ extension AppModel {
         let budget = tokenBudget(for: .prompts)
         let features = features
         startPromptJob(named: prompt.displayName(), failure: .prompt) { [weak self] in
-            guard let self else { throw CancellationError() }
-            let model = try await self.makeLanguageModel(for: .prompts, instructions: prompt.instructions)
-            let reply = try await PromptRunner.run(prompt, on: transcript, model: model, budget: budget, features: features)
-            guard prompt.id == Prompt.followUpEmailID, TranscriptMail.subjectLineCount(in: reply) > 1 else { return reply }
-            return try await self.mergedFollowUpEmail(reply)
-        }
-    }
-
-    /// A meeting too long for one call comes back as an email for each part; they stay as they are when they can't be made one.
-    private func mergedFollowUpEmail(_ drafts: String) async throws -> String {
-        let merge = Prompt.followUpEmailMerge
-        do {
-            let model = try await makeLanguageModel(for: .prompts, instructions: merge.instructions)
-            return try await PromptRunner.run(merge, on: drafts, model: model, features: features)
-        } catch {
-            try Task.checkCancellation()
-            return drafts
+            try await PromptRunner.run(prompt, on: transcript, budget: budget, features: features) { [weak self] instructions in
+                guard let self else { throw CancellationError() }
+                return try await self.makeLanguageModel(for: .prompts, instructions: instructions)
+            }
         }
     }
 

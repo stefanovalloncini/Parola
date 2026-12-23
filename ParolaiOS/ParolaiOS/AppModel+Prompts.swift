@@ -10,8 +10,9 @@ extension AppModel {
         Task { [weak self] in
             guard let self else { return }
             do {
-                let model = try await LanguageModelFactory.makeOnDevice(instructions: prompt.instructions)
-                let result = try await PromptRunner.run(prompt, on: transcript, model: model, budget: .onDevice)
+                let result = try await PromptRunner.run(prompt, on: transcript, budget: .onDevice) {
+                    try await LanguageModelFactory.makeOnDevice(instructions: $0)
+                }
                 promptOutput = PromptOutput(entryID: entryID, promptName: prompt.name, text: result)
             } catch {
                 lastError = FailureText.message(for: error)
