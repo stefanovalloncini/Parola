@@ -60,7 +60,7 @@ struct TranscriptDetailView: View {
                             .failureAlert()
                     }
                     .sheet(item: promptOutput) { output in
-                        PromptOutputSheet(output: output)
+                        PromptOutputSheet(output: output, transcriptTitle: title)
                             .presentationDetents([.medium, .large])
                             .failureAlert()
                     }
