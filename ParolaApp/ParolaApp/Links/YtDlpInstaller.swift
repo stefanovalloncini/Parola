@@ -109,7 +109,8 @@ enum YtDlpInstaller {
         } catch {
             pipe.fileHandleForReading.readabilityHandler = nil
             chunkContinuation.finish()
-            return .failure(launchFailureMessage(error.localizedDescription))
+            ParolaLog.error(.youtube, "brew \(command) could not start", [.error: .error(error)])
+            return .failure(launchFailureMessage(FailureText.message(for: error)))
         }
         let started = ContinuousClock.now
         let ending = await waitForExit(proc, exited: exitSignal, deadline: deadline)

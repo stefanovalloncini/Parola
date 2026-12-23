@@ -174,7 +174,7 @@ public struct LinkToolsFolder: Sendable, Equatable {
             } catch let error as CocoaError where error.code == .fileNoSuchFile {
                 continue
             } catch {
-                throw LinkToolsFailure.cannotSave(detail: error.localizedDescription)
+                throw LinkToolsFailure.cannotSave(error as NSError)
             }
         }
         rmdir(root.path)

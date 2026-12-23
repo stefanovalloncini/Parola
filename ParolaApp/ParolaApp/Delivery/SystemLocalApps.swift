@@ -35,11 +35,11 @@ struct SystemLocalApps: LocalAppLauncher {
                     return
                 }
                 let code = (info["NSAppleScriptErrorNumber"] as? Int) ?? 0
-                let reason = (info["NSAppleScriptErrorMessage"] as? String) ?? ""
+                ParolaLog.error(.export, "a script for an app on this Mac failed", [.error: .error(NSError(domain: "NSAppleScript", code: code))])
                 let failure: LocalAppFailure = switch code {
                 case Self.permissionDeniedCode: .permissionDenied(app: app)
                 case AppleNotesNote.unansweredErrorNumber: .unanswered(app: app)
-                default: .failed(app: app, reason: reason)
+                default: .failed(app: app, reason: "")
                 }
                 continuation.resume(returning: failure)
             }

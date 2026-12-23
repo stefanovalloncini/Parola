@@ -153,7 +153,7 @@ public actor LinkToolsInstaller {
             try FileManager.default.createDirectory(at: folder.root, withIntermediateDirectories: true)
             staging = try folder.makeStagingFolder()
         } catch {
-            throw LinkToolsFailure.cannotSave(detail: error.localizedDescription)
+            throw LinkToolsFailure.cannotSave(error as NSError)
         }
         defer { try? FileManager.default.removeItem(at: staging) }
 
@@ -204,7 +204,7 @@ public actor LinkToolsInstaller {
             try folder.write(manifest)
         } catch {
             swap.undo()
-            throw LinkToolsFailure.cannotSave(detail: error.localizedDescription)
+            throw LinkToolsFailure.cannotSave(error as NSError)
         }
         swap.commit()
         ParolaLog.notice(.youtube, "installed \(tool)")
@@ -255,12 +255,12 @@ public actor LinkToolsInstaller {
             var info = stat()
             let hadOld = lstat(target.path, &info) == 0
             if hadOld, rename(target.path, aside.path) != 0 {
-                throw LinkToolsFailure.cannotSave(detail: String(cString: strerror(errno)))
+                throw LinkToolsFailure.cannotSave(NSError(domain: NSPOSIXErrorDomain, code: Int(errno)))
             }
             guard rename(staged.path, target.path) == 0 else {
-                let detail = String(cString: strerror(errno))
+                let cause = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
                 if hadOld { rename(aside.path, target.path) }
-                throw LinkToolsFailure.cannotSave(detail: detail)
+                throw LinkToolsFailure.cannotSave(cause)
             }
             return Swap(staged: staged, target: target, aside: aside, hadOld: hadOld)
         }
@@ -283,7 +283,7 @@ public actor LinkToolsInstaller {
         do {
             try FileManager.default.moveItem(at: source, to: destination)
         } catch {
-            throw LinkToolsFailure.cannotSave(detail: error.localizedDescription)
+            throw LinkToolsFailure.cannotSave(error as NSError)
         }
     }
 
@@ -292,7 +292,7 @@ public actor LinkToolsInstaller {
         do {
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
         } catch {
-            throw LinkToolsFailure.cannotSave(detail: error.localizedDescription)
+            throw LinkToolsFailure.cannotSave(error as NSError)
         }
         removexattr(file.path, "com.apple.quarantine", XATTR_NOFOLLOW)
     }
@@ -303,7 +303,7 @@ public actor LinkToolsInstaller {
         } catch let error as CancellationError {
             throw error
         } catch {
-            throw LinkToolsFailure.cannotSave(detail: error.localizedDescription)
+            throw LinkToolsFailure.cannotSave(error as NSError)
         }
     }
 
