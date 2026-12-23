@@ -23,8 +23,8 @@ struct TranscriptBackLink: View {
             Label(help, systemImage: "chevron.left")
         }
         .help(help)
-        // Transcribe Again has no row to come back by, so its page stays until it ends.
-        .disabled(model.runIsOnScreen && model.runRowName == nil)
+        // A take's transcription is left through its Recording row.
+        .disabled(model.runIsOnScreen && model.sidebarRunName == nil)
         .axLeaf("Toolbar.Transcript.Button.Back")
     }
 }

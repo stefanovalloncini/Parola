@@ -3677,7 +3677,7 @@ final class AppModel {
                 case .loadingModel, .downloadingModel:
                     self.phase = .transcribing(file: fileURL)
                 default:
-                    if self.liveRun.file == fileURL { self.liveRun.phase = .transcribing(file: fileURL) }
+                    if self.liveRun.file == fileURL || self.retranscribeRequest != nil { self.liveRun.phase = .transcribing(file: fileURL) }
                 }
             }
         }

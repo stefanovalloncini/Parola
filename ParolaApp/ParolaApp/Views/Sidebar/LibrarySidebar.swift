@@ -25,7 +25,7 @@ struct LibrarySidebar: View {
                         .axLeaf("Row.Recording")
                 }
             }
-            if model.runRowName != nil {
+            if model.sidebarRunName != nil {
                 Section {
                     SidebarRunRow()
                         .axLeaf("Row.Run")

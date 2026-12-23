@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// The file or link on its way to its text, at the top of the sidebar until it is there: how far along it is, and the way back to its page.
+/// The file, the link or the entry on its way to its text, at the top of the sidebar until it is there: how far along it is, and the way back to its page.
 struct SidebarRunRow: View {
     @Environment(AppModel.self) private var model: AppModel?
 
     var body: some View {
-        if let model, let name = model.runRowName {
+        if let model, let name = model.sidebarRunName {
             let fraction = model.fileTranscribeStage == .transcribing ? model.fileTranscribeFraction : nil
             Face(name: name, fraction: fraction, isSelected: model.runIsOnScreen) { model.showRun() }
         }
