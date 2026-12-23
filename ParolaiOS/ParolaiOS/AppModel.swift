@@ -11,6 +11,7 @@ final class AppModel {
     let settings: UserSettings
     @ObservationIgnored let coordinator: TranscriptionCoordinator
     let labels: LibraryLabels
+    let chatDrafts = ChatDrafts()
     let playback = PlaybackController()
     let dictation = DictationSession()
     @ObservationIgnored let recordingActivity = RecordingActivityOwner()

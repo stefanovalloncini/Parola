@@ -11,7 +11,6 @@ struct ChatSheet: View {
     @State private var session: TranscriptChatSession?
     @State private var sessionError: String?
     @State private var turnError: String?
-    @State private var input: String = ""
     @State private var isSending: Bool = false
     @State private var displayedHistory: [ChatMessage] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -113,8 +112,9 @@ struct ChatSheet: View {
     }
 
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: DS.Spacing.small) {
-            TextField("Ask about this transcript…", text: $input, axis: .vertical)
+        @Bindable var drafts = model.chatDrafts
+        return HStack(alignment: .bottom, spacing: DS.Spacing.small) {
+            TextField("Ask about this transcript…", text: $drafts[entry.id], axis: .vertical)
                 .lineLimit(1...5)
                 .submitLabel(.send)
                 .onSubmit { send() }
@@ -137,7 +137,7 @@ struct ChatSheet: View {
     }
 
     private var isSendDisabled: Bool {
-        Self.isSendDisabled(input: input, isSending: isSending)
+        Self.isSendDisabled(input: model.chatDrafts[entry.id], isSending: isSending)
     }
 
     static func isSendDisabled(input: String, isSending: Bool) -> Bool {
@@ -209,9 +209,9 @@ struct ChatSheet: View {
     }
 
     private func send(_ prompt: String? = nil) {
-        let text = (prompt ?? input).trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = (prompt ?? model.chatDrafts[entry.id]).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let session, !isSending else { return }
-        if prompt == nil { input = "" }
+        if prompt == nil { model.chatDrafts[entry.id] = "" }
         isSending = true
         turnError = nil
         Task {
@@ -228,6 +228,7 @@ struct ChatSheet: View {
                 isSending = false
             } catch {
                 turnError = FailureText.cardMessage(for: error)
+                if prompt == nil { model.chatDrafts.giveBack(text, for: entry.id) }
                 isSending = false
             }
         }

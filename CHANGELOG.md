@@ -116,6 +116,7 @@ The changes you are most likely to notice:
 - In a chat that came with a transcript from the Mac, a reply cut off for length says so under its text.
 - Follow-up email, a new prompt, writes a short email from a meeting, a long one included. Share, on every prompt's result, hands it to Mail with the subject filled in, or to any other app.
 - A snippet's text goes into a dictation exactly as you wrote it. Capitals and spoken punctuation no longer change it.
+- A question typed in Chat and not sent is still there when you open Chat again for that transcript, and one that failed comes back to be sent again.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
