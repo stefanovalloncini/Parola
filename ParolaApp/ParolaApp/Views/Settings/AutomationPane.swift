@@ -12,6 +12,7 @@ struct AutomationPane: View {
     @State private var wrapperState: CommandLineWrapper.State = .absent
     @State private var loginPath: LoginPath = .unchecked
     @State private var wrapperFailure: String?
+    @State private var program = MCPClientBlock.claudeCode
 
     // Release builds carry the tool; a Debug build has none, so the pane never looks at the real bin folder there.
     private static let wrapper: CommandLineWrapper? = {
@@ -42,20 +43,6 @@ struct AutomationPane: View {
         #else
         return nil
         #endif
-    }
-
-    private static let mcpJSONSnippet: String? = resolvedBinaryPath.map { path in
-        """
-        {
-          "mcpServers": {
-            "parola": {
-              "command": "\(path)",
-              "args": [],
-              "env": {}
-            }
-          }
-        }
-        """
     }
 
     var body: some View {
@@ -125,13 +112,22 @@ struct AutomationPane: View {
                 if copied == .path { copiedNote("Path copied") }
             }
 
-            if let snippet = Self.mcpJSONSnippet {
+            if let path = Self.resolvedBinaryPath {
+                let snippet = program.text(command: path)
                 Section {
+                    SettingRow("Program") {
+                        Picker("", selection: $program) {
+                            ForEach(MCPClientBlock.allCases) { Text(verbatim: $0.name).tag($0) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .axLeaf("Automation.Picker.Program")
+                    }
                     LabeledContent {
                         Button("Copy Snippet") { copy(snippet, as: .snippet) }
                             .axLeaf("Automation.Button.CopySnippet")
                     } label: {
-                        Text("Drop this into your MCP client's config (Claude Code .mcp.json, Codex, etc.)")
+                        Text(verbatim: program.note)
                     }
                     Text(verbatim: snippet)
                         .font(DS.Font.mono)
