@@ -59196,31 +59196,31 @@
         }
       }
     },
-    "Segments dropped from a transcript when the text matches a pattern.": {
+    "Segments dropped from a transcript when the text matches a phrase in the list.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segmente, die aus einem Transkript entfernt werden, wenn der Text einem Muster entspricht."
+            "value": "Segmente, die aus einem Transkript entfernt werden, wenn der Text einer Phrase in der Liste entspricht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segmentos que se quitan de una transcripción cuando el texto coincide con un patrón."
+            "value": "Segmentos que se quitan de una transcripción cuando el texto coincide con una frase de la lista."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les segments retirés d'une transcription quand leur texte correspond à un motif."
+            "value": "Les segments retirés d'une transcription quand leur texte correspond à une phrase de la liste."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I segmenti eliminati dalla trascrizione quando il testo corrisponde a un modello."
+            "value": "I segmenti eliminati dalla trascrizione quando il testo corrisponde a una frase dell'elenco."
           }
         }
       }
@@ -81348,31 +81348,31 @@
         }
       }
     },
-    "Replaces your patterns with the suggested phrases.": {
+    "Replaces your phrases with the suggested ones.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ersetzt die eigenen Muster durch die vorgeschlagenen Phrasen."
+            "value": "Ersetzt die eigenen Phrasen durch die vorgeschlagenen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sustituye tus patrones por las frases sugeridas."
+            "value": "Sustituye tus frases por las sugeridas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remplace vos motifs par les phrases suggérées."
+            "value": "Remplace vos phrases par les phrases suggérées."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sostituisce i tuoi pattern con le frasi suggerite."
+            "value": "Sostituisce le tue frasi con quelle suggerite."
           }
         }
       }
