@@ -59,6 +59,8 @@ final class DictationController {
     /// The question asked by voice, whose answer the HUD shows once its take is over.
     @ObservationIgnored let question = SpokenQuestionController()
     @ObservationIgnored private var insertingAnswer = false
+    /// Where the recording pill is while it is up, which an answer keeps clear of.
+    @ObservationIgnored var recordingPillFrame: @MainActor () -> NSRect? = { nil }
     @ObservationIgnored private var selectionEdit: Task<Void, Never>?
 
     var failureIsOnClipboard: Bool {
@@ -257,6 +259,14 @@ final class DictationController {
         if let source = configuration.pipelineProvider {
             provider = {
                 var next = await source()
+                if let handover = next.handover {
+                    next.handover = { target in
+                        var taking = handover(target)
+                        let words = taking.words
+                        taking.words = { if gate.isOpen { await words($0) } }
+                        return taking
+                    }
+                }
                 if let bind = next.bind {
                     next.bind = { target in
                         var binding = bind(target)
@@ -363,10 +373,13 @@ final class DictationController {
         }
     }
 
-    /// A quit's stop: the take being recorded is transcribed and inserted as a release would, and this returns once every take has been reported.
+    /// A quit's stop: the take being recorded is transcribed and inserted as a release would, and this returns once every take has been reported. A question is dropped.
     func finishTakesForQuit() async {
         guard let coord = coordinator else { return }
-        enqueueMonitorWork { await coord.stopMonitoring(waitingForTakes: true) }
+        enqueueMonitorWork {
+            await coord.dropHandedOverTakes()
+            await coord.stopMonitoring(waitingForTakes: true)
+        }
         await monitorWork?.value
     }
 
@@ -640,10 +653,6 @@ final class DictationController {
 
     func handleStateChange(_ state: DictationCoordinator.State, generation: Int) {
         guard generation == coordinatorGeneration else { return }
-        if question.isUp, Self.saysInserted(state), let coord = coordinator {
-            Task { await coord.stopListening() }
-            return
-        }
         let state = Self.worded(state)
         let previous = self.state
         if case .idle = state {} else { dismissBeat() }
@@ -667,8 +676,7 @@ final class DictationController {
             if previous != .idle, let next = outcomeBeat {
                 showBeat(next)
             } else if question.isUp {
-                watchEscape()
-                if previous != .idle { showHUD() }
+                if previous == .idle { watchEscape() } else { showAnswer() }
             } else {
                 hideHUD()
             }
@@ -779,17 +787,26 @@ final class DictationController {
         if report.outcome == .notInserted(reason: FixedFailureText.dictationHeldForLock) { heldText = report.finalText }
     }
 
-    /// A question's take is no dictation: History, Statistics and the watch for fixes never hear of it.
-    func questionTakeFinished(_ report: DictationTakeReport) {
-        lastOutcome = report.outcome == .inserted ? nil : report.outcome
+    /// A question's take ended, with why it brought no words when it didn't. Nothing of the last dictation shows with it.
+    func questionTakeEnded(_ missed: DictationOutcome?) {
+        lastOutcome = missed
         lastCleanupFailure = nil
         lastRecordID = nil
-        if report.outcome == .notInserted(reason: FixedFailureText.dictationHeldForLock) { heldText = report.finalText }
     }
 
-    /// What a take that ended by itself says of text it typed, which isn't true of a question.
-    nonisolated private static func saysInserted(_ state: DictationCoordinator.State) -> Bool {
-        state == .failed(FixedFailureText.dictationMicStoppedInserted) || state == .failed(FixedFailureText.dictationStoppedInserted)
+    /// A question's card is up. The end of its take shows it, unless a restart left that take to finish on its own.
+    func answerBegan() {
+        if case .idle = state { showAnswer() }
+    }
+
+    private func showAnswer() {
+        beatTask?.cancel()
+        beatTask = nil
+        beat = nil
+        // A look for the caret still under way would move the card.
+        anchorEpoch += 1
+        watchEscape()
+        showHUD()
     }
 
     /// The question's card went away by Escape, its × or its own time.
@@ -1091,12 +1108,8 @@ final class DictationController {
         let press = nextTake
         nextTake = .dictation
         takeAsks = press == .question
-        if takeAsks {
-            // A question that fails must not offer the last dictation's Try Again, which would type it.
-            lastOutcome = nil
-            lastCleanupFailure = nil
-            lastRecordID = nil
-        }
+        // A question that fails must not offer the last dictation's Try Again, which would type it.
+        if takeAsks { questionTakeEnded(nil) }
         guard let model = appModel else { return }
         switch press {
         case .edit:
@@ -1183,7 +1196,7 @@ final class DictationController {
                 defer { timer.cancel() }
                 if await refreshAnchor() { placeHUD() }
                 revealHUD()
-            } else if await refreshAnchor() {
+            } else if !showsAnswer, await refreshAnchor() {
                 placeHUD(animate: true)
             }
         }
@@ -1232,8 +1245,12 @@ final class DictationController {
                 try? await Task.sleep(for: .seconds(1))
                 if Task.isCancelled { return }
                 guard let self else { return }
-                // An answer holds still to be read, wherever the caret goes meanwhile.
-                guard let panel = self.hud, panel.isVisible, !self.showsAnswer else { continue }
+                guard let panel = self.hud, panel.isVisible else { continue }
+                if self.showsAnswer {
+                    // It holds still to be read, wherever the caret goes, and only makes way for the recording pill.
+                    self.placeHUD(animate: true)
+                    continue
+                }
                 let anchorMoved = await self.refreshAnchor()
                 guard anchorMoved || self.hudPositioner?.follows(FrontWindowScreen.current()?.frame ?? .zero) == false else { continue }
                 self.placeHUD(animate: true)
@@ -1287,7 +1304,9 @@ final class DictationController {
                     rightArea: $0.auxiliaryTopRightArea
                 )
             },
-            outcomeHeight: outcomeHeight
+            outcomeHeight: outcomeHeight,
+            answers: showsAnswer,
+            recordingPill: showsAnswer ? recordingPillFrame() : nil
         )
     }
 

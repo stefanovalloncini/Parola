@@ -226,9 +226,10 @@ extension AppModel {
 
     /// Re-reads whether Apple Intelligence can serve a request, so AI affordances can gate on it
     /// before the user clicks. Safe to call from `.task` — it doesn't load the model.
-    func refreshAIAvailability() {
-        guard features.isEnabled(.ai) else { return }
-        Task { [weak self] in
+    @discardableResult
+    func refreshAIAvailability() -> Task<Void, Never>? {
+        guard features.isEnabled(.ai) else { return nil }
+        return Task { [weak self] in
             let availability = await LanguageModelFactory.onDeviceAvailability()
             self?.aiUnavailableReason = availability.reason.map { FailureText.reason($0) }
         }

@@ -29,14 +29,14 @@ struct DictationAnswerCard: View {
     }
 
     private func asked(_ card: SpokenQuestionController.Card) -> some View {
-        let subject: LocalizedStringKey = card.selection == nil ? "Asked about your library" : "Asked about the text you selected"
-        let isAsked = card.turnID != nil || card.ending != nil
-        return HStack(spacing: DS.Spacing.snug) {
-            Image(systemName: card.selection == nil ? "books.vertical" : "text.quote")
-                .help(subject)
-                .accessibilityLabel(subject)
-                .opacity(isAsked ? 1 : 0)
-                .accessibilityHidden(!isAsked)
+        HStack(spacing: DS.Spacing.snug) {
+            if let isAboutSelection = card.isAboutSelection {
+                let subject: LocalizedStringKey = isAboutSelection ? "Selected Text" : "Whole Library"
+                Text(subject)
+                    .fontWeight(.semibold)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
             Text(verbatim: card.question)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -75,8 +75,16 @@ struct DictationAnswerCard: View {
         case .answered?, nil:
             let excerpt = SpokenAnswerExcerpt(question.words)
             if excerpt.text.isEmpty {
-                ChatThinkingIndicator(isActive: true)
-                    .accessibilityLabel("Answering")
+                HStack(spacing: DS.Spacing.small) {
+                    ChatThinkingIndicator(isActive: true)
+                        .fixedSize()
+                        .accessibilityLabel("Answering")
+                    if card.isQueued {
+                        Text("Queued")
+                            .font(DS.Font.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             } else {
                 MarkdownView(blocks: ChatMarkdown.blocks(excerpt.text), style: style)
                     .foregroundStyle(.primary)
@@ -102,16 +110,22 @@ struct DictationAnswerCard: View {
                 openAskLibrary
             case .answered?, nil:
                 Group {
-                    button("Insert", help: "Puts the answer where the cursor is, in place of any selected text", id: "HUD.Button.InsertAnswer") {
-                        question.insert()
-                    }
+                    button(
+                        question.replaces ? "Replace" : "Insert",
+                        help: question.replaces ? "Puts the answer in place of the selected text" : "Puts the answer where the cursor is",
+                        id: "HUD.Button.InsertAnswer"
+                    ) { question.insert() }
                     button(copied ? "Copied" : "Copy", help: "Copy Answer", id: "HUD.Button.CopyAnswer") {
                         question.copy()
                         copied = true
                     }
                 }
                 .disabled(card.ending == nil)
-                button("Ask More", help: "Opens Ask Library with this question and its answer", id: "HUD.Button.AskMore") { question.askMore() }
+                // Ask Library never sees the selected text, so there is no asking more about it there.
+                button(
+                    card.isAboutSelection == true ? "Open Ask Library" : "Ask More",
+                    help: "Opens Ask Library with this question and its answer", id: "HUD.Button.AskMore"
+                ) { question.askMore() }
                     .disabled(card.turnID == nil)
             }
         }

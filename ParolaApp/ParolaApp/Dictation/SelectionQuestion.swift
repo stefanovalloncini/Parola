@@ -64,7 +64,10 @@ struct SpokenAnswerExcerpt: Equatable {
         var isCut = false
         for line in answer.split(separator: "\n", omittingEmptySubsequences: false) {
             if line.allSatisfy(\.isWhitespace) {
-                if !kept.isEmpty { kept.append("") }
+                if !kept.isEmpty {
+                    kept.append("")
+                    room -= 1
+                }
                 continue
             }
             guard room > 0 else {

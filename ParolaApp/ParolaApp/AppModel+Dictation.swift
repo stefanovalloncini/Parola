@@ -274,6 +274,7 @@ extension AppModel {
             }
             // A sandbox never reads what another app on the Mac has selected.
             dictationController.question.readSelection = { _ in EditSelection.none }
+            dictationController.question.selectionNow = { AXSelection.none }
         }
         dictationController.indicatorStyle = settings.dictationIndicatorStyle
         dictationController.inputName = { [weak self] uid in await self?.inputDeviceName(uid) }

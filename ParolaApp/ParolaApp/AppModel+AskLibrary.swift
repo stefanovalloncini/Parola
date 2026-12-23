@@ -109,20 +109,35 @@ final class AskLibraryModel {
 
     /// Ends the answer at the words it has said; one stopped before its first word hands the question back.
     func stop() {
+        endAnswer(because: nil)
+    }
+
+    /// Ends the answer for a reason other than the user's stop: one without a word yet keeps its question, with the reason.
+    func giveUp(because reason: String) {
+        endAnswer(because: reason)
+    }
+
+    private func endAnswer(because reason: String?) {
         guard let arriving else { return }
         let said = arriving.live.said.trimmingCharacters(in: .whitespacesAndNewlines)
         self.arriving = nil
         arriving.end()
         guard !said.isEmpty else {
-            turns.removeAll { $0.id == arriving.turnID }
-            giveBack(arriving.question)
+            if let reason {
+                update(arriving.turnID) { $0.failure = AIFailure(message: reason) }
+            } else {
+                turns.removeAll { $0.id == arriving.turnID }
+                giveBack(arriving.question)
+            }
             return
         }
         let answer = LibraryAnswer(
             question: arriving.question.text, text: said, passages: arriving.passages, readPartsOf: arriving.readPartsOf
         )
         update(arriving.turnID) { $0.answer = answer }
-        if let session = arriving.session { keepingStopped = Task { await session.keepStopped(answer) } }
+        guard let session = arriving.session else { return }
+        let isAboutSelection = turns.first { $0.id == arriving.turnID }?.isAboutSelection == true
+        keepingStopped = Task { await isAboutSelection ? session.keep(answer) : session.keepStopped(answer) }
     }
 
     /// Ends an answer that would go on with a service or key the user has since replaced or switched off, by the rule for a chat reply.
@@ -163,7 +178,7 @@ final class AskLibraryModel {
         _ text: String, under key: @escaping @MainActor () -> ChatSessionKey,
         events: @escaping @MainActor () -> AsyncThrowingStream<LibraryAnswerEvent, any Error>
     ) -> Begun? {
-        let turn = Turn(question: text, scopeName: String(localized: "Selected Text"), isAboutSelection: true)
+        let turn = selectionTurn(text)
         let asked = key()
         var session: LibraryQuestionSession?
         if let app, Self.remembers(answerOf: asked.model, askedNext: app.resolvedLanguageModelChoice(for: .libraryQuestions)) {
@@ -171,6 +186,18 @@ final class AskLibraryModel {
         }
         let question = Question(shown: text, text: text, isTyped: false)
         return begin(question, as: turn, keptIn: session, under: asked, keyNow: key, events: events).map { (turn.id, $0) }
+    }
+
+    /// A question asked by voice that no model was asked stays in the conversation, with why.
+    func addUnanswered(_ text: String, aboutSelection: Bool, because reason: String) {
+        if let last = turns.last, last.failure != nil, last.question == text { turns.removeLast() }
+        var turn = aboutSelection ? selectionTurn(text) : Turn(question: text, scopeName: app?.askScopeName(.all))
+        turn.failure = AIFailure(message: reason)
+        turns.append(turn)
+    }
+
+    private func selectionTurn(_ question: String) -> Turn {
+        Turn(question: question, scopeName: String(localized: "Selected Text"), isAboutSelection: true)
     }
 
     /// The next question sends the answers before it along, so one about selected text stays out unless the model asked next is on this Mac or wrote it.
@@ -227,7 +254,7 @@ final class AskLibraryModel {
                         arriving.live.append(delta, replyID: turn.id)
                     case .completed(let answer):
                         self?.land(arriving, .success(answer))
-                        if turn.isAboutSelection, !answer.text.isEmpty { await session?.keepStopped(answer) }
+                        if turn.isAboutSelection, !answer.text.isEmpty { await session?.keep(answer) }
                     }
                 }
             } catch {

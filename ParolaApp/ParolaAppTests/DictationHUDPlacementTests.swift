@@ -156,6 +156,29 @@ struct DictationHUDPlacementTests {
         #expect(minimal == NSRect(x: 1512 - 360 - 24, y: 24, width: 360, height: 96))
     }
 
+    @Test("an answer keeps its side of the caret as it grows, and no style's answer covers the recording pill")
+    func answersKeepClear() {
+        var near = context(style: .nearField, failedMessageVisible: true, anchor: fieldAnchor)
+        near.anchor?.rect.origin.y = 200
+        let over = DictationHUDPlacement.answerRoom(near, spot: nil, screens: [screenFrame])
+        #expect(over.frame(height: 96).minY == CGFloat(200 + 24 + 8))
+        #expect(over.frame(height: 300).minY == CGFloat(200 + 24 + 8))
+        near.anchor?.rect.origin.y = 500
+        let under = DictationHUDPlacement.answerRoom(near, spot: nil, screens: [screenFrame])
+        #expect(under.frame(height: 96).maxY == CGFloat(500 - 8))
+        #expect(under.frame(height: 300).maxY == CGFloat(500 - 8))
+
+        let size = NSSize(width: 200, height: 39)
+        let pill = NSRect(origin: DictationHUDPlacement.aboveOverlayOrigin(for: size, in: visibleFrame), size: size)
+        for style in DictationIndicatorStyle.allCases {
+            var answer = context(style: style.drawn, failedMessageVisible: true)
+            answer.recordingPill = pill
+            let frame = DictationHUDPlacement.answerRoom(answer, spot: nil, screens: [screenFrame]).frame
+            #expect(!frame.intersects(pill), "\(style)")
+            #expect(visibleFrame.contains(frame), "\(style)")
+        }
+    }
+
     @Test("near field without an anchor falls back to the overlay spot")
     func nearFieldFallback() {
         let frame = DictationHUDPlacement.frame(context(style: .nearField))

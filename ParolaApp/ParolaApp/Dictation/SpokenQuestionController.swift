@@ -15,11 +15,12 @@ protocol SpokenQuestionHost: AnyObject {
     // MARK: - Windows
     var openSceneWindowAction: ((String) -> Void)? { get }
     func bringMainWindowForward(activate: () -> Void)
+    var quitPending: Bool { get }
     // MARK: - AI
     var aiUnavailableReason: String? { get }
     var allowsRemoteAIServices: Bool { get }
     var aiServicesRevision: Int { get }
-    func refreshAIAvailability()
+    @discardableResult func refreshAIAvailability() -> Task<Void, Never>?
     func isAIAvailable(for task: LanguageModelTask) -> Bool
     func resolvedLanguageModelChoice(for task: LanguageModelTask) -> LanguageModelProviderChoice
     func tokenBudget(for task: LanguageModelTask) -> TokenBudget
@@ -49,25 +50,42 @@ final class SpokenQuestionController {
 
         let id = UUID()
         let question: String
-        /// The selected text the question is about; nil for one about the library.
+        /// Whether it is about text selected in another app, else about the library; nil until that is read.
+        fileprivate(set) var isAboutSelection: Bool?
+        /// The selected text it is about.
         fileprivate(set) var selection: String?
+        /// Ask Library is still writing the answer to a question typed there.
+        fileprivate(set) var isQueued = false
         /// Its turn in Ask Library, once it is asked.
         fileprivate(set) var turnID: AskLibraryModel.Turn.ID?
         fileprivate(set) var ending: Ending?
     }
 
+    /// The question being answered, on the pill or not.
+    private struct Asking {
+        let id: Card.ID
+        let question: String
+        var isAboutSelection = false
+        var turnID: AskLibraryModel.Turn.ID?
+    }
+
     /// What the pill shows, kept while the pill fades out.
     private(set) var card: Card?
     private(set) var isUp = false
-    /// The question being answered. It ends after the answer's last change here.
+    /// Insert would take the place of text selected in the app in front.
+    private(set) var replaces = false
+    /// Answers `asking`. It ends after the answer's last change here.
     @ObservationIgnored private(set) var run: Task<Void, Never>?
-    /// The turn `run` waits for.
-    @ObservationIgnored private var writing: AskLibraryModel.Turn.ID?
+    @ObservationIgnored private(set) var inserting: Task<Void, Never>?
+    @ObservationIgnored private var asking: Asking?
+    @ObservationIgnored private var looking: Task<Void, Never>?
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var pointerIsOver = false
     @ObservationIgnored private weak var host: (any SpokenQuestionHost)?
     /// What the app with this process has selected.
     @ObservationIgnored var readSelection: @Sendable (Int32) async -> EditSelection = { await EditSelectionReader.forQuestion(in: $0).read() }
+    /// What Accessibility says is selected in the app in front now.
+    @ObservationIgnored var selectionNow: @Sendable () async -> AXSelection = { await MacContextSource().editSelection() }
     @ObservationIgnored var activate: @MainActor () -> Void = { NSApp.activate(ignoringOtherApps: true) }
 
     func connect(to host: any SpokenQuestionHost) {
@@ -77,42 +95,64 @@ final class SpokenQuestionController {
 
     // MARK: - The take
 
-    /// A press marked as a question: no audio kept, nothing typed, no History record. What it heard comes to `heard` with the word list's spellings.
-    func takeConfiguration(_ configuration: DictationPipelineConfiguration, words: FindReplacePostProcessor) -> DictationPipelineConfiguration {
+    /// A press marked as a question: no audio kept, and what it heard comes here with the word list's spellings. Dictation has no way to type it.
+    func takeConfiguration(_ configuration: DictationPipelineConfiguration, words rules: FindReplacePostProcessor) -> DictationPipelineConfiguration {
         host?.refreshAIAvailability()
         var configuration = configuration
         configuration.keepsAudio = false
-        let finished: @Sendable (DictationTakeReport) async -> Void = { [weak self] in await self?.takeFinished($0) }
-        configuration.bind = { [weak self] target in
-            let land: @MainActor @Sendable (String) -> Void = { [weak self] in self?.heard($0, in: target) }
-            return DictationTakeBinding(postProcessor: words, inserter: InAppTextInserter(land: land), finished: finished)
+        configuration.bind = nil
+        configuration.handover = { [weak self] target in
+            // Read as the key is let go: once the words are written, something else may be selected.
+            let selected = Task { [weak self] in await self?.selection(in: target) }
+            return DictationHandover(
+                words: { [weak self] heard in await self?.receive(await rules.process(heard), about: selected) },
+                missed: { [weak self] outcome, heard in await self?.missed(outcome, heard: heard) }
+            )
         }
         return configuration
     }
 
-    private func takeFinished(_ report: DictationTakeReport) {
-        host?.dictationController.questionTakeFinished(report)
+    /// Runs in the take's own task, so a take dropped on the way here asks nothing; neither does one a quit left.
+    private func receive(_ question: String, about selected: Task<String?, Never>) {
+        guard !Task.isCancelled, host?.quitPending == false else { return }
+        heard(question, about: selected)
+    }
+
+    private func missed(_ outcome: DictationOutcome, heard: String) {
+        host?.dictationController.questionTakeEnded(outcome)
+        guard !heard.isEmpty, let reason = outcome.reason else { return }
+        host?.askLibrary.addUnanswered(heard, aboutSelection: false, because: FailureText.reason(reason))
     }
 
     /// Asks what a take heard, in place of a question still being answered. The pill shows it unless another take is listening by now.
-    func heard(_ question: String, in target: DictationTarget?) {
+    func heard(_ question: String, about selected: Task<String?, Never>) {
         guard let host else { return }
-        stopWriting()
+        stopAsking(because: String(localized: "You asked another question before this one was answered."))
         leaving?.cancel()
-        let asked = Card(question: question)
-        isUp = host.dictationController.state != .listening
-        card = isUp ? asked : nil
+        let controller = host.dictationController
+        controller.questionTakeEnded(nil)
+        let shown = Card(question: question)
+        asking = Asking(id: shown.id, question: question)
+        replaces = false
+        isUp = controller.state != .listening
+        card = isUp ? shown : nil
+        if isUp { controller.answerBegan() }
         run = Task {
-            let selected = await selection(in: target)
+            let selection = await selected.value
             guard !Task.isCancelled else { return }
-            change(asked.id) { $0.selection = selected }
-            await answer(question, about: selected, on: asked.id)
+            asking?.isAboutSelection = selection != nil
+            change(shown.id) {
+                $0.isAboutSelection = selection != nil
+                $0.selection = selection
+            }
+            replaces = selection != nil
+            await answer(question, about: selection, on: shown.id)
         }
     }
 
     // MARK: - The answer
 
-    /// A password field, and an app that can't say what it has selected, count as nothing selected.
+    /// A password field, and an app that can't say what it has selected or is no longer in front, count as nothing selected.
     private func selection(in target: DictationTarget?) async -> String? {
         guard let target, !target.isSecure, case .text(let text) = await readSelection(target.processID),
               !text.allSatisfy(\.isWhitespace) else { return nil }
@@ -131,7 +171,11 @@ final class SpokenQuestionController {
             return land(.failed(String(localized: "The selected text is too long to ask about."), canTryAgain: false), on: id)
         }
         let ask = host.askLibrary
-        await ask.settled()
+        if ask.isRunning {
+            change(id) { $0.isQueued = true }
+            await ask.settled()
+            change(id) { $0.isQueued = false }
+        }
         guard !Task.isCancelled else { return }
         let begun: AskLibraryModel.Begun?
         if let request {
@@ -144,11 +188,10 @@ final class SpokenQuestionController {
             begun = ask.askAloud(question)
         }
         guard let begun else { return land(nil, on: id) }
-        writing = begun.turn
+        asking?.turnID = begun.turn
         change(id) { $0.turnID = begun.turn }
         await begun.work.value
         guard !Task.isCancelled else { return }
-        writing = nil
         land(ending(of: begun.turn, in: ask), on: id)
     }
 
@@ -186,19 +229,34 @@ final class SpokenQuestionController {
     }
 
     private func land(_ ending: Card.Ending?, on id: Card.ID) {
-        guard isUp, card?.id == id else { return }
+        let asked = asking
+        asking = nil
+        guard isUp, card?.id == id else {
+            // The pill went to something else meanwhile, so Ask Library says why there is no answer.
+            if let asked, asked.turnID == nil, case .failed(let reason, _)? = ending {
+                host?.askLibrary.addUnanswered(asked.question, aboutSelection: asked.isAboutSelection, because: reason)
+            }
+            return
+        }
         guard let ending else { return close() }
         change(id) { $0.ending = ending }
         host?.dictationController.speak(ending.words, .medium)
+        if case .answered = ending { lookAtSelection() }
         leaveInTime()
     }
 
-    /// Ends the question being answered; the words it has said stay in Ask Library.
-    private func stopWriting() {
+    /// Ends the question being answered. The words it has said stay in Ask Library, and so does a question without any when there is a `reason` to give; the person's own end leaves nothing.
+    private func stopAsking(because reason: String? = nil) {
         run?.cancel()
         run = nil
-        if let writing, let ask = host?.askLibrary, ask.arriving?.turnID == writing { ask.stop() }
-        writing = nil
+        guard let asked = asking, let ask = host?.askLibrary else { return }
+        asking = nil
+        if let turnID = asked.turnID {
+            guard ask.arriving?.turnID == turnID else { return }
+            if let reason { ask.giveUp(because: reason) } else { ask.stop() }
+        } else if let reason {
+            ask.addUnanswered(asked.question, aboutSelection: asked.isAboutSelection, because: reason)
+        }
     }
 
     // MARK: - On the pill
@@ -207,8 +265,14 @@ final class SpokenQuestionController {
     var words: String {
         guard let card else { return "" }
         if let ending = card.ending { return ending.words }
-        guard let turnID = card.turnID, let arriving = host?.askLibrary.arriving, arriving.turnID == turnID else { return "" }
-        let said = String(arriving.live.shown.prefix(1_200))
+        guard let turnID = card.turnID, let ask = host?.askLibrary else { return "" }
+        // An answer that has just landed is on its turn before its ending is on the card.
+        let shown = if let arriving = ask.arriving, arriving.turnID == turnID {
+            arriving.live.shown
+        } else {
+            ask.turns.first(where: { $0.id == turnID })?.answer?.text ?? ""
+        }
+        let said = String(shown.prefix(1_200))
         guard card.selection == nil else { return said }
         return LibraryAnswer.withoutCitations(said).replacing(/\s*\[[\d,;\s]*$/, with: "")
     }
@@ -232,16 +296,23 @@ final class SpokenQuestionController {
     func pointer(isOver: Bool) {
         pointerIsOver = isOver
         leaveInTime()
+        if isOver, isUp, case .answered? = card?.ending { lookAtSelection() }
     }
 
     /// Escape and ×: nothing more is written.
     func end() {
         guard isUp, let card else { return }
         let said = words
-        stopWriting()
+        stopAsking()
         // What was said stays on the pill while it fades.
         if card.ending == nil, !said.isEmpty { change(card.id) { $0.ending = .answered(said) } }
         close()
+    }
+
+    /// A quit leaves nobody to read an answer: nothing more is sent.
+    func endForQuit() {
+        stopAsking()
+        if isUp { close() }
     }
 
     private func close() {
@@ -250,10 +321,11 @@ final class SpokenQuestionController {
         host?.dictationController.answerEnded()
     }
 
-    /// The pill goes to something else. The answer goes on in Ask Library.
+    /// The pill goes to something else. The answer goes on in Ask Library, which also keeps a question that couldn't be asked.
     func putAway() {
         guard isUp || card != nil else { return }
         leaving?.cancel()
+        if isUp { keepUnasked() }
         isUp = false
         card = nil
     }
@@ -266,9 +338,37 @@ final class SpokenQuestionController {
 
     // MARK: - Its buttons
 
+    /// The answer goes in as the button says. Over a selection it didn't speak of, the first press only turns it into Replace.
     func insert() {
-        guard isUp, case .answered(let words)? = card?.ending else { return }
-        host?.dictationController.insertAnswer(words)
+        guard isUp, inserting == nil, let card, case .answered(let words)? = card.ending else { return }
+        inserting = Task {
+            defer { inserting = nil }
+            let found = await wouldReplace()
+            guard isUp, self.card?.id == card.id else { return }
+            let saidSo = replaces
+            looking?.cancel()
+            replaces = found
+            guard saidSo || !found else { return }
+            await host?.dictationController.insertAnswer(words)?.value
+        }
+    }
+
+    /// Looked at as an answer lands and as the pointer reaches the pill, so the button is right by the time it is pressed.
+    private func lookAtSelection() {
+        looking?.cancel()
+        looking = Task {
+            let found = await wouldReplace()
+            if !Task.isCancelled { replaces = found }
+        }
+    }
+
+    /// An app that can't say is taken to have the text the question was about selected still.
+    private func wouldReplace() async -> Bool {
+        switch await selectionNow() {
+        case .text: true
+        case .none, .secure: false
+        case .unknown: card?.selection != nil
+        }
     }
 
     func copy() {
@@ -278,19 +378,29 @@ final class SpokenQuestionController {
 
     func tryAgain() {
         guard isUp, let card, case .failed(_, canTryAgain: true)? = card.ending else { return }
-        host?.refreshAIAvailability()
         change(card.id) {
             $0.ending = nil
             $0.turnID = nil
         }
-        run = Task { await answer(card.question, about: card.selection, on: card.id) }
+        asking = Asking(id: card.id, question: card.question, isAboutSelection: card.selection != nil)
+        run = Task {
+            await host?.refreshAIAvailability()?.value
+            guard !Task.isCancelled else { return }
+            await answer(card.question, about: card.selection, on: card.id)
+        }
     }
 
-    /// Ask Library with the question and its answer in it, or with the question in its field when it couldn't be asked.
+    /// A question no model was asked is on no turn yet: Ask Library gets it, with why.
+    private func keepUnasked() {
+        guard let card, card.turnID == nil, case .failed(let reason, _)? = card.ending else { return }
+        host?.askLibrary.addUnanswered(card.question, aboutSelection: card.selection != nil, because: reason)
+    }
+
+    /// Ask Library with the question and what came of it. One about the library that couldn't be asked is in its field too.
     func askMore() {
         guard isUp, let card, let host else { return }
-        let ask = host.askLibrary
-        if card.turnID == nil, card.selection == nil, !ask.draftIsTyped { ask.draft = card.question }
+        keepUnasked()
+        if card.turnID == nil, card.selection == nil, !host.askLibrary.draftIsTyped { host.askLibrary.draft = card.question }
         close()
         activate()
         let scope: AskLibraryModel.ScopeChoice? = card.selection == nil ? .all : nil
