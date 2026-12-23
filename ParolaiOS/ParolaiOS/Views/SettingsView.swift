@@ -15,19 +15,6 @@ struct SettingsSheet: View {
                     Button(role: .close) { dismiss() }
                 }
             }
-            .confirmationDialog(
-                Text("settings.showWelcomeAgain.confirm"),
-                isPresented: $confirmingReset,
-                titleVisibility: .visible
-            ) {
-                Button("Show Now", role: .none) {
-                    model.settings.onboardingComplete = false
-                    dismiss()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Parola shows them right away.")
-            }
         }
     }
 
@@ -234,6 +221,19 @@ struct SettingsSheet: View {
                 confirmingReset = true
             } label: {
                 SettingsRowLabel(title: "settings.showWelcomeAgain", symbol: "sparkles", tint: Color(.systemGray))
+            }
+            .confirmationDialog(
+                Text("settings.showWelcomeAgain.confirm"),
+                isPresented: $confirmingReset,
+                titleVisibility: .visible
+            ) {
+                Button("Show Now", role: .none) {
+                    model.settings.onboardingComplete = false
+                    dismiss()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Parola shows them right away.")
             }
         }
     }
