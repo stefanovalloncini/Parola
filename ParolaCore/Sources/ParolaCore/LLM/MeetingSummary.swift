@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 #if canImport(FoundationModels)
 import FoundationModels
@@ -76,8 +77,8 @@ enum MeetingSummary {
 
     static let outcomeStructuredInstructions = """
     You are given the notes of one meeting, taken in consecutive parts and numbered. Say in two or three sentences what the whole meeting was about. \
-    Then pair each note that no longer holds with the later note that takes its place: the later one decides otherwise, settles it or says the same thing. \
-    A task that belongs to a decision they gave up no longer holds either. Most notes still hold and are not named.
+    Then pair each note that no longer holds with the later decision that takes its place: it decides otherwise, settles it or says the same thing. \
+    Most notes still hold and are not named.
     """
 
     static let outcomeTextInstructions = """
@@ -87,16 +88,17 @@ enum MeetingSummary {
     The two or three sentences, in plain prose.
 
     OVERTAKEN:
-    One pair per line, in the form "2 by 9": the note that no longer holds, then the later note that takes its place. Leave it empty when every note holds.
+    One pair per line, in the form "2 by 9": the note that no longer holds, then the later decision that takes its place. Leave it empty when every note holds.
     """
 
-    /// Every note of the parts with a number, in order, so a model can only drop one by naming it.
+    /// Every decision and open point of the parts with a number, in order, so a model can only drop one by naming it. The tasks
+    /// stay whatever it says, so they aren't asked about.
     static func outcomePrompt(_ parts: [SummaryDraft]) -> String {
         var out = "The notes follow, in the order of the meeting.\n"
         var number = 0
         for (index, part) in parts.enumerated() {
             out += "\nPart \(index + 1):\n\(part.text)\n"
-            for (kind, notes) in [("Decision", part.decisions), ("Open point", part.openPoints), ("Action item", part.actionItems)] {
+            for (kind, notes) in [("Decision", part.decisions), ("Open point", part.openPoints)] {
                 for note in notes {
                     number += 1
                     out += "\(number). \(kind): \(note)\n"
@@ -106,19 +108,21 @@ enum MeetingSummary {
         return out
     }
 
-    /// The parts' notes as they were taken, less the ones the outcome pairs with a note of a later part on the same thing.
-    static func joined(_ parts: [SummaryDraft], outcome: MeetingOutcome) -> SummaryDraft {
-        var notes: [(part: Int, stems: Set<Substring>)] = []
+    /// The parts' notes as they were taken, less the ones the outcome pairs with a later part's decision on the same thing.
+    static func joined(_ parts: [SummaryDraft], outcome: MeetingOutcome, topics: Topics) -> SummaryDraft {
+        var notes: [(part: Int, isDecision: Bool, topics: Set<String>)] = []
         for (index, part) in parts.enumerated() {
-            for note in part.decisions + part.openPoints + part.actionItems { notes.append((index, stems(of: note))) }
+            notes += part.decisions.map { (index, true, topics.named(in: $0)) }
+            notes += part.openPoints.map { (index, false, topics.named(in: $0)) }
         }
-        let uses = Dictionary(notes.flatMap(\.stems).map { ($0, 1) }, uniquingKeysWith: +)
+        let uses = Dictionary(notes.flatMap(\.topics).map { ($0, 1) }, uniquingKeysWith: +)
 
         // A small model pairs notes by counting up as readily as by reading them, so a pair counts only when both name one thing.
         func isOvertaken(_ number: Int) -> Bool {
             guard let later = outcome.overtaken[number], notes.indices.contains(later - 1) else { return false }
             let (note, by) = (notes[number - 1], notes[later - 1])
-            return by.part > note.part && note.stems.intersection(by.stems).contains { uses[$0, default: 0] <= max(2, notes.count / 2) }
+            return by.isDecision && by.part > note.part
+                && note.topics.intersection(by.topics).contains { uses[$0, default: 0] <= max(2, notes.count / 2) }
         }
 
         var number = 0
@@ -132,32 +136,69 @@ enum MeetingSummary {
         for part in parts {
             out.decisions += holding(part.decisions)
             out.openPoints += holding(part.openPoints)
-            out.actionItems += holding(part.actionItems)
         }
         out.decisions = SummaryService.mergeActionItems(out.decisions)
         out.openPoints = SummaryService.mergeActionItems(out.openPoints)
-        out.actionItems = SummaryService.mergeActionItems(out.actionItems)
+        out.actionItems = SummaryService.mergeActionItems(parts.flatMap(\.actionItems))
         return out
     }
 
-    /// The beginnings of a note's longer words, so "launch" and "launching" count as one, and the owner a task opens with.
-    private static func stems(of note: String) -> Set<Substring> {
-        let note = note.lowercased()
-        var stems: Set<Substring> = Set(note.split { !$0.isLetter }.filter { $0.count > 4 }.map { $0.prefix(5) })
-        if let owner = note.firstRange(of: ": ") { stems.insert(note[..<owner.lowerBound]) }
-        return stems
+    /// The things a note is about: its nouns, without people, days and the words any meeting uses. The system tags only the
+    /// languages it has installed; in another a note has none, so nothing is dropped.
+    struct Topics: Sendable {
+        let language: String?
+        private let people: Set<String>
+        private let days: DayNames
+
+        init(of parts: [SummaryDraft], speakers: [String], language: String?) {
+            self.language = language
+            let owners = parts.flatMap(\.actionItems).compactMap { item in item.firstRange(of: ": ").map { String(item[..<$0.lowerBound]) } }
+            people = Set((speakers + owners).flatMap(Heard.words(in:)))
+            days = DayNames(languages: [language, "en"].compactMap { $0 })
+        }
+
+        func named(in note: String) -> Set<String> {
+            let note = note.replacing(/\s*\([^()]*\)\s*$/, with: "")
+            let all = note.startIndex..<note.endIndex
+            let tagger = NLTagger(tagSchemes: [.lexicalClass, .lemma, .nameType])
+            tagger.string = note
+            if let language { tagger.setLanguage(NLLanguage(language), range: all) }
+            var named: Set<String> = []
+            tagger.enumerateTags(in: all, unit: .word, scheme: .lexicalClass, options: [.omitWhitespace, .omitPunctuation]) { tag, range in
+                guard tag == .noun, tagger.tag(at: range.lowerBound, unit: .word, scheme: .nameType).0 != .personalName else { return true }
+                let word = Heard.folded(tagger.tag(at: range.lowerBound, unit: .word, scheme: .lemma).0?.rawValue ?? String(note[range]))
+                if !people.contains(word), !days.isName(word), !Self.common.contains(word) { named.insert(word) }
+                return true
+            }
+            return named
+        }
+
+        private static let common: Set<String> = [
+            "team", "group", "meeting", "decision", "company", "project", "date", "day", "week", "month", "year", "morning", "afternoon",
+            "evening", "time", "end", "start", "today", "tomorrow", "gruppo", "riunione", "decisione", "azienda", "progetto", "data", "giorno",
+            "settimana", "mese", "anno", "mattina", "pomeriggio", "sera", "fine", "inizio", "equipo", "grupo", "reunion", "empresa", "proyecto",
+            "fecha", "dia", "semana", "mes", "ano", "manana", "tarde", "equipe", "groupe", "entreprise", "projet", "jour", "semaine", "mois",
+            "annee", "matin", "soir", "gruppe", "besprechung", "entscheidung", "firma", "projekt", "datum", "tag", "woche", "monat", "jahr",
+            "projeto", "manha", "via", "street", "vergadering", "groep", "bedrijf", "dag", "maand", "jaar",
+        ]
     }
 
     static func parseOutcome(_ raw: String) -> MeetingOutcome {
         let lines = raw.components(separatedBy: .newlines)
-        let header = lines.firstIndex { SummaryService.sectionHeader($0.trimmingCharacters(in: .whitespaces), among: ["OVERTAKEN"]) != nil }
+        let header = lines.indices.first {
+            SummaryService.sectionHeader(lines[$0].trimmingCharacters(in: .whitespaces), among: ["OVERTAKEN"]) != nil
+                || TranslatedHeadings.section(at: $0, of: lines, isMeeting: true) == "OVERTAKEN"
+        }
         return MeetingOutcome(
             text: SummaryService.parse(lines[..<(header ?? lines.endIndex)].joined(separator: "\n")).text,
-            overtaken: pairs(header.map { lines[$0...].compactMap { line in
-                let numbers = line.split { !$0.isNumber }.compactMap { Int($0) }
-                return numbers.count == 2 ? (numbers[0], numbers[1]) : nil
-            } } ?? [])
+            overtaken: pairs(header.map { lines[$0...].compactMap(pair) } ?? [])
         )
+    }
+
+    /// "2 by 9", however the model writes it: a line with two numbers.
+    static func pair(_ line: String) -> (note: Int, later: Int)? {
+        let numbers = line.split { !$0.isNumber }.compactMap { Int($0) }
+        return numbers.count == 2 ? (numbers[0], numbers[1]) : nil
     }
 
     static func pairs(_ found: [(note: Int, later: Int)]) -> [Int: Int] {
@@ -195,7 +236,7 @@ enum MeetingSummary {
         /// What a line saying the section is empty calls it.
         var names: [String] {
             switch self {
-            case .decisions: ["decision", "decisión", "décision", "decisã", "decisõ", "decided", "entscheid", "besluit"]
+            case .decisions: ["decision", "decisión", "décision", "decisã", "decisõ", "decided", "agreed", "entscheid", "besluit"]
             case .openPoints: ["open point", "open question", "punti", "apert", "puntos", "points", "offene", "pontos", "punten"]
             case .actionItems: ["action", "task", "azion", "compit", "accion", "tarea", "tâche", "aufgabe", "taref", "actie"]
             }
@@ -207,13 +248,21 @@ enum MeetingSummary {
         "es gibt kein", "nenhum", "não há", "geen", "er zijn geen",
     ]
 
-    /// A section whose one note says there are none, such as "No decisions were made", is empty.
+    /// A section whose one short note says there are none, such as "No decisions were made", is empty. "No decision on the price"
+    /// is about something, so it stays.
     static func stated(_ notes: [String], in section: Section) -> [String] {
         guard notes.count == 1 else { return notes }
-        let line = notes[0].lowercased().drop { !$0.isLetter }
-        let saysNone = emptyOpenings.contains { line.hasPrefix($0) } && section.names.contains { line.contains($0) }
+        let line = String(notes[0].lowercased().drop { !$0.isLetter })
+        let words = line.split { !$0.isLetter }.map(String.init)
+        let saysNone = words.count <= 7 && emptyOpenings.contains { line.hasPrefix($0) }
+            && section.names.contains { line.contains($0) } && aboutWords.isDisjoint(with: words)
         return saysNone ? [] : notes
     }
+
+    private static let aboutWords: Set<String> = [
+        "on", "about", "for", "until", "before", "su", "sul", "sulla", "sulle", "sui", "per", "fino", "prima", "sobre", "para", "hasta",
+        "sur", "pour", "avant", "über", "für", "zu", "zum", "zur", "bis", "over", "voor", "tot", "até", "with", "con", "avec", "mit", "met", "com",
+    ]
 
     /// The page of a finished draft: what the meeting was about, then a heading and a list for what there is.
     static func text(of draft: SummaryDraft, language: String?) -> String {
@@ -239,81 +288,12 @@ enum MeetingSummary {
         }
     }
 
-    // MARK: - Owners and dates
-
-    /// The words of a transcript and its speakers, to tell an owner or a date somebody said from one the model made up.
-    struct Heard: Sendable {
-        private let speakers: [String: String]
-        private let words: Set<String>
-        /// For the languages that don't put spaces between words.
-        private let text: String
-        /// What each speaker said that "someone" should do. Asking is not taking it on, and a model often reads it so.
-        private let left: [(speaker: String, words: Set<String>)]
-        /// Notes in another language than the transcript name things in words it doesn't have.
-        private let sharesLanguage: Bool
-
-        init(_ transcript: Transcript, notesIn language: String?) {
-            var speakers: [String: String] = [:]
-            var words: Set<String> = []
-            var left: [(speaker: String, words: Set<String>)] = []
-            for segment in transcript.segments {
-                if let speaker = Format.presentationSpeakerLabel(segment.speaker), speakers[Self.folded(speaker)] == nil {
-                    speakers[Self.folded(speaker)] = speaker
-                    words.formUnion(Self.words(in: speaker))
-                }
-                words.formUnion(Self.words(in: segment.text))
-                guard let speaker = Format.presentationSpeakerLabel(segment.speaker) else { continue }
-                for sentence in segment.text.split(whereSeparator: { ".?!".contains($0) }) {
-                    let said = Set(Self.words(in: String(sentence)))
-                    if !said.isDisjoint(with: Self.anybody) { left.append((Self.folded(speaker), said)) }
-                }
-            }
-            self.speakers = speakers
-            self.words = words
-            text = Self.folded(transcript.segments.map(\.text).joined(separator: " "))
-            self.left = left
-            sharesLanguage = language != nil && language == TextLanguageGuess.dominantLanguage(of: transcript.segments)
-        }
-
-        func owner(_ name: String?, of task: String) -> String? {
-            guard let name = MeetingSummary.said(name) else { return nil }
-            let taskWords = Self.words(in: task).filter { $0.count > 3 }
-            if left.contains(where: { $0.speaker == Self.folded(name) && $0.words.intersection(taskWords).count > 1 }) { return nil }
-            if let speaker = speakers[Self.folded(name)] { return speaker }
-            return text.contains(Self.folded(name)) || Self.words(in: name).allSatisfy(words.contains) ? name : nil
-        }
-
-        func date(_ date: String?) -> String? {
-            guard let date = MeetingSummary.said(date) else { return nil }
-            guard sharesLanguage, !text.contains(Self.folded(date)) else { return date }
-            return Self.words(in: date).contains { ($0.count > 3 || $0.contains(where: \.isNumber)) && words.contains($0) } ? date : nil
-        }
-
-        /// Whether a task is made of words the recording has: from a sound check a model makes "Confirm that the audio is clear".
-        func speaks(of task: String) -> Bool {
-            let named = Self.words(in: task).filter { $0.count > 3 }.map { $0.prefix(4) }
-            guard sharesLanguage, task.contains(" "), !named.isEmpty else { return true }
-            let said = Set(words.map { $0.prefix(4) })
-            return named.filter(said.contains).count * 2 >= named.count
-        }
-
-        private static let anybody: Set<String> = [
-            "someone", "somebody", "anyone", "anybody", "qualcuno", "qualcun", "alguien", "quelqu", "jemand", "alguem", "iemand",
-        ]
-
-        private static func folded(_ text: String) -> String {
-            text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        }
-
-        private static func words(in text: String) -> [String] {
-            folded(text).split { !$0.isLetter && !$0.isNumber }.map(String.init)
-        }
-    }
+    // MARK: - Tasks
 
     /// "Anna: send the budget (Friday)", the form the summary's lists read a name from.
     static func actionItem(who: String?, what: String, byWhen: String?, heard: Heard) -> String? {
         guard let what = said(what.split(whereSeparator: \.isWhitespace).joined(separator: " ")) else { return nil }
-        let task = what.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        let task = what.hasSuffix(".") && !what.hasSuffix("..") ? String(what.dropLast()) : what
         let owner = heard.owner(who, of: task).flatMap { task.lowercased().hasPrefix($0.lowercased() + " ") ? nil : "\($0): " } ?? ""
         let date = heard.date(byWhen).flatMap { task.localizedStandardContains($0) ? nil : " (\($0))" } ?? ""
         return owner + task + date
@@ -329,7 +309,7 @@ enum MeetingSummary {
         }
         var owner: Substring?
         if let colon = task.firstIndex(of: ":"), task[task.index(after: colon)...].first?.isWhitespace == true,
-           task[..<colon].split(separator: " ").count <= 3 {
+           task[..<colon].split(separator: " ").count <= 3, heard.isPerson(String(task[..<colon])) {
             owner = task[..<colon]
             task = task[task.index(after: colon)...]
         }
@@ -347,7 +327,7 @@ enum MeetingSummary {
         "none", "nothing", "n/a", "null", "nil", "unknown", "unspecified", "not specified", "not mentioned", "unassigned",
         "nessuno", "nessuna", "niente", "non specificato", "non specificata", "ninguno", "ninguna", "nada", "no especificado",
         "aucun", "aucune", "rien", "non précisé", "keine", "keiner", "keines", "nichts", "nicht angegeben", "nenhum", "nenhuma", "geen",
-        "name", "day or time",
+        "name", "day or time", "no date", "no date specified", "nessuna data", "empty", "vuoto", "vacío", "vide", "leer", "vazio", "leeg",
     ]
 }
 
@@ -357,9 +337,6 @@ enum MeetingSummary {
 struct GenerableMeetingSummary: Sendable {
     @Guide(description: "Two or three sentences in plain prose on what the meeting was about.")
     var summary: String
-
-    @Guide(description: "False for small talk, a greeting or a sound check, where nobody has anything to decide or to do.")
-    var isAboutWork: Bool
 
     @Guide(description: "What the people in the meeting agreed on, one per entry; empty when nothing was decided.", .maximumCount(12))
     var decisions: [String]
@@ -374,14 +351,12 @@ struct GenerableMeetingSummary: Sendable {
     var chapters: [GenerableChapter]
 
     func draft(heard: MeetingSummary.Heard) -> SummaryDraft {
-        let decisions = MeetingSummary.stated(decisions.flatMap(Self.notes), in: .decisions)
-        let isEmptyTalk = !isAboutWork && decisions.isEmpty
-        return SummaryDraft(
+        SummaryDraft(
             text: summary.trimmingCharacters(in: .whitespacesAndNewlines),
-            decisions: decisions,
-            openPoints: isEmptyTalk ? [] : MeetingSummary.stated(openPoints.flatMap(Self.notes), in: .openPoints),
+            decisions: MeetingSummary.stated(decisions.flatMap(Self.notes), in: .decisions),
+            openPoints: MeetingSummary.stated(openPoints.flatMap(Self.notes), in: .openPoints),
             chapters: chapters.compactMap(\.chapter),
-            actionItems: isEmptyTalk ? [] : actionItems.compactMap {
+            actionItems: actionItems.compactMap {
                 MeetingSummary.actionItem(who: $0.owner, what: $0.task, byWhen: $0.byWhen, heard: heard)
             }
         )
@@ -429,7 +404,7 @@ struct GenerableOvertakenNote: Sendable {
     @Guide(description: "The number of the note that no longer holds.")
     var note: Int
 
-    @Guide(description: "The number of the later note that takes its place.")
+    @Guide(description: "The number of the later decision that takes its place.")
     var later: Int
 }
 #endif

@@ -334,6 +334,29 @@ struct SummaryServiceTests {
         #expect(summary.text == "## The light\nThe keeper has looked after it for nineteen years.\n- Hinges\n  - brass, not steel\n2. Paint")
     }
 
+    @Test("headings a model translated still split the reply, and the same words elsewhere stay in the summary")
+    func translatedHeadings() {
+        let summary = SummaryService.parse("""
+        ### Riepilogo
+        La festa si terrà il dodici giugno.
+
+        Azioni:
+        Le azioni della cassa non cambiano.
+
+        ### Capitoli
+        00:15 Festa finale
+        00:39 Data scelta
+
+        Azioni da effettuare:
+        - Contattare il custode
+
+        Ci si rivede a settembre.
+        """)
+        #expect(summary.text == "La festa si terrà il dodici giugno.\n\nAzioni: Le azioni della cassa non cambiano.\n\nCi si rivede a settembre.")
+        #expect(summary.chapters.map(\.start) == [15, 39])
+        #expect(summary.actionItems == ["Contattare il custode"])
+    }
+
     @Test("bold markdown section headers are still recognized")
     func boldMarkdownHeaders() {
         let response = """
