@@ -16,15 +16,16 @@ public enum LanguageModelWarmUp {
         #endif
     }
 
-    /// Asks the Ollama on this Mac to load `model`, when `fits` agrees to the size the model has there. A server elsewhere is left alone.
+    /// Asks the Ollama on this Mac to load `model`, when `fits` agrees to the size the model has there. A server elsewhere is
+    /// left alone, and so is a cloud model, which the server on this Mac would pass on.
     public static func ollama(
         _ model: String, endpoint: URL, session: URLSession = .shared, fits: @Sendable (_ bytes: Int64) async -> Bool
     ) async {
         guard LanguageModelProviderChoice.isLoopback(endpoint),
               let (listing, _) = try? await session.data(from: endpoint.appending(path: "api/tags"), delegate: SameHostRedirects()),
               let models = try? JSONDecoder().decode(OllamaListing.self, from: listing).models,
-              let bytes = models.first(where: { $0.name == model || $0.name == model + ":latest" })?.size,
-              await fits(bytes) else { return }
+              let listed = models.first(where: { $0.name == model || $0.name == model + ":latest" }),
+              listed.remote_host?.isEmpty ?? true, await fits(listed.size) else { return }
         var request = URLRequest(url: endpoint.appending(path: "api/generate"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -39,6 +40,7 @@ public enum LanguageModelWarmUp {
         struct Model: Decodable {
             let name: String
             let size: Int64
+            let remote_host: String?
         }
 
         let models: [Model]

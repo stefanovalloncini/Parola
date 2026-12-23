@@ -26,7 +26,7 @@ enum DictationCleanupWarmUp {
             case .localModel(let id): await localModels.prepare(id: id, beside: Array(speechModels))
             case .ollama(let endpoint, let name):
                 await LanguageModelWarmUp.ollama(name, endpoint: endpoint) { bytes in
-                    LocalLanguageModels.fits(memoryNeeded: bytes * 3, beside: Array(speechModels), memory: memory)
+                    LocalLanguageModels.hasRoomAhead(for: bytes * 3, beside: Array(speechModels), memory: memory)
                 }
             case .cloud, .custom: break
             }

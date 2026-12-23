@@ -136,14 +136,17 @@ public actor LocalModelRunner {
         try await run(prompt, model: model, file: file, emit: emit)
     }
 
-    /// Loads `model` ahead of the call that will need it, unless a call is running or waiting; unused, it goes when idle as after a call.
+    /// Loads `model` ahead of the call that will need it, unless a call is running or waiting. Its idle time starts over, as
+    /// after a call, also when it was loaded already.
     public nonisolated func prepare(_ model: LocalLanguageModel, file: URL) async {
         let now = activity
-        guard now.loaded != model.id, !now.running, now.waiting == 0 else { return }
+        guard !now.running, now.waiting == 0 else { return }
         await load(model, file: file)
     }
 
     private func load(_ model: LocalLanguageModel, file: URL) {
+        change { $0.activity.running = true }
+        defer { change { $0.activity.running = false } }
         idle.disarm()
         defer { scheduleIdleUnload() }
         do {

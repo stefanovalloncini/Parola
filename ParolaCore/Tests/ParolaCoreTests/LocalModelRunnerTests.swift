@@ -70,7 +70,12 @@ struct LocalModelRunnerTests {
         #expect(crossed.error is ReplyCutOff)
 
         await runner.unload()
+        let ranWhileLoading = OSAllocatedUnfairLock(initialState: false)
+        runner.reportActivity { now in
+            if now.running, now.loaded == nil { ranWhileLoading.withLock { $0 = true } }
+        }
         await runner.prepare(.qwen3_5_4B, file: file)
+        #expect(ranWhileLoading.withLock { $0 }, "a quit waits for a load under way")
         #expect(runner.isLoaded(.qwen3_5_4B))
         #expect(try await model.respond(to: "hello") == "done")
         #expect(loads.withLock { $0 } == 2, "a model loaded ahead isn't loaded again for its call")
