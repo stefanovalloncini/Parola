@@ -107,13 +107,12 @@ struct IntakeSettingsTests {
 
     @Test("the popover shows the language notice, so it reaches more than Settings")
     func popoverShowsTheLanguageNotice() throws {
-        let path = #filePath.replacingOccurrences(
-            of: "ParolaAppTests/IntakeSettingsTests.swift",
-            with: "ParolaApp/Views/Library/IntakeSettings.swift"
-        )
-        let source = try String(contentsOfFile: path, encoding: .utf8).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        #expect(source.contains(
-            #"if let notice = IntakeSummary.languageNotice(for: model) { Label(notice, systemImage: "exclamationmark.triangle.fill")"#
-        ))
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("intakenotice-shown"))
+        model.settings.selectedModel = "nvidia_parakeet-tdt-0.6b-v2"
+        model.settings.selectedLanguage = "it"
+        let notice = try #require(IntakeSummary.languageNotice(for: model))
+        let hosted = HostedWindow(IntakeSettingsPopover().environment(model), width: DS.Layout.popoverMaxWidth, height: 420)
+        defer { hosted.close() }
+        #expect(HostedAccessibility.words(in: hosted.host).contains(notice))
     }
 }
