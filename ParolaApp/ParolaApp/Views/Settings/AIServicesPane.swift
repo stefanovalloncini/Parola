@@ -63,23 +63,18 @@ struct AIServicesPane: View {
         @Bindable var settings = model.settings
         let policy = model.managedConfiguration.policyDisablesCloudLLM
         return SettingsSection {
-            SettingRow("Keep AI on this Mac",
-                       description: policy ? "Your organization keeps AI on this Mac." : "Never send transcripts to an online service.") {
-                Toggle("", isOn: policy ? .constant(true) : $settings.userPrivacyMode)
-                    .labelsHidden()
-                    .disabled(policy)
-                    .axLeaf("Privacy.Toggle.PrivacyMode")
-            }
+            SettingToggle(
+                "Keep AI on this Mac",
+                description: policy ? "Your organization keeps AI on this Mac." : "Never send transcripts to an online service.",
+                isOn: policy ? .constant(true) : $settings.userPrivacyMode
+            )
+            .disabled(policy)
+            .axLeaf("Privacy.Toggle.PrivacyMode")
             if model.allowsRemoteAIServices {
-                SettingRow(
-                    "Hide personal data from online services",
+                OnlinePersonalDataToggle(
+                    leaf: "Privacy.Toggle.HidePersonalData", settings: model.settings, isManaged: PersonalDataHider(model).isOnlineManaged,
                     description: "Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Some can be missed. The audio of a file transcribed online goes out as it is, with every voice; your vocabulary stays here. Choose what to hide in Export Presets."
-                ) {
-                    OnlinePersonalDataToggle(
-                        leaf: "Privacy.Toggle.HidePersonalData", settings: model.settings, isManaged: PersonalDataHider(model).isOnlineManaged
-                    )
-                    .labelsHidden()
-                }
+                )
             }
         }
     }

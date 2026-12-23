@@ -51,25 +51,19 @@ struct AutoExportPane: View {
                     Button("Choose…") { model.chooseAutoExportFolder() }
                         .axLeaf("AutoExport.Button.ChooseFolder")
                 }
-                SettingRow(
-                    "Also export the recording",
-                    description: "Copies the audio of recordings and meetings to this folder."
-                ) {
-                    extraToggle($settings.autoExportRecording, leaf: "AutoExport.Toggle.Recording", hasFolder: hasFolder)
-                }
-                SettingRow(
-                    "Also export a Parola document",
-                    description: "One file with the transcript and its audio, which Parola can open again."
-                ) {
-                    extraToggle($settings.autoExportDocument, leaf: "AutoExport.Toggle.Document", hasFolder: hasFolder)
-                }
+                extraToggle(
+                    "Also export the recording", description: "Copies the audio of recordings and meetings to this folder.",
+                    isOn: $settings.autoExportRecording, leaf: "AutoExport.Toggle.Recording", hasFolder: hasFolder
+                )
+                extraToggle(
+                    "Also export a Parola document", description: "One file with the transcript and its audio, which Parola can open again.",
+                    isOn: $settings.autoExportDocument, leaf: "AutoExport.Toggle.Document", hasFolder: hasFolder
+                )
                 if model.features.isEnabled(.ai) {
-                    SettingRow(
-                        "Also export the AI summary",
-                        description: "As a Markdown file, when it is ready."
-                    ) {
-                        extraToggle($settings.autoExportSummary, leaf: "AutoExport.Toggle.Summary", hasFolder: hasFolder)
-                    }
+                    extraToggle(
+                        "Also export the AI summary", description: "As a Markdown file, when it is ready.",
+                        isOn: $settings.autoExportSummary, leaf: "AutoExport.Toggle.Summary", hasFolder: hasFolder
+                    )
                 }
             }
 
@@ -81,14 +75,13 @@ struct AutoExportPane: View {
         }
     }
 
-    @ViewBuilder
-    private func extraToggle(_ isOn: Binding<Bool>, leaf: String, hasFolder: Bool) -> some View {
-        let toggle = Toggle("", isOn: isOn).labelsHidden()
-        if hasFolder {
-            toggle.axLeaf(leaf)
-        } else {
-            toggle.disabled(true).help("Choose an Auto-Export folder first.").axLeaf(leaf)
-        }
+    private func extraToggle(
+        _ title: LocalizedStringKey, description: LocalizedStringKey, isOn: Binding<Bool>, leaf: String, hasFolder: Bool
+    ) -> some View {
+        SettingToggle(title, description: description, isOn: isOn)
+            .disabled(!hasFolder)
+            .help(hasFolder ? Text(verbatim: "") : Text("Choose an Auto-Export folder first."))
+            .axLeaf(leaf)
     }
 
     private var displayedRules: [AutoExportRule] {
@@ -145,7 +138,7 @@ private struct AutoExportRuleRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Toggle("Use this rule", isOn: $rule.enabled).labelsHidden()
+                SettingSwitch("Use this rule", isOn: $rule.enabled)
                     .axLeaf("AutoExport.Toggle.RuleEnabled")
                 Text(rule.summary(presets: presets)).font(DS.Font.bodyStrong)
                 Spacer()

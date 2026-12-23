@@ -107,17 +107,15 @@ struct PersonalDataSettings: View {
         @Bindable var settings = model.settings
         let hider = PersonalDataHider(model)
         SettingsSection("Personal data") {
-            SettingRow(
+            SettingToggle(
                 "Hide personal data",
                 description: hider.isManaged
                     ? "Your organization hides personal data."
-                    : "Replaces names, phone numbers and the like in exports, Copy, Share, Print, Reminders and Send To. Your library keeps every word."
-            ) {
-                Toggle("", isOn: hider.isManaged ? .constant(true) : $settings.hidesPersonalData)
-                    .labelsHidden()
-                    .disabled(hider.isManaged)
-                    .axLeaf("ExportFormats.Toggle.HidePersonalData")
-            }
+                    : "Replaces names, phone numbers and the like in exports, Copy, Share, Print, Reminders and Send To. Your library keeps every word.",
+                isOn: hider.isManaged ? .constant(true) : $settings.hidesPersonalData
+            )
+            .disabled(hider.isManaged)
+            .axLeaf("ExportFormats.Toggle.HidePersonalData")
             if hider.isOn || hider.hidesOnline {
                 if !hider.isManaged {
                     SettingRow("What to hide") {
@@ -163,11 +161,15 @@ struct OnlinePersonalDataToggle: View {
     let leaf: String
     let settings: UserSettings
     let isManaged: Bool
+    var description: LocalizedStringKey?
 
     var body: some View {
         @Bindable var settings = settings
-        Toggle("Hide personal data from online services", isOn: isManaged ? .constant(true) : $settings.hidesPersonalDataOnline)
-            .disabled(isManaged)
-            .axLeaf(leaf)
+        SettingToggle(
+            "Hide personal data from online services", description: description,
+            isOn: isManaged ? .constant(true) : $settings.hidesPersonalDataOnline
+        )
+        .disabled(isManaged)
+        .axLeaf(leaf)
     }
 }

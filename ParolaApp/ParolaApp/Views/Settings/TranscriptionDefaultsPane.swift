@@ -19,24 +19,24 @@ struct TranscriptionDefaultsPane: View {
                         .disabled(model.selectedModelCapabilities.supportedLanguages.isEnglishOnly)
                 }
                 SettingRowGroup {
-                    SettingRow("Detect speakers",
-                               description: "Splits the transcript by who is speaking, so you can name each one. Transcribing takes longer.") {
-                        Toggle("", isOn: $settings.diarize).labelsHidden()
-                            .axLeaf("TranscriptionDefaults.Toggle.Diarize")
-                    }
+                    SettingToggle(
+                        "Detect speakers",
+                        description: "Splits the transcript by who is speaking, so you can name each one. Transcribing takes longer.",
+                        isOn: $settings.diarize
+                    )
+                    .axLeaf("TranscriptionDefaults.Toggle.Diarize")
                 } children: {
                     ForEach(SpeakerDetectionKind.allCases, id: \.self) { kind in
-                        SettingRow(Self.title(of: kind), description: Self.note(of: kind)) {
-                            Toggle(Self.title(of: kind), isOn: speakerDetectionBinding(kind)).labelsHidden()
-                                .axLeaf("TranscriptionDefaults.Toggle.Diarize.\(kind.rawValue)")
-                        }
+                        SettingToggle(Self.title(of: kind), description: Self.note(of: kind), isOn: speakerDetectionBinding(kind))
+                            .axLeaf("TranscriptionDefaults.Toggle.Diarize.\(kind.rawValue)")
                     }
                 }
-                SettingRow("Word timestamps",
-                           description: "Makes the word highlight and a click on a word exact. Transcribing takes longer.") {
-                    Toggle("", isOn: $settings.wordTimestamps).labelsHidden()
-                        .axLeaf("TranscriptionDefaults.Toggle.WordTimestamps")
-                }
+                SettingToggle(
+                    "Word timestamps",
+                    description: "Makes the word highlight and a click on a word exact. Transcribing takes longer.",
+                    isOn: $settings.wordTimestamps
+                )
+                .axLeaf("TranscriptionDefaults.Toggle.WordTimestamps")
             } footer: {
                 VStack(alignment: .leading, spacing: DS.Spacing.hair) {
                     if let notice = model.cloudTranscriptionNotice {
@@ -80,26 +80,30 @@ struct TranscriptionDefaultsPane: View {
             }
 
             SettingsSection("Cleanup") {
-                SettingRow("Remove hesitations",
-                           description: "Leaves out “um” and “uh”. Words such as “like” and “so” stay.") {
-                    Toggle("", isOn: $settings.removeHesitations).labelsHidden()
-                        .axLeaf("TranscriptionDefaults.Toggle.RemoveHesitations")
-                }
-                SettingRow("Join sentences",
-                           description: "Whisper sometimes breaks a line in the middle of a sentence. This puts the pieces together.") {
-                    Toggle("", isOn: $settings.joinsSentences).labelsHidden()
-                        .axLeaf("TranscriptionDefaults.Toggle.JoinSentences")
-                }
-                SettingRow("Remove repeated lines",
-                           description: "Leaves out lines the model writes over and over, or makes up over silence.") {
-                    Toggle("", isOn: $settings.removesRepeatedLines).labelsHidden()
-                        .axLeaf("TranscriptionDefaults.Toggle.RemoveRepeatedLines")
-                }
-                SettingRow("Remove leading dashes",
-                           description: "The dash a model writes where the speaker changes. One you type yourself stays.") {
-                    Toggle("", isOn: $settings.removesLeadingDashes).labelsHidden()
-                        .axLeaf("TranscriptionDefaults.Toggle.RemoveLeadingDashes")
-                }
+                SettingToggle(
+                    "Remove hesitations",
+                    description: "Leaves out “um” and “uh”. Words such as “like” and “so” stay.",
+                    isOn: $settings.removeHesitations
+                )
+                .axLeaf("TranscriptionDefaults.Toggle.RemoveHesitations")
+                SettingToggle(
+                    "Join sentences",
+                    description: "Whisper sometimes breaks a line in the middle of a sentence. This puts the pieces together.",
+                    isOn: $settings.joinsSentences
+                )
+                .axLeaf("TranscriptionDefaults.Toggle.JoinSentences")
+                SettingToggle(
+                    "Remove repeated lines",
+                    description: "Leaves out lines the model writes over and over, or makes up over silence.",
+                    isOn: $settings.removesRepeatedLines
+                )
+                .axLeaf("TranscriptionDefaults.Toggle.RemoveRepeatedLines")
+                SettingToggle(
+                    "Remove leading dashes",
+                    description: "The dash a model writes where the speaker changes. One you type yourself stays.",
+                    isOn: $settings.removesLeadingDashes
+                )
+                .axLeaf("TranscriptionDefaults.Toggle.RemoveLeadingDashes")
                 SettingRow("Maximum segment length",
                            description: "Splits longer ones at the end of a sentence or a pause, for shorter lines and subtitles.") {
                     Picker("", selection: $settings.maximumSegmentLength) {
@@ -121,20 +125,22 @@ struct TranscriptionDefaultsPane: View {
             SettingHelper(text: "These apply to new transcripts. Transcribe Again applies them to one you already have.")
 
             SettingsSection("Playback") {
-                SettingRow("Pause when app is hidden",
-                           description: "Pauses the player when you switch to another app.") {
-                    Toggle("", isOn: $settings.pausePlayerOnAppHidden).labelsHidden()
-                        .axLeaf("Playback.Toggle.PauseOnHidden")
-                }
+                SettingToggle(
+                    "Pause when app is hidden",
+                    description: "Pauses the player when you switch to another app.",
+                    isOn: $settings.pausePlayerOnAppHidden
+                )
+                .axLeaf("Playback.Toggle.PauseOnHidden")
             }
 
             SettingsSection {
                 SettingsFold("Advanced, for Whisper models", leaf: "TranscriptionDefaults.Fold.Advanced") {
-                    SettingRow("Cut long recordings at pauses",
-                               description: "Transcribes the stretches between pauses side by side, which is faster.") {
-                        Toggle("", isOn: $settings.whisperChunksAtPauses).labelsHidden()
-                            .axLeaf("TranscriptionDefaults.Toggle.ChunksAtPauses")
-                    }
+                    SettingToggle(
+                        "Cut long recordings at pauses",
+                        description: "Transcribes the stretches between pauses side by side, which is faster.",
+                        isOn: $settings.whisperChunksAtPauses
+                    )
+                    .axLeaf("TranscriptionDefaults.Toggle.ChunksAtPauses")
                     .help("Off, Whisper reads the recording in 30-second windows, one after another. Live text ignores it.")
                     SettingRow("Temperature",
                                description: "At 0, the standard, Whisper writes the likeliest words. Higher values let it guess more freely.") {

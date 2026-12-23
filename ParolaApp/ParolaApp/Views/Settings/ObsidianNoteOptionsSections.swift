@@ -31,11 +31,11 @@ struct ObsidianNoteOptionsSections: View {
     private var bodySection: some View {
         SettingsSection("Note body") {
             NoteBodyToggles(noteBody: $noteBody)
-            SettingRow("Link speaker names", description: "Writes a speaker as [[Name]] so Obsidian links the note to a person.") {
-                Toggle("", isOn: $wikilinks)
-                    .labelsHidden()
-                    .axLeaf("SendTo.Toggle.Wikilinks")
-            }
+            SettingToggle(
+                "Link speaker names", description: "Writes a speaker as [[Name]] so Obsidian links the note to a person.",
+                isOn: $wikilinks
+            )
+            .axLeaf("SendTo.Toggle.Wikilinks")
         }
     }
 
@@ -65,11 +65,8 @@ struct SendNotesRow: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        SettingRow("Notes", description: "What you wrote in the notepad. Off leaves it out of what is sent.") {
-            Toggle("", isOn: $isOn)
-                .labelsHidden()
-                .axLeaf("SendTo.Toggle.Notes")
-        }
+        SettingToggle("Notes", description: "What you wrote in the notepad. Off leaves it out of what is sent.", isOn: $isOn)
+            .axLeaf("SendTo.Toggle.Notes")
     }
 }
 
@@ -85,10 +82,7 @@ private struct SendToToggleRow: View {
     }
 
     var body: some View {
-        SettingRow(title) {
-            Toggle("", isOn: $isOn)
-                .labelsHidden()
-                .axLeaf("SendTo.Toggle.\(leaf)")
-        }
+        SettingToggle(title, isOn: $isOn)
+            .axLeaf("SendTo.Toggle.\(leaf)")
     }
 }

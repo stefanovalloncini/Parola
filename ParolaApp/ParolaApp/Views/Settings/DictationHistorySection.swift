@@ -14,13 +14,12 @@ struct DictationHistorySection: View {
         @Bindable var settings = model.settings
         return Group {
             SettingsSection("History") {
-                SettingRow(
+                SettingToggle(
                     "Keep dictation history",
-                    description: "Keeps each dictation on this Mac so you can find it again in Dictations. Dictations into password fields are never kept."
-                ) {
-                    Toggle("", isOn: enabledBinding).labelsHidden()
-                        .axLeaf("Dictation.Toggle.KeepHistory")
-                }
+                    description: "Keeps each dictation on this Mac so you can find it again in Dictations. Dictations into password fields are never kept.",
+                    isOn: enabledBinding
+                )
+                .axLeaf("Dictation.Toggle.KeepHistory")
                 SettingRow("Keep for", description: "Older dictations are deleted.") {
                     Picker("", selection: $settings.dictationHistoryRetentionRaw) {
                         ForEach(DictationHistoryRetention.allCases, id: \.rawValue) { retention in
@@ -33,11 +32,12 @@ struct DictationHistorySection: View {
                     .disabled(!model.settings.dictationHistoryEnabled)
                     .axLeaf("Dictation.Picker.KeepFor")
                 }
-                SettingRow("Keep audio", description: "Keeps each recording for 7 days so you can transcribe it again.") {
-                    Toggle("", isOn: $settings.dictationHistoryKeepsAudio).labelsHidden()
-                        .disabled(!model.settings.dictationHistoryEnabled)
-                        .axLeaf("Dictation.Toggle.KeepAudio")
-                }
+                SettingToggle(
+                    "Keep audio", description: "Keeps each recording for 7 days so you can transcribe it again.",
+                    isOn: $settings.dictationHistoryKeepsAudio
+                )
+                .disabled(!model.settings.dictationHistoryEnabled)
+                .axLeaf("Dictation.Toggle.KeepAudio")
                 SettingRow("Dictations") {
                     HStack(spacing: DS.Spacing.small) {
                         Button("Show Dictations") { model.openDictationHistory() }

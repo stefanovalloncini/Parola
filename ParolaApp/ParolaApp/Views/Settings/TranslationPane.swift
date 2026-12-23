@@ -8,11 +8,12 @@ struct TranslationPane: View {
         @Bindable var settings = model.settings
         return SettingsForm {
             SettingsSection("After transcribing") {
-                SettingRow("Translate new transcripts",
-                           description: "The transcript opens right away and the translation follows.") {
-                    Toggle("", isOn: $settings.autoTranslate).labelsHidden()
-                        .axLeaf("Translation.Toggle.AutoTranslate")
-                }
+                SettingToggle(
+                    "Translate new transcripts",
+                    description: "The transcript opens right away and the translation follows.",
+                    isOn: $settings.autoTranslate
+                )
+                .axLeaf("Translation.Toggle.AutoTranslate")
                 .help("A watched folder can choose otherwise in its options.")
                 if model.settings.autoTranslate {
                     SettingRow("Translate into", description: "A transcript already in this language, or in an unknown one, is left as it is.") {
@@ -48,11 +49,12 @@ struct TranslationPane: View {
                         }
                     }
                 }
-                SettingRow("Show translations side by side",
-                           description: "Off, the translation goes under each paragraph.") {
-                    Toggle("", isOn: $settings.translationSideBySide).labelsHidden()
-                        .axLeaf("Translation.Toggle.SideBySide")
-                }
+                SettingToggle(
+                    "Show translations side by side",
+                    description: "Off, the translation goes under each paragraph.",
+                    isOn: $settings.translationSideBySide
+                )
+                .axLeaf("Translation.Toggle.SideBySide")
             }
             SettingHelper(text: "A finished transcript is translated with Apple Translation, on your Mac, into any language it offers.")
             if model.settings.autoTranslate {
@@ -60,11 +62,12 @@ struct TranslationPane: View {
                 SettingHelper(text: "A transcript in a language with a rule follows the rule. Every other language goes into the one picked above.")
             }
             Section {
-                SettingRow("Translate to English by default",
-                           description: "Applies to new files, recordings and links, not to live captions or dictation.") {
-                    Toggle("", isOn: $settings.translate).labelsHidden()
-                        .axLeaf("Translation.Toggle.TranslateByDefault")
-                }
+                SettingToggle(
+                    "Translate to English by default",
+                    description: "Applies to new files, recordings and links, not to live captions or dictation.",
+                    isOn: $settings.translate
+                )
+                .axLeaf("Translation.Toggle.TranslateByDefault")
             } header: {
                 Text("While transcribing")
             } footer: {

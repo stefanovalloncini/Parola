@@ -51,16 +51,18 @@ struct MicrophonePane: View {
                     .frame(width: 140, alignment: .trailing)
                     .axLeaf("Microphone.Picker.CountIn")
                 }
-                SettingRow("Mute your Mac's sound while recording",
-                           description: "So what your Mac plays stays out of the transcript. The sound comes back afterward.") {
-                    Toggle("", isOn: $settings.autoMuteWhileRecording).labelsHidden()
-                        .axLeaf("Microphone.Toggle.AutoMute")
-                }
-                SettingRow("Pause music and videos",
-                           description: "They play on when the recording stops.") {
-                    Toggle("", isOn: $settings.autoPauseMediaWhileRecording).labelsHidden()
-                        .axLeaf("Microphone.Toggle.AutoPauseMedia")
-                }
+                SettingToggle(
+                    "Mute your Mac's sound while recording",
+                    description: "So what your Mac plays stays out of the transcript. The sound comes back afterward.",
+                    isOn: $settings.autoMuteWhileRecording
+                )
+                .axLeaf("Microphone.Toggle.AutoMute")
+                SettingToggle(
+                    "Pause music and videos",
+                    description: "They play on when the recording stops.",
+                    isOn: $settings.autoPauseMediaWhileRecording
+                )
+                .axLeaf("Microphone.Toggle.AutoPauseMedia")
                 SettingRow("Stop by itself after",
                            description: "Ends a recording you forgot about.") {
                     Picker("", selection: $settings.recordingMaxMinutes) {
@@ -365,18 +367,18 @@ struct RecordingControlsSection: View {
     var body: some View {
         @Bindable var settings = model.settings
         SettingsSection("Recording controls") {
-            SettingRow("Show the recording in the menu bar",
-                       description: "The time stays in the menu bar while you record, with the recording's controls in its menu.") {
-                Toggle("", isOn: $settings.showRecordingStatusItem).labelsHidden()
-                    .accessibilityLabel("Show the recording in the menu bar")
-                    .axLeaf("\(pane).Toggle.ShowRecordingStatusItem")
-            }
-            SettingRow("Show a floating recording pill when Parola is in the background",
-                       description: "The time and a Stop button float over other apps. Drag the pill wherever you like.") {
-                Toggle("", isOn: $settings.showRecordingPill).labelsHidden()
-                    .accessibilityLabel("Show a floating recording pill when Parola is in the background")
-                    .axLeaf("\(pane).Toggle.ShowRecordingPill")
-            }
+            SettingToggle(
+                "Show the recording in the menu bar",
+                description: "The time stays in the menu bar while you record, with the recording's controls in its menu.",
+                isOn: $settings.showRecordingStatusItem
+            )
+            .axLeaf("\(pane).Toggle.ShowRecordingStatusItem")
+            SettingToggle(
+                "Show a floating recording pill when Parola is in the background",
+                description: "The time and a Stop button float over other apps. Drag the pill wherever you like.",
+                isOn: $settings.showRecordingPill
+            )
+            .axLeaf("\(pane).Toggle.ShowRecordingPill")
             .help("During a recording with a live transcript, it opens as the Live Transcript panel.")
             MarkerLabelRows(pane: pane)
         }

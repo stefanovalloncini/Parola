@@ -14,19 +14,21 @@ struct UpdatesPane: View {
             if feedConfigured {
                 SettingsSection {
                     SettingRowGroup {
-                        SettingRow("Check automatically",
-                                   description: "Once a day, in the background.") {
-                            Toggle("", isOn: $settings.sparkleAutomatic).labelsHidden()
-                                .axLeaf("Updates.Toggle.Automatic")
-                        }
+                        SettingToggle(
+                            "Check automatically",
+                            description: "Once a day, in the background.",
+                            isOn: $settings.sparkleAutomatic
+                        )
+                        .axLeaf("Updates.Toggle.Automatic")
                     } children: {
-                        SettingRow("Install updates automatically",
-                                   description: "When you quit Parola.") {
-                            Toggle("", isOn: installsAutomatically).labelsHidden()
-                                .disabled(!settings.sparkleAutomatic)
-                                .help(settings.sparkleAutomatic ? "" : String(localized: "Turn on Check automatically first."))
-                                .axLeaf("Updates.Toggle.InstallAutomatically")
-                        }
+                        SettingToggle(
+                            "Install updates automatically",
+                            description: "When you quit Parola.",
+                            isOn: installsAutomatically
+                        )
+                        .disabled(!settings.sparkleAutomatic)
+                        .help(settings.sparkleAutomatic ? "" : String(localized: "Turn on Check automatically first."))
+                        .axLeaf("Updates.Toggle.InstallAutomatically")
                     }
                     SettingRow("Check now") {
                         Button("Check for Updates…") {
