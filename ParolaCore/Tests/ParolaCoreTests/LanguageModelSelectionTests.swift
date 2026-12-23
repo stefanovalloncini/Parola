@@ -320,7 +320,7 @@ struct LanguageModelSelectionTests {
     @Test("a warm-up asks only the Ollama on this Mac, and loads only a model that fits")
     func warmUpStaysOnThisMac() async throws {
         try await withMocks([:]) {
-        let listing = Data(#"{"models":[{"name":"llama3.2:latest","size":2000}]}"#.utf8)
+        let listing = Data(#"{"models":[{"name":"llama3.2:latest","size":2000},{"name":"big:cloud","size":2000,"remote_host":"https://ollama.com:443"}]}"#.utf8)
         func lastPath(_ endpoint: String, model: String = "llama3.2", fits: Bool = true) async -> String? {
             let session = StubURLProtocol.session(status: 200, body: listing)
             await LanguageModelWarmUp.ollama(model, endpoint: URL(string: endpoint)!, session: session) { $0 == 2000 && fits }
@@ -330,6 +330,7 @@ struct LanguageModelSelectionTests {
         #expect(await lastPath("http://localhost:11434") == "/api/generate")
         #expect(await lastPath("http://localhost:11434", fits: false) == "/api/tags")
         #expect(await lastPath("http://localhost:11434", model: "gone") == "/api/tags")
+        #expect(await lastPath("http://localhost:11434", model: "big:cloud") == "/api/tags", "the server here would pass it on")
         }
     }
 }

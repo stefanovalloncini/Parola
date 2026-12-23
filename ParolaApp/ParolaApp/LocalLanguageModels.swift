@@ -185,7 +185,7 @@ final class LocalLanguageModels {
     /// Loads the model ahead of the call that will need it, when it fits in memory beside `speechModels`.
     func prepare(id: String, beside speechModels: [String]) async {
         guard let model = LocalLanguageModel.model(id: id), installed.contains(id),
-              Self.fits(model, beside: speechModels, memory: memory) else { return }
+              isLoaded(id) || Self.hasRoomAhead(for: model.minimumMemoryBytes, beside: speechModels, memory: memory) else { return }
         await runner.prepare(model, file: store.languageModelFile(for: model))
     }
 
@@ -209,11 +209,13 @@ final class LocalLanguageModels {
 
     /// The memory each model asks for, added up, as the model lists decide whether a Mac can run one.
     nonisolated static func fits(_ model: LocalLanguageModel, beside speechModels: [String], memory: UInt64) -> Bool {
-        fits(memoryNeeded: model.minimumMemoryBytes, beside: speechModels, memory: memory)
+        let speech = speechModels.compactMap { ModelCatalog.variant(id: $0)?.minimumMemoryBytes }.reduce(0, +)
+        return memory >= UInt64(model.minimumMemoryBytes + speech)
     }
 
-    nonisolated static func fits(memoryNeeded: Int64, beside speechModels: [String], memory: UInt64) -> Bool {
-        let speech = speechModels.compactMap { ModelCatalog.variant(id: $0)?.minimumMemoryBytes }.reduce(0, +)
-        return memory >= UInt64(memoryNeeded + speech)
+    /// The same for a load no task waits for yet, where a speech model that names no minimum counts by its size.
+    nonisolated static func hasRoomAhead(for bytes: Int64, beside speechModels: [String], memory: UInt64) -> Bool {
+        let speech = speechModels.compactMap { ModelCatalog.variant(id: $0) }.reduce(0) { $0 + ($1.minimumMemoryBytes ?? $1.sizeBytes) }
+        return memory >= UInt64(bytes + speech)
     }
 }
