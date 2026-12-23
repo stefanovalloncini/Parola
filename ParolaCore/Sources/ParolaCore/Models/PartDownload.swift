@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Downloads one file into a file of its own on the disk it will live on, going on from the bytes that file already holds.
 /// A pause, a quit, a crash or a restart costs nothing that had landed.
@@ -6,13 +7,18 @@ enum PartDownload {
     /// Test seam: a disk that takes no more bytes.
     @TaskLocal static var write: @Sendable (FileHandle, Data) throws -> Void = { try $0.write(contentsOf: $1) }
 
-    /// The HTTP status of the answer; `part` holds the file's bytes only after a success. `onWritten` counts the bytes held before, too.
+    struct Answer: Sendable {
+        var status: Int
+        /// The seconds a server that refuses asks to be left alone.
+        var retryAfter: TimeInterval?
+    }
+
+    /// `part` holds the file's bytes only after a success. `onWritten` counts the bytes held before, too.
     static func run(
         _ url: URL, into part: URL, session: URLSession, onWritten: @escaping @Sendable (Int64) -> Void
-    ) async throws -> Int {
+    ) async throws -> Answer {
         let writer = try Writer(part: part, onWritten: onWritten)
-        var request = URLRequest(url: url)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
+        var request = URLRequest.download(url)
         // A compressed answer is unpacked on the way in, and a range of it would count other bytes than the file's.
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         if writer.held > 0 { request.setValue("bytes=\(writer.held)-", forHTTPHeaderField: "Range") }
@@ -28,16 +34,22 @@ enum PartDownload {
         }
     }
 
-    // @unchecked is safe: the session sends one message at a time, `install` runs before the first, and nothing else touches the state.
+    // @unchecked is safe: the session sends one message at a time and nothing else touches the state but `end`, which has a lock.
     private final class Writer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         let held: Int64
         private let handle: FileHandle
         private let onWritten: @Sendable (Int64) -> Void
         private let write = PartDownload.write
-        private var continuation: CheckedContinuation<Int, any Error>?
+        private let ending = OSAllocatedUnfairLock(initialState: Ending())
         private var written: Int64
-        private var refused: Int?
+        private var refused: Answer?
         private var failure: (any Error)?
+
+        /// A cancel can end the request before anyone waits for its result.
+        private struct Ending {
+            var continuation: CheckedContinuation<Answer, any Error>?
+            var result: Result<Answer, any Error>?
+        }
 
         init(part: URL, onWritten: @escaping @Sendable (Int64) -> Void) throws {
             if !FileManager.default.fileExists(atPath: part.path) {
@@ -49,8 +61,20 @@ enum PartDownload {
             self.onWritten = onWritten
         }
 
-        func install(_ continuation: CheckedContinuation<Int, any Error>) {
-            self.continuation = continuation
+        func install(_ continuation: CheckedContinuation<Answer, any Error>) {
+            let early = ending.withLock { ending in
+                if ending.result == nil { ending.continuation = continuation }
+                return ending.result
+            }
+            if let early { continuation.resume(with: early) }
+        }
+
+        private func end(_ result: Result<Answer, any Error>) {
+            let continuation = ending.withLock { ending in
+                defer { ending = Ending(result: ending.result ?? result) }
+                return ending.continuation
+            }
+            continuation?.resume(with: result)
         }
 
         func urlSession(
@@ -59,7 +83,7 @@ enum PartDownload {
         ) {
             let http = response as? HTTPURLResponse
             guard let status = http?.statusCode, (200..<300).contains(status) else {
-                refused = http?.statusCode ?? -1
+                refused = Answer(status: http?.statusCode ?? -1, retryAfter: http.flatMap(ModelDownloadFailure.retryAfter))
                 completionHandler(.cancel)
                 return
             }
@@ -96,16 +120,14 @@ enum PartDownload {
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
             try? handle.close()
-            guard let continuation else { return }
-            self.continuation = nil
             if let failure {
-                continuation.resume(throwing: failure)
+                end(.failure(failure))
             } else if let refused {
-                continuation.resume(returning: refused)
+                end(.success(refused))
             } else if let error {
-                continuation.resume(throwing: error)
+                end(.failure(error))
             } else {
-                continuation.resume(returning: (task.response as? HTTPURLResponse)?.statusCode ?? -1)
+                end(.success(Answer(status: (task.response as? HTTPURLResponse)?.statusCode ?? -1)))
             }
         }
 

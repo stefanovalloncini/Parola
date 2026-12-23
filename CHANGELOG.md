@@ -93,7 +93,7 @@ The changes you are most likely to notice:
 - The last introduction page follows the model download started on the model page: its progress, then ready, or what went wrong with Try Again. A model not downloaded yet says it will download at the first recording or file.
 - With VoiceOver, each introduction page starts at its headline.
 - With Reduce Motion, introduction pages change in place instead of sliding.
-- Once you agree to download a model over a limited connection, Parola doesn't ask again for that model until the app is closed, so a first recording during the download starts without the question.
+- Once you agree to download a model over a limited connection, Parola doesn't ask again until that download ends, so a first recording during the download starts without the question.
 - The clean-up that empties Recently Deleted after 30 days no longer takes a transcript you have just recovered, on the Mac too.
 - Deleting for good from Recently Deleted takes only transcripts that are on screen and still there, not ones just recovered or hidden by a search, and the question says how many.
 - On iPad, a transcript's page acts only on the transcript it shows. A chat answer that came late, or a transcript that couldn't be opened, left one transcript's title over another, and Delete Audio then erased the wrong recording. The page closes when its transcript is deleted, and a prompt's result opens only on the transcript it was asked for.

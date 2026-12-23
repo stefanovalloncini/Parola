@@ -75,12 +75,24 @@ extension AppModel {
                 }
             }
         }
-        guard downloadLane.download(name) == nil else { return try await fetch { _ in } }
+        let agreed = downloadGate.hasAgreed(to: name)
+        guard downloadLane.download(name) == nil else {
+            if agreed { downloadLane.useAnyLine(name) }
+            return try await MeteredLines.$allowed.withValue(agreed) { try await fetch { _ in } }
+        }
+        defer { downloadGate.forgetAnswer(for: name) }
         let bytes = ModelCatalog.variant(id: name)?.sizeBytes ?? 0
         let held = incompleteModels[name].map { $0.reason == .interrupted ? $0.heldBytes : 0 } ?? 0
         try await downloadLane.run(
-            name, title: AppModel.modelLabel(name), bytes: bytes, from: bytes > 0 ? min(0.99, Double(held) / Double(bytes)) : 0, work: fetch
+            name, title: AppModel.modelLabel(name), bytes: bytes, from: bytes > 0 ? min(0.99, Double(held) / Double(bytes)) : 0,
+            onAnyLine: agreed, work: fetch
         )
+    }
+
+    /// The person's yes to the connection there is, for a download that waits for Wi-Fi.
+    func downloadAnyway(_ name: String) {
+        downloadGate.agree(to: name)
+        downloadLane.useAnyLine(name)
     }
 
     /// Goes on with what was coming down when the app was closed, unless that would ask about a limited connection out of nowhere.

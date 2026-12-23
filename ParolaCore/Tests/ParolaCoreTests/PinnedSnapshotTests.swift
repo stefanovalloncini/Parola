@@ -528,7 +528,7 @@ final class HubStub: Sendable {
     fileprivate static let header = "X-Hub-Stub-ID"
     private static let registry = OSAllocatedUnfairLock(initialState: [UUID: HubStub]())
 
-    private let route: @Sendable (URLRequest) -> Reply
+    let route: @Sendable (URLRequest) -> Reply
     private let seen = OSAllocatedUnfairLock(initialState: [URL]())
 
     init(_ route: @escaping @Sendable (URLRequest) -> Reply) {

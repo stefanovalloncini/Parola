@@ -418,6 +418,7 @@ final class TranscriptionCoordinator {
     private func finishRun(token: Int, _ end: FileRunEnd) {
         if activeRun?.token == token { activeRun = nil }
         runObserver?.fileRunEnded(runID: token, end: end)
+        downloadGate?.forgetAnswer(for: settings.modelName)
     }
 
     private func stopFileRun(_ reason: FileRunStop, token: Int) {
