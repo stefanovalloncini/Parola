@@ -432,6 +432,30 @@ struct AICallSiteTests {
         }
     }
 
+    @Test("an answer that comes after its transcript was left waits behind a notice, and Show brings both back")
+    func answerSurvivesLeaving() async throws {
+        try await withInstalledMocks {
+            await MockLanguageModelStore.shared.install(
+                provider: .foundation, response: MockLanguageModelResponse(text: "- ship on Friday", delayMs: 300)
+            )
+            let model = makeModel()
+            let entry = try await model.library.add(transcript: try #require(model.transcript), audioSource: nil, category: .transcription)
+            await model.refreshLibraryAndWait()
+            _ = try await model.openEntry(entry.id)
+
+            model.runPrompt(try #require(Prompt.builtIns.first))
+            model.clearLoadedEntry()
+
+            let told = await waitUntil(timeoutMs: 5000) { model.exportNotice != nil }
+            #expect(told)
+            #expect(model.promptOutput == nil)
+            model.performNoticeAction(try #require(model.exportNotice?.actions.first))
+            let shown = await waitUntil(timeoutMs: 5000) { model.promptOutput?.text == "- ship on Friday" }
+            #expect(shown)
+            #expect(model.selectedEntryID == entry.id)
+        }
+    }
+
     @Test("a prompt's instructions travel once, as the model's own, and the turn carries only the input")
     func promptInstructionsOnce() async throws {
         try await withInstalledMocks {
