@@ -252,7 +252,7 @@ struct ChatBubble: View {
                 Text(verbatim: shown)
                     .foregroundStyle(DS.Color.onAccent)
             } else {
-                ReplyText(text: shown, blocks: blocks, fillsWidth: false, isSelectable: false)
+                ReplyText(blocks: blocks, fillsWidth: false, isSelectable: false)
             }
             if let cutNote {
                 Text(verbatim: cutNote)
