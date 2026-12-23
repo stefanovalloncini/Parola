@@ -183,6 +183,7 @@ targets:
     platform: iOS
     sources:
       - path: ParolaiOSShare
+      - path: SharediOS/Colors.xcassets
       - path: SharediOS/ShareInbox.swift
     info:
       path: ParolaiOSShare/Info.plist
