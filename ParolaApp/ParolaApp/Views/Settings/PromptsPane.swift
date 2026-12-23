@@ -299,17 +299,15 @@ struct PromptEditor: View {
     @State private var sample = ""
     @State private var testResult: PromptTestResult?
     @State private var testing = false
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         SheetFrame(title: title, onClose: onCancel) {
-            VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                    fields
-                }
-                .disabled(draft.isReadOnly)
+            SettingsForm {
+                fields.disabled(draft.isReadOnly)
                 if let onTest { tester(onTest) }
             }
-            .padding(DS.Spacing.regular)
+            .sheetForm()
         } footer: {
             footer
         }
@@ -319,44 +317,37 @@ struct PromptEditor: View {
     }
 
     private func tester(_ run: @escaping @MainActor (Prompt, String) async -> PromptTestResult) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Try the prompt").font(DS.Font.secondary).foregroundStyle(DS.Color.secondaryText)
-            HStack(alignment: .top, spacing: DS.Spacing.small) {
+        SettingsSection("Try the prompt") {
+            HStack(alignment: .top, spacing: DS.Spacing.regular) {
                 TextEditor(text: $sample)
                     .font(DS.Font.body)
                     .scrollContentBackground(.hidden)
-                    .padding(DS.Spacing.tight)
                     .overlay(alignment: .topLeading) {
                         if sample.isEmpty {
                             Text("Type or paste some text to try the prompt on.")
                                 .font(DS.Font.body)
                                 .foregroundStyle(.tertiary)
-                                .padding(.horizontal, DS.Spacing.tight + 5)
-                                .padding(.vertical, DS.Spacing.tight)
+                                .padding(.horizontal, 5)
                                 .allowsHitTesting(false)
                         }
                     }
-                    .overlay(
-                        RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                            .strokeBorder(Color.secondary.opacity(0.3))
-                    )
                     .accessibilityLabel("Sample text")
                     .axLeaf("PromptEditor.TextEditor.Sample")
+                Divider()
                 testOutput
-                    .padding(DS.Spacing.small)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .background(RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous).fill(DS.Palette.subtleFill))
             }
-            .frame(height: 96)
-            HStack(alignment: .firstTextBaseline) {
-                Text("Runs on the model dictation clean-up uses. Nothing is saved.")
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                Spacer(minLength: DS.Spacing.small)
+            .frame(height: 76)
+            LabeledContent {
                 Button("Test") { runTest(run) }
+                    .sheetButton()
                     .disabled(testing || sample.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         || draft.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .axLeaf("PromptEditor.Button.Test")
+            } label: {
+                Text("Runs on the model dictation clean-up uses. Nothing is saved.")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
             }
         }
     }
@@ -432,41 +423,41 @@ struct PromptEditor: View {
     }
 
     @ViewBuilder private var fields: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Name").font(DS.Font.secondary).foregroundStyle(DS.Color.secondaryText)
-            TextField("Name", text: $draft.name)
-                .textFieldStyle(.roundedBorder)
-                .axLeaf("PromptEditor.TextField.Name")
+        SettingsSection {
+            SettingRow("Name") {
+                TextField("Name", text: $draft.name)
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.leading)
+                    .frame(width: Self.fieldWidth)
+                    .focused($nameFocused)
+                    .onAppear { nameFocused = !draft.isReadOnly }
+                    .axLeaf("PromptEditor.TextField.Name")
+            }
         }
-
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Instructions").font(DS.Font.secondary).foregroundStyle(DS.Color.secondaryText)
+        SettingsSection("Instructions") {
             TextEditor(text: $draft.instructions)
                 .font(DS.Font.body)
-                .frame(minHeight: 160)
-                .padding(DS.Spacing.tight)
-                .overlay(
-                    RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                        .strokeBorder(Color.secondary.opacity(0.3))
-                )
+                .scrollContentBackground(.hidden)
+                .frame(height: 150)
+                .accessibilityLabel("Instructions")
         }
-
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Trigger words").font(DS.Font.secondary).foregroundStyle(DS.Color.secondaryText)
-            TextField("summary, recap", text: $draft.triggerWordsText)
-                .textFieldStyle(.roundedBorder)
-                .axLeaf("PromptEditor.TextField.TriggerWords")
-            Text("Words that switch to this prompt for one dictation. Separate with commas.")
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
-        }
-
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle("Assistant mode", isOn: $draft.assistantMode)
-                .axLeaf("PromptEditor.Toggle.AssistantMode")
-            Text("When on, the LLM answers your dictation instead of cleaning it up. Use this for voice Q&A.")
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
+        SettingsSection {
+            SettingRow("Trigger words", description: "Words that switch to this prompt for one dictation. Separate with commas.") {
+                TextField("Trigger words", text: $draft.triggerWordsText, prompt: Text("summary, recap"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.leading)
+                    .frame(width: Self.fieldWidth)
+                    .axLeaf("PromptEditor.TextField.TriggerWords")
+            }
+            Toggle(isOn: $draft.assistantMode) {
+                Text("Assistant mode")
+                Text("When on, the LLM answers your dictation instead of cleaning it up. Use this for voice Q&A.")
+            }
+            .axLeaf("PromptEditor.Toggle.AssistantMode")
         }
     }
+
+    private static let fieldWidth: CGFloat = 220
 }
