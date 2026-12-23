@@ -69,7 +69,7 @@ struct PageHeader<Icon: View, Leading: View, Trailing: View>: View {
         }
     }
 
-    /// The controls sit at this line's trailing edge; when Italian leaves them no room they take their own row.
+    /// The controls sit at this line's trailing edge; when a narrow page leaves them no room they take rows of their own.
     /// The height controls give the subtitle line, kept when there are none so the subtitle never sits higher.
     private static var controlLineHeight: CGFloat { 22 }
 
@@ -83,7 +83,7 @@ struct PageHeader<Icon: View, Leading: View, Trailing: View>: View {
             .frame(minHeight: Self.controlLineHeight)
             VStack(alignment: .leading, spacing: DS.Spacing.small) {
                 subtitleText(subtitle)
-                HStack(spacing: DS.Spacing.small) { trailing }
+                LeadingFlow(spacing: DS.Spacing.small) { trailing }
             }
         }
     }

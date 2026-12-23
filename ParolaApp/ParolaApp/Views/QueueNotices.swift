@@ -5,6 +5,8 @@ struct QueueNotices: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private static let glyphWidth = EntryRowMetrics.rowTextInset - DS.Spacing.regular - DS.Spacing.small
+
     private var waiting: Int? {
         model.canResumeBatch && !model.batchQueuePaused ? model.batchBuckets.rows(.pending).count : nil
     }
@@ -25,16 +27,20 @@ struct QueueNotices: View {
         )
     }
 
-    var body: some View {
-        let hasNotices = model.batchQueuePaused || waiting != nil || model.batchCheckingNotice != nil || model.batchDuplicateNotice != nil
+    /// Whether anything stands under the first row, which says where transcripts go.
+    private var hasNotices: Bool {
+        model.batchQueuePaused || waiting != nil || model.batchCheckingNotice != nil || model.batchDuplicateNotice != nil
             || model.batchModelDownload != nil || model.offeredConversationFiles != nil || model.batchCloudFallbackNotice != nil
-        VStack(spacing: DS.Spacing.small) {
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
             if let summary {
-                notice(summary.text, symbol: "checkmark.circle", axID: "Batch.Text.Saved") {
+                notice(summary.text, symbol: "checkmark.circle", axID: "Batch.Text.Saved", isFirst: true) {
                     reveal(summary.reveal)
                 }
             } else {
-                notice(destination, symbol: "square.and.arrow.down", axID: "Batch.Text.Destination") { EmptyView() }
+                notice(destination, symbol: "square.and.arrow.down", axID: "Batch.Text.Destination", isFirst: true) { EmptyView() }
             }
             if let download = model.batchModelDownload {
                 notice(
@@ -84,6 +90,7 @@ struct QueueNotices: View {
                 }
             }
         }
+        .background(RoundedRectangle(cornerRadius: DS.Radius.tile, style: .continuous).fill(DS.Palette.subtleFill))
         .animation(reduceMotion ? nil : DS.Motion.listRows, value: hasNotices)
     }
 
@@ -116,30 +123,52 @@ struct QueueNotices: View {
         }
     }
 
-    /// A well row at the top of the column; a checking notice has no glyph, because its spinner is one.
+    /// A row of the well: every text starts where the queue's rows start theirs, and the action goes under a text that leaves it no room.
     private func notice<Action: View>(
-        _ text: String, symbol: String?, axID: String, @ViewBuilder action: () -> Action
+        _ text: String, symbol: String?, axID: String, isFirst: Bool = false, @ViewBuilder action: () -> Action
     ) -> some View {
-        HStack(spacing: DS.Spacing.small) {
-            if let symbol {
-                Image(systemName: symbol)
-                    .font(.system(size: 13))
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .accessibilityHidden(true)
-            } else {
-                DSSpinner()
+        let label = Text(verbatim: text)
+            .font(DS.Font.secondary)
+            .foregroundStyle(DS.Color.secondaryText)
+            .axLeaf(axID)
+        let control = action().lineLimit(1)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: DS.Spacing.small) {
+                glyph(symbol)
+                label
+                Spacer(minLength: DS.Spacing.regular)
+                control
             }
-            Text(verbatim: text)
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
-                .axLeaf(axID)
-            Spacer(minLength: DS.Spacing.regular)
-            action()
+            HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
+                glyph(symbol)
+                VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                    label
+                    control
+                }
+            }
         }
+        .frame(maxWidth: .infinity, minHeight: hasNotices ? DS.Layout.inspectorRowHeight : nil, alignment: .leading)
         .padding(.horizontal, DS.Spacing.regular)
         .padding(.vertical, DS.Spacing.small)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: DS.Radius.tile, style: .continuous).fill(DS.Palette.subtleFill))
+        .overlay(alignment: .top) {
+            if !isFirst { InspectorHairline() }
+        }
         .transition(.opacity)
+    }
+
+    /// A notice without a symbol is work under way, so its glyph is a spinner.
+    @ViewBuilder
+    private func glyph(_ symbol: String?) -> some View {
+        if let symbol {
+            Image(systemName: symbol)
+                .font(.system(size: 13))
+                .foregroundStyle(DS.Color.secondaryText)
+                .frame(width: Self.glyphWidth)
+                .accessibilityHidden(true)
+        } else {
+            DSSpinner()
+                .frame(width: Self.glyphWidth)
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - DS.Spacing.tight }
+        }
     }
 }

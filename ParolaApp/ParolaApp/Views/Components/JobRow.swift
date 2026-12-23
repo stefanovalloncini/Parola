@@ -343,6 +343,7 @@ struct JobRow: View, Equatable {
         }
         .font(DS.Font.secondary)
         .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : DS.Color.secondaryText)
+        .padding(.leading, DS.Spacing.small - DS.Spacing.tight)
     }
 
     private var destinationFolder: LibraryFolder? {
