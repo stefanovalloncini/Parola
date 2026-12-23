@@ -239,6 +239,7 @@ The changes you are most likely to notice:
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
 - Chinese and Japanese text no longer gets spaces that don't belong there: after Detect speakers or splitting or merging lines, on the transcript page, in dictations, captions, Copy Transcript, exports and merged translations. Search shows the words around a match in such a text.
 - When a dictation fails or Parola can't use the dictation key, the pill shows the whole reason. It used to cut it short.
+- With Include clipboard on, a password copied from a password manager is no longer sent along to the dictation cleanup model.
 - The dictation pill no longer draws "Listening" and its Stop button twice while it grows for the first words or a note.
 - With Fn alone as the dictation key, Fn pressed with a media key no longer starts a dictation.
 - Summary chapters made with Apple Intelligence land at the right times.

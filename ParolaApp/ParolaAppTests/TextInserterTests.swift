@@ -149,6 +149,18 @@ struct TextInserterTests {
     }
 
     @MainActor
+    @Test("a copied password is never handed on as what the user has copied")
+    func copiedPasswordStaysOnTheClipboard() {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        #expect(PendingPasteRestores.userText(on: pasteboard.name) == "earlier clip")
+        pasteboard.clearContents()
+        pasteboard.setString("hunter2", forType: .string)
+        pasteboard.setString("", forType: PasteboardSnapshot.concealedType)
+        #expect(PendingPasteRestores.userText(on: pasteboard.name) == nil)
+    }
+
+    @MainActor
     @Test("an edit copies with ⌘C only when Accessibility can't tell, and never reads a secure field")
     func editSelectionReaderOrder() async {
         let pasteboard = makePasteboard()
