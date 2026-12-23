@@ -207,6 +207,8 @@ enum SettingKey: String, CaseIterable, Sendable {
 
     // MARK: - Automation and Updates
     case automationBridgeEnabled
+    /// Read by the command line tool and the MCP server as well, under `ToolTranscripts.keptInLibraryKey`.
+    case keepsToolTranscripts
     case sparkleAutomatic
     /// Sparkle's own key, which it follows as it changes, so nothing has to hand it the value.
     case sparkleInstallsUpdates = "SUAutomaticallyUpdate"
@@ -545,6 +547,7 @@ extension SettingKey {
         case .hidesPersonalDataOnline: .bool(false, .pane(.aiServices))
 
         case .automationBridgeEnabled: .bool(Self.bridgeEnabledByDefault, .pane(.automation))
+        case .keepsToolTranscripts: .bool(false, .pane(.automation))
         case .sparkleAutomatic: .bool(true, .pane(.updates))
         case .sparkleInstallsUpdates: .bool(false, .pane(.updates))
 

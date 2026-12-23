@@ -115,7 +115,7 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .integrations: return ["yt-dlp", "deno", "tools", "set up", "update", "remove", "youtube", "homebrew", "install", "link", "video", "integrations", "strumenti", "configura", "aggiorna", "rimuovi"]
         case .aiServices: return ["openai", "anthropic", "claude", "groq", "cerebras", "ollama", "local model", "api key", "endpoint", "llm", "summary", "chat", "cleanup", "apple intelligence", "privacy", "cloud", "on this mac", "online", "hide personal data", "dati personali"]
         case .prompts: return ["prompt", "cleanup", "translate", "bullet", "action", "trigger words", "assistant", "rewrite"]
-        case .automation: return ["mcp", "bridge", "claude code", "codex", "cursor", "connect", "loopback"]
+        case .automation: return ["mcp", "bridge", "claude code", "codex", "cursor", "connect", "loopback", "terminal", "command line", "save transcripts", "libreria", "terminale"]
         case .updates: return ["sparkle", "appcast", "auto-update", "install"]
         case .advanced: return ["reset", "backup", "restore", "export settings", "import settings", "diagnostics", "logs"]
         }

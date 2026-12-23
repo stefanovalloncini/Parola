@@ -25,7 +25,7 @@ struct TranscribeRequestTests {
 
         let save = try #require(props["save"] as? [String: Any])
         #expect(save["type"] as? String == "boolean")
-        #expect(save["default"] as? Bool == false)
+        #expect(save["default"] == nil)
     }
 
     @Test("the format enum matches the formats the tool can render")

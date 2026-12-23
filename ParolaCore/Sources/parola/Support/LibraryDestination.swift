@@ -5,6 +5,8 @@ import ParolaCore
 struct LibraryDestination: Sendable {
     let store: LibraryStore
     let folderID: UUID?
+    /// The app's setting asks for the save, not the command, so a file the library already holds isn't saved again.
+    var savesOnlyNew = false
 
     /// A folder path that names no folder is said before any work starts, with the folders there are.
     static func resolve(in store: LibraryStore, folder: String?) async throws -> LibraryDestination {

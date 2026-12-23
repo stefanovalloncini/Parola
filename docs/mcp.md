@@ -330,7 +330,7 @@ An unknown `key:value`, or a token with an empty or unreadable value, is searche
 | `initial_prompt` | string | Words or proper nouns to bias decoding toward. Whisper truncates it internally to about 111 tokens, so keep it short. |
 | `output_path` | string | Absolute path to write the transcript to. Missing parent directories are created. A path that is already taken, or that nothing can be written to, is refused before the audio is touched. |
 | `overwrite` | bool | Replace the file at `output_path` if there is one. Off by default. |
-| `save` | bool | Also store the transcript in Parola's library. The entry keeps a copy of the source file. On the command line this is `parola transcribe --save-to-library`. |
+| `save` | bool | Also store the transcript in Parola's library. The entry keeps a copy of the source file. On the command line this is `parola transcribe --save-to-library`. Left out, Keep transcripts in the Library in Settings ▸ MCP & Automation decides, which is off until you turn it on and saves no file twice. |
 | `folder` | string | With `save`, the library folder to file the entry in, as a path such as `Clients/Acme`. The folder must exist; folders are made in the app. |
 | `skip_duplicates` | bool | Return the existing entry's details instead of transcribing when the library already holds this exact file. Off by default. |
 

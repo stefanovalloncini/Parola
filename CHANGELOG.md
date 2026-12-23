@@ -243,6 +243,7 @@ The changes you are most likely to notice:
 - New MCP tools rename a library entry, set or clear its labels, move it to a folder, add a line to its notes, and list, add and remove words. Each call changes one entry or word through the running app, and none deletes a recording.
 - Settings ▸ MCP & Automation shows the settings block for the program you pick. Codex gets its own; the one shown before didn't work there.
 - Settings ▸ MCP & Automation connects Claude Code, Cursor and Codex to Parola with one button, and removes them again. Parola keeps a copy of the program's settings file before each change.
+- Keep transcripts in the Library, in Settings ▸ MCP & Automation, saves what a connected program or the `parola` command transcribes. `--no-save-to-library` leaves one run out.
 
 ### Improved
 - When a speech model or the speaker detection fails, Parola says what you can do, such as downloading the model again, closing some apps or picking another model, in your language. The message used to end in a library's English error text. The command line still prints that text after the plain sentence.

@@ -237,6 +237,7 @@ final class UserSettings {
         self.themeIsCustom = defaults.bool(.themeIsCustom)
         self.themeCustomPaletteJSON = defaults.string(.themeCustomPaletteJSON)
         self.automationBridgeEnabled = defaults.bool(.automationBridgeEnabled)
+        self.keepsToolTranscripts = defaults.bool(.keepsToolTranscripts)
         self.sparkleAutomatic = defaults.bool(.sparkleAutomatic)
         self.liveCaptionsTranslateTarget = CaptionTranslateTarget.migrated(from: defaults)
         self.liveCaptionsSourceRaw = CaptionSource(setting: defaults.string(.liveCaptionsSource)).setting
@@ -427,6 +428,7 @@ final class UserSettings {
     // MARK: - Automation
 
     var automationBridgeEnabled: Bool = SettingKey.automationBridgeEnabled.defaultBool { didSet { defaults.set(automationBridgeEnabled, for: .automationBridgeEnabled) } }
+    var keepsToolTranscripts: Bool = SettingKey.keepsToolTranscripts.defaultBool { didSet { defaults.set(keepsToolTranscripts, for: .keepsToolTranscripts) } }
 
     // MARK: - General
 

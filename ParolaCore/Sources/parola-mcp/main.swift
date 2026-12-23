@@ -13,5 +13,8 @@ if CommandLine.arguments.dropFirst().contains(where: { $0.hasPrefix("--allow") }
     exit(64)
 }
 let diagnostics = DiagnosticsBootstrap(periodicFlush: true)
-await StdioRunner.run(server: MCPServer(libraryStore: .shared, peopleURL: PeopleStore.defaultStorageURL))
+await StdioRunner.run(server: MCPServer(
+    libraryStore: .shared, peopleURL: PeopleStore.defaultStorageURL,
+    keepsTranscripts: { ToolTranscripts.keptInLibrary(from: TranscriptRules.appDomain()) }
+))
 diagnostics.stopPeriodicFlush()
