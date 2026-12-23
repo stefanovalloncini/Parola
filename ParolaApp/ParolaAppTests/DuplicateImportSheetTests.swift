@@ -94,7 +94,7 @@ struct DuplicateImportSheetTests {
         #expect(read < next)
     }
 
-    @Test("Remember this choice sits above the buttons, and the footer reads Transcribe Again · Cancel · Open Existing")
+    @Test("Remember this choice sits above the buttons, and Transcribe Again is on the footer's leading side, apart from Cancel · Open Existing")
     func footerOrder() throws {
         let model = makeModel("duplicate-sheet-footer")
         let hosted = host(model)
@@ -105,7 +105,7 @@ struct DuplicateImportSheetTests {
         let cancel = try element("Duplicate.Button.Cancel", in: elements).frame
         let open = try element("Duplicate.Button.OpenExisting", in: elements).frame
         #expect(remember.minY > cancel.maxY, "the checkbox shares the footer's row")
-        #expect(again.maxX <= cancel.minX)
+        #expect(again.maxX < cancel.minX - 24)
         #expect(cancel.maxX <= open.minX)
         #expect(open.minX - cancel.maxX < 24)
     }
