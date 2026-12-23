@@ -1371,7 +1371,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Groß-/Kleinschreibung"
+            "value": "Groß-/Kleinschreibung beachten"
           }
         },
         "en": {
@@ -17529,7 +17529,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS kann einen Teil des Audios nicht decodieren."
+            "value": "iOS kann einen Teil des Audios nicht dekodieren."
           }
         },
         "es": {
@@ -19501,7 +19501,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Markiert"
+            "value": "Mit Stern"
           }
         },
         "es": {
@@ -19617,7 +19617,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wörter suchen…"
+            "value": "Wörter suchen …"
           }
         },
         "es": {
@@ -19791,7 +19791,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einträge gelten von oben nach unten, für diktierten Text, für Transkripte oder für beides. Diktiereinträge und markierte Einträge gehen außerdem als Vokabular an das Sprachmodell, damit es diese Wörter öfter richtig hört. Verwendet zählt, wie oft ein Eintrag Text geändert hat."
+            "value": "Einträge gelten von oben nach unten, für diktierten Text, für Transkripte oder für beides. Diktiereinträge und solche mit Stern gehen außerdem als Vokabular an das Sprachmodell, damit es diese Wörter öfter richtig hört. „Verwendet“ zählt, wie oft ein Eintrag Text geändert hat."
           }
         },
         "es": {
@@ -19820,7 +19820,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einträge gelten von oben nach unten für deine Transkripte. Verwendet zählt, wie oft ein Eintrag Text geändert hat."
+            "value": "Einträge gelten von oben nach unten für deine Transkripte. „Verwendet“ zählt, wie oft ein Eintrag Text geändert hat."
           }
         },
         "es": {
@@ -19849,7 +19849,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Markierte Wörter gehen zuerst an das Sprachmodell."
+            "value": "Wörter mit Stern gehen zuerst an das Sprachmodell."
           }
         },
         "es": {
