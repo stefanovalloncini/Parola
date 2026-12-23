@@ -159,15 +159,85 @@ struct ResumedDownloadTests {
         let folder = store.installedURL(for: Self.model)
         try Self.bytes(60_000, seed: 1).write(to: folder.appendingPathComponent(Self.weights))
 
-        try store.recheck(variant: Self.model)
+        #expect(try !store.recheck(variant: Self.model))
         #expect(!store.isInstalled(Self.model))
         try await store.discardUnfinishedDownload(variant: Self.model)
+        #expect(!store.isInstalled(Self.model), "the check found it damaged, so giving up doesn't make it whole")
         #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("q8/vocab.json").path))
 
         hub.fetched.withLock { $0 = [] }
         try await hub.fetch(into: store, hub.stub())
         #expect(hub.fetched.withLock { $0 } == [Self.weights])
         #expect(try Data(contentsOf: folder.appendingPathComponent(Self.weights)) == Self.bytes(60_000))
+    }
+
+    @Test("a check of a whole model leaves it installed, and one with no checksums to go by does so again once given up")
+    func recheckOfAWholeModel() async throws {
+        let (store, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let hub = try Hub(weights: Self.bytes(60_000))
+        try await hub.fetch(into: store, hub.stub())
+        #expect(try store.recheck(variant: Self.model))
+        #expect(store.isInstalled(Self.model))
+
+        let folder = store.installedURL(for: Self.model)
+        try FileManager.default.removeItem(at: folder.appendingPathComponent(HuggingFaceDownloader.manifestFilename))
+        #expect(try !store.recheck(variant: Self.model))
+        #expect(!store.isInstalled(Self.model))
+        await #expect(throws: (any Error).self) { try await hub.fetch(into: store, HubStub { _ in .status(404) }) }
+        try await store.discardUnfinishedDownload(variant: Self.model)
+        #expect(store.isInstalled(Self.model))
+
+        #expect(try !store.recheck(variant: Self.model))
+        store.endUnfinishedChecks()
+        #expect(store.isInstalled(Self.model), "a quit during the check doesn't cost the model either")
+    }
+
+    @Test("giving up a repair keeps the model that was there, with or without a list of its files", arguments: [true, false])
+    func givingUpARepairKeepsTheModel(hasList: Bool) async throws {
+        let (store, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let hub = try Hub(weights: Self.bytes(300_000))
+        try await hub.fetch(into: store, hub.stub())
+        let folder = store.installedURL(for: Self.model), vocabulary = folder.appendingPathComponent("q8/vocab.json")
+        if !hasList { try FileManager.default.removeItem(at: folder.appendingPathComponent(HuggingFaceDownloader.manifestFilename)) }
+        try FileManager.default.removeItem(at: folder.appendingPathComponent(Self.weights))
+
+        let halfway = TestSignal()
+        let repair = GuardedTask {
+            try await hub.fetch(into: store, hub.stub(stallingAfter: 200_000)) { if $0 > 0.6 { halfway.fire() } }
+        }
+        let landed = await halfway.wait("two thirds of the weights")
+        repair.cancel()
+        await #expect(throws: CancellationError.self) { try await repair.value("the repair") }
+        try #require(landed)
+        #expect(reason(in: store) == .damaged, "still a model of the person's, not a download they began")
+        try await store.discardUnfinishedDownload(variant: Self.model)
+
+        #expect(FileManager.default.fileExists(atPath: vocabulary.path))
+        #expect(!HuggingFaceDownloader.holdsParts(at: folder))
+        #expect(reason(in: store) == .damaged)
+        try await hub.fetch(into: store, hub.stub())
+        #expect(store.isInstalled(Self.model))
+    }
+
+    @Test("a repair given up before its first answer keeps the model, through the store's own way in")
+    func repairWithNoLineThenGivenUp() async throws {
+        let (store, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let hub = try Hub(weights: Self.bytes(60_000))
+        try await hub.fetch(into: store, hub.stub())
+        let folder = store.installedURL(for: Self.model)
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("q8/vocab.json"))
+        let registry = EngineRegistry()
+        await registry.register(
+            engineID: CohereTranscriber.engineID, capabilities: CohereTranscriber.capabilities, factory: { CohereTranscriber(modelStore: $0) }
+        ) { _, _, _ in throw URLError(.notConnectedToInternet) }
+
+        await #expect(throws: (any Error).self) { _ = try await store.download(variant: Self.model, registry: registry) }
+        #expect(reason(in: store) == .damaged)
+        try await store.discardUnfinishedDownload(variant: Self.model)
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent(Self.weights).path))
     }
 
     @Test("a disk that fills up leaves no half file behind and no model that reads as installed")
