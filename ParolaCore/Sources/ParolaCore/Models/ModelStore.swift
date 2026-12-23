@@ -33,10 +33,13 @@ public struct IncompleteModel: Sendable, Hashable {
 
     public let reason: Reason
     public let heldBytes: Int64
+    /// This app is fetching it right now, whoever asked.
+    public let isComing: Bool
 
-    public init(reason: Reason, heldBytes: Int64) {
+    public init(reason: Reason, heldBytes: Int64, isComing: Bool = false) {
         self.reason = reason
         self.heldBytes = heldBytes
+        self.isComing = isComing
     }
 }
 
@@ -327,7 +330,7 @@ public final class ModelStore: Sendable {
     public func scan() -> ModelScan {
         let roots = scanRoots()
         if let cached = cachedScanState.withLock({ $0 }), cached.matches(roots) {
-            return cached.scan
+            return upToDate(cached.scan)
         }
         let scan = performScan(roots)
         if publishesAddedModels { ModelCatalog.publishAdded(scan.addedVariants) }
@@ -346,7 +349,20 @@ public final class ModelStore: Sendable {
     /// disk, unbounded on a network volume — but it skips the per-model walk a full scan does.
     public func cachedScan() -> ModelScan? {
         guard let cached = cachedScanState.withLock({ $0 }) else { return nil }
-        return cached.matches(scanRoots()) ? cached.scan : nil
+        return cached.matches(scanRoots()) ? upToDate(cached.scan) : nil
+    }
+
+    /// A part grows, and a download begins and ends, without a trace in the stamps.
+    private func upToDate(_ scan: ModelScan) -> ModelScan {
+        var scan = scan
+        for (id, model) in scan.incomplete { scan.incomplete[id] = incompleteModel(id, model.reason) }
+        return scan
+    }
+
+    private func incompleteModel(_ id: String, _ reason: IncompleteModel.Reason) -> IncompleteModel {
+        IncompleteModel(
+            reason: reason, heldBytes: Int64(directorySize(installedURL(for: id)) ?? 0), isComing: downloadGate.isBusy(with: id)
+        )
     }
 
     private func scanRoots() -> ScanRoots {
@@ -401,7 +417,7 @@ public final class ModelStore: Sendable {
             if onDisk {
                 installedByID[variant.id] = modelInfo(for: variant, url: url, isInstalled: true)
             } else if !builtIn, let reason = incompleteReason(at: url, for: variant) {
-                incomplete[variant.id] = IncompleteModel(reason: reason, heldBytes: Int64(directorySize(url) ?? 0))
+                incomplete[variant.id] = incompleteModel(variant.id, reason)
             }
         }
 
@@ -681,8 +697,27 @@ public final class ModelStore: Sendable {
     public func discardUnfinishedDownload(variant: String) async throws {
         guard let source = ModelCatalog.shippedVariant(id: variant)?.downloadSource else { return }
         try await downloadGate.serialized(variant) {
-            try HuggingFaceDownloader.discardUnfinished(at: self.installedURL(for: source))
+            let folder = self.installedURL(for: source)
+            guard !Self.isHeldByAnotherProgram(folder) else {
+                throw ParolaError.modelDownloadFailed(variant, underlying: FixedFailureText.modelFetchedElsewhere)
+            }
+            try HuggingFaceDownloader.discardUnfinished(at: folder)
         }
+    }
+
+    /// Tells other programs that share the models folder that this one writes into `folder`, until the descriptor is closed.
+    private static func hold(_ folder: URL) -> Int32 {
+        let descriptor = open(folder.path, O_RDONLY | O_CLOEXEC)
+        if descriptor >= 0 { _ = flock(descriptor, LOCK_SH | LOCK_NB) }
+        return descriptor
+    }
+
+    /// Asked from within the gate, so no download of this program's own holds it.
+    private static func isHeldByAnotherProgram(_ folder: URL) -> Bool {
+        let descriptor = open(folder.path, O_RDONLY | O_CLOEXEC)
+        guard descriptor >= 0 else { return false }
+        defer { close(descriptor) }
+        return flock(descriptor, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK
     }
 
     func checkFolderIsHere(for variant: String) throws {
@@ -794,6 +829,8 @@ public final class ModelStore: Sendable {
         let startedAt = ContinuousClock.now
         let destination = installedURL(for: source)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let held = Self.hold(destination)
+        defer { close(held) }
         let sidecar = destination.appendingPathComponent(HuggingFaceDownloader.sidecarFilename)
         try? HuggingFaceDownloader.markStarted(at: destination, repo: source.huggingFaceRepo)
         let result: URL
@@ -848,6 +885,8 @@ public final class ModelStore: Sendable {
         // A directory left over from an earlier attempt gets a sidecar too: without one, an
         // interrupted retry would leave a half-filled directory reporting as installed.
         try? HuggingFaceDownloader.markStarted(at: destination, repo: source.huggingFaceRepo)
+        let held = Self.hold(destination)
+        defer { close(held) }
         do {
             try await HuggingFaceDownloader.snapshot(
                 repo: source.huggingFaceRepo,
@@ -969,10 +1008,17 @@ public final class ModelStore: Sendable {
 /// Serializes downloads per model id so two callers (say, the Settings download button and a
 /// transcribe-triggered auto-download) never write the same model directory at once.
 package actor DownloadGate {
-    private var busy: Set<String> = []
+    private var busy: Set<String> = [] {
+        didSet { busyNow.withLock { [busy] in $0 = busy } }
+    }
+    private let busyNow = OSAllocatedUnfairLock(initialState: Set<String>())
     private var waiters: [String: [CheckedContinuation<Void, Never>]] = [:]
 
     package init() {}
+
+    nonisolated func isBusy(with key: String) -> Bool {
+        busyNow.withLock { $0.contains(key) }
+    }
 
     package func serialized<T: Sendable>(
         _ key: String,

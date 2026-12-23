@@ -106,7 +106,7 @@ extension AppModel {
     /// The downloads that ended without their model, or that an earlier launch left unfinished.
     var stoppedModels: [ModelInfo] {
         availableModels.filter { entry in
-            guard downloadLane.download(entry.name) == nil, !entry.isInstalled else { return false }
+            guard downloadLane.download(entry.name) == nil, !entry.isInstalled, incompleteModels[entry.name]?.isComing != true else { return false }
             return modelFailures[entry.name] != nil || incompleteModels[entry.name]?.reason == .interrupted
         }
     }

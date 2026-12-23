@@ -308,6 +308,8 @@ enum FailureText {
         #if os(macOS)
         case FixedFailureText.modelsFolderAway:
             return String(localized: "Your models folder is on a disk that isn't connected. Connect it, or choose another folder in Settings › Local Models.", bundle: bundle)
+        case FixedFailureText.modelFetchedElsewhere:
+            return String(localized: "Another program is downloading \(model). Stop it there, or wait until it is done.", bundle: bundle)
         #endif
         case FixedFailureText.downloadDiskFull:
             #if os(macOS)
